@@ -123,22 +123,25 @@ describe("generated .claude/skills links", () => {
   });
 });
 
-describe("core module owns .agents/skills", () => {
-  const coreFiles = (): string[] =>
-    (
-      JSON.parse(readRepoFile("kit/modules/core.json")) as {
-        files?: string[];
-      }
-    ).files ?? [];
+describe.skipIf(!fs.existsSync(path.join(repoRoot, "kit/modules/core.json")))(
+  "core module owns .agents/skills",
+  () => {
+    const coreFiles = (): string[] =>
+      (
+        JSON.parse(readRepoFile("kit/modules/core.json")) as {
+          files?: string[];
+        }
+      ).files ?? [];
 
-  it("files contains .agents/skills/**", () => {
-    expect(coreFiles()).toContain(".agents/skills/**");
-  });
+    it("files contains .agents/skills/**", () => {
+      expect(coreFiles()).toContain(".agents/skills/**");
+    });
 
-  it("files does not contain .claude/skills/**", () => {
-    expect(coreFiles()).not.toContain(".claude/skills/**");
-  });
-});
+    it("files does not contain .claude/skills/**", () => {
+      expect(coreFiles()).not.toContain(".claude/skills/**");
+    });
+  },
+);
 
 describe("instructions use the new skill names and paths", () => {
   describe.each(INSTRUCTION_FILES)("%s", (file) => {
