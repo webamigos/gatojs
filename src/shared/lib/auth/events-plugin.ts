@@ -6,18 +6,20 @@ import {
   ORGANIZATION_EVENT_PATHS,
   organizationEvents,
   readMember,
+  type DeletedOrganization,
   type OrganizationEventEmit,
   type PreviousMemberRole,
 } from "./organization-events";
 
 const UPDATE_MEMBER_ROLE_PATH = "/organization/update-member-role";
+const DELETE_ORGANIZATION_PATH = "/organization/delete";
 
-function readBodyMemberId(body: unknown): string | null {
+function readBodyString(body: unknown, key: string): string | null {
   if (typeof body !== "object" || body === null) {
     return null;
   }
-  const { memberId } = body as { memberId?: unknown };
-  return typeof memberId === "string" ? memberId : null;
+  const value = (body as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : null;
 }
 
 async function emitLogged(
@@ -49,7 +51,7 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === UPDATE_MEMBER_ROLE_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          const memberId = readBodyMemberId(ctx.body);
+          const memberId = readBodyString(ctx.body, "memberId");
           if (memberId === null) {
             return;
           }
@@ -63,6 +65,30 @@ export const eventsPlugin = {
           return {
             context: {
               previousMemberRole: { memberId, role: member.role },
+            },
+          };
+        }),
+      },
+      {
+        matcher: (context) => context.path === DELETE_ORGANIZATION_PATH,
+        handler: createAuthMiddleware(async (ctx) => {
+          const organizationId = readBodyString(ctx.body, "organizationId");
+          if (organizationId === null) {
+            return;
+          }
+          const organization = await ctx.context.adapter.findOne<{
+            id: string;
+            name: string;
+          }>({
+            model: "organization",
+            where: [{ field: "id", value: organizationId }],
+          });
+          if (!organization) {
+            return;
+          }
+          return {
+            context: {
+              deletedOrganization: { organizationId, name: organization.name },
             },
           };
         }),
@@ -82,6 +108,9 @@ export const eventsPlugin = {
             returned,
             previousRole: (ctx as { previousMemberRole?: PreviousMemberRole })
               .previousMemberRole,
+            deletedOrganization: (
+              ctx as { deletedOrganization?: DeletedOrganization }
+            ).deletedOrganization,
           });
           if (emits.length === 0) {
             logSkippedRoleChange(ctx.path, returned);

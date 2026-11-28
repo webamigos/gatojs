@@ -6,6 +6,10 @@
       "stability": "stable",
       "description": "An organization was created with its owner"
     },
+    "organizations.deleted": {
+      "stability": "stable",
+      "description": "An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it"
+    },
     "organizations.member-added": {
       "stability": "stable",
       "description": "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner"
@@ -47,6 +51,10 @@
     "/organization/leave": {
       "stability": "stable",
       "description": "better-auth lets a member leave the organization; emits organizations.member-removed"
+    },
+    "/organization/delete": {
+      "stability": "stable",
+      "description": "better-auth deletes an organization; emits organizations.deleted"
     }
   }
 }
