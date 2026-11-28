@@ -260,7 +260,7 @@ replaced by `>= 5`; scope/timezone-mode check inverted; sensitive regex made cas
 payload, { trace, cause })`, `parseEnvelope(job, data)` → `{ envelope, payload }` or throws `JobPayloadMismatchError`
   (`"payload does not match <job> v1"`, no payload in the message).
 - `src/shared/lib/jobs/job-id.ts`: `jobKeyHash(job, organizationId, key)` → `<job>-<40 hex chars of sha256>`.
-- `src/shared/lib/jobs/enqueue.ts`: `enqueueJob(origin, name, payload, options?)` (`tx`, `jobKey`, `coalesceKey`,
+- `src/shared/lib/jobs/enqueue.ts`: `createJobEnqueuer({ registry, runtimes })` returning `enqueueJob(origin, name, payload, options?)` (the app binding lands in T3) (`tx`, `jobKey`, `coalesceKey`,
   `delayMs`) parses the payload, checks scope against origin, rejects `coalesceKey` + `delayMs` (`JobOptionsError`),
   captures the active OTel span as `trace`, sets `cause` from the `jobs.failed` delivery flag, then calls
   `jobRuntimes[0].enqueue(...)`; no runtime → `JobsUnavailableError("jobs module is not installed or disabled")`.
@@ -329,6 +329,11 @@ runtime call.
   `src/shared/lib/commands/run-command.ts`, `src/env.ts`, `src/shared/lib/modules/setup.ts`,
   `src/shared/lib/auth/index.ts` → `@/server-registry.generated`; `src/shared/lib/auth/permissions.ts` →
   `@/modules.data.generated`. `src/shared/lib/events/define-events.ts` keeps its type-only import (or moves it).
+- `src/shared/lib/jobs/enqueue.ts`: the app binding T2 left out because the lists did not exist yet (coordinator,
+  2026-11-28): `export const enqueueJob = createJobEnqueuer({ registry: () => createJobRegistry({ jobs: moduleJobs,
+schedules: moduleSchedules }), runtimes: () => jobRuntimes })` over `@/server-registry.generated` (memoize the
+  registry), exported from `src/shared/lib/jobs/index.ts`, with a test that it throws `JobsUnavailableError` while
+  `jobRuntimes` is empty.
 - `package.json` (core): `verify` runs `npm run --if-present verify:modules` before `doctor --files`.
 - Architecture test (new, `src/__tests__/worker-graph-stays-next-free.test.ts`): nothing reachable (static imports and
   literal `import()`) from `jobs.ts`, `subscribers.ts`, `events.ts`, `audit-sink.ts`, `command-hooks.ts`, `setup.ts`,

@@ -10,3 +10,4 @@ export {
   type LogMethod,
 } from "./create-logger";
 export { createTelemetry, type Telemetry } from "./create-telemetry";
+export { activeTraceContext, type TraceCarrier } from "./active-trace-context";
