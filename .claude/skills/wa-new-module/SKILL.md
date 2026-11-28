@@ -5,12 +5,12 @@ description: Nowa funkcja w projekcie wa-kit (moduł projektu w `projectModules`
 
 # Nowa funkcja albo moduł
 
-Pełny przebieg na przykładzie `notes`: `docs/09-nowy-modul.md` i `docs/09b-implementacja-i-bramki.md` w repo `webamigos/wa-kit`.
+Pełny przebieg na przykładzie `notes`: https://docs.gatojs.com/guides/build-a-feature i https://docs.gatojs.com/guides/finish-a-feature.
 
 ## 1. Funkcja projektu czy moduł kitu
 
 - **Funkcja projektu** (domyślnie): kod tylko dla tego klienta. Wpis w `projectModules` w `.wa/kit.json`, sam `manifest`, bez wersji i hashy. `wa kit sync` go nie rusza.
-- **Moduł kitu**: funkcja potrzebna wielu projektom. Powstaje w repo `webamigos/wa-kit` jako `kit/modules/<x>.json`, z wersją i właścicielem każdego pliku i zależności (`docs/16b-rozwoj-kitu.md` w repo `webamigos/wa-kit`).
+- **Moduł kitu**: funkcja potrzebna wielu projektom. Powstaje w repo `webamigos/wa-kit` jako `kit/modules/<x>.json`, z wersją i właścicielem każdego pliku i zależności (https://docs.gatojs.com/contributing/new-kit-module i https://docs.gatojs.com/contributing/kit-repository).
 
 Moduł nie edytuje plików rdzenia w żadnym z wariantów. Zmianę zachowania rdzenia (slot, podmiana komponentu, zdarzenie, hook komendy, konfiguracja) robisz przez punkty z `EXTENSION_POINTS.md`, według skilla `gato-extend` (`.claude/skills/gato-extend/SKILL.md`). Własne punkty modułu (id nawigacji, sloty, zdarzenia, komendy, uprawnienia) opisujesz w `src/features/<x>/extension-points.json` i uruchamiasz `npm run wa -- generate`.
 
@@ -26,7 +26,7 @@ Moduł nie edytuje plików rdzenia w żadnym z wariantów. Zmianę zachowania rd
    - każde query i komenda ma test izolacji na prawdziwej bazie (`*.integration.test.ts`, pomocniki w `src/test/integration/`): dwie organizacje, odczyt i zapis z kontekstem jednej nie dotyka drugiej;
    - query w `services/queries/` po `getOrgContext()` albo `requireModuleAccess(key)`, z filtrem `organizationId`;
    - komenda w `services/commands/` z `"use server"`, sygnatura `(input: unknown, confirmation?: unknown)`, `assertServiceModeConfirmed(context, confirmation)` przed Prismą, wynik `OperationResult<T>`;
-   - albo komenda przez `defineCommand` z `src/shared/lib/commands/define-command.ts`, gdy inne moduły mają ją móc zatrzymać hookiem `before`: eksport `(input, confirmation?)` zwraca `runCommand(komenda, input, confirmation)` wprost, a klucz komendy (`<x>.<nazwa>`) trafia do `commands` w `module.ts` ([docs/06-wzorce-kodu.md](../../../docs/06-wzorce-kodu.md#define-command), ADR-62);
+   - albo komenda przez `defineCommand` z `src/shared/lib/commands/define-command.ts`, gdy inne moduły mają ją móc zatrzymać hookiem `before`: eksport `(input, confirmation?)` zwraca `runCommand(komenda, input, confirmation)` wprost, a klucz komendy (`<x>.<nazwa>`) trafia do `commands` w `module.ts` (https://docs.gatojs.com/guides/command-hooks#hookable-commands-in-your-own-module, ADR-62);
    - komponent woła komendę przez `useServiceModeAction().run`;
    - strona w `src/app/[locale]/(app)/<x>/` chroniona `requireModuleAccess(key)`.
 

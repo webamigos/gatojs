@@ -36,7 +36,7 @@ Lekcja z Ragena: better-auth 1.4 → 1.7 przeszło testy jednostkowe i build, a 
 ## Kit czy projekt
 
 - **W projekcie:** podbicie jest zmianą lokalną. Żadne narzędzie nie przenosi poprawek z kitu do istniejącego projektu. Jeśli podbicie wymaga poprawki kodu, który przyda się innym projektom, wyślij ją jako PR do repo `webamigos/wa-kit`.
-- **W kicie:** każda zależność ma właściciela w manifeście `kit/modules/<x>.json`. Zmień wersję w `package.json` (z lockfile) i w manifeście właściciela w tej samej sekcji, podbij `version` modułu, uruchom `npm run wa -- kit sync`. Test własności w bramce CLI zatrzyma zapomniany manifest. Opis: `docs/16b-rozwoj-kitu.md` w repo `webamigos/wa-kit`.
+- **W kicie:** każda zależność ma właściciela w manifeście `kit/modules/<x>.json`. Zmień wersję w `package.json` (z lockfile) i w manifeście właściciela w tej samej sekcji, podbij `version` modułu, uruchom `npm run wa -- kit sync`. Test własności w bramce CLI zatrzyma zapomniany manifest. Opis: https://docs.gatojs.com/contributing/kit-repository#file-and-dependency-ownership.
 
 ## Raport
 
