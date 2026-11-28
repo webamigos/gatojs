@@ -46,7 +46,7 @@ Zweryfikowano z kodem: 8c9f5eb, 2026-11-21 (Task Router, uprawnienia, skille); p
 - `packages/gato-cli/src/bin.ts`
 - `packages/gato-cli/src/generate/index.ts`
 - `packages/gato-cli/src/generate/registry.ts`
-- `docs/superpowers/`
+- `docs/specs/`, `docs/plans/`, `docs/notes/`
 - `node_modules/next/dist/server/lib/generate-agent-files.js`, `node_modules/next/dist/server/lib/app-info-log.js`, `node_modules/next/dist/server/lib/start-server.js` (Next.js 16.3.8)
 - dokumentacja Claude Code: [hooki](https://code.claude.com/docs/en/hooks), [pliki instrukcji](https://code.claude.com/docs/en/memory), [uprawnienia](https://code.claude.com/docs/en/permissions) i [skille](https://code.claude.com/docs/en/skills)
 
@@ -55,7 +55,7 @@ Ten plik opisuje pracę wokół kodu: dokąd trafia zmiana, przez jakie kontrole
 Pojęcia używane w tym pliku:
 
 - **Repozytorium kitu**: `webamigos/wa-kit`, z którego pochodzi kod rdzenia. **Projekt** (projekt klienta): repozytorium aplikacji klienta, które powstało z kitu komendą `wa create`. Moduł, feature, rejestr modułów i **szew** (miejsce, przez które rdzeń dowiaduje się o modułach: plik generowany albo region) definiuje [decyzje.md](decyzje.md#pojęcia).
-- **Design doc, plan 1, handoff, ruling**: design doc to [główny dokument projektowy kitu](superpowers/specs/2026-10-26-wa-kit-design.md), plan 1 to [plan budowy rdzenia](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md). Handoff to notatka przekazania pracy między sesjami, a ruling to decyzja, którą prowadzący wykonanie planu podjął sam, gdy plan czegoś nie rozstrzygał. Rulingi planu 1 są w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md).
+- **Design doc, plan 1, handoff, ruling**: design doc to [główny dokument projektowy kitu](specs/2026-10-26-wa-kit-design.md), plan 1 to [plan budowy rdzenia](plans/2026-10-26-wa-kit-plan-1-core.md). Handoff to notatka przekazania pracy między sesjami, a ruling to decyzja, którą prowadzący wykonanie planu podjął sam, gdy plan czegoś nie rozstrzygał. Rulingi planu 1 są w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md).
 - **Pull request do kitu**: propozycja zmiany do gałęzi `main` repozytorium kitu. Tylko tą drogą kod wraca z projektu do kitu.
 - **Agent AI**: narzędzie, które na polecenie samo czyta i zmienia kod, na przykład Claude Code, Codex albo Cursor. **Subagent** to osobna sesja agenta z własnym kontekstem, uruchomiona przez główną sesję. **Orkiestrator** to główna sesja, która prowadzi plan i uruchamia subagentów ([08b-testy-adwersarialne.md](08b-testy-adwersarialne.md)).
 - **Hook Claude Code**: skrypt, który Claude Code uruchamia przed użyciem narzędzia przez agenta i który może to użycie zablokować. To co innego niż hooki git, które husky uruchamia przy `git commit`.
@@ -467,7 +467,7 @@ Jak to działa:
 | Wzorzec ścieżki | Stałe `CODE_FILE` (rozszerzenia) i `EXEMPT_PATH` (wyjątki). | Stała `TEST_PATH`: katalogi `__tests__` i `e2e`, pliki `*.test.*` i `*.spec.*` z rozszerzeniem JS albo TS. | Brak: decydują hashe w `.wa/kit.json`, nie globy manifestu. |
 | Komunikat | `Blocked: this edit adds code comments. The code must explain itself.` i znalezione linie. | `Blocked: implementation phase (.gato/phase = implement), tests are read-only.` | `<ścieżka> is a Gato file (owned by <moduł>). Use an extension point from EXTENSION_POINTS.md, or run: npm run wa -- eject <ścieżka> --reason "<why>"`; dla pliku generowanego `<ścieżka> is generated; change the manifest or module files and run npm run wa -- generate`. |
 | Testy | `.claude/hooks/block-comments.test.mjs` | `.claude/hooks/protect-tests.test.mjs` | `.claude/hooks/protect-gato-files.test.mjs` |
-| Decyzja i opis | [D23](decyzje.md#d23), [Komentarze](06-wzorce-kodu.md#komentarze) | [D25](decyzje.md#d25), [Faza implementacji](08b-testy-adwersarialne.md#faza) | [Spec rozszerzalności](superpowers/specs/2026-11-22-extensibility-design.md) §4.2, [ADR-59](adrs/59-gato-files-are-protected-and-ejected-with-a-reason.md) |
+| Decyzja i opis | [D23](decyzje.md#d23), [Komentarze](06-wzorce-kodu.md#komentarze) | [D25](decyzje.md#d25), [Faza implementacji](08b-testy-adwersarialne.md#faza) | [Spec rozszerzalności](specs/2026-11-22-extensibility-design.md) §4.2, [ADR-59](adrs/59-gato-files-are-protected-and-ejected-with-a-reason.md) |
 
 Czego hooki nie widzą:
 
@@ -569,19 +569,19 @@ superpowers to wtyczka Claude Code z zestawem umiejętności (skills), czyli ins
 
 ```mermaid
 flowchart TD
-    talk["Rozmowa o pomyśle<br/>(umiejętność brainstorming)"] --> spec["Spec w docs/superpowers/specs/<br/>cel, zakres, ograniczenia, decyzje"]
-    spec --> plan["Plan w docs/superpowers/plans/<br/>zadania z krokami, Zachowania,<br/>Mutacje do zabicia (writing-plans)"]
+    talk["Rozmowa o pomyśle<br/>(umiejętność brainstorming)"] --> spec["Spec w docs/specs/<br/>cel, zakres, ograniczenia, decyzje"]
+    spec --> plan["Plan w docs/plans/<br/>zadania z krokami, Zachowania,<br/>Mutacje do zabicia (writing-plans)"]
     plan --> sdd["Wykonanie zadanie po zadaniu<br/>(subagent-driven-development),<br/>postęp w .superpowers/sdd/"]
     sdd --> task["Zadanie: test-writer, plik fazy,<br/>implementer, test-reviewer, recenzja"]
     task --> sdd
-    sdd --> notes["Notatki w docs/superpowers/notes/<br/>handoff, rulingi, research"]
+    sdd --> notes["Notatki w docs/notes/<br/>handoff, rulingi, research"]
     notes --> pr["Pull request"]
 ```
 
-1. **Spec.** Umiejętność `brainstorming` prowadzi rozmowę o pomyśle i kończy się dokumentem projektowym w `docs/superpowers/specs/` (nazwa `RRRR-MM-DD-<temat>-design.md`): cel, zakres i to, czego praca nie obejmuje, ograniczenia i podjęte decyzje. Przykład: [design doc kitu](superpowers/specs/2026-10-26-wa-kit-design.md).
-2. **Plan.** Umiejętność `writing-plans` zamienia spec na plan w `docs/superpowers/plans/`: ograniczenia globalne i zadania z krokami. W tym repozytorium każde zadanie ma też sekcje „Zachowania” i „Mutacje do zabicia” ([AGENTS.md](../AGENTS.md#testy-które-próbują-złamać-kod)). Przykład: [plan 1](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md). Plan 1 powstał przed tą regułą (wprowadził ją commit `e40c0e8`), więc jego zadania tych sekcji nie mają.
+1. **Spec.** Umiejętność `brainstorming` prowadzi rozmowę o pomyśle i kończy się dokumentem projektowym w `docs/specs/` (nazwa `RRRR-MM-DD-<temat>-design.md`): cel, zakres i to, czego praca nie obejmuje, ograniczenia i podjęte decyzje. Przykład: [design doc kitu](specs/2026-10-26-wa-kit-design.md).
+2. **Plan.** Umiejętność `writing-plans` zamienia spec na plan w `docs/plans/`: ograniczenia globalne i zadania z krokami. W tym repozytorium każde zadanie ma też sekcje „Zachowania” i „Mutacje do zabicia” ([AGENTS.md](../AGENTS.md#testy-które-próbują-złamać-kod)). Przykład: [plan 1](plans/2026-10-26-wa-kit-plan-1-core.md). Plan 1 powstał przed tą regułą (wprowadził ją commit `e40c0e8`), więc jego zadania tych sekcji nie mają.
 3. **Wykonanie.** Umiejętność `subagent-driven-development` prowadzi plan zadanie po zadaniu: orkiestrator uruchamia dla każdego zadania świeżego subagenta i recenzję, a postęp zapisuje w lokalnym katalogu planu w `.superpowers/sdd/`. Gdy plan czegoś nie rozstrzyga, orkiestrator decyduje sam i zapisuje decyzję jako ruling. Gdy plan wykonuje jedna sesja bez subagentów, tę rolę pełni umiejętność `executing-plans`. Żadna z tych umiejętności nie zna `test-writer`, `test-reviewer` ani pliku fazy. Ten przebieg dokłada orkiestrator, bo czyta reguły z `AGENTS.md` ([Przebieg zadania](08b-testy-adwersarialne.md#przebieg)).
-4. **Notatki i przekazanie.** Co ma przetrwać sesję, na przykład rulingi ważne dla dalszej pracy, przekazanie do następnego planu albo research, trafia do `docs/superpowers/notes/`. Przykład: [handoff planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md) z rulingami R1–R22 i checklistą dla planu 2.
+4. **Notatki i przekazanie.** Co ma przetrwać sesję, na przykład rulingi ważne dla dalszej pracy, przekazanie do następnego planu albo research, trafia do `docs/notes/`. Przykład: [handoff planu 1](notes/2026-10-26-plan-1-handoff.md) z rulingami R1–R22 i checklistą dla planu 2.
 
 Spec i plan opisują zamiar z chwili pisania. W trakcie wykonania zmieniają go rulingi i poprawki, więc przy sprzeczności rozstrzyga kod. Dokumentacja w `docs/` przyjmuje kolejność: kod, testy, `AGENTS.md` i `CLAUDE.md`, a dopiero potem spec i plan. Tak samo czytaj je przy pracy z kodem. Przykład: plan 1 zakładał logger pino, a ruling R15 wybrał logger na OpenTelemetry, taki jak w kodzie, z którego powstał rdzeń ([D15](decyzje.md#d15)).
 
@@ -589,20 +589,20 @@ Spec i plan opisują zamiar z chwili pisania. W trakcie wykonania zmieniają go 
 
 | Miejsce | Zawartość | W git |
 | --- | --- | --- |
-| `docs/superpowers/specs/` | Dokumenty projektowe (spec). | Tak. |
-| `docs/superpowers/plans/` | Plany wykonania. | Tak. |
-| `docs/superpowers/notes/` | Handoffy, rulingi, research, audyty. | Tak. |
+| `docs/specs/` | Dokumenty projektowe (spec). | Tak. |
+| `docs/plans/` | Plany wykonania. | Tak. |
+| `docs/notes/` | Handoffy, rulingi, research, audyty. | Tak. |
 | `.superpowers/` | Lokalny warsztat pluginu superpowers: katalogi planów w `.superpowers/sdd/` z postępem, poleceniami i raportami zadań, szkice. | Nie, katalog jest w `.gitignore`. |
 | `.gato/` | Lokalny stan GatoJS: plik fazy `.gato/phase`. | Nie, katalog jest w `.gitignore`. |
 | `.worktrees/` | Osobne kopie robocze (`git worktree`), które tworzy umiejętność `using-git-worktrees`. | Nie, katalog jest w `.gitignore`. |
 | Podkatalog `handoffs` w `.claude/` | Handoffy z sesji agentów zapisane lokalnie. | Nie jest śledzony, ale nie ma go w `.gitignore`, więc `git add -A` doda go do commitu. Przed commitem sprawdź `git status`. |
 
-Plik w `docs/superpowers/` jest częścią repozytorium dopiero po commicie. W commicie `4a6ffcb` są trzy takie pliki: design doc, plan 1 i handoff planu 1 (odnośniki wyżej). Kopia robocza może mieć ich więcej. Dokumentacja do niezacommitowanych plików nie linkuje, a ich treść, sprawdzoną z kodem, streszcza ([źródła w decyzje.md](decyzje.md#pojęcia)).
+Plik w `docs/specs/`, `docs/plans/` lub `docs/notes/` jest częścią repozytorium dopiero po commicie. W commicie `4a6ffcb` są trzy takie pliki: design doc, plan 1 i handoff planu 1 (odnośniki wyżej). Kopia robocza może mieć ich więcej. Dokumentacja do niezacommitowanych plików nie linkuje, a ich treść, sprawdzoną z kodem, streszcza ([źródła w decyzje.md](decyzje.md#pojęcia)).
 
 Zasady:
 
 - Co ma przetrwać, przenieś z `.superpowers/` do `docs/`. `.superpowers/` nie trafia do git, więc ginie z kopią roboczą (na przykład po `git clean -fdx`), a odnośnik do niego z pliku w repozytorium prowadzi donikąd.
-- Pliki w `docs/superpowers/` opisują zamiar i decyzje z chwili pisania, a ich zgodności z kodem nic nie sprawdza. Opis kodu jest w pozostałych plikach `docs/` i w [decyzje.md](decyzje.md).
+- Pliki w `docs/specs/`, `docs/plans/` i `docs/notes/` opisują zamiar i decyzje z chwili pisania, a ich zgodności z kodem nic nie sprawdza. Opis kodu jest w pozostałych plikach `docs/` i w [decyzje.md](decyzje.md).
 
 <a id="faza"></a>
 

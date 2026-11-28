@@ -68,8 +68,8 @@ network with no route out (Ragen lesson `an-offline-claim-needs-a-sealed-run-not
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-self-hosting-design.md` sections 4.1, 4.3, 7, 8.4 and 9.2.
-- Plans `docs/superpowers/plans/2026-11-23-self-hosting.md` (Task 7) and
-  `docs/superpowers/plans/2026-11-27-egress-check.md` (Docker 24 and 28 probes).
+- Spec `docs/specs/2026-11-22-self-hosting-design.md` sections 4.1, 4.3, 7, 8.4 and 9.2.
+- Plans `docs/plans/2026-11-23-self-hosting.md` (Task 7) and
+  `docs/plans/2026-11-27-egress-check.md` (Docker 24 and 28 probes).
 - Ragen `scripts/appliance-egress-check.mts`, `infra/appliance/egress-check/Dockerfile`.
 - moby CVE-2024-29018 fix (Docker 26.0) and moby/moby#47832 (Docker 26.1.3, lookups forwarded into internal networks).

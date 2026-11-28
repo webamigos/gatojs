@@ -16,7 +16,7 @@ Sources:
 - `src/features/legal/` (`module.ts`, `legal-config.ts`, `legal.config.ts`, `consent/`, `components/`, `services/legal-documents.ts`,
   `content/`, `slots.ts`) with tests in `__tests__/`
 - `src/app/[locale]/(legal)/` (`layout.tsx`, `terms/page.tsx`, `privacy/page.tsx`)
-- Spec `docs/superpowers/specs/2026-11-27-legal-module.md`, plan `docs/superpowers/plans/2026-11-27-legal-module.md`
+- Spec `docs/specs/2026-11-27-legal-module.md`, plan `docs/plans/2026-11-27-legal-module.md`
 
 ## What it adds
 

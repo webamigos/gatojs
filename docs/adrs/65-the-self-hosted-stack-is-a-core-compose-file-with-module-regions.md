@@ -62,6 +62,6 @@ job in `.github/workflows/kit.yml` checks both files in every module combination
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-self-hosting-design.md` sections 4.2, 4.4, 8 and 9.
-- Plan `docs/superpowers/plans/2026-11-23-self-hosting.md`, Tasks 5 and 6.
+- Spec `docs/specs/2026-11-22-self-hosting-design.md` sections 4.2, 4.4, 8 and 9.
+- Plan `docs/plans/2026-11-23-self-hosting.md`, Tasks 5 and 6.
 - Ragen `docs/appliance-runbook.md`, `infra/appliance/appliance.env.example`.

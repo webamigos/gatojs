@@ -119,7 +119,7 @@ checkout. `--kit-version` does not help here: it still calls the GitHub API.
 ## Not yet
 
 The default kit version still comes from the highest tag; choosing it from GitHub Releases filtered by `kitFormat`
-(spec `docs/superpowers/specs/2026-11-21-gato-cli-design.md` §5) comes later.
+(spec `docs/specs/2026-11-21-gato-cli-design.md` §5) comes later.
 
 ## Development
 

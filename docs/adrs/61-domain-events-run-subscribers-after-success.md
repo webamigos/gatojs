@@ -53,5 +53,5 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-extensibility-design.md` §5.5, decision 7A.
-- Plan `docs/superpowers/plans/2026-11-23-extensibility.md`, Tasks 9 and 10 and their contracts.
+- Spec `docs/specs/2026-11-22-extensibility-design.md` §5.5, decision 7A.
+- Plan `docs/plans/2026-11-23-extensibility.md`, Tasks 9 and 10 and their contracts.

@@ -71,6 +71,6 @@ are stored, when they are created, how the probe runs at startup and what happen
 
 ## Sources
 
-- `docs/superpowers/specs/2026-11-22-packages-design.md`, section 4.4
-- `docs/superpowers/plans/2026-11-22-packages.md`, Task 4
+- `docs/specs/2026-11-22-packages-design.md`, section 4.4
+- `docs/plans/2026-11-22-packages.md`, Task 4
 - Ragen `packages/crypto` (envelope format and test vector)

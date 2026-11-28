@@ -47,6 +47,6 @@ Enforcement of the groups started as a warning (`gato doctor --files` from core 
 
 ## Sources
 
-- `docs/superpowers/specs/2026-11-22-extensibility-design.md` §4 (PR #26), decisions 1A–12A.
-- `docs/superpowers/specs/2026-11-21-gato-cli-design.md` §6.
-- `docs/superpowers/plans/2026-11-23-extensibility.md`, Task 1 and open questions 3 and 4.
+- `docs/specs/2026-11-22-extensibility-design.md` §4 (PR #26), decisions 1A–12A.
+- `docs/specs/2026-11-21-gato-cli-design.md` §6.
+- `docs/plans/2026-11-23-extensibility.md`, Task 1 and open questions 3 and 4.

@@ -53,6 +53,6 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 
 ## Sources
 
-- Spec: [docs/superpowers/specs/2026-11-22-extensibility-design.md](../superpowers/specs/2026-11-22-extensibility-design.md), §5.6.
-- Plan: [docs/superpowers/plans/2026-11-23-extensibility.md](../superpowers/plans/2026-11-23-extensibility.md), Task 12 and its contract.
-- Security review fixes: [docs/superpowers/plans/2026-11-26-define-command-review-fixes.md](../superpowers/plans/2026-11-26-define-command-review-fixes.md).
+- Spec: [docs/specs/2026-11-22-extensibility-design.md](../specs/2026-11-22-extensibility-design.md), §5.6.
+- Plan: [docs/plans/2026-11-23-extensibility.md](../plans/2026-11-23-extensibility.md), Task 12 and its contract.
+- Security review fixes: [docs/plans/2026-11-26-define-command-review-fixes.md](../plans/2026-11-26-define-command-review-fixes.md).

@@ -40,4 +40,4 @@ Slots (ADR-68) add UI next to a Gato component; some projects need to change the
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-extensibility-design.md` §5.2, §5.4; plan `docs/superpowers/plans/2026-11-23-extensibility.md`, Task 17 and its contract; ADR-68.
+- Spec `docs/specs/2026-11-22-extensibility-design.md` §5.2, §5.4; plan `docs/plans/2026-11-23-extensibility.md`, Task 17 and its contract; ADR-68.

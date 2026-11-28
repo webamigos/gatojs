@@ -74,13 +74,13 @@ Pełny słownik jest w [README.md](README.md). W rejestrze najczęściej pojawia
 
 Źródła, na które powołują się wpisy:
 
-- **Design doc**: [główny dokument projektowy kitu](superpowers/specs/2026-10-26-wa-kit-design.md) z 2026-10-26.
-- **Plan 1**: [plan budowy rdzenia](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md).
-- **Plan 2**: [plan CLI](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md) z decyzjami D1–D12 (numeracja planu, inna niż w tym rejestrze) oraz plany poprawek po nim: [drobiazgi](superpowers/plans/2026-10-28-wa-kit-cli-drobiazgi.md) i [ograniczenia `wa add`](superpowers/plans/2026-10-28-wa-kit-cli-ograniczenia-add.md).
-- **Spec planu 3, plan 3**: [projekt modułów `audit-logs`, `api-keys` i `uploads`](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) i [plan ich wykonania](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), wdrożone pull requestami #6–#8 (scalone 2026-10-30, commit `76ca2d7`).
-- **Spec `wa update`, plan `wa update`**: [projekt komendy](superpowers/specs/2026-11-03-wa-update-design.md) i [plan jej wykonania](superpowers/plans/2026-11-03-wa-update.md) z 2026-11-03.
+- **Design doc**: [główny dokument projektowy kitu](specs/2026-10-26-wa-kit-design.md) z 2026-10-26.
+- **Plan 1**: [plan budowy rdzenia](plans/2026-10-26-wa-kit-plan-1-core.md).
+- **Plan 2**: [plan CLI](plans/2026-10-27-wa-kit-plan-2-cli.md) z decyzjami D1–D12 (numeracja planu, inna niż w tym rejestrze) oraz plany poprawek po nim: [drobiazgi](plans/2026-10-28-wa-kit-cli-drobiazgi.md) i [ograniczenia `wa add`](plans/2026-10-28-wa-kit-cli-ograniczenia-add.md).
+- **Spec planu 3, plan 3**: [projekt modułów `audit-logs`, `api-keys` i `uploads`](specs/2026-10-28-wa-kit-plan-3-modules-design.md) i [plan ich wykonania](plans/2026-10-29-wa-kit-plan-3-modules.md), wdrożone pull requestami #6–#8 (scalone 2026-10-30, commit `76ca2d7`).
+- **Spec `wa update`, plan `wa update`**: [projekt komendy](specs/2026-11-03-wa-update-design.md) i [plan jej wykonania](plans/2026-11-03-wa-update.md) z 2026-11-03.
 - **kit/CLAUDE.md**: [reguły plików tylko dla kitu](../kit/CLAUDE.md): bramka CLI, bundel, manifesty, wydanie.
-- **Handoff, ruling**: handoff to notatka przekazania pracy między sesjami. [Handoff planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md) zawiera rulingi R1–R22, czyli decyzje podjęte w trakcie wykonania planu 1. Pozostałe handoffy (z 2026-10-27, godz. 12:09 i 17:05) leżą lokalnie, poza repozytorium.
+- **Handoff, ruling**: handoff to notatka przekazania pracy między sesjami. [Handoff planu 1](notes/2026-10-26-plan-1-handoff.md) zawiera rulingi R1–R22, czyli decyzje podjęte w trakcie wykonania planu 1. Pozostałe handoffy (z 2026-10-27, godz. 12:09 i 17:05) leżą lokalnie, poza repozytorium.
 - **Spec superadmina**: projekt roli `superadmin` z decyzjami Jakuba 1–4. Plik leży lokalnie w `.superpowers/`, poza repozytorium. Jego treść, sprawdzoną z kodem, opisują wpisy D19–D22 i [04b-superadmin-i-tryb-serwisowy.md](04b-superadmin-i-tryb-serwisowy.md).
 - **Decyzje Jakuba do macierzy dostępu**: odpowiedzi na trzy pytania o dostęp (zapisane w handoffie z 17:05). Śledzonym zapisem są nazwy testów w `src/shared/lib/auth/__tests__/access-matrix.test.ts`, które cytują je jako „decyzja 1”, „decyzja 2” i „decyzja 3”.
 - **Research i audyt testów**: dwie notatki z 2026-10-27, poza historią git. Research dotyczy testów pisanych przez agentów AI, a audyt sprawdzał testy planu 1 mutacjami i testami właściwości. Wnioski streszczają D24–D26 i [08b-testy-adwersarialne.md](08b-testy-adwersarialne.md#dlaczego).
@@ -168,7 +168,7 @@ Pełny słownik jest w [README.md](README.md). W rejestrze najczęściej pojawia
 
 **Jak egzekwowana.** Tylko konwencja. `package.json` aplikacji nie ma w zależnościach żadnej paczki kitu (CLI leży w `kit/cli`, a skrypt `npm run wa` uruchamia jego bundel `.wa/bin/wa.mjs`), ale nic nie blokuje dodania takiej zależności.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §1, §2 (anty-cele) i §9; [CLAUDE.md](../CLAUDE.md), „Pochodzenie kodu”.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §1, §2 (anty-cele) i §9; [CLAUDE.md](../CLAUDE.md), „Pochodzenie kodu”.
 
 <a id="d02"></a>
 
@@ -202,7 +202,7 @@ Manifest leży w `.wa/kit.json` jako `modules.core.manifest` (schemat `kitStateS
 - `readKitState` w `kit/cli/src/manifest/kit-state.ts` sprawdza `.wa/kit.json` schematem Zod i przerywa `wa generate` przy błędnym pliku (testy: `kit/cli/src/manifest/__tests__/kit-state.test.ts`). CI uruchamia generator w każdym przebiegu (`.github/workflows/ci.yml`, krok „Regenerate wa files”).
 - Kompletność własności (każdy plik należy do dokładnie jednego modułu): tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §4.1, §4.2, §6, §7 i §9; [plan 1](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md), sekcja „Architecture”; rulingi R5 i R14 oraz checklista dla planu 2 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §4.1, §4.2, §6, §7 i §9; [plan 1](plans/2026-10-26-wa-kit-plan-1-core.md), sekcja „Architecture”; rulingi R5 i R14 oraz checklista dla planu 2 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md).
 
 <a id="d03"></a>
 
@@ -244,7 +244,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - Poprawność regionów: testy `kit/cli/src/generate/__tests__/regions.test.ts`, `generate.test.ts` („uszkodzony marker: błąd i żaden plik nie zmieniony”) i `ci-steps.test.ts`, uruchamiane w bramce CLI (`npm run verify --prefix kit/cli`, job `cli` w `.github/workflows/kit.yml`).
 - To, że moduł nie zmienia plików rdzenia poza regionami: tylko konwencja. Test własności ([D38](#d38)) zatrzyma plik, który należy do dwóch manifestów, ale nie zmianę treści pliku rdzenia.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §2, §4.1, §4.3 i §9; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”; [CLAUDE.md](../CLAUDE.md), „Pliki generowane”; [spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §7 i §8 (`auditSinks`, `wa:ci-integration`).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §2, §4.1, §4.3 i §9; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”; [CLAUDE.md](../CLAUDE.md), „Pliki generowane”; [spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §7 i §8 (`auditSinks`, `wa:ci-integration`).
 
 <a id="d04"></a>
 
@@ -270,7 +270,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - Idempotencja generatora: `kit/cli/src/generate/__tests__/generate.test.ts` („drugie uruchomienie nic nie zmienia”), w bramce CLI.
 - W repozytorium kitu job `cli` w `.github/workflows/kit.yml` (krok „Kit state and generated files are up to date”), a w każdym złożonym projekcie job `assemble` (krok „Generated files are up to date”).
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §4.3 (ostatni akapit); rulingi R12 i R17 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); [plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzje D5 i D7 oraz „Global Constraints” (nagłówek plików generowanych).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §4.3 (ostatni akapit); rulingi R12 i R17 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); [plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzje D5 i D7 oraz „Global Constraints” (nagłówek plików generowanych).
 
 <a id="d05"></a>
 
@@ -303,7 +303,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - `src/shared/lib/auth/__tests__/permissions.test.ts` i `src/shared/lib/auth/__tests__/access-matrix.test.ts` (120 kombinacji definicji modułu, roli globalnej, roli w organizacji i `MULTI_ORG` oraz zgodność menu z macierzą, „decyzja 3”).
 - Brak importów serwerowych w `module.ts`: tylko pośrednio przez `npm run build`. Nie ma testu, który to sprawdza wprost.
 
-**Źródło.** Rulingi R3, R9 i R13 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); decyzje 2 i 3 do macierzy dostępu w nazwach testów `access-matrix.test.ts`.
+**Źródło.** Rulingi R3, R9 i R13 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); decyzje 2 i 3 do macierzy dostępu w nazwach testów `access-matrix.test.ts`.
 
 <a id="d06"></a>
 
@@ -340,7 +340,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - Zachowanie obu trybów: `src/shared/lib/auth/__tests__/access-matrix.test.ts`, `src/shared/lib/auth/__tests__/single-org-guard.test.ts` (z testem kompletności, który wylicza endpointy pluginu `organization` i wymaga guardu dla każdego endpointu zarządzania), `src/shared/lib/auth/__tests__/signup-endpoint.test.ts`, `src/features/organizations/services/__tests__/organization-isolation.integration.test.ts`.
 - E2E w dwóch trybach: projekty `core-auth` (`MULTI_ORG=false`) i `multi-org` (`MULTI_ORG=true`) w `playwright.config.ts`, uruchamiane przez `.github/workflows/e2e.yml`.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §3.1 i §9.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §3.1 i §9.
 
 <a id="d07"></a>
 
@@ -374,7 +374,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - Obecność filtra w nowym zapytaniu: guard organizacji w runtime ([D51](#d51)) dla zapytań przez delegata modelu. Raw SQL, zapytania zagnieżdżone, `Member` i `Invitation`: tylko konwencja i test izolacji, który dopisuje autor.
 - Wymagane `organizationId` z indeksem w tabelach domenowych: tylko konwencja. Żaden test nie czyta schematu Prisma pod tym kątem.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §3.1; [AGENTS.md](../AGENTS.md) i [CLAUDE.md](../CLAUDE.md), „Dane i organizacje”.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §3.1; [AGENTS.md](../AGENTS.md) i [CLAUDE.md](../CLAUDE.md), „Dane i organizacje”.
 
 <a id="d08"></a>
 
@@ -404,7 +404,7 @@ Poza szwami generowanymi rdzeń ma punkty wejścia, które woła kod modułu alb
 - `src/shared/lib/auth/__tests__/roles.test.ts`, `permissions.test.ts`, `access-matrix.test.ts`.
 - Uprawnienia ról globalnych w pluginie `admin` buduje `createAdminRoles` (`createAccessControl`) w `src/shared/lib/auth/admin-access.ts`: testy `src/shared/lib/auth/__tests__/admin-access.test.ts` i `auth-config.test.ts`.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §3.1 i §9; [AGENTS.md](../AGENTS.md), „Auth”.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §3.1 i §9; [AGENTS.md](../AGENTS.md), „Auth”.
 
 <a id="d09"></a>
 
@@ -439,7 +439,7 @@ Nie ma strony `initial-account`, a rejestracja nie ma logiki dla administratora:
 - `e2e/global-setup.ts` zakłada konto testowe tym skryptem przed testami e2e.
 - Brak strony `initial-account`: tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §1 i §9; commit `d7d9266` (`--role`).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §1 i §9; commit `d7d9266` (`--role`).
 
 <a id="d10"></a>
 
@@ -472,7 +472,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 - `e2e/core-auth.spec.ts` („rejestracja bez zaproszenia zwraca 403”).
 - Bramka mutacji obejmuje `src/features/auth/services/` ([D26](#d26)).
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §9; [plan 1](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md), „Review Focus”; rulingi R7 i R8 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §9; [plan 1](plans/2026-10-26-wa-kit-plan-1-core.md), „Review Focus”; rulingi R7 i R8 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md).
 
 <a id="d11"></a>
 
@@ -503,7 +503,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 - Sprawdzanie sesji w akcjach serwerowych: `src/__tests__/server-entrypoints-guard.test.ts` ([D24](#d24)). Test nie sprawdza ról.
 - To, że nowa strona woła `requireModuleAccess`: tylko konwencja. Nie ma testu, który przegląda strony.
 
-**Źródło.** Ruling R21 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); commit `48e7f6e`; [AGENTS.md](../AGENTS.md), „Dane i organizacje”; decyzje 1 i 3 do macierzy dostępu w nazwach testów `access-matrix.test.ts`.
+**Źródło.** Ruling R21 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); commit `48e7f6e`; [AGENTS.md](../AGENTS.md), „Dane i organizacje”; decyzje 1 i 3 do macierzy dostępu w nazwach testów `access-matrix.test.ts`.
 
 <a id="d12"></a>
 
@@ -524,7 +524,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 - `src/app/[locale]/no-organization/__tests__/page.test.tsx` (przekierowanie na `/dashboard`, lista organizacji) i `src/app/[locale]/(app)/__tests__/layout.test.tsx` („użytkownik bez członkostwa → przekierowanie na /no-organization, nie 500”).
 - Położenie strony poza `(app)`: tylko konwencja.
 
-**Źródło.** Ruling R19 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md).
+**Źródło.** Ruling R19 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md).
 
 <a id="d13"></a>
 
@@ -546,7 +546,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 
 **Jak egzekwowana.** W repozytorium kitu: plik `prisma/migrations/.gitignore`. W projekcie klienta: brak ignorowania, bo plik jest w `kitOnly` i `wa create` go nie kopiuje. To, że projekt commituje migracje: tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §5 i §9; rulingi R2 i R22 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); [plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D8; `kit/kit.json` (`kitOnly`).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §5 i §9; rulingi R2 i R22 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); [plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D8; `kit/kit.json` (`kitOnly`).
 
 <a id="d14"></a>
 
@@ -575,7 +575,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 - Ręczna zmiana regionów: job `verify` w `.github/workflows/ci.yml` ([D04](#d04)).
 - Modele modułu we własnym pliku: tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §4.2, §4.3 i §9; ruling R16 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md).
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §4.2, §4.3 i §9; ruling R16 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md).
 
 <a id="d15"></a>
 
@@ -598,7 +598,7 @@ Strona `/sign-up` przy wyłączonej rejestracji i bez `invitationId` przekierowu
 
 **Jak egzekwowana.** Nie ma reguły lintera przeciw `console.log`, więc to, że kod loguje przez `logger`, jest tylko konwencją. Testy loggera (`src/shared/lib/__tests__/logger.test.ts`) sprawdzają tylko atrybuty błędu (`err.type`, `err.message` i `err.stacktrace`) we wpisie z `logger.error`, który trafia do eksportera OpenTelemetry.
 
-**Źródło.** Ruling R15 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); [design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §3.
+**Źródło.** Ruling R15 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); [design doc](specs/2026-10-26-wa-kit-design.md) §3.
 
 <a id="d16"></a>
 
@@ -656,7 +656,7 @@ Problemy trafiają do jednego komunikatu `Nieprawidłowe zmienne środowiskowe: 
 
 **Jak egzekwowana.** Guard w kodzie: `verifyEnvOnStartup` przy starcie serwera ([D48](#d48)) i `parseEnv` przy pierwszym odczycie `env`. Testy: `src/shared/lib/__tests__/env.test.ts` (flagi, sekret, adres, produkcja, `.env.example` jako `.env`).
 
-**Źródło.** Commit `494224e`; ruling R18 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); audyt testów planu 1 (znaleziska P1–P3).
+**Źródło.** Commit `494224e`; ruling R18 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); audyt testów planu 1 (znaleziska P1–P3).
 
 <a id="d18"></a>
 
@@ -690,7 +690,7 @@ Błąd wysyłki nie rzuca wyjątku: funkcja zapisuje błąd w logu (z zamaskowan
 - `src/shared/lib/__tests__/env.test.ts` („produkcja bez RESEND_API_KEY → błąd z nazwą zmiennej”).
 - E2E czyta maile z mailpit (`e2e/helpers.ts`); `.github/workflows/e2e.yml` uruchamia mailpit jako usługę i ustawia `SMTP_URL`.
 
-**Źródło.** [Plan 1](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md) (zadanie z `mailer.ts` i zadanie z infrastrukturą, „SMTP do mailpit, jeśli `SMTP_URL` ustawione”); [AGENTS.md](../AGENTS.md), „Mail”; commity `376a80f` i `4219061`.
+**Źródło.** [Plan 1](plans/2026-10-26-wa-kit-plan-1-core.md) (zadanie z `mailer.ts` i zadanie z infrastrukturą, „SMTP do mailpit, jeśli `SMTP_URL` ustawione”); [AGENTS.md](../AGENTS.md), „Mail”; commity `376a80f` i `4219061`.
 
 <a id="d19"></a>
 
@@ -865,7 +865,7 @@ Reguła działa w dwóch miejscach na serwerze: rola `admin` dostaje uprawnienie
 - Hook `.claude/hooks/block-comments.mjs`, zarejestrowany w `.claude/settings.json` jako `PreToolUse` dla `Edit|Write`. Blokuje edycję, która dodaje komentarz (kod wyjścia 2, lista znalezionych linii). Testy hooka: `.claude/hooks/block-comments.test.mjs` (`npm run test:hooks`, część `npm run verify`).
 - Hook działa tylko w Claude Code. Zmian wprowadzonych ręcznie, przez innych agentów albo przez zapis z powłoki nie zatrzymuje nic: nie ma reguły ESLint ani kontroli w CI.
 
-**Źródło.** [CLAUDE.md](../CLAUDE.md) i [AGENTS.md](../AGENTS.md), „Bez komentarzy w kodzie”; [plan 1](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md), „Global Constraints”; commit `4e2c32b`.
+**Źródło.** [CLAUDE.md](../CLAUDE.md) i [AGENTS.md](../AGENTS.md), „Bez komentarzy w kodzie”; [plan 1](plans/2026-10-26-wa-kit-plan-1-core.md), „Global Constraints”; commit `4e2c32b`.
 
 <a id="d24"></a>
 
@@ -931,7 +931,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 - Definicje agentów w `.claude/agents/`.
 - Rozdzielenie testera i implementera, literały i czerwony przebieg przed implementacją: tylko konwencja procesu, sprawdzana przez recenzenta i mierzona mutacjami ([D26](#d26)).
 
-**Uwaga (2026-11-23).** Od `core` 0.15.0 plik fazy to `.gato/phase` (zadanie 2 planu `docs/superpowers/plans/2026-11-22-agent-workflow.md`, [ADR-57](adrs/57-the-agent-workflow-is-shipped-by-gatojs.md)). Hook czyta jeszcze dawny `.superpowers/phase` do `core` 0.17.0 ([Znane ograniczenia](znane-ograniczenia.md#dawny-plik-fazy)). Ścieżka `.superpowers/phase` w tym wpisie opisuje decyzję z chwili jej podjęcia.
+**Uwaga (2026-11-23).** Od `core` 0.15.0 plik fazy to `.gato/phase` (zadanie 2 planu `docs/plans/2026-11-22-agent-workflow.md`, [ADR-57](adrs/57-the-agent-workflow-is-shipped-by-gatojs.md)). Hook czyta jeszcze dawny `.superpowers/phase` do `core` 0.17.0 ([Znane ograniczenia](znane-ograniczenia.md#dawny-plik-fazy)). Ścieżka `.superpowers/phase` w tym wpisie opisuje decyzję z chwili jej podjęcia.
 
 **Źródło.** Commity `0650fc4` i `e40c0e8`; [AGENTS.md](../AGENTS.md), „Testy, które próbują złamać kod”; [CLAUDE.md](../CLAUDE.md), „Testy”; research i audyt testów planu 1.
 
@@ -1008,7 +1008,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 - `src/i18n/__tests__/merge-messages.test.ts` (kolizje, nieprawidłowe klucze, klucze z prototypu `Object`).
 - Zgodność nazwy katalogu z `key`: tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §3 i §4.3; ruling R4 w [handoffie planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md); [AGENTS.md](../AGENTS.md), „i18n”; commity `b27c07b` i `baeca4e`.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §3 i §4.3; ruling R4 w [handoffie planu 1](notes/2026-10-26-plan-1-handoff.md); [AGENTS.md](../AGENTS.md), „i18n”; commity `b27c07b` i `baeca4e`.
 
 <a id="d28"></a>
 
@@ -1047,7 +1047,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 - CLI poza workspace'ami i bez zależności w `package.json` aplikacji: test własności zatrzyma zależność w root `package.json` bez właściciela, ale samego położenia CLI pilnuje tylko konwencja.
 - Dystrybucja przez tag: tylko konwencja ([D46](#d46)).
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzje D1 i D2; commit `cdeb794`; [kit/CLAUDE.md](../kit/CLAUDE.md), „Bundel CLI”.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzje D1 i D2; commit `cdeb794`; [kit/CLAUDE.md](../kit/CLAUDE.md), „Bundel CLI”.
 
 <a id="d29"></a>
 
@@ -1068,7 +1068,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 
 **Jak egzekwowana.** Tylko konwencja. Job `assemble` w `.github/workflows/kit.yml` uruchamia `npm run verify` w złożonym projekcie bez pakietów, więc zatrzyma zmianę, po której `turbo` bez pakietów kończy się błędem, ale nie zmianę samej listy.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D3; [design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §4.3.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D3; [design doc](specs/2026-10-26-wa-kit-design.md) §4.3.
 
 <a id="d30"></a>
 
@@ -1101,7 +1101,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 - Testy `kit/cli/src/assemble/__tests__/package-json.test.ts` (na przykład „zaleznosc podbita w projekcie zostaje w wersji projektu”) i `kit/cli/src/commands/__tests__/add.test.ts` (ostrzeżenia o konflikcie).
 - W projekcie klienta nic nie pilnuje zgodności `package.json` z manifestami: test własności nie trafia do projektu.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D4; [plan „drobiazgi”](superpowers/plans/2026-10-28-wa-kit-cli-drobiazgi.md), zadania 3 i 4.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D4; [plan „drobiazgi”](plans/2026-10-28-wa-kit-cli-drobiazgi.md), zadania 3 i 4.
 
 <a id="d31"></a>
 
@@ -1127,7 +1127,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 
 **Jak egzekwowana.** Bramka CLI: testy `kit/cli/src/assemble/__tests__/hash.test.ts` oraz „zmiana tylko w treści regionu wa:* nie liczy się jako zmiana” i „zmiana poza regionem w pliku regionów liczy się jako zmiana” w `kit/cli/src/commands/__tests__/remove.test.ts`.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D5; commit `d3bbfce`.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D5; commit `d3bbfce`.
 
 <a id="d32"></a>
 
@@ -1154,7 +1154,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 
 **Jak egzekwowana.** Job `assemble` w `.github/workflows/kit.yml`, krok „No placeholders left in the project” (`git grep` napisów `WA App`, `wa-app`, `wa_app` poza testami, `package-lock.json` i `.wa/bin/`). Testy `kit/cli/src/assemble/__tests__/placeholders.test.ts` w bramce CLI. Brak podmiany w testach: tylko konwencja.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D6; `kit/kit.json`.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D6; `kit/kit.json`.
 
 <a id="d33"></a>
 
@@ -1179,7 +1179,7 @@ Audyt testów planu 1 potwierdził to w repozytorium: testy były słabe tam, gd
 - Bramka CLI: `kit/cli/src/manifest/__tests__/schema.test.ts` i „wybrane języki trafiają do pliku locales.generated.ts” w `kit/cli/src/commands/__tests__/create.test.ts`.
 - Zgodność pliku z `.wa/kit.json`: job `verify` w `.github/workflows/ci.yml` ([D04](#d04)).
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D7.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D7.
 
 <a id="d34"></a>
 
@@ -1208,7 +1208,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Bramka CLI: testy w `kit/cli/src/commands/__tests__/remove.test.ts`, na przykład „zmieniony plik bez --force kończy się błędem i nie zmienia projektu” i „zmiana pliku modułu z --force usuwa moduł mimo zmian”.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D9; commit `b2128d9`.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D9; commit `b2128d9`.
 
 <a id="d35"></a>
 
@@ -1229,7 +1229,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Bramka CLI: `kit/cli/src/commands/__tests__/create.test.ts` (na przykład „bez flagi setup nie uruchamia bazy, migracji ani admin:create”, „setup bez adminEmail pomija admin:create”) i `kit/cli/src/__tests__/args.test.ts` (`--setup` z `--no-install`).
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D10.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D10.
 
 <a id="d36"></a>
 
@@ -1258,7 +1258,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Bramka CLI: `kit/cli/src/manifest/__tests__/kit-state.test.ts`, `kit/cli/src/commands/__tests__/remove.test.ts`, `add.test.ts`, `kit-sync.test.ts`.
 - Job `assemble` w `.github/workflows/kit.yml`, krok „Project module is registered without editing core tests” (fikstura `kit/cli/src/__tests__/fixtures/project-module/`).
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D11; commit `1f1ec7f`; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D11; commit `1f1ec7f`; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”.
 
 <a id="d37"></a>
 
@@ -1276,7 +1276,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Job `assemble` w `.github/workflows/kit.yml`, krok „Project module is registered without editing core tests” (`npm test` po dodaniu fikstury `notes`), oraz test spójności w `npm run verify`.
 
-**Źródło.** [Plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D12; commit `6f4c758`; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”.
+**Źródło.** [Plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D12; commit `6f4c758`; [AGENTS.md](../AGENTS.md), „Moduły i pliki generowane”.
 
 <a id="d38"></a>
 
@@ -1315,7 +1315,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - `readKitState` (`kit/cli/src/manifest/kit-state.ts`) sprawdza `.wa/kit.json` schematem Zod przy każdej komendzie, która go czyta (testy `kit/cli/src/manifest/__tests__/kit-state.test.ts`).
 - Podbicie `version` po zmianie plików modułu: tylko konwencja.
 
-**Źródło.** [Design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §4.1, §4.2, §6, §7 i §9; [plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), architektura i zadania 2–3; [plan „drobiazgi”](superpowers/plans/2026-10-28-wa-kit-cli-drobiazgi.md), zadanie 3; [kit/CLAUDE.md](../kit/CLAUDE.md), „Moduły i manifest”.
+**Źródło.** [Design doc](specs/2026-10-26-wa-kit-design.md) §4.1, §4.2, §6, §7 i §9; [plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), architektura i zadania 2–3; [plan „drobiazgi”](plans/2026-10-28-wa-kit-cli-drobiazgi.md), zadanie 3; [kit/CLAUDE.md](../kit/CLAUDE.md), „Moduły i manifest”.
 
 <a id="d39"></a>
 
@@ -1355,7 +1355,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Testy modułów: `src/features/audit-logs/components/__tests__/audit-action-labels.test.ts`, `src/features/api-keys/services/__tests__/api-scopes.test.ts`, `src/features/api-keys/components/__tests__/api-scope-labels.test.ts`, `src/features/uploads/services/__tests__/upload-purposes.test.ts` (duplikaty i typy zabronione).
 - Brak paczek kitu w zależnościach aplikacji i to, że moduł nie edytuje plików rdzenia: tylko konwencja.
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2, §5–§8 i §10; [plan 3](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), „Architecture”; commity `c8a0ffd` i `2199cea`; [design doc](superpowers/specs/2026-10-26-wa-kit-design.md) §1, §2 i §9.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2, §5–§8 i §10; [plan 3](plans/2026-10-29-wa-kit-plan-3-modules.md), „Architecture”; commity `c8a0ffd` i `2199cea`; [design doc](specs/2026-10-26-wa-kit-design.md) §1, §2 i §9.
 
 <a id="d40"></a>
 
@@ -1390,7 +1390,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Bramka mutacji: `src/shared/lib/audit.ts` i `src/features/audit-logs/services/` są na liście `critical` w `mutation-gate.json` ([D26](#d26)).
 - Wołanie `trackAudit` po każdej zmianie danych: tylko konwencja.
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2, §5 i §8; commity `c8a0ffd`, `33b4edc` i `c8b5f74`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2, §5 i §8; commity `c8a0ffd`, `33b4edc` i `c8b5f74`.
 
 <a id="d41"></a>
 
@@ -1421,7 +1421,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Bramka mutacji: `src/features/audit-logs/services/` w `critical` ([D26](#d26)).
 - Brak retencji: stan kodu, bez mechanizmu.
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2 i §5; [plan 3](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), „Review Focus” pkt 4; commity `012fe4d` i `3746be8`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2 i §5; [plan 3](plans/2026-10-29-wa-kit-plan-3-modules.md), „Review Focus” pkt 4; commity `012fe4d` i `3746be8`.
 
 <a id="d42"></a>
 
@@ -1449,7 +1449,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** `src/features/audit-logs/services/__tests__/organization-audit-events.test.ts`, `src/features/audit-logs/__tests__/auth-plugin.integration.test.ts` (prawdziwa instancja better-auth i baza, job `integration` w `.github/workflows/ci.yml`); bramka mutacji obejmuje `src/features/audit-logs/services/`.
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §5 i §10; commity `9569cbc` i `999e651`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §5 i §10; commity `9569cbc` i `999e651`.
 
 <a id="d43"></a>
 
@@ -1483,7 +1483,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Walidacja peppera: `envSchema` modułu przy starcie serwera ([D48](#d48)) i przy pierwszym odczycie `env` ([D17](#d17)).
 - Bramka mutacji: `src/features/api-keys/services/` w `critical` ([D26](#d26)).
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §6; [plan 3](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), „Global Constraints” (prefiks klucza) i „Review Focus” pkt 3; commity `102b706`, `946e66d`, `a6cffb0`, `97067f4`, `d2cf343`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §6; [plan 3](plans/2026-10-29-wa-kit-plan-3-modules.md), „Global Constraints” (prefiks klucza) i „Review Focus” pkt 3; commity `102b706`, `946e66d`, `a6cffb0`, `97067f4`, `d2cf343`.
 
 <a id="d44"></a>
 
@@ -1521,7 +1521,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - `src/features/uploads/services/__tests__/read-upload.test.ts` i `read-upload.integration.test.ts` („plik ORGANIZATION z aktywną organizacją pliku daje 200 z private, no-store…”), `validate-upload.test.ts`, `uploads-isolation.integration.test.ts`, `src/features/uploads/services/commands/__tests__/create-upload.test.ts` („usuwa obiekt z tym samym kluczem i zwraca 500, gdy zapis rekordu pada”), `upload-commands.test.ts`, `storage.integration.test.ts` na prawdziwym MinIO (job `integration` w `.github/workflows/ci.yml` z krokami z [D45](#d45)).
 - Bramka mutacji: `src/features/uploads/services/` w `critical` ([D26](#d26)).
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2 i §7; [plan 3](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), „Review Focus” pkt 1 i 2; commity `c6c26c4`, `2199cea`, `19d18d6`, `0b5c91d`, `2e557c3`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2 i §7; [plan 3](plans/2026-10-29-wa-kit-plan-3-modules.md), „Review Focus” pkt 1 i 2; commity `c6c26c4`, `2199cea`, `19d18d6`, `0b5c91d`, `2e557c3`.
 
 <a id="d45"></a>
 
@@ -1551,7 +1551,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Bramka CLI: `kit/cli/src/generate/__tests__/ci-steps.test.ts` (wcięcie, kolejność, „ci.yml bez markerów i bez ciSteps → sukces, ci.yml bajt w bajt bez zmian”, „ci.yml bez markerów, a moduł ma ciSteps → błąd brak regionu i żaden plik nie zmieniony”). Zgodność regionu z manifestami: job `verify` w `.github/workflows/ci.yml` ([D04](#d04)). Job `assemble` w `.github/workflows/kit.yml` uruchamia MinIO własnymi krokami dla kombinacji z `uploads`.
 
-**Źródło.** [Spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md) §7; commity `2e8db6e` i `1753a2d`.
+**Źródło.** [Spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md) §7; commity `2e8db6e` i `1753a2d`.
 
 <a id="d46"></a>
 
@@ -1576,7 +1576,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Wersja źródła: guard w kodzie (`resolveKitSource`) i testy `kit/cli/src/kit/__tests__/source.test.ts` (na przykład „tag w klonie wynika z wersji projektu”, „lokalny kit w wersji 0.1.0 przy projekcie 9.9.9 kończy się błędem z obiema wersjami”). Ustawienie tagu przy wydaniu: tylko konwencja.
 
-**Źródło.** [kit/CLAUDE.md](../kit/CLAUDE.md), „Składanie i wydanie”; `kit/cli/src/kit/source.ts`; [plan 2](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D2.
+**Źródło.** [kit/CLAUDE.md](../kit/CLAUDE.md), „Składanie i wydanie”; `kit/cli/src/kit/source.ts`; [plan 2](plans/2026-10-27-wa-kit-plan-2-cli.md), decyzja D2.
 
 <a id="d47"></a>
 
@@ -1616,7 +1616,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 
 **Jak egzekwowana.** Bramka CLI: `kit/cli/src/commands/__tests__/update.test.ts`, `update-rollback.test.ts` i `update-source.test.ts` oraz `kit/cli/src/update/__tests__/` (`plan.test.ts`, `merge.test.ts`, `snapshot.test.ts`, `version.test.ts`) na repozytoriach kitu z tagami tworzonymi w teście. `src/update/` i `src/commands/` są na liście `critical` w `kit/cli/mutation-gate.json`. Wymóg czystego drzewa i zakaz obniżania wersji: guardy w kodzie (`assertCleanTree`, `checkVersions`).
 
-**Źródło.** [Spec `wa update`](superpowers/specs/2026-11-03-wa-update-design.md) (§ 12: podział decyzji między Jakuba i Claude); [plan `wa update`](superpowers/plans/2026-11-03-wa-update.md); commity `de54292..cdf13ba`.
+**Źródło.** [Spec `wa update`](specs/2026-11-03-wa-update-design.md) (§ 12: podział decyzji między Jakuba i Claude); [plan `wa update`](plans/2026-11-03-wa-update.md); commity `de54292..cdf13ba`.
 
 <a id="d48"></a>
 
@@ -1656,7 +1656,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Guard w kodzie: `register()` w `src/instrumentation.ts` przy każdym starcie serwera Next.js.
 - Testy w `npm run verify`: `src/shared/lib/__tests__/env-startup.test.ts` (na przykład „błędne zmienne → kończy proces raz, kodem 1” i „faza next build → bez sprawdzenia, raportu i wyjścia”) oraz `src/__tests__/instrumentation.test.ts` („runtime nodejs z błędnym env i bez OTel → raport na console.error i process.exit(1)”).
 
-**Źródło.** [Spec providera storage](superpowers/specs/2026-11-04-uploads-storage-provider-design.md) §2, §4.2, §5 i §6; [plan](superpowers/plans/2026-11-04-uploads-storage-provider.md), Task 1; walidacja `env` w Ragenie (ADR-37, `packages/env/src/parse.ts`, `apps/web/src/instrumentation.ts`) w opisie specu.
+**Źródło.** [Spec providera storage](specs/2026-11-04-uploads-storage-provider-design.md) §2, §4.2, §5 i §6; [plan](plans/2026-11-04-uploads-storage-provider.md), Task 1; walidacja `env` w Ragenie (ADR-37, `packages/env/src/parse.ts`, `apps/web/src/instrumentation.ts`) w opisie specu.
 
 <a id="d49"></a>
 
@@ -1704,7 +1704,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Bramka mutacji: `src/features/uploads/services/` w `critical` ([D26](#d26)). `src/features/uploads/env.ts` nie jest we wzorcach `mutate` w `stryker.config.json`, dlatego reguły leżą w `services/`.
 - Profil Compose `s3` i katalog `/app/volumes/uploads` w obrazie: tylko konwencja. Job `assemble` buduje obraz (`docker build .`), ale nie sprawdza katalogu ani listy usług Compose.
 
-**Źródło.** [Spec providera storage](superpowers/specs/2026-11-04-uploads-storage-provider-design.md) §1–§6; [plan](superpowers/plans/2026-11-04-uploads-storage-provider.md), Task 2–6; commity `787fb39`, `c3b0a86`, `b435fda`, `cc7c13b`, `22bd604`, `a08b121`, `734391b` i `6c05f1f` (ruling R19); pakiet `storage` i ADR-27 Ragena oraz dokumentacja Railway ([wolumeny](https://docs.railway.com/volumes/reference), [Storage Buckets](https://docs.railway.com/storage-buckets)) w opisie specu.
+**Źródło.** [Spec providera storage](specs/2026-11-04-uploads-storage-provider-design.md) §1–§6; [plan](plans/2026-11-04-uploads-storage-provider.md), Task 2–6; commity `787fb39`, `c3b0a86`, `b435fda`, `cc7c13b`, `22bd604`, `a08b121`, `734391b` i `6c05f1f` (ruling R19); pakiet `storage` i ADR-27 Ragena oraz dokumentacja Railway ([wolumeny](https://docs.railway.com/volumes/reference), [Storage Buckets](https://docs.railway.com/storage-buckets)) w opisie specu.
 
 <a id="d50"></a>
 
@@ -1737,7 +1737,7 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Testy w `npm run verify`: `src/__tests__/architecture/*.test.ts`, na przykład „AGENTS.md o bajt za duży zgłasza rozmiar i limit”, „różny kształt to naruszenie w obie strony” i „import typu jest ignorowany”.
 - Bramka mutacji: `scripts/lib/architecture/` jest we wzorcach `mutate` w `stryker.config.json`, ale nie w `critical` w `mutation-gate.json`, bo to nie logika bezpieczeństwa.
 
-**Źródło.** [Spec harnessu z Ragena](superpowers/specs/2026-11-21-harness-from-ragen-design.md) §1–§3 i §6; [plan](superpowers/plans/2026-11-21-harness-from-ragen.md), Task 1; testy Ragena `tests/architecture/` (w tym `agent-instructions-fit-the-budget.test.ts`, `documented-commands-exist.test.ts`, `i18n-keys-exist-in-every-locale.test.ts`, `the-node-floor-is-one-number.test.ts`, `client-bundles-stay-browser-safe.test.ts`) w opisie specu.
+**Źródło.** [Spec harnessu z Ragena](specs/2026-11-21-harness-from-ragen-design.md) §1–§3 i §6; [plan](plans/2026-11-21-harness-from-ragen.md), Task 1; testy Ragena `tests/architecture/` (w tym `agent-instructions-fit-the-budget.test.ts`, `documented-commands-exist.test.ts`, `i18n-keys-exist-in-every-locale.test.ts`, `the-node-floor-is-one-number.test.ts`, `client-bundles-stay-browser-safe.test.ts`) w opisie specu.
 
 <a id="d51"></a>
 
@@ -1779,13 +1779,13 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Bramka mutacji: `src/shared/lib/tenant-scope/` w `critical` ([D26](#d26)).
 - Zwolnienie tylko z uzasadnionym powodem: `reason` niepusty sprawdza kod; to, czy powód jest uzasadniony, tylko recenzja.
 
-**Źródło.** [Spec harnessu z Ragena](superpowers/specs/2026-11-21-harness-from-ragen-design.md) §4; [plan](superpowers/plans/2026-11-21-harness-from-ragen.md), Task 2; `ragen-app/docs/tenant-scope-guard.md`, ADR-23 i `packages/platform-contracts/src/tenant-scope/` Ragena w opisie specu.
+**Źródło.** [Spec harnessu z Ragena](specs/2026-11-21-harness-from-ragen-design.md) §4; [plan](plans/2026-11-21-harness-from-ragen.md), Task 2; `ragen-app/docs/tenant-scope-guard.md`, ADR-23 i `packages/platform-contracts/src/tenant-scope/` Ragena w opisie specu.
 
 <a id="d52"></a>
 
 ## D52 · Skille projektowe, Task Router i allowlista `permissions` jako pliki rdzenia
 
-**Status:** obowiązuje · **Data:** 2026-11-21 · **Kto zdecydował:** Patryk (zakres i odrzucenie pluginu: [spec harnessu z Ragena](superpowers/specs/2026-11-21-harness-from-ragen-design.md) §5 i [plan](superpowers/plans/2026-11-21-harness-from-ragen.md), Task 3); wykonawca planu (lista reguł `permissions` dopasowana do składni Claude Code)
+**Status:** obowiązuje · **Data:** 2026-11-21 · **Kto zdecydował:** Patryk (zakres i odrzucenie pluginu: [spec harnessu z Ragena](specs/2026-11-21-harness-from-ragen-design.md) §5 i [plan](plans/2026-11-21-harness-from-ragen.md), Task 3); wykonawca planu (lista reguł `permissions` dopasowana do składni Claude Code)
 
 **Kontekst.** Instrukcje agenta w kicie to `CLAUDE.md` i `AGENTS.md`. Odsyłacze do dokumentacji były rozproszone po sekcjach `AGENTS.md`, a wiedza o powtarzalnych zadaniach (recenzja zmiany, podbicie zależności, nowa funkcja) była tylko w długich dokumentach repozytorium kitu, których projekt nie ma. Każda bramka i każda komenda tylko do odczytu wymagała zgody użytkownika, więc agent przerywał pracę na `npm run verify` czy `git diff`. Ragen (`ragen-app`) rozwiązuje to skillami w `.claude/skills/`, sekcją „Task Router” w `AGENTS.md` i listą `permissions.allow` w `.claude/settings.json`; spec przenosi te trzy elementy do kitu.
 
@@ -1815,4 +1815,4 @@ Dopiero potem usuwa pliki i puste katalogi, zależności ([D30](#d30)), wpis w `
 - Istnienie komend `npm run` i ścieżek cytowanych w `AGENTS.md` i `.claude/**/*.md` oraz rozmiar `AGENTS.md` pilnują testy architektury z [D50](#d50).
 - Zgodność treści skilli z kodem: tylko konwencja.
 
-**Źródło.** [Spec harnessu z Ragena](superpowers/specs/2026-11-21-harness-from-ragen-design.md) §5 i §6; [plan](superpowers/plans/2026-11-21-harness-from-ragen.md), Task 3; `ragen-app/.claude/skills/`, sekcja „Task Router” w `ragen-app/AGENTS.md` i `ragen-app/.claude/settings.json`; [dokumentacja uprawnień Claude Code](https://code.claude.com/docs/en/permissions).
+**Źródło.** [Spec harnessu z Ragena](specs/2026-11-21-harness-from-ragen-design.md) §5 i §6; [plan](plans/2026-11-21-harness-from-ragen.md), Task 3; `ragen-app/.claude/skills/`, sekcja „Task Router” w `ragen-app/AGENTS.md` i `ragen-app/.claude/settings.json`; [dokumentacja uprawnień Claude Code](https://code.claude.com/docs/en/permissions).

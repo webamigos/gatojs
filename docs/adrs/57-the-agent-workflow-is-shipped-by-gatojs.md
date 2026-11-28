@@ -2,7 +2,7 @@
 
 **Status:** Accepted (Patryk accepted the agent-workflow plan, #69, 2026-11-23)
 **Date:** 2026-11-23
-**Decided by:** an agent with Patryk (plan `docs/superpowers/plans/2026-11-22-agent-workflow.md`, 2026-11-22)
+**Decided by:** an agent with Patryk (plan `docs/plans/2026-11-22-agent-workflow.md`, 2026-11-22)
 
 ## Context
 
@@ -35,5 +35,5 @@ Until now that order was described as a mode of the superpowers plugin (`obra/su
 
 ## Sources
 
-- Plan `docs/superpowers/plans/2026-11-22-agent-workflow.md`, Task 1.
+- Plan `docs/plans/2026-11-22-agent-workflow.md`, Task 1.
 - Superpowers README, "Claude Code" section (`/plugin marketplace add obra/superpowers-marketplace`, `/plugin install superpowers@superpowers-marketplace`), and `obra/superpowers-marketplace` `.claude-plugin/marketplace.json` (`name: superpowers-marketplace`, plugin `superpowers`), checked 2026-11-23.

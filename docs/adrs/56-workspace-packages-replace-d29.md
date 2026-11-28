@@ -81,7 +81,7 @@ could hold a package: the `Dockerfile` copied only the root `package.json` and l
 
 ## Sources
 
-- Spec [2026-11-22-packages-design.md](../superpowers/specs/2026-11-22-packages-design.md) §2, §3 and §7.
-- Plan [2026-11-22-packages.md](../superpowers/plans/2026-11-22-packages.md), Task 1.
+- Spec [2026-11-22-packages-design.md](../specs/2026-11-22-packages-design.md) §2, §3 and §7.
+- Plan [2026-11-22-packages.md](../plans/2026-11-22-packages.md), Task 1.
 - Ragen's `a-scoped-dockerfile-installs-every-workspace-dep`, `one-test-runner-for-every-workspace` and
   `lint-staged-covers-every-workspace` architecture tests.

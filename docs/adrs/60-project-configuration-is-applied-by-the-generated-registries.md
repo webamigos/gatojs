@@ -50,5 +50,5 @@ The generated layout changed, so this is `kitFormat` 4 (`gato-cli` 0.7.0).
 
 ## Sources
 
-- `docs/superpowers/specs/2026-11-22-extensibility-design.md` §5.1, decisions 4A and 12A.
-- `docs/superpowers/plans/2026-11-23-extensibility.md`, Task 5; `docs/superpowers/plans/2026-11-25-gato-config.md`.
+- `docs/specs/2026-11-22-extensibility-design.md` §5.1, decisions 4A and 12A.
+- `docs/plans/2026-11-23-extensibility.md`, Task 5; `docs/plans/2026-11-25-gato-config.md`.

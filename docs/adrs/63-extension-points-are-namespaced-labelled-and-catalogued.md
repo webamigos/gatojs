@@ -42,5 +42,5 @@ The plan offered two ways for `npm run wa -- generate` to learn the declarations
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-extensibility-design.md` §5 and §5.10.
-- Plan `docs/superpowers/plans/2026-11-23-extensibility.md`, Task 18 and open question 10; detail in `docs/superpowers/plans/2026-11-27-extension-points-catalog.md`.
+- Spec `docs/specs/2026-11-22-extensibility-design.md` §5 and §5.10.
+- Plan `docs/plans/2026-11-23-extensibility.md`, Task 18 and open question 10; detail in `docs/plans/2026-11-27-extension-points-catalog.md`.

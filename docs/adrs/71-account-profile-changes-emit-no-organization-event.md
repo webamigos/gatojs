@@ -52,5 +52,5 @@ organization come from the code that knows who acted. Audit rows (`trackAudit`) 
 
 ## Sources
 
-- Plan `docs/superpowers/plans/2026-11-28-ui-consistency.md`.
+- Plan `docs/plans/2026-11-28-ui-consistency.md`.
 - ADR-61, ADR-70.

@@ -167,7 +167,7 @@ Pola `compose`, `selfhostCompose` i `ciSteps` wskazują pliki, które generator 
 
 - `ci/uploads.integration-steps.yml`: lista kroków joba (`- name: …`), którą generator wcina o sześć spacji i wstawia w regionie `wa:ci-integration` joba `integration` w `.github/workflows/ci.yml` i joba `stryker` w `.github/workflows/mutation.yml`; fragmenty kilku modułów oddziela pusta linia.
 
-Test własności sprawdza tylko pliki z `compose` (`composeOutsideModule`) i `selfhostCompose` (`selfhostComposeOutsideModule`); pliku z `ciSteps` nie sprawdza (R6 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md)). Na kopii kitu `ciSteps` modułu `uploads` przestawione na plik dopisany do `kitOnly` przeszło test własności, a `create --modules uploads` skończyło się błędem `ENOENT: no such file or directory, open '<projekt>/ci/other.yml'` i usunięciem katalogu projektu (sprawdzone). Plik kroków CI zawsze dopisuj do `files` modułu, którego dotyczy.
+Test własności sprawdza tylko pliki z `compose` (`composeOutsideModule`) i `selfhostCompose` (`selfhostComposeOutsideModule`); pliku z `ciSteps` nie sprawdza (R6 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md)). Na kopii kitu `ciSteps` modułu `uploads` przestawione na plik dopisany do `kitOnly` przeszło test własności, a `create --modules uploads` skończyło się błędem `ENOENT: no such file or directory, open '<projekt>/ci/other.yml'` i usunięciem katalogu projektu (sprawdzone). Plik kroków CI zawsze dopisuj do `files` modułu, którego dotyczy.
 
 Oba pliki `uploads` zawierają nazwę bucketu `wa-app-uploads`, dlatego są na liście `placeholderFiles` ([Placeholdery](#placeholdery)).
 
@@ -233,7 +233,7 @@ Na `758b557` przechodzi 16 testów (sprawdzone).
 Granice testu:
 
 - **Widzi tylko indeks gita.** Nowy plik bez właściciela przed `git add` jest niewidoczny i test przechodzi; po `git add` test zgłasza go w `unowned` (sprawdzone na kopii z nowym plikiem w nowym katalogu feature). Uruchamiaj test po `git add`, przed commitem.
-- **Nie liczy właścicieli zależności.** Ta sama zależność w dwóch manifestach, w tej samej sekcji i wersji, przechodzi test mimo jego nazwy (sprawdzone na kopii: `zod` dopisany do `dependencies` `audit-logs` obok `core`). `wa remove` takiego modułu zostawia zależność, dopóki deklaruje ją inny moduł. R10 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md).
+- **Nie liczy właścicieli zależności.** Ta sama zależność w dwóch manifestach, w tej samej sekcji i wersji, przechodzi test mimo jego nazwy (sprawdzone na kopii: `zod` dopisany do `dependencies` `audit-logs` obok `core`). `wa remove` takiego modułu zostawia zależność, dopóki deklaruje ją inny moduł. R10 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md).
 - **Nie sprawdza `ciSteps`** ([wyżej](#pliki-uslug-i-ci)).
 - **Nie trafia do projektu.** Test leży w `packages/gato-cli`; w projekcie klienta nic nie pilnuje kompletności manifestów.
 
@@ -295,7 +295,7 @@ Reguły dla osoby, która dodaje plik do kitu:
 
 - Plik, który zawiera nazwę projektu, slug albo nazwę bazy, dopisz do `placeholderFiles`. Inaczej trafi do projektu z `wa_app` i na przykład kilka projektów na jednej maszynie użyje tej samej bazy testowej `wa_app_test`.
 - W pliku z listy nie używaj tych napisów w innym znaczeniu: zostaną podmienione.
-- Testów nie dopisuj do listy. To tylko konwencja, kod jej nie sprawdza (R7 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md)). Plan 3 dopisał na chwilę dwa testy `uploads` i wycofał je w następnym commicie (`c6c26c4`, `76b5956`).
+- Testów nie dopisuj do listy. To tylko konwencja, kod jej nie sprawdza (R7 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md)). Plan 3 dopisał na chwilę dwa testy `uploads` i wycofał je w następnym commicie (`c6c26c4`, `76b5956`).
 
 Job `assemble` w `kit.yml` sprawdza w złożonym projekcie, że poza testami (`**/__tests__/**`, `**/*.test.*`), `package-lock.json` i `.wa/bin/**` nie został żaden z trzech napisów (krok „No placeholders left in the project”). Ten sam `git grep` w projekcie `acme-app` złożonym ze wszystkimi modułami nie znalazł nic (kod 1, sprawdzone).
 
@@ -334,7 +334,7 @@ npm run build --prefix packages/gato-cli
 
 Bundel zawiera komentarze ze ścieżkami modułów, na przykład `// node_modules/zod/v4/core/util.js`, liczonymi od `packages/gato-cli`. Buduj go z zależnościami zainstalowanymi przez `npm ci` w korzeniu repozytorium (workspace `packages/gato-cli`, [ADR-56](adrs/56-workspace-packages-replace-d29.md)). Na kopii z `kit/cli/node_modules` jako dowiązaniem symbolicznym do innego katalogu esbuild wpisał w komentarze pełne ścieżki docelowe i zmienił 96 linii bundla bez zmiany kodu (sprawdzone).
 
-**Który krok CI zatrzymuje nieaktualny bundel.** W jobie `cli` w `kit.yml` krok „Verify CLI” (`npm run verify --prefix packages/gato-cli`) kończy się przebudową bundla. Następny krok, „Kit state and generated files are up to date”, robi `git diff --exit-code` na całym drzewie, więc to on zatrzymuje pull request z nieaktualnym bundlem. Na kopii z commitem, który zmienił tekst w `packages/gato-cli/src/bin.ts` bez przebudowy, ten krok wykazał różnicę w `.wa/bin/wa.mjs` (sprawdzone, kroki joba uruchomione lokalnie po kolei). Ostatni krok, „Bundle is up to date” (`git diff --exit-code -- .wa/bin/wa.mjs`), po udanym poprzednim zawsze przechodzi; zdanie w `kit/CLAUDE.md`, że nieaktualny bundel zatrzymuje ten właśnie krok, jest nieścisłe (R3 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md)).
+**Który krok CI zatrzymuje nieaktualny bundel.** W jobie `cli` w `kit.yml` krok „Verify CLI” (`npm run verify --prefix packages/gato-cli`) kończy się przebudową bundla. Następny krok, „Kit state and generated files are up to date”, robi `git diff --exit-code` na całym drzewie, więc to on zatrzymuje pull request z nieaktualnym bundlem. Na kopii z commitem, który zmienił tekst w `packages/gato-cli/src/bin.ts` bez przebudowy, ten krok wykazał różnicę w `.wa/bin/wa.mjs` (sprawdzone, kroki joba uruchomione lokalnie po kolei). Ostatni krok, „Bundle is up to date” (`git diff --exit-code -- .wa/bin/wa.mjs`), po udanym poprzednim zawsze przechodzi; zdanie w `kit/CLAUDE.md`, że nieaktualny bundel zatrzymuje ten właśnie krok, jest nieścisłe (R3 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md)).
 
 <a id="bramka-cli"></a>
 
@@ -410,7 +410,7 @@ Workflow `.github/workflows/kit.yml` działa przy pushu do `main` i przy pull re
 | Install dependencies (root and workspaces) | `npm ci` | Główny lockfile niezgodny z `package.json` albo z `packages/gato-cli/package.json`. |
 | Verify CLI | `npm run verify --prefix packages/gato-cli` | Błąd lintu, typów albo testu CLI, w tym testu własności. |
 | Kit state and generated files are up to date | `npm run wa -- kit sync && npm run wa -- generate && git diff --exit-code` | `.wa/kit.json`, pliki generowane albo regiony niezgodne z manifestami; nieaktualny bundel ([wyżej](#bundel)). |
-| Bundle is up to date | `git diff --exit-code -- .wa/bin/wa.mjs` | Nic: po udanym poprzednim kroku zawsze przechodzi (R3 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md)). |
+| Bundle is up to date | `git diff --exit-code -- .wa/bin/wa.mjs` | Nic: po udanym poprzednim kroku zawsze przechodzi (R3 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md)). |
 
 **Job `assemble`** („Assemble (`<combo>`)”) działa po `cli`, z usługą Postgres 16, osobno dla każdej kombinacji modułów:
 
@@ -477,7 +477,7 @@ GITHUB_TOKEN=$(gh auth token) kit/release/node_modules/.bin/semantic-release --d
 
 Tag `v0.1.0` ustawił człowiek, z adnotacją (`git cat-file -p v0.1.0`), dlatego `git clone --branch v0.1.0` wypisuje ostrzeżenie `… is not a commit!` i komunikat o odłączonym HEAD; wyjaśnia to [16](16-cli-wa.md#one-liner). Tagi z semantic-release są lekkie.
 
-Nic nie sprawdza podbicia wersji modułu: zmiana plików modułu bez podbicia przechodzi przez obie bramki i CI (R12 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md)).
+Nic nie sprawdza podbicia wersji modułu: zmiana plików modułu bez podbicia przechodzi przez obie bramki i CI (R12 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md)).
 
 <a id="nowy-modul-kitu"></a>
 
@@ -485,9 +485,9 @@ Nic nie sprawdza podbicia wersji modułu: zmiana plików modułu bez podbicia pr
 
 Ta sekcja dotyczy modułu kitu, czyli kodu, który trafi do wielu projektów. Funkcję jednego projektu dodajesz jako moduł projektu ([tutorial 09](09-nowy-modul.md), [16](16-cli-wa.md#moduly-projektu)). Kod feature piszesz tak samo jak w tutorialu ([09b](09b-implementacja-i-bramki.md)); różnią się rejestracja, własność plików i CI.
 
-Kroki opisują, co zrobił plan 3 ([plan](superpowers/plans/2026-10-29-wa-kit-plan-3-modules.md), który dodał do kitu moduły `audit-logs`, `api-keys` i `uploads`; commity `git log --oneline 5b2d308..76ca2d7`). Przy każdym kroku stoi commit, który go wykonał. To, czego plan 3 nie robił konsekwentnie, a co warto robić, oznacza **Zalecenie**.
+Kroki opisują, co zrobił plan 3 ([plan](plans/2026-10-29-wa-kit-plan-3-modules.md), który dodał do kitu moduły `audit-logs`, `api-keys` i `uploads`; commity `git log --oneline 5b2d308..76ca2d7`). Przy każdym kroku stoi commit, który go wykonał. To, czego plan 3 nie robił konsekwentnie, a co warto robić, oznacza **Zalecenie**.
 
-**Moduł kitu a pliki rdzenia.** `AGENTS.md` („Moduły i pliki generowane”) i `CLAUDE.md` mówią: „Moduł nie edytuje plików rdzenia”. Plan 3 tej reguły nie przestrzegał dosłownie: każdy z trzech modułów wymagał zmian w plikach `core` (szwy, konfiguracja testów, bramka mutacji), a większość tych zmian weszła w commitach modułów, bez podbicia wersji `core`. Rozjazd reguły z praktyką opisuje R12 w [notatce rozbieżności części 2](superpowers/notes/2026-10-30-docs-part-2-discrepancies.md). `kit/CLAUDE.md` („Moduły i manifest”) ustala zasadę: zmianę rdzenia, której moduł wymaga, robi się osobnym commitem z podbiciem wersji `core`. Kroki 1, 6, 7 i 10 niżej dotyczą plików rdzenia.
+**Moduł kitu a pliki rdzenia.** `AGENTS.md` („Moduły i pliki generowane”) i `CLAUDE.md` mówią: „Moduł nie edytuje plików rdzenia”. Plan 3 tej reguły nie przestrzegał dosłownie: każdy z trzech modułów wymagał zmian w plikach `core` (szwy, konfiguracja testów, bramka mutacji), a większość tych zmian weszła w commitach modułów, bez podbicia wersji `core`. Rozjazd reguły z praktyką opisuje R12 w [notatce rozbieżności części 2](notes/2026-10-30-docs-part-2-discrepancies.md). `kit/CLAUDE.md` („Moduły i manifest”) ustala zasadę: zmianę rdzenia, której moduł wymaga, robi się osobnym commitem z podbiciem wersji `core`. Kroki 1, 6, 7 i 10 niżej dotyczą plików rdzenia.
 
 1. **Szew w rdzeniu, jeśli moduł go potrzebuje.** Punkty wejścia, z których korzystają moduły planu 3, powstały w rdzeniu:
    - osobnym commitem z podbiciem `core`: `trackAudit` i deklaracje `auditActions`, `apiScopes`, `uploadPurposes` w `defineModule` (`c8a0ffd`, `core` `0.2.0`);
