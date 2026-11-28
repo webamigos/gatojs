@@ -176,6 +176,11 @@ export const regionTargets: RegionTarget[] = [
     body: ciStepsBody,
   },
   { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
+  {
+    file: "docker/worker.Dockerfile",
+    marker: "workspaces",
+    body: workspacesBody,
+  },
 ];
 
 export const REGION_FILES: string[] = regionTargets

@@ -13,7 +13,9 @@ export type CatalogKind =
   | "events"
   | "commands"
   | "authPaths"
-  | "permissions";
+  | "permissions"
+  | "jobs"
+  | "schedules";
 export type CatalogRow = {
   key: string;
   module: string;
@@ -31,6 +33,8 @@ export const CATALOG_KINDS: readonly CatalogKind[] = [
   "commands",
   "authPaths",
   "permissions",
+  "jobs",
+  "schedules",
 ];
 export const APP_EXTENSION_POINTS_FILE =
   "src/shared/lib/modules/extension-points.json";
@@ -48,6 +52,8 @@ const FILE_KEY_TO_KIND = {
   commands: "commands",
   authPaths: "authPaths",
   permissions: "permissions",
+  jobs: "jobs",
+  schedules: "schedules",
 } as const satisfies Record<string, Exclude<CatalogKind, "modules">>;
 
 const stabilitySchema = z.enum(["stable", "experimental"], {
@@ -79,6 +85,8 @@ const pointFields = {
   commands: pointsSchema,
   authPaths: pointsSchema,
   permissions: pointsSchema,
+  jobs: pointsSchema,
+  schedules: pointsSchema,
 };
 
 const featureFileSchema = z.strictObject({
@@ -157,6 +165,8 @@ function emptyCatalog(): ExtensionPointCatalog {
     commands: [],
     authPaths: [],
     permissions: [],
+    jobs: [],
+    schedules: [],
   };
 }
 
@@ -216,6 +226,8 @@ const UNION_TYPES: readonly [string, CatalogKind][] = [
   ["EventName", "events"],
   ["CommandKey", "commands"],
   ["PermissionKey", "permissions"],
+  ["JobName", "jobs"],
+  ["ScheduleId", "schedules"],
 ];
 
 function renderTsRow(row: CatalogRow): string {
@@ -303,6 +315,16 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
     "permissions",
     "Permissions",
     "Check with `can(context, key)`; change default roles under `modules.<module>.permissions`.",
+  ],
+  [
+    "jobs",
+    "Jobs",
+    "Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jobs.ts`.",
+  ],
+  [
+    "schedules",
+    "Schedules",
+    "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.",
   ],
 ];
 

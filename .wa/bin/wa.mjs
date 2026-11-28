@@ -647,7 +647,12 @@ var regionTargets = [
     marker: "ci-integration",
     body: ciStepsBody
   },
-  { file: "Dockerfile", marker: "workspaces", body: workspacesBody }
+  { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
+  {
+    file: "docker/worker.Dockerfile",
+    marker: "workspaces",
+    body: workspacesBody
+  }
 ];
 var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
 function hasAnyRegionMarker(content, marker) {
@@ -784,7 +789,7 @@ function projectPackageJson(kitPackageJson, manifests, names) {
   packageJson.version = "0.1.0";
   packageJson.dependencies = sumDependencies(manifests, "dependencies");
   packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
-  return serialize(packageJson);
+  return applyModuleScripts(serialize(packageJson), manifests);
 }
 function withCliDependency(packageJson, value) {
   if (value === null) {
@@ -838,6 +843,75 @@ function removeDependencies(packageJson, removed, remaining) {
     }
     parsed[section] = next;
   }
+  return serialize(parsed);
+}
+var VERIFY_MODULES_SCRIPT = "verify:modules";
+function declaredScripts(manifests) {
+  const declared = /* @__PURE__ */ new Map();
+  for (const manifest of manifests) {
+    for (const [name, command] of Object.entries(manifest.scripts)) {
+      const earlier = declared.get(name);
+      if (!earlier) {
+        declared.set(name, { owner: manifest.name, command });
+      } else if (earlier.command !== command) {
+        throw new Error(
+          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`
+        );
+      }
+    }
+  }
+  return declared;
+}
+function applyModuleScripts(packageJson, manifests) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts ?? {};
+  const next = { ...existing };
+  let changed = false;
+  for (const [name, { owner, command }] of declaredScripts(manifests)) {
+    if (next[name] === void 0) {
+      next[name] = command;
+      changed = true;
+    } else if (next[name] !== command) {
+      throw new Error(
+        `package.json script ${name} is owned by module ${owner}`
+      );
+    }
+  }
+  const verify = manifests.map((manifest) => manifest.verify).filter((command) => command !== null);
+  if (verify.length === 0) {
+    if (VERIFY_MODULES_SCRIPT in next) {
+      delete next[VERIFY_MODULES_SCRIPT];
+      changed = true;
+    }
+  } else {
+    const composed = verify.join(" && ");
+    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
+      next[VERIFY_MODULES_SCRIPT] = composed;
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+function removeModuleScripts(packageJson, removed, remaining) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return serialize(parsed);
+  }
+  const stillDeclared = new Set(
+    remaining.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = { ...existing };
+  for (const name of Object.keys(removed.scripts)) {
+    if (!stillDeclared.has(name)) {
+      delete next[name];
+    }
+  }
+  parsed.scripts = next;
   return serialize(parsed);
 }
 
@@ -1078,7 +1152,8 @@ var SUPPORTED_KIT_FORMATS = [
   8,
   9,
   10,
-  11
+  11,
+  12
 ];
 function assertSupportedKitFormat(format) {
   if (!SUPPORTED_KIT_FORMATS.includes(format)) {
@@ -20827,7 +20902,9 @@ var moduleManifestSchema = external_exports.object({
   compose: external_exports.string().nullable().default(null),
   selfhostCompose: external_exports.string().nullable().default(null),
   ciSteps: external_exports.string().nullable().default(null),
-  workspaces: external_exports.array(external_exports.string()).default([])
+  workspaces: external_exports.array(external_exports.string()).default([]),
+  scripts: external_exports.record(external_exports.string(), external_exports.string()).default({}),
+  verify: external_exports.string().nullable().default(null)
 });
 var DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
 var localesSchema = external_exports.array(external_exports.enum(["pl", "en"])).min(1).refine((locales) => locales.includes("pl"), {
@@ -20972,6 +21049,7 @@ var EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GATO
 var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 var COMMANDS_MODULE = "@/shared/lib/commands/define-command";
+var DATA_MODULES_IMPORT = 'import { modules } from "@/modules.data.generated";';
 function entry(module, value) {
   return `{ module: "${module.name}", value: ${value} }`;
 }
@@ -21034,7 +21112,12 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const withSlots = modules.filter((m) => m.hasSlots);
   const withClientSlots = modules.filter((m) => m.hasClientSlots);
   const withSetup = modules.filter((m) => m.hasSetup);
+  const withJobs = modules.filter((m) => m.hasJobs);
+  const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
+  const moduleImports = withModule.map(
+    (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
+  );
   const loadersByLocale = locales.map((locale) => ({
     locale,
     loaders: modules.filter((m) => m.locales.includes(locale)).map(
@@ -21044,26 +21127,44 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
       )
     )
   }));
-  const serverImports = configImports(
+  const dataImports = configImports(
     options,
     usedHelpers({
       applyGatoConfig: withModule.length > 0,
-      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || loadersByLocale.some(({ loaders }) => loaders.length > 0),
+      enabledEntries: false,
+      enabledModuleEntries: false,
+      gatoBrandingOf: false
+    })
+  );
+  const data = [
+    GENERATED_HEADER,
+    dataImports.config,
+    ...dataImports.helpers,
+    ...moduleImports,
+    "",
+    configuredModules(
+      "modules",
+      withModule.map((m) => identifier(m.name, "Module"))
+    ),
+    ""
+  ].join("\n");
+  const serverRegistryImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withJobRuntime.length > 0,
       enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0,
       gatoBrandingOf: false
     })
   );
-  const server = [
+  const serverRegistry = [
     GENERATED_HEADER,
-    serverImports.config,
-    'import type { Locale } from "@/i18n/config";',
+    serverRegistryImports.config,
     'import { createEnv } from "@gatojs/env";',
-    ...serverImports.helpers,
-    `import { slotRegistry } from "${SLOTS_MODULE}";`,
+    ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
-    ...withModule.map(
-      (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
-    ),
+    DATA_MODULES_IMPORT,
+    ...moduleImports,
     ...withEnv.map(
       (m) => `import { envSchema as ${identifier(m.name, "EnvSchema")} } from "@/features/${m.name}/env";`
     ),
@@ -21085,13 +21186,14 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ...withSetup.map(
       (m) => `import { setup as ${identifier(m.name, "Setup")} } from "@/features/${m.name}/setup";`
     ),
-    ...withSlots.map(slotsImport),
-    ...withClientSlots.map(clientSlotsImport),
-    "",
-    configuredModules(
-      "modules",
-      withModule.map((m) => identifier(m.name, "Module"))
+    ...withJobs.map(
+      (m) => `import { jobs as ${identifier(m.name, "Jobs")}, schedules as ${identifier(m.name, "Schedules")} } from "@/features/${m.name}/jobs";`
     ),
+    ...withJobRuntime.map(
+      (m) => `import { jobRuntime as ${identifier(m.name, "JobRuntime")} } from "@/features/${m.name}/job-runtime";`
+    ),
+    "",
+    "export { modules };",
     enabledList(
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema")))
@@ -21114,8 +21216,41 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ),
     `export const moduleCommandHooks = commandHookRegistry({ modules: ${array2(withModule.map((m) => identifier(m.name, "Module")))}, hooks: ${array2(withCommandHooks.map((m) => entry(m, identifier(m.name, "CommandHooks"))))} }, gatoConfig);`,
     enabledModuleList("moduleSetups", withSetup.map(setupEntry)),
-    `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
+    moduleEntries(
+      "moduleJobs",
+      withJobs.map((m) => entry(m, identifier(m.name, "Jobs")))
+    ),
+    moduleEntries(
+      "moduleSchedules",
+      withJobs.map((m) => entry(m, identifier(m.name, "Schedules")))
+    ),
+    enabledList(
+      "jobRuntimes",
+      withJobRuntime.map((m) => entry(m, identifier(m.name, "JobRuntime")))
+    ),
     "export const env = createEnv(moduleEnvSchemas);",
+    ""
+  ].join("\n");
+  const serverImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: loadersByLocale.some(({ loaders }) => loaders.length > 0),
+      enabledModuleEntries: false,
+      gatoBrandingOf: false
+    })
+  );
+  const server = [
+    GENERATED_HEADER,
+    serverImports.config,
+    'import type { Locale } from "@/i18n/config";',
+    ...serverImports.helpers,
+    `import { slotRegistry } from "${SLOTS_MODULE}";`,
+    ...withSlots.map(slotsImport),
+    ...withClientSlots.map(clientSlotsImport),
+    "",
+    'export * from "@/server-registry.generated";',
+    `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
     "",
     "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
     "",
@@ -21133,23 +21268,22 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const clientImports = configImports(
     options,
     usedHelpers({
-      applyGatoConfig: withModule.length > 0,
+      applyGatoConfig: false,
       enabledEntries: withAuthClient.length > 0,
       enabledModuleEntries: false,
       gatoBrandingOf: true
     })
   );
+  const hasModules = withModule.length > 0;
   const client = [
     GENERATED_HEADER,
     clientImports.config,
     ...clientImports.helpers,
     `import { clientSlotRegistry } from "${SLOTS_MODULE}";`,
     `import { componentOverrideRegistry } from "${COMPONENT_OVERRIDES_MODULE}";`,
+    ...hasModules ? [DATA_MODULES_IMPORT] : [],
     ...withAuthClient.map(
       (m) => `import { authClientPlugin as ${identifier(m.name, "AuthClientPlugin")} } from "@/features/${m.name}/auth-client";`
-    ),
-    ...withModule.map(
-      (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
     ),
     ...withClientSlots.map(clientSlotsImport),
     ...withComponents.map(componentsImport),
@@ -21160,16 +21294,13 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
         (m) => entry(m, identifier(m.name, "AuthClientPlugin"))
       )
     ),
-    configuredModules(
-      "clientModules",
-      withModule.map((m) => identifier(m.name, "Module"))
-    ),
+    hasModules ? "export const clientModules = modules;" : "export const clientModules: never[] = [];",
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
     `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig);`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
     ""
   ].join("\n");
-  return { server, client };
+  return { data, serverRegistry, server, client };
 }
 
 // src/generate/extension-points.ts
@@ -21181,7 +21312,9 @@ var CATALOG_KINDS = [
   "events",
   "commands",
   "authPaths",
-  "permissions"
+  "permissions",
+  "jobs",
+  "schedules"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
 var EXTENSION_POINTS_TS = "src/extension-points.generated.ts";
@@ -21195,7 +21328,9 @@ var FILE_KEY_TO_KIND = {
   events: "events",
   commands: "commands",
   authPaths: "authPaths",
-  permissions: "permissions"
+  permissions: "permissions",
+  jobs: "jobs",
+  schedules: "schedules"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
   error: 'expected "stable" or "experimental"'
@@ -21216,7 +21351,9 @@ var pointFields = {
   events: pointsSchema,
   commands: pointsSchema,
   authPaths: pointsSchema,
-  permissions: pointsSchema
+  permissions: pointsSchema,
+  jobs: pointsSchema,
+  schedules: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
   stability: stabilitySchema.optional(),
@@ -21280,7 +21417,9 @@ function emptyCatalog() {
     events: [],
     commands: [],
     authPaths: [],
-    permissions: []
+    permissions: [],
+    jobs: [],
+    schedules: []
   };
 }
 function compareRows(a, b) {
@@ -21332,7 +21471,9 @@ var UNION_TYPES = [
   ["ComponentHandle", "components"],
   ["EventName", "events"],
   ["CommandKey", "commands"],
-  ["PermissionKey", "permissions"]
+  ["PermissionKey", "permissions"],
+  ["JobName", "jobs"],
+  ["ScheduleId", "schedules"]
 ];
 function renderTsRow(row) {
   const fields = [
@@ -21413,6 +21554,16 @@ var MARKDOWN_SECTIONS = [
     "permissions",
     "Permissions",
     "Check with `can(context, key)`; change default roles under `modules.<module>.permissions`."
+  ],
+  [
+    "jobs",
+    "Jobs",
+    "Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jobs.ts`."
+  ],
+  [
+    "schedules",
+    "Schedules",
+    "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron."
   ]
 ];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `kitFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
@@ -21447,11 +21598,16 @@ function renderExtensionPointsMarkdown(catalog) {
 }
 
 // src/generate/index.ts
+var DATA_REGISTRY = "src/modules.data.generated.ts";
+var SERVER_ONLY_REGISTRY = "src/server-registry.generated.ts";
 var SERVER_REGISTRY = "src/modules.generated.ts";
 var CLIENT_REGISTRY = "src/modules.client.generated.ts";
+var PACKAGE_JSON = "package.json";
 var LOCALES_FILE = "src/i18n/locales.generated.ts";
 var GATO_CONFIG_FILE = "src/gato.config.ts";
 var GENERATED_FILES = [
+  DATA_REGISTRY,
+  SERVER_ONLY_REGISTRY,
   SERVER_REGISTRY,
   CLIENT_REGISTRY,
   LOCALES_FILE,
@@ -21466,6 +21622,14 @@ async function exists(path2) {
   } catch {
     return false;
   }
+}
+async function readIfExists2(path2) {
+  return readFile5(path2, "utf8").catch((error62) => {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  });
 }
 async function detectFeature(projectDir, name, version2, configuredLocales) {
   const base = join6(projectDir, "src", "features", name);
@@ -21488,6 +21652,8 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasSlots: await exists(join6(base, "slots.ts")),
     hasClientSlots: await exists(join6(base, "client-slots.ts")),
     hasSetup: await exists(join6(base, "setup.ts")),
+    hasJobs: await exists(join6(base, "jobs.ts")),
+    hasJobRuntime: await exists(join6(base, "job-runtime.ts")),
     version: version2,
     hasComponents: await exists(join6(base, "components.ts")),
     locales
@@ -21528,21 +21694,24 @@ async function generate(projectDir) {
   const catalog = await readExtensionPoints(projectDir, features);
   const pending = [];
   for (const [file2, next] of [
+    [DATA_REGISTRY, registry2.data],
+    [SERVER_ONLY_REGISTRY, registry2.serverRegistry],
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
     [LOCALES_FILE, renderLocales(state.locales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
   ]) {
-    const current = await readFile5(join6(projectDir, file2), "utf8").catch(
-      (error62) => {
-        if (error62.code === "ENOENT") {
-          return null;
-        }
-        throw error62;
-      }
-    );
+    const current = await readIfExists2(join6(projectDir, file2));
     pending.push({ file: file2, current, next });
+  }
+  const packageJson = await readIfExists2(join6(projectDir, PACKAGE_JSON));
+  if (packageJson !== null) {
+    pending.push({
+      file: PACKAGE_JSON,
+      current: packageJson,
+      next: applyModuleScripts(packageJson, manifests)
+    });
   }
   for (const target of regionTargets) {
     const rendered = await renderRegionTarget(target, {
@@ -21703,7 +21872,7 @@ function missingDirectories(projectDir, files) {
   }
   return [...missing].sort((a, b) => b.length - a.length);
 }
-var PACKAGE_JSON = "package.json";
+var PACKAGE_JSON2 = "package.json";
 var ABSENT_CODES = /* @__PURE__ */ new Set(["ENOENT", "ENOTDIR"]);
 function isAbsent(error62) {
   return ABSENT_CODES.has(error62.code);
@@ -21746,8 +21915,8 @@ async function rollbackAdd(input2) {
       run: () => rmdir2(join9(projectDir, directory))
     })),
     {
-      path: PACKAGE_JSON,
-      run: () => restoreFile(join9(projectDir, PACKAGE_JSON), input2.originalPackageJson)
+      path: PACKAGE_JSON2,
+      run: () => restoreFile(join9(projectDir, PACKAGE_JSON2), input2.originalPackageJson)
     },
     {
       path: KIT_STATE_PATH,
@@ -21801,7 +21970,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     snake: state.project.slug.replaceAll("-", "_")
   };
   const modules = { ...state.modules };
-  const packageJsonPath = join9(projectDir, PACKAGE_JSON);
+  const packageJsonPath = join9(projectDir, PACKAGE_JSON2);
   const originalPackageJson = await readFile7(packageJsonPath, "utf8");
   const originalKitState = await readFile7(
     join9(projectDir, KIT_STATE_PATH),
@@ -22383,7 +22552,7 @@ async function insideProject(projectDir, file2) {
   }
   return absolute;
 }
-async function readIfExists2(path2) {
+async function readIfExists3(path2) {
   try {
     return await readFile9(path2);
   } catch (error62) {
@@ -22399,7 +22568,7 @@ async function changedFiles(projectDir, files) {
     if (savedHash === SEED) {
       continue;
     }
-    const content = await readIfExists2(await insideProject(projectDir, file2));
+    const content = await readIfExists3(await insideProject(projectDir, file2));
     if (content === null) {
       continue;
     }
@@ -22470,8 +22639,12 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     ...projectModuleManifests(state)
   ];
   const packageJsonPath = join11(projectDir, "package.json");
-  const nextPackageJson = removeDependencies(
-    await readFile9(packageJsonPath, "utf8"),
+  const nextPackageJson = removeModuleScripts(
+    removeDependencies(
+      await readFile9(packageJsonPath, "utf8"),
+      entry2.manifest,
+      remaining
+    ),
     entry2.manifest,
     remaining
   );
@@ -22543,7 +22716,7 @@ function doctorFilesReport(report, { mode, cli }) {
     lines: ["GatoJS files:", ...lines, ...footer, ...warning]
   };
 }
-async function readIfExists3(path2) {
+async function readIfExists4(path2) {
   try {
     return await readFile10(path2);
   } catch (error62) {
@@ -22558,7 +22731,7 @@ async function doctorFiles(options) {
   const state = await readKitState(projectDir);
   const report = await checkGatoFiles({
     state,
-    readProject: async (path2) => readIfExists3(await insideProject(projectDir, path2))
+    readProject: async (path2) => readIfExists4(await insideProject(projectDir, path2))
   });
   const { exitCode, lines } = doctorFilesReport(report, {
     mode: options.mode ?? FILE_PROTECTION_MODE,
@@ -22573,7 +22746,7 @@ import { chmod as chmod4, mkdir as mkdir7, rm as rm6, writeFile as writeFile9 } 
 import { dirname as dirname8, join as join14, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
 
 // src/update/snapshot.ts
-var PACKAGE_JSON2 = "package.json";
+var PACKAGE_JSON3 = "package.json";
 var PACKAGE_LOCK = "package-lock.json";
 function selectManifests(modules, available, version2) {
   const byName = new Map(
@@ -22606,9 +22779,9 @@ async function readKitSnapshot(kitDir, modules, names) {
       }
     }
   }
-  const packageJson = files.get(PACKAGE_JSON2);
+  const packageJson = files.get(PACKAGE_JSON3);
   if (packageJson) {
-    files.set(PACKAGE_JSON2, {
+    files.set(PACKAGE_JSON3, {
       content: Buffer.from(
         projectPackageJson(
           packageJson.content.toString("utf8"),
@@ -22954,7 +23127,7 @@ function assertRequirementsInstalled(state, target) {
     }
   }
 }
-async function readIfExists4(path2) {
+async function readIfExists5(path2) {
   try {
     return await readFile11(path2);
   } catch (error62) {
@@ -22976,7 +23149,7 @@ async function writableInsideProject(projectDir, file2) {
   return absolute;
 }
 async function rememberOriginal(absolute) {
-  const content = await readIfExists4(absolute);
+  const content = await readIfExists5(absolute);
   if (!content) {
     return null;
   }
@@ -22994,7 +23167,7 @@ async function applyWrite(projectDir, { file: file2, absolute }) {
   await chmod3(absolute, file2.mode);
 }
 async function restoreOriginal(original) {
-  const current = await readIfExists4(original.path);
+  const current = await readIfExists5(original.path);
   if (!current?.equals(original.content)) {
     await rm5(original.path, { force: true });
     await mkdir6(dirname7(original.path), { recursive: true });
@@ -23129,7 +23302,7 @@ async function update(options) {
     base,
     target,
     recordedHashes: recordedHashes2,
-    readProject: async (path2) => readIfExists4(await insideProject(projectDir, path2))
+    readProject: async (path2) => readIfExists5(await insideProject(projectDir, path2))
   });
   const report = planReport({
     plan,
@@ -25424,7 +25597,7 @@ function cliDependency(input2) {
 }
 
 // src/bin.ts
-var identity = { name: "wa", version: "0.17.0" };
+var identity = { name: "wa", version: "0.18.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);

@@ -11,6 +11,8 @@ export type RegistryModule = {
   hasSlots: boolean;
   hasClientSlots: boolean;
   hasSetup: boolean;
+  hasJobs: boolean;
+  hasJobRuntime: boolean;
   version: string;
   hasComponents: boolean;
   locales: string[];
@@ -38,6 +40,8 @@ const EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GA
 const SLOTS_MODULE = "@/shared/lib/modules/slots";
 const COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 const COMMANDS_MODULE = "@/shared/lib/commands/define-command";
+const DATA_MODULES_IMPORT =
+  'import { modules } from "@/modules.data.generated";';
 
 type ConfigHelper =
   | "applyGatoConfig"
@@ -125,6 +129,8 @@ export function renderRegistry(
   locales: ("pl" | "en")[],
   options: RenderRegistryOptions = { hasGatoConfig: false },
 ): {
+  data: string;
+  serverRegistry: string;
   server: string;
   client: string;
 } {
@@ -139,7 +145,13 @@ export function renderRegistry(
   const withSlots = modules.filter((m) => m.hasSlots);
   const withClientSlots = modules.filter((m) => m.hasClientSlots);
   const withSetup = modules.filter((m) => m.hasSetup);
+  const withJobs = modules.filter((m) => m.hasJobs);
+  const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
+  const moduleImports = withModule.map(
+    (m) =>
+      `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
+  );
   const loadersByLocale = locales.map((locale) => ({
     locale,
     loaders: modules
@@ -152,32 +164,51 @@ export function renderRegistry(
       ),
   }));
 
-  const serverImports = configImports(
+  const dataImports = configImports(
     options,
     usedHelpers({
       applyGatoConfig: withModule.length > 0,
+      enabledEntries: false,
+      enabledModuleEntries: false,
+      gatoBrandingOf: false,
+    }),
+  );
+
+  const data = [
+    GENERATED_HEADER,
+    dataImports.config,
+    ...dataImports.helpers,
+    ...moduleImports,
+    "",
+    configuredModules(
+      "modules",
+      withModule.map((m) => identifier(m.name, "Module")),
+    ),
+    "",
+  ].join("\n");
+
+  const serverRegistryImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
       enabledEntries:
         withEnv.length > 0 ||
         withAuth.length > 0 ||
         withAuditSink.length > 0 ||
-        loadersByLocale.some(({ loaders }) => loaders.length > 0),
+        withJobRuntime.length > 0,
       enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0,
       gatoBrandingOf: false,
     }),
   );
 
-  const server = [
+  const serverRegistry = [
     GENERATED_HEADER,
-    serverImports.config,
-    'import type { Locale } from "@/i18n/config";',
+    serverRegistryImports.config,
     'import { createEnv } from "@gatojs/env";',
-    ...serverImports.helpers,
-    `import { slotRegistry } from "${SLOTS_MODULE}";`,
+    ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
-    ...withModule.map(
-      (m) =>
-        `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
-    ),
+    DATA_MODULES_IMPORT,
+    ...moduleImports,
     ...withEnv.map(
       (m) =>
         `import { envSchema as ${identifier(m.name, "EnvSchema")} } from "@/features/${m.name}/env";`,
@@ -206,13 +237,16 @@ export function renderRegistry(
       (m) =>
         `import { setup as ${identifier(m.name, "Setup")} } from "@/features/${m.name}/setup";`,
     ),
-    ...withSlots.map(slotsImport),
-    ...withClientSlots.map(clientSlotsImport),
-    "",
-    configuredModules(
-      "modules",
-      withModule.map((m) => identifier(m.name, "Module")),
+    ...withJobs.map(
+      (m) =>
+        `import { jobs as ${identifier(m.name, "Jobs")}, schedules as ${identifier(m.name, "Schedules")} } from "@/features/${m.name}/jobs";`,
     ),
+    ...withJobRuntime.map(
+      (m) =>
+        `import { jobRuntime as ${identifier(m.name, "JobRuntime")} } from "@/features/${m.name}/job-runtime";`,
+    ),
+    "",
+    "export { modules };",
     enabledList(
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema"))),
@@ -235,8 +269,43 @@ export function renderRegistry(
     ),
     `export const moduleCommandHooks = commandHookRegistry({ modules: ${array(withModule.map((m) => identifier(m.name, "Module")))}, hooks: ${array(withCommandHooks.map((m) => entry(m, identifier(m.name, "CommandHooks"))))} }, gatoConfig);`,
     enabledModuleList("moduleSetups", withSetup.map(setupEntry)),
-    `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
+    moduleEntries(
+      "moduleJobs",
+      withJobs.map((m) => entry(m, identifier(m.name, "Jobs"))),
+    ),
+    moduleEntries(
+      "moduleSchedules",
+      withJobs.map((m) => entry(m, identifier(m.name, "Schedules"))),
+    ),
+    enabledList(
+      "jobRuntimes",
+      withJobRuntime.map((m) => entry(m, identifier(m.name, "JobRuntime"))),
+    ),
     "export const env = createEnv(moduleEnvSchemas);",
+    "",
+  ].join("\n");
+
+  const serverImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: loadersByLocale.some(({ loaders }) => loaders.length > 0),
+      enabledModuleEntries: false,
+      gatoBrandingOf: false,
+    }),
+  );
+
+  const server = [
+    GENERATED_HEADER,
+    serverImports.config,
+    'import type { Locale } from "@/i18n/config";',
+    ...serverImports.helpers,
+    `import { slotRegistry } from "${SLOTS_MODULE}";`,
+    ...withSlots.map(slotsImport),
+    ...withClientSlots.map(clientSlotsImport),
+    "",
+    'export * from "@/server-registry.generated";',
+    `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
     "",
     "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
     "",
@@ -257,12 +326,13 @@ export function renderRegistry(
   const clientImports = configImports(
     options,
     usedHelpers({
-      applyGatoConfig: withModule.length > 0,
+      applyGatoConfig: false,
       enabledEntries: withAuthClient.length > 0,
       enabledModuleEntries: false,
       gatoBrandingOf: true,
     }),
   );
+  const hasModules = withModule.length > 0;
 
   const client = [
     GENERATED_HEADER,
@@ -270,13 +340,10 @@ export function renderRegistry(
     ...clientImports.helpers,
     `import { clientSlotRegistry } from "${SLOTS_MODULE}";`,
     `import { componentOverrideRegistry } from "${COMPONENT_OVERRIDES_MODULE}";`,
+    ...(hasModules ? [DATA_MODULES_IMPORT] : []),
     ...withAuthClient.map(
       (m) =>
         `import { authClientPlugin as ${identifier(m.name, "AuthClientPlugin")} } from "@/features/${m.name}/auth-client";`,
-    ),
-    ...withModule.map(
-      (m) =>
-        `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
     ),
     ...withClientSlots.map(clientSlotsImport),
     ...withComponents.map(componentsImport),
@@ -287,15 +354,14 @@ export function renderRegistry(
         entry(m, identifier(m.name, "AuthClientPlugin")),
       ),
     ),
-    configuredModules(
-      "clientModules",
-      withModule.map((m) => identifier(m.name, "Module")),
-    ),
+    hasModules
+      ? "export const clientModules = modules;"
+      : "export const clientModules: never[] = [];",
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
     `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig);`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
     "",
   ].join("\n");
 
-  return { server, client };
+  return { data, serverRegistry, server, client };
 }
