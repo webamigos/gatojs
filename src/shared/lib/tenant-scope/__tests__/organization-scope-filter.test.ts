@@ -313,7 +313,7 @@ describe("isWithinOrganization: niezmienniki", () => {
 });
 
 describe("hasOrganizationColumn", () => {
-  it.each(["AuditLog", "Member", "Invitation"])(
+  it.each(["OrganizationModuleSetup", "Member", "Invitation"])(
     "%s ma kolumnę organizationId",
     (model) => {
       expect(hasOrganizationColumn(model)).toBe(true);

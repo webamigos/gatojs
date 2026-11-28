@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -6,16 +8,33 @@ import {
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
 import {
+  createInvitation,
   createOrganization,
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
 
+const hasAuditLogs = fs.existsSync(
+  path.join(process.cwd(), "src/features/audit-logs/module.ts"),
+);
+
+type AuditLogWriter = {
+  auditLog: {
+    create(args: unknown): Promise<unknown>;
+    count(args: unknown): Promise<number>;
+  };
+};
+
+const EXPIRES_AT = new Date("2027-01-01T00:00:00.000Z");
+const FINISHED_AT = new Date("2026-03-01T00:00:00.000Z");
+
 let world: {
   orgA: { id: string };
   orgB: { id: string };
-  logA: { id: string };
-  logB: { id: string };
+  invitationA: { id: string };
+  invitationB: { id: string };
+  setupA: { id: string };
+  setupB: { id: string };
   memberOfB: { id: string };
 };
 
@@ -32,25 +51,50 @@ beforeEach(async () => {
     createdAt: new Date("2026-02-01T00:00:00.000Z"),
     members: [{ userId: memberOfB.id, role: "member" }],
   });
-  const logA = await prisma.auditLog.create({
+  const invitationA = await createInvitation({
+    organizationId: orgA.id,
+    inviterId: memberOfB.id,
+    email: "invitee-a@example.com",
+    expiresAt: EXPIRES_AT,
+  });
+  const invitationB = await createInvitation({
+    organizationId: orgB.id,
+    inviterId: memberOfB.id,
+    email: "invitee-b@example.com",
+    expiresAt: EXPIRES_AT,
+  });
+  const setupA = await prisma.organizationModuleSetup.create({
     data: {
       organizationId: orgA.id,
-      userId: memberOfB.id,
-      action: "created",
-      entityType: "note",
+      moduleKey: "notes",
+      moduleVersion: "1.0.0",
+      finishedAt: FINISHED_AT,
     },
     select: { id: true },
   });
-  const logB = await prisma.auditLog.create({
-    data: { organizationId: orgB.id, action: "created", entityType: "note" },
+  const setupB = await prisma.organizationModuleSetup.create({
+    data: {
+      organizationId: orgB.id,
+      moduleKey: "notes",
+      moduleVersion: "1.0.0",
+      finishedAt: FINISHED_AT,
+    },
     select: { id: true },
   });
-  world = { orgA, orgB, logA, logB, memberOfB };
+  world = {
+    orgA,
+    orgB,
+    invitationA,
+    invitationB,
+    setupA,
+    setupB,
+    memberOfB,
+  };
 });
 
-function auditLogIdsOfB() {
+function invitationIdsOfB() {
   return withoutTenantScope("test: wiersze org B", () =>
-    prisma.auditLog.findMany({
+    prisma.invitation.findMany({
       where: { organizationId: world.orgB.id },
       select: { id: true },
     }),
@@ -71,73 +115,79 @@ afterAll(async () => {
 describe("zakres organizacji zadania na kliencie Prisma z guardem", () => {
   it("findMany przypięte do organizacji zadania zwraca tylko jej wiersz", async () => {
     const rows = await runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.findMany({
+      prisma.organizationModuleSetup.findMany({
         where: { organizationId: world.orgA.id },
         select: { id: true, organizationId: true },
       }),
     );
 
     expect(rows).toEqual([
-      { id: world.logA.id, organizationId: world.orgA.id },
+      { id: world.setupA.id, organizationId: world.orgA.id },
     ]);
   });
 
   it("findMany przypięte do innej organizacji odrzuca TenantScopeError", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.findMany({ where: { organizationId: world.orgB.id } }),
+      prisma.invitation.findMany({ where: { organizationId: world.orgB.id } }),
     );
 
     await expect(result).rejects.toBeInstanceOf(TenantScopeError);
     await expect(result).rejects.toMatchObject({
       name: "TenantScopeError",
-      model: "AuditLog",
+      model: "Invitation",
       operation: "findMany",
-      message: "auditLog.findMany outside job organization",
+      message: "invitation.findMany outside job organization",
     });
   });
 
   it("create dla innej organizacji odrzuca i nie dodaje jej wiersza", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.create({
+      prisma.organizationModuleSetup.create({
         data: {
           organizationId: world.orgB.id,
-          action: "created",
-          entityType: "note",
+          moduleKey: "tasks",
+          moduleVersion: "1.0.0",
+          finishedAt: FINISHED_AT,
         },
       }),
     );
 
     await expect(result).rejects.toMatchObject({
       name: "TenantScopeError",
-      model: "AuditLog",
+      model: "OrganizationModuleSetup",
       operation: "create",
-      message: "auditLog.create outside job organization",
+      message: "organizationModuleSetup.create outside job organization",
     });
     const rowsOfB = await withoutTenantScope("test: wiersze org B", () =>
-      prisma.auditLog.findMany({
+      prisma.organizationModuleSetup.findMany({
         where: { organizationId: world.orgB.id },
         select: { id: true },
       }),
     );
-    expect(rowsOfB).toEqual([{ id: world.logB.id }]);
+    expect(rowsOfB).toEqual([{ id: world.setupB.id }]);
   });
 
   it("create dla organizacji zadania zapisuje wiersz tylko w niej", async () => {
     await runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.create({
+      prisma.organizationModuleSetup.create({
         data: {
           organizationId: world.orgA.id,
-          action: "updated",
-          entityType: "note",
+          moduleKey: "tasks",
+          moduleVersion: "1.0.0",
+          finishedAt: FINISHED_AT,
         },
       }),
     );
 
     expect(
-      await prisma.auditLog.count({ where: { organizationId: world.orgA.id } }),
+      await prisma.organizationModuleSetup.count({
+        where: { organizationId: world.orgA.id },
+      }),
     ).toBe(2);
     expect(
-      await prisma.auditLog.count({ where: { organizationId: world.orgB.id } }),
+      await prisma.organizationModuleSetup.count({
+        where: { organizationId: world.orgB.id },
+      }),
     ).toBe(1);
   });
 });
@@ -162,11 +212,11 @@ describe("zakres organizacji zadania: wiersz Organization", () => {
     ).toEqual([{ name: "Org B" }]);
   });
 
-  it("organization.update innej organizacji z auditLogs.deleteMany odrzuca, a log B zostaje", async () => {
+  it("organization.update innej organizacji z invitations.deleteMany odrzuca, a zaproszenie B zostaje", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
       prisma.organization.update({
         where: { id: world.orgB.id },
-        data: { auditLogs: { deleteMany: {} } },
+        data: { invitations: { deleteMany: {} } },
       }),
     );
 
@@ -174,12 +224,12 @@ describe("zakres organizacji zadania: wiersz Organization", () => {
       name: "TenantScopeError",
       message: "organization.update outside job organization",
     });
-    expect(await auditLogIdsOfB()).toEqual([{ id: world.logB.id }]);
+    expect(await invitationIdsOfB()).toEqual([{ id: world.invitationB.id }]);
   });
 
-  it("organization.findMany z include apiKeys odrzuca", async () => {
+  it("organization.findMany z include invitations odrzuca", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
-      prisma.organization.findMany({ include: { apiKeys: true } }),
+      prisma.organization.findMany({ include: { invitations: true } }),
     );
 
     await expect(result).rejects.toBeInstanceOf(TenantScopeError);
@@ -220,19 +270,19 @@ describe("zakres organizacji zadania: modele tożsamości i zagnieżdżone zapis
     ]);
   });
 
-  it("auditLog.update przypięty do A z user.update.members.deleteMany odrzuca, a członkostwo w B zostaje", async () => {
+  it("invitation.update przypięte do A z inviter.update.members.deleteMany odrzuca, a członkostwo w B zostaje", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.update({
-        where: { organizationId: world.orgA.id, id: world.logA.id },
-        data: { user: { update: { members: { deleteMany: {} } } } },
+      prisma.invitation.update({
+        where: { id: world.invitationA.id, organizationId: world.orgA.id },
+        data: { inviter: { update: { members: { deleteMany: {} } } } },
       }),
     );
 
     await expect(result).rejects.toMatchObject({
       name: "TenantScopeError",
-      model: "AuditLog",
+      model: "Invitation",
       operation: "update",
-      message: "auditLog.update outside job organization",
+      message: "invitation.update outside job organization",
     });
     expect(await membershipsOfMemberOfB()).toEqual([
       { organizationId: world.orgB.id },
@@ -241,33 +291,38 @@ describe("zakres organizacji zadania: modele tożsamości i zagnieżdżone zapis
 });
 
 describe("zakres organizacji zadania: include", () => {
-  it("łańcuch include user → members → organization z logu A odrzuca", async () => {
+  it("łańcuch include inviter → members → organization z zaproszenia A odrzuca", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.findMany({
+      prisma.invitation.findMany({
         where: { organizationId: world.orgA.id },
         include: {
-          user: { include: { members: { include: { organization: true } } } },
+          inviter: {
+            include: { members: { include: { organization: true } } },
+          },
         },
       }),
     );
 
     await expect(result).rejects.toMatchObject({
       name: "TenantScopeError",
-      model: "AuditLog",
+      model: "Invitation",
       operation: "findMany",
-      message: "auditLog.findMany outside job organization",
+      message: "invitation.findMany outside job organization",
     });
   });
 
-  it("include organization na przypiętym logu A zwraca organizację A", async () => {
-    const log = await runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.findUnique({
-        where: { id: world.logA.id, organizationId: world.orgA.id },
+  it("include organization na przypiętym zaproszeniu A zwraca organizację A", async () => {
+    const invitation = await runInOrganizationScope(world.orgA.id, () =>
+      prisma.invitation.findUnique({
+        where: { id: world.invitationA.id, organizationId: world.orgA.id },
         include: { organization: { select: { id: true, name: true } } },
       }),
     );
 
-    expect(log?.organization).toEqual({ id: world.orgA.id, name: "Org A" });
+    expect(invitation?.organization).toEqual({
+      id: world.orgA.id,
+      name: "Org A",
+    });
   });
 });
 
@@ -291,10 +346,10 @@ describe("zakres organizacji zadania: surowy SQL", () => {
     });
   });
 
-  it("$executeRawUnsafe w zakresie odrzuca i nie usuwa logów B", async () => {
+  it("$executeRawUnsafe w zakresie odrzuca i nie usuwa zaproszeń B", async () => {
     const result = runInOrganizationScope(world.orgA.id, () =>
       prisma.$executeRawUnsafe(
-        `DELETE FROM "audit_logs" WHERE "organization_id" = '${world.orgB.id}'`,
+        `DELETE FROM "invitations" WHERE "organization_id" = '${world.orgB.id}'`,
       ),
     );
 
@@ -304,7 +359,7 @@ describe("zakres organizacji zadania: surowy SQL", () => {
       operation: "$executeRawUnsafe",
       message: "$executeRawUnsafe is not allowed in an organization job",
     });
-    expect(await auditLogIdsOfB()).toEqual([{ id: world.logB.id }]);
+    expect(await invitationIdsOfB()).toEqual([{ id: world.invitationB.id }]);
   });
 
   it("tx.$executeRaw w interaktywnej transakcji w zakresie odrzuca", async () => {
@@ -321,10 +376,23 @@ describe("zakres organizacji zadania: surowy SQL", () => {
   });
 });
 
-describe("zakres organizacji zadania: pola Json", () => {
+describe.skipIf(!hasAuditLogs)("zakres organizacji zadania: pola Json", () => {
+  // WHY: the auditLog model exists only with the audit-logs module; projects without it still type-check.
+  const auditLogs = () => (prisma as unknown as AuditLogWriter).auditLog;
+
+  beforeEach(async () => {
+    await auditLogs().create({
+      data: {
+        organizationId: world.orgB.id,
+        action: "created",
+        entityType: "note",
+      },
+    });
+  });
+
   it("log A z oldData wskazującym organizację B zapisuje się w A", async () => {
     const created = await runInOrganizationScope(world.orgA.id, () =>
-      prisma.auditLog.create({
+      auditLogs().create({
         data: {
           organizationId: world.orgA.id,
           action: "updated",
@@ -340,7 +408,7 @@ describe("zakres organizacji zadania: pola Json", () => {
       oldData: { organizationId: world.orgB.id },
     });
     expect(
-      await prisma.auditLog.count({ where: { organizationId: world.orgB.id } }),
+      await auditLogs().count({ where: { organizationId: world.orgB.id } }),
     ).toBe(1);
   });
 });
