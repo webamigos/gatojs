@@ -26,9 +26,42 @@ import {
   guardTenantQuery,
   withoutTenantScope,
 } from "../tenant-scope-extension";
+import { SCOPE_DATA_MODEL } from "./scope-data-model.fixture";
 
 const isScoped = (model: string) => model === "Scoped";
 const hasOrganization = (model: string) => model === "Scoped";
+
+const FAKE_DATA_MODEL = {
+  ...SCOPE_DATA_MODEL,
+  Scoped: {
+    fields: [
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "organizationId", kind: "scalar", type: "String" },
+      { name: "name", kind: "scalar", type: "String" },
+      { name: "items", kind: "object", type: "ScopedItem" },
+      { name: "organization", kind: "object", type: "Organization" },
+    ],
+  },
+  ScopedItem: {
+    fields: [
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "organizationId", kind: "scalar", type: "String" },
+      { name: "scopedId", kind: "scalar", type: "String" },
+    ],
+  },
+  Unguarded: {
+    fields: [
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "organizationId", kind: "scalar", type: "String" },
+    ],
+  },
+  Plain: {
+    fields: [
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "name", kind: "scalar", type: "String" },
+    ],
+  },
+};
 
 function guardFake(
   operation: string,
@@ -40,6 +73,7 @@ function guardFake(
     { model, operation, args, query },
     isScoped,
     hasOrganization,
+    FAKE_DATA_MODEL,
   );
 }
 
@@ -49,7 +83,12 @@ function guardReal(
   args: unknown,
   query: (args: unknown) => Promise<unknown>,
 ) {
-  return guardTenantQuery({ model, operation, args, query });
+  return guardTenantQuery(
+    { model, operation, args, query },
+    undefined,
+    undefined,
+    SCOPE_DATA_MODEL,
+  );
 }
 
 beforeEach(() => {
@@ -312,6 +351,18 @@ describe("guard w zakresie organizacji zadania: zapytania poza org-a są odrzuca
       },
       "scoped.upsert",
     ],
+    [
+      "create",
+      {
+        data: {
+          organizationId: "org-a",
+          items: {
+            create: [{ organizationId: "org-a" }, { organizationId: "org-b" }],
+          },
+        },
+      },
+      "scoped.create",
+    ],
   ])(
     "%s z %j rzuca TenantScopeError i nie wywołuje query",
     async (operation, args, prefix) => {
@@ -464,19 +515,32 @@ describe("guard w zakresie organizacji zadania na prawdziwych modelach", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it.each(["User", "Organization"])(
-    "%s bez kolumny organizationId przechodzi w zakresie",
-    async (model) => {
-      const query = vi.fn(async () => [{ id: "row" }]);
+  it("User bez kolumny organizationId przechodzi w zakresie przy odczycie po id", async () => {
+    const query = vi.fn(async () => [{ id: "row" }]);
 
-      await expect(
-        runInOrganizationScope("org-a", () =>
-          guardReal(model, "findMany", { where: { id: "x" } }, query),
-        ),
-      ).resolves.toEqual([{ id: "row" }]);
-      expect(query).toHaveBeenCalledTimes(1);
-    },
-  );
+    await expect(
+      runInOrganizationScope("org-a", () =>
+        guardReal("User", "findMany", { where: { id: "x" } }, query),
+      ),
+    ).resolves.toEqual([{ id: "row" }]);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("Organization bez przypięcia id do organizacji zadania jest odrzucany w zakresie", async () => {
+    const query = vi.fn(async () => [{ id: "row" }]);
+
+    await expect(
+      runInOrganizationScope("org-a", () =>
+        guardReal("Organization", "findMany", { where: { id: "x" } }, query),
+      ),
+    ).rejects.toMatchObject({
+      name: "TenantScopeError",
+      model: "Organization",
+      operation: "findMany",
+      message: "organization.findMany outside job organization",
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
 
   it("w zakresie model z kolumną organizationId spoza isScoped jest sprawdzany", async () => {
     const query = vi.fn(async () => []);
@@ -491,6 +555,7 @@ describe("guard w zakresie organizacji zadania na prawdziwych modelach", () => {
         },
         () => false,
         (model) => model === "Unguarded",
+        FAKE_DATA_MODEL,
       ),
     );
 
@@ -555,18 +620,6 @@ describe("guard w zakresie organizacji zadania: wycieki w danych zapisu", () => 
         data: { organization: "org-b" },
       },
       "auditLog.update outside job organization",
-    ],
-    [
-      "create",
-      {
-        data: {
-          organizationId: "org-a",
-          items: {
-            create: [{ organizationId: "org-a" }, { organizationId: "org-b" }],
-          },
-        },
-      },
-      "auditLog.create outside job organization",
     ],
     [
       "createMany",
@@ -773,6 +826,7 @@ describe("zakres organizacji zadania przy kilku kopiach modułu", () => {
         },
         isScoped,
         hasOrganization,
+        FAKE_DATA_MODEL,
       ),
     );
 

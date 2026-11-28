@@ -24,6 +24,8 @@ import {
   tenantScopeExtension,
   withoutTenantScope as directWithoutTenantScope,
 } from "../tenant-scope-extension";
+import { runInOrganizationScope } from "../organization-scope";
+import { SCOPE_DATA_MODEL } from "./scope-data-model.fixture";
 
 const isScoped = (model: string) => model === "Scoped";
 
@@ -67,9 +69,12 @@ function readPath(value: unknown, path: string[]): unknown {
   );
 }
 
-function registeredExtension(): unknown {
+function registeredExtension(
+  runtimeDataModel: unknown = { models: SCOPE_DATA_MODEL },
+): unknown {
   let captured: unknown;
   const fakeClient = {
+    _runtimeDataModel: runtimeDataModel,
     $extends: (extension: unknown) => {
       captured = extension;
       return extension;
@@ -79,8 +84,10 @@ function registeredExtension(): unknown {
   return captured;
 }
 
-function registeredAllOperationsHook(): AllOperationsHook {
-  const hook = readPath(registeredExtension(), [
+function registeredAllOperationsHook(
+  runtimeDataModel?: unknown,
+): AllOperationsHook {
+  const hook = readPath(registeredExtension(runtimeDataModel), [
     "query",
     "$allModels",
     "$allOperations",
@@ -167,6 +174,62 @@ describe("tenantScopeExtension", () => {
 
     expect(result).toBe(4);
     expect(query.mock.calls[0]?.[0]).toBe(args);
+  });
+
+  it("w zakresie hook rozszerzenia sprawdza Organization modelem danych klienta", async () => {
+    const query = vi.fn(async () => []);
+
+    const result = runInOrganizationScope("org-a", () =>
+      registeredAllOperationsHook()({
+        model: "Organization",
+        operation: "findMany",
+        args: {},
+        query,
+      }),
+    );
+
+    await expect(result).rejects.toMatchObject({
+      name: "TenantScopeError",
+      model: "Organization",
+      operation: "findMany",
+      message: "organization.findMany outside job organization",
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("w zakresie hook rozszerzenia przepuszcza wiersz Organization przypięty do org-a", async () => {
+    const args = { where: { id: "org-a" } };
+    const query = vi.fn<(args: unknown) => Promise<unknown>>(async () => ({
+      id: "org-a",
+    }));
+
+    const result = await runInOrganizationScope("org-a", () =>
+      registeredAllOperationsHook()({
+        model: "Organization",
+        operation: "findUnique",
+        args,
+        query,
+      }),
+    );
+
+    expect(result).toEqual({ id: "org-a" });
+    expect(query.mock.calls[0]?.[0]).toBe(args);
+  });
+
+  it("w zakresie klient bez modelu danych nie przepuszcza nawet przypiętego zapytania", async () => {
+    const query = vi.fn(async () => []);
+
+    const result = runInOrganizationScope("org-a", async () =>
+      registeredAllOperationsHook(null)({
+        model: "AuditLog",
+        operation: "findMany",
+        args: { where: { organizationId: "org-a" } },
+        query,
+      }),
+    );
+
+    await expect(result).rejects.toThrow();
+    expect(query).not.toHaveBeenCalled();
   });
 });
 
