@@ -86,7 +86,7 @@ There is no mail relay in the stack (see [Mail](#mail)). Modules add their servi
   yet.
 - **Committed migrations.** GatoJS ships no migrations ([D13](decyzje.md#d13)); `migrate` applies the project's own
   `prisma/migrations`. Create them with `npx prisma migrate dev --name init` against a development database and
-  commit the directory before the first install ([10-wdrozenie.md](10-wdrozenie.md#migracje)). Without them `migrate`
+  commit the directory before the first install ([first migration](https://docs.gatojs.com/guides/database-and-migrations#your-first-migration)). Without them `migrate`
   succeeds with "No migration found" and the app answers 503 from `/api/healthcheck`, because the tables are missing.
 
 ## Install
@@ -158,7 +158,7 @@ dc --profile tools run --rm tools npm run admin:create -- --email admin@example.
 `tools` is the `builder` stage of the `Dockerfile`, which has `tsx` and `scripts/`; the `runner` image the app runs
 does not. The first run of the profile builds that stage (it is cached from the app build). Without `--password` the
 password is generated and printed once. `--role superadmin` creates a service account
-([04-auth-i-role.md](04-auth-i-role.md)). Then sign in at `APP_URL`.
+([Auth and roles](https://docs.gatojs.com/concepts/auth-and-roles)). Then sign in at `APP_URL`.
 
 ## Mail
 
@@ -172,7 +172,7 @@ that self-hosts already runs one.
   either, a production start stops with "no mail provider configured for production".
 - Resend works too (`MAIL_PROVIDER=resend`, `RESEND_API_KEY`), but it is an outside service.
 
-Details: [07-i18n-mail-env.md](07-i18n-mail-env.md).
+Details: [Environment variables](https://docs.gatojs.com/configuration/environment-variables).
 
 ## Files (`uploads`)
 
@@ -189,7 +189,7 @@ Details: [07-i18n-mail-env.md](07-i18n-mail-env.md).
   bind mount, because a module region cannot declare a named volume). Every later `dc` command needs `--profile s3`
   too, or it ignores the MinIO services.
 - **An external S3 store:** set `STORAGE_PROVIDER=s3`, the keys and `S3_ENDPOINT`, `S3_REGION`, `S3_FORCE_PATH_STYLE`
-  from the [preset table](15-modul-uploads.md#presety-s3) (AWS S3, Cloudflare R2, Scaleway, Backblaze B2, MinIO,
+  from the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets) (AWS S3, Cloudflare R2, Scaleway, Backblaze B2, MinIO,
   RustFS). `S3_SESSION_TOKEN` takes temporary credentials.
 
 Files are not moved between providers. Choose before the first upload.
@@ -488,7 +488,7 @@ Railway's "Config as Code" (`railway.json`, `railway.toml`) is deprecated: accor
 2026-11-26) new services cannot use it, and existing files stop being read on 2026-12-01. A project therefore enters
 the deployment settings in the Railway dashboard ([ADR-67](adrs/67-projects-publish-their-own-multi-arch-image.md)).
 `railway.toml` stays in the repository only as a record of the values. Nothing in this section was deployed (not
-verified); the Polish runbook [10-wdrozenie.md](10-wdrozenie.md#pierwsze-wdrozenie) has more detail on the
+verified); the [Railway guide](https://docs.gatojs.com/deployment/railway#first-deploy) has more detail on the
 migration log and on accounts.
 
 ### Service settings
@@ -529,7 +529,7 @@ gets no tables.
   ([Mail](#mail)).
 - Files (`uploads`): a Railway volume mounted at `/app/volumes/uploads` with `STORAGE_PROVIDER=local` and
   `STORAGE_LOCAL_PATH=/app/volumes/uploads` (one replica only), or `STORAGE_PROVIDER=s3` with a preset from the
-  [preset table](15-modul-uploads.md#presety-s3) for more replicas.
+  [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets) for more replicas.
 - Module secrets such as `API_KEY_PEPPER` and `ENCRYPTION_MASTER_KEY`, generated as in [Install](#1-write-the-environment).
 
 ### First administrator
@@ -620,7 +620,7 @@ Storage:
   Deployment uses the `Recreate` strategy, so an upgrade has a short gap. The chart refuses `replicaCount` above 1.
   Helm keeps the PVC after `helm uninstall`.
 - `storage.provider: s3`: no PVC, any `replicaCount`, rolling updates. Set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`
-  and `S3_FORCE_PATH_STYLE` in `env` (the [preset table](15-modul-uploads.md#presety-s3)) and the keys in the Secret.
+  and `S3_FORCE_PATH_STYLE` in `env` (the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets)) and the keys in the Secret.
 
 The chart sets `STORAGE_PROVIDER` and `STORAGE_LOCAL_PATH` itself; do not put them in `env`. The pod runs as UID 1001
 (the `nextjs` user of the image), and `fsGroup: 1001` makes the PVC writable for it.

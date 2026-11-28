@@ -33,7 +33,7 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 
 ## Consequences
 
-- A Gato command on organization data is a `defineCommand` object plus an exported `(input: unknown, confirmation?: unknown)` function that returns `runCommand(command, input, confirmation)`. Its key goes into `commands` in its `module.ts`. Project commands may keep the manual pattern (`docs/06-wzorce-kodu.md`).
+- A Gato command on organization data is a `defineCommand` object plus an exported `(input: unknown, confirmation?: unknown)` function that returns `runCommand(command, input, confirmation)`. Its key goes into `commands` in its `module.ts`. Project commands may keep the manual pattern (https://docs.gatojs.com/guides/code-patterns).
 - A `before` hook runs after authorization, the service-mode confirmation, validation and the permission check, for every caller of the command. It cannot see the raw request or the confirmation, and it cannot widen access: it can only veto or change non-organization fields. A changed id is a different record of the same organization; `run` reads it filtered by `context.organizationId` and applies its own rules to it.
 - A command is one module-level `defineCommand` constant: creating the object per call (a factory) makes the second call fail outside development. A test that needs variants of one key gets fresh module instances (`vi.resetModules()`).
 - A field schema that hides its organization mark in a container fails at import time, in every test that loads the command.
