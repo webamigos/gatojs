@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { moduleEvents } from "@/modules.generated";
+import type { moduleEvents } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { coreEvents } from "./core-events";
 

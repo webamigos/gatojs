@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkEnv } from "@gatojs/env";
 import { parse } from "yaml";
-import { moduleEnvSchemas } from "@/modules.generated";
+import { moduleEnvSchemas } from "@/server-registry.generated";
 import { parseDotenv } from "./dotenv";
 import { readRepoFile } from "./repo-files";
 

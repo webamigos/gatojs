@@ -76,6 +76,8 @@ export const extensionPoints = {
   permissions: [
     { key: "uploads.delete-others", module: "uploads", stability: "stable", description: "Delete files uploaded by other members (default: owner, admin)" },
   ],
+  jobs: [],
+  schedules: [],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "encryption" | "legal" | "organizations" | "uploads" | "users";
@@ -85,3 +87,5 @@ export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "uploads.delete" | "users.invite";
 export type PermissionKey = "uploads.delete-others";
+export type JobName = never;
+export type ScheduleId = never;

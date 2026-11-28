@@ -1,2 +1,2 @@
-export { env } from "@/modules.generated";
+export { env } from "@/server-registry.generated";
 export type { CoreEnv } from "@gatojs/env";

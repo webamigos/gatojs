@@ -6,7 +6,7 @@ export async function register() {
   }
 
   const { verifyEnvOnStartup, processStartupIo } = await import("@gatojs/env");
-  const { moduleEnvSchemas } = await import("@/modules.generated");
+  const { moduleEnvSchemas } = await import("@/server-registry.generated");
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;

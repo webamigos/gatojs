@@ -1,4 +1,4 @@
-import { moduleCommandHooks } from "@/modules.generated";
+import { moduleCommandHooks } from "@/server-registry.generated";
 import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { getOrgContext, type OrgContext } from "@/shared/lib/auth/org-context";
 import { can, moduleByKey } from "@/shared/lib/auth/permissions";

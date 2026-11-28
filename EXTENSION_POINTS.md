@@ -109,3 +109,15 @@ Check with `can(context, key)`; change default roles under `modules.<module>.per
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
+
+## Jobs
+
+Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jobs.ts`.
+
+_None._
+
+## Schedules
+
+Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
+
+_None._

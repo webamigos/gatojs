@@ -1,7 +1,7 @@
 {
   "kitVersion": "0.48.0",
   "kitRepo": "https://github.com/webamigos/gatojs.git",
-  "kitFormat": 11,
+  "kitFormat": 12,
   "project": {
     "name": "WA App",
     "slug": "wa-app"
@@ -48,7 +48,9 @@
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
@@ -82,15 +84,17 @@
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
     "core": {
-      "version": "0.43.0",
+      "version": "0.44.0",
       "manifest": {
         "name": "core",
-        "version": "0.43.0",
+        "version": "0.44.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -270,7 +274,9 @@
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
@@ -311,7 +317,9 @@
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
@@ -333,7 +341,9 @@
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
@@ -423,7 +433,9 @@
         "compose": "docker/uploads.compose.yml",
         "selfhostCompose": "docker/uploads.selfhost.compose.yml",
         "ciSteps": "ci/uploads.integration-steps.yml",
-        "workspaces": []
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     }

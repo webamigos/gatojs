@@ -1,4 +1,4 @@
-import { moduleEvents, moduleSubscribers } from "@/modules.generated";
+import { moduleEvents, moduleSubscribers } from "@/server-registry.generated";
 import { coreEvents } from "./core-events";
 import type { EventName, EventOrigin, EventPayload } from "./define-events";
 import { createEventBus, type EventBus } from "./event-bus";

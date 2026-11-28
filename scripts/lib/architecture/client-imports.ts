@@ -28,6 +28,7 @@ const SERVER_MODULES = [
   "server-only",
   "@/shared/components/slot",
   "@/modules.generated",
+  "@/server-registry.generated",
 ];
 
 const MODULE_SERVER_FILE =
