@@ -891,3 +891,80 @@ describe("removeModuleScripts", () => {
     ).toBe('{\n  "scripts": {\n    "dev": "next dev"\n  }\n}\n');
   });
 });
+
+describe("applyModuleScripts: unchanged input", () => {
+  it("returns a 4-space indented file without a trailing newline byte for byte when the scripts already match", () => {
+    const input =
+      '{\n    "name": "p",\n    "scripts": {\n        "worker:build": "x",\n        "verify:modules": "npm run a && npm run b"\n    }\n}';
+    expect(
+      applyModuleScripts(input, [
+        manifestOf("a", {
+          scripts: { "worker:build": "x" },
+          verify: "npm run a",
+        }),
+        manifestOf("b", { verify: "npm run b" }),
+      ]),
+    ).toBe(input);
+  });
+
+  it("does not add a scripts key to a file without one when no manifest declares scripts or verify", () => {
+    const input = '{"name":"p","dependencies":{"zod":"^4.3.6"}}';
+    expect(
+      applyModuleScripts(input, [manifestOf("core"), manifestOf("demo")]),
+    ).toBe(input);
+  });
+
+  it("returns the input byte for byte when verify:modules already holds the composed value", () => {
+    const input = '{ "scripts": { "verify:modules": "npm run a" } }';
+    expect(
+      applyModuleScripts(input, [manifestOf("a", { verify: "npm run a" })]),
+    ).toBe(input);
+  });
+
+  test.prop([
+    fc.record(
+      {
+        name: fc.stringMatching(/^[a-z]{1,8}$/),
+        scripts: fc.dictionary(
+          fc.stringMatching(/^[a-z]{1,6}(:[a-z]{1,6})?$/),
+          fc.string({ maxLength: 12 }),
+          { maxKeys: 4 },
+        ),
+        dependencies: fc.dictionary(
+          fc.stringMatching(/^[a-z]{1,8}$/),
+          fc.constant("1.0.0"),
+          { maxKeys: 3 },
+        ),
+      },
+      { requiredKeys: ["name"] },
+    ),
+    fc.constantFrom<string | number>(0, 2, 4, "\t"),
+    fc.boolean(),
+    fc.uniqueArray(fc.stringMatching(/^[a-z]{1,6}$/), { maxLength: 4 }),
+  ])(
+    "returns any formatting byte for byte when the manifests declare no scripts and no verify",
+    (packageJson, indent, trailingNewline, names) => {
+      const input = `${JSON.stringify(packageJson, null, indent)}${trailingNewline ? "\n" : ""}`;
+      expect(
+        applyModuleScripts(
+          input,
+          names.map((name) => manifestOf(name)),
+        ),
+      ).toBe(input);
+    },
+  );
+});
+
+describe("removeModuleScripts: package.json without scripts", () => {
+  it("does not add a scripts key", () => {
+    const out = JSON.parse(
+      removeModuleScripts(
+        '{ "name": "p" }',
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+        [],
+      ),
+    );
+    expect(out).toEqual({ name: "p" });
+    expect("scripts" in out).toBe(false);
+  });
+});

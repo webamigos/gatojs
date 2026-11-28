@@ -5,6 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  parseExtensionPointsFile,
   readExtensionPoints,
   renderExtensionPointsMarkdown,
   renderExtensionPointsTs,
@@ -1048,5 +1049,97 @@ describe("renderExtensionPointsMarkdown", () => {
     const markdown = renderExtensionPointsMarkdown(EMPTY);
     expect(markdown.endsWith("_None._\n")).toBe(true);
     expect(markdown.endsWith("\n\n")).toBe(false);
+  });
+});
+
+describe("parseExtensionPointsFile: error messages", () => {
+  const FILE = "src/features/demo/extension-points.json";
+  const parse = (text: string) => () =>
+    parseExtensionPointsFile(FILE, text, "demo");
+
+  it("names a stability other than stable or experimental", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "beta", "description": "Panel" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: slots.demo.panel.stability: expected "stable" or "experimental"',
+      ),
+    );
+  });
+
+  it("names an empty description", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must not be empty",
+      ),
+    );
+  });
+
+  it("names a description longer than 160 characters", () => {
+    expect(
+      parse(
+        `{ "slots": { "demo.panel": { "stability": "stable", "description": "${DESCRIPTION_161}" } } }`,
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must be at most 160 characters",
+      ),
+    );
+  });
+
+  it("names a description with a newline", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "a\\nb" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must be a single line",
+      ),
+    );
+  });
+
+  it("names a description with a pipe", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "a | b" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: slots.demo.panel.description: must not contain "|"',
+      ),
+    );
+  });
+
+  it("joins two problems with a semicolon and names each path with dots", () => {
+    expect(
+      parse(
+        '{ "jobs": { "demo.job": { "stability": "beta", "description": "" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: jobs.demo.job.stability: expected "stable" or "experimental"; jobs.demo.job.description: must not be empty',
+      ),
+    );
+  });
+
+  it("names an empty top-level description without a nested path", () => {
+    expect(parse('{ "stability": "stable", "description": "" }')).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: description: must not be empty",
+      ),
+    );
+  });
+
+  it("names invalid JSON with the file path and the parser message", () => {
+    expect(parse('{ "slots": ')).toThrow(
+      /^src\/features\/demo\/extension-points\.json: invalid JSON \(.+\)$/,
+    );
   });
 });

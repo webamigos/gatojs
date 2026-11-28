@@ -174,6 +174,16 @@ describe("generate: manifest scripts in package.json", () => {
     expect(changed).toContain("package.json");
   });
 
+  it("rejects with EISDIR when package.json is a directory", async () => {
+    const dir = await makeProject({
+      modules: { jobs: { scripts: { "worker:build": "x" } } },
+      packageJson: null,
+    });
+    await mkdir(join(dir, "package.json"));
+
+    await expect(generate(dir)).rejects.toThrow(/EISDIR/);
+  });
+
   it("does not create package.json when the project has none", async () => {
     const dir = await makeProject({
       modules: { jobs: { scripts: { "worker:build": "x" } } },

@@ -22,7 +22,7 @@ import {
 import { readKitState, writeKitState } from "../../manifest/kit-state.js";
 import type { ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
-import { remove } from "../remove.js";
+import { lstatIfExists, remove } from "../remove.js";
 
 let runner: ReturnType<typeof vi.fn<Runner>>;
 let log: ReturnType<typeof vi.fn<(line: string) => void>>;
@@ -959,5 +959,27 @@ describe("remove: kept seed files in the log", () => {
     expect(log.mock.calls.at(-1)).toEqual([
       "npx prisma migrate dev --name remove-demo",
     ]);
+  });
+});
+
+describe("lstatIfExists", () => {
+  it("returns null for a missing path", async () => {
+    const dir = await makeTempDir();
+    await expect(lstatIfExists(join(dir, "missing"))).resolves.toBeNull();
+  });
+
+  it("propagates ENOTDIR for a path below a regular file instead of treating it as missing", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "file.txt"), "x");
+    await expect(
+      lstatIfExists(join(dir, "file.txt", "child")),
+    ).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+
+  it("returns the stats of an existing file", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "file.txt"), "x");
+    const stats = await lstatIfExists(join(dir, "file.txt"));
+    expect(stats?.isFile()).toBe(true);
   });
 });

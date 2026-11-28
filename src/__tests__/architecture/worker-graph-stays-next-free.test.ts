@@ -444,6 +444,207 @@ describe("findWorkerGraphViolations", () => {
     ).toHaveLength(1);
   });
 
+  it("reports the full chain from the root to the importing file", () => {
+    write(
+      SUBSCRIBERS,
+      'import { a } from "./lib/a";\nexport const subscribers = { a };\n',
+    );
+    write(
+      "src/features/x/lib/a.ts",
+      'import { b } from "./b";\nexport const a = b;\n',
+    );
+    write(
+      "src/features/x/lib/b.ts",
+      'import { useState } from "react";\nexport const b = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches react via src/features/x/subscribers.ts → src/features/x/lib/a.ts → src/features/x/lib/b.ts",
+    ]);
+  });
+
+  it("reports a .tsx imported by the root with the root as the chain", () => {
+    write(
+      SUBSCRIBERS,
+      'import { Badge } from "./components/badge";\nexport const subscribers = { Badge };\n',
+    );
+    write("src/features/x/components/badge.tsx", "export const Badge = 1;\n");
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches src/features/x/components/badge.tsx via src/features/x/subscribers.ts",
+    ]);
+  });
+
+  it("follows an import written with the .ts extension", () => {
+    write(
+      SUBSCRIBERS,
+      'import { helper } from "./helper.ts";\nexport const subscribers = { helper };\n',
+    );
+    write(
+      "src/features/x/helper.ts",
+      'import { useState } from "react";\nexport const helper = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches react via src/features/x/subscribers.ts → src/features/x/helper.ts",
+    ]);
+  });
+
+  it("flags a literal dynamic import written with the .tsx extension", () => {
+    write(
+      SUBSCRIBERS,
+      'export const subscribers = { load: () => import("./widget.tsx") };\n',
+    );
+    write("src/features/x/widget.tsx", "export const Widget = 1;\n");
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches src/features/x/widget.tsx via src/features/x/subscribers.ts",
+    ]);
+  });
+
+  it("flags a directory import that resolves to index.tsx", () => {
+    write(
+      SUBSCRIBERS,
+      'import { Panel } from "./panel";\nexport const subscribers = { Panel };\n',
+    );
+    write("src/features/x/panel/index.tsx", "export const Panel = 1;\n");
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches src/features/x/panel/index.tsx via src/features/x/subscribers.ts",
+    ]);
+  });
+
+  it("does not flag a string literal passed to a call other than import()", () => {
+    write(
+      SUBSCRIBERS,
+      'import { logger } from "./logger";\nconst t = (key: string) => key;\nlogger.info("react");\nexport const subscribers = { title: t("next/headers"), registry: t("@/modules.generated") };\n',
+    );
+    write(
+      "src/features/x/logger.ts",
+      "export const logger = { info: (text: string) => text };\n",
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("does not resolve a bare package specifier as a sibling file", () => {
+    write(
+      SUBSCRIBERS,
+      'import { helper } from "helpers";\nexport const subscribers = { helper };\n',
+    );
+    write(
+      "src/features/x/helpers.ts",
+      'import { useState } from "react";\nexport const helper = useState;\n',
+    );
+    write(
+      "undefined.ts",
+      'import { useState } from "react";\nexport const helper = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("does not treat a package specifier containing ../ as relative", () => {
+    write(
+      SUBSCRIBERS,
+      'import { x } from "pkg/../lib/x";\nexport const subscribers = { x };\n',
+    );
+    write(
+      "src/features/x/lib/x.ts",
+      'import { useState } from "react";\nexport const x = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("does not walk a file whose name only contains .ts before another extension", () => {
+    write(
+      SUBSCRIBERS,
+      'import data from "./data.tsv";\nexport const subscribers = { data };\n',
+    );
+    write("src/features/x/data.tsv", 'import { useState } from "react";\n');
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("does not flag a .tsx.ts file as a .tsx component", () => {
+    write(
+      SUBSCRIBERS,
+      'import { foo } from "./foo.tsx";\nexport const subscribers = { foo };\n',
+    );
+    write("src/features/x/foo.tsx.ts", "export const foo = 1;\n");
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("terminates on a cycle back to the root and reports the violation of the other branch once", () => {
+    write(
+      SUBSCRIBERS,
+      'import { a } from "./lib/a";\nimport { b } from "./lib/b";\nexport const subscribers = { a, b };\n',
+    );
+    write(
+      "src/features/x/lib/a.ts",
+      'import { subscribers } from "../subscribers";\nexport const a = () => subscribers;\n',
+    );
+    write(
+      "src/features/x/lib/b.ts",
+      'import { useState } from "react";\nexport const b = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches react via src/features/x/subscribers.ts → src/features/x/lib/b.ts",
+    ]);
+  });
+
+  it("keeps the first chain that reaches an offence when a later file reaches it again", () => {
+    write(
+      SUBSCRIBERS,
+      'import { useState } from "react";\nimport { b } from "./lib/b";\nexport const subscribers = { useState, b };\n',
+    );
+    write(
+      "src/features/x/lib/b.ts",
+      'import { useMemo } from "react";\nexport const b = useMemo;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/x/subscribers.ts reaches react via src/features/x/subscribers.ts",
+    ]);
+  });
+
+  it("treats a feature with a multi-letter name as a worker root", () => {
+    write(
+      "src/features/invoices/subscribers.ts",
+      'import { useState } from "react";\nexport const subscribers = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/features/invoices/subscribers.ts reaches react via src/features/invoices/subscribers.ts",
+    ]);
+  });
+
+  it.each([
+    "src/vendor/src/features/x/subscribers.ts",
+    "src/features/x/jobs.tsx",
+    "src/features/x/module.ts.bak",
+    "src/server-registry.generated.tsx",
+  ])("does not treat %s as a worker root", (file) => {
+    write(
+      file,
+      'import { useState } from "react";\nexport const value = useState;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
+  it("ignores an import() call without an argument", () => {
+    write(
+      SUBSCRIBERS,
+      "export const subscribers = { load: () => import() };\n",
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
   it("finds no violation in the repository", () => {
     expect(findWorkerGraphViolations(repoRoot)).toEqual([]);
   });
