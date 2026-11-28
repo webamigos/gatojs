@@ -438,6 +438,23 @@ describe("linkAgentSkills", () => {
     expect((await lstat(own)).isDirectory()).toBe(true);
   });
 
+  it("przekazuje dalej błąd systemu plików inny niż ENOENT", async () => {
+    const projectDir = await makeProject();
+    await mkdir(join(projectDir, ".agents"));
+    await writeFile(join(projectDir, ".agents/skills"), "not a directory");
+    await expect(
+      linkAgentSkills({ projectDir, platform: "darwin" }),
+    ).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+
+  it("przy pustym .agents/skills i bez .claude zwraca pusty raport i nie tworzy .claude", async () => {
+    const projectDir = await makeProject();
+    await mkdir(join(projectDir, ".agents/skills"), { recursive: true });
+    const report = await linkAgentSkills({ projectDir, platform: "darwin" });
+    expect(report).toEqual(EMPTY_REPORT);
+    expect(await isMissing(join(projectDir, ".claude"))).toBe(true);
+  });
+
   it("przy pustym .agents/skills usuwa link do nieistniejącego skilla", async () => {
     const projectDir = await makeProject();
     await mkdir(join(projectDir, ".agents/skills"), { recursive: true });
