@@ -119,6 +119,12 @@ Zasady dla plików tylko kitu (`kit/`, pakiety narzędzi `packages/gato-cli` i `
 
 ## Agent skills
 
+### Layout
+
+Skills shipped to projects live in `.agents/skills/<name>/SKILL.md` (owned by `core`, read natively by Codex and Cursor).
+`.claude/skills/<name>` is a git-ignored link created by `npm run wa -- skills link`, `generate` and `postinstall`
+([ADR-72](../docs/adrs/72-project-skills-live-in-agents-skills-and-claude-gets-links.md)). Edit skills only in `.agents/skills/`.
+
 ### Issue tracker
 
 Issues live in GitHub Issues of `webamigos/wa-kit` (`gh` CLI). See `docs/agents/issue-tracker.md`.

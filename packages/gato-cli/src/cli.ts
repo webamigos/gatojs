@@ -38,6 +38,7 @@ export function usage(name: CliName): string {
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--kit <path|url>]`,
     `  ${name} kit sync`,
+    `  ${name} skills link`,
     `  ${name} help`,
     `  ${name} version`,
     "",
@@ -46,16 +47,20 @@ export function usage(name: CliName): string {
   ].join("\n");
 }
 
+const SUBCOMMANDS: Record<string, string> = { kit: "sync", skills: "link" };
+
 function isKnownCommand(argv: string[]): boolean {
   const [command, subcommand] = argv;
-  if (command === "kit") {
-    return subcommand === "sync";
+  if (Object.hasOwn(SUBCOMMANDS, command)) {
+    return subcommand === SUBCOMMANDS[command];
   }
   return COMMANDS.includes(command);
 }
 
 function unknownCommandName(argv: string[]): string {
-  return argv[0] === "kit" ? argv.slice(0, 2).join(" ") : argv[0];
+  return Object.hasOwn(SUBCOMMANDS, argv[0])
+    ? argv.slice(0, 2).join(" ")
+    : argv[0];
 }
 
 export function runMetaCommand(

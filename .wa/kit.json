@@ -87,18 +87,18 @@
       "files": {}
     },
     "core": {
-      "version": "0.42.0",
+      "version": "0.43.0",
       "manifest": {
         "name": "core",
-        "version": "0.42.0",
+        "version": "0.43.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
+          ".agents/skills/**",
           ".claude/agents/test-reviewer.md",
           ".claude/agents/test-writer.md",
           ".claude/hooks/**",
           ".claude/settings.json",
-          ".claude/skills/**",
           ".coderabbit.yaml",
           ".dockerignore",
           ".editorconfig",

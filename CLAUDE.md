@@ -8,6 +8,11 @@ Read `AGENTS.project.md` first when it exists: project rules there win over gene
 
 Core and module code comes from the GatoJS kit (`.wa/kit.json`); send general fixes to the `webamigos/gatojs` repo.
 
+## Skills
+
+Skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/<name>` is a generated, git-ignored link
+(`npm run wa -- skills link`, also run by `postinstall` and `npm run wa -- generate`). Add or change skills in `.agents/skills/`.
+
 ## Data
 
 Queries on domain data always go through `getOrgContext()` and an `organizationId` filter.

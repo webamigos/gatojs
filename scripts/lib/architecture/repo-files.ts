@@ -46,7 +46,11 @@ export function readRepoFile(root: string, file: string): string {
 }
 
 export function agentMarkdownFiles(root: string): string[] {
-  return listFiles(root, ".claude", (file) => file.endsWith(".md"));
+  const isMarkdown = (file: string) => file.endsWith(".md");
+  return [
+    ...listFiles(root, ".claude", isMarkdown),
+    ...listFiles(root, ".agents", isMarkdown),
+  ];
 }
 
 export function unique(values: readonly string[]): string[] {

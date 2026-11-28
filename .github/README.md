@@ -96,7 +96,7 @@ The kit is built to be worked on with AI coding agents, and to stay correct when
 4. **A test reviewer** tries to break the tests with mutation testing. A surviving mutant in a critical file blocks the task.
 5. **The gate**, `npm run verify`: lint, types, tests and a production build. Nothing ships until it passes.
 
-`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization. Project skills cover code review, new modules and dependency upgrades, and architecture tests keep the instructions honest: every command and path they cite has to exist.
+`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization. Project skills in `.agents/skills/` cover the task workflow, extension points, code review, new modules and dependency upgrades; Codex and Cursor read them directly, and Claude Code gets them through generated links in `.claude/skills/`. Architecture tests keep the instructions honest: every command and path they cite has to exist.
 
 ## 📸 Screenshots
 

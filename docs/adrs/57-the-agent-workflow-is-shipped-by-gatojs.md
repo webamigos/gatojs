@@ -12,9 +12,9 @@ Until now that order was described as a mode of the superpowers plugin (`obra/su
 
 ## Decision
 
-- The workflow is a GatoJS skill: `.claude/skills/gato-task/SKILL.md`, owned by `core`, so it ships to every project. It lists the seven steps (plan, `test-writer`, lock, implement, unlock, `test-reviewer`, gates) with the GatoJS-specific files and commands.
+- The workflow is a GatoJS skill: `.claude/skills/gato-task/SKILL.md` (since [ADR-72](72-project-skills-live-in-agents-skills-and-claude-gets-links.md) `.agents/skills/gato-task/SKILL.md`), owned by `core`, so it ships to every project. It lists the seven steps (plan, `test-writer`, lock, implement, unlock, `test-reviewer`, gates) with the GatoJS-specific files and commands.
 - `AGENTS.md` keeps the same steps in prose ("Running a task" under "Tests that try to break the code") and routes "Task with tests" to the skill, for agents that don't load skills.
-- `test-writer` and `test-reviewer` describe themselves as part of the `gato-task` workflow. The `wa-new-module` skill points to `gato-task` instead of repeating its steps.
+- `test-writer` and `test-reviewer` describe themselves as part of the `gato-task` workflow. The `wa-new-module` skill (now `gato-new-module`) points to `gato-task` instead of repeating its steps.
 - The superpowers plugin is a declared recommendation: `.claude/settings.json` has `extraKnownMarketplaces` `superpowers-marketplace` (GitHub `obra/superpowers-marketplace`) and `enabledPlugins` `superpowers@superpowers-marketplace: true`, the ids from the plugin's README. Claude Code offers to install it; its brainstorming, writing-plans and subagent-driven-development skills are optional helpers for steps 1–6. Nothing in GatoJS breaks without it.
 
 ## Rejected alternatives
@@ -25,7 +25,7 @@ Until now that order was described as a mode of the superpowers plugin (`obra/su
 
 ## Consequences
 
-- A change to the task workflow is made in `.claude/skills/gato-task/SKILL.md` and in the "Running a task" steps in `AGENTS.md`, together, with a `core` version bump.
+- A change to the task workflow is made in `.agents/skills/gato-task/SKILL.md` and in the "Running a task" steps in `AGENTS.md`, together, with a `core` version bump.
 - Agent definitions and docs don't name superpowers skills as required steps.
 - The phase file is still `.superpowers/phase`; renaming it to `.gato/phase` is the next task of the same plan.
 

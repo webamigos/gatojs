@@ -307,7 +307,7 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
 ];
 
 const MARKDOWN_INTRO =
-  "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.claude/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `kitFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
+  "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `kitFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
 
 function renderMarkdownTable(rows: CatalogRow[]): string[] {
   if (rows.length === 0) {

@@ -33,6 +33,7 @@ describe("usage", () => {
     "  gato list",
     "  gato generate",
     "  gato kit sync",
+    "  gato skills link",
     "  gato help",
     "  gato version",
   ])("gato usage lists a line starting with %s", (prefix) => {
@@ -48,6 +49,7 @@ describe("usage", () => {
     "  wa list",
     "  wa generate",
     "  wa kit sync",
+    "  wa skills link",
     "  wa help",
     "  wa version",
   ])("wa usage lists a line starting with %s", (prefix) => {
@@ -75,6 +77,15 @@ describe("usage", () => {
       expect(usage(name)).toContain("WA_KIT_SOURCE");
     },
   );
+});
+
+describe("usage of skills link", () => {
+  it.each([
+    ["gato", "  gato skills link"],
+    ["wa", "  wa skills link"],
+  ] as const)("%s usage has the exact line %j", (name, line) => {
+    expect(linesOf(usage(name))).toContain(line);
+  });
 });
 
 describe("runMetaCommand", () => {
@@ -155,6 +166,7 @@ describe("runMetaCommand", () => {
     [["update", "1.0.0"]],
     [["generate"]],
     [["kit", "sync"]],
+    [["skills", "link"]],
     [["doctor", "--files"]],
     [["doctor"]],
     [["eject", "src/a.ts", "--reason", "x"]],
@@ -203,6 +215,37 @@ describe("runMetaCommand", () => {
     expect(outcome?.stderr?.startsWith("Unknown command: kit nope\n\n")).toBe(
       true,
     );
+  });
+
+  it("skills without a subcommand is unknown", () => {
+    const outcome = runMetaCommand(["skills"], gato);
+    expect(outcome?.exitCode).toBe(1);
+    expect(outcome?.stdout).toBeNull();
+    expect(outcome?.stderr?.startsWith("Unknown command: skills\n\n")).toBe(
+      true,
+    );
+  });
+
+  it("skills with an unknown subcommand is unknown", () => {
+    const outcome = runMetaCommand(["skills", "nope"], gato);
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: null,
+      stderr: "Unknown command: skills nope\n\n" + usage("gato"),
+    });
+  });
+
+  it("unknown skills subcommand message names skills and the subcommand, not extra arguments", () => {
+    const outcome = runMetaCommand(["skills", "nope", "extra"], wa);
+    expect(outcome?.exitCode).toBe(1);
+    expect(
+      outcome?.stderr?.startsWith("Unknown command: skills nope\n\n"),
+    ).toBe(true);
+  });
+
+  it("sync is not a skills subcommand and link is not a kit subcommand", () => {
+    expect(runMetaCommand(["skills", "sync"], gato)?.exitCode).toBe(1);
+    expect(runMetaCommand(["kit", "link"], gato)?.exitCode).toBe(1);
   });
 
   it("unknown command message names only the command word, not extra arguments", () => {

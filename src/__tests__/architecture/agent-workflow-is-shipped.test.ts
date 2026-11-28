@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
-const skillPath = ".claude/skills/gato-task/SKILL.md";
+const skillPath = ".agents/skills/gato-task/SKILL.md";
 
 const readRepoFile = (relative: string): string => {
   const file = path.join(repoRoot, relative);
@@ -44,7 +44,7 @@ const readSettings = () =>
   };
 
 describe("skill gato-task", () => {
-  it("istnieje w .claude/skills/gato-task/SKILL.md", () => {
+  it("istnieje w .agents/skills/gato-task/SKILL.md", () => {
     expect(fs.existsSync(path.join(repoRoot, skillPath))).toBe(true);
   });
 
@@ -67,7 +67,7 @@ describe("skill gato-task", () => {
       "npm run test:mutation:task",
       "npm run test:mutation:gate",
       "npm run verify",
-      "wa-code-review",
+      "gato-code-review",
     ];
     const foundInOrder: string[] = [];
     let cursor = 0;
@@ -86,7 +86,7 @@ describe("skill gato-task", () => {
       "npm run test:mutation:task",
       "npm run test:mutation:gate",
       "npm run verify",
-      "wa-code-review",
+      "gato-code-review",
     ]);
   });
 
@@ -114,7 +114,7 @@ describe("skill gato-task", () => {
       mutationTask: firstStepContaining(content, "npm run test:mutation:task"),
       mutationGate: firstStepContaining(content, "npm run test:mutation:gate"),
       verify: firstStepContaining(content, "npm run verify"),
-      codeReview: firstStepContaining(content, "wa-code-review"),
+      codeReview: firstStepContaining(content, "gato-code-review"),
     }).toEqual({
       testWriter: 2,
       implementPhase: 3,
@@ -128,13 +128,13 @@ describe("skill gato-task", () => {
     });
   });
 
-  it("w kroku bramek npm run verify stoi przed wa-code-review", () => {
+  it("w kroku bramek npm run verify stoi przed gato-code-review", () => {
     const gates =
       numberedStepsOf(readRepoFile(skillPath)).find((step) => step.number === 7)
         ?.text ?? "";
     const verify = gates.indexOf("npm run verify");
     expect(verify).toBeGreaterThan(-1);
-    expect(gates.indexOf("wa-code-review")).toBeGreaterThan(verify);
+    expect(gates.indexOf("gato-code-review")).toBeGreaterThan(verify);
   });
 
   it("wymienia fazę `implement` w backtickach", () => {
@@ -226,8 +226,8 @@ describe("instrukcje wskazują gato-task", () => {
     expect(readRepoFile("AGENTS.md")).toContain("gato-task");
   });
 
-  it("skill wa-new-module wymienia gato-task", () => {
-    expect(readRepoFile(".claude/skills/wa-new-module/SKILL.md")).toContain(
+  it("skill gato-new-module wymienia gato-task", () => {
+    expect(readRepoFile(".agents/skills/gato-new-module/SKILL.md")).toContain(
       "gato-task",
     );
   });

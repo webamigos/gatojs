@@ -15,6 +15,7 @@ const REPO_DIRECTORIES = [
   "scripts/",
   "e2e/",
   ".claude/",
+  ".agents/",
   ".github/",
   "kit/",
   "docs/",

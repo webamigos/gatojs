@@ -26,7 +26,7 @@
     "db:generate": "prisma generate",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && turbo run test typecheck lint && npm run test:hooks && npm run wa -- doctor --files",
     "wa": "node .wa/bin/wa.mjs",
-    "postinstall": "prisma generate",
+    "postinstall": "node .wa/bin/wa.mjs skills link && prisma generate",
     "prepare": "husky",
     "admin:create": "tsx scripts/admin-create.ts",
     "setup:organizations": "tsx scripts/setup-organizations.ts",

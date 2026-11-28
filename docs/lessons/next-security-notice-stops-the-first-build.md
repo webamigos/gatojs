@@ -16,6 +16,6 @@ topics: ['nextjs', 'build', 'security', 'e2e']
 - An agent that reads the red gate as its own failure starts fixing unrelated code.
 - The notice also asks the agent to offer an upgrade; doing it inside an unrelated task mixes a dependency bump into the change.
 
-**Rule**: Retry the command once. If it passes, report the notice and keep going; do not bump Next.js inside the task. The real fix is a separate upgrade (`wa-upgrade-dependency` skill) with `verify`, integration and e2e.
+**Rule**: Retry the command once. If it passes, report the notice and keep going; do not bump Next.js inside the task. The real fix is a separate upgrade (`gato-upgrade-dependency` skill) with `verify`, integration and e2e.
 
 **Applies to**: `next build`, `npm run verify`, `npm run test:e2e`, the `assemble` job.

@@ -21,7 +21,7 @@ Zasady:
   który zawiera regułę bezpieczeństwa, którą testujesz. Nie asertujesz na samym mocku.
 - Czyste funkcje z niezmiennikiem (parsery, serializacja, normalizacja, slug) dostają `test.prop`
   z `@fast-check/vitest`.
-- Nazwa testu opisuje zachowanie z punktu widzenia kontraktu, po polsku, jak w istniejących testach.
+- Nazwa testu opisuje zachowanie z punktu widzenia kontraktu, po angielsku (repozytorium jest English-first). Istniejących polskich nazw nie tłumaczysz przy okazji.
 - Bez komentarzy w kodzie (`CLAUDE.md`).
 
 Na koniec uruchom `npx vitest run <pliki>` i zwróć: listę testów z mutacją, którą każdy zabija,

@@ -8,7 +8,7 @@
 
 The repository is public, and pull requests now come from people who may not have, or want, CodeRabbit: an external contributor, a fork, a project assembled from the kit without the CodeRabbit app, or a moment when CodeRabbit is rate limited (it was, on PR #25). Until now the docs described CodeRabbit as the reviewer of pull requests (https://docs.gatojs.com/guides/working-with-the-kit), which reads as a requirement.
 
-What a review must check is already in the repo, independent of any service: the `wa-code-review` skill (`.claude/skills/wa-code-review/SKILL.md`) lists the invariants `npm run verify` cannot check, the PR template has the same checklist, and the required status checks run on GitHub Actions.
+What a review must check is already in the repo, independent of any service: the `wa-code-review` skill (`.claude/skills/wa-code-review/SKILL.md`; since ADR-72 `gato-code-review` in `.agents/skills/gato-code-review/SKILL.md`) lists the invariants `npm run verify` cannot check, the PR template has the same checklist, and the required status checks run on GitHub Actions.
 
 ## Decision
 

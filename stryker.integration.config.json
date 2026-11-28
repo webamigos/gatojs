@@ -22,7 +22,8 @@
     "docs",
     ".gato",
     ".superpowers",
-    ".worktrees"
+    ".worktrees",
+    ".claude/skills"
   ],
   "concurrency": 1,
   "incremental": true,

@@ -17,4 +17,4 @@ topics: ['npm', 'semver', 'lockfile', 'better-auth']
 
 **Rule**: Before planning an upgrade, read the resolved version: `node -p "require('./package-lock.json').packages['node_modules/<pkg>'].version"` or `npm ls <pkg>`. Review the changelog from that version, and raise the declared floor to what actually runs.
 
-**Applies to**: `package.json`, `package-lock.json`, the `wa-upgrade-dependency` skill.
+**Applies to**: `package.json`, `package-lock.json`, the `gato-upgrade-dependency` skill.
