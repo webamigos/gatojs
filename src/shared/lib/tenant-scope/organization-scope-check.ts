@@ -398,9 +398,7 @@ function countSelection(
     return readField(value, "select");
   }
   return Object.fromEntries(
-    fieldsOf(check, model)
-      .filter((field) => field.kind === "object")
-      .map((field) => [field.name, true]),
+    fieldsOf(check, model).map((field) => [field.name, true]),
   );
 }
 
