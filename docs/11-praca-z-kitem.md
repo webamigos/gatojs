@@ -5,7 +5,7 @@ Po przeczytaniu będziesz wiedzieć:
 - którą zmianę zostawić w projekcie, a którą wysłać jako pull request do repozytorium kitu `webamigos/wa-kit`, i jak to zrobić krok po kroku;
 - co sprawdzają hooki przy `git commit`, bramka `npm run verify` i CI oraz jak napisać wiadomość commitu, którą przyjmie commitlint;
 - po co są dwa pliki instrukcji dla agentów AI, `CLAUDE.md` i `AGENTS.md`, i co zrobić, gdy `next dev` dopisze blok do `AGENTS.md`;
-- co blokują hooki Claude Code z `.claude/settings.json`, na które komendy agent nie pyta o zgodę, do czego służą agenci z `.claude/agents/` i skille z `.claude/skills/`;
+- co blokują hooki Claude Code z `.claude/settings.json`, na które komendy agent nie pyta o zgodę, do czego służą agenci z `.claude/agents/` i skille z `.agents/skills/` (w Claude Code przez linki w `.claude/skills/`);
 - czym jest Task Router w `AGENTS.md`;
 - jak plik `src/gato.config.ts` wyłącza moduł GatoJS, zmienia menu, dostęp i role uprawnień oraz kiedy zamiast niego użyć `wa remove`;
 - jak przebiega praca według procesu superpowers i gdzie leżą jej dokumenty;
@@ -23,7 +23,7 @@ Zweryfikowano z kodem: 8c9f5eb, 2026-11-21 (Task Router, uprawnienia, skille); p
 - `.claude/hooks/protect-gato-files.mjs`
 - `.claude/agents/test-writer.md`
 - `.claude/agents/test-reviewer.md`
-- `.claude/skills/wa-code-review/SKILL.md`, `.claude/skills/wa-upgrade-dependency/SKILL.md`, `.claude/skills/wa-new-module/SKILL.md`
+- `.agents/skills/gato-code-review/SKILL.md`, `.agents/skills/gato-upgrade-dependency/SKILL.md`, `.agents/skills/gato-new-module/SKILL.md`
 - `.husky/pre-commit`
 - `.husky/commit-msg`
 - `.lintstagedrc.json`
@@ -362,7 +362,7 @@ Branding: logo ustawiasz w `branding.logo`, a kolory i fonty w `src/theme.css` (
 
 ## Praca z agentami AI
 
-Repozytorium jest przygotowane do pracy z agentami AI: instrukcje są w `CLAUDE.md` i `AGENTS.md`, hooki i definicje agentów w `.claude/`, a pull requesty może dodatkowo recenzować CodeRabbit, jeśli jest zainstalowany. CodeRabbit nie jest bramką: recenzję bez niego robi się według `.claude/skills/wa-code-review/SKILL.md` ([ADR-55](adrs/55-code-review-does-not-depend-on-coderabbit.md)). Hooki i agenci testów działają tylko w Claude Code. Inne narzędzia dostają tylko instrukcje, więc reguły pilnują w nich CI i recenzja.
+Repozytorium jest przygotowane do pracy z agentami AI: instrukcje są w `CLAUDE.md` i `AGENTS.md`, hooki i definicje agentów w `.claude/`, a pull requesty może dodatkowo recenzować CodeRabbit, jeśli jest zainstalowany. CodeRabbit nie jest bramką: recenzję bez niego robi się według `.agents/skills/gato-code-review/SKILL.md` ([ADR-55](adrs/55-code-review-does-not-depend-on-coderabbit.md)). Hooki i agenci testów działają tylko w Claude Code. Inne narzędzia dostają tylko instrukcje, więc reguły pilnują w nich CI i recenzja.
 
 <a id="claude-agents-md"></a>
 
@@ -497,15 +497,15 @@ Rolę obu w przebiegu zadania i ich znane braki opisują [Role](08b-testy-adwers
 
 Rozmiar `AGENTS.md` ma znaczenie: Codex ucina instrukcje powyżej `project_doc_max_bytes` (32 KiB) bez ostrzeżenia. Nowy wiersz routera zastępuje odsyłacz w innej sekcji, a nie go dubluje.
 
-**Skill** to katalog w `.claude/skills/<nazwa>/` z plikiem `SKILL.md`: nagłówek z polami `name` i `description` (kiedy użyć, z wyzwalaczami po polsku i angielsku), a pod nim instrukcja. Claude Code wczytuje skill, gdy zadanie pasuje do `description`, albo na polecenie `/<nazwa>`. Inne narzędzia nie znają tego formatu, więc dostają skille tylko przez odsyłacze w routerze, jako zwykłe pliki Markdown.
+**Skill** to katalog w `.agents/skills/<nazwa>/` z plikiem `SKILL.md`: nagłówek z polami `name` i `description` (kiedy użyć, z wyzwalaczami po angielsku i polsku), a pod nim instrukcja (po angielsku). Codex i Cursor czytają `.agents/skills` same. Claude Code czyta tylko `.claude/skills/`, więc `npm run wa -- generate`, `npm run wa -- skills link`, `postinstall` i hook `SessionStart` tworzą tam linki `.claude/skills/<nazwa>` → `.agents/skills/<nazwa>` (symlink względny, na Windows junction); linki są w `.gitignore` ([ADR-72](adrs/72-project-skills-live-in-agents-skills-and-claude-gets-links.md)). Claude Code wczytuje skill, gdy zadanie pasuje do `description`, albo na polecenie `/<nazwa>`. Własne skille projektu też trafiają do `.agents/skills/`; prawdziwego katalogu w `.claude/skills/` komenda nie nadpisuje, tylko ostrzega.
 
 | Skill | Kiedy | Co zawiera |
 | --- | --- | --- |
-| `wa-code-review` | Przed oddaniem pracy, przed commitem, przy pull requeście. | Najpierw `npm run verify`, potem niezmienniki, których bramka nie sprawdzi: filtr `organizationId` i guardy, kontrakt trybu serwisowego, `withoutTenantScope` tylko z powodem, pliki generowane i regiony, granica modułu i rdzenia, testy pisane przez innego agenta, wpisy `allowed` tylko od człowieka, i18n w każdym języku, brak komentarzy. |
-| `wa-upgrade-dependency` | Podbicie zależności npm, alert `npm audit`. | Kolejność: changelog, podbicie, `npm run verify`, testy integracyjne, e2e. Osobne kroki dla better-auth i Prismy (tabele, migracje, `schemaRelations`, lista `ADMIN_TARGET_PATHS`) i dla Next.js (codemod). Podbicie w kicie (manifest właściciela, `wa kit sync`) a w projekcie. |
-| `wa-new-module` | Nowa funkcja projektu albo moduł kitu. | Wybór `projectModules` albo modułu kitu, kroki tutorialu [09](09-nowy-modul.md) i [09b](09b-implementacja-i-bramki.md) w skrócie, pułapki (`schemaRelations` zamiast `prisma format`, `npm run db:generate` po migracji). |
+| `gato-code-review` | Przed oddaniem pracy, przed commitem, przy pull requeście. | Najpierw `npm run verify`, potem niezmienniki, których bramka nie sprawdzi: filtr `organizationId` i guardy, kontrakt trybu serwisowego, `withoutTenantScope` tylko z powodem, pliki generowane i regiony, granica modułu i rdzenia, testy pisane przez innego agenta, wpisy `allowed` tylko od człowieka, i18n w każdym języku, brak komentarzy. |
+| `gato-upgrade-dependency` | Podbicie zależności npm, alert `npm audit`. | Kolejność: changelog, podbicie, `npm run verify`, testy integracyjne, e2e. Osobne kroki dla better-auth i Prismy (tabele, migracje, `schemaRelations`, lista `ADMIN_TARGET_PATHS`) i dla Next.js (codemod). Podbicie w kicie (manifest właściciela, `wa kit sync`) a w projekcie. |
+| `gato-new-module` | Nowa funkcja projektu albo moduł kitu. | Wybór `projectModules` albo modułu kitu, kroki tutorialu [09](09-nowy-modul.md) i [09b](09b-implementacja-i-bramki.md) w skrócie, pułapki (`schemaRelations` zamiast `prisma format`, `npm run db:generate` po migracji). |
 
-Skille są plikami rdzenia (`.claude/skills/**` w `kit/modules/core.json`), więc trafiają do projektu przez `wa create`, a ich zmiana idzie przez pull request do kitu ([D52](decyzje.md#d52)). Fakty w skillach muszą zgadzać się z kodem tak samo jak `AGENTS.md`: zmiana reguły to także zmiana skilla, który ją cytuje.
+Skille są plikami rdzenia (`.agents/skills/**` w `kit/modules/core.json`), więc trafiają do projektu przez `wa create`, a ich zmiana idzie przez pull request do kitu ([D52](decyzje.md#d52)). Fakty w skillach muszą zgadzać się z kodem tak samo jak `AGENTS.md`: zmiana reguły to także zmiana skilla, który ją cytuje.
 
 <a id="uprawnienia"></a>
 
@@ -536,7 +536,7 @@ Własne reguły zapisuj w `.claude/settings.local.json` (Claude Code dopisuje ta
 
 ### CodeRabbit
 
-`.coderabbit.yaml` konfiguruje CodeRabbit, usługę, która recenzuje pull requesty na GitHubie przy pomocy AI. Plik działa tylko wtedy, gdy aplikacja CodeRabbit jest zainstalowana dla repozytorium. Z samego repozytorium tego nie widać. CodeRabbit jest opcjonalny: nie jest wymaganym checkiem w regule `main`, a recenzja bez niego idzie według checklisty `wa-code-review` ([ADR-55](adrs/55-code-review-does-not-depend-on-coderabbit.md)).
+`.coderabbit.yaml` konfiguruje CodeRabbit, usługę, która recenzuje pull requesty na GitHubie przy pomocy AI. Plik działa tylko wtedy, gdy aplikacja CodeRabbit jest zainstalowana dla repozytorium. Z samego repozytorium tego nie widać. CodeRabbit jest opcjonalny: nie jest wymaganym checkiem w regule `main`, a recenzja bez niego idzie według checklisty `gato-code-review` ([ADR-55](adrs/55-code-review-does-not-depend-on-coderabbit.md)).
 
 | Ustawienie | Wartość | Skutek |
 | --- | --- | --- |

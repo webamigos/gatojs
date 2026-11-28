@@ -1,0 +1,61 @@
+---
+name: gato-code-review
+description: Review a change in a GatoJS project for the invariants `npm run verify` cannot check (organizations, service mode, generated files, tests, i18n). Use before handing work over, before a commit and on a pull request. Triggers - "review my changes", "check this diff", "code review", "is this ready to merge", "zrób review", "sprawdź zmianę", "recenzja", "przejrzyj diff".
+---
+
+# Reviewing a change in a GatoJS project
+
+The gate first, then what the gate cannot see. The sections are ordered from what breaks most often and costs the most.
+
+## 1. The gate
+
+Run `npm run verify` (lint → typecheck → test → build → hook tests → `doctor --files`). A red gate ends the review: report the result with the command output.
+
+Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
+
+## 2. Data and organizations
+
+- Every query and command on domain data takes the organization from `getOrgContext()` (`src/shared/lib/auth/org-context.ts`) or `requireModuleAccess(key)` (`src/shared/lib/auth/require-module-access.ts`) and filters by `organizationId` in `where`. An organization taken from user input is a bug.
+- A module page calls `requireModuleAccess(key)`. A hidden navigation entry does not protect the page.
+- A server action checks permissions itself, because it is a separate POST endpoint.
+- `withoutTenantScope(reason, fn)` only for a deliberate cross-organization read (e.g. a lookup by key hash before the organization is known), with a non-empty `reason` that says why. Using it to "make it pass" is a bug: a filter is missing.
+- A new query or command has an isolation test on a real database: two organizations, and a read or write with one's context doesn't touch the other's data.
+
+## 3. Service mode
+
+- A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.
+- The UI calls the command through `useServiceModeAction().run(command, input)` (`src/shared/components/service-mode/use-service-mode-action.tsx`) and renders the `dialog`. A write through `fetch` takes the confirmation from `requestConfirmation()`. A module does not write its own dialog.
+- A command called from the UI directly passes every test and fails in service mode. Check every command call in components.
+
+## 4. Generated files and module boundaries
+
+- `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `wa:*:start/end` regions are not edited by hand. After a module change: `npm run wa -- generate` and no diff in those files.
+- A module does not change core files. A relation to `User` or `Organization` goes through `schemaRelations` in the manifest, not through an edit of `prisma/schema/auth.prisma` or `prisma/schema/organizations.prisma`.
+- A new project feature has an entry in `projectModules` in `.wa/kit.json`.
+- A Gato file is changed only through an extension point from `EXTENSION_POINTS.md` or after `npm run wa -- eject <file> --reason "<why>"`; `npm run wa -- doctor --files` lists the rest.
+
+## 5. Tests
+
+- The tests were written by a different agent than the code (`test-writer`), before the implementation. The implementer did not change them: compare the diff of `__tests__/`, `*.test.*` and `e2e/` with the plan.
+- The expected value is a literal or a value from the spec, never the output of production code or a copy of its algorithm.
+- Mock only I/O. The module that holds the security rule under test is not mocked.
+- Boundaries have negative tests: invalid input, no session, another organization, too low a role.
+- New `allowed` entries in `mutation-gate.json` are added and approved by a human. Report an entry added by an agent as a bug.
+- The Stryker threshold in `stryker.config.json` does not go down, and mutation exceptions live in `mutate`, not in a `// Stryker disable` comment.
+
+## 6. Code
+
+- No comments in `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts` files except `// WHY:` (max 3 lines) and tool directives. The Claude Code hook catches only `Edit`/`Write`; a write through the shell or another tool bypasses it, so read the diff.
+- An error class sets `name` as a string (`name = "KeyLimitError"`), not through `this.constructor.name`.
+- External input is validated with Zod, the schema lives in `contracts/`. An action returns `OperationResult<T>` and handles errors through `handleCommandError()` (`src/shared/utils/error-handling.ts`).
+- Prisma only in `services/`, never in components, `page.tsx`, `layout.tsx` or route handlers.
+- No `any`, no nested ternaries, no silent `catch {}`.
+
+## 7. i18n
+
+- Every new key exists in every project language (`locales` in `.wa/kit.json`): `src/app/messages/<locale>.json` or `src/features/<x>/i18n/<locale>.json`, with the same shape.
+- Text visible to the user is not hard-coded in a component.
+
+## 8. Result
+
+A list of findings, most severe first: file and line, what is wrong, which scenario it breaks. Separately, what was not checked (e.g. e2e not run).

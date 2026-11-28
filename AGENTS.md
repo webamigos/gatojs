@@ -20,12 +20,12 @@ correctness → maintainability → readability → consistency → performance 
 
 ## Task Router
 
-Task → where to look. Documentation pages live under https://docs.gatojs.com; skills in `.claude/skills/`.
+Task → where to look. Documentation pages live under https://docs.gatojs.com; skills in `.agents/skills/` (see "Agent tools").
 
 | Task | Where to look |
 | --- | --- |
-| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.claude/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run wa -- eject` |
-| New feature or module | skill `wa-new-module`; `projectModules` in `.wa/kit.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
+| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run wa -- eject` |
+| New feature or module | skill `gato-new-module`; `projectModules` in `.wa/kit.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
 | Query or command on organization data | `src/shared/lib/auth/org-context.ts`; "Data and organizations" below; https://docs.gatojs.com/concepts/organizations |
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
@@ -38,15 +38,15 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Generated files, `wa` CLI | `npm run wa -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
-| Dependency upgrade | skill `wa-upgrade-dependency` |
-| Task with tests (feature, fix, module) | skill `gato-task` (`.claude/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
+| Dependency upgrade | skill `gato-upgrade-dependency` |
+| Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json`; https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
-| Reviewing a change | skill `wa-code-review` (`.claude/skills/wa-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
+| Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
 
 ## Commands
 
 ```bash
-npm run verify               # gate: lint → typecheck → test → build → hook tests
+npm run verify               # gate: lint → typecheck → test → build → hook tests → doctor --files
 npm run dev                  # dev server (port 3000)
 npm run build                # production build (output: standalone)
 npm test                     # Vitest (src/**, scripts/**)
@@ -57,10 +57,25 @@ npm run test:mutation:integration   # Stryker under the integration tests (needs
 npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports
 npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's files
 npm run admin:create -- --email <email>   # first admin + first organization
-npm run wa -- generate   # refresh generated files
+npm run wa -- generate   # refresh generated files and the .claude/skills links
+npm run wa -- skills link   # only the .claude/skills links (also run by postinstall)
 npm run wa -- update <version>   # move the project to a newer kit version
 npx prisma migrate dev --name <name>     # new migration
 ```
+
+## Agent tools
+
+- Project skills live in `.agents/skills/<name>/SKILL.md`, the one copy every agent reads (Codex and Cursor read
+  `.agents/skills` natively). Add your own skills there too.
+- Claude Code reads only `.claude/skills/`, so `npm run wa -- generate`, `npm run wa -- skills link` and `postinstall`
+  create `.claude/skills/<name>` as a link to `.agents/skills/<name>` (a relative symlink; a junction on Windows).
+  The links are git-ignored. A real directory in `.claude/skills/` is never overwritten: the command warns instead.
+  On a fresh clone without an install (Claude Code on the web), the `SessionStart` hook in `.claude/settings.json` runs the link step.
+- Hooks (`.claude/hooks/`) and the test subagents (`.claude/agents/`) work only in Claude Code. Other agents follow the
+  same rules themselves: while `.gato/phase` says `implement`, don't edit `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`;
+  no comments in code (rules below); never edit a Gato file or a generated file (`npm run wa -- doctor --files`, part of
+  `npm run verify`, reports a changed Gato file); run `test-writer` and `test-reviewer` as separate sessions with the
+  agent file as the prompt.
 
 ## Hard rules
 
@@ -239,7 +254,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   5. the orchestrator removes the phase file;
   6. `test-reviewer` runs `npm run test:mutation:task -- <files>` and `npm run test:mutation:gate`;
      gaps go back to `test-writer`, `allowed` entries are only proposed;
-  7. gates: `npm run verify`, `npm run test:integration` for data code, the `wa-code-review` skill.
+  7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
   The superpowers plugin (recommended in `.claude/settings.json`) can help with planning and with running
   subagents, but it is optional: nothing in GatoJS depends on it.
 - **The expected value is a literal** or a value from the spec. Never compute it with production code,

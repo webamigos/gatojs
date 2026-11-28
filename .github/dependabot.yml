@@ -21,7 +21,7 @@ updates:
         dependency-type: production
         update-types: [minor, patch]
     ignore:
-      # Majors are upgraded deliberately with the wa-upgrade-dependency skill:
+      # Majors are upgraded deliberately with the gato-upgrade-dependency skill:
       # the kit manifests and every assembled project move with them.
       - dependency-name: "*"
         update-types: [version-update:semver-major]

@@ -10,6 +10,7 @@ build/
 !.env.selfhost.example
 volumes/
 .gato/
+/.claude/skills/
 .superpowers/
 .worktrees/
 .DS_Store

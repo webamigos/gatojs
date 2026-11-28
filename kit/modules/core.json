@@ -4,11 +4,11 @@
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
+    ".agents/skills/**",
     ".claude/agents/test-reviewer.md",
     ".claude/agents/test-writer.md",
     ".claude/hooks/**",
     ".claude/settings.json",
-    ".claude/skills/**",
     ".coderabbit.yaml",
     ".dockerignore",
     ".editorconfig",

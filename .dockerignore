@@ -6,6 +6,7 @@ node_modules
 !.env.example
 *.md
 .claude
+.agents
 .gato
 .superpowers
 .turbo

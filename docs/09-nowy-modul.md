@@ -791,7 +791,7 @@ export default function InviteDialogWithNotes({ Base, ...props }: WrapperProps<I
 
 ## Katalog punktów rozszerzeń
 
-Wszystkie klucze, przez które projekt zmienia zachowanie GatoJS (moduły, pozycje nawigacji, sloty, uchwyty komponentów, zdarzenia, komendy z hookami `before`, ścieżki better-auth, uprawnienia), są w `EXTENSION_POINTS.md` w katalogu głównym projektu, z modułem, etykietą `stable` albo `experimental` i jednym zdaniem opisu ([ADR-63](adrs/63-extension-points-are-namespaced-labelled-and-catalogued.md)). Klucz `stable` zmienia się tylko z podbiciem `kitFormat` i notą wydania, `experimental` może się zmienić w każdym wydaniu. Agent zaczyna od skilla `gato-extend` (`.claude/skills/gato-extend/SKILL.md`), a gdy żaden punkt nie pasuje: `npm run wa -- eject <plik> --reason "<powód>"` i szkic issue w `webamigos/gatojs`.
+Wszystkie klucze, przez które projekt zmienia zachowanie GatoJS (moduły, pozycje nawigacji, sloty, uchwyty komponentów, zdarzenia, komendy z hookami `before`, ścieżki better-auth, uprawnienia), są w `EXTENSION_POINTS.md` w katalogu głównym projektu, z modułem, etykietą `stable` albo `experimental` i jednym zdaniem opisu ([ADR-63](adrs/63-extension-points-are-namespaced-labelled-and-catalogued.md)). Klucz `stable` zmienia się tylko z podbiciem `kitFormat` i notą wydania, `experimental` może się zmienić w każdym wydaniu. Agent zaczyna od skilla `gato-extend` (`.agents/skills/gato-extend/SKILL.md`), a gdy żaden punkt nie pasuje: `npm run wa -- eject <plik> --reason "<powód>"` i szkic issue w `webamigos/gatojs`.
 
 Własne punkty modułu projektu opisujesz w `src/features/<x>/extension-points.json` i uruchamiasz `npm run wa -- generate`, który przepisuje `EXTENSION_POINTS.md` i `src/extension-points.generated.ts`:
 
