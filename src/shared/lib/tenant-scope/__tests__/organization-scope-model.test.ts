@@ -1007,7 +1007,258 @@ describe("guardRawQuery", () => {
   });
 });
 
+const NESTED_WHERE_OPERATIONS = [
+  "connect",
+  "disconnect",
+  "set",
+  "delete",
+  "deleteMany",
+] as const;
+
+const pinnedMember = fc.record({
+  id: fc.string({ minLength: 1 }),
+  organizationId: fc.constant("org-a"),
+});
+const unpinnedMember = fc.record({ id: fc.string({ minLength: 1 }) });
+
+describe("isModelQueryWithinOrganization: operacje w jednym zapisie relacji", () => {
+  it("connect przypięty obok deleteMany {} w tej samej relacji wychodzi poza org-a", () => {
+    expect(
+      within("Organization", "update", {
+        where: { id: "org-a" },
+        data: {
+          members: {
+            connect: { id: "m", organizationId: "org-a" },
+            deleteMany: {},
+          },
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("connect do użytkownika obok update użytkownika wychodzi poza org-a", () => {
+    expect(
+      within("AuditLog", "update", {
+        where: PINNED_AUDIT_LOG,
+        data: { user: { connect: { id: "u" }, update: { name: "n" } } },
+      }),
+    ).toBe(false);
+  });
+
+  test.prop([
+    fc.constantFrom(...NESTED_WHERE_OPERATIONS),
+    fc.array(pinnedMember, { minLength: 1, maxLength: 5 }),
+    unpinnedMember,
+    fc.nat(),
+  ])(
+    "lista przypiętych wpisów z jednym nieprzypiętym w dowolnym miejscu wychodzi poza org-a",
+    (operation, pinned, unpinned, position) => {
+      const entries: Array<{ id: string; organizationId?: string }> = [
+        ...pinned,
+      ];
+      entries.splice(position % (pinned.length + 1), 0, unpinned);
+
+      expect(
+        within("Organization", "update", {
+          where: { id: "org-a" },
+          data: { members: { [operation]: entries } },
+        }),
+      ).toBe(false);
+    },
+  );
+
+  test.prop([
+    fc.constantFrom(...NESTED_WHERE_OPERATIONS),
+    fc.array(pinnedMember, { minLength: 1, maxLength: 5 }),
+  ])(
+    "lista samych przypiętych wpisów mieści się w org-a",
+    (operation, pinned) => {
+      expect(
+        within("Organization", "update", {
+          where: { id: "org-a" },
+          data: { members: { [operation]: pinned } },
+        }),
+      ).toBe(true);
+    },
+  );
+
+  test.prop([
+    fc
+      .uniqueArray(fc.constantFrom(...NESTED_WHERE_OPERATIONS), {
+        minLength: 2,
+        maxLength: 2,
+      })
+      .map(([pinnedOperation, unpinnedOperation]) => ({
+        pinnedOperation,
+        unpinnedOperation,
+      })),
+    pinnedMember,
+    unpinnedMember,
+  ])(
+    "dwie operacje w jednej relacji, z których jedna nie jest przypięta, wychodzą poza org-a",
+    ({ pinnedOperation, unpinnedOperation }, pinned, unpinned) => {
+      expect(
+        within("Organization", "update", {
+          where: { id: "org-a" },
+          data: {
+            members: {
+              [pinnedOperation]: [pinned],
+              [unpinnedOperation]: [unpinned],
+            },
+          },
+        }),
+      ).toBe(false);
+    },
+  );
+});
+
+describe("isModelQueryWithinOrganization: relacje do Organization i modele spoza modelu danych", () => {
+  it("Organization osiągnięta z modelu bez organizationId przez include wychodzi poza org-a", () => {
+    const dataModel = {
+      Organization: SCOPE_DATA_MODEL.Organization,
+      Catalog: {
+        fields: [
+          { name: "id", kind: "scalar", type: "String" },
+          { name: "organizations", kind: "object", type: "Organization" },
+        ],
+      },
+    };
+
+    expect(
+      isModelQueryWithinOrganization(
+        dataModel,
+        "Catalog",
+        "findMany",
+        { include: { organizations: true } },
+        "org-a",
+      ),
+    ).toBe(false);
+  });
+
+  it("update organizacji przez relację z przypiętym where wychodzi poza org-a", () => {
+    expect(
+      within("AuditLog", "update", {
+        where: PINNED_AUDIT_LOG,
+        data: {
+          organization: {
+            update: { where: { id: "org-a" }, data: { name: "n" } },
+          },
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("zapis relacji jako tablica zamiast obiektu operacji wychodzi poza org-a", () => {
+    expect(
+      within("Organization", "update", {
+        where: { id: "org-a" },
+        data: { members: [] },
+      }),
+    ).toBe(false);
+  });
+
+  const ghostDataModel = {
+    Note: {
+      fields: [
+        { name: "id", kind: "scalar", type: "String" },
+        { name: "organizationId", kind: "scalar", type: "String" },
+        { name: "ghost", kind: "object", type: "Ghost" },
+      ],
+    },
+    Catalog: {
+      fields: [
+        { name: "id", kind: "scalar", type: "String" },
+        { name: "ghost", kind: "object", type: "Ghost" },
+      ],
+    },
+  };
+
+  it.each([
+    [
+      "Note",
+      "update",
+      {
+        where: { organizationId: "org-a", id: "n" },
+        data: { ghost: { deleteMany: {} } },
+      },
+    ],
+    ["Catalog", "findMany", { include: { ghost: true } }],
+  ])(
+    "%s.%s z %j do relacji spoza modelu danych wychodzi poza org-a",
+    (model, operation, args) => {
+      expect(
+        isModelQueryWithinOrganization(
+          ghostDataModel,
+          model,
+          operation,
+          args,
+          "org-a",
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it("_count.select z relacją tożsamości mieści się w org-a", () => {
+    expect(
+      within("User", "findUnique", {
+        where: { id: "u" },
+        select: { _count: { select: { sessions: true } } },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("isModelQueryWithinOrganization: nazwy operacji", () => {
+  it.each([
+    ["Verification", "delete", { where: { id: "v" } }],
+    ["Verification", "create", { data: { identifier: "i", value: "v" } }],
+  ])(
+    "%s.%s z %j nie jest modelem tożsamości i mieści się w org-a",
+    (model, operation, args) => {
+      expect(within(model, operation, args)).toBe(true);
+    },
+  );
+
+  it.each([
+    ["findFirstOrThrow", { where: { organizationId: "org-a" } }],
+    ["aggregate", { where: { organizationId: "org-a" }, _count: true }],
+    ["groupBy", { by: ["action"], where: { organizationId: "org-a" } }],
+    [
+      "updateMany",
+      { where: { organizationId: "org-a" }, data: { action: "b" } },
+    ],
+    [
+      "updateManyAndReturn",
+      { where: { organizationId: "org-a" }, data: { action: "b" } },
+    ],
+    ["delete", { where: PINNED_AUDIT_LOG }],
+    ["deleteMany", { where: { organizationId: "org-a" } }],
+    [
+      "createManyAndReturn",
+      { data: [{ organizationId: "org-a", action: "a", entityType: "e" }] },
+    ],
+  ])("auditLog.%s z %j mieści się w org-a", (operation, args) => {
+    expect(within("AuditLog", operation, args)).toBe(true);
+  });
+
+  it("nieznana operacja najwyższego poziomu wychodzi poza org-a", () => {
+    expect(
+      within("AuditLog", "frobnicate", {
+        where: PINNED_AUDIT_LOG,
+        create: { organizationId: "org-a", action: "a", entityType: "e" },
+        update: {},
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("readScopeDataModel", () => {
+  it("klient bez _runtimeDataModel rzuca błąd z nazwą brakującego modelu danych", () => {
+    expect(() => readScopeDataModel({})).toThrow(
+      "tenant-scope needs the Prisma runtime data model",
+    );
+  });
+
   it("zwraca models z _runtimeDataModel klienta", () => {
     const models = { Organization: { fields: [] } };
 
