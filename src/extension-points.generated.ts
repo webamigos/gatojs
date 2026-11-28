@@ -47,6 +47,7 @@ export const extensionPoints = {
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
     { key: "auth.signed-up", module: "auth", stability: "stable", description: "A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite" },
     { key: "organizations.created", module: "organizations", stability: "stable", description: "An organization was created with its owner" },
+    { key: "organizations.deleted", module: "organizations", stability: "stable", description: "An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it" },
     { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner" },
     { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member was removed from the organization or left it" },
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
@@ -66,6 +67,7 @@ export const extensionPoints = {
     { key: "/organization/accept-invitation", module: "organizations", stability: "stable", description: "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added" },
     { key: "/organization/cancel-invitation", module: "organizations", stability: "stable", description: "better-auth cancels an invitation; emits users.invitation-canceled" },
     { key: "/organization/create", module: "organizations", stability: "stable", description: "better-auth creates an organization; emits organizations.created" },
+    { key: "/organization/delete", module: "organizations", stability: "stable", description: "better-auth deletes an organization; emits organizations.deleted" },
     { key: "/organization/invite-member", module: "organizations", stability: "stable", description: "better-auth invites a member by email; emits users.invited" },
     { key: "/organization/leave", module: "organizations", stability: "stable", description: "better-auth lets a member leave the organization; emits organizations.member-removed" },
     { key: "/organization/remove-member", module: "organizations", stability: "stable", description: "better-auth removes a member; emits organizations.member-removed" },
@@ -80,6 +82,6 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "uploads.delete" | "users.invite";
 export type PermissionKey = "uploads.delete-others";

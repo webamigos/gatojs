@@ -12,6 +12,7 @@ export const ORGANIZATION_EVENT_PATHS: ReadonlySet<string> = new Set([
   "/organization/update-member-role",
   "/organization/remove-member",
   "/organization/leave",
+  "/organization/delete",
 ]);
 
 export interface PreviousMemberRole {
@@ -19,15 +20,22 @@ export interface PreviousMemberRole {
   role: string;
 }
 
+export interface DeletedOrganization {
+  organizationId: string;
+  name: string;
+}
+
 export interface OrganizationEventInput {
   path: string;
   actorUserId: string | null;
   returned: unknown;
   previousRole?: PreviousMemberRole;
+  deletedOrganization?: DeletedOrganization;
 }
 
 type OrganizationEventName =
   | "organizations.created"
+  | "organizations.deleted"
   | "organizations.member-added"
   | "organizations.member-removed"
   | "organizations.member-role-changed"
@@ -261,6 +269,23 @@ function removedEvents(
   ];
 }
 
+function deletedEvents(input: OrganizationEventInput): OrganizationEventEmit[] {
+  const { deletedOrganization } = input;
+  if (
+    !deletedOrganization ||
+    field(input.returned, "id") !== deletedOrganization.organizationId
+  ) {
+    return [];
+  }
+  return [
+    {
+      origin: origin(deletedOrganization.organizationId, input.actorUserId),
+      name: "organizations.deleted",
+      payload: { name: deletedOrganization.name },
+    },
+  ];
+}
+
 export function organizationEvents(
   input: OrganizationEventInput,
 ): OrganizationEventEmit[] {
@@ -280,6 +305,8 @@ export function organizationEvents(
       return removedEvents(field(returned, "member"), actorUserId);
     case "/organization/leave":
       return removedEvents(returned, actorUserId);
+    case "/organization/delete":
+      return deletedEvents(input);
     default:
       return [];
   }
