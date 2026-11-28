@@ -6,7 +6,7 @@
 
 ## Context
 
-A task that changes code with tests runs in a fixed order: plan with behaviours and mutations to kill, tests by `test-writer` before the code, an implementer with the tests locked by the phase file and `.claude/hooks/protect-tests.mjs`, `test-reviewer` with mutation testing, then the gates ([D25](../decyzje.md#d25), [D26](../decyzje.md#d26)).
+A task that changes code with tests runs in a fixed order: plan with behaviours and mutations to kill, tests by `test-writer` before the code, an implementer with the tests locked by the phase file and `.claude/hooks/protect-tests.mjs`, `test-reviewer` with mutation testing, then the gates ([ADR-25](25-tests-are-adversarial-the-tester-is-not-the-implementer-and-tests-are-read-only-for-the-implementer.md), [ADR-26](26-mutation-testing-and-a-gate-for-critical-files.md)).
 
 Until now that order was described as a mode of the superpowers plugin (`obra/superpowers`, MIT): the `test-writer` and `test-reviewer` agents said "use in subagent-driven-development" (a superpowers skill), and https://docs.gatojs.com/guides/ai-agents called the orchestrator superpowers' subagent-driven-development mode. `.claude/settings.json` did not declare the plugin. Someone without it (Codex, Cursor, Copilot, or Claude Code without the plugin) had no description of how to run a task end to end, and nothing told them the plugin was expected.
 

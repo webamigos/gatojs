@@ -128,7 +128,7 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 - Rules for contributors and agents: [`AGENTS.md`](../AGENTS.md), [`CLAUDE.md`](../CLAUDE.md)
 - Documentation: **[docs.gatojs.com](https://docs.gatojs.com)**: quickstart, concepts, guides, modules, deployment and the CLI reference
 - Guides for contributors: [docs.gatojs.com/contributing/overview](https://docs.gatojs.com/contributing/overview)
-- Decisions: [`docs/adrs/`](../docs/adrs/README.md) (ADR-53 onwards) and [`docs/decyzje.md`](../docs/decyzje.md) (D01–D52); gotchas: [`docs/lessons.md`](../docs/lessons.md)
+- Decisions: [`docs/adrs/`](../docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log D01–D52); gotchas: [`docs/lessons.md`](../docs/lessons.md)
 
 ## 🤝 Contributing
 
