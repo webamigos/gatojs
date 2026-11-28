@@ -1,6 +1,17 @@
 import { Prisma } from "@/generated/prisma/client";
+import {
+  ORGANIZATION_FIELD,
+  isOrganizationRelationWithin,
+  isOrganizationValueWithin,
+  isRecord,
+  isWherePinnedTo,
+} from "./organization-scope-check";
 
-const ORGANIZATION_FIELD = "organizationId";
+export {
+  SCOPE_WRITABLE_IDENTITY_MODELS,
+  isModelQueryWithinOrganization,
+} from "./organization-scope-check";
+export type { ScopeDataModel, ScopeField } from "./organization-scope-check";
 const UNGUARDED_MODELS: readonly string[] = ["Member", "Invitation"];
 
 const WHERE_OPERATIONS: readonly string[] = [
@@ -24,15 +35,40 @@ const CREATE_MANY_OPERATIONS: readonly string[] = [
   "createManyAndReturn",
 ];
 
+export type TenantScopeViolation =
+  | "missing-organization-filter"
+  | "outside-job-organization"
+  | "raw-query-in-job";
+
+function lowercaseFirst(value: string): string {
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function violationMessage(
+  model: string,
+  operation: string,
+  violation: TenantScopeViolation,
+): string {
+  if (violation === "outside-job-organization") {
+    return `${lowercaseFirst(model)}.${operation} outside job organization`;
+  }
+  if (violation === "raw-query-in-job") {
+    return `${operation} is not allowed in an organization job`;
+  }
+  return `Query ${model}.${operation} has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).`;
+}
+
 export class TenantScopeError extends Error {
   name = "TenantScopeError";
   readonly model: string;
   readonly operation: string;
 
-  constructor(model: string, operation: string) {
-    super(
-      `Query ${model}.${operation} has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).`,
-    );
+  constructor(
+    model: string,
+    operation: string,
+    violation: TenantScopeViolation = "missing-organization-filter",
+  ) {
+    super(violationMessage(model, operation, violation));
     this.model = model;
     this.operation = operation;
   }
@@ -69,8 +105,14 @@ export function isTenantScoped(model: string): boolean {
   return tenantScopedModels.has(model);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+const modelsWithOrganizationColumn = new Set(
+  Object.entries(readGeneratedScalarFields())
+    .filter(([, fields]) => fields.includes(ORGANIZATION_FIELD))
+    .map(([model]) => model),
+);
+
+export function hasOrganizationColumn(model: string): boolean {
+  return modelsWithOrganizationColumn.has(model);
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -148,6 +190,76 @@ export function isTenantScopeSatisfied(
   }
   if (operation === "upsert") {
     return isScopedWhere(args.where) && hasOrganization(args.create);
+  }
+  return false;
+}
+
+const ORGANIZATION_RELATION = "organization";
+
+function isPayloadWithin(payload: unknown, organizationId: string): boolean {
+  if (Array.isArray(payload)) {
+    return payload.every((entry) => isPayloadWithin(entry, organizationId));
+  }
+  if (!isRecord(payload)) {
+    return true;
+  }
+  return Object.entries(payload).every(([key, value]) => {
+    if (key === ORGANIZATION_FIELD) {
+      return isOrganizationValueWithin(value, organizationId);
+    }
+    if (key === ORGANIZATION_RELATION) {
+      return isOrganizationRelationWithin(value, organizationId);
+    }
+    return isPayloadWithin(value, organizationId);
+  });
+}
+
+function isCreatedWithin(data: unknown, organizationId: string): boolean {
+  return (
+    isRecord(data) &&
+    data[ORGANIZATION_FIELD] === organizationId &&
+    isPayloadWithin(data, organizationId)
+  );
+}
+
+function isCreateManyWithin(data: unknown, organizationId: string): boolean {
+  const rows = Array.isArray(data) ? data : [data];
+  return rows.every((row) => isCreatedWithin(row, organizationId));
+}
+
+function isUpsertWithin(
+  args: Record<string, unknown>,
+  organizationId: string,
+): boolean {
+  return (
+    isWherePinnedTo(args.where, organizationId, ORGANIZATION_FIELD) &&
+    isCreatedWithin(args.create, organizationId) &&
+    isPayloadWithin(args.update, organizationId)
+  );
+}
+
+export function isWithinOrganization(
+  operation: string,
+  args: unknown,
+  organizationId: string,
+): boolean {
+  if (!isRecord(args)) {
+    return false;
+  }
+  if (WHERE_OPERATIONS.includes(operation)) {
+    return (
+      isWherePinnedTo(args.where, organizationId, ORGANIZATION_FIELD) &&
+      isPayloadWithin(args.data, organizationId)
+    );
+  }
+  if (operation === "create") {
+    return isCreatedWithin(args.data, organizationId);
+  }
+  if (CREATE_MANY_OPERATIONS.includes(operation)) {
+    return isCreateManyWithin(args.data, organizationId);
+  }
+  if (operation === "upsert") {
+    return isUpsertWithin(args, organizationId);
   }
   return false;
 }
