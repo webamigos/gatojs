@@ -33,6 +33,7 @@ describe("extractCitedPaths", () => {
     ".claude/hooks/block-comments.mjs",
     ".github/workflows/ci.yml",
     "CLAUDE.md",
+    ".agents/skills/gato-task/SKILL.md",
     "mutation-gate.json",
     ".env.example",
     "docker-compose.yml",
@@ -197,6 +198,36 @@ describe("checkCitedPaths", () => {
     expect([...checkCitedPaths(root)].sort()).toEqual([
       ".claude/agents/x.md: src/nope.ts",
       ".claude/skills/a/b/SKILL.md: prisma/nope.prisma",
+    ]);
+  });
+
+  it("reads SKILL.md files in .agents/skills like .claude markdown", () => {
+    write(".agents/skills/a/SKILL.md", "`src/nope.ts`");
+    expect(checkCitedPaths(root)).toEqual([
+      ".agents/skills/a/SKILL.md: src/nope.ts",
+    ]);
+  });
+
+  it("reports a missing .agents/skills path cited in AGENTS.md", () => {
+    write(".agents/skills/real/SKILL.md", "");
+    write(
+      "AGENTS.md",
+      "`.agents/skills/real/SKILL.md` and `.agents/skills/x/SKILL.md`",
+    );
+    expect(checkCitedPaths(root)).toEqual([
+      "AGENTS.md: .agents/skills/x/SKILL.md",
+    ]);
+  });
+
+  it("does not scan a skill twice through its .claude/skills link", () => {
+    write(".agents/skills/a/SKILL.md", "`src/nope.ts`");
+    fs.mkdirSync(path.join(root, ".claude/skills"), { recursive: true });
+    fs.symlinkSync(
+      "../../.agents/skills/a",
+      path.join(root, ".claude/skills/a"),
+    );
+    expect(checkCitedPaths(root)).toEqual([
+      ".agents/skills/a/SKILL.md: src/nope.ts",
     ]);
   });
 

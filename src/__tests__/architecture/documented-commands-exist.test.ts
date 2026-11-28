@@ -116,6 +116,30 @@ describe("checkDocumentedCommands", () => {
     ]);
   });
 
+  it("reads SKILL.md files in .agents/skills like .claude markdown", () => {
+    write(".agents/skills/a/SKILL.md", "npm run nope");
+    expect(checkDocumentedCommands(root)).toEqual([
+      ".agents/skills/a/SKILL.md: npm run nope",
+    ]);
+  });
+
+  it("does not scan a skill twice through its .claude/skills link", () => {
+    write(".agents/skills/a/SKILL.md", "npm run nope");
+    fs.mkdirSync(path.join(root, ".claude/skills"), { recursive: true });
+    fs.symlinkSync(
+      "../../.agents/skills/a",
+      path.join(root, ".claude/skills/a"),
+    );
+    expect(checkDocumentedCommands(root)).toEqual([
+      ".agents/skills/a/SKILL.md: npm run nope",
+    ]);
+  });
+
+  it("does not read non-markdown files in .agents", () => {
+    write(".agents/skills/a/script.sh", "npm run nope");
+    expect(checkDocumentedCommands(root)).toEqual([]);
+  });
+
   it("nie czyta plików innych niż .md w .claude ani innych plików .md w katalogu głównym", () => {
     write(".claude/hooks/x.mjs", "npm run nope");
     write("CHANGELOG.md", "npm run nope");
