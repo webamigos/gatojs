@@ -84,7 +84,7 @@ There is no mail relay in the stack (see [Mail](#mail)). Modules add their servi
 - About 2 GB of memory for the build (`next build`); the running app needs much less.
 - Internet once, for the base images and npm packages during the build. A fully offline install bundle does not exist
   yet.
-- **Committed migrations.** GatoJS ships no migrations ([D13](decyzje.md#d13)); `migrate` applies the project's own
+- **Committed migrations.** GatoJS ships no migrations ([ADR-13](adrs/13-the-kit-commits-no-migrations-and-the-project-does.md)); `migrate` applies the project's own
   `prisma/migrations`. Create them with `npx prisma migrate dev --name init` against a development database and
   commit the directory before the first install ([first migration](https://docs.gatojs.com/guides/database-and-migrations#your-first-migration)). Without them `migrate`
   succeeds with "No migration found" and the app answers 503 from `/api/healthcheck`, because the tables are missing.

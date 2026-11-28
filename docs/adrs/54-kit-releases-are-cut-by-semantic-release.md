@@ -1,17 +1,17 @@
 # ADR-54: Kit releases are cut by semantic-release from Conventional Commits on `main`
 
-**Status:** Accepted (supersedes the "a human sets the tag" part of [D46](../decyzje.md#d46))
+**Status:** Accepted (supersedes the "a human sets the tag" part of [ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md))
 **Date:** 2026-11-22
 **Decided by:** Patryk
 
 ## Context
 
-A project pulls the kit by git tag, not from a package registry ([D28](../decyzje.md#d28)). `wa create` writes
+A project pulls the kit by git tag, not from a package registry ([ADR-28](28-the-cli-ships-as-a-committed-bundle-and-the-kit-is-fetched-by-git-tag.md)). `wa create` writes
 `kit/kit.json` `version` into the project's `.wa/kit.json` as `kitVersion`, and `wa add` and `wa list` clone the
 tag `v<kitVersion>` (`kit/cli/src/kit/source.ts`). The tag and `kit/kit.json` `version` must therefore always be
 equal, and a tag must exist for every version a project can be created from.
 
-Until now a human bumped `kit/kit.json`, ran `wa kit sync` and pushed an annotated tag ([D46](../decyzje.md#d46)).
+Until now a human bumped `kit/kit.json`, ran `wa kit sync` and pushed an annotated tag ([ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md)).
 Nothing checked any of these steps. From `v0.1.0` (2026-10-30) to 2026-11-22, 152 commits, 29 of them `feat`, `fix`
 or `perf`, reached `main` without a release, so every project created in that time pointed at `0.1.0`.
 
@@ -44,8 +44,8 @@ Conventional Commits, which this repository enforces with commitlint.
 ## Rejected alternatives
 
 - semantic-release as a root dev dependency, like Ragen: the root `package.json` is copied into projects and every
-  dependency there needs an owner manifest ([D30](../decyzje.md#d30), [D38](../decyzje.md#d38)).
-- Keeping the human tag ([D46](../decyzje.md#d46)): 152 commits went unreleased; the bump, the sync and the tag were
+  dependency there needs an owner manifest ([ADR-30](30-npm-dependencies-have-owners-and-the-project-version-wins-on-a-conflict-in-wa-add.md), [ADR-38](38-file-and-dependency-ownership-lives-in-module-manifests-and-a-test-checks-it.md)).
+- Keeping the human tag ([ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md)): 152 commits went unreleased; the bump, the sync and the tag were
   convention only.
 - A tag without a version commit (version derived from the tag only): `resolveKitSource` compares a local kit by
   `kit/kit.json` `version`, and `wa create` reads it, so the tagged tree must carry the version.
@@ -84,5 +84,5 @@ Conventional Commits, which this repository enforces with commitlint.
 ## Sources
 
 - Ragen: `ragen-app/.releaserc`, `ragen-app/.github/workflows/release.yml`.
-- [D28](../decyzje.md#d28), [D30](../decyzje.md#d30), [D38](../decyzje.md#d38), [D46](../decyzje.md#d46).
+- [ADR-28](28-the-cli-ships-as-a-committed-bundle-and-the-kit-is-fetched-by-git-tag.md), [ADR-30](30-npm-dependencies-have-owners-and-the-project-version-wins-on-a-conflict-in-wa-add.md), [ADR-38](38-file-and-dependency-ownership-lives-in-module-manifests-and-a-test-checks-it.md), [ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md).
 - `kit/release/release.config.mjs`, `kit/release/set-kit-version.mjs`, `.github/workflows/release.yml`.
