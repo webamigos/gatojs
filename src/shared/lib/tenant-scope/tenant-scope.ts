@@ -1,6 +1,17 @@
 import { Prisma } from "@/generated/prisma/client";
+import {
+  ORGANIZATION_FIELD,
+  isOrganizationRelationWithin,
+  isOrganizationValueWithin,
+  isRecord,
+  isWherePinnedTo,
+} from "./organization-scope-check";
 
-const ORGANIZATION_FIELD = "organizationId";
+export {
+  SCOPE_WRITABLE_IDENTITY_MODELS,
+  isModelQueryWithinOrganization,
+} from "./organization-scope-check";
+export type { ScopeDataModel, ScopeField } from "./organization-scope-check";
 const UNGUARDED_MODELS: readonly string[] = ["Member", "Invitation"];
 
 const WHERE_OPERATIONS: readonly string[] = [
@@ -25,7 +36,9 @@ const CREATE_MANY_OPERATIONS: readonly string[] = [
 ];
 
 export type TenantScopeViolation =
-  "missing-organization-filter" | "outside-job-organization";
+  | "missing-organization-filter"
+  | "outside-job-organization"
+  | "raw-query-in-job";
 
 function lowercaseFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
@@ -38,6 +51,9 @@ function violationMessage(
 ): string {
   if (violation === "outside-job-organization") {
     return `${lowercaseFirst(model)}.${operation} outside job organization`;
+  }
+  if (violation === "raw-query-in-job") {
+    return `${operation} is not allowed in an organization job`;
   }
   return `Query ${model}.${operation} has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).`;
 }
@@ -97,10 +113,6 @@ const modelsWithOrganizationColumn = new Set(
 
 export function hasOrganizationColumn(model: string): boolean {
   return modelsWithOrganizationColumn.has(model);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -184,84 +196,6 @@ export function isTenantScopeSatisfied(
 
 const ORGANIZATION_RELATION = "organization";
 
-function isPinnedFilterTo(value: unknown, organizationId: string): boolean {
-  if (typeof value === "string") {
-    return value === organizationId;
-  }
-  if (!isRecord(value)) {
-    return false;
-  }
-  if ("equals" in value) {
-    return value.equals === organizationId;
-  }
-  const values = value.in;
-  return (
-    Array.isArray(values) &&
-    values.length > 0 &&
-    values.every((entry) => entry === organizationId)
-  );
-}
-
-function isCompoundSelectorPinnedTo(
-  key: string,
-  value: unknown,
-  organizationId: string,
-): boolean {
-  return (
-    key !== ORGANIZATION_FIELD &&
-    key.split("_").includes(ORGANIZATION_FIELD) &&
-    isRecord(value) &&
-    isPinnedFilterTo(value[ORGANIZATION_FIELD], organizationId)
-  );
-}
-
-function isWherePinnedTo(where: unknown, organizationId: string): boolean {
-  if (!isRecord(where)) {
-    return false;
-  }
-  if (isPinnedFilterTo(where[ORGANIZATION_FIELD], organizationId)) {
-    return true;
-  }
-  if (
-    Object.entries(where).some(([key, value]) =>
-      isCompoundSelectorPinnedTo(key, value, organizationId),
-    )
-  ) {
-    return true;
-  }
-  const pinned = (part: unknown) => isWherePinnedTo(part, organizationId);
-  const { AND: and, OR: or } = where;
-  if (Array.isArray(and) ? and.some(pinned) : pinned(and)) {
-    return true;
-  }
-  return Array.isArray(or) && or.length > 0 && or.every(pinned);
-}
-
-function isOrganizationValueWithin(
-  value: unknown,
-  organizationId: string,
-): boolean {
-  if (isRecord(value) && "set" in value) {
-    return value.set === organizationId;
-  }
-  return isPinnedFilterTo(value, organizationId);
-}
-
-function isOrganizationRelationWithin(
-  value: unknown,
-  organizationId: string,
-): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const keys = Object.keys(value);
-  return (
-    keys.length === 1 &&
-    isRecord(value.connect) &&
-    value.connect.id === organizationId
-  );
-}
-
 function isPayloadWithin(payload: unknown, organizationId: string): boolean {
   if (Array.isArray(payload)) {
     return payload.every((entry) => isPayloadWithin(entry, organizationId));
@@ -298,7 +232,7 @@ function isUpsertWithin(
   organizationId: string,
 ): boolean {
   return (
-    isWherePinnedTo(args.where, organizationId) &&
+    isWherePinnedTo(args.where, organizationId, ORGANIZATION_FIELD) &&
     isCreatedWithin(args.create, organizationId) &&
     isPayloadWithin(args.update, organizationId)
   );
@@ -314,7 +248,7 @@ export function isWithinOrganization(
   }
   if (WHERE_OPERATIONS.includes(operation)) {
     return (
-      isWherePinnedTo(args.where, organizationId) &&
+      isWherePinnedTo(args.where, organizationId, ORGANIZATION_FIELD) &&
       isPayloadWithin(args.data, organizationId)
     );
   }
