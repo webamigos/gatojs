@@ -28,6 +28,7 @@ interface EmittedEvent {
 }
 
 const UPDATE_ROLE = "/organization/update-member-role";
+const DELETE_ORG = "/organization/delete";
 
 const SESSION = {
   user: { id: "user-actor", email: "actor@a.example" },
@@ -68,12 +69,13 @@ function findOneReturning(row: unknown) {
 async function runBefore(
   body: unknown,
   findOne: ReturnType<typeof vi.fn>,
+  path: string = UPDATE_ROLE,
 ): Promise<unknown[]> {
   const results: unknown[] = [];
-  for (const hook of matching("before", UPDATE_ROLE)) {
+  for (const hook of matching("before", path)) {
     results.push(
       await hook.handler({
-        path: UPDATE_ROLE,
+        path,
         body,
         headers: new Headers(),
         context: { adapter: { findOne } },
@@ -139,6 +141,35 @@ async function runUpdateRolePipeline(input: {
   });
 }
 
+async function runDeletePipeline(input: {
+  body: unknown;
+  storedRow: unknown;
+  returned: unknown;
+  session?: unknown;
+}): Promise<{ results: unknown[]; findOne: ReturnType<typeof vi.fn> }> {
+  const findOne = findOneReturning(input.storedRow);
+  const merged: HookContext = {};
+  for (const result of await runBefore(input.body, findOne, DELETE_ORG)) {
+    const context = (result as { context?: HookContext } | undefined)?.context;
+    Object.assign(merged, context);
+  }
+  const results = await runAfter({
+    path: DELETE_ORG,
+    returned: input.returned,
+    session: input.session ?? SESSION,
+    merged: { ...merged, body: input.body },
+  });
+  return { results, findOne };
+}
+
+function deletedOrganizationIn(result: unknown): unknown {
+  if (typeof result !== "object" || result === null) {
+    return undefined;
+  }
+  const { context } = result as { context?: Record<string, unknown> };
+  return context?.deletedOrganization;
+}
+
 function emitted(): EmittedEvent[] {
   return emitEvent.mock.calls.map(([origin, name, payload]) => {
     const { organizationId, actorUserId, serviceMode, ...rest } = origin as {
@@ -180,6 +211,18 @@ describe("eventsPlugin: identity and matchers", () => {
     expect(matching("before", UPDATE_ROLE)).toHaveLength(1);
   });
 
+  it("has exactly one before hook for /organization/delete", () => {
+    expect(matching("before", DELETE_ORG)).toHaveLength(1);
+  });
+
+  it("the before hook for /organization/delete is not the one for /organization/update-member-role", () => {
+    const [deleteHook] = matching("before", DELETE_ORG);
+    const [updateRoleHook] = matching("before", UPDATE_ROLE);
+
+    expect(deleteHook.matcher({ path: UPDATE_ROLE })).toBe(false);
+    expect(updateRoleHook.matcher({ path: DELETE_ORG })).toBe(false);
+  });
+
   it.each([
     "/organization/create",
     "/organization/invite-member",
@@ -188,6 +231,11 @@ describe("eventsPlugin: identity and matchers", () => {
     "/organization/remove-member",
     "/organization/leave",
     "/organization/set-active",
+    "/organization/update",
+    "/organization/delete-role",
+    "/organization/delete/",
+    "/organization/delete-team",
+    "/admin/remove-user",
     "/sign-up/email",
     undefined,
   ])("has no before hook for %s", (path) => {
@@ -202,13 +250,14 @@ describe("eventsPlugin: identity and matchers", () => {
     UPDATE_ROLE,
     "/organization/remove-member",
     "/organization/leave",
+    DELETE_ORG,
   ])("has exactly one after hook for %s", (path) => {
     expect(matching("after", path)).toHaveLength(1);
   });
 
   it.each([
     "/organization/update",
-    "/organization/delete",
+    "/organization/delete-role",
     "/organization/set-active",
     "/organization/reject-invitation",
     "/organization/list-members",
@@ -274,6 +323,226 @@ describe("eventsPlugin: before hook on /organization/update-member-role", () => 
 
     expect(findOne).toHaveBeenCalledTimes(1);
     expect(results.map(previousRoleIn)).toEqual([undefined]);
+  });
+});
+
+describe("eventsPlugin: before hook on /organization/delete", () => {
+  it("reads the stored organization by body.organizationId and returns its id and name as deletedOrganization", async () => {
+    const findOne = findOneReturning({
+      id: "org-a",
+      name: "Acme",
+      slug: "acme",
+    });
+
+    const results = await runBefore(
+      { organizationId: "org-a" },
+      findOne,
+      DELETE_ORG,
+    );
+
+    expect(findOne).toHaveBeenCalledTimes(1);
+    expect(findOne).toHaveBeenCalledWith({
+      model: "organization",
+      where: [{ field: "id", value: "org-a" }],
+    });
+    expect(results).toEqual([
+      {
+        context: {
+          deletedOrganization: { organizationId: "org-a", name: "Acme" },
+        },
+      },
+    ]);
+  });
+
+  it("ignores a userId in the body and puts no actor into the context", async () => {
+    const findOne = findOneReturning({ id: "org-a", name: "Acme" });
+
+    const results = await runBefore(
+      { organizationId: "org-a", userId: "intruder" },
+      findOne,
+      DELETE_ORG,
+    );
+
+    expect(results).toEqual([
+      {
+        context: {
+          deletedOrganization: { organizationId: "org-a", name: "Acme" },
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ["a numeric organizationId", { organizationId: 7 }],
+    ["an object organizationId", { organizationId: { id: "org-a" } }],
+    ["a null organizationId", { organizationId: null }],
+    ["no organizationId", { name: "Acme" }],
+    ["only a memberId", { memberId: "org-a" }],
+    ["a null body", null],
+    ["no body", undefined],
+    ["a string body", "org-a"],
+  ])(
+    "does no lookup and sets no deleted organization for %s",
+    async (_label, body) => {
+      const findOne = findOneReturning({ id: "org-a", name: "Acme" });
+
+      const results = await runBefore(body, findOne, DELETE_ORG);
+
+      expect(findOne).not.toHaveBeenCalled();
+      expect(results).toEqual([undefined]);
+    },
+  );
+
+  it("sets no deleted organization when the organization is not found", async () => {
+    const findOne = findOneReturning(null);
+
+    const results = await runBefore(
+      { organizationId: "org-404" },
+      findOne,
+      DELETE_ORG,
+    );
+
+    expect(findOne).toHaveBeenCalledTimes(1);
+    expect(results).toEqual([undefined]);
+    expect(results.map(deletedOrganizationIn)).toEqual([undefined]);
+  });
+});
+
+describe("eventsPlugin: /organization/delete emits organizations.deleted", () => {
+  it("a successful delete emits one organizations.deleted in the deleted organization with the session actor and the name read before", async () => {
+    const { results } = await runDeletePipeline({
+      body: { organizationId: "org-a" },
+      storedRow: { id: "org-a", name: "Acme", slug: "acme" },
+      returned: { id: "org-a", name: "Acme", slug: "acme" },
+      session: {
+        user: { id: "u1", email: "u1@a.example" },
+        session: { id: "session-u1", activeOrganizationId: "org-a" },
+      },
+    });
+
+    expect(emitted()).toEqual([
+      {
+        organizationId: "org-a",
+        actorUserId: "u1",
+        serviceMode: false,
+        name: "organizations.deleted",
+        payload: { name: "Acme" },
+      },
+    ]);
+    expect(results).toEqual([undefined]);
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("takes the name from the before hook's read even when the returned row has no name", async () => {
+    await runDeletePipeline({
+      body: { organizationId: "org-a" },
+      storedRow: { id: "org-a", name: "Acme" },
+      returned: { id: "org-a", name: "" },
+    });
+
+    expect(emitted()).toEqual([
+      {
+        organizationId: "org-a",
+        actorUserId: "user-actor",
+        serviceMode: false,
+        name: "organizations.deleted",
+        payload: { name: "Acme" },
+      },
+    ]);
+  });
+
+  it("emits in the deleted organization, not in the session's active organization", async () => {
+    await runDeletePipeline({
+      body: { organizationId: "org-a" },
+      storedRow: { id: "org-a", name: "Acme" },
+      returned: { id: "org-a", name: "Acme" },
+    });
+
+    expect(emitted().map((event) => event.organizationId)).toEqual(["org-a"]);
+  });
+
+  it("takes the actor from the session, not from a userId in the body", async () => {
+    await runDeletePipeline({
+      body: { organizationId: "org-a", userId: "intruder" },
+      storedRow: { id: "org-a", name: "Acme" },
+      returned: { id: "org-a", name: "Acme" },
+    });
+
+    expect(emitted()).toEqual([
+      {
+        organizationId: "org-a",
+        actorUserId: "user-actor",
+        serviceMode: false,
+        name: "organizations.deleted",
+        payload: { name: "Acme" },
+      },
+    ]);
+  });
+
+  it("emits nothing when the before hook found no organization", async () => {
+    const { results } = await runDeletePipeline({
+      body: { organizationId: "org-404" },
+      storedRow: null,
+      returned: { id: "org-404", name: "Acme" },
+    });
+
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(results).toEqual([undefined]);
+  });
+
+  it.each([
+    ["an APIError", new APIError("FORBIDDEN", { message: "Not a member" })],
+    ["null", null],
+    ["undefined", undefined],
+    ["a row of another organization", { id: "org-b", name: "Other" }],
+    ["a row without id", { name: "Acme" }],
+  ])(
+    "emits nothing and logs nothing when the delete returned %s",
+    async (_label, returned) => {
+      const { results } = await runDeletePipeline({
+        body: { organizationId: "org-a" },
+        storedRow: { id: "org-a", name: "Acme" },
+        returned,
+      });
+
+      expect(emitEvent).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+      expect(results).toEqual([undefined]);
+    },
+  );
+
+  it("an after hook without a deleted organization in the context emits nothing for a well-formed row", async () => {
+    const results = await runAfter({
+      path: DELETE_ORG,
+      returned: { id: "org-a", name: "Acme", slug: "acme" },
+      session: SESSION,
+    });
+
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(results).toEqual([undefined]);
+  });
+
+  it("a rejected emit is logged with path and event and the response is unchanged", async () => {
+    const boom = new Error("subscriber failed");
+    emitEvent.mockRejectedValueOnce(boom);
+
+    const { results } = await runDeletePipeline({
+      body: { organizationId: "org-a" },
+      storedRow: { id: "org-a", name: "Acme" },
+      returned: { id: "org-a", name: "Acme" },
+    });
+
+    expect(results).toEqual([undefined]);
+    expect(mockLogger.error.mock.calls).toEqual([
+      [
+        "Auth event failed",
+        {
+          path: DELETE_ORG,
+          event: "organizations.deleted",
+          error: boom,
+        },
+      ],
+    ]);
   });
 });
 
@@ -537,6 +806,7 @@ describe("eventsPlugin: after hooks emit core events", () => {
     UPDATE_ROLE,
     "/organization/remove-member",
     "/organization/leave",
+    DELETE_ORG,
   ])(
     "%s with an APIError as the returned value emits nothing and logs nothing",
     async (path) => {
@@ -544,7 +814,10 @@ describe("eventsPlugin: after hooks emit core events", () => {
         path,
         returned: new APIError("BAD_REQUEST", { message: "Member not found" }),
         session: SESSION,
-        merged: { previousMemberRole: { memberId: "mem-1", role: "member" } },
+        merged: {
+          previousMemberRole: { memberId: "mem-1", role: "member" },
+          deletedOrganization: { organizationId: "org-a", name: "Acme" },
+        },
       });
 
       expect(emitEvent).not.toHaveBeenCalled();

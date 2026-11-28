@@ -6,10 +6,11 @@ function accepts(name: keyof typeof coreEvents, payload: unknown): boolean {
 }
 
 describe("coreEvents", () => {
-  it("declares exactly the eight core events", () => {
+  it("declares exactly the nine core events", () => {
     expect(Object.keys(coreEvents).sort()).toEqual([
       "auth.signed-up",
       "organizations.created",
+      "organizations.deleted",
       "organizations.member-added",
       "organizations.member-removed",
       "organizations.member-role-changed",
@@ -56,6 +57,34 @@ describe("coreEvents", () => {
       expect(
         Object.keys(coreEvents["organizations.created"].shape).sort(),
       ).toEqual(["name", "ownerUserId", "slug"]);
+    });
+  });
+
+  describe("organizations.deleted", () => {
+    it("accepts name", () => {
+      expect(accepts("organizations.deleted", { name: "Acme" })).toBe(true);
+    });
+
+    it("accepts an empty name", () => {
+      expect(accepts("organizations.deleted", { name: "" })).toBe(true);
+    });
+
+    it("rejects a payload without name", () => {
+      expect(accepts("organizations.deleted", {})).toBe(false);
+    });
+
+    it("rejects a numeric name", () => {
+      expect(accepts("organizations.deleted", { name: 1 })).toBe(false);
+    });
+
+    it("rejects a null name", () => {
+      expect(accepts("organizations.deleted", { name: null })).toBe(false);
+    });
+
+    it("declares exactly name", () => {
+      expect(Object.keys(coreEvents["organizations.deleted"].shape)).toEqual([
+        "name",
+      ]);
     });
   });
 
