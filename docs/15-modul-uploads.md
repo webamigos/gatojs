@@ -23,7 +23,7 @@ Zweryfikowano z kodem: 2c83429, 2026-11-21 (guard organizacji w [Pobieraniu](#ge
 - `src/shared/lib/modules/define-module.ts`, `src/shared/lib/audit.ts`, `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`, `src/shared/utils/error-handling.ts`, `next.config.ts`
 - `src/test/integration/setup-env.ts`, `e2e/env.ts`, `.env.example`
 - `mutation-gate.json`
-- [spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md), §7; [spec providera storage](superpowers/specs/2026-11-04-uploads-storage-provider-design.md)
+- [spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md), §7; [spec providera storage](specs/2026-11-04-uploads-storage-provider-design.md)
 
 Jak moduły kitu trafiają do projektu i łączą się z rdzeniem, wyjaśnia [12-moduly-kitu.md](12-moduly-kitu.md#warstwa-szwow); ten plik opisuje tylko `uploads`. Opis modułu ma dwie części: ten plik (co robi moduł, wymagania, instalacja i usunięcie, provider storage, co dodaje do aplikacji, szwy) i [15b-modul-uploads-uzycie.md](15b-modul-uploads-uzycie.md) (plik w funkcji projektu, bezpieczeństwo, testowanie, typowe problemy, referencja). Decyzje: [D39](decyzje.md#d39) (deklaracje w `defineModule`), [D44](decyzje.md#d44) (uploads), [D45](decyzje.md#d45) (region `wa:ci-integration`), [D49](decyzje.md#d49) (provider storage `local` albo `s3`).
 

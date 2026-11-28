@@ -90,7 +90,7 @@ both runners in the matrix, the image name lowercased in a step and never used r
 
 ## Sources
 
-- Plan: `docs/superpowers/plans/2026-11-23-self-hosting.md`, Task 10.
-- Spec: `docs/superpowers/specs/2026-11-22-self-hosting-design.md`.
+- Plan: `docs/plans/2026-11-23-self-hosting.md`, Task 10.
+- Spec: `docs/specs/2026-11-22-self-hosting-design.md`.
 - Railway documentation and schema linked above, fetched 2026-11-26.
 - Docker documentation, "Distribute build across multiple runners"; `actions/attest` README.

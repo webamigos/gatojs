@@ -24,7 +24,7 @@ Zweryfikowano z kodem: 042a1cb, 2026-10-30
 - komendy wołające `trackAudit`: `src/features/organizations/services/commands/member-commands.ts`, `src/features/organizations/services/commands/enter-organization-command.ts`, `src/features/api-keys/services/commands/api-key-commands.ts`, `src/features/uploads/services/commands/create-upload.ts`, `src/features/uploads/services/commands/upload-commands.ts`
 - `src/features/organizations/services/signup-membership.ts`
 - `mutation-gate.json`
-- [spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md), §5
+- [spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md), §5
 
 Jak moduły kitu trafiają do projektu i łączą się z rdzeniem, wyjaśnia [12-moduly-kitu.md](12-moduly-kitu.md#warstwa-szwow); ten plik opisuje tylko `audit-logs`. Opis modułu ma dwie części: ten plik (co robi moduł, wymagania, instalacja i usunięcie, co dodaje do aplikacji, szwy) i [13b-modul-audit-logs-uzycie.md](13b-modul-audit-logs-uzycie.md) (użycie we własnym kodzie, bezpieczeństwo, testowanie, typowe problemy, referencja). Decyzje: [D39](decyzje.md#d39), [D40](decyzje.md#d40), [D41](decyzje.md#d41), [D42](decyzje.md#d42) (częściowo zastąpiona przez [ADR-61](adrs/61-domain-events-run-subscribers-after-success.md)).
 

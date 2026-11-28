@@ -89,7 +89,7 @@ added by an admin invite or by a single-organization sign-up never emitted `orga
 
 ## Sources
 
-- Plan `docs/superpowers/plans/2026-11-28-invite-audit-events.md` and the review follow-up
-  `docs/superpowers/plans/2026-11-28-invite-audit-events-review-fixes.md`.
+- Plan `docs/plans/2026-11-28-invite-audit-events.md` and the review follow-up
+  `docs/plans/2026-11-28-invite-audit-events-review-fixes.md`.
 - Commit 23a39b7 (tenant-scope bypass store shared across bundled copies).
 - ADR-61 (domain events), ADR-62 (commands).

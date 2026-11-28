@@ -161,7 +161,7 @@ flowchart LR
 | `docker/`, `ci/` | Pliki modułów wskazane w polach `compose` i `ciSteps` manifestu (`docker/uploads.compose.yml`, `ci/uploads.integration-steps.yml`), które generator kopiuje do regionów. | [02b-rejestr-i-generator.md](02b-rejestr-i-generator.md#regiony) |
 | `.claude/` | Konfiguracja Claude Code: hooki w `hooks/`, agenci testów w `agents/`, `settings.json`. | [11-praca-z-kitem.md](11-praca-z-kitem.md) |
 | `.github/workflows/` | CI: `ci.yml`, `e2e.yml`, `mutation.yml`, `security-audit.yml`, `security-secret-scan.yml`, `workflow-lint.yml`, a tylko w kicie `kit.yml` (bramka CLI i składanie projektów z modułami) i `kit-mutation.yml`. | [08-testy.md](08-testy.md), [10-wdrozenie.md](10-wdrozenie.md), [11-praca-z-kitem.md](11-praca-z-kitem.md), [16b-rozwoj-kitu.md](16b-rozwoj-kitu.md#ci-kitu) |
-| `docs/` | Ta dokumentacja. W `docs/superpowers/` leżą specyfikacje, plany i notatki procesu. | [README.md](README.md) |
+| `docs/` | Ta dokumentacja. W `docs/specs/`, `docs/plans/` i `docs/notes/` leżą specyfikacje, plany i notatki procesu. | [README.md](README.md) |
 | katalog główny | Konfiguracja narzędzi: `next.config.ts`, `prisma.config.ts`, `docker-compose.yml`, `Dockerfile`, `railway.toml`, Vitest, Playwright, Stryker, `mutation-gate.json`, `turbo.json`, ESLint, Prettier, husky i commitlint. | [01-uruchomienie.md](01-uruchomienie.md), [08-testy.md](08-testy.md), [08b-testy-adwersarialne.md](08b-testy-adwersarialne.md#stryker), [10-wdrozenie.md](10-wdrozenie.md) |
 
 <a id="anatomia-feature"></a>

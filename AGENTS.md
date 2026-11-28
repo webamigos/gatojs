@@ -220,7 +220,7 @@ src/app/[locale]/(auth|app)
 ### Tests that try to break the code
 
 A test written by the code's author, after the code, reproduces the author's assumptions and passes trivially
-(rationale and sources: `docs/superpowers/notes/2026-10-27-adversarial-testing-research.md`, Polish).
+(rationale and sources: `docs/notes/2026-10-27-adversarial-testing-research.md`, Polish).
 
 - **Plan:** every task has a "Behaviors" section (input → expected result as a literal) and a
   "Mutations to kill" section (e.g. "removing the `organizationId` filter", "the `member` role gets access").

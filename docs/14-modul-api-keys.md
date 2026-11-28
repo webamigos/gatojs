@@ -22,7 +22,7 @@ Zweryfikowano z kodem: 2c83429, 2026-11-21 (guard organizacji w [Kontrakcie `aut
 - `packages/env/src/*.ts`, `src/env.ts`, `src/instrumentation.ts`
 - `src/__tests__/server-entrypoints-guard.test.ts`
 - `mutation-gate.json`, `.github/workflows/kit.yml`
-- [spec planu 3](superpowers/specs/2026-10-28-wa-kit-plan-3-modules-design.md), §6
+- [spec planu 3](specs/2026-10-28-wa-kit-plan-3-modules-design.md), §6
 
 Jak moduły kitu trafiają do projektu i łączą się z rdzeniem, wyjaśnia [12-moduly-kitu.md](12-moduly-kitu.md#warstwa-szwow); ten plik opisuje tylko `api-keys`. Opis modułu ma dwie części: ten plik (co robi moduł, wymagania, instalacja i usunięcie, konfiguracja peppera, co dodaje do aplikacji, szwy) i [14b-modul-api-keys-uzycie.md](14b-modul-api-keys-uzycie.md) (własna trasa z kluczem, bezpieczeństwo, testowanie, typowe problemy, referencja). Decyzje: [D39](decyzje.md#d39) (deklaracje w `defineModule`), [D43](decyzje.md#d43) (klucze API).
 

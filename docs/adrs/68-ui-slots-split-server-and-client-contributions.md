@@ -51,4 +51,4 @@ Three more server slots, all catalogued `experimental` (ADR-63) until a second m
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-11-22-extensibility-design.md` §5.2, §5.3, §6; plan `docs/superpowers/plans/2026-11-23-extensibility.md`, Task 15 and its contract.
+- Spec `docs/specs/2026-11-22-extensibility-design.md` §5.2, §5.3, §6; plan `docs/plans/2026-11-23-extensibility.md`, Task 15 and its contract.

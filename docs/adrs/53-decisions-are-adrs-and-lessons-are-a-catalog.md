@@ -39,4 +39,8 @@ Convention only, through `kit/CLAUDE.md` and `docs/agents/domain.md`. A test tha
 
 - Ragen: `docs/adrs/`, `docs/lessons.md`, `docs/lessons/`.
 - Harness phase 1 integration (merge of D50–D52), 2026-11-22.
-- Spec `docs/superpowers/specs/2026-11-22-english-first-design.md` (PR #28).
+- Spec `docs/specs/2026-11-22-english-first-design.md` (PR #28).
+
+## Update 2026-11-28
+
+Specs, plans and notes moved from `docs/superpowers/{specs,plans,notes}` to `docs/specs`, `docs/plans` and `docs/notes`. Historical documents keep their original text, so older ones may still mention the old paths.

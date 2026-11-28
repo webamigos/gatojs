@@ -55,5 +55,5 @@ only implicitly, so a production install without credentials would silently lose
 
 ## Sources
 
-- Spec [2026-11-22-self-hosting-design.md](../superpowers/specs/2026-11-22-self-hosting-design.md) §2, §8, §9.1.
-- Plan [2026-11-23-self-hosting.md](../superpowers/plans/2026-11-23-self-hosting.md), Task 1.
+- Spec [2026-11-22-self-hosting-design.md](../specs/2026-11-22-self-hosting-design.md) §2, §8, §9.1.
+- Plan [2026-11-23-self-hosting.md](../plans/2026-11-23-self-hosting.md), Task 1.
