@@ -1,6 +1,8 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
+import { linkAgentSkills } from "../skills/links.js";
+import type { SkillLinkReport } from "../skills/links.js";
 import { readKitState, registeredModules } from "../manifest/kit-state.js";
 import {
   EXTENSION_POINTS_MD,
@@ -101,7 +103,7 @@ async function featureEntries(
 
 export async function generate(
   projectDir: string,
-): Promise<{ changed: string[] }> {
+): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readKitState(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
@@ -145,5 +147,9 @@ export async function generate(
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, next);
   }
-  return { changed: changed.map((p) => p.file) };
+  const skillLinks = await linkAgentSkills({
+    projectDir,
+    platform: process.platform,
+  });
+  return { changed: changed.map((p) => p.file), skillLinks };
 }

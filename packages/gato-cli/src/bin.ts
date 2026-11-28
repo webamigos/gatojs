@@ -20,6 +20,8 @@ import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
 import { kitSync } from "./commands/kit-sync.js";
 import { generate } from "./generate/index.js";
+import { linkAgentSkills, skillLinkMessages } from "./skills/links.js";
+import type { SkillLinkReport } from "./skills/links.js";
 import { list } from "./commands/list.js";
 import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
@@ -93,6 +95,13 @@ async function ejectCommand(argv: string[]): Promise<void> {
   }
 }
 
+function printSkillLinks(report: SkillLinkReport): boolean {
+  const { info, warnings } = skillLinkMessages(report);
+  info.forEach((line) => console.log(line));
+  warnings.forEach((line) => console.error(line));
+  return info.length + warnings.length > 0;
+}
+
 function bundleKitDir(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 }
@@ -112,6 +121,15 @@ async function main(argv: string[]): Promise<number> {
   if (command === "kit") {
     const { changed } = await kitSync(process.cwd());
     console.log(changed ? "Updated .wa/kit.json" : "No changes");
+    return 0;
+  }
+  if (command === "skills") {
+    printSkillLinks(
+      await linkAgentSkills({
+        projectDir: process.cwd(),
+        platform: process.platform,
+      }),
+    );
     return 0;
   }
   if (command === "add") {
@@ -191,13 +209,13 @@ async function main(argv: string[]): Promise<number> {
     });
     return 0;
   }
-  const { changed } = await generate(process.cwd());
-  if (changed.length === 0) {
+  const { changed, skillLinks } = await generate(process.cwd());
+  for (const file of changed) {
+    console.log(`changed ${file}`);
+  }
+  const printedLinks = printSkillLinks(skillLinks);
+  if (changed.length === 0 && !printedLinks) {
     console.log("No changes");
-  } else {
-    for (const file of changed) {
-      console.log(`changed ${file}`);
-    }
   }
   return 0;
 }
