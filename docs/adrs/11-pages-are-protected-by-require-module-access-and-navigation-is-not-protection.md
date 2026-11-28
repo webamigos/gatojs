@@ -12,6 +12,7 @@ The sidebar hides pages the user cannot open, but a page address can be typed by
 
 - Every feature page in `(app)` calls `requireModuleAccess(key)` (`src/shared/lib/auth/require-module-access.ts`) with the key of its module definition. The function takes the context from `getOrgContext()`, finds the definition by `key` in the registry (`clientModules`) and checks access with the same `canAccessModule` as the menu ([ADR-05](05-a-module-definition-is-client-safe-data.md)).
 - No access, and a key missing from the registry, end in `notFound()` (a 404 page). No active organization redirects to `/no-organization` ([ADR-12](12-the-no-organization-page-lives-outside-the-app-guard.md)), no session to `/sign-in`.
+- The registry `requireModuleAccess` reads already applies the project configuration in `src/gato.config.ts` (a project file that `gato create` writes; the kit repo has none): a module disabled there ends in `notFound()`, and an access policy overridden there (for example `users` restricted to `owner`) replaces the module default ([ADR-60](60-project-configuration-is-applied-by-the-generated-registries.md)).
 - A server action is a separate `POST` endpoint and does not pass through a layout or a page, so each one checks permissions itself.
 
 ## Rejected alternatives
@@ -26,7 +27,7 @@ The sidebar hides pages the user cannot open, but a page address can be typed by
 ## Enforcement
 
 - A code guard: `requireModuleAccess` in every feature page under `src/app/[locale]/(app)/`.
-- `src/shared/lib/auth/__tests__/require-module-access.test.ts` and `access-matrix.test.ts`; the page test `src/app/[locale]/(app)/users/__tests__/page.test.tsx`.
+- `src/shared/lib/auth/__tests__/require-module-access.test.ts` and `access-matrix.test.ts`, plus `require-module-access-gato-config.test.ts` for disabled modules and overridden policies; the page test `src/app/[locale]/(app)/users/__tests__/page.test.tsx`.
 - Session checks in server actions: `src/__tests__/server-entrypoints-guard.test.ts` ([ADR-24](24-an-architecture-test-guards-session-and-service-mode-checks-in-server-entry-points.md)). The test does not check roles.
 - That a new page calls `requireModuleAccess`: convention only; no test walks the pages.
 
