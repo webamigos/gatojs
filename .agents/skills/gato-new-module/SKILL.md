@@ -5,12 +5,12 @@ description: A new feature in a GatoJS project (a project module in `projectModu
 
 # A new feature or module
 
-The full walk-through on the `notes` example: `docs/09-nowy-modul.md` and `docs/09b-implementacja-i-bramki.md` in the `webamigos/gatojs` repo (Polish), and https://docs.gatojs.com/guides/build-a-feature.
+The full walk-through on the `notes` example: https://docs.gatojs.com/guides/build-a-feature and https://docs.gatojs.com/guides/finish-a-feature.
 
 ## 1. Project feature or kit module
 
 - **Project feature** (default): code for this client only. An entry in `projectModules` in `.wa/kit.json`, just a `manifest`, no version or hashes. `wa kit sync` leaves it alone.
-- **Kit module**: a feature many projects need. It is built in the `webamigos/gatojs` repo as `kit/modules/<x>.json`, with a version and an owner for every file and dependency (`docs/16b-rozwoj-kitu.md` in the `webamigos/gatojs` repo).
+- **Kit module**: a feature many projects need. It is built in the `webamigos/gatojs` repo as `kit/modules/<x>.json`, with a version and an owner for every file and dependency (https://docs.gatojs.com/contributing/new-kit-module).
 
 In neither case does a module edit core files. Change core behaviour (a slot, a component override, an event, a command hook, configuration) through the keys in `EXTENSION_POINTS.md`, following the `gato-extend` skill (`.agents/skills/gato-extend/SKILL.md`). Describe the module's own points (navigation ids, slots, events, commands, permissions) in `src/features/<x>/extension-points.json` and run `npm run wa -- generate`.
 
@@ -26,7 +26,7 @@ In neither case does a module edit core files. Change core behaviour (a slot, a 
    - every query and command has an isolation test on a real database (`*.integration.test.ts`, helpers in `src/test/integration/`): two organizations, and a read or write with one's context doesn't touch the other's data;
    - a query in `services/queries/` after `getOrgContext()` or `requireModuleAccess(key)`, with an `organizationId` filter;
    - a command in `services/commands/` with `"use server"`, signature `(input: unknown, confirmation?: unknown)`, `assertServiceModeConfirmed(context, confirmation)` before Prisma, result `OperationResult<T>`;
-   - or a command through `defineCommand` from `src/shared/lib/commands/define-command.ts`, when other modules must be able to stop it with a `before` hook: the export `(input, confirmation?)` returns `runCommand(command, input, confirmation)` directly, and the command key (`<x>.<name>`) goes into `commands` in `module.ts` ([docs/06-wzorce-kodu.md](../../../docs/06-wzorce-kodu.md#define-command), ADR-62);
+   - or a command through `defineCommand` from `src/shared/lib/commands/define-command.ts`, when other modules must be able to stop it with a `before` hook: the export `(input, confirmation?)` returns `runCommand(command, input, confirmation)` directly, and the command key (`<x>.<name>`) goes into `commands` in `module.ts` (https://docs.gatojs.com/guides/command-hooks#hookable-commands-in-your-own-module, ADR-62);
    - a component calls the command through `useServiceModeAction().run`;
    - a page in `src/app/[locale]/(app)/<x>/` protected by `requireModuleAccess(key)`.
 

@@ -1,4 +1,5 @@
 import { fc, test } from "@fast-check/vitest";
+import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 import {
   ORGANIZATION_EVENT_PATHS,
@@ -13,6 +14,7 @@ const EVENT_PATHS = [
   "/organization/update-member-role",
   "/organization/remove-member",
   "/organization/leave",
+  "/organization/delete",
 ] as const;
 
 const createdOrganization = {
@@ -57,11 +59,12 @@ const member = {
 };
 
 describe("ORGANIZATION_EVENT_PATHS", () => {
-  it("holds exactly the seven organization paths that emit core events", () => {
+  it("holds exactly the eight organization paths that emit core events", () => {
     expect([...ORGANIZATION_EVENT_PATHS].sort()).toEqual([
       "/organization/accept-invitation",
       "/organization/cancel-invitation",
       "/organization/create",
+      "/organization/delete",
       "/organization/invite-member",
       "/organization/leave",
       "/organization/remove-member",
@@ -73,9 +76,12 @@ describe("ORGANIZATION_EVENT_PATHS", () => {
     expect(ORGANIZATION_EVENT_PATHS.has("/organization/leave")).toBe(true);
   });
 
+  it("holds /organization/delete", () => {
+    expect(ORGANIZATION_EVENT_PATHS.has("/organization/delete")).toBe(true);
+  });
+
   it.each([
     "/organization/update",
-    "/organization/delete",
     "/organization/set-active",
     "/organization/reject-invitation",
     "/sign-up/email",
@@ -542,6 +548,191 @@ describe("organizationEvents: /organization/leave", () => {
   });
 });
 
+describe("organizationEvents: /organization/delete", () => {
+  const deletedRow = {
+    id: "org-a",
+    name: "Acme",
+    slug: "acme",
+    logo: null,
+    metadata: null,
+    createdAt: new Date("2026-11-26T00:00:00.000Z"),
+  };
+  const deletedOrganization = { organizationId: "org-a", name: "Acme" };
+
+  it("emits organizations.deleted in the deleted organization with the name read before the delete", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned: deletedRow,
+        deletedOrganization,
+      }),
+    ).toStrictEqual([
+      {
+        origin: { organizationId: "org-a", actorUserId: "u1" },
+        name: "organizations.deleted",
+        payload: { name: "Acme" },
+      },
+    ]);
+  });
+
+  it.each([
+    ["an empty name", { ...deletedRow, name: "" }],
+    ["another name", { ...deletedRow, name: "Other" }],
+    ["no name", { id: "org-a" }],
+    ["a numeric name", { ...deletedRow, name: 7 }],
+  ])(
+    "takes the name from the before-delete read, not from a returned row with %s",
+    (_label, returned) => {
+      expect(
+        organizationEvents({
+          path: "/organization/delete",
+          actorUserId: "u1",
+          returned,
+          deletedOrganization,
+        }),
+      ).toStrictEqual([
+        {
+          origin: { organizationId: "org-a", actorUserId: "u1" },
+          name: "organizations.deleted",
+          payload: { name: "Acme" },
+        },
+      ]);
+    },
+  );
+
+  it("keeps a null actor", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: null,
+        returned: deletedRow,
+        deletedOrganization,
+      }),
+    ).toStrictEqual([
+      {
+        origin: { organizationId: "org-a", actorUserId: null },
+        name: "organizations.deleted",
+        payload: { name: "Acme" },
+      },
+    ]);
+  });
+
+  it("keeps an empty name read before the delete", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned: { ...deletedRow, name: "Acme" },
+        deletedOrganization: { organizationId: "org-a", name: "" },
+      }),
+    ).toStrictEqual([
+      {
+        origin: { organizationId: "org-a", actorUserId: "u1" },
+        name: "organizations.deleted",
+        payload: { name: "" },
+      },
+    ]);
+  });
+
+  it("returns [] without a before-delete read, even for a well-formed returned row", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned: deletedRow,
+      }),
+    ).toEqual([]);
+  });
+
+  it("returns [] when the returned row is another organization than the one read before", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned: { ...deletedRow, id: "org-b" },
+        deletedOrganization,
+      }),
+    ).toEqual([]);
+  });
+
+  it("returns [] when the before-delete read is for another organization than the returned row", () => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned: deletedRow,
+        deletedOrganization: { organizationId: "org-active", name: "Acme" },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["undefined", undefined],
+    ["null", null],
+    [
+      "an APIError",
+      new APIError("BAD_REQUEST", { message: "Organization not found" }),
+    ],
+    ["an error body", { message: "boom", status: 403 }],
+    ["a row without id", { name: "Acme", slug: "acme" }],
+    ["a row with a numeric id", { ...deletedRow, id: 1 }],
+    ["a row with a null id", { ...deletedRow, id: null }],
+    ["the row wrapped in { organization }", { organization: deletedRow }],
+    ["the id as a bare string", "org-a"],
+    ["true", true],
+  ])("returns [] for %s as the returned value", (_label, returned) => {
+    expect(
+      organizationEvents({
+        path: "/organization/delete",
+        actorUserId: "u1",
+        returned,
+        deletedOrganization,
+      }),
+    ).toEqual([]);
+  });
+
+  test.prop([
+    fc.string(),
+    fc.string(),
+    fc.option(fc.string(), { nil: null }),
+    fc.string(),
+  ])(
+    "a matching returned row always emits once in the read organization with the read name",
+    (organizationId, name, actorUserId, returnedName) => {
+      expect(
+        organizationEvents({
+          path: "/organization/delete",
+          actorUserId,
+          returned: { id: organizationId, name: returnedName },
+          deletedOrganization: { organizationId, name },
+        }),
+      ).toStrictEqual([
+        {
+          origin: { organizationId, actorUserId },
+          name: "organizations.deleted",
+          payload: { name },
+        },
+      ]);
+    },
+  );
+
+  test.prop([fc.string(), fc.string(), fc.string()])(
+    "a returned row with a different id never emits",
+    (readId, returnedId, name) => {
+      fc.pre(readId !== returnedId);
+      expect(
+        organizationEvents({
+          path: "/organization/delete",
+          actorUserId: "u1",
+          returned: { id: returnedId, name },
+          deletedOrganization: { organizationId: readId, name },
+        }),
+      ).toEqual([]);
+    },
+  );
+});
+
 describe("organizationEvents: failed calls and other paths", () => {
   it.each(EVENT_PATHS)(
     "%s returns [] for undefined, null, an error body, an Error and a string",
@@ -561,6 +752,7 @@ describe("organizationEvents: failed calls and other paths", () => {
             actorUserId: "user-owner",
             returned,
             previousRole: { memberId: "mem-1", role: "member" },
+            deletedOrganization: { organizationId: "org-a", name: "Acme" },
           }),
         ).toEqual([]);
       }
@@ -570,16 +762,21 @@ describe("organizationEvents: failed calls and other paths", () => {
   it.each([
     "/organization/set-active",
     "/organization/update",
-    "/organization/delete",
     "/organization/reject-invitation",
   ])("%s returns [] even for a well-formed row", (path) => {
-    for (const returned of [invitation, member, { invitation, member }]) {
+    for (const returned of [
+      invitation,
+      member,
+      { invitation, member },
+      { id: "org-a", name: "Acme", slug: "acme" },
+    ]) {
       expect(
         organizationEvents({
           path,
           actorUserId: "user-owner",
           returned,
           previousRole: { memberId: "mem-1", role: "member" },
+          deletedOrganization: { organizationId: "org-a", name: "Acme" },
         }),
       ).toEqual([]);
     }
@@ -592,13 +789,14 @@ describe("organizationEvents: invariants", () => {
       .string()
       .filter((path) => !(EVENT_PATHS as readonly string[]).includes(path)),
     fc.anything(),
-  ])("a path outside the seven never emits", (path, returned) => {
+  ])("a path outside the eight never emits", (path, returned) => {
     expect(
       organizationEvents({
         path,
         actorUserId: "user-owner",
         returned,
         previousRole: { memberId: "mem-1", role: "member" },
+        deletedOrganization: { organizationId: "org-a", name: "Acme" },
       }),
     ).toEqual([]);
   });
@@ -619,6 +817,7 @@ describe("organizationEvents: invariants", () => {
         actorUserId: "user-owner",
         returned,
         previousRole: { memberId: "mem-1", role: "member" },
+        deletedOrganization: { organizationId: "org-a", name: "Acme" },
       }),
     ).toEqual([]);
   });

@@ -172,7 +172,7 @@ A data key is stored wrapped under the master key, so the database alone is not 
 another environment (a restore on a new server, a copy into staging), set the same `ENCRYPTION_MASTER_KEY` there;
 with another key every stored data key fails to unwrap ([Changing the master key](#master-key-change)). The
 `api-keys` module has the same rule for `API_KEY_PEPPER`: keys are stored as HMAC-SHA256 hashes keyed with the pepper,
-so with another pepper no existing API key authenticates ([14](14-modul-api-keys.md#pepper)). Keep both secrets with every backup of the
+so with another pepper no existing API key authenticates ([API keys](https://docs.gatojs.com/modules/api-keys#configure-api_key_pepper)). Keep both secrets with every backup of the
 database.
 
 <a id="master-key-change"></a>

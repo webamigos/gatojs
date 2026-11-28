@@ -55,7 +55,7 @@ is going away. Every service a GatoJS project creates on Railway is new, so a `r
 - No `railway.json`. The runbook (`docs/self-hosting.md`, "Railway") gives the service settings to enter in the Railway
   dashboard: pre-deploy command `node_modules/.bin/prisma migrate deploy`, healthcheck path `/api/healthcheck`, restart
   on failure. They are the same for a service built from the repository and for one that deploys the GHCR image.
-  `railway.toml` stays for now as a record of the values, as `docs/10-wdrozenie.md` already describes.
+  `railway.toml` stays for now as a record of the values, as <https://docs.gatojs.com/deployment/railway#service-settings> already describes.
 
 ## Rejected alternatives
 

@@ -17,4 +17,4 @@ topics: ['claude-code', 'permissions', 'agents', 'database']
 
 **Rule**: Allow test commands only as exact rules with no trailing `*`. Keep every command that can reach a database (`test:integration`, `test:mutation:integration`, `test:e2e`) and every command whose arguments can select a config (`test:mutation`, `test:mutation:task`) off the list.
 
-**Applies to**: `.claude/settings.json` and [`docs/11-praca-z-kitem.md#uprawnienia`](../11-praca-z-kitem.md#uprawnienia).
+**Applies to**: `.claude/settings.json` and [Permissions](https://docs.gatojs.com/guides/ai-agents#permissions).

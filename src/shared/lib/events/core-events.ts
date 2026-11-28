@@ -10,6 +10,9 @@ export const coreEvents = defineEvents({
     slug: z.string(),
     ownerUserId: z.string(),
   }),
+  "organizations.deleted": z.object({
+    name: z.string(),
+  }),
   "organizations.member-added": z.object({
     memberId: z.string(),
     userId: z.string(),

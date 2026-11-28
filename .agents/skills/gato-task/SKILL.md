@@ -5,7 +5,7 @@ description: Run a GatoJS task that changes code with tests (a feature, a fix, a
 
 # A GatoJS task with tests
 
-A test written by the code's author, after the code, repeats the author's assumptions and passes trivially. So the tests are written by a different agent than the code, before it, and the implementer cannot edit them. The rules are in `AGENTS.md` ("Tests that try to break the code"); the reasons and the full walk-through are in `docs/08b-testy-adwersarialne.md` in the `webamigos/gatojs` repo and at https://docs.gatojs.com/guides/ai-agents.
+A test written by the code's author, after the code, repeats the author's assumptions and passes trivially. So the tests are written by a different agent than the code, before it, and the implementer cannot edit them. The rules are in `AGENTS.md` ("Tests that try to break the code"); the reasons and the full walk-through are in at https://docs.gatojs.com/guides/ai-agents.
 
 You are the **orchestrator**: the main agent session. You don't write the task's tests or code yourself; you run subagents, write and remove the phase file, and decide when a subagent reports a problem.
 

@@ -1,5 +1,5 @@
 {
-  "kitVersion": "0.45.0",
+  "kitVersion": "0.46.0",
   "kitRepo": "https://github.com/webamigos/gatojs.git",
   "kitFormat": 11,
   "project": {
@@ -87,10 +87,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.42.0",
+      "version": "0.43.0",
       "manifest": {
         "name": "core",
-        "version": "0.42.0",
+        "version": "0.43.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [

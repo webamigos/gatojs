@@ -2,14 +2,21 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 import type { DomainEvent } from "@/shared/lib/events";
 
-const { received, envOverrides } = vi.hoisted(() => ({
+const { received, envOverrides, probeFailures } = vi.hoisted(() => ({
   received: [] as DomainEvent[],
   envOverrides: {} as Record<string, unknown>,
+  probeFailures: { deleted: false },
 }));
 
 vi.mock("@/modules.generated", async () => {
   const realEnv = (await import("@gatojs/env")).createEnv([]);
   const record = (event: DomainEvent) => {
+    received.push(event);
+  };
+  const recordDeleted = (event: DomainEvent) => {
+    if (probeFailures.deleted) {
+      throw new Error("probe subscriber failed");
+    }
     received.push(event);
   };
   return {
@@ -52,6 +59,10 @@ vi.mock("@/modules.generated", async () => {
             run: record,
           },
           "auth.signed-up": { id: "probe.signed-up", run: record },
+          "organizations.deleted": {
+            id: "probe.deleted",
+            run: recordDeleted,
+          },
         },
       },
     ],
@@ -145,6 +156,7 @@ function inOrganization(organizationId: string): DomainEvent[] {
 
 beforeEach(async () => {
   received.length = 0;
+  probeFailures.deleted = false;
   for (const key of Object.keys(envOverrides)) {
     delete envOverrides[key];
   }
@@ -661,16 +673,154 @@ describe("leaving and deleting an organization on real better-auth", () => {
 
     expect(received).toEqual([]);
   });
+});
 
-  it("deleting an organization by its owner emits nothing", async () => {
-    await auth.api.deleteOrganization({
-      headers: world.headersA,
-      body: { organizationId: world.orgA.id },
+describe("deleting an organization on real better-auth", () => {
+  async function organizationExists(organizationId: string): Promise<boolean> {
+    return (
+      (await prisma.organization.count({ where: { id: organizationId } })) === 1
+    );
+  }
+
+  it.each([true, false])(
+    "the owner deleting the active organization A with MULTI_ORG=%s gets 200 and emits exactly one organizations.deleted in A with the name read before the delete",
+    async (multiOrg) => {
+      envOverrides.MULTI_ORG = multiOrg;
+
+      const response = await postToAuth(
+        "/organization/delete",
+        world.headersA,
+        { organizationId: world.orgA.id },
+      );
+
+      expect(response.status).toBe(200);
+      expect(received).toEqual([
+        {
+          name: "organizations.deleted",
+          organizationId: world.orgA.id,
+          actorUserId: world.alice.id,
+          serviceMode: false,
+          payload: { name: "Org A" },
+        },
+      ]);
+      expect(await organizationExists(world.orgA.id)).toBe(false);
+      expect(await organizationExists(world.orgB.id)).toBe(true);
+      expect(inOrganization(world.orgB.id)).toEqual([]);
+    },
+  );
+
+  it("an owner of A and B deleting B with A active emits organizations.deleted in B, not in the active A", async () => {
+    envOverrides.MULTI_ORG = true;
+    await prisma.member.create({
+      data: {
+        organizationId: world.orgB.id,
+        userId: world.alice.id,
+        role: "owner",
+      },
     });
 
-    expect(
-      await prisma.organization.count({ where: { id: world.orgA.id } }),
-    ).toBe(0);
+    const response = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgB.id,
+    });
+
+    expect(response.status).toBe(200);
+    expect(received).toEqual([
+      {
+        name: "organizations.deleted",
+        organizationId: world.orgB.id,
+        actorUserId: world.alice.id,
+        serviceMode: false,
+        payload: { name: "Org B" },
+      },
+    ]);
+    expect(inOrganization(world.orgA.id)).toEqual([]);
+    expect(await organizationExists(world.orgA.id)).toBe(true);
+    expect(await organizationExists(world.orgB.id)).toBe(false);
+  });
+
+  it("deleting organization B by a non-member is rejected, emits nothing and keeps B", async () => {
+    envOverrides.MULTI_ORG = true;
+
+    const response = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgB.id,
+    });
+
+    expect(response.status).not.toBe(200);
     expect(received).toEqual([]);
+    expect(await organizationExists(world.orgB.id)).toBe(true);
+  });
+
+  it("deleting an unknown organization is rejected and emits nothing", async () => {
+    envOverrides.MULTI_ORG = true;
+
+    const response = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: "organization-that-does-not-exist",
+    });
+
+    expect(response.status).not.toBe(200);
+    expect(received).toEqual([]);
+    expect(await prisma.organization.count()).toBe(2);
+  });
+
+  it("deleting without a session is rejected, emits nothing and keeps A", async () => {
+    envOverrides.MULTI_ORG = true;
+
+    const response = await postToAuth("/organization/delete", new Headers(), {
+      organizationId: world.orgA.id,
+    });
+
+    expect(response.status).not.toBe(200);
+    expect(received).toEqual([]);
+    expect(await organizationExists(world.orgA.id)).toBe(true);
+  });
+
+  it("a userId of another user in the body still gives the session user as the actor", async () => {
+    envOverrides.MULTI_ORG = true;
+
+    const response = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgA.id,
+      userId: world.bob.id,
+    });
+
+    expect(response.status).toBe(200);
+    expect(received).toEqual([
+      {
+        name: "organizations.deleted",
+        organizationId: world.orgA.id,
+        actorUserId: world.alice.id,
+        serviceMode: false,
+        payload: { name: "Org A" },
+      },
+    ]);
+  });
+
+  it("a throwing organizations.deleted subscriber leaves the 200 response and the deletion unchanged", async () => {
+    envOverrides.MULTI_ORG = true;
+    probeFailures.deleted = true;
+
+    const response = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgA.id,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await organizationExists(world.orgA.id)).toBe(false);
+    expect(await organizationExists(world.orgB.id)).toBe(true);
+  });
+
+  it("deleting the same organization twice emits only once", async () => {
+    envOverrides.MULTI_ORG = true;
+
+    const first = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgA.id,
+    });
+    const second = await postToAuth("/organization/delete", world.headersA, {
+      organizationId: world.orgA.id,
+    });
+
+    expect(first.status).toBe(200);
+    expect(second.status).not.toBe(200);
+    expect(received.map((event) => event.name)).toEqual([
+      "organizations.deleted",
+    ]);
   });
 });

@@ -66,6 +66,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |
 | `organizations.created` | organizations | stable | An organization was created with its owner |
+| `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner |
 | `organizations.member-removed` | organizations | stable | A member was removed from the organization or left it |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
@@ -95,6 +96,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 | `/organization/accept-invitation` | organizations | stable | better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added |
 | `/organization/cancel-invitation` | organizations | stable | better-auth cancels an invitation; emits users.invitation-canceled |
 | `/organization/create` | organizations | stable | better-auth creates an organization; emits organizations.created |
+| `/organization/delete` | organizations | stable | better-auth deletes an organization; emits organizations.deleted |
 | `/organization/invite-member` | organizations | stable | better-auth invites a member by email; emits users.invited |
 | `/organization/leave` | organizations | stable | better-auth lets a member leave the organization; emits organizations.member-removed |
 | `/organization/remove-member` | organizations | stable | better-auth removes a member; emits organizations.member-removed |

@@ -18,7 +18,7 @@ docker compose up -d          # Postgres and mailpit
 npm run dev                   # http://localhost:3000
 ```
 
-The getting-started guide is `docs/01-uruchomienie.md` (being translated).
+The getting-started guide is https://docs.gatojs.com/quickstart.
 
 ## Pull requests
 

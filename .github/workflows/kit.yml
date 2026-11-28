@@ -341,7 +341,7 @@ jobs:
           npm run wa -- generate
           git diff --exit-code
 
-  # The S3 presets in docs/15-modul-uploads.md marked "verified in CI" run here.
+  # The S3 presets in https://docs.gatojs.com/deployment/file-storage#s3-presets marked "verified in CI" run here.
   storage-presets:
     name: Storage preset (${{ matrix.store.name }})
     runs-on: ubuntu-latest

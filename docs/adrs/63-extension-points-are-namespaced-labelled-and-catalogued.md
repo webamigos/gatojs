@@ -29,7 +29,7 @@ The plan offered two ways for `npm run wa -- generate` to learn the declarations
 
 ## Consequences
 
-- Adding a point to a module means declaring it in code and describing it in the module's `extension-points.json`, then `npm run wa -- generate`; `docs/16b-rozwoj-kitu.md` describes the steps for GatoJS contributors and `docs/09-nowy-modul.md` for project modules.
+- Adding a point to a module means declaring it in code and describing it in the module's `extension-points.json`, then `npm run wa -- generate`; <https://docs.gatojs.com/contributing/new-kit-module> describes the steps for GatoJS contributors and <https://docs.gatojs.com/guides/build-a-feature> for project modules.
 - A project module with nav ids, slots, events, commands or permissions needs its own `extension-points.json`; the architecture test names every key it lacks.
 - Agents look in `EXTENSION_POINTS.md` and the `gato-extend` skill (`.claude/skills/gato-extend/SKILL.md`) before touching a Gato file; `AGENTS.md` routes "Changing GatoJS behaviour" there.
 

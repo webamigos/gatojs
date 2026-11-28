@@ -36,7 +36,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 ## GatoJS or project
 
 - **In a project:** the upgrade is a local change. No tool carries fixes from GatoJS into an existing project. If the upgrade needs a code fix that would help other projects, send it as a PR to the `webamigos/gatojs` repo.
-- **In GatoJS:** every dependency has an owner in a `kit/modules/<x>.json` manifest. Change the version in `package.json` (with the lockfile) and in the owner's manifest in the same section, bump the module `version`, run `npm run wa -- kit sync`. The ownership test in the CLI gate stops a forgotten manifest. Details: `docs/16b-rozwoj-kitu.md` in the `webamigos/gatojs` repo.
+- **In GatoJS:** every dependency has an owner in a `kit/modules/<x>.json` manifest. Change the version in `package.json` (with the lockfile) and in the owner's manifest in the same section, bump the module `version`, run `npm run wa -- kit sync`. The ownership test in the CLI gate stops a forgotten manifest. Details: https://docs.gatojs.com/contributing/kit-repository.
 
 ## Report
 
