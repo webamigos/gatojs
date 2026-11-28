@@ -53,7 +53,7 @@ vi.mock("@/shared/lib/auth/helpers", () => ({
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: (key: string) => mockRequireModuleAccess(key),
 }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   auditSinks: [],
   moduleCommandHooks: hookStore.entries,
   moduleEvents: [],
@@ -110,6 +110,9 @@ vi.mock("@/modules.client.generated", () => ({
     { key: "m", nav: [], routePrefixes: [] },
     { key: "bare", nav: [], routePrefixes: [] },
   ],
+}));
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
 }));
 
 let NoOrganizationError: typeof OrgContextModule.NoOrganizationError;

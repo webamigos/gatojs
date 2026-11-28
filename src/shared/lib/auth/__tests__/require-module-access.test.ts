@@ -33,6 +33,9 @@ vi.mock("@/modules.client.generated", () => ({
     },
   ],
 }));
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { NoOrganizationError } from "../org-context";
 import { requireModuleAccess } from "../require-module-access";

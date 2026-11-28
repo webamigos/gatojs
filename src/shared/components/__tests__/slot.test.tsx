@@ -132,6 +132,9 @@ vi.mock("@/modules.client.generated", () => {
     gatoBranding: {},
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { logger } from "@/shared/lib/logger";
 import { Slot } from "../slot";

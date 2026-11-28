@@ -42,6 +42,9 @@ async function loadRoute(apiKeysEnabled: boolean) {
       ),
     };
   });
+  vi.doMock("@/modules.data.generated", async () => ({
+    modules: (await import("@/modules.client.generated")).clientModules,
+  }));
   return import("../route");
 }
 

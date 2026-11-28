@@ -28,6 +28,8 @@ describe("moduleManifestSchema", () => {
       selfhostCompose: null,
       ciSteps: null,
       workspaces: [],
+      scripts: {},
+      verify: null,
     });
   });
 
@@ -51,6 +53,65 @@ describe("moduleManifestSchema", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+describe("moduleManifestSchema: scripts and verify", () => {
+  const base = { name: "jobs", version: "1.0.0", description: "Jobs" };
+
+  it("defaults scripts to an empty object and verify to null when both are absent", () => {
+    const parsed = moduleManifestSchema.parse(base);
+    expect(parsed.scripts).toEqual({});
+    expect(parsed.verify).toBeNull();
+  });
+
+  it("keeps scripts as a name to command map", () => {
+    const parsed = moduleManifestSchema.parse({
+      ...base,
+      scripts: {
+        "worker:build": "tsx worker/build.ts",
+        "worker:start": "node .worker/worker.mjs",
+      },
+    });
+    expect(parsed.scripts).toEqual({
+      "worker:build": "tsx worker/build.ts",
+      "worker:start": "node .worker/worker.mjs",
+    });
+  });
+
+  it("keeps verify as a command string", () => {
+    const parsed = moduleManifestSchema.parse({
+      ...base,
+      verify: "npm run worker:build -- --check",
+    });
+    expect(parsed.verify).toBe("npm run worker:build -- --check");
+  });
+
+  it("keeps an explicit verify null", () => {
+    expect(moduleManifestSchema.parse({ ...base, verify: null }).verify).toBe(
+      null,
+    );
+  });
+
+  it.each([
+    [{ a: 1 }],
+    [{ a: true }],
+    [{ a: null }],
+    [["npm run a"]],
+    ["npm run a"],
+  ])("rejects scripts %j that are not a map of strings", (scripts) => {
+    expect(moduleManifestSchema.safeParse({ ...base, scripts }).success).toBe(
+      false,
+    );
+  });
+
+  it.each([[1], [true], [["npm run a"]], [{ command: "npm run a" }]])(
+    "rejects a verify %j that is not a string",
+    (verify) => {
+      expect(moduleManifestSchema.safeParse({ ...base, verify }).success).toBe(
+        false,
+      );
+    },
+  );
 });
 
 describe("moduleManifestSchema: generate w env", () => {

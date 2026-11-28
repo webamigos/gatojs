@@ -89,11 +89,13 @@ vi.mock("@/i18n/routing", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/modules.generated", async () => {
+vi.mock("@/modules.generated", () => ({
+  modules: [{ key: "uploads", nav: [], routePrefixes: [] }],
+}));
+vi.mock("@/server-registry.generated", async () => {
   const { z } = await import("zod");
   return {
     auditSinks: [],
-    modules: [{ key: "uploads", nav: [], routePrefixes: [] }],
     moduleCommandHooks: [],
     moduleEvents: [
       {
@@ -117,6 +119,9 @@ vi.mock("@/modules.client.generated", async () => {
     }),
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { deleteUploadCommand } from "../upload-commands";
 

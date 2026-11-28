@@ -7,7 +7,7 @@ const { registry } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: registry.subscribers,
   get moduleSetups() {

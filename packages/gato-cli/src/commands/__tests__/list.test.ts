@@ -22,6 +22,8 @@ function manifest(
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
   };
 }
 

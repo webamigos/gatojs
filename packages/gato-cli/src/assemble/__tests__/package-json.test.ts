@@ -3,9 +3,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   addDependencies,
+  applyModuleScripts,
   dependencyConflicts,
   projectPackageJson,
   removeDependencies,
+  removeModuleScripts,
   withCliDependency,
 } from "../package-json.js";
 import { manifestOf } from "./manifests.js";
@@ -90,6 +92,53 @@ describe("projectPackageJson", () => {
     const out = projectPackageJson(kitPackageJson, [manifestOf("core")], names);
     expect(out.endsWith("}\n")).toBe(true);
     expect(out).toContain('\n  "name": "acme-shop",');
+  });
+
+  it("adds the scripts a manifest declares next to the kit scripts", () => {
+    const out = JSON.parse(
+      projectPackageJson(
+        kitPackageJson,
+        [
+          manifestOf("core"),
+          manifestOf("jobs", {
+            scripts: {
+              "worker:build": "tsx worker/build.ts",
+              "worker:start": "node .worker/worker.mjs",
+            },
+          }),
+        ],
+        names,
+      ),
+    );
+    expect(out.scripts).toEqual({
+      dev: "next dev",
+      "worker:build": "tsx worker/build.ts",
+      "worker:start": "node .worker/worker.mjs",
+    });
+  });
+
+  it("composes verify:modules from the manifests that declare verify", () => {
+    const out = JSON.parse(
+      projectPackageJson(
+        kitPackageJson,
+        [
+          manifestOf("core"),
+          manifestOf("jobs", { verify: "npm run worker:check" }),
+        ],
+        names,
+      ),
+    );
+    expect(out.scripts).toEqual({
+      dev: "next dev",
+      "verify:modules": "npm run worker:check",
+    });
+  });
+
+  it("leaves the kit scripts alone when no manifest declares scripts or verify", () => {
+    const out = JSON.parse(
+      projectPackageJson(kitPackageJson, [manifestOf("core")], names),
+    );
+    expect(out.scripts).toEqual({ dev: "next dev" });
   });
 });
 
@@ -577,4 +626,268 @@ describe("withCliDependency", () => {
       expect(out).toBe(`${JSON.stringify(parsed, null, 2)}\n`);
     },
   );
+});
+
+function packageJsonText(value: Record<string, unknown>): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+describe("applyModuleScripts", () => {
+  it("adds a script the manifest declares and the project lacks", () => {
+    const out = JSON.parse(
+      applyModuleScripts(
+        packageJsonText({ name: "p", scripts: { dev: "next dev" } }),
+        [manifestOf("jobs", { scripts: { "worker:build": "x" } })],
+      ),
+    );
+    expect(out).toEqual({
+      name: "p",
+      scripts: { dev: "next dev", "worker:build": "x" },
+    });
+  });
+
+  it("returns the same string when the project already has the script with the same value", () => {
+    const input = packageJsonText({
+      name: "p",
+      scripts: { dev: "next dev", "worker:build": "x" },
+    });
+    expect(
+      applyModuleScripts(input, [
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+      ]),
+    ).toBe(input);
+  });
+
+  it("rejects a project script with the same name and another value, naming the owning module", () => {
+    expect(() =>
+      applyModuleScripts(
+        packageJsonText({ scripts: { "worker:build": "y" } }),
+        [manifestOf("jobs", { scripts: { "worker:build": "x" } })],
+      ),
+    ).toThrow(
+      new Error("package.json script worker:build is owned by module jobs"),
+    );
+  });
+
+  it("rejects two manifests declaring one script name with different values", () => {
+    expect(() =>
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("a", { scripts: { "worker:build": "x" } }),
+        manifestOf("b", { scripts: { "worker:build": "y" } }),
+      ]),
+    ).toThrow(new Error("script worker:build is declared by modules a and b"));
+  });
+
+  it("accepts two manifests declaring one script name with the same value", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("a", { scripts: { "worker:build": "x" } }),
+        manifestOf("b", { scripts: { "worker:build": "x" } }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ "worker:build": "x" });
+  });
+
+  it("creates the scripts section when the project has none", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ name: "p" }), [
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+      ]),
+    );
+    expect(out).toEqual({ name: "p", scripts: { "worker:build": "x" } });
+  });
+
+  it("keeps project scripts no manifest declares and every other field", () => {
+    const out = JSON.parse(
+      applyModuleScripts(
+        packageJsonText({
+          name: "p",
+          version: "0.1.0",
+          scripts: { dev: "next dev", own: "echo own" },
+          dependencies: { zod: "^4.3.6" },
+        }),
+        [manifestOf("jobs", { scripts: { "worker:build": "x" } })],
+      ),
+    );
+    expect(out).toEqual({
+      name: "p",
+      version: "0.1.0",
+      scripts: { dev: "next dev", own: "echo own", "worker:build": "x" },
+      dependencies: { zod: "^4.3.6" },
+    });
+  });
+
+  it("writes two-space indentation and a trailing newline", () => {
+    expect(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+      ]),
+    ).toBe('{\n  "scripts": {\n    "worker:build": "x"\n  }\n}\n');
+  });
+
+  it("composes verify:modules in the given order, a before b", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("a", { verify: "npm run a" }),
+        manifestOf("b", { verify: "npm run b" }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ "verify:modules": "npm run a && npm run b" });
+  });
+
+  it("composes verify:modules in the given order, b before a", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("b", { verify: "npm run b" }),
+        manifestOf("a", { verify: "npm run a" }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ "verify:modules": "npm run b && npm run a" });
+  });
+
+  it("skips manifests without verify when composing verify:modules", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("core"),
+        manifestOf("a", { verify: "npm run a" }),
+        manifestOf("mid"),
+        manifestOf("c", { verify: "npm run c" }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ "verify:modules": "npm run a && npm run c" });
+  });
+
+  it("a single manifest with verify gives verify:modules without a separator", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: {} }), [
+        manifestOf("a", { verify: "npm run a" }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ "verify:modules": "npm run a" });
+  });
+
+  it("adds no verify:modules key when no manifest declares verify", () => {
+    const out = JSON.parse(
+      applyModuleScripts(packageJsonText({ scripts: { dev: "next dev" } }), [
+        manifestOf("core"),
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+      ]),
+    );
+    expect(out.scripts).toEqual({ dev: "next dev", "worker:build": "x" });
+    expect("verify:modules" in out.scripts).toBe(false);
+  });
+
+  it("deletes an existing verify:modules when no manifest declares verify", () => {
+    const out = JSON.parse(
+      applyModuleScripts(
+        packageJsonText({
+          scripts: { dev: "next dev", "verify:modules": "npm run gone" },
+        }),
+        [manifestOf("core")],
+      ),
+    );
+    expect(out.scripts).toEqual({ dev: "next dev" });
+  });
+
+  it("replaces a stale verify:modules with the composed one", () => {
+    const out = JSON.parse(
+      applyModuleScripts(
+        packageJsonText({ scripts: { "verify:modules": "npm run gone" } }),
+        [manifestOf("a", { verify: "npm run a" })],
+      ),
+    );
+    expect(out.scripts).toEqual({ "verify:modules": "npm run a" });
+  });
+
+  test.prop([
+    fc.uniqueArray(fc.stringMatching(/^[a-z]{1,6}$/), {
+      minLength: 1,
+      maxLength: 5,
+    }),
+  ])(
+    "verify:modules lists every verify command once, in manifest order",
+    (names) => {
+      const out = JSON.parse(
+        applyModuleScripts(
+          packageJsonText({ scripts: {} }),
+          names.map((name) => manifestOf(name, { verify: `check ${name}` })),
+        ),
+      );
+      expect(out.scripts["verify:modules"].split(" && ")).toEqual(
+        names.map((name) => `check ${name}`),
+      );
+    },
+  );
+});
+
+describe("removeModuleScripts", () => {
+  it("deletes the removed module's scripts and keeps the others", () => {
+    const out = JSON.parse(
+      removeModuleScripts(
+        packageJsonText({
+          scripts: {
+            dev: "next dev",
+            "worker:build": "x",
+            "worker:start": "y",
+          },
+        }),
+        manifestOf("jobs", {
+          scripts: { "worker:build": "x", "worker:start": "y" },
+        }),
+        [manifestOf("core")],
+      ),
+    );
+    expect(out.scripts).toEqual({ dev: "next dev" });
+  });
+
+  it("keeps a script of the same name that a remaining manifest declares", () => {
+    const out = JSON.parse(
+      removeModuleScripts(
+        packageJsonText({
+          scripts: { "worker:build": "x", "worker:start": "y" },
+        }),
+        manifestOf("jobs", {
+          scripts: { "worker:build": "x", "worker:start": "y" },
+        }),
+        [
+          manifestOf("core"),
+          manifestOf("reports", { scripts: { "worker:build": "x" } }),
+        ],
+      ),
+    );
+    expect(out.scripts).toEqual({ "worker:build": "x" });
+  });
+
+  it("leaves scripts alone when the removed module declares none", () => {
+    const out = JSON.parse(
+      removeModuleScripts(
+        packageJsonText({ scripts: { dev: "next dev", own: "echo own" } }),
+        manifestOf("demo"),
+        [manifestOf("core")],
+      ),
+    );
+    expect(out.scripts).toEqual({ dev: "next dev", own: "echo own" });
+  });
+
+  it("accepts a package.json without scripts", () => {
+    const out = JSON.parse(
+      removeModuleScripts(
+        packageJsonText({ name: "p" }),
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+        [],
+      ),
+    );
+    expect(out.name).toBe("p");
+    expect(out.scripts?.["worker:build"]).toBeUndefined();
+  });
+
+  it("writes two-space indentation and a trailing newline", () => {
+    expect(
+      removeModuleScripts(
+        packageJsonText({ scripts: { dev: "next dev", "worker:build": "x" } }),
+        manifestOf("jobs", { scripts: { "worker:build": "x" } }),
+        [],
+      ),
+    ).toBe('{\n  "scripts": {\n    "dev": "next dev"\n  }\n}\n');
+  });
 });

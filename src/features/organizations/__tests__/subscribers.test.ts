@@ -15,7 +15,7 @@ const { mockPrisma, mockLogger, registry, hookCalls } = vi.hoisted(() => ({
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: [],
   get moduleSetups() {

@@ -133,7 +133,10 @@ describe("create: składanie projektu", () => {
     expect(await read(dir, "src/shared/config/project.ts")).toContain(
       '"Acme Shop"',
     );
-    expect(await read(dir, "src/modules.generated.ts")).toContain(
+    expect(await read(dir, "src/modules.data.generated.ts")).toContain(
+      "@/features/demo/module",
+    );
+    expect(await read(dir, "src/server-registry.generated.ts")).toContain(
       "@/features/demo/module",
     );
     expect(await read(dir, ".env.example")).toContain(

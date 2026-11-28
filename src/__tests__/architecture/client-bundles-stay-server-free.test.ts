@@ -404,6 +404,56 @@ describe("findServerImportsInClient", () => {
     ).toEqual(["@/shared/components/slot", "@/modules.generated"]);
   });
 
+  it("the server registry is a server module for a client file, statically and dynamically", () => {
+    expect(
+      findServerImportsInClient(
+        client(
+          'import { moduleJobs } from "@/server-registry.generated";\nexport { env } from "@/server-registry.generated";\nconst lazy = () => import("@/server-registry.generated");',
+        ),
+      ),
+    ).toEqual([
+      "@/server-registry.generated",
+      "@/server-registry.generated",
+      "@/server-registry.generated",
+    ]);
+  });
+
+  it("the data registry is allowed in a client file", () => {
+    expect(
+      findServerImportsInClient(
+        client('import { modules } from "@/modules.data.generated";'),
+      ),
+    ).toEqual([]);
+  });
+
+  it("a type-only import from the server registry in a client file is allowed", () => {
+    expect(
+      findServerImportsInClient(
+        client(
+          'import type { moduleJobs } from "@/server-registry.generated";',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("names that only start like the server registry are not server modules", () => {
+    expect(
+      findServerImportsInClient(
+        client(
+          'import { a } from "@/server-registry.generated-copy";\nimport { b } from "@/server-registry";',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("the server registry import without use client is not a violation", () => {
+    expect(
+      findServerImportsInClient(
+        'import { moduleJobs } from "@/server-registry.generated";',
+      ),
+    ).toEqual([]);
+  });
+
   it("subpaths of the server slot host are server modules for a client file", () => {
     expect(
       findServerImportsInClient(
@@ -555,6 +605,20 @@ describe("checkClientBundles", () => {
     );
     write("src/server.ts", 'import { prisma } from "@/shared/lib/prisma";');
     expect(checkClientBundles(root)).toEqual([]);
+  });
+
+  it("reports a use client file importing the server registry and passes one importing the data registry", () => {
+    write(
+      "src/features/x/components/list.tsx",
+      client('import { moduleJobs } from "@/server-registry.generated";'),
+    );
+    write(
+      "src/features/x/components/nav.tsx",
+      client('import { modules } from "@/modules.data.generated";'),
+    );
+    expect(checkClientBundles(root)).toEqual([
+      "src/features/x/components/list.tsx: @/server-registry.generated",
+    ]);
   });
 
   it("zgłasza plik .tsx z importem prismy", () => {

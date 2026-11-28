@@ -345,7 +345,8 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(runner).toHaveBeenCalledWith("npm", ["install"], setup.dir);
     const registry = await read(setup.dir, "src/modules.generated.ts");
     expect(registry).not.toBe(STALE_REGISTRY);
-    expect(registry).toContain(
+    expect(registry).toContain('export * from "@/server-registry.generated";');
+    expect(await read(setup.dir, "src/modules.data.generated.ts")).toContain(
       'import authModule from "@/features/auth/module";',
     );
   });
@@ -378,6 +379,8 @@ describe("update: kit zmienił plik, projekt nie", () => {
         selfhostCompose: null,
         ciSteps: null,
         workspaces: [],
+        scripts: {},
+        verify: null,
       },
     };
     const setup = await prepare({

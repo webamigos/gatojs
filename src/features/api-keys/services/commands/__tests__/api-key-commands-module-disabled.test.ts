@@ -73,20 +73,17 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "WA App", slug: "wa-app" },
 }));
-vi.mock("@/modules.generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules.generated")>()),
+vi.mock("@/server-registry.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server-registry.generated")>()),
   moduleCommandHooks: hookStore.entries,
 }));
-vi.mock("@/modules.client.generated", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/modules.client.generated")>();
+vi.mock("@/modules.data.generated", async () => {
   const { applyGatoConfig } = await import("@/shared/lib/modules/gato-config");
   const { default: dashboardModule } =
     await import("@/features/dashboard/module");
   const { default: apiKeysModule } = await import("@/features/api-keys/module");
   return {
-    ...actual,
-    clientModules: applyGatoConfig([dashboardModule, apiKeysModule], {
+    modules: applyGatoConfig([dashboardModule, apiKeysModule], {
       modules: { "api-keys": { enabled: false } },
     }),
   };

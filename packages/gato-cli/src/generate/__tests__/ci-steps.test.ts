@@ -234,9 +234,11 @@ describe("generate: plik bez markerów regionu", () => {
 
     expect(changed).toContain("src/modules.generated.ts");
     expect(changed).toContain("src/modules.client.generated.ts");
+    expect(changed).toContain("src/modules.data.generated.ts");
+    expect(changed).toContain("src/server-registry.generated.ts");
     expect(changed).toContain("src/i18n/locales.generated.ts");
     expect(
-      await readFile(join(dir, "src/modules.generated.ts"), "utf8"),
+      await readFile(join(dir, "src/modules.data.generated.ts"), "utf8"),
     ).toContain('import alphaModule from "@/features/alpha/module";');
   });
 

@@ -20,7 +20,7 @@ const {
   hookStore: { entries: [] as RegisteredCommandHook[] },
 }));
 
-vi.mock("@/modules.generated", async () => ({
+vi.mock("@/server-registry.generated", async () => ({
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],
   moduleCommandHooks: hookStore.entries,

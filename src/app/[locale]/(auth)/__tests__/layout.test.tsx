@@ -24,6 +24,7 @@ vi.mock("@/modules.client.generated", async (importOriginal) => ({
   clientModules: installedModules,
   gatoBranding: generatedBranding,
 }));
+vi.mock("@/modules.data.generated", () => ({ modules: installedModules }));
 vi.mock("@/modules.generated", () => ({ moduleSlots }));
 vi.mock("@/env", () => ({ env: mockEnv }));
 

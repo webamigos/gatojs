@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: [],
   moduleSetups: [],

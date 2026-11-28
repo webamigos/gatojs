@@ -37,7 +37,7 @@ vi.mock("@/shared/lib/mailer", () => ({
   sendOrganizationInvitationEmail: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
 }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   authPlugins: [],
   auditSinks: [],
   moduleEvents: [],

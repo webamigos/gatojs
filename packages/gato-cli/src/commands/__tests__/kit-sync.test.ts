@@ -133,6 +133,8 @@ describe("kitSync", () => {
         selfhostCompose: null,
         ciSteps: null,
         workspaces: [],
+        scripts: {},
+        verify: null,
       },
     };
     await mkdir(join(kitDir, ".wa"), { recursive: true });

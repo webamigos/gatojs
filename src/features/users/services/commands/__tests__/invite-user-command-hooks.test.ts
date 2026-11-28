@@ -66,7 +66,7 @@ vi.mock("@/i18n/routing", () => ({
   }),
 }));
 vi.mock("@/shared/lib/audit", () => ({ trackAudit: mockTrackAudit }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   auditSinks: [],
   moduleCommandHooks: hookStore.entries,
   moduleEvents: [],
@@ -92,12 +92,12 @@ vi.mock("@/modules.generated", () => ({
     },
   ],
 }));
-vi.mock("@/modules.client.generated", async (importOriginal) => {
+vi.mock("@/modules.data.generated", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@/modules.client.generated")>();
-  moduleState.all = [...actual.clientModules];
-  moduleState.list.push(...actual.clientModules);
-  return { ...actual, clientModules: moduleState.list };
+    await importOriginal<typeof import("@/modules.data.generated")>();
+  moduleState.all = [...actual.modules];
+  moduleState.list.push(...actual.modules);
+  return { ...actual, modules: moduleState.list };
 });
 
 import { recordInviteSignupMember } from "@/shared/lib/auth/invite-signup-scope";

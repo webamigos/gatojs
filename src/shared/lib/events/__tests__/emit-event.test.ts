@@ -7,7 +7,7 @@ const { received, disabledRan, mockLogger } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("@/modules.generated", async () => {
+vi.mock("@/server-registry.generated", async () => {
   const { enabledModuleEntries } =
     await import("@/shared/lib/modules/gato-config");
   return {

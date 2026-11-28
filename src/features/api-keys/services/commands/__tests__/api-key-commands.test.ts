@@ -64,8 +64,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "WA App", slug: "wa-app" },
 }));
-vi.mock("@/modules.generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules.generated")>()),
+vi.mock("@/server-registry.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server-registry.generated")>()),
   moduleCommandHooks: [],
 }));
 

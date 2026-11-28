@@ -70,7 +70,6 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: mockLoggerError, info: vi.fn() },
 }));
 vi.mock("@/modules.generated", () => ({
-  auditSinks: [],
   modules: [
     {
       key: "uploads",
@@ -93,6 +92,9 @@ vi.mock("@/modules.generated", () => ({
       ],
     },
   ],
+}));
+vi.mock("@/server-registry.generated", () => ({
+  auditSinks: [],
 }));
 
 import { createUpload } from "../create-upload";

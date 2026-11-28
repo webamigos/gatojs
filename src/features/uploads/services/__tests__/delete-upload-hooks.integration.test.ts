@@ -27,8 +27,8 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: vi.fn(async () => currentSession.value) } },
 }));
-vi.mock("@/modules.generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules.generated")>()),
+vi.mock("@/server-registry.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server-registry.generated")>()),
   moduleCommandHooks: hookStore.entries,
 }));
 

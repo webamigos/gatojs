@@ -72,6 +72,9 @@ vi.mock("@/modules.client.generated", async () => {
     }),
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { revalidatePath } from "next/cache";
 import { inviteUserCommand } from "../invite-user-command";

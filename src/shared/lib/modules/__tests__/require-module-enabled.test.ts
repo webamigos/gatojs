@@ -41,6 +41,9 @@ vi.mock("@/modules.client.generated", async () => {
     }),
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import {
   ModuleDisabledError,

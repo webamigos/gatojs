@@ -54,6 +54,8 @@ function projectManifest(
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
     ...overrides,
   };
 }
@@ -95,6 +97,49 @@ async function setDemoFiles(
     ...state,
     modules: { ...state.modules, demo: { ...demo, files } },
   });
+}
+
+async function readPackageJson(
+  dir: string,
+): Promise<{ scripts: Record<string, string> }> {
+  return JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+}
+
+async function declareDemoScripts(dir: string): Promise<void> {
+  const state = await readKitState(dir);
+  const demo = state.modules.demo as NonNullable<
+    (typeof state.modules)["demo"]
+  >;
+  await writeKitState(dir, {
+    ...state,
+    modules: {
+      ...state.modules,
+      demo: {
+        ...demo,
+        manifest: {
+          ...demo.manifest,
+          scripts: {
+            "demo:build": "tsx demo.ts",
+            "demo:check": "tsx check.ts",
+          },
+          verify: "npm run demo:check",
+        },
+      },
+    },
+  });
+  const path = join(dir, "package.json");
+  const packageJson = JSON.parse(await readFile(path, "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  packageJson.scripts = {
+    ...packageJson.scripts,
+    "demo:build": "tsx demo.ts",
+    "demo:check": "tsx check.ts",
+    "verify:modules": "npm run demo:check",
+  };
+  await writeFile(path, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
 function removeOptions(
@@ -334,6 +379,28 @@ describe("remove", () => {
       await readFile(join(dir, "package.json"), "utf8"),
     ) as { dependencies: Record<string, string> };
     expect(packageJson.dependencies).toEqual({ zod: "^4.3.6" });
+  });
+
+  it("removes the scripts of the removed module from package.json", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await declareDemoScripts(dir);
+    await remove(removeOptions(dir, "demo"));
+    const packageJson = await readPackageJson(dir);
+    expect(packageJson.scripts["demo:build"]).toBeUndefined();
+    expect(packageJson.scripts["demo:check"]).toBeUndefined();
+    expect(packageJson.scripts["verify:modules"]).toBeUndefined();
+  });
+
+  it("keeps a script of the same name that a remaining project module declares", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await declareDemoScripts(dir);
+    await addProjectModules(dir, [
+      projectManifest("notes", { scripts: { "demo:build": "tsx demo.ts" } }),
+    ]);
+    await remove(removeOptions(dir, "demo"));
+    const packageJson = await readPackageJson(dir);
+    expect(packageJson.scripts["demo:build"]).toBe("tsx demo.ts");
+    expect(packageJson.scripts["demo:check"]).toBeUndefined();
   });
 
   it("zachowuje wpisy projectModules w .wa/kit.json", async () => {
