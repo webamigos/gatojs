@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EffectiveSchedule } from "@/shared/lib/jobs";
 import { reconcileSchedules } from "../schedules";
 
-const redisUrl = process.env.REDIS_URL ?? "redis://localhost:6379";
+const redisUrl = process.env.INTEGRATION_REDIS_URL;
 
 function schedule(overrides: Partial<EffectiveSchedule>): EffectiveSchedule {
   return {
@@ -30,7 +30,7 @@ async function schedulerIds(
   return found.map((entry) => entry.key).sort();
 }
 
-describe("reconcileSchedules (Redis)", () => {
+describe.skipIf(!redisUrl)("reconcileSchedules (Redis)", () => {
   let client: Redis;
   let prefix: string;
   let otherPrefix: string;
@@ -61,7 +61,7 @@ describe("reconcileSchedules (Redis)", () => {
     prefix = `jobs_${randomUUID().slice(0, 8)}_test`;
     otherPrefix = `jobs_${randomUUID().slice(0, 8)}_other_test`;
     expect(prefix.endsWith("_test")).toBe(true);
-    client = new Redis(redisUrl, { maxRetriesPerRequest: null });
+    client = new Redis(redisUrl ?? "", { maxRetriesPerRequest: null });
   });
 
   afterEach(async () => {
