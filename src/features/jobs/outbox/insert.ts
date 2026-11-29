@@ -17,9 +17,7 @@ interface InsertOptions {
 }
 
 function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return (
-    (typeof value === "object" && value !== null) || typeof value === "function"
-  );
+  return typeof value === "object" && value !== null;
 }
 
 export function isOutboxWriter(value: unknown): value is OutboxWriter {
