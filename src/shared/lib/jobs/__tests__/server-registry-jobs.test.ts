@@ -1,4 +1,6 @@
 // @vitest-environment node
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   gatoConfig,
@@ -14,9 +16,12 @@ describe("job declarations of the generated server registry", () => {
     ).not.toThrow();
   });
 
-  it("export the project config, an empty object in a repository without src/gato.config.ts", () => {
-    expect(gatoConfig).toEqual({});
-  });
+  it.skipIf(fs.existsSync(path.join(process.cwd(), "src/gato.config.ts")))(
+    "export the project config, an empty object in a repository without src/gato.config.ts",
+    () => {
+      expect(gatoConfig).toEqual({});
+    },
+  );
 
   it("build a job registry with the exported config without an error", () => {
     expect(gatoConfig).toBeDefined();
