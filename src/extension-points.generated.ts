@@ -85,6 +85,7 @@ export const extensionPoints = {
   ],
   jobs: [
     { key: "jobs.outbox-prune", module: "jobs", stability: "experimental", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
+    { key: "jobs.purge-organization", module: "jobs", stability: "experimental", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
   ],
   schedules: [
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "experimental", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
@@ -98,5 +99,5 @@ export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
-export type JobName = "jobs.outbox-prune";
+export type JobName = "jobs.outbox-prune" | "jobs.purge-organization";
 export type ScheduleId = "jobs.outbox-prune-daily";

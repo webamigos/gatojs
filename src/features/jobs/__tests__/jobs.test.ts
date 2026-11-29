@@ -8,7 +8,16 @@ import {
 } from "@/shared/lib/jobs";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 
+vi.hoisted(() => {
+  process.env.REDIS_URL = "redis://redis.example:6390";
+  process.env.JOBS_PREFIX = "jobs_unit_prefix";
+});
+
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+
+const purgeOrganizationJobs = vi.hoisted(() => vi.fn());
+
+vi.mock("../runtime/purge-organization", () => ({ purgeOrganizationJobs }));
 
 import {
   jobRuntimes,
@@ -43,9 +52,35 @@ describe("jobs module declarations", () => {
     });
   });
 
-  it("declares only the prune job and its schedule", () => {
-    expect(Object.keys(jobs)).toEqual(["jobs.outbox-prune"]);
+  it("declares only the prune and purge-organization jobs and the prune schedule", () => {
+    expect(Object.keys(jobs)).toEqual([
+      "jobs.outbox-prune",
+      "jobs.purge-organization",
+    ]);
     expect(Object.keys(schedules)).toEqual(["jobs.outbox-prune-daily"]);
+  });
+
+  it("declares jobs.purge-organization as a system job", () => {
+    expect(jobs["jobs.purge-organization"]).toMatchObject({ scope: "system" });
+  });
+
+  it("takes the removed organization id as the jobs.purge-organization payload", () => {
+    expect(
+      jobs["jobs.purge-organization"].payload.safeParse({
+        removedOrganizationId: "org-a",
+      }),
+    ).toEqual({ success: true, data: { removedOrganizationId: "org-a" } });
+  });
+
+  it.each([
+    ["an empty payload", {}],
+    ["a numeric id", { removedOrganizationId: 7 }],
+    ["a null id", { removedOrganizationId: null }],
+    ["a payload without the removed id", { organizationId: "org-a" }],
+  ])("rejects %s for jobs.purge-organization", (_label, payload) => {
+    expect(
+      jobs["jobs.purge-organization"].payload.safeParse(payload).success,
+    ).toBe(false);
   });
 
   it("is the module jobs without navigation or routes", () => {
@@ -54,6 +89,40 @@ describe("jobs module declarations", () => {
       nav: [],
       routePrefixes: [],
     });
+  });
+});
+
+describe("jobs.purge-organization run", () => {
+  const context = {} as Parameters<
+    (typeof jobs)["jobs.purge-organization"]["run"]
+  >[1];
+
+  it("purges the removed organization's jobs under the configured prefix and Redis", async () => {
+    purgeOrganizationJobs.mockResolvedValue(undefined);
+
+    await jobs["jobs.purge-organization"].run(
+      { removedOrganizationId: "org-a" },
+      context,
+    );
+
+    expect(purgeOrganizationJobs).toHaveBeenCalledTimes(1);
+    const [input] = purgeOrganizationJobs.mock.calls[0] as [
+      { organizationId: string; prefix: string; connection: { url: string } },
+    ];
+    expect(input.organizationId).toBe("org-a");
+    expect(input.prefix).toBe("jobs_unit_prefix");
+    expect(input.connection.url).toBe("redis://redis.example:6390");
+  });
+
+  it("fails when the purge fails so the job is retried", async () => {
+    purgeOrganizationJobs.mockRejectedValue(new Error("redis down"));
+
+    await expect(
+      jobs["jobs.purge-organization"].run(
+        { removedOrganizationId: "org-a" },
+        context,
+      ),
+    ).rejects.toThrow("redis down");
   });
 });
 
@@ -66,6 +135,18 @@ describe("jobs in the generated server registry", () => {
   it("lists the jobs module's jobs and schedules", () => {
     expect(registeredJobs.map(({ module }) => module)).toContain("jobs");
     expect(registeredSchedules.map(({ module }) => module)).toContain("jobs");
+  });
+
+  it("registers jobs.purge-organization as a system job of the jobs module", () => {
+    const registry = createJobRegistry({
+      jobs: registeredJobs,
+      schedules: registeredSchedules,
+    });
+
+    expect(registry.job("jobs.purge-organization")).toMatchObject({
+      name: "jobs.purge-organization",
+      module: "jobs",
+    });
   });
 
   it("builds a registry that knows jobs.outbox-prune and its schedule", () => {
