@@ -4,9 +4,11 @@ import type {
   ModuleKey,
   NavItemId,
   PermissionKey,
+  ScheduleId,
   SlotId,
 } from "@/extension-points.generated";
 import type { OrgRole } from "@/shared/lib/auth/roles";
+import { isIanaTimeZone } from "@/shared/lib/timezone";
 import type {
   ModuleDef,
   ModuleNavItem,
@@ -37,6 +39,13 @@ export type GatoComponentOverride =
   | { wrap: GatoComponentLoader }
   | { module: string };
 
+export interface GatoScheduleOverride {
+  enabled?: boolean;
+  cron?: string;
+  timezone?: string;
+  settings?: Record<string, unknown>;
+}
+
 export interface GatoModuleConfig {
   enabled?: boolean;
   nav?: Record<string, GatoNavOverride>;
@@ -44,6 +53,7 @@ export interface GatoModuleConfig {
   permissions?: Record<string, OrgRole[]>;
   slots?: Record<string, Record<string, GatoSlotOverride | null>>;
   components?: Record<string, GatoComponentOverride | null>;
+  schedules?: Record<string, GatoScheduleOverride | null>;
 }
 
 export interface GatoLogo {
@@ -58,6 +68,7 @@ export interface GatoBranding {
 }
 
 export interface GatoConfig {
+  timezone?: string;
   modules?: Record<string, GatoModuleConfig>;
   branding?: GatoBranding;
 }
@@ -68,12 +79,13 @@ type CatalogKeyedMap<K extends string, V> = [K] extends [never]
 
 export interface ProjectGatoModuleConfig extends Omit<
   GatoModuleConfig,
-  "nav" | "permissions" | "slots" | "components"
+  "nav" | "permissions" | "slots" | "components" | "schedules"
 > {
   nav?: CatalogKeyedMap<NavItemId, GatoNavOverride>;
   permissions?: CatalogKeyedMap<PermissionKey, OrgRole[]>;
   slots?: CatalogKeyedMap<SlotId, Record<string, GatoSlotOverride | null>>;
   components?: CatalogKeyedMap<ComponentHandle, GatoComponentOverride | null>;
+  schedules?: CatalogKeyedMap<ScheduleId, GatoScheduleOverride | null>;
 }
 
 export interface ProjectGatoConfig extends Omit<GatoConfig, "modules"> {
@@ -187,6 +199,14 @@ export function gatoBrandingOf(config: GatoConfig): GatoBranding {
   return config.branding ?? {};
 }
 
+function timezoneProblems(config: GatoConfig): string[] {
+  const timezone = config.timezone;
+  if (timezone === undefined || isIanaTimeZone(timezone)) {
+    return [];
+  }
+  return [`timezone: not an IANA time zone: ${timezone}`];
+}
+
 function coreSlotsConfigProblems(moduleConfig: GatoModuleConfig): string[] {
   return Object.keys(moduleConfig)
     .filter((field) => field !== "slots")
@@ -224,6 +244,7 @@ export function gatoConfigProblems(
   return [
     ...reservedKeyProblems(modules),
     ...problems,
+    ...timezoneProblems(config),
     ...brandingProblems(config),
   ];
 }
