@@ -1,8 +1,8 @@
 # GatoJS dev console, and `TARGET_ENV` as its prerequisite
 
 Date: 2026-11-29, against `main` at `cd158a7` (GatoJS `0.48.0`, `next` `16.4.6`, `react` `19.3.1`, `sonner` `^2.0.7`,
-`@opentelemetry/sdk-trace-node` `^2.7.1`). Drafted by an agent for Patryk. **Status: draft, open questions in
-section 13.** No plan file yet; section 12 is the outline the plan will expand.
+`@opentelemetry/sdk-trace-node` `^2.7.1`). Drafted by an agent for Patryk. **Status: decided.** All 15 open
+questions are decided (section 13), per the owner's go-ahead on the recommendations (2026-11-29); the owner may revise. No plan file yet; section 12 is the outline the plan will expand.
 
 Owner's brief (Patryk, 2026-11-29): developers building UIs on GatoJS should see what happens in the app (commands
 that ran, modules that are loaded, and so on). On by default in development, always absent in production. A GatoJS
@@ -88,14 +88,14 @@ export const TARGET_ENVS = ["local", "test", "e2e", "ci", "staging", "production
 
 - Trimmed and lower-cased, blank → unset (`blankAsUndefined`, like `MAIL_PROVIDER`). An unknown value is a startup
   error listing the allowed values.
-- **Unset is derived from `NODE_ENV`** (recommended, open question Q1): `development` → `local`, `test` → `test`,
+- **Unset is derived from `NODE_ENV`** (decided, Q1): `development` → `local`, `test` → `test`,
   `production` → `production`. The derivation is one pure function, `resolveTargetEnv(raw)` in `@gatojs/env`, used by
   the schema and by anything that reads the raw environment (scripts, the worker).
 - `targetEnv` is exported on `env` like every other variable (`env.TARGET_ENV`), typed `TargetEnv`.
 
 Deriving keeps every existing deploy starting unchanged (it was `production` and still is), and the failure mode of a
 forgotten value is the strict one: a staging deploy that forgot `TARGET_ENV` behaves like production, never the
-other way round. company-budget makes the variable required; that is the alternative in Q1.
+other way round. company-budget makes the variable required; that alternative was rejected (Q1).
 
 ### 2.2 `NEXT_PUBLIC_TARGET_ENV`
 
@@ -114,7 +114,7 @@ without `TARGET_ENV`, so the mirror is `""` there. Rules:
 - a client component that needs the real value (an environment badge, a client logger) gets it from the server: the
   root layout renders `data-target-env={env.TARGET_ENV}` on `<html>` and `useTargetEnv()` reads it.
 
-Whether to keep the mirror at all is Q13; the brief asked for it and it costs nothing in local and CI builds.
+The mirror stays, display-only (Q13): it is documented as the build's value, empty in published images, and never read for security or visibility.
 
 ### 2.3 Defaults per place
 
@@ -134,7 +134,7 @@ Whether to keep the mirror at all is Q13; the brief asked for it and it costs no
 
 | Consumer | Today | With `TARGET_ENV` |
 | --- | --- | --- |
-| ADR-64 production mail rule (`packages/env/src/mail.ts`) | `NODE_ENV === "production"` | `TARGET_ENV === "production"` (brief: production only). `staging` without a provider logs one startup warning `no mail provider configured for staging: mail is only logged`. Q2 asks whether staging should be strict too. |
+| ADR-64 production mail rule (`packages/env/src/mail.ts`) | `NODE_ENV === "production"` | `TARGET_ENV === "production"` (brief: production only). `staging` without a provider logs one startup warning `no mail provider configured for staging: mail is only logged`. Staging stays non-strict (Q2). |
 | Example-secret refusals (`BETTER_AUTH_SECRET` in core, `API_KEY_PEPPER`, `ENCRYPTION_MASTER_KEY` in their modules' `env.ts`) | `NODE_ENV === "production"` | `TARGET_ENV` is `staging` or `production` (Q3). Module schemas read `TARGET_ENV` the way they read `NODE_ENV` today (an optional field in their own schema, resolved through `resolveTargetEnv`). |
 | OpenTelemetry resource (`src/instrumentation.ts`) | `deployment.environment.name = NODE_ENV` | `= TARGET_ENV` |
 | Seeds and demo data | none in the kit yet | Rule for any future seed: `assertSeedAllowed(targetEnv)` allows `local`, `test`, `e2e`, `ci`, `staging` (an allowlist, as company-budget's demo seed); anything else, including unset-derived `production`, stops with `seeding is not allowed in TARGET_ENV=production`. `admin:create` is not a seed: it stays allowed everywhere. |
@@ -144,18 +144,17 @@ Whether to keep the mirror at all is Q13; the brief asked for it and it costs no
 | Dev console visibility | n/a | section 6 |
 | `wa doctor` | n/a | prints the resolved `TARGET_ENV` and whether it was derived |
 
-A production diagnostics endpoint like company-budget's `/api/diag/env` (presence booleans for admins) is out of
-scope here; the dev console's Context tab shows the same presence booleans in development (section 7.5). Q14.
+A production diagnostics endpoint like company-budget's `/api/diag/env` (presence booleans for admins) is not in v1 (Q14: later); the dev console's Context tab shows the same presence booleans in development (section 7.5).
 
 ### 2.5 Migration and breaking note
 
-- Not breaking with the derived default (Q1 recommendation): every deploy that starts today starts after the change.
+- Not breaking with the derived default (Q1): every deploy that starts today starts after the change.
 - Behaviour changes a project may notice: e2e and CI servers no longer refuse example secrets or a missing mail
   provider (they never send real mail; mailpit is configured anyway); OTel environment names change for staging once
   `TARGET_ENV=staging` is set.
 - `@gatojs/env` gets a minor release (new export `TARGET_ENVS`, `resolveTargetEnv`, `TargetEnv`). No `kitFormat`
   bump: env variables are not a CLI contract (ADR-59).
-- If Q1 is answered "required", it is a breaking change: `feat(env)!:` with a `BREAKING CHANGE:` footer, a release
+- Rejected (Q1): making it required would be a breaking change: `feat(env)!:` with a `BREAKING CHANGE:` footer, a release
   note naming the variable and the values, and one release of warning first (`TARGET_ENV is not set; it will be
   required in 0.NN`).
 
@@ -184,7 +183,7 @@ scope here; the dev console's Context tab shows the same presence booleans in de
 | Symfony Profiler | A request token ties the toolbar to the request that rendered the page; the bundle is registered only in `dev` | A token in a response header: server actions and RSC navigations do not expose headers to app code |
 | Nuxt DevTools | `Shift+Alt+D`, a floating button, popup through Document Picture-in-Picture | An iframe client: GatoJS sends `X-Frame-Options: DENY` (`src/shared/lib/security-headers.ts`) |
 | open-mercato UMES DevTools | A tab per extension mechanism, conflict warnings, timings | (1) It reads `globalThis` **in the browser**, so server-side enrichers and events stay invisible; GatoJS collects on the server. (2) Its switch is `NEXT_PUBLIC_UMES_DEVTOOLS=true` in `.env.example`, "set to `false` in production": an opt-out that ships the panel to production when someone forgets; GatoJS strips it at build time. (3) It polls every 3 s with no server feed; GatoJS streams and falls back to polling. |
-| open-mercato Platform Map | One introspection core over every registry, a `schemaVersion` on its JSON | Later: the Modules tab's snapshot (7.3) can back a `wa inspect` CLI (Q15) |
+| open-mercato Platform Map | One introspection core over every registry, a `schemaVersion` on its JSON | Later: the Modules tab's snapshot (7.3) can back a `wa inspect` CLI later (Q15) |
 | company-budget `/api/diag/env` | Presence booleans only, never values, except the two environment names | |
 
 ## 4. Goals and non-goals
@@ -206,7 +205,7 @@ Non-goals (this release):
 - Editing state from the console (switching roles, replaying commands, toggling modules). Read-only.
 - Persisting entries across a dev-server restart.
 - Client-side React state inspection (React DevTools does that) or TanStack Query state (its own devtools).
-- A `wa inspect` CLI (Q15).
+- A `wa inspect` CLI (Q15: later).
 
 ## 5. Shape of the change
 
@@ -260,7 +259,7 @@ process.env.NODE_ENV === "development"          (inlined by Next at build: false
   first rule. If staging inspection is wanted later, the options are (a) a separate image built with
   `GATO_DEVTOOLS_BUILD=1` and tagged `-devtools`, gated by `TARGET_ENV=staging` **and** `superadmin`, or (b) a
   server-only, read-only inspector page for superadmins without the client panel (Telescope-like, entries of the
-  superadmin's own requests only). Q4.
+  superadmin's own requests only). Decided: no console on staging in v1 (Q4).
 
 ### 6.2 Keeping the client code out of production builds
 
@@ -344,8 +343,8 @@ Why the slot and not the root layout: no core layout edit, the order against oth
   their own cookie and sees only their own requests. Entries of requests without the cookie (another browser, `curl`,
   an MCP client, an API key) go to the unattributed buffer.
 - **Unattributed entries** (startup, requests without the cookie, work outside a request) are shown only to sessions
-  whose request comes from a loopback address, flagged "unattributed". Q7 asks whether requests of the same signed-in
-  user (MCP calls, 7.11) should be attributed to that user's sessions instead.
+  whose request comes from a loopback address, flagged "unattributed". Requests of the same signed-in user
+  that carry no cookie (MCP calls, 7.11, API keys) are not attributed to that user's sessions (Q7).
 - The legal module's cookie list does not change: the cookie and `localStorage` exist only in development.
 
 ### 6.7 Request identity
@@ -453,7 +452,7 @@ id for grouping. Console output stays as it is.
 Through the module tab extension point (9), owned by `jobs`: enqueues in this request (job, organization, outbox row
 or direct, coalesce key), and a live view of the queues for the developer's organization read through the same query
 as `/admin/jobs` (jobs spec 12.1). Runs happen in the worker process, which has no sink; whether the worker should
-report runs to the dev server is Q12.
+report runs to the dev server was decided against: the tab reads queues the way `/admin/jobs` does (Q12).
 
 ### 7.11 MCP calls (later, with the `mcp` module)
 
@@ -497,7 +496,7 @@ the boolean flags listed in 7.5; SQL parameters unless opted in; file contents o
   3. while the panel is open, it sets `--gato-devtools-height` on `<html>`, and the core `Toaster` gets
      `offset={{ bottom: "calc(24px + var(--gato-devtools-height, 0px))" }}`, so toasts sit above the panel (a one-line
      core change; the variable is unset in production, so the offset stays 24 px).
-  Items 1 and 2 are the recommendation; item 3 is Q5.
+  All three apply (Q5): items 1 and 2 in the module, item 3 as the one-line `Toaster` change in core.
 - **State on the button:** a small dot when, since the panel was last open, a command failed, a subscriber failed, a
   tenant-scope refusal happened or an error was logged (red), or a hint fired (amber). The logo's pupil narrows for
   300 ms when new entries arrive (the website's hover animation, `scale-x` on the pupil), off under
@@ -518,8 +517,8 @@ SVG of `src/components/Logo.astro`. It is a cat's eye: `viewBox="0 0 32 32"`, a 
   theme).
 - Ownership: both repositories belong to the same project (the `webamigos` organization). The kit is Apache-2.0; the
   website repository has no `LICENSE` file. Apache-2.0 section 6 grants no trademark rights, so `NOTICE` gains one line
-  saying the GatoJS name and logo are marks of Web Amigos and may be used only to refer to GatoJS. Q10 asks the owner
-  to confirm the wording.
+  saying the GatoJS name and logo are marks of Web Amigos and may be used only to refer to GatoJS. The wording is
+  decided as proposed (Q10).
 
 ### 8.3 Panel
 
@@ -763,8 +762,9 @@ message; `core-auth` and `multi-org` e2e: no button, `snapshot` → `404`. **Mut
 scan limited to the first directory; manifest scan skipped.
 
 **Task 15. Dev e2e.** A Playwright project `dev-console` that starts `next dev` on its own port with `TARGET_ENV=local`:
-open the panel, invite a user, see `users.invite` with its events and a redacted field, pop the panel out. Where it
-runs is Q9.
+open the panel, invite a user, see `users.invite` with its events and a redacted field, pop the panel out. It runs
+nightly, by manual dispatch, and on pull requests that touch the dev console paths (`src/features/devtools/**`,
+`src/shared/lib/devtools/**`, the probe call sites, `next.config.ts`, `src/instrumentation.ts`) (Q9).
 
 **Task 16. `devtools.tabs` extension point** (9): `defineDevtoolsTab`, generator, registry validation, catalog,
 `kitFormat` bump. **Zachowania:** each validation rule as a literal problem line; a tab of a disabled module absent;
@@ -775,45 +775,44 @@ tabs kept; the error boundary around the whole panel instead of each tab.
 
 Later: the Jobs tab with the `jobs` module, the MCP tab with the `mcp` module, Document Picture-in-Picture.
 
-## 13. Open questions for the owner
+## 13. Decisions
 
-1. **`TARGET_ENV` unset:** derive from `NODE_ENV` (recommended, not breaking, `Dockerfile` defaults to `production`)
-   or required as in company-budget (breaking, one warning release first)?
-2. **Mail rule:** `production` only (the brief), or `staging` too? Recommended: production only plus the staging
-   warning.
-3. **Example-secret refusals:** move from `NODE_ENV=production` to `TARGET_ENV` in `staging`/`production`
-   (recommended; e2e and CI may then use example values), or leave them on `NODE_ENV`?
-4. **Staging:** no dev console (recommended), a separate `-devtools` image for superadmins, or a server-only inspector
-   page later?
-5. **Toasts over the panel:** the one-line `Toaster` offset change (8.1 item 3), or leave toasts over the panel?
-6. **Shortcut:** `Alt+Shift+G`?
-7. **Requests without the cookie** (MCP clients, API keys, `curl`): unattributed and loopback-only (recommended), or
-   attributed to the sessions of the same signed-in user?
-8. **SQL parameters:** off by default with `GATO_DEVTOOLS_SQL_PARAMS=true` to collect (recommended)?
-9. **Dev-server e2e (`dev-console` project):** on every pull request that touches the module (slow: a dev compile), or
-   nightly and by hand?
-10. **Logo:** confirm the `NOTICE` line for the GatoJS name and logo, given that the website repository has no licence
-    file.
-11. **Names:** "dev console" in prose and UI, module key `devtools`, variable `GATO_DEVTOOLS`, routes under
-    `/api/gato/devtools`, page `/gato-devtools`?
-12. **Jobs tab:** read queues through the `/admin/jobs` query only, or let the worker report runs to a dev server in
-    development?
-13. **`NEXT_PUBLIC_TARGET_ENV`:** keep the build-time mirror (empty in published images), or drop it and use only the
-    runtime `data-target-env`?
-14. **Production diagnostics:** a superadmin-only `/api/gato/diag/env` with presence booleans (company-budget), now or
-    never?
-15. **`wa inspect`:** reuse the snapshot (7.3) for a CLI later, as open-mercato's Platform Map did?
+Decided per the owner's go-ahead on the recommendations (2026-11-29); the owner may revise. Each was an open question
+of the first draft.
+
+1. **`TARGET_ENV` unset:** derived from `NODE_ENV` (`development` → `local`, `test` → `test`, `production` →
+   `production`); no breaking change; the `Dockerfile` sets `TARGET_ENV=production`. Not required.
+2. **Mail rule:** `TARGET_ENV=production` only; `staging` without a provider starts with one warning.
+3. **Example-secret refusals:** in `staging` and `production` (`TARGET_ENV`), no longer keyed on `NODE_ENV`; e2e and
+   CI may use example values.
+4. **Staging:** no dev console in v1. A `-devtools` image or a server-only inspector may come later as a new decision.
+5. **Toasts:** move above the open panel with the one-line `Toaster` offset change (8.1 item 3), plus items 1 and 2.
+6. **Shortcut:** `Alt+Shift+G`, changeable in the panel's settings.
+7. **Requests without the cookie** (MCP clients, API keys, `curl`): unattributed, shown only to sessions on the same
+   machine (loopback); never attributed to the signed-in user's sessions.
+8. **SQL parameters:** not collected by default; `GATO_DEVTOOLS_SQL_PARAMS=true` opts in.
+9. **Dev-server e2e (`dev-console` project):** nightly, by manual dispatch, and on pull requests that touch the dev
+   console paths (Task 15).
+10. **Logo:** the `NOTICE` line as proposed in 8.2.
+11. **Names:** as proposed: "dev console" in prose and UI, module key `devtools`, variables `GATO_DEVTOOLS` and
+    `GATO_DEVTOOLS_SQL_PARAMS`, routes under `/api/gato/devtools`, page `/gato-devtools`.
+12. **Jobs tab:** reads queues the way `/admin/jobs` does; the worker does not report runs to the dev server.
+13. **`NEXT_PUBLIC_TARGET_ENV`:** kept, display-only, documented as the build's value (empty in published images);
+    never read for security or visibility. Runtime UI uses `data-target-env`.
+14. **Production env diagnostics** (superadmin page with presence booleans): later, not v1.
+15. **`wa inspect`:** later, reusing the snapshot (7.3).
 
 ## 14. Docs, ADRs
 
-ADR-72 is the newest on `main`. The jobs spec proposes ADR-73 to ADR-75 and the MCP plan expects the number after
-them; none is merged yet. This spec takes the next free numbers as of today; whichever branch merges second
-renumbers its files and links before merging (`docs/adrs/README.md`).
+ADR-72 is the newest file on `main` (`9cf6593`, GatoJS `0.52.0`). Numbers already claimed by other lanes: the jobs
+spec proposes four ADRs (written as ADR-72 to ADR-75 before ADR-72 was taken, so they land as ADR-73 to ADR-76), and the
+MCP plan expects the number after them (ADR-77). This spec therefore takes **ADR-78 and ADR-79**. If a lane merges with
+other numbers, whichever branch merges second renumbers its files and links before merging (`docs/adrs/README.md`).
 
-- **ADR-73** "`TARGET_ENV` names where the app runs; `NODE_ENV` only says how it was built" (Part A: values, derivation,
+- **ADR-78** "`TARGET_ENV` names where the app runs; `NODE_ENV` only says how it was built" (Part A: values, derivation,
   consumers, the one-image caveat for `NEXT_PUBLIC_TARGET_ENV`). Amends ADR-64 (the production mail rule keys on
   `TARGET_ENV`).
-- **ADR-74** "The dev console is a development-only core module: a production build replaces its client entry with a
+- **ADR-79** "The dev console is a development-only core module: a production build replaces its client entry with a
   stub, a bundle check proves it, and its endpoints answer 404" (sections 5, 6, 9, 10). Rejected alternatives: a
   runtime flag in the client bundle (open-mercato), a workspace package with export conditions, shadow DOM, an iframe
   panel, a portal pop-out, storing entries in the database.
