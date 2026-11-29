@@ -128,7 +128,12 @@ function auditLogModel() {
   return (prisma as unknown as AuditLogReader).auditLog;
 }
 
-function timezoneAuditRows(organization: { id: string }) {
+async function timezoneAuditRows(organization: {
+  id: string;
+}): Promise<TimezoneAuditRow[]> {
+  if (!hasAuditLogs) {
+    return [];
+  }
   return auditLogModel().findMany({
     where: {
       organizationId: organization.id,
