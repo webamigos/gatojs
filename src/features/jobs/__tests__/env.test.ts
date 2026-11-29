@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { fc, test } from "@fast-check/vitest";
 import { checkEnv } from "@gatojs/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { envSchema, readJobsEnv, type JobsEnv } from "../env";
@@ -170,6 +171,15 @@ describe.each([
   });
 });
 
+test.prop([fc.integer({ min: 1, max: 1_000_000 })])(
+  "reads any positive integer JOBS_CONCURRENCY written as text as that number",
+  (concurrency) => {
+    expect(
+      parse({ JOBS_CONCURRENCY: String(concurrency) }).data?.JOBS_CONCURRENCY,
+    ).toBe(concurrency);
+  },
+);
+
 describe("JOBS_WORKER_PORT", () => {
   it.each(["0", "65536"])("rejects %j", (value) => {
     expect(issuesOf(parse({ JOBS_WORKER_PORT: value }))).toEqual([
@@ -186,6 +196,21 @@ describe("JOBS_WORKER_PORT", () => {
       JOBS_WORKER_PORT: expected,
     });
   });
+
+  it.each(["1.5", "3100.5"])("rejects the fractional port %j", (value) => {
+    expect(issuesOf(parse({ JOBS_WORKER_PORT: value }))).toEqual([
+      { path: ["JOBS_WORKER_PORT"], message: PORT_MESSAGE },
+    ]);
+  });
+
+  test.prop([fc.integer({ min: 1, max: 65535 })])(
+    "reads any port from 1 to 65535 written as text as that number",
+    (port) => {
+      expect(
+        parse({ JOBS_WORKER_PORT: String(port) }).data?.JOBS_WORKER_PORT,
+      ).toBe(port);
+    },
+  );
 
   it("rejects a value that is not a number on JOBS_WORKER_PORT", () => {
     expect(

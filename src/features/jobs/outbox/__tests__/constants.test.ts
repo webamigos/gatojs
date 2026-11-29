@@ -30,8 +30,30 @@ describe("isOutboxWriter", () => {
     ["a string", "tx"],
     ["a number", 1],
     ["an object without $executeRaw", { jobOutbox: {} }],
-    ["an object without jobOutbox", { $executeRaw: () => undefined }],
+    [
+      "an object without jobOutbox",
+      { $executeRaw: (): undefined => undefined },
+    ],
+    [
+      "a jobOutbox delegate without $executeRaw",
+      { jobOutbox: { createManyAndReturn: (): undefined => undefined } },
+    ],
+    [
+      "$executeRaw with an empty jobOutbox",
+      { $executeRaw: (): undefined => undefined, jobOutbox: {} },
+    ],
   ])("rejects %s", (_label, value) => {
     expect(isOutboxWriter(value)).toBe(false);
+  });
+
+  it("rejects a function even when it carries the writer's members", () => {
+    expect(
+      isOutboxWriter(
+        Object.assign(() => undefined, {
+          $executeRaw: (): undefined => undefined,
+          jobOutbox: { createManyAndReturn: (): undefined => undefined },
+        }),
+      ),
+    ).toBe(false);
   });
 });

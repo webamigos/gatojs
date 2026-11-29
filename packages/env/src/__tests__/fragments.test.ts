@@ -218,6 +218,7 @@ describe("redisUrl", () => {
     "localhost:6379",
     "redisx://h:6379",
     "rediss+tls://h:6379",
+    "myredis://h:6379",
     "",
   ])("%j is rejected", (value) => {
     expect(redisUrl().safeParse(value).success).toBe(false);

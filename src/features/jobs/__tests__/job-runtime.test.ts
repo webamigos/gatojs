@@ -65,7 +65,18 @@ describe("jobRuntime", () => {
     ["a string", "tx"],
     ["a number", 42],
     ["an object without $executeRaw", { jobOutbox: {} }],
-    ["an object without jobOutbox", { $executeRaw: () => undefined }],
+    [
+      "an object without jobOutbox",
+      { $executeRaw: (): undefined => undefined },
+    ],
+    [
+      "a jobOutbox delegate without $executeRaw",
+      { jobOutbox: { createManyAndReturn: (): undefined => undefined } },
+    ],
+    [
+      "$executeRaw with an empty jobOutbox",
+      { $executeRaw: (): undefined => undefined, jobOutbox: {} },
+    ],
   ])(
     "rejects %s as tx with JobOptionsError and writes nothing",
     async (_label, tx) => {

@@ -101,6 +101,7 @@ function addedEnvelope(organizationId: string, n: number): JobEnvelope {
 }
 
 interface RowInput {
+  id?: string;
   organizationId?: string;
   job?: string;
   envelope?: Prisma.InputJsonObject;
@@ -118,6 +119,7 @@ async function createRow(input: RowInput & { n?: number }) {
   const organizationId = input.organizationId ?? orgA.id;
   return prisma.jobOutbox.create({
     data: {
+      ...(input.id === undefined ? {} : { id: input.id }),
       organizationId,
       job: input.job ?? RENDER,
       envelope: input.envelope ?? storedEnvelope(organizationId, input.n ?? 0),
@@ -199,16 +201,38 @@ describe("outbox relay on a real database", () => {
   });
 
   it("breaks a createdAt tie by id", async () => {
-    const one = await createRow({ createdAt: at(1), n: 1 });
-    const two = await createRow({ createdAt: at(1), n: 2 });
+    await createRow({
+      id: "ffffffff-ffff-4fff-bfff-ffffffffffff",
+      createdAt: at(1),
+      n: 1,
+    });
+    await createRow({
+      id: "00000000-0000-4000-8000-000000000000",
+      createdAt: at(1),
+      n: 2,
+    });
     const queue = recordingQueue();
 
     await createOutboxRelay({ queue, jobs: [renderJob] }).dispatchBatch();
 
-    expect(queue.calls.map(({ options }) => options.jobId)).toEqual(
-      [one.id, two.id].sort(),
-    );
+    expect(queue.calls.map(({ options }) => options.jobId)).toEqual([
+      "00000000-0000-4000-8000-000000000000",
+      "ffffffff-ffff-4fff-bfff-ffffffffffff",
+    ]);
   });
+
+  it("keeps the claim transaction open past Prisma's 5 s default while an add is slow", async () => {
+    const row = await createRow({ createdAt: at(1), n: 1 });
+    const queue = recordingQueue(() => sleep(5500));
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(result).toEqual({ claimed: 1, dispatched: 1, failed: 0 });
+    expect((await readRow(row.id)).dispatchedAt).toBeInstanceOf(Date);
+  }, 20_000);
 
   it("never adds a row whose envelope organization differs from its column", async () => {
     const row = await createRow({
