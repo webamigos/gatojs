@@ -67,4 +67,24 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
     ];
     expect(configs).toHaveLength(5);
   });
+
+  it("accepts an app time zone", () => {
+    expect(defineGatoConfig({ timezone: "Europe/Warsaw" }).timezone).toBe(
+      "Europe/Warsaw",
+    );
+  });
+
+  it("rejects a schedule override under a core module at compile time", () => {
+    const config = defineGatoConfig({
+      modules: {
+        dashboard: {
+          schedules: {
+            // @ts-expect-error ScheduleId is never in the kit, so no schedule key is allowed
+            "x.y": null,
+          },
+        },
+      },
+    });
+    expect(config.modules?.dashboard?.schedules).toEqual({ "x.y": null });
+  });
 });

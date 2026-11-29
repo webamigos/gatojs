@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
+import {
+  GatoConfigError,
+  type GatoConfig,
+  type ModuleEntry,
+} from "@/shared/lib/modules/gato-config";
 import {
   createJobRegistry,
   JobRegistryError,
@@ -90,10 +94,31 @@ function jobProblems(map: Record<string, unknown>): readonly string[] {
   return problemsOf({ jobs: [jobs("audit-logs", map)], schedules: [] });
 }
 
-function overrides(
+function scheduleConfig(
   map: Record<string, ScheduleOverride | null>,
-): JobRegistryInput["overrides"] {
-  return map;
+  extra: Omit<GatoConfig, "modules"> = {},
+): GatoConfig {
+  const modules: Record<
+    string,
+    { schedules: Record<string, ScheduleOverride | null> }
+  > = {};
+  for (const [id, override] of Object.entries(map)) {
+    const moduleKey = id.slice(0, id.indexOf("."));
+    modules[moduleKey] ??= { schedules: {} };
+    modules[moduleKey].schedules[id] = override;
+  }
+  return { ...extra, modules };
+}
+
+function configError(input: JobRegistryInput): GatoConfigError {
+  try {
+    createJobRegistry(input);
+  } catch (error) {
+    expect(error).toBeInstanceOf(GatoConfigError);
+    expect(error).not.toBeInstanceOf(JobRegistryError);
+    return error as GatoConfigError;
+  }
+  throw new Error("createJobRegistry did not throw");
 }
 
 describe("createJobRegistry: poprawne wejście", () => {
@@ -184,7 +209,7 @@ describe("createJobRegistry: poprawne wejście", () => {
       createJobRegistry({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({ "audit-logs.prune-daily": null }),
+        config: scheduleConfig({ "audit-logs.prune-daily": null }),
       }),
     ).not.toThrow();
   });
@@ -194,7 +219,7 @@ describe("createJobRegistry: poprawne wejście", () => {
       createJobRegistry({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { timezone: "UTC", cron: "30 4 * * *" },
         }),
       }),
@@ -530,22 +555,26 @@ describe("createJobRegistry: overrides", () => {
 
   it("override nieznanego harmonogramu", () => {
     expect(
-      problemsOf({
+      configError({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({ "audit-logs.nope-daily": { enabled: true } }),
-      }),
-    ).toEqual(["- audit-logs.nope-daily: unknown schedule"]);
+        config: scheduleConfig({ "audit-logs.nope-daily": { enabled: true } }),
+      }).problems,
+    ).toEqual([
+      "modules.audit-logs.schedules.audit-logs.nope-daily: unknown schedule: audit-logs.nope-daily",
+    ]);
   });
 
   it("override null dla nieznanego harmonogramu też jest nieznanym harmonogramem", () => {
     expect(
-      problemsOf({
+      configError({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({ "audit-logs.nope-daily": null }),
-      }),
-    ).toEqual(["- audit-logs.nope-daily: unknown schedule"]);
+        config: scheduleConfig({ "audit-logs.nope-daily": null }),
+      }).problems,
+    ).toEqual([
+      "modules.audit-logs.schedules.audit-logs.nope-daily: unknown schedule: audit-logs.nope-daily",
+    ]);
   });
 
   it("override settings z olderThanDays 0 jest niezgodny ze schematem", () => {
@@ -553,7 +582,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [withSettings()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { settings: { olderThanDays: 0 } },
         }),
       }),
@@ -567,7 +596,7 @@ describe("createJobRegistry: overrides", () => {
       createJobRegistry({
         jobs: [AUDIT_JOBS],
         schedules: [withSettings()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { settings: { olderThanDays: 7 } },
         }),
       }),
@@ -579,7 +608,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { settings: { olderThanDays: 7 } },
         }),
       }),
@@ -596,7 +625,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({ "audit-logs.prune-daily": { cron } }),
+        config: scheduleConfig({ "audit-logs.prune-daily": { cron } }),
       }),
     ).toEqual([line]);
   });
@@ -606,7 +635,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { timezone: "Mars/Base" },
         }),
       }),
@@ -620,7 +649,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [dailySchedule()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.prune-daily": { timezone: "organization" },
         }),
       }),
@@ -634,7 +663,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [digestSchedule()],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.digest-weekly": { timezone: "UTC" },
         }),
       }),
@@ -648,7 +677,7 @@ describe("createJobRegistry: overrides", () => {
       problemsOf({
         jobs: [AUDIT_JOBS],
         schedules: [digestSchedule({ timezone: "Europe/Warsaw" })],
-        overrides: overrides({
+        config: scheduleConfig({
           "audit-logs.digest-weekly": { timezone: "organization" },
         }),
       }),
@@ -698,12 +727,11 @@ describe("createJobRegistry: wiele problemów", () => {
         }),
         dailySchedule(),
       ],
-      overrides: overrides({ "audit-logs.ghost": { enabled: false } }),
+      config: scheduleConfig({ "audit-logs.ghost": { enabled: false } }),
     });
 
     expect(error.message).toBe(
       [
-        "- audit-logs.ghost: unknown schedule",
         "- uploads.sweep-hourly: cron must have five fields",
         "- uploads.sweep: lockDurationMs must be at least 5000",
       ].join("\n"),
@@ -797,7 +825,7 @@ describe("JobRegistry.effectiveSchedules", () => {
         dailySchedule(),
         digestSchedule(),
       ],
-      overrides: overrideMap,
+      config: scheduleConfig(overrideMap),
     };
   }
 
@@ -817,7 +845,7 @@ describe("JobRegistry.effectiveSchedules", () => {
     job: "audit-logs.prune",
     scope: "system",
     cron: "0 3 * * *",
-    timezone: undefined,
+    timezone: "UTC",
     settings: {},
   };
 
@@ -903,5 +931,310 @@ describe("JobRegistry.effectiveSchedules", () => {
         input({ "uploads.sweep-hourly": { settings: { batch: 5 } } }),
       ).effectiveSchedules(["uploads"]),
     ).toEqual([{ ...SWEEP_EFFECTIVE, settings: { batch: 5, dryRun: false } }]);
+  });
+});
+
+describe("createJobRegistry: schedule overrides from gato.config.ts", () => {
+  const UPLOADS_JOBS = jobs("uploads", { "uploads.sweep": systemJob() });
+
+  it("an unknown schedule id with an empty override throws GatoConfigError naming the config path", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: { "audit-logs": { schedules: { "audit-logs.nope": {} } } },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.audit-logs.schedules.audit-logs.nope: unknown schedule: audit-logs.nope",
+    ]);
+  });
+
+  it("an unknown schedule id with a null override throws GatoConfigError too", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            "audit-logs": { schedules: { "audit-logs.nope": null } },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.audit-logs.schedules.audit-logs.nope: unknown schedule: audit-logs.nope",
+    ]);
+  });
+
+  it("the GatoConfigError message lists the unknown schedule line", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: { "audit-logs": { schedules: { "audit-logs.nope": {} } } },
+        },
+      }).message,
+    ).toContain(
+      "- modules.audit-logs.schedules.audit-logs.nope: unknown schedule: audit-logs.nope",
+    );
+  });
+
+  it("a declared schedule placed under another module key is unknown", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS, UPLOADS_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            uploads: { schedules: { "audit-logs.prune-daily": {} } },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.uploads.schedules.audit-logs.prune-daily: unknown schedule: audit-logs.prune-daily",
+    ]);
+  });
+
+  it("a null override of a declared schedule under another module key is unknown", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS, UPLOADS_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            uploads: { schedules: { "audit-logs.prune-daily": null } },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.uploads.schedules.audit-logs.prune-daily: unknown schedule: audit-logs.prune-daily",
+    ]);
+  });
+
+  it("several unknown schedule ids from different modules are reported sorted", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS, UPLOADS_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            uploads: { schedules: { "uploads.zeta": {} } },
+            "audit-logs": {
+              schedules: {
+                "audit-logs.zeta": null,
+                "audit-logs.alpha": {},
+                "audit-logs.prune-daily": {},
+              },
+            },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.audit-logs.schedules.audit-logs.alpha: unknown schedule: audit-logs.alpha",
+      "modules.audit-logs.schedules.audit-logs.zeta: unknown schedule: audit-logs.zeta",
+      "modules.uploads.schedules.uploads.zeta: unknown schedule: uploads.zeta",
+    ]);
+  });
+
+  it("declaration problems throw JobRegistryError before unknown config ids are checked", () => {
+    expect(
+      problemsOf({
+        jobs: [
+          jobs("audit-logs", {
+            "audit-logs.prune": systemJob({ lockDurationMs: 4999 }),
+          }),
+        ],
+        schedules: [],
+        config: {
+          modules: { "audit-logs": { schedules: { "audit-logs.nope": {} } } },
+        },
+      }),
+    ).toEqual(["- audit-logs.prune: lockDurationMs must be at least 5000"]);
+  });
+
+  it("module config without schedules does not throw", () => {
+    expect(() =>
+      createJobRegistry({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          timezone: "Europe/Warsaw",
+          modules: { dashboard: { enabled: false }, "audit-logs": {} },
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  it("an empty schedules map does not throw", () => {
+    expect(() =>
+      createJobRegistry({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: { modules: { "audit-logs": { schedules: {} } } },
+      }),
+    ).not.toThrow();
+  });
+
+  it("an override under the owning module key is applied", () => {
+    expect(
+      createJobRegistry({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            "audit-logs": {
+              schedules: { "audit-logs.prune-daily": { cron: "15 2 * * *" } },
+            },
+          },
+        },
+      })
+        .effectiveSchedules(["audit-logs"])
+        .map((schedule) => schedule.cron),
+    ).toEqual(["15 2 * * *"]);
+  });
+
+  it("a null override under the owning module key disables the schedule", () => {
+    expect(
+      createJobRegistry({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          timezone: "Europe/Warsaw",
+          modules: {
+            "audit-logs": { schedules: { "audit-logs.prune-daily": null } },
+          },
+        },
+      }).effectiveSchedules(["audit-logs"]),
+    ).toEqual([]);
+  });
+});
+
+describe("JobRegistry.effectiveSchedules: time zone resolution", () => {
+  function zoneOf(
+    input: JobRegistryInput,
+    id = "audit-logs.prune-daily",
+  ): string | undefined {
+    return createJobRegistry(input)
+      .effectiveSchedules(["audit-logs"])
+      .find((schedule) => schedule.id === id)?.timezone;
+  }
+
+  it("without config a schedule without its own zone runs in UTC", () => {
+    expect(zoneOf({ jobs: [AUDIT_JOBS], schedules: [dailySchedule()] })).toBe(
+      "UTC",
+    );
+  });
+
+  it("with a config without timezone a schedule without its own zone runs in UTC", () => {
+    expect(
+      zoneOf({ jobs: [AUDIT_JOBS], schedules: [dailySchedule()], config: {} }),
+    ).toBe("UTC");
+  });
+
+  it("the app zone from config applies to a schedule without its own zone", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: { timezone: "Europe/Warsaw" },
+      }),
+    ).toBe("Europe/Warsaw");
+  });
+
+  it("the app zone applies when the override sets no zone", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: scheduleConfig(
+          { "audit-logs.prune-daily": { cron: "30 4 * * *" } },
+          { timezone: "Europe/Warsaw" },
+        ),
+      }),
+    ).toBe("Europe/Warsaw");
+  });
+
+  it("the declaration zone beats the app zone", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule({ timezone: "America/New_York" })],
+        config: { timezone: "Europe/Warsaw" },
+      }),
+    ).toBe("America/New_York");
+  });
+
+  it("a declared UTC zone beats the app zone", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule({ timezone: "UTC" })],
+        config: { timezone: "Europe/Warsaw" },
+      }),
+    ).toBe("UTC");
+  });
+
+  it("the override zone beats the declaration zone and the app zone", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule({ timezone: "America/New_York" })],
+        config: scheduleConfig(
+          { "audit-logs.prune-daily": { timezone: "Asia/Tokyo" } },
+          { timezone: "Europe/Warsaw" },
+        ),
+      }),
+    ).toBe("Asia/Tokyo");
+  });
+
+  it("the override zone beats the app zone when the declaration has none", () => {
+    expect(
+      zoneOf({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: scheduleConfig(
+          { "audit-logs.prune-daily": { timezone: "Asia/Tokyo" } },
+          { timezone: "Europe/Warsaw" },
+        ),
+      }),
+    ).toBe("Asia/Tokyo");
+  });
+
+  it("an organization-time schedule keeps organization despite the app zone", () => {
+    expect(
+      zoneOf(
+        {
+          jobs: [AUDIT_JOBS],
+          schedules: [digestSchedule()],
+          config: scheduleConfig(
+            { "audit-logs.digest-weekly": { enabled: true } },
+            { timezone: "Europe/Warsaw" },
+          ),
+        },
+        "audit-logs.digest-weekly",
+      ),
+    ).toBe("organization");
+  });
+
+  it("returns the full effective schedule with the app zone", () => {
+    expect(
+      createJobRegistry({
+        jobs: [AUDIT_JOBS],
+        schedules: [dailySchedule()],
+        config: { timezone: "Europe/Warsaw" },
+      }).effectiveSchedules(["audit-logs"]),
+    ).toEqual([
+      {
+        id: "audit-logs.prune-daily",
+        module: "audit-logs",
+        job: "audit-logs.prune",
+        scope: "system",
+        cron: "0 3 * * *",
+        timezone: "Europe/Warsaw",
+        settings: {},
+      },
+    ]);
   });
 });
