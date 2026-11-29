@@ -1,4 +1,4 @@
-import type { RedisOptions } from "ioredis";
+import { Redis, type RedisOptions } from "ioredis";
 import type { JobsEnv } from "../env";
 
 export interface RedisConnection {
@@ -44,6 +44,10 @@ export function consumerConnection(env: ConnectionEnv): RedisConnection {
       ...passwordOption(env),
     },
   };
+}
+
+export function redisClient(connection: RedisConnection): Redis {
+  return new Redis(connection.url, connection.options);
 }
 
 export function throttledErrorLogger(
