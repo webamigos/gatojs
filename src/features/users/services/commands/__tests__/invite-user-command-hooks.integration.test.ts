@@ -21,6 +21,7 @@ const {
 }));
 
 vi.mock("@/server-registry.generated", async () => ({
+  gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],
   moduleCommandHooks: hookStore.entries,

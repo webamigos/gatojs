@@ -26,6 +26,7 @@ describe("getNavEntries (rejestr generowany)", () => {
       "/dashboard",
       "/users",
       "/account",
+      "/organization",
     ]);
   });
 
@@ -38,6 +39,7 @@ describe("getNavEntries (rejestr generowany)", () => {
       "/dashboard",
       "/users",
       "/account",
+      "/organization",
     ]);
   });
 
@@ -57,6 +59,60 @@ describe("getNavEntries (rejestr generowany)", () => {
     expect(getNavEntries(member, coreClientModules)[0]?.labelPath).toBe(
       "dashboard.nav",
     );
+  });
+});
+
+describe("getNavEntries: organization settings link", () => {
+  const hrefs = (context: AccessContext) =>
+    getNavEntries(context, coreClientModules).map((entry) => entry.href);
+
+  it.each([
+    ["owner", false],
+    ["owner", true],
+    ["admin", false],
+    ["admin", true],
+  ] as const)(
+    "an org %s sees /organization after /account (MULTI_ORG=%s)",
+    (orgRole, multiOrg) => {
+      const listed = hrefs({ userRole: "user", orgRole, multiOrg });
+      expect(listed).toContain("/organization");
+      expect(listed.indexOf("/organization")).toBe(listed.length - 1);
+      expect(listed.indexOf("/account")).toBeLessThan(
+        listed.indexOf("/organization"),
+      );
+    },
+  );
+
+  it.each([false, true])(
+    "an org member does not see /organization (MULTI_ORG=%s)",
+    (multiOrg) => {
+      expect(
+        hrefs({ userRole: "user", orgRole: "member", multiOrg }),
+      ).not.toContain("/organization");
+    },
+  );
+
+  it.each(["admin", "superadmin"] as const)(
+    "a global %s who is a plain member sees /organization",
+    (userRole) => {
+      expect(hrefs({ userRole, orgRole: "member", multiOrg: true })).toContain(
+        "/organization",
+      );
+    },
+  );
+
+  it("the link is labelled organizations.nav-settings with the settings icon and order 95", () => {
+    expect(
+      getNavEntries(
+        { userRole: "user", orgRole: "owner", multiOrg: false },
+        coreClientModules,
+      ).find((entry) => entry.href === "/organization"),
+    ).toEqual({
+      href: "/organization",
+      labelPath: "organizations.nav-settings",
+      icon: "settings",
+      order: 95,
+    });
   });
 });
 
@@ -124,6 +180,47 @@ describe("getNavEntries (przekazane moduły)", () => {
         (entry) => entry.href,
       ),
     ).toEqual(["/owners", "/early", "/late"]);
+  });
+});
+
+describe("getNavEntries: nav item permission", () => {
+  const gated = [
+    defineModule({
+      key: "reports",
+      nav: [
+        { href: "/reports", labelKey: "nav", icon: "x", order: 10 },
+        {
+          href: "/reports/settings",
+          labelKey: "nav-settings",
+          icon: "x",
+          order: 20,
+          permission: "organizations.manage-settings",
+        },
+      ],
+      routePrefixes: ["/reports"],
+    }),
+  ];
+
+  it("an item with a permission is hidden from a role without it, the module's other items stay", () => {
+    expect(getNavEntries(member, gated).map((entry) => entry.href)).toEqual([
+      "/reports",
+    ]);
+  });
+
+  it("an item with a permission is listed for a role that has it", () => {
+    expect(
+      getNavEntries({ ...member, orgRole: "admin" }, gated).map(
+        (entry) => entry.href,
+      ),
+    ).toEqual(["/reports", "/reports/settings"]);
+  });
+
+  it("a viewer without an org role does not get the item", () => {
+    expect(
+      getNavEntries({ ...member, orgRole: null }, [
+        defineModule({ ...gated[0], public: true }),
+      ]).map((entry) => entry.href),
+    ).toEqual(["/reports"]);
   });
 });
 

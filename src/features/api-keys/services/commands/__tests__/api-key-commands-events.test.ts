@@ -155,6 +155,7 @@ vi.mock("@/server-registry.generated", async () => {
     },
   };
   return {
+    gatoConfig: {},
     auditSinks: [],
     moduleCommandHooks: hookStore.entries,
     moduleEvents: [{ module: "api-keys", value: events }],

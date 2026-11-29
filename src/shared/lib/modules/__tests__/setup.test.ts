@@ -48,6 +48,7 @@ const { db, timeline, mockPrisma, mockLogger, registry } = vi.hoisted(() => {
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   get moduleSetups() {
     return registry.setups;
   },

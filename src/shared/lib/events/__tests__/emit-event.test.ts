@@ -11,6 +11,7 @@ vi.mock("@/server-registry.generated", async () => {
   const { enabledModuleEntries } =
     await import("@/shared/lib/modules/gato-config");
   return {
+    gatoConfig: {},
     moduleEvents: [],
     moduleSubscribers: enabledModuleEntries(
       [
@@ -60,6 +61,7 @@ describe("eventOrigin", () => {
         orgRole: "member",
         userRole: "user",
         serviceMode: false,
+        timezone: "UTC",
       }),
     ).toStrictEqual({
       organizationId: "org-a",
@@ -76,6 +78,7 @@ describe("eventOrigin", () => {
         orgRole: "owner",
         userRole: "superadmin",
         serviceMode: true,
+        timezone: "UTC",
       }),
     ).toStrictEqual({
       organizationId: "org-b",
@@ -143,6 +146,7 @@ describe("emitEvent", () => {
         orgRole: "owner",
         userRole: "superadmin",
         serviceMode: true,
+        timezone: "UTC",
       }),
       "users.invited",
       { invitationId: "i3", email: "g@h.i", role: "member" },

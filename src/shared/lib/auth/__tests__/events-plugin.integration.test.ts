@@ -20,6 +20,7 @@ vi.mock("@/server-registry.generated", async () => {
     received.push(event);
   };
   return {
+    gatoConfig: {},
     env: new Proxy(
       {},
       {

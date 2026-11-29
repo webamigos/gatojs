@@ -6,7 +6,7 @@ function accepts(name: keyof typeof coreEvents, payload: unknown): boolean {
 }
 
 describe("coreEvents", () => {
-  it("declares exactly the nine core events", () => {
+  it("declares exactly the ten core events", () => {
     expect(Object.keys(coreEvents).sort()).toEqual([
       "auth.signed-up",
       "organizations.created",
@@ -14,6 +14,7 @@ describe("coreEvents", () => {
       "organizations.member-added",
       "organizations.member-removed",
       "organizations.member-role-changed",
+      "organizations.timezone-changed",
       "users.invitation-accepted",
       "users.invitation-canceled",
       "users.invited",
@@ -24,6 +25,53 @@ describe("coreEvents", () => {
     for (const schema of Object.values(coreEvents)) {
       expect(Object.keys(schema.shape)).not.toContain("organizationId");
     }
+  });
+
+  describe("organizations.timezone-changed", () => {
+    it("accepts a change from the app default to a zone", () => {
+      expect(
+        accepts("organizations.timezone-changed", {
+          previous: null,
+          timezone: "Europe/Warsaw",
+        }),
+      ).toBe(true);
+    });
+
+    it("accepts a change from a zone back to the app default", () => {
+      expect(
+        accepts("organizations.timezone-changed", {
+          previous: "Europe/Warsaw",
+          timezone: null,
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects a payload without previous", () => {
+      expect(
+        accepts("organizations.timezone-changed", { timezone: "Asia/Tokyo" }),
+      ).toBe(false);
+    });
+
+    it("rejects a payload without timezone", () => {
+      expect(
+        accepts("organizations.timezone-changed", { previous: null }),
+      ).toBe(false);
+    });
+
+    it("rejects a numeric zone", () => {
+      expect(
+        accepts("organizations.timezone-changed", {
+          previous: null,
+          timezone: 1,
+        }),
+      ).toBe(false);
+    });
+
+    it("declares exactly previous and timezone", () => {
+      expect(
+        Object.keys(coreEvents["organizations.timezone-changed"].shape).sort(),
+      ).toEqual(["previous", "timezone"]);
+    });
   });
 
   describe("organizations.created", () => {

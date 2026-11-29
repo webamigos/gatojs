@@ -197,6 +197,7 @@ describe("createMemoryJobRuntime: drain", () => {
         orgRole: "owner",
         userRole: "user",
         serviceMode: false,
+        timezone: "UTC",
       }),
       "invoices.render-pdf",
       { invoiceId: "i1", organizationId: "org-b" },

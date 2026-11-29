@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import auditLogsPl from "../src/features/audit-logs/i18n/pl.json";
+import organizationsPl from "../src/features/organizations/i18n/pl.json";
 import { E2E_ADMIN } from "./env";
 import {
   extractLink,
@@ -156,5 +158,61 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await expect(
       page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
+  });
+
+  test("the owner sets the organization timezone on /organization and the audit log records it", async ({
+    page,
+  }) => {
+    await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
+
+    await page
+      .getByRole("link", { name: organizationsPl["nav-settings"] })
+      .click();
+    await expect(page).toHaveURL(/\/organization$/);
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: organizationsPl["settings-title"],
+      }),
+    ).toBeVisible();
+
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: /Europe\/Warsaw$/ }).click();
+    await page
+      .getByRole("button", { name: organizationsPl["timezone-save"] })
+      .click();
+    await expect(
+      page.getByText(organizationsPl["toast-timezone-saved"]),
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("combobox").first()).toContainText(
+      "Europe/Warsaw",
+    );
+
+    await page.goto("/audit-log");
+    await expect(
+      page.getByRole("table").getByRole("row").filter({
+        hasText: auditLogsPl["action-organization-timezone-changed"],
+      }),
+    ).toHaveCount(1);
+  });
+
+  test("a member has no organization settings link and /organization is not found", async ({
+    page,
+  }) => {
+    await signIn(page, JAN.email, JAN.newPassword);
+    await expect(page.getByText(`Witaj, ${JAN.name}`)).toBeVisible();
+
+    await expect(
+      page.getByRole("link", { name: organizationsPl["nav-settings"] }),
+    ).toHaveCount(0);
+    await expect(page.locator('a[href$="/organization"]')).toHaveCount(0);
+
+    const response = await page.goto("/organization");
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "Nie znaleziono strony" }),
+    ).toBeVisible();
   });
 });

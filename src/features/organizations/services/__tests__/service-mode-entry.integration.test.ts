@@ -7,6 +7,7 @@ const { recordedEvents, sinkBehaviour } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server-registry.generated", async () => ({
+  gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],
   auditSinks: [

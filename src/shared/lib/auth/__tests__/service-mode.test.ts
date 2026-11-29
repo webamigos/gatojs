@@ -13,6 +13,7 @@ const memberContext: OrgContext = {
   orgRole: "admin",
   userRole: "admin",
   serviceMode: false,
+  timezone: "UTC",
 };
 
 const serviceContext: OrgContext = {
@@ -21,6 +22,7 @@ const serviceContext: OrgContext = {
   orgRole: "owner",
   userRole: "superadmin",
   serviceMode: true,
+  timezone: "UTC",
 };
 
 describe("ServiceModeConfirmationError", () => {
