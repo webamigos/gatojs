@@ -238,7 +238,7 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
       const token = `token-${jobId}`;
       const job = await worker.getNextJob(token);
       if (outcome === "complete") {
-        await job?.moveToCompleted("done", token, false);
+        await job?.moveToCompleted(undefined, token, false);
       } else {
         await job?.moveToFailed(new Error("boom"), token, false);
       }
