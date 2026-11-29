@@ -4,7 +4,7 @@ import type { JobEnqueueResult } from "../define-jobs";
 import type { JobOutboxEntry, JobRuntime } from "../runtime";
 
 const registry = vi.hoisted(() => ({
-  runtimes: [] as { module: string; value: JobRuntime }[],
+  runtimes: [] as JobRuntime[],
   gatoConfig: {} as Record<string, unknown>,
 }));
 
@@ -55,7 +55,7 @@ function recordingRuntime(result: JobEnqueueResult): RecordingRuntime {
 }
 
 async function load(
-  runtimes: { module: string; value: JobRuntime }[],
+  runtimes: JobRuntime[],
   gatoConfig: Record<string, unknown> = {},
 ) {
   registry.runtimes.splice(0, registry.runtimes.length, ...runtimes);
@@ -95,9 +95,7 @@ describe("enqueueJob bound to the generated server registry", () => {
 
   it("calls the enqueue of the one registered runtime once and returns its result", async () => {
     const first = recordingRuntime({ outboxId: "outbox-7", duplicate: false });
-    const { enqueueJob, systemOrigin } = await load([
-      { module: "jobs", value: first },
-    ]);
+    const { enqueueJob, systemOrigin } = await load([first]);
 
     const result = await enqueueJob(systemOrigin("t"), "maintenance.prune", {
       olderThanDays: 30,
@@ -112,10 +110,7 @@ describe("enqueueJob bound to the generated server registry", () => {
   it("uses only the first runtime when two are registered", async () => {
     const first = recordingRuntime({ outboxId: "outbox-1", duplicate: false });
     const second = recordingRuntime({ outboxId: "outbox-2", duplicate: true });
-    const { enqueueJob, systemOrigin } = await load([
-      { module: "jobs", value: first },
-      { module: "other", value: second },
-    ]);
+    const { enqueueJob, systemOrigin } = await load([first, second]);
 
     await expect(
       enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 1 }),
@@ -126,7 +121,7 @@ describe("enqueueJob bound to the generated server registry", () => {
 
   it("resolves an organization job declared in moduleJobs for an organization origin", async () => {
     const first = recordingRuntime({ outboxId: "outbox-3", duplicate: false });
-    const { enqueueJob } = await load([{ module: "jobs", value: first }]);
+    const { enqueueJob } = await load([first]);
 
     await enqueueJob(
       { organizationId: "org-a", actorUserId: "u1", serviceMode: false },
@@ -141,9 +136,7 @@ describe("enqueueJob bound to the generated server registry", () => {
 
   it("rejects a job name that no module declares and calls no runtime", async () => {
     const first = recordingRuntime({ outboxId: "outbox-4", duplicate: false });
-    const { enqueueJob, systemOrigin, runtime } = await load([
-      { module: "jobs", value: first },
-    ]);
+    const { enqueueJob, systemOrigin, runtime } = await load([first]);
 
     const error = await rejection(
       enqueueJob(systemOrigin("t"), "maintenance.vacuum", {}),
@@ -156,9 +149,7 @@ describe("enqueueJob bound to the generated server registry", () => {
 
   it("enqueues twice through the same binding", async () => {
     const first = recordingRuntime({ outboxId: "outbox-5", duplicate: false });
-    const { enqueueJob, systemOrigin } = await load([
-      { module: "jobs", value: first },
-    ]);
+    const { enqueueJob, systemOrigin } = await load([first]);
 
     await enqueueJob(systemOrigin("a"), "maintenance.prune", {
       olderThanDays: 1,
@@ -170,12 +161,21 @@ describe("enqueueJob bound to the generated server registry", () => {
     expect(first.calls).toHaveLength(2);
   });
 
+  it("passes the generated runtimes to the enqueuer as given, without unwrapping", async () => {
+    const first = recordingRuntime({ outboxId: "outbox-6", duplicate: true });
+    const { enqueueJob, systemOrigin } = await load([first]);
+
+    await expect(
+      enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 3 }),
+    ).resolves.toEqual({ outboxId: "outbox-6", duplicate: true });
+    expect(first.calls).toHaveLength(1);
+  });
+
   it("builds the registry with the gatoConfig of the server registry and rejects an override of an unknown schedule", async () => {
     const first = recordingRuntime({ outboxId: "outbox-8", duplicate: false });
-    const { enqueueJob, systemOrigin, GatoConfigError } = await load(
-      [{ module: "jobs", value: first }],
-      { modules: { maintenance: { schedules: { "maintenance.nope": null } } } },
-    );
+    const { enqueueJob, systemOrigin, GatoConfigError } = await load([first], {
+      modules: { maintenance: { schedules: { "maintenance.nope": null } } },
+    });
 
     const error = await rejection(
       enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 30 }),
@@ -194,10 +194,9 @@ describe("enqueueJob bound to the generated server registry", () => {
 
   it("enqueues normally when the gatoConfig of the server registry overrides no unknown schedule", async () => {
     const first = recordingRuntime({ outboxId: "outbox-9", duplicate: false });
-    const { enqueueJob, systemOrigin } = await load(
-      [{ module: "jobs", value: first }],
-      { modules: { maintenance: { schedules: {} } } },
-    );
+    const { enqueueJob, systemOrigin } = await load([first], {
+      modules: { maintenance: { schedules: {} } },
+    });
 
     await expect(
       enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 30 }),

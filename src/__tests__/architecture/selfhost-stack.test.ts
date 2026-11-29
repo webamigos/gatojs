@@ -914,6 +914,21 @@ describe("checkSelfhostEnvExample", () => {
     ...(isModuleInstalled("encryption")
       ? ["ENCRYPTION_PROVIDER=local", "ENCRYPTION_MASTER_KEY="]
       : []),
+    ...(isModuleInstalled("jobs")
+      ? [
+          "REDIS_URL=redis://redis:6379",
+          "REDIS_PASSWORD=",
+          "JOBS_CONCURRENCY=5",
+          "JOBS_PREFIX=wa-app",
+          "JOBS_SHUTDOWN_TIMEOUT_MS=25000",
+          "JOBS_WORKER_PORT=3100",
+          "JOBS_DB_POOL_MAX=5",
+          "JOBS_MAX_ENVELOPE_BYTES=65536",
+          "JOBS_DASHBOARD_USER=",
+          "JOBS_DASHBOARD_PASSWORD=",
+          "JOBS_DASHBOARD_READ_ONLY=true",
+        ]
+      : []),
     ...(isModuleInstalled("uploads")
       ? [
           "STORAGE_PROVIDER=local",
@@ -1032,6 +1047,26 @@ describe("checkSelfhostEnvExample", () => {
     writeEnv([...baseLines, "DATABASE_URL="]);
     expect(checkSelfhostEnvExample(root)).toEqual([]);
   });
+
+  it.skipIf(!isModuleInstalled("jobs"))(
+    "reports REDIS_URL when its line is missing",
+    () => {
+      writeEnv(without(baseLines, "REDIS_URL"));
+      expect(checkSelfhostEnvExample(root)).toEqual([
+        ".env.selfhost.example: REDIS_URL: REDIS_URL is required when the jobs module is enabled",
+      ]);
+    },
+  );
+
+  it.skipIf(!isModuleInstalled("jobs"))(
+    "reports a REDIS_URL that is not a redis:// URL",
+    () => {
+      writeEnv(replaced(baseLines, "REDIS_URL", "REDIS_URL=http://redis:6379"));
+      expect(checkSelfhostEnvExample(root)).toEqual([
+        ".env.selfhost.example: REDIS_URL: must be a redis:// or rediss:// URL",
+      ]);
+    },
+  );
 
   it.skipIf(!isModuleInstalled("api-keys"))(
     "fills the secret-32 API_KEY_PEPPER only from the kit state: without .wa/kit.json it is reported",

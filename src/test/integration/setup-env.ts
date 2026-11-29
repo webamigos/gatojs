@@ -19,4 +19,5 @@ Object.assign(process.env, {
   S3_FORCE_PATH_STYLE: "true",
   MULTI_ORG: "false",
   AUTH_PUBLIC_SIGNUP: "false",
+  REDIS_URL: process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6379",
 });

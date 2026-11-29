@@ -180,6 +180,7 @@ describe("checkEnvExample", () => {
           "APP_URL=http://localhost:3000",
           "EMAIL_FROM=WA App <noreply@example.com>",
           `ENCRYPTION_MASTER_KEY=${"ab".repeat(32)}`,
+          "REDIS_URL=redis://localhost:6379",
           "",
         ].join("\n"),
       );
@@ -195,6 +196,16 @@ describe("checkEnvExample", () => {
       writeEnvExample(withoutVariable(realEnvExample, "ENCRYPTION_MASTER_KEY"));
       expect(checkEnvExample(root)).toEqual([
         expect.stringMatching(/^\.env\.example: ENCRYPTION_MASTER_KEY: \S/),
+      ]);
+    },
+  );
+
+  it.skipIf(!isModuleInstalled("jobs"))(
+    "validates module variables too: .env.example without REDIS_URL reports that the jobs module needs it",
+    () => {
+      writeEnvExample(withoutVariable(realEnvExample, "REDIS_URL"));
+      expect(checkEnvExample(root)).toEqual([
+        ".env.example: REDIS_URL: REDIS_URL is required when the jobs module is enabled",
       ]);
     },
   );

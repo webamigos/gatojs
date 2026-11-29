@@ -20,6 +20,7 @@ const hasOptionalModules = [
   "api-keys",
   "audit-logs",
   "encryption",
+  "jobs",
   "legal",
   "uploads",
 ].every((key) =>
@@ -38,6 +39,7 @@ describe.skipIf(!hasKitModules || !hasOptionalModules)(
         "organizations",
         "users",
         "encryption",
+        "jobs",
         "legal",
         "uploads",
       ]);
@@ -52,6 +54,7 @@ describe.skipIf(!hasKitModules || !hasOptionalModules)(
         "organizations",
         "users",
         "encryption",
+        "jobs",
         "legal",
         "uploads",
       ]);
@@ -78,17 +81,21 @@ describe.skipIf(!hasKitModules || !hasOptionalModules)(
       expect(auditSinks).toEqual([]);
     });
 
-    it("moduleEnvSchemas holds only the encryption and uploads schemas", async () => {
+    it("moduleEnvSchemas holds only the encryption, jobs and uploads schemas", async () => {
       const { moduleEnvSchemas } = await import("@/modules.generated");
       const { envSchema: encryptionEnvSchema } = await vi.importActual<{
         envSchema: unknown;
       }>("@/features/encryption/env");
+      const { envSchema: jobsEnvSchema } = await vi.importActual<{
+        envSchema: unknown;
+      }>("@/features/jobs/env");
       const { envSchema: uploadsEnvSchema } = await vi.importActual<{
         envSchema: unknown;
       }>("@/features/uploads/env");
-      expect(moduleEnvSchemas).toHaveLength(2);
+      expect(moduleEnvSchemas).toHaveLength(3);
       expect(moduleEnvSchemas[0]).toBe(encryptionEnvSchema);
-      expect(moduleEnvSchemas[1]).toBe(uploadsEnvSchema);
+      expect(moduleEnvSchemas[1]).toBe(jobsEnvSchema);
+      expect(moduleEnvSchemas[2]).toBe(uploadsEnvSchema);
     });
 
     it("moduleSubscribers has no entry of a disabled module", async () => {

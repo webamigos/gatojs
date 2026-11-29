@@ -15,6 +15,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `auth` | auth | stable | Sign-in, sign-up, password reset and set-password pages |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
+| `jobs` | jobs | experimental | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
@@ -114,10 +115,14 @@ Check with `can(context, key)`; change default roles under `modules.<module>.per
 
 Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jobs.ts`.
 
-_None._
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `jobs.outbox-prune` | jobs | experimental | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 
 ## Schedules
 
 Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 
-_None._
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `jobs.outbox-prune-daily` | jobs | experimental | Runs jobs.outbox-prune every day at 04:15, enabled by default |

@@ -24,5 +24,5 @@ export {
   type MailProvider,
   type SmtpOptions,
 } from "./mail";
-export { blankAsUndefined, flag, httpUrl } from "./fragments";
+export { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
 export { allOrNone, requiredForProvider, type EnvRule } from "./rules";

@@ -53,6 +53,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [Stryker cannot copy the `.claude/skills` directory links into its sandbox, so they are in `ignorePatterns`](lessons/stryker-cannot-copy-directory-symlinks.md)
 - [Stryker with the TypeScript checker crashes on `.mjs` files; mutate `packages/eslint-config` with `--checkers ""` and low concurrency](lessons/stryker-typescript-checker-cannot-mutate-mjs.md)
 - [A Zod 4 intersection throws `Unmergable intersection` when one side keeps raw values the other side parses; use `.overwrite(() => ({}))` on the rule side](lessons/a-zod-intersection-throws-when-a-refined-side-keeps-raw-values.md)
+- [A new kit module with a required env variable or a registry entry breaks core fixtures, and an empty `never[]` registry list hides shape mismatches until it fills](lessons/a-new-kit-module-reaches-core-fixtures.md)
 
 ### architecture
 

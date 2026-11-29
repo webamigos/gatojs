@@ -1,7 +1,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { blankAsUndefined, flag, httpUrl } from "../index";
+import { blankAsUndefined, flag, httpUrl, redisUrl } from "../index";
 
 const whitespaceOnly = fc.string({
   unit: fc.constantFrom(" ", "\t", "\n", "\r", "\v", "\f"),
@@ -197,5 +197,63 @@ describe("flag", () => {
 
   it("each call returns a fresh schema", () => {
     expect(flag()).not.toBe(flag());
+  });
+});
+
+describe("redisUrl", () => {
+  it.each([
+    "redis://localhost:6379",
+    "rediss://h:6380/2",
+    "rediss://cache.example.com:6380",
+    "redis://:secret@localhost:6379",
+  ])("%j is accepted unchanged", (value) => {
+    expect(redisUrl().safeParse(value)).toEqual({ success: true, data: value });
+  });
+
+  it.each([
+    "http://h",
+    "https://cache.example.com",
+    "redis:/x",
+    "h:6379",
+    "localhost:6379",
+    "redisx://h:6379",
+    "rediss+tls://h:6379",
+    "myredis://h:6379",
+    "",
+  ])("%j is rejected", (value) => {
+    expect(redisUrl().safeParse(value).success).toBe(false);
+  });
+
+  test.prop([
+    fc.constantFrom("http", "https", "ftp", "ws", "wss", "valkey", "tcp"),
+    fc.domain(),
+  ])(
+    "a URL with a scheme other than redis or rediss is rejected",
+    (scheme, host) => {
+      expect(redisUrl().safeParse(`${scheme}://${host}:6379`).success).toBe(
+        false,
+      );
+    },
+  );
+
+  test.prop([
+    fc.constantFrom("redis", "rediss"),
+    fc.domain(),
+    fc.integer({ min: 1, max: 65535 }),
+  ])(
+    "a redis or rediss URL with a domain and a port is accepted",
+    (scheme, host, port) => {
+      expect(redisUrl().safeParse(`${scheme}://${host}:${port}`).success).toBe(
+        true,
+      );
+    },
+  );
+
+  it("a non-string value is rejected", () => {
+    expect(redisUrl().safeParse(6379).success).toBe(false);
+  });
+
+  it("each call returns a fresh schema", () => {
+    expect(redisUrl()).not.toBe(redisUrl());
   });
 });

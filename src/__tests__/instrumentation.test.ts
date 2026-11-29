@@ -170,7 +170,26 @@ describe("register: walidacja env przy starcie", () => {
     vi.stubEnv("STORAGE_LOCAL_PATH", undefined);
     vi.stubEnv("ENCRYPTION_PROVIDER", undefined);
     vi.stubEnv("ENCRYPTION_MASTER_KEY", "ab".repeat(32));
+    vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+    vi.stubEnv("REDIS_PASSWORD", undefined);
   }
+
+  it.skipIf(!isModuleInstalled("jobs"))(
+    "nodejs runtime with a valid core env but no REDIS_URL → a single REDIS_URL issue and process.exit(1)",
+    async () => {
+      stubValidCoreEnv();
+      vi.stubEnv("REDIS_URL", undefined);
+      const output = spyOnStartupOutput();
+
+      await register();
+
+      expect(output.exit.mock.calls).toEqual([[1]]);
+      expect(output.error).toHaveBeenCalledTimes(1);
+      expect(output.error.mock.calls[0][0]).toMatch(
+        /^Invalid environment variables \(1\):\n- REDIS_URL: REDIS_URL is required when the jobs module is enabled/,
+      );
+    },
+  );
 
   it.skipIf(!isModuleInstalled("uploads"))(
     "nodejs runtime with a valid core env but STORAGE_PROVIDER=s3 and no S3_* variables → module issues in the report and process.exit(1)",

@@ -20,7 +20,7 @@ function serverJobRegistry(): JobRegistry {
 }
 
 function serverJobRuntimes(): readonly JobRuntime[] {
-  return jobRuntimes.map((entry: { value: JobRuntime }) => entry.value);
+  return jobRuntimes;
 }
 
 export const enqueueJob: EnqueueJob = createJobEnqueuer({
