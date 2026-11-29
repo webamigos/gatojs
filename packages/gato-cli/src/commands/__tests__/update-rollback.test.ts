@@ -15,6 +15,10 @@ import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { update } from "../update.js";
 
+// WHY: every test builds git repos through several subprocesses (about 1 s idle); on a loaded runner that
+// passes the default 5 s, so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 30_000 });
+
 const failures = vi.hoisted(() => ({
   halfWritePath: null as string | null,
   removePath: null as string | null,
