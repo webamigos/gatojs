@@ -1013,6 +1013,47 @@ describe("createJobRegistry: schedule overrides from gato.config.ts", () => {
     ]);
   });
 
+  it("an invalid override under another module key is reported as unknown, not checked for content", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS, UPLOADS_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            uploads: {
+              schedules: { "audit-logs.prune-daily": { cron: "bad" } },
+            },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.uploads.schedules.audit-logs.prune-daily: unknown schedule: audit-logs.prune-daily",
+    ]);
+  });
+
+  it("an invalid override under another module key next to a valid one under the owner is only unknown", () => {
+    expect(
+      configError({
+        jobs: [AUDIT_JOBS, UPLOADS_JOBS],
+        schedules: [dailySchedule()],
+        config: {
+          modules: {
+            "audit-logs": {
+              schedules: { "audit-logs.prune-daily": { cron: "30 4 * * *" } },
+            },
+            uploads: {
+              schedules: {
+                "audit-logs.prune-daily": { timezone: "Mars/Base" },
+              },
+            },
+          },
+        },
+      }).problems,
+    ).toEqual([
+      "modules.uploads.schedules.audit-logs.prune-daily: unknown schedule: audit-logs.prune-daily",
+    ]);
+  });
+
   it("several unknown schedule ids from different modules are reported sorted", () => {
     expect(
       configError({
