@@ -72,6 +72,13 @@ describe("isFiveFieldCron: przyjmowane wyrażenia", () => {
     "*/20,30 * * * *",
     "* 1,*/2 * * *",
     "1,2-3 * * * *",
+    "0-10/5,15 * * * *",
+    "0-30/5,35 * * * *",
+    "0,7 * * * *",
+    "* * * * 1,3",
+    "* * * * 0,1",
+    "* * * * 1,2-3",
+    "0 0 1,31 2 *",
   ])("przyjmuje %j", (expression) => {
     expect(isFiveFieldCron(expression)).toBe(true);
   });
@@ -133,6 +140,8 @@ describe("isFiveFieldCron: odrzucane wyrażenia", () => {
     "0 0 30-31 2 *",
     "* * * * 0,7",
     "* * * * 7,0",
+    "1,60 * * * *",
+    "60,1 * * * *",
     "1,1 * * * *",
     "1,1-3 * * * *",
     "*,5 * * * *",
