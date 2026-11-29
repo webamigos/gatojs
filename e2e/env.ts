@@ -53,6 +53,7 @@ export function appEnv(options: {
     STORAGE_PROVIDER: "local",
     STORAGE_LOCAL_PATH:
       process.env.E2E_UPLOADS_DIR ?? join(tmpdir(), "wa-app-e2e-uploads"),
+    REDIS_URL: "redis://localhost:6379",
     LOG_LEVEL: "warn",
   };
 }
