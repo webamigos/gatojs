@@ -35,21 +35,13 @@ const delivery = vi.hoisted(() => ({
   entries: [] as unknown[],
 }));
 
-vi.mock("@/server-registry.generated", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@/server-registry.generated")>();
+vi.mock("@/server-registry.generated", async () => {
   const { z } = await import("zod");
   const { events } = await import("../../events");
   const cause = await import("@/shared/lib/jobs/cause");
   return {
-    ...original,
     gatoConfig: {},
-    moduleEvents: [
-      ...original.moduleEvents.filter(
-        (entry: { module: string }) => entry.module !== "jobs",
-      ),
-      { module: "jobs", value: events },
-    ],
+    moduleEvents: [{ module: "jobs", value: events }],
     moduleSubscribers: [
       {
         module: "jobs",
