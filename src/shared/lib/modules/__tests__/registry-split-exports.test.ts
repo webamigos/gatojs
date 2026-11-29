@@ -7,6 +7,7 @@ describe("the split generated registries", () => {
       "auditSinks",
       "authPlugins",
       "env",
+      "gatoConfig",
       "jobRuntimes",
       "moduleCommandHooks",
       "moduleEnvSchemas",
@@ -27,6 +28,7 @@ describe("the split generated registries", () => {
       "auditSinks",
       "authPlugins",
       "env",
+      "gatoConfig",
       "jobRuntimes",
       "moduleCommandHooks",
       "moduleEnvSchemas",
@@ -73,5 +75,6 @@ describe("the split generated registries", () => {
     expect(registry.moduleJobs).toBe(serverRegistry.moduleJobs);
     expect(registry.jobRuntimes).toBe(serverRegistry.jobRuntimes);
     expect(registry.env).toBe(serverRegistry.env);
+    expect(registry.gatoConfig).toBe(serverRegistry.gatoConfig);
   });
 });
