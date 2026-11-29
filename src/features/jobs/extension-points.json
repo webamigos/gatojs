@@ -12,5 +12,11 @@
       "stability": "experimental",
       "description": "Runs jobs.outbox-prune every day at 04:15, enabled by default"
     }
+  },
+  "events": {
+    "jobs.failed": {
+      "stability": "experimental",
+      "description": "An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often"
+    }
   }
 }

@@ -47,6 +47,7 @@ export const extensionPoints = {
     { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization" },
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
     { key: "auth.signed-up", module: "auth", stability: "stable", description: "A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite" },
+    { key: "jobs.failed", module: "jobs", stability: "experimental", description: "An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often" },
     { key: "organizations.created", module: "organizations", stability: "stable", description: "An organization was created with its owner" },
     { key: "organizations.deleted", module: "organizations", stability: "stable", description: "An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it" },
     { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner" },
@@ -89,7 +90,7 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "uploads.delete" | "users.invite";
 export type PermissionKey = "uploads.delete-others";
 export type JobName = "jobs.outbox-prune";
