@@ -1,5 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { JobEnqueueResult, JobOutboxEntry } from "@/shared/lib/jobs";
+import {
+  JobOptionsError,
+  JobPayloadError,
+  type JobEnqueueResult,
+  type JobOutboxEntry,
+} from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import {
   currentOrganizationScope,
@@ -9,11 +14,14 @@ import { OUTBOX_CHANNEL } from "./channel";
 
 export { OUTBOX_CHANNEL } from "./channel";
 
+export const OUTBOX_MAX_ENVELOPE_BYTES = 65_536;
+
 export type OutboxWriter = Pick<typeof prisma, "jobOutbox" | "$executeRaw">;
 
 interface InsertOptions {
   tx?: OutboxWriter;
   now?: () => Date;
+  maxEnvelopeBytes?: number;
 }
 
 function isObjectLike(value: unknown): value is Record<string, unknown> {
@@ -87,10 +95,35 @@ async function writeRow(
   return { outboxId: created.id, duplicate: false };
 }
 
+function assertEnvelopeSize(entry: JobOutboxEntry, maxBytes: number): void {
+  const bytes = Buffer.byteLength(JSON.stringify(entry.envelope), "utf8");
+  if (bytes > maxBytes) {
+    throw new JobPayloadError(
+      `job ${entry.job} envelope is ${bytes} bytes, over the ${maxBytes} byte limit`,
+    );
+  }
+}
+
+function assertSystemEntryOutsideOrganization(entry: JobOutboxEntry): void {
+  if (
+    entry.organizationId === null &&
+    currentOrganizationScope() !== undefined
+  ) {
+    throw new JobOptionsError(
+      `system job ${entry.job} cannot be enqueued inside an organization scope`,
+    );
+  }
+}
+
 export async function insertOutboxRow(
   entry: JobOutboxEntry,
   options: InsertOptions = {},
 ): Promise<JobEnqueueResult> {
+  assertEnvelopeSize(
+    entry,
+    options.maxEnvelopeBytes ?? OUTBOX_MAX_ENVELOPE_BYTES,
+  );
+  assertSystemEntryOutsideOrganization(entry);
   const now = options.now ?? (() => new Date());
   const { tx } = options;
   const write = () =>

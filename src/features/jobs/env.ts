@@ -13,6 +13,7 @@ export interface JobsEnv {
   JOBS_DASHBOARD_USER: string | undefined;
   JOBS_DASHBOARD_PASSWORD: string | undefined;
   JOBS_DASHBOARD_READ_ONLY: boolean;
+  JOBS_MAX_ENVELOPE_BYTES: number;
 }
 
 const REDIS_URL_REQUIRED =
@@ -92,6 +93,7 @@ const fields = z.object({
   JOBS_DASHBOARD_USER: optionalText,
   JOBS_DASHBOARD_PASSWORD: dashboardPasswordField,
   JOBS_DASHBOARD_READ_ONLY: readOnlyField,
+  JOBS_MAX_ENVELOPE_BYTES: positiveInteger(65536),
 });
 
 type ParsedFields = z.output<typeof fields>;
@@ -108,6 +110,7 @@ function toJobsEnv(value: ParsedFields): JobsEnv {
     JOBS_DASHBOARD_USER: value.JOBS_DASHBOARD_USER,
     JOBS_DASHBOARD_PASSWORD: value.JOBS_DASHBOARD_PASSWORD,
     JOBS_DASHBOARD_READ_ONLY: value.JOBS_DASHBOARD_READ_ONLY,
+    JOBS_MAX_ENVELOPE_BYTES: value.JOBS_MAX_ENVELOPE_BYTES,
   };
 }
 
