@@ -332,12 +332,7 @@
         "requires": [],
         "files": [
           "prisma/schema/jobs.prisma",
-          "src/features/jobs/**",
-          "src/app/[locale]/(app)/admin/jobs/**",
-          "docker/worker.Dockerfile",
-          "docker/jobs.compose.yml",
-          "docker/jobs.selfhost.compose.yml",
-          "ci/jobs.integration-steps.yml"
+          "src/features/jobs/**"
         ],
         "dependencies": {
           "bullmq": "6.7.10",
