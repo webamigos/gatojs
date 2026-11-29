@@ -325,10 +325,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
