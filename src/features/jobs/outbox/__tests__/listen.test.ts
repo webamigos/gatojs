@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const loggerError = vi.hoisted(() => vi.fn());
@@ -20,10 +21,17 @@ class FakeListenClient implements ListenClient {
     [];
   private errorListeners: Array<(error: Error) => void> = [];
 
-  constructor(private readonly connectError: Error | null = null) {}
+  constructor(
+    private readonly connectError: Error | null = null,
+    private readonly pendingConnect: Promise<void> | null = null,
+    private readonly endError: Error | null = null,
+  ) {}
 
   async connect(): Promise<void> {
     this.calls.push("connect");
+    if (this.pendingConnect !== null) {
+      await this.pendingConnect;
+    }
     if (this.connectError !== null) {
       throw this.connectError;
     }
@@ -56,6 +64,9 @@ class FakeListenClient implements ListenClient {
 
   async end(): Promise<void> {
     this.calls.push("end");
+    if (this.endError !== null) {
+      throw this.endError;
+    }
   }
 
   notify(channel: string): void {
@@ -71,7 +82,13 @@ class FakeListenClient implements ListenClient {
   }
 }
 
-function clientFactory(failingConnects: readonly number[] = []) {
+function clientFactory(
+  failingConnects: readonly number[] = [],
+  options: {
+    pendingConnects?: Readonly<Record<number, Promise<void>>>;
+    failingEnds?: readonly number[];
+  } = {},
+) {
   const clients: FakeListenClient[] = [];
   return {
     clients,
@@ -79,6 +96,8 @@ function clientFactory(failingConnects: readonly number[] = []) {
       const index = clients.length;
       const client = new FakeListenClient(
         failingConnects.includes(index) ? new Error("connect refused") : null,
+        options.pendingConnects?.[index] ?? null,
+        options.failingEnds?.includes(index) ? new Error("end failed") : null,
       );
       clients.push(client);
       return client;
@@ -683,4 +702,167 @@ describe("listenForOutbox", () => {
 
     expect(client(factory, 1).calls).toContain("end");
   });
+
+  it("ignores a late error from a client it has already replaced", async () => {
+    const factory = clientFactory();
+    const onWake = resolvedWake();
+    await listenForOutbox({
+      createClient: factory.createClient,
+      onWake,
+      pollIntervalMs: 600000,
+    });
+
+    client(factory, 0).fail(new Error("connection terminated"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(factory.clients).toHaveLength(2);
+    expect(onWake).toHaveBeenCalledTimes(1);
+
+    client(factory, 0).fail(new Error("late error from the old socket"));
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(factory.clients).toHaveLength(2);
+    expect(client(factory, 1).calls).not.toContain("end");
+
+    client(factory, 1).notify("gato_job_outbox");
+    await flush();
+
+    expect(onWake).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends a reconnect client whose connect() fails", async () => {
+    const factory = clientFactory([1]);
+    await listenForOutbox({
+      createClient: factory.createClient,
+      onWake: resolvedWake(),
+      pollIntervalMs: 600000,
+    });
+
+    client(factory, 0).fail(new Error("connection terminated"));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(client(factory, 1).calls).toEqual(["connect", "end"]);
+  });
+
+  it("close() while a reconnect is connecting ends that client once it connects and never wakes", async () => {
+    const connecting = deferred();
+    const factory = clientFactory([], {
+      pendingConnects: { 1: connecting.promise },
+    });
+    const onWake = resolvedWake();
+    const listener = await listenForOutbox({
+      createClient: factory.createClient,
+      onWake,
+      pollIntervalMs: 600000,
+    });
+
+    client(factory, 0).fail(new Error("connection terminated"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(factory.clients).toHaveLength(2);
+
+    await listener.close();
+    connecting.resolve();
+    await flush();
+
+    expect(client(factory, 1).calls).toContain("end");
+    expect(onWake).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(factory.clients).toHaveLength(2);
+
+    client(factory, 1).fail(new Error("connection terminated after close"));
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(factory.clients).toHaveLength(2);
+    expect(onWake).not.toHaveBeenCalled();
+  });
+
+  it("close() while a reconnect is connecting does not retry when that connect fails", async () => {
+    const connecting = deferred();
+    const factory = clientFactory([], {
+      pendingConnects: { 1: connecting.promise },
+    });
+    const onWake = resolvedWake();
+    const listener = await listenForOutbox({
+      createClient: factory.createClient,
+      onWake,
+      pollIntervalMs: 600000,
+    });
+
+    client(factory, 0).fail(new Error("connection terminated"));
+    await vi.advanceTimersByTimeAsync(1000);
+    await listener.close();
+    connecting.reject(new Error("connect refused"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(factory.clients).toHaveLength(2);
+    expect(onWake).not.toHaveBeenCalled();
+  });
+
+  it("logs a failing end() of a broken client instead of rejecting", async () => {
+    const factory = clientFactory([], { failingEnds: [0] });
+    await listenForOutbox({
+      createClient: factory.createClient,
+      onWake: resolvedWake(),
+      pollIntervalMs: 600000,
+    });
+
+    client(factory, 0).fail(new Error("connection terminated"));
+    await flush();
+
+    expect(client(factory, 0).calls).toContain("end");
+    expect(loggerError).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("coalesceWakes for any sequence of wakes and settles", () => {
+  test.prop([
+    fc.array(fc.constantFrom("wake" as const, "settle" as const), {
+      maxLength: 40,
+    }),
+  ])(
+    "runs at most one batch at a time and starts a run after every wake",
+    async (steps) => {
+      let clock = 0;
+      let active = 0;
+      let maxActive = 0;
+      const pending: Deferred[] = [];
+      const wakeTimes: number[] = [];
+      const runStarts: number[] = [];
+      const wake = coalesceWakes(async () => {
+        clock += 1;
+        runStarts.push(clock);
+        const next = deferred();
+        pending.push(next);
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        try {
+          await next.promise;
+        } finally {
+          active -= 1;
+        }
+      });
+
+      for (const step of steps) {
+        if (step === "wake") {
+          clock += 1;
+          wakeTimes.push(clock);
+          wake();
+        } else {
+          pending.shift()?.resolve();
+        }
+        await flush();
+      }
+      while (pending.length > 0) {
+        pending.shift()?.resolve();
+        await flush();
+      }
+
+      expect(maxActive).toBeLessThanOrEqual(1);
+      expect(runStarts.length).toBeLessThanOrEqual(wakeTimes.length);
+      for (const wokenAt of wakeTimes) {
+        expect(runStarts.some((startedAt) => startedAt > wokenAt)).toBe(true);
+      }
+    },
+  );
 });
