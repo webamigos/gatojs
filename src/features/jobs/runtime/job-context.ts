@@ -100,7 +100,9 @@ export async function runUntilAborted(
   signal: AbortSignal,
   work: () => unknown,
 ): Promise<void> {
-  await Promise.race([work(), rejectOnAbort(signal)]);
+  // WHY: the abort goes first so an already aborted signal beats a handler that settles at once.
+  const aborted = rejectOnAbort(signal);
+  await Promise.race([aborted, work()]);
 }
 
 export function createJobContext(input: JobContextInput): JobContext<JobScope> {
