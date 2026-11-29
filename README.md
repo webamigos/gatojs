@@ -14,18 +14,19 @@ Wymagania: Node 22, npm, Docker.
 
 ```bash
 npm install
-docker compose up -d
 cp .env.example .env
+docker compose up -d
 npx prisma migrate dev --name init
 npm run admin:create -- --email <email>
 npm run dev
 ```
 
-1. `docker compose up -d` — PostgreSQL 16 (`localhost:5432`) i mailpit (UI `http://localhost:8025`, SMTP `localhost:1025`).
+1. `cp .env.example .env` — ustaw `BETTER_AUTH_SECRET` (min. 32 znaki, np. `openssl rand -base64 32`).
+   Zrób to przed `docker compose up -d`, bo Compose czyta z `.env` porty (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
+2. `docker compose up -d` — PostgreSQL 16 (`localhost:5432`) i mailpit (UI `http://localhost:8025`, SMTP `localhost:1025`).
    Zajęty port zmienisz przez `DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` (wtedy popraw też `DATABASE_URL` / `SMTP_URL` w `.env`).
    Na macOS kontener startuje także przy lokalnym Postgresie na `127.0.0.1:5432`, a `localhost:5432` trafia wtedy do lokalnego serwera;
    `npm create gato-app` sam przenosi zajęte porty i zapisuje je w `.env`.
-2. `cp .env.example .env` — ustaw `BETTER_AUTH_SECRET` (min. 32 znaki, np. `openssl rand -base64 32`).
 3. `npx prisma migrate dev --name init` — tworzy pierwszą migrację i schemat bazy.
 4. `npm run admin:create -- --email <email>` — tworzy administratora i pierwszą organizację.
    Bez `--password` hasło jest generowane i wypisywane raz. Opcje: `--password`, `--name`, `--org-name`, `--yes`,
