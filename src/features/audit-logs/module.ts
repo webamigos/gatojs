@@ -20,5 +20,9 @@ export default defineModule({
     { action: "invitation.accepted", labelKey: "action-invitation-accepted" },
     { action: "member.role_changed", labelKey: "action-member-role-changed" },
     { action: "member.removed", labelKey: "action-member-removed" },
+    {
+      action: "organization.timezone_changed",
+      labelKey: "action-organization-timezone-changed",
+    },
   ],
 });

@@ -6,6 +6,7 @@
   "action-invitation-accepted": "Invitation accepted",
   "action-member-role-changed": "Member role changed",
   "action-member-removed": "Member removed",
+  "action-organization-timezone-changed": "Organization timezone changed",
   "title": "Audit log",
   "col-date": "Date",
   "col-action": "Action",
