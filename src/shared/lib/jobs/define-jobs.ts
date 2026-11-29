@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { logger } from "@/shared/lib/logger";
+import type { GatoScheduleOverride } from "@/shared/lib/modules/gato-config";
 
 export type JobScope = "organization" | "system";
 
@@ -104,12 +105,7 @@ export interface ScheduleDefinition {
 
 export type ScheduleMap = Record<string, ScheduleDefinition>;
 
-export interface ScheduleOverride {
-  enabled?: boolean;
-  cron?: string;
-  timezone?: string;
-  settings?: Record<string, unknown>;
-}
+export type ScheduleOverride = GatoScheduleOverride;
 
 export function defineJobs<
   const S extends JobScopeMap,

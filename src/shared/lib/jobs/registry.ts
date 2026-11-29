@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
+import {
+  GatoConfigError,
+  type GatoConfig,
+  type ModuleEntry,
+} from "@/shared/lib/modules/gato-config";
+import { DEFAULT_TIMEZONE, isIanaTimeZone } from "@/shared/lib/timezone";
 import { isFiveFieldCron, splitCronFields } from "./cron";
 import type {
   JobDefinition,
@@ -14,7 +19,7 @@ import { isSensitiveKey } from "./sensitive-keys";
 export interface JobRegistryInput {
   jobs: readonly ModuleEntry<JobMap>[];
   schedules: readonly ModuleEntry<ScheduleMap>[];
-  overrides?: Readonly<Record<string, ScheduleOverride | null>>;
+  config?: GatoConfig;
 }
 
 export interface RegisteredJob {
@@ -35,7 +40,7 @@ export interface EffectiveSchedule {
   job: string;
   scope: JobScope;
   cron: string;
-  timezone: string | undefined;
+  timezone: string;
   settings: Record<string, unknown>;
 }
 
@@ -57,7 +62,13 @@ export class JobRegistryError extends Error {
   }
 }
 
-type Overrides = NonNullable<JobRegistryInput["overrides"]>;
+type Overrides = ReadonlyMap<string, ScheduleOverride | null>;
+
+interface ConfiguredOverride {
+  module: string;
+  id: string;
+  override: ScheduleOverride | null;
+}
 
 const KEY_PATTERN = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 const RESERVED_PAYLOAD_KEYS = new Set([
@@ -73,7 +84,6 @@ const POSITIVE_INTEGER_FIELDS = [
 ] as const;
 const MIN_LOCK_DURATION_MS = 5000;
 const ORGANIZATION_TIMEZONE = "organization";
-const IANA_TIME_ZONES = new Set(Intl.supportedValuesOf("timeZone"));
 
 function line(key: string, problem: string): string {
   return `- ${key}: ${problem}`;
@@ -81,10 +91,6 @@ function line(key: string, problem: string): string {
 
 function repeated(values: readonly string[]): string[] {
   return values.filter((value, index) => values.indexOf(value) !== index);
-}
-
-function isIanaTimeZone(timezone: string): boolean {
-  return timezone === "UTC" || IANA_TIME_ZONES.has(timezone);
 }
 
 function registeredJobs(input: JobRegistryInput): RegisteredJob[] {
@@ -298,7 +304,6 @@ function registryProblems(
   overrides: Overrides,
 ): string[] {
   const jobsByName = new Map(jobs.map((job) => [job.name, job]));
-  const scheduleIds = new Set(schedules.map((schedule) => schedule.id));
   const problems = [
     ...keyProblems(
       "job",
@@ -312,15 +317,58 @@ function registryProblems(
     ...schedules.flatMap((schedule) =>
       scheduleProblems(
         schedule,
-        overrides[schedule.id],
+        overrides.get(schedule.id),
         jobsByName.get(schedule.definition.job),
       ),
     ),
-    ...Object.keys(overrides)
-      .filter((id) => !scheduleIds.has(id))
-      .map((id) => line(id, "unknown schedule")),
   ];
   return [...new Set(problems)].sort();
+}
+
+function configuredOverrides(
+  config: GatoConfig | undefined,
+): ConfiguredOverride[] {
+  return Object.entries(config?.modules ?? {}).flatMap(
+    ([module, moduleConfig]) =>
+      Object.entries(moduleConfig.schedules ?? {}).map(([id, override]) => ({
+        module,
+        id,
+        override,
+      })),
+  );
+}
+
+function isOwnedSchedule(
+  schedules: readonly RegisteredSchedule[],
+  { module, id }: ConfiguredOverride,
+): boolean {
+  return schedules.some(
+    (schedule) => schedule.id === id && schedule.module === module,
+  );
+}
+
+function unknownScheduleProblems(
+  schedules: readonly RegisteredSchedule[],
+  configured: readonly ConfiguredOverride[],
+): string[] {
+  return configured
+    .filter((entry) => !isOwnedSchedule(schedules, entry))
+    .map(
+      ({ module, id }) =>
+        `modules.${module}.schedules.${id}: unknown schedule: ${id}`,
+    )
+    .sort();
+}
+
+function ownedOverrides(
+  schedules: readonly RegisteredSchedule[],
+  configured: readonly ConfiguredOverride[],
+): Overrides {
+  return new Map(
+    configured
+      .filter((entry) => isOwnedSchedule(schedules, entry))
+      .map(({ id, override }) => [id, override]),
+  );
 }
 
 function isScheduleEnabled(
@@ -335,11 +383,17 @@ function isScheduleEnabled(
 export function createJobRegistry(input: JobRegistryInput): JobRegistry {
   const jobs = registeredJobs(input);
   const schedules = registeredSchedules(input);
-  const overrides: Overrides = input.overrides ?? {};
+  const configured = configuredOverrides(input.config);
+  const overrides = ownedOverrides(schedules, configured);
   const problems = registryProblems(jobs, schedules, overrides);
   if (problems.length > 0) {
     throw new JobRegistryError(problems);
   }
+  const configProblems = unknownScheduleProblems(schedules, configured);
+  if (configProblems.length > 0) {
+    throw new GatoConfigError(configProblems);
+  }
+  const appTimezone = input.config?.timezone ?? DEFAULT_TIMEZONE;
   const jobsByName = new Map(jobs.map((job) => [job.name, job]));
 
   function effectiveSchedule(
@@ -354,7 +408,7 @@ export function createJobRegistry(input: JobRegistryInput): JobRegistry {
       job: definition.job,
       scope: job.definition.scope,
       cron: override.cron ?? definition.cron,
-      timezone: override.timezone ?? definition.timezone,
+      timezone: override.timezone ?? definition.timezone ?? appTimezone,
       settings:
         definition.settings?.parse({
           ...definition.defaultSettings,
@@ -371,10 +425,10 @@ export function createJobRegistry(input: JobRegistryInput): JobRegistry {
         .filter(
           (schedule) =>
             enabledModules.includes(schedule.module) &&
-            isScheduleEnabled(schedule.definition, overrides[schedule.id]),
+            isScheduleEnabled(schedule.definition, overrides.get(schedule.id)),
         )
         .map((schedule) =>
-          effectiveSchedule(schedule, overrides[schedule.id] ?? {}),
+          effectiveSchedule(schedule, overrides.get(schedule.id) ?? {}),
         ),
   };
 }
