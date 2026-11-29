@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -84,6 +84,7 @@
     "src/app/[locale]/(app)/__tests__/**",
     "src/app/[locale]/(app)/account/**",
     "src/app/[locale]/(app)/dashboard/**",
+    "src/app/[locale]/(app)/organization/**",
     "src/app/[locale]/(app)/users/**",
     "src/app/[locale]/(auth)/**",
     "src/app/[locale]/accept-invitation/**",

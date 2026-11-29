@@ -38,5 +38,17 @@
   "no-organization-description": "Your account does not belong to any organization. Ask an administrator for an invitation.",
   "no-organization-multi-org-description": "Your account does not belong to any organization. Create your own or ask for an invitation.",
   "sign-out": "Sign out",
-  "enter-organization-title": "Enter an organization"
+  "enter-organization-title": "Enter an organization",
+  "nav-settings": "Organization settings",
+  "permission-manage-settings": "Change organization settings",
+  "settings-title": "Organization settings",
+  "settings-description": "Settings that apply to everyone in this organization.",
+  "timezone-label": "Timezone",
+  "timezone-description": "Dates and scheduled tasks in this organization use this timezone.",
+  "timezone-app-default": "Use the app default ({zone})",
+  "timezone-search": "Search timezones...",
+  "timezone-empty": "No timezone found.",
+  "timezone-save": "Save",
+  "timezone-saving": "Saving...",
+  "toast-timezone-saved": "Timezone saved"
 }

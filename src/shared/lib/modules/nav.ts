@@ -1,10 +1,11 @@
 import { clientModules } from "@/modules.client.generated";
 import {
+  can,
   canAccessModule,
   type AccessContext,
 } from "@/shared/lib/auth/permissions";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
-import type { ModuleDef } from "./define-module";
+import type { ModuleDef, ModuleNavItem } from "./define-module";
 
 export interface NavEntry {
   href: string;
@@ -15,6 +16,10 @@ export interface NavEntry {
 
 const registry: readonly ModuleDef[] = clientModules;
 
+function canSeeItem(item: ModuleNavItem, context: AccessContext): boolean {
+  return item.permission === undefined || can(context, item.permission);
+}
+
 export function getNavEntries(
   context: AccessContext,
   modules: readonly ModuleDef[] = registry,
@@ -23,16 +28,18 @@ export function getNavEntries(
   return modules
     .filter((moduleDef) => canAccessModule(moduleDef, context))
     .flatMap((moduleDef) =>
-      moduleDef.nav.map((item) => ({
-        href: item.href,
-        labelPath: `${moduleDef.key}.${
-          showMembersLabel && item.multiOrgLabelKey
-            ? item.multiOrgLabelKey
-            : item.labelKey
-        }`,
-        icon: item.icon,
-        order: item.order,
-      })),
+      moduleDef.nav
+        .filter((item) => canSeeItem(item, context))
+        .map((item) => ({
+          href: item.href,
+          labelPath: `${moduleDef.key}.${
+            showMembersLabel && item.multiOrgLabelKey
+              ? item.multiOrgLabelKey
+              : item.labelKey
+          }`,
+          icon: item.icon,
+          order: item.order,
+        })),
     )
     .sort((a, b) => a.order - b.order);
 }

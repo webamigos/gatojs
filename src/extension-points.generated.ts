@@ -27,6 +27,7 @@ export const extensionPoints = {
     { key: "api-keys.list", module: "api-keys", stability: "stable", description: "API keys link in the sidebar" },
     { key: "audit-logs.list", module: "audit-logs", stability: "stable", description: "Audit log link in the sidebar" },
     { key: "dashboard.home", module: "dashboard", stability: "stable", description: "Dashboard link in the sidebar" },
+    { key: "organizations.settings", module: "organizations", stability: "stable", description: "Organization settings link in the sidebar" },
     { key: "users.list", module: "users", stability: "stable", description: "Users link in the sidebar (Members when MULTI_ORG is on)" },
   ],
   slots: [
@@ -36,6 +37,7 @@ export const extensionPoints = {
     { key: "app.sidebar.footer", module: "app", stability: "experimental", description: "Server contributions under the user menu of the app sidebar, rendered with the organization id" },
     { key: "auth.footer", module: "auth", stability: "experimental", description: "Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "dashboard.sections", module: "dashboard", stability: "stable", description: "Server sections under the dashboard heading, rendered with the organization id" },
+    { key: "organizations.settings.sections", module: "organizations", stability: "experimental", description: "Server sections on the organization settings page, rendered with the organization id" },
     { key: "users.table.columns", module: "users", stability: "experimental", description: "Client columns added to the users table" },
     { key: "users.table.row-actions", module: "users", stability: "stable", description: "Client actions in each row of the users table" },
   ],
@@ -52,6 +54,7 @@ export const extensionPoints = {
     { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner" },
     { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member was removed from the organization or left it" },
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
+    { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
@@ -61,6 +64,7 @@ export const extensionPoints = {
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
     { key: "api-keys.delete", module: "api-keys", stability: "stable", description: "Delete an API key of the organization" },
     { key: "api-keys.revoke", module: "api-keys", stability: "stable", description: "Revoke an API key of the organization" },
+    { key: "organizations.update-timezone", module: "organizations", stability: "stable", description: "Change the organization timezone (null = the app default); emits organizations.timezone-changed" },
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
     { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
   ],
@@ -75,6 +79,7 @@ export const extensionPoints = {
     { key: "/organization/update-member-role", module: "organizations", stability: "stable", description: "better-auth changes a member role; emits organizations.member-role-changed" },
   ],
   permissions: [
+    { key: "organizations.manage-settings", module: "organizations", stability: "stable", description: "Change organization settings such as the timezone (default: owner, admin)" },
     { key: "uploads.delete-others", module: "uploads", stability: "stable", description: "Delete files uploaded by other members (default: owner, admin)" },
   ],
   jobs: [
@@ -86,11 +91,11 @@ export const extensionPoints = {
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "encryption" | "jobs" | "legal" | "organizations" | "uploads" | "users";
-export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "users.list";
-export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "users.table.columns" | "users.table.row-actions";
+export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "organizations.settings" | "users.list";
+export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "uploads.delete" | "users.invite";
-export type PermissionKey = "uploads.delete-others";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
+export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "jobs.outbox-prune";
 export type ScheduleId = "jobs.outbox-prune-daily";

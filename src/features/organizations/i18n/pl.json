@@ -38,5 +38,17 @@
   "no-organization-description": "Twoje konto nie należy do żadnej organizacji. Poproś administratora o zaproszenie.",
   "no-organization-multi-org-description": "Twoje konto nie należy do żadnej organizacji. Utwórz własną albo poproś o zaproszenie.",
   "sign-out": "Wyloguj się",
-  "enter-organization-title": "Wejdź do organizacji"
+  "enter-organization-title": "Wejdź do organizacji",
+  "nav-settings": "Ustawienia organizacji",
+  "permission-manage-settings": "Zmiana ustawień organizacji",
+  "settings-title": "Ustawienia organizacji",
+  "settings-description": "Ustawienia obowiązujące wszystkich w tej organizacji.",
+  "timezone-label": "Strefa czasowa",
+  "timezone-description": "Daty i zaplanowane zadania w tej organizacji używają tej strefy czasowej.",
+  "timezone-app-default": "Użyj domyślnej strefy aplikacji ({zone})",
+  "timezone-search": "Szukaj strefy czasowej...",
+  "timezone-empty": "Nie znaleziono strefy czasowej.",
+  "timezone-save": "Zapisz",
+  "timezone-saving": "Zapisywanie...",
+  "toast-timezone-saved": "Strefa czasowa zapisana"
 }
