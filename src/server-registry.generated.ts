@@ -28,6 +28,7 @@ import { jobs as jobsJobs, schedules as jobsSchedules } from "@/features/jobs/jo
 import { jobRuntime as jobsJobRuntime } from "@/features/jobs/job-runtime";
 
 export { modules };
+export { gatoConfig };
 export const moduleEnvSchemas = enabledEntries([{ module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "jobs", value: jobsEnvSchema }, { module: "uploads", value: uploadsEnvSchema }], gatoConfig);
 export const authPlugins: never[] = [];
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);

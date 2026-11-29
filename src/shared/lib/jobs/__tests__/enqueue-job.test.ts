@@ -5,6 +5,7 @@ import type { JobOutboxEntry, JobRuntime } from "../runtime";
 
 const registry = vi.hoisted(() => ({
   runtimes: [] as JobRuntime[],
+  gatoConfig: {} as Record<string, unknown>,
 }));
 
 vi.mock("@/server-registry.generated", async () => {
@@ -34,6 +35,7 @@ vi.mock("@/server-registry.generated", async () => {
     ],
     moduleSchedules: [{ module: "maintenance", value: {} }],
     jobRuntimes: registry.runtimes,
+    gatoConfig: registry.gatoConfig,
   };
 });
 
@@ -52,13 +54,21 @@ function recordingRuntime(result: JobEnqueueResult): RecordingRuntime {
   };
 }
 
-async function load(runtimes: JobRuntime[]) {
+async function load(
+  runtimes: JobRuntime[],
+  gatoConfig: Record<string, unknown> = {},
+) {
   registry.runtimes.splice(0, registry.runtimes.length, ...runtimes);
+  for (const key of Object.keys(registry.gatoConfig)) {
+    delete registry.gatoConfig[key];
+  }
+  Object.assign(registry.gatoConfig, gatoConfig);
   vi.resetModules();
   const { enqueueJob } = await import("../enqueue-job");
   const { systemOrigin } = await import("../origin");
   const runtime = await import("../runtime");
-  return { enqueueJob, systemOrigin, runtime };
+  const { GatoConfigError } = await import("@/shared/lib/modules/gato-config");
+  return { enqueueJob, systemOrigin, runtime, GatoConfigError };
 }
 
 async function rejection(promise: Promise<unknown>): Promise<Error> {
@@ -159,6 +169,40 @@ describe("enqueueJob bound to the generated server registry", () => {
       enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 3 }),
     ).resolves.toEqual({ outboxId: "outbox-6", duplicate: true });
     expect(first.calls).toHaveLength(1);
+  });
+
+  it("builds the registry with the gatoConfig of the server registry and rejects an override of an unknown schedule", async () => {
+    const first = recordingRuntime({ outboxId: "outbox-8", duplicate: false });
+    const { enqueueJob, systemOrigin, GatoConfigError } = await load([first], {
+      modules: { maintenance: { schedules: { "maintenance.nope": null } } },
+    });
+
+    const error = await rejection(
+      enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 30 }),
+    );
+
+    expect(error).toBeInstanceOf(GatoConfigError);
+    expect(error.name).toBe("GatoConfigError");
+    expect((error as InstanceType<typeof GatoConfigError>).problems).toEqual([
+      "modules.maintenance.schedules.maintenance.nope: unknown schedule: maintenance.nope",
+    ]);
+    expect(error.message).toContain(
+      "- modules.maintenance.schedules.maintenance.nope: unknown schedule: maintenance.nope",
+    );
+    expect(first.calls).toHaveLength(0);
+  });
+
+  it("enqueues normally when the gatoConfig of the server registry overrides no unknown schedule", async () => {
+    const first = recordingRuntime({ outboxId: "outbox-9", duplicate: false });
+    const { enqueueJob, systemOrigin } = await load([first], {
+      modules: { maintenance: { schedules: {} } },
+    });
+
+    await expect(
+      enqueueJob(systemOrigin("t"), "maintenance.prune", { olderThanDays: 30 }),
+    ).resolves.toEqual({ outboxId: "outbox-9", duplicate: false });
+    expect(first.calls).toHaveLength(1);
+    expect(first.calls[0].entry.job).toBe("maintenance.prune");
   });
 
   it("is exported from @/shared/lib/jobs", async () => {

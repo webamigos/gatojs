@@ -36,6 +36,7 @@ const DATA_MODULES_IMPORT =
   'import { modules } from "@/modules.data.generated";';
 const SERVER_REGISTRY_REEXPORT = 'export * from "@/server-registry.generated";';
 const MODULES_REEXPORT = "export { modules };";
+const GATO_CONFIG_REEXPORT = "export { gatoConfig };";
 const CLIENT_MODULES_FROM_DATA = "export const clientModules = modules;";
 const EMPTY_CLIENT_MODULES = "export const clientModules: never[] = [];";
 const EMPTY_DATA_MODULES = "export const modules: never[] = [];";
@@ -302,6 +303,7 @@ describe("renderRegistry", () => {
         'import { authPlugin as demoAuthPlugin } from "@/features/demo/auth";',
         "",
         "export { modules };",
+        "export { gatoConfig };",
         'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
         'export const authPlugins = enabledEntries([{ module: "demo", value: demoAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
@@ -770,6 +772,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       'import { subscribers as auditLogsSubscribers } from "@/features/audit-logs/subscribers";',
       "",
       "export { modules };",
+      "export { gatoConfig };",
       'export const moduleEnvSchemas = enabledEntries([{ module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "uploads", value: uploadsEnvSchema }], gatoConfig);',
       "export const authPlugins: never[] = [];",
       'export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);',
@@ -908,6 +911,92 @@ describe("renderRegistry: server registry stays free of React-facing code", () =
   );
 });
 
+describe("renderRegistry: the server registry exports gatoConfig", () => {
+  it("without a gato.config.ts the server registry exports the emptyGatoConfig alias right after the modules re-export", () => {
+    const lines = renderRegistry([], ["pl"]).serverRegistry.split("\n");
+
+    expect(lines).toContain(
+      'import { emptyGatoConfig as gatoConfig } from "@/shared/lib/modules/gato-config";',
+    );
+    expect(lines).not.toContain('import gatoConfig from "@/gato.config";');
+    const modulesAt = lines.indexOf("export { modules };");
+    expect(modulesAt).toBeGreaterThan(0);
+    expect(lines[modulesAt + 1]).toBe("export { gatoConfig };");
+  });
+
+  it("with a gato.config.ts the server registry exports the project config right after the modules re-export", () => {
+    const lines = renderRegistry([], ["pl"], {
+      hasGatoConfig: true,
+    }).serverRegistry.split("\n");
+
+    expect(lines).toContain('import gatoConfig from "@/gato.config";');
+    expect(lines).not.toContain(
+      'import { emptyGatoConfig as gatoConfig } from "@/shared/lib/modules/gato-config";',
+    );
+    const modulesAt = lines.indexOf("export { modules };");
+    expect(modulesAt).toBeGreaterThan(0);
+    expect(lines[modulesAt + 1]).toBe("export { gatoConfig };");
+  });
+
+  it("a full module set exports gatoConfig in the server registry only, in both config branches", () => {
+    for (const hasGatoConfig of [false, true]) {
+      const { data, serverRegistry, server, client } = renderRegistry(
+        [
+          {
+            name: "demo",
+            ...base,
+            hasModuleTs: true,
+            hasEnv: true,
+            hasAuth: true,
+            hasAuthClient: true,
+            hasSlots: true,
+            hasClientSlots: true,
+            hasComponents: true,
+            hasJobs: true,
+            hasJobRuntime: true,
+          },
+        ],
+        BOTH,
+        { hasGatoConfig },
+      );
+
+      expect(
+        serverRegistry
+          .split("\n")
+          .filter((line) => line === "export { gatoConfig };"),
+      ).toHaveLength(1);
+      for (const file of [data, server, client]) {
+        expect(file).not.toContain("export { gatoConfig }");
+      }
+    }
+  });
+
+  test.prop([
+    fc.array(moduleRecordWithLocales, { maxLength: 4 }),
+    fc.boolean(),
+  ])(
+    "every render exports gatoConfig exactly once, right after the modules re-export, and never outside the server registry",
+    (modules, hasGatoConfig) => {
+      const { data, serverRegistry, server, client } = renderRegistry(
+        modules,
+        BOTH,
+        { hasGatoConfig },
+      );
+      const lines = serverRegistry.split("\n");
+
+      expect(
+        lines.filter((line) => line === "export { gatoConfig };"),
+      ).toHaveLength(1);
+      expect(lines[lines.indexOf("export { modules };") + 1]).toBe(
+        "export { gatoConfig };",
+      );
+      for (const file of [data, server, client]) {
+        expect(file).not.toContain("export { gatoConfig }");
+      }
+    },
+  );
+});
+
 describe("renderRegistry: env binding from @gatojs/env", () => {
   it("with no modules the server file still imports createEnv and binds env to the empty schema list", () => {
     expect(renderRegistry([], ["pl"]).serverRegistry).toBe(
@@ -919,6 +1008,7 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
         DATA_MODULES_IMPORT,
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -971,8 +1061,9 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
     expect(lines.slice(1, 3)).toEqual([EMPTY_CONFIG_IMPORT, CREATE_ENV_IMPORT]);
     const modulesLine = lines.indexOf(MODULES_REEXPORT);
 
-    expect(lines.slice(modulesLine, modulesLine + 13)).toEqual([
+    expect(lines.slice(modulesLine, modulesLine + 14)).toEqual([
       MODULES_REEXPORT,
+      GATO_CONFIG_REEXPORT,
       'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
       "export const authPlugins: never[] = [];",
       'export const auditSinks = enabledEntries([{ module: "demo", value: demoAuditSink }], gatoConfig);',
@@ -1046,6 +1137,7 @@ describe("renderRegistry: gato.config", () => {
     'import { auditSink as demoAuditSink } from "@/features/demo/audit-sink";',
     "",
     MODULES_REEXPORT,
+    GATO_CONFIG_REEXPORT,
     'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
     'export const authPlugins = enabledEntries([{ module: "demo", value: demoAuthPlugin }], gatoConfig);',
     'export const auditSinks = enabledEntries([{ module: "demo", value: demoAuditSink }], gatoConfig);',
@@ -1271,7 +1363,7 @@ describe("renderRegistry: gato.config", () => {
         "",
       ].join("\n"),
     );
-    expect(serverRegistry.split("\n").slice(0, 8)).toEqual([
+    expect(serverRegistry.split("\n").slice(0, 9)).toEqual([
       HEADER,
       CONFIG_IMPORT,
       CREATE_ENV_IMPORT,
@@ -1280,6 +1372,7 @@ describe("renderRegistry: gato.config", () => {
       'import alphaModule from "@/features/alpha/module";',
       "",
       MODULES_REEXPORT,
+      GATO_CONFIG_REEXPORT,
     ]);
     expect(serverRegistry).not.toContain("applyGatoConfig");
     expect(server).not.toContain("applyGatoConfig");
@@ -1347,6 +1440,7 @@ describe("renderRegistry: gato.config", () => {
         'import { authPlugin as alphaAuthPlugin } from "@/features/alpha/auth";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         'export const authPlugins = enabledEntries([{ module: "alpha", value: alphaAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
@@ -1380,6 +1474,7 @@ describe("renderRegistry: gato.config", () => {
         'import { auditSink as alphaAuditSink } from "@/features/alpha/audit-sink";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         'export const auditSinks = enabledEntries([{ module: "alpha", value: alphaAuditSink }], gatoConfig);',
@@ -1666,6 +1761,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         'import { subscribers as invoicesSubscribers } from "@/features/invoices/subscribers";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         'export const auditSinks = enabledEntries([{ module: "invoices", value: invoicesAuditSink }], gatoConfig);',
@@ -1695,6 +1791,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         'import { events as alphaEvents } from "@/features/alpha/events";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -1727,6 +1824,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         'import { subscribers as betaSubscribers } from "@/features/beta/subscribers";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -1895,7 +1993,8 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
       const auditSinksAt = lines.findIndex((line) =>
         line.startsWith("export const auditSinks"),
       );
-      expect(lines[auditSinksAt - 3]).toBe(MODULES_REEXPORT);
+      expect(lines[auditSinksAt - 4]).toBe(MODULES_REEXPORT);
+      expect(lines[auditSinksAt - 3]).toBe(GATO_CONFIG_REEXPORT);
       expect(lines[auditSinksAt - 2]).toMatch(
         /^export const moduleEnvSchemas\b/,
       );
@@ -1962,6 +2061,7 @@ describe("renderRegistry: moduleSetups", () => {
         NOTES_SETUP_IMPORT,
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -1994,6 +2094,7 @@ describe("renderRegistry: moduleSetups", () => {
         NOTES_SETUP_IMPORT,
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -2201,6 +2302,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         JOB_RUNTIME_IMPORT,
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -2262,6 +2364,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         JOB_RUNTIME_IMPORT,
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         'export const moduleEnvSchemas = enabledEntries([{ module: "jobs", value: jobsEnvSchema }], gatoConfig);',
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -2915,6 +3018,7 @@ describe("renderRegistry: moduleCommandHooks", () => {
         'import { commandHooks as invoicesCommandHooks } from "@/features/invoices/command-hooks";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
@@ -2946,6 +3050,7 @@ describe("renderRegistry: moduleCommandHooks", () => {
         'import { commandHooks as alphaCommandHooks } from "@/features/alpha/command-hooks";',
         "",
         MODULES_REEXPORT,
+        GATO_CONFIG_REEXPORT,
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
