@@ -398,6 +398,38 @@ describe("findWorkerGraphViolations", () => {
     ).toBe(true);
   });
 
+  it("flags a gato.config.ts importing next/headers through the server registry that exports it", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import gatoConfig from "@/gato.config";\nexport { gatoConfig };\n',
+    );
+    write(
+      "src/gato.config.ts",
+      'import { headers } from "next/headers";\nexport default { headers };\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/server-registry.generated.ts reaches next/headers via src/server-registry.generated.ts → src/gato.config.ts",
+    ]);
+  });
+
+  it("passes a gato.config.ts that imports only the gato-config helpers", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import gatoConfig from "@/gato.config";\nexport { gatoConfig };\n',
+    );
+    write(
+      "src/gato.config.ts",
+      'import { defineGatoConfig } from "@/shared/lib/modules/gato-config";\nexport default defineGatoConfig({});\n',
+    );
+    write(
+      "src/shared/lib/modules/gato-config.ts",
+      "export const defineGatoConfig = (config: object) => config;\n",
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
   it("terminates on an import cycle and reports nothing for a clean cycle", () => {
     write(
       SUBSCRIBERS,
