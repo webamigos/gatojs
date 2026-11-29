@@ -290,6 +290,7 @@ stops the process with a readable message (justnails' `loadEnv`).
 | `JOBS_DASHBOARD_USER`, `JOBS_DASHBOARD_PASSWORD` | none         | Both set turns the dashboard on; one without the other stops the worker. The password must be at least 16 characters.                                                                                                                                   |
 | `JOBS_DASHBOARD_READ_ONLY`                       | `true`       | `false` lets the dashboard retry, promote and remove jobs.                                                                                                                                                                                              |
 | `JOBS_DB_POOL_MAX`                               | `5`          | The worker's Prisma pool size. `worker/main.ts` sets `DATABASE_POOL_MAX` from it before Prisma loads, so the worker uses a smaller pool than the web (default 10) and both fit Postgres' `max_connections`. The concurrency plan is fitted to it (8.6). |
+| `JOBS_MAX_ENVELOPE_BYTES`                        | `65536`      | The largest outbox envelope in UTF-8 bytes of its JSON (64 KiB). A larger enqueue throws `JobPayloadError` before any database access (8.4).                                                                                                            |
 
 There is no timezone variable: the app-wide default timezone is `timezone` in `src/gato.config.ts` (11.1), never the
 environment or the container's `TZ`.
@@ -777,21 +778,42 @@ relay wakes exactly when there is committed work. An organization insert satisfi
 enqueue", …)` in the seam. A duplicate `keyHash` is caught and returned as the existing row (`{ outboxId, duplicate:
 true }`).
 
+Two checks run before any database access. The envelope is capped at `JOBS_MAX_ENVELOPE_BYTES` (default 65 536, 64 KiB),
+measured as the UTF-8 byte length of its JSON; a larger one throws `JobPayloadError` naming the job and the limit (a big
+input belongs in a table or in `uploads`, with its id in the payload). A `system` job cannot be enqueued from inside an
+organization scope (an organization job or a request with an active organization): it throws `JobOptionsError`
+(`system job <name> cannot be enqueued inside an organization scope`). An organization job that needs system work fans
+out through an event subscriber or a caller that runs outside the organization scope.
+
 **Relay (who moves rows to BullMQ).** The worker runs it; every replica may, safely:
 
 1. It `LISTEN`s on `gato_job_outbox` through a dedicated `pg` connection and also polls every 5 s (a missed
-   notification, or rows whose `availableAt` passed, are picked up by the poll).
+   notification, or rows whose `availableAt` passed, are picked up by the poll). Wakes are coalesced: at most one batch
+   runs at a time, and any number of notifications or poll ticks during a batch schedule exactly one follow-up batch;
+   a failed batch is logged and later wakes still run. After an `error` on the `LISTEN` connection the relay logs it,
+   ends the broken client and reconnects after a backoff (1 s doubling, capped at 30 s, reset by a successful
+   reconnect), re-runs `LISTEN` and wakes once, because notifications may have been missed. The poll keeps running
+   while disconnected.
 2. One claim per wake, in a transaction, as raw SQL (the tenant-scope extension does not see raw queries; the relay is
    the one place allowed to read across organizations, and its file is in the critical list):
-   `SELECT … FROM job_outbox WHERE dispatched_at IS NULL AND available_at <= now() ORDER BY created_at, id LIMIT 100
-FOR UPDATE SKIP LOCKED`. Two relays never claim the same row.
-3. For each row, in order: check `envelope.organizationId` equals the row's `organizationId` (a mismatch is a bug:
-   the row is marked failed with `lastError`, never dispatched); skip rows whose job is not in this worker's registry
+   `SELECT … FROM job_outbox WHERE dispatched_at IS NULL AND available_at <= now() AND dispatch_attempts < 10
+ORDER BY created_at, id LIMIT 100 FOR UPDATE SKIP LOCKED`. Two relays never claim the same row, and a terminal row
+   (`dispatch_attempts = 10`) is never claimed again.
+3. For each row, in order: check that the envelope is v1, that `envelope.organizationId` equals the row's
+   `organizationId`, and that the job's scope matches it (`organization` with an id, `system` with null). A failure of
+   any of these can never succeed, so the row becomes terminal at once (`dispatch_attempts = 10`, `lastError` keeps the
+   reason, never dispatched) and cannot block the rows behind it; skip rows whose job is not in this worker's registry
    (left pending, shown on the admin page, so a rolling deploy or a temporarily disabled module loses nothing);
    `queue.add(job, envelope, { jobId: keyHash ?? outbox id, deduplication: coalesceKey && { id, keepLastIfActive: true },
 attempts, backoff, retention })` in a `producer` span continuing the row's trace.
-4. `UPDATE … SET dispatched_at = now()` for the added rows, `dispatch_attempts + 1, last_error` for failed adds, then
-   commit. Redis calls inside the transaction are bounded by the batch size and ioredis' command timeout (5 s).
+4. `UPDATE … SET dispatched_at = now()` for the added rows; a failed add (retryable) sets `dispatch_attempts + 1`,
+   `last_error` and `available_at = now() + least(5 s × 2^previous attempts, 300 s)` (5, 10, 20, 40, 80, 160, then
+   300 s), so the row waits instead of being claimed first on every wake; the 10th failure makes it terminal. Then
+   commit.
+5. **Time budget.** The claim transaction has a 60 s timeout. The relay stops before the next row once 30 s have passed
+   since the claim; the rows it did not attempt get no update and are released by the commit, so the next wake claims
+   them again (the batch result counts them as `deferred`). 30 s plus one worst-case add (5 s command timeout × 4
+   tries) stays under the 60 s timeout, so Prisma never rolls back a batch whose jobs Redis already has.
 
 **Idempotency.** A relay that crashes after `queue.add` and before the commit leaves the rows undispatched; the next
 claim adds them again with the same `jobId`, which BullMQ treats as a no-op while the job exists (completed jobs are
@@ -808,7 +830,8 @@ organization's rows cascade with the organization. `jobKey` therefore deduplicat
 BullMQ retention after that; `docs/19b` says so.
 
 **Visibility.** `/health` on the worker reports `outbox.pendingCount` and `outbox.oldestPendingSeconds`; the admin page
-(12.1) shows them and lists rows with `dispatchAttempts >= 10`.
+(12.1) shows them and lists rows with `dispatchAttempts >= 10`: the terminal rows the relay gave up on, with their
+`lastError`.
 
 What the outbox does not close: an event subscriber runs after commit (ADR-61), so a queued subscriber's insert (11.3)
 happens after the operation's transaction; a crash in between loses it. Commands that need atomicity enqueue with `tx`
