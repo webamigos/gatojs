@@ -68,6 +68,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |
+| `jobs.failed` | jobs | experimental | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |
 | `organizations.created` | organizations | stable | An organization was created with its owner |
 | `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner |
