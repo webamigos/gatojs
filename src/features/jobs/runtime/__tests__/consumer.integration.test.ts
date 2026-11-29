@@ -40,6 +40,7 @@ import {
   type JobsFailedPayload,
 } from "../failed-report";
 import { queueNameFor } from "../queue-names";
+import { redisClientListFilter } from "@/test/integration/redis-url";
 
 const OK = "jobs-test.ok";
 const FLAKY = "jobs-test.flaky";
@@ -270,7 +271,10 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
 
   async function connectedClients(): Promise<number> {
     const list = (await producer.client("LIST")) as string;
-    return list.split("\n").filter((line) => line.includes(" db=15 ")).length;
+    return list
+      .split("\n")
+      .filter((line) => line.includes(redisClientListFilter(redisUrl ?? "")))
+      .length;
   }
 
   async function stateOf(name: string, jobId: string): Promise<string> {

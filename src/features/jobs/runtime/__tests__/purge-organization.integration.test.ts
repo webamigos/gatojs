@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobEnvelope } from "@/shared/lib/jobs";
 import { consumerConnection } from "../connection";
 import { purgeOrganizationJobs } from "../purge-organization";
+import { redisClientListFilter } from "@/test/integration/redis-url";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 
@@ -264,7 +265,10 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
     await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
     const connectedClients = async () => {
       const list = (await client.client("LIST")) as string;
-      return list.split("\n").filter((line) => line.includes(" db=13 ")).length;
+      return list
+        .split("\n")
+        .filter((line) => line.includes(redisClientListFilter(redisUrl ?? "")))
+        .length;
     };
     const before = await connectedClients();
 

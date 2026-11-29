@@ -17,6 +17,10 @@ import {
   resolveKitSource,
 } from "../source.js";
 
+// WHY: every test builds git repos through several subprocesses (about 1 s idle); on a loaded runner that
+// passes the default 5 s, so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 30_000 });
+
 const git = promisify(execFile);
 
 const baseState: KitState = {
