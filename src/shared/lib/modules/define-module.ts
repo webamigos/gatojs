@@ -7,6 +7,7 @@ export interface ModuleNavItem {
   multiOrgLabelKey?: string;
   icon: string;
   order: number;
+  permission?: string;
 }
 
 export interface ModuleAuditAction {

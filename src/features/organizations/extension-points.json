@@ -1,6 +1,24 @@
 {
   "stability": "stable",
   "description": "Organizations, memberships, invitation acceptance and the no-organization page",
+  "nav": {
+    "organizations.settings": {
+      "stability": "stable",
+      "description": "Organization settings link in the sidebar"
+    }
+  },
+  "slots": {
+    "organizations.settings.sections": {
+      "stability": "experimental",
+      "description": "Server sections on the organization settings page, rendered with the organization id"
+    }
+  },
+  "commands": {
+    "organizations.update-timezone": {
+      "stability": "stable",
+      "description": "Change the organization timezone (null = the app default); emits organizations.timezone-changed"
+    }
+  },
   "events": {
     "organizations.created": {
       "stability": "stable",
@@ -21,6 +39,16 @@
     "organizations.member-role-changed": {
       "stability": "stable",
       "description": "The organization role of a member changed"
+    },
+    "organizations.timezone-changed": {
+      "stability": "stable",
+      "description": "The organization timezone changed; previous and timezone are the stored values, null meaning the app default"
+    }
+  },
+  "permissions": {
+    "organizations.manage-settings": {
+      "stability": "stable",
+      "description": "Change organization settings such as the timezone (default: owner, admin)"
     }
   },
   "authPaths": {

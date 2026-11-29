@@ -50,6 +50,7 @@ const CONTEXT_A: OrgContext = {
   orgRole: "owner",
   userRole: "user",
   serviceMode: false,
+  timezone: "UTC",
 };
 
 const RENDER_PDF_K1_ORG_A =

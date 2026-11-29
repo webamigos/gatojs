@@ -94,6 +94,7 @@ vi.mock("@/modules.generated", () => ({
   ],
 }));
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   auditSinks: [],
 }));
 
@@ -149,9 +150,11 @@ function signIn(input: {
   const memberRole =
     input.memberRole === undefined ? "owner" : input.memberRole;
   mockMemberFindFirst.mockResolvedValue(
-    memberRole === null ? null : { role: memberRole },
+    memberRole === null
+      ? null
+      : { role: memberRole, organization: { timezone: null } },
   );
-  mockOrganizationFindUnique.mockResolvedValue({ id: "org-a" });
+  mockOrganizationFindUnique.mockResolvedValue({ id: "org-a", timezone: null });
 }
 
 beforeEach(() => {
@@ -180,6 +183,7 @@ describe("readOrgContextForApi", () => {
         orgRole: "member",
         userRole: "user",
         serviceMode: false,
+        timezone: "UTC",
       },
     });
   });

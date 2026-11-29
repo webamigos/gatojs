@@ -29,6 +29,10 @@ export const coreEvents = defineEvents({
     previousRole: orgRole,
     role: orgRole,
   }),
+  "organizations.timezone-changed": z.object({
+    previous: z.string().nullable(),
+    timezone: z.string().nullable(),
+  }),
   "users.invited": z.object({
     invitationId: z.string(),
     email: z.string(),

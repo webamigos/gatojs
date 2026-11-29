@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
+import { gatoConfig } from "@/server-registry.generated";
 import { prisma } from "@/shared/lib/prisma";
+import { resolveTimezone } from "@/shared/lib/timezone";
 import {
   ORG_ROLES,
   toOrgRole,
@@ -24,6 +26,15 @@ export interface OrgContext {
   orgRole: OrgRole;
   userRole: UserRole;
   serviceMode: boolean;
+  timezone: string;
+}
+
+export function appTimezone(): string {
+  return resolveTimezone(null, gatoConfig.timezone);
+}
+
+function effectiveTimezone(organizationTimezone: string | null): string {
+  return resolveTimezone(organizationTimezone, gatoConfig.timezone);
 }
 
 async function readSession() {
@@ -36,12 +47,13 @@ async function readSession() {
   });
 }
 
-async function organizationExists(organizationId: string): Promise<boolean> {
-  const organization = await prisma.organization.findUnique({
+async function findOrganizationTimezone(
+  organizationId: string,
+): Promise<{ timezone: string | null } | null> {
+  return prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { id: true },
+    select: { timezone: true },
   });
-  return organization !== null;
 }
 
 export async function getOrgContext(): Promise<OrgContext> {
@@ -56,7 +68,7 @@ export async function getOrgContext(): Promise<OrgContext> {
   const userRole = toUserRole(session.user.role);
   const member = await prisma.member.findFirst({
     where: { organizationId, userId: session.user.id },
-    select: { role: true },
+    select: { role: true, organization: { select: { timezone: true } } },
   });
   if (member) {
     return {
@@ -65,18 +77,21 @@ export async function getOrgContext(): Promise<OrgContext> {
       orgRole: toOrgRole(member.role),
       userRole,
       serviceMode: false,
+      timezone: effectiveTimezone(member.organization.timezone),
     };
   }
-  if (
-    userRole === USER_ROLES.SUPERADMIN &&
-    (await organizationExists(organizationId))
-  ) {
+  if (userRole !== USER_ROLES.SUPERADMIN) {
+    throw new NoOrganizationError();
+  }
+  const enteredOrganization = await findOrganizationTimezone(organizationId);
+  if (enteredOrganization) {
     return {
       userId: session.user.id,
       organizationId,
       orgRole: ORG_ROLES.OWNER,
       userRole,
       serviceMode: true,
+      timezone: effectiveTimezone(enteredOrganization.timezone),
     };
   }
   throw new NoOrganizationError();

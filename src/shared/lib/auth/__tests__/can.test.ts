@@ -119,6 +119,7 @@ describe("can with the default roles of a permission", () => {
       orgRole: "admin",
       userRole: "user",
       serviceMode: false,
+      timezone: "UTC",
     };
     expect(can(context, "uploads.delete-others")).toBe(true);
   });

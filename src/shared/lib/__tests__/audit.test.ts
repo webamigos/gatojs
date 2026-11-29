@@ -116,6 +116,7 @@ describe("auditActor", () => {
         orgRole: "owner",
         userRole: "superadmin",
         serviceMode: true,
+        timezone: "UTC",
       }),
     ).toEqual({ organizationId: "o1", actorUserId: "u1", serviceMode: true });
   });
@@ -128,6 +129,7 @@ describe("auditActor", () => {
         orgRole: "member",
         userRole: "user",
         serviceMode: false,
+        timezone: "UTC",
       }),
     ).toEqual({ organizationId: "o9", actorUserId: "u2", serviceMode: false });
   });

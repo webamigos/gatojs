@@ -155,6 +155,13 @@ export const auth = betterAuth({
     }),
     organization({
       allowUserToCreateOrganization: async () => env.MULTI_ORG,
+      schema: {
+        organization: {
+          additionalFields: {
+            timezone: { type: "string", required: false, input: false },
+          },
+        },
+      },
       async sendInvitationEmail(data) {
         const mailer = await import("@/shared/lib/mailer");
         await mailer.sendOrganizationInvitationEmail({

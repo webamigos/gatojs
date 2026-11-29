@@ -38,6 +38,7 @@ vi.mock("@/shared/lib/mailer", () => ({
   sendPasswordResetEmail: vi.fn(),
 }));
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   authPlugins: [],
   auditSinks: [],
   moduleEvents: [],

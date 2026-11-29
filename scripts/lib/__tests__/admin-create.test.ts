@@ -141,6 +141,7 @@ const { emitted, memberAdded, transaction, steps, setupHooks } = vi.hoisted(
 );
 
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   moduleEvents: [],
   moduleSubscribers: [
     {

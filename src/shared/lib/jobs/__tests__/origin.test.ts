@@ -18,6 +18,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       orgRole: "owner",
       userRole: "user",
       serviceMode: false,
+      timezone: "UTC",
     };
 
     expect(jobOrigin(context)).toStrictEqual({
@@ -34,6 +35,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       orgRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
+      timezone: "UTC",
     };
 
     expect(jobOrigin(context)).toStrictEqual({
@@ -58,6 +60,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
         "superadmin" as const,
       ),
       serviceMode: fc.boolean(),
+      timezone: fc.constant("UTC"),
     }),
   ])("dowolny kontekst daje dokładnie trzy klucze pochodzenia", (context) => {
     expect(jobOrigin(context)).toStrictEqual({

@@ -83,7 +83,10 @@ function signIn(activeOrganizationId: string | null): void {
     user: { id: "user-1", role: "user" },
     session: { activeOrganizationId },
   });
-  mockMemberFindFirst.mockResolvedValue({ role: "member" });
+  mockMemberFindFirst.mockResolvedValue({
+    role: "member",
+    organization: { timezone: null },
+  });
   mockOrganizationFindUnique.mockResolvedValue({ id: activeOrganizationId });
 }
 

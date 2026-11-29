@@ -74,4 +74,17 @@ export const organizationAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "organizations.timezone-changed": {
+    id: "audit-logs.organization-timezone-changed",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "organization.timezone_changed",
+        entityType: "organization",
+        entityId: event.organizationId,
+        oldData: { timezone: event.payload.previous },
+        newData: { timezone: event.payload.timezone },
+      });
+    },
+  },
 });

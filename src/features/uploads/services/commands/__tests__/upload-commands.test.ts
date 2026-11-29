@@ -105,6 +105,7 @@ vi.mock("@/modules.generated", () => ({
 vi.mock("@/server-registry.generated", async () => {
   const { z } = await import("zod");
   return {
+    gatoConfig: {},
     auditSinks: [],
     moduleCommandHooks: hookStore.entries,
     moduleEvents: [

@@ -54,6 +54,7 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: (key: string) => mockRequireModuleAccess(key),
 }));
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   auditSinks: [],
   moduleCommandHooks: hookStore.entries,
   moduleEvents: [],
@@ -208,6 +209,7 @@ function memberContext(overrides: Partial<OrgContext> = {}): OrgContext {
     orgRole: "member",
     userRole: "user",
     serviceMode: false,
+    timezone: "UTC",
     ...overrides,
   };
 }

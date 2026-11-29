@@ -179,6 +179,10 @@ const DASHBOARD = { href: "/dashboard", labelPath: "dashboard.nav" };
 const USERS = { href: "/users", labelPath: "users.nav" };
 const MEMBERS = { href: "/users", labelPath: "users.nav-members" };
 const ACCOUNT = { href: "/account", labelPath: "account.nav" };
+const SETTINGS = {
+  href: "/organization",
+  labelPath: "organizations.nav-settings",
+};
 
 type NavItem = { href: string; labelPath: string };
 type NavRow = Record<MembershipColumn, NavItem[]>;
@@ -186,42 +190,42 @@ type NavRow = Record<MembershipColumn, NavItem[]>;
 const NAV: Record<"single" | "multi", Record<GlobalRole, NavRow>> = {
   single: {
     user: {
-      owner: [DASHBOARD, ACCOUNT],
-      admin: [DASHBOARD, ACCOUNT],
+      owner: [DASHBOARD, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, ACCOUNT, SETTINGS],
       member: [DASHBOARD, ACCOUNT],
       none: [],
     },
     admin: {
-      owner: [DASHBOARD, USERS, ACCOUNT],
-      admin: [DASHBOARD, USERS, ACCOUNT],
-      member: [DASHBOARD, USERS, ACCOUNT],
-      none: [DASHBOARD, USERS, ACCOUNT],
+      owner: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      member: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      none: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
     },
     superadmin: {
-      owner: [DASHBOARD, USERS, ACCOUNT],
-      admin: [DASHBOARD, USERS, ACCOUNT],
-      member: [DASHBOARD, USERS, ACCOUNT],
-      none: [DASHBOARD, USERS, ACCOUNT],
+      owner: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      member: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      none: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
     },
   },
   multi: {
     user: {
-      owner: [DASHBOARD, MEMBERS, ACCOUNT],
-      admin: [DASHBOARD, MEMBERS, ACCOUNT],
+      owner: [DASHBOARD, MEMBERS, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, MEMBERS, ACCOUNT, SETTINGS],
       member: [DASHBOARD, ACCOUNT],
       none: [],
     },
     admin: {
-      owner: [DASHBOARD, USERS, ACCOUNT],
-      admin: [DASHBOARD, USERS, ACCOUNT],
-      member: [DASHBOARD, USERS, ACCOUNT],
-      none: [DASHBOARD, USERS, ACCOUNT],
+      owner: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      member: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      none: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
     },
     superadmin: {
-      owner: [DASHBOARD, USERS, ACCOUNT],
-      admin: [DASHBOARD, USERS, ACCOUNT],
-      member: [DASHBOARD, USERS, ACCOUNT],
-      none: [DASHBOARD, USERS, ACCOUNT],
+      owner: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      admin: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      member: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
+      none: [DASHBOARD, USERS, ACCOUNT, SETTINGS],
     },
   },
 };

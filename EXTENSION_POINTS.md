@@ -31,6 +31,7 @@ Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`.
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
+| `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |
 
 ## Slots
@@ -45,6 +46,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `app.sidebar.footer` | app | experimental | Server contributions under the user menu of the app sidebar, rendered with the organization id |
 | `auth.footer` | auth | experimental | Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
+| `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |
 | `users.table.columns` | users | experimental | Client columns added to the users table |
 | `users.table.row-actions` | users | stable | Client actions in each row of the users table |
 
@@ -72,6 +74,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner |
 | `organizations.member-removed` | organizations | stable | A member was removed from the organization or left it |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
+| `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
@@ -86,6 +89,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role |
 
@@ -110,6 +114,7 @@ Check with `can(context, key)`; change default roles under `modules.<module>.per
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
 
 ## Jobs

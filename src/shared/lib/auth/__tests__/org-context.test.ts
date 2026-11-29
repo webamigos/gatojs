@@ -11,7 +11,7 @@ const {
   const lookup = async (args: { where?: { id?: unknown } }) => {
     const id = args?.where?.id;
     return typeof id === "string" && existingOrganizationIds.has(id)
-      ? { id, name: `Organizacja ${id}` }
+      ? { id, name: `Organizacja ${id}`, timezone: null }
       : null;
   };
   return {
@@ -39,6 +39,7 @@ vi.mock("@/i18n/routing", () => ({ redirect: mockRedirect }));
 vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: mockGetSession } },
 }));
+vi.mock("@/server-registry.generated", () => ({ gatoConfig: {} }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     member: { findFirst: mockMemberFindFirst },
@@ -81,7 +82,10 @@ describe("getOrgContext", () => {
       cachedOrganizationId: null,
       storedOrganizationId: "org-1",
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "member" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "member",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toMatchObject({
       organizationId: "org-1",
@@ -95,7 +99,10 @@ describe("getOrgContext", () => {
 
   it("aktywna organizacja w cache → jeden odczyt sesji, zawsze z pominięciem cookie cache", async () => {
     mockSession({ userId: "u1", activeOrganizationId: "org-1" });
-    mockMemberFindFirst.mockResolvedValue({ role: "member" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "member",
+      organization: { timezone: null },
+    });
 
     await getOrgContext();
 
@@ -112,7 +119,10 @@ describe("getOrgContext", () => {
       cachedOrganizationId: "org-1",
       storedOrganizationId: "org-2",
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "member" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "member",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toEqual({
       userId: "u1",
@@ -120,10 +130,11 @@ describe("getOrgContext", () => {
       orgRole: "member",
       userRole: "user",
       serviceMode: false,
+      timezone: "UTC",
     });
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-2", userId: "u1" },
-      select: { role: true },
+      select: { role: true, organization: { select: { timezone: true } } },
     });
   });
 
@@ -141,7 +152,7 @@ describe("getOrgContext", () => {
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-1", userId: "u1" },
-      select: { role: true },
+      select: { role: true, organization: { select: { timezone: true } } },
     });
   });
 
@@ -157,7 +168,10 @@ describe("getOrgContext", () => {
 
   it("zwraca kontekst członka aktywnej organizacji", async () => {
     mockSession({ userId: "u1", activeOrganizationId: "org-1", role: "admin" });
-    mockMemberFindFirst.mockResolvedValue({ role: "owner" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "owner",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toEqual({
       userId: "u1",
@@ -165,6 +179,7 @@ describe("getOrgContext", () => {
       orgRole: "owner",
       userRole: "admin",
       serviceMode: false,
+      timezone: "UTC",
     });
   });
 
@@ -174,7 +189,10 @@ describe("getOrgContext", () => {
       activeOrganizationId: "org-1",
       role: "superuser",
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "customer_experience" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "customer_experience",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "member",
@@ -225,6 +243,7 @@ describe("getOrgContext superadmina", () => {
       orgRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
+      timezone: "UTC",
     });
   });
 
@@ -234,7 +253,10 @@ describe("getOrgContext superadmina", () => {
       activeOrganizationId: "org-1",
       role: "superadmin",
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "member" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "member",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toEqual({
       userId: "sa-1",
@@ -242,16 +264,21 @@ describe("getOrgContext superadmina", () => {
       orgRole: "member",
       userRole: "superadmin",
       serviceMode: false,
+      timezone: "UTC",
     });
   });
 
   it("zwykły członek nigdy nie jest w trybie serwisowym", async () => {
     mockSession({ userId: "u1", activeOrganizationId: "org-1" });
-    mockMemberFindFirst.mockResolvedValue({ role: "owner" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "owner",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "owner",
       serviceMode: false,
+      timezone: "UTC",
     });
   });
 
@@ -272,7 +299,10 @@ describe("getOrgContext superadmina", () => {
       activeOrganizationId: null,
       role: "superadmin",
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "owner" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "owner",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
   });
@@ -315,6 +345,7 @@ describe("getOrgContext superadmina", () => {
       orgRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
+      timezone: "UTC",
     });
     expect(mockGetSession).toHaveBeenCalledWith(
       expect.objectContaining({ query: { disableCookieCache: true } }),
@@ -328,7 +359,10 @@ describe("getOrgContext superadmina", () => {
       cachedOrganizationId: "org-1",
       storedOrganizationId: null,
     });
-    mockMemberFindFirst.mockResolvedValue({ role: "owner" });
+    mockMemberFindFirst.mockResolvedValue({
+      role: "owner",
+      organization: { timezone: null },
+    });
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
   });
@@ -342,13 +376,16 @@ describe("getOrgContext superadmina", () => {
     });
     mockMemberFindFirst.mockImplementation(
       async (args: { where: { organizationId: string } }) =>
-        args.where.organizationId === "org-1" ? { role: "member" } : null,
+        args.where.organizationId === "org-1"
+          ? { role: "member", organization: { timezone: null } }
+          : null,
     );
 
     await expect(getOrgContext()).resolves.toMatchObject({
       organizationId: "org-2",
       orgRole: "owner",
       serviceMode: true,
+      timezone: "UTC",
     });
   });
 });

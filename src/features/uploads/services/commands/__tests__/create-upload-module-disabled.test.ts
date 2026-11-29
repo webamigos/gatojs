@@ -53,6 +53,7 @@ vi.mock("@/modules.generated", () => ({
   ],
 }));
 vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
   auditSinks: [],
 }));
 vi.mock("@/modules.client.generated", async () => {

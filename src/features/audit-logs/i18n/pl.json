@@ -6,6 +6,7 @@
   "action-invitation-accepted": "Przyjęcie zaproszenia",
   "action-member-role-changed": "Zmiana roli członka",
   "action-member-removed": "Usunięcie członka",
+  "action-organization-timezone-changed": "Zmieniono strefę czasową organizacji",
   "title": "Dziennik zdarzeń",
   "col-date": "Data",
   "col-action": "Akcja",
