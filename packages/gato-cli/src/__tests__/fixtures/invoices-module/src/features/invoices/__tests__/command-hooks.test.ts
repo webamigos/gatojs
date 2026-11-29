@@ -60,6 +60,7 @@ const CONTEXT_A: CommandContext = {
   orgRole: "owner",
   userRole: "user",
   serviceMode: false,
+  timezone: "UTC",
 };
 
 function invoice(row: Partial<InvoiceRow> & { id: string }): InvoiceRow {
