@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { locales } from "@/i18n/config";
 import { clientModules } from "@/modules.client.generated";
 import { moduleMessages } from "@/modules.generated";
-import { canAccessModule } from "@/shared/lib/auth/permissions";
+import { can, canAccessModule } from "@/shared/lib/auth/permissions";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import type { ModuleDef } from "../define-module";
 import { getNavEntries } from "../nav";
@@ -86,12 +86,15 @@ describe("spójność rejestru modułów", () => {
   });
 
   it.each(contexts)(
-    "userRole=$userRole, orgRole=$orgRole, multiOrg=$multiOrg: href modułu jest w nawigacji wtedy i tylko wtedy, gdy canAccessModule",
+    "userRole=$userRole, orgRole=$orgRole, multiOrg=$multiOrg: a nav item is listed iff canAccessModule and its permission, if any, is granted",
     (context) => {
       const hrefs = getNavEntries(context).map((entry) => entry.href);
       for (const moduleDef of registry) {
-        const allowed = canAccessModule(moduleDef, context);
+        const moduleAllowed = canAccessModule(moduleDef, context);
         for (const item of moduleDef.nav) {
+          const allowed =
+            moduleAllowed &&
+            (item.permission === undefined || can(context, item.permission));
           expect(
             hrefs.includes(item.href),
             `${moduleDef.key} ${item.href}`,

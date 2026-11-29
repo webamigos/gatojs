@@ -78,10 +78,16 @@ describe("timezoneOptions", () => {
       label: "(UTC+00:00) UTC",
     });
     expect(options).toContainEqual({
-      value: "Asia/Kathmandu",
-      offset: "UTC+05:45",
-      label: "(UTC+05:45) Asia/Kathmandu",
+      value: "Europe/Warsaw",
+      offset: "UTC+01:00",
+      label: "(UTC+01:00) Europe/Warsaw",
     });
+    expect(options).toContainEqual({
+      value: "America/New_York",
+      offset: "UTC-05:00",
+      label: "(UTC-05:00) America/New_York",
+    });
+    expect(options.filter((option) => option.value === "UTC")).toHaveLength(1);
     expect(options.length).toBeGreaterThan(300);
   });
 
