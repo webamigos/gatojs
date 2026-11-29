@@ -30,7 +30,6 @@ const updateTimezone = defineCommand({
     await prisma.organization.update({
       where: { id: context.organizationId },
       data: { timezone },
-      select: { id: true },
     });
     emit("organizations.timezone-changed", { previous, timezone });
     revalidatePath("/organization");
