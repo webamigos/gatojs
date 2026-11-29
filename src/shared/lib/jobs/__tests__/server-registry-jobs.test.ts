@@ -1,12 +1,31 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { moduleJobs, moduleSchedules } from "@/server-registry.generated";
+import {
+  gatoConfig,
+  moduleJobs,
+  moduleSchedules,
+} from "@/server-registry.generated";
 import { createJobRegistry } from "../registry";
 
 describe("job declarations of the generated server registry", () => {
   it("build a job registry without an error", () => {
     expect(() =>
       createJobRegistry({ jobs: moduleJobs, schedules: moduleSchedules }),
+    ).not.toThrow();
+  });
+
+  it("export the project config, an empty object in a repository without src/gato.config.ts", () => {
+    expect(gatoConfig).toEqual({});
+  });
+
+  it("build a job registry with the exported config without an error", () => {
+    expect(gatoConfig).toBeDefined();
+    expect(() =>
+      createJobRegistry({
+        jobs: moduleJobs,
+        schedules: moduleSchedules,
+        config: gatoConfig,
+      }),
     ).not.toThrow();
   });
 

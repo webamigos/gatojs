@@ -344,6 +344,7 @@ describe("generate", () => {
         'import { authPlugin as authAuthPlugin } from "@/features/auth/auth";',
         "",
         "export { modules };",
+        "export { gatoConfig };",
         'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
         'export const authPlugins = enabledEntries([{ module: "auth", value: authAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
