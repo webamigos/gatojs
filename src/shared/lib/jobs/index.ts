@@ -38,6 +38,7 @@ export {
   type EnqueueJob,
   type JobEnqueuerSource,
 } from "./enqueue";
+export { enqueueJob } from "./enqueue-job";
 export {
   buildEnvelope,
   envelopeSchema,

@@ -6,7 +6,7 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
-import { authPlugins } from "@/modules.generated";
+import { authPlugins } from "@/server-registry.generated";
 import {
   enforceSignupPolicy,
   readBodyString,

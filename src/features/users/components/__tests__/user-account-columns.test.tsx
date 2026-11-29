@@ -16,9 +16,9 @@ import type { UserAccountListItem } from "../../contracts/user-account.types";
 
 const { registry } = vi.hoisted(() => ({ registry: [] as unknown[] }));
 
-vi.mock("@/modules.client.generated", async (importOriginal) => {
+vi.mock("@/modules.data.generated", async (importOriginal) => {
   const original =
-    await importOriginal<typeof import("@/modules.client.generated")>();
+    await importOriginal<typeof import("@/modules.data.generated")>();
   const extra: ModuleDef[] = [
     { key: "crm", nav: [], routePrefixes: ["/crm"] },
     {
@@ -29,12 +29,12 @@ vi.mock("@/modules.client.generated", async (importOriginal) => {
       multiOrgRoles: ["owner"],
     },
   ];
-  return {
-    ...original,
-    clientModules: [...original.clientModules, ...extra],
-    clientModuleSlots: registry,
-  };
+  return { ...original, modules: [...original.modules, ...extra] };
 });
+vi.mock("@/modules.client.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules.client.generated")>()),
+  clientModuleSlots: registry,
+}));
 
 import { buildUserAccountColumns } from "../user-account-columns";
 

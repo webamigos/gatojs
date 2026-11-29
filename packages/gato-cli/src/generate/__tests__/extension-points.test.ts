@@ -5,6 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  parseExtensionPointsFile,
   readExtensionPoints,
   renderExtensionPointsMarkdown,
   renderExtensionPointsTs,
@@ -46,6 +47,8 @@ const EMPTY: ExtensionPointCatalog = {
   commands: [],
   authPaths: [],
   permissions: [],
+  jobs: [],
+  schedules: [],
 };
 
 const DESCRIPTION_160 =
@@ -117,6 +120,8 @@ describe("readExtensionPoints", () => {
         commands: { "demo.command": point("K") },
         authPaths: { "/organization/create": point("A") },
         permissions: { "demo.permission": point("P") },
+        jobs: { "demo.job": point("J") },
+        schedules: { "demo.schedule": point("H") },
       },
     });
     const row = (key: string, description: string) => ({
@@ -136,7 +141,67 @@ describe("readExtensionPoints", () => {
       commands: [row("demo.command", "K")],
       authPaths: [row("/organization/create", "A")],
       permissions: [row("demo.permission", "P")],
+      jobs: [row("demo.job", "J")],
+      schedules: [row("demo.schedule", "H")],
     });
+  });
+
+  it("reads jobs and schedules from a feature file and from the app file", async () => {
+    const dir = await project({
+      "src/features/invoices/extension-points.json": {
+        jobs: {
+          "invoices.render-pdf": {
+            stability: "experimental",
+            description: "Render an invoice PDF",
+          },
+        },
+        schedules: {
+          "invoices.nightly": {
+            stability: "stable",
+            description: "Nightly invoice run",
+          },
+        },
+      },
+      [APP_FILE]: {
+        jobs: {
+          "app.cleanup": { stability: "stable", description: "Cleanup" },
+        },
+      },
+    });
+    const catalog = await readExtensionPoints(dir, [
+      { name: "invoices", hasModuleTs: false },
+    ]);
+    expect(catalog.jobs).toEqual([
+      {
+        key: "app.cleanup",
+        module: "app",
+        stability: "stable",
+        description: "Cleanup",
+      },
+      {
+        key: "invoices.render-pdf",
+        module: "invoices",
+        stability: "experimental",
+        description: "Render an invoice PDF",
+      },
+    ]);
+    expect(catalog.schedules).toEqual([
+      {
+        key: "invoices.nightly",
+        module: "invoices",
+        stability: "stable",
+        description: "Nightly invoice run",
+      },
+    ]);
+  });
+
+  it("rejects a job entry without a description, naming the path", async () => {
+    const dir = await project({
+      [DEMO_FILE]: { jobs: { "demo.job": { stability: "stable" } } },
+    });
+    await expect(
+      readExtensionPoints(dir, [{ name: "demo", hasModuleTs: false }]),
+    ).rejects.toThrow(DEMO_PATH_PREFIX);
   });
 
   it("sorts rows of features zeta and alpha by key, not by the registry order", async () => {
@@ -495,6 +560,8 @@ describe("renderExtensionPointsTs", () => {
         "  commands: [],",
         "  authPaths: [],",
         "  permissions: [],",
+        "  jobs: [],",
+        "  schedules: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -504,6 +571,8 @@ describe("renderExtensionPointsTs", () => {
         "export type EventName = never;",
         "export type CommandKey = never;",
         "export type PermissionKey = never;",
+        "export type JobName = never;",
+        "export type ScheduleId = never;",
         "",
       ].join("\n"),
     );
@@ -542,6 +611,8 @@ describe("renderExtensionPointsTs", () => {
         "  commands: [],",
         "  authPaths: [],",
         "  permissions: [],",
+        "  jobs: [],",
+        "  schedules: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -551,6 +622,8 @@ describe("renderExtensionPointsTs", () => {
         'export type EventName = "a.x" | "b.y";',
         "export type CommandKey = never;",
         "export type PermissionKey = never;",
+        "export type JobName = never;",
+        "export type ScheduleId = never;",
         "",
       ].join("\n"),
     );
@@ -573,6 +646,8 @@ describe("renderExtensionPointsTs", () => {
         commands: [row("m.command")],
         authPaths: [row("/organization/create")],
         permissions: [row("m.permission")],
+        jobs: [row("m.job")],
+        schedules: [row("m.schedule")],
       }),
     ).toBe(
       [
@@ -601,6 +676,12 @@ describe("renderExtensionPointsTs", () => {
         "  permissions: [",
         '    { key: "m.permission", module: "m", stability: "stable", description: "d" },',
         "  ],",
+        "  jobs: [",
+        '    { key: "m.job", module: "m", stability: "stable", description: "d" },',
+        "  ],",
+        "  schedules: [",
+        '    { key: "m.schedule", module: "m", stability: "stable", description: "d" },',
+        "  ],",
         TS_SATISFIES,
         "",
         'export type ModuleKey = "m";',
@@ -610,9 +691,58 @@ describe("renderExtensionPointsTs", () => {
         'export type EventName = "m.event";',
         'export type CommandKey = "m.command";',
         'export type PermissionKey = "m.permission";',
+        'export type JobName = "m.job";',
+        'export type ScheduleId = "m.schedule";',
         "",
       ].join("\n"),
     );
+  });
+
+  it("renders a job and a schedule as rows and as the JobName and ScheduleId unions", () => {
+    const lines = renderExtensionPointsTs({
+      ...EMPTY,
+      jobs: [
+        {
+          key: "invoices.render-pdf",
+          module: "invoices",
+          stability: "experimental",
+          description: "Render a PDF",
+        },
+      ],
+      schedules: [
+        {
+          key: "invoices.nightly",
+          module: "invoices",
+          stability: "stable",
+          description: "Nightly run",
+        },
+      ],
+    }).split("\n");
+    expect(lines).toContain('export type JobName = "invoices.render-pdf";');
+    expect(lines).toContain('export type ScheduleId = "invoices.nightly";');
+    const jobsAt = lines.indexOf("  jobs: [");
+    expect(lines.slice(jobsAt, jobsAt + 6)).toEqual([
+      "  jobs: [",
+      '    { key: "invoices.render-pdf", module: "invoices", stability: "experimental", description: "Render a PDF" },',
+      "  ],",
+      "  schedules: [",
+      '    { key: "invoices.nightly", module: "invoices", stability: "stable", description: "Nightly run" },',
+      "  ],",
+    ]);
+    expect(lines[jobsAt - 1]).toBe("  permissions: [],");
+    expect(lines[jobsAt + 6]).toBe(TS_SATISFIES);
+  });
+
+  it("joins two job names into one union", () => {
+    const ts = renderExtensionPointsTs({
+      ...EMPTY,
+      jobs: [
+        { key: "a.x", module: "a", stability: "stable", description: "d" },
+        { key: "b.y", module: "b", stability: "stable", description: "d" },
+      ],
+    });
+    expect(ts.split("\n")).toContain('export type JobName = "a.x" | "b.y";');
+    expect(ts.split("\n")).toContain("export type ScheduleId = never;");
   });
 
   it("escapes a quote and a backslash in a description as JSON", () => {
@@ -646,9 +776,18 @@ const TABLE_HEAD = [
   "| --- | --- | --- | --- |",
 ];
 
+function beforeJobs(markdown: string): string {
+  return markdown.split("\n## Jobs\n")[0];
+}
+
+function fromJobs(markdown: string): string[] {
+  const lines = markdown.split("\n");
+  return lines.slice(lines.indexOf("## Jobs"));
+}
+
 describe("renderExtensionPointsMarkdown", () => {
   it("renders every section of an empty catalog in order with _None._", () => {
-    expect(renderExtensionPointsMarkdown(EMPTY)).toBe(
+    expect(beforeJobs(renderExtensionPointsMarkdown(EMPTY))).toBe(
       [
         ...MD_INTRO,
         "## Modules",
@@ -701,6 +840,20 @@ describe("renderExtensionPointsMarkdown", () => {
         "",
       ].join("\n"),
     );
+    expect(fromJobs(renderExtensionPointsMarkdown(EMPTY))).toEqual([
+      "## Jobs",
+      "",
+      expect.stringMatching(/\S/),
+      "",
+      "_None._",
+      "",
+      "## Schedules",
+      "",
+      expect.stringMatching(/\S/),
+      "",
+      "_None._",
+      "",
+    ]);
   });
 
   it("renders tables for filled kinds and _None._ for the empty ones", () => {
@@ -737,7 +890,7 @@ describe("renderExtensionPointsMarkdown", () => {
             description: "See files",
           },
         ],
-      }),
+      }).split("\n## Jobs\n")[0],
     ).toBe(
       [
         ...MD_INTRO,
@@ -797,6 +950,47 @@ describe("renderExtensionPointsMarkdown", () => {
     );
   });
 
+  it("renders the Jobs and Schedules sections after Permissions with their rows", () => {
+    const lines = renderExtensionPointsMarkdown({
+      ...EMPTY,
+      jobs: [
+        {
+          key: "invoices.render-pdf",
+          module: "invoices",
+          stability: "experimental",
+          description: "Render a PDF",
+        },
+      ],
+      schedules: [
+        {
+          key: "invoices.nightly",
+          module: "invoices",
+          stability: "stable",
+          description: "Nightly run",
+        },
+      ],
+    }).split("\n");
+    const permissionsAt = lines.indexOf("## Permissions");
+    const jobsAt = lines.indexOf("## Jobs");
+    const schedulesAt = lines.indexOf("## Schedules");
+    expect(permissionsAt).toBeGreaterThan(0);
+    expect(jobsAt).toBeGreaterThan(permissionsAt);
+    expect(schedulesAt).toBeGreaterThan(jobsAt);
+    expect(lines.slice(jobsAt + 3, jobsAt + 8)).toEqual([
+      "",
+      ...TABLE_HEAD,
+      "| `invoices.render-pdf` | invoices | experimental | Render a PDF |",
+      "",
+    ]);
+    expect(lines.slice(schedulesAt + 3, schedulesAt + 8)).toEqual([
+      "",
+      ...TABLE_HEAD,
+      "| `invoices.nightly` | invoices | stable | Nightly run |",
+      "",
+    ]);
+    expect(lines.slice(schedulesAt + 8)).toEqual([]);
+  });
+
   it("puts each kind under its own heading", () => {
     const row = (key: string) => ({
       key,
@@ -813,6 +1007,8 @@ describe("renderExtensionPointsMarkdown", () => {
       commands: [row("m.command")],
       authPaths: [row("/p")],
       permissions: [row("m.permission")],
+      jobs: [row("m.job")],
+      schedules: [row("m.schedule")],
     }).split("\n");
     const rowAfter = (heading: string) => lines[lines.indexOf(heading) + 6];
     expect(rowAfter("## Modules")).toBe("| `m` | m | stable | d |");
@@ -827,6 +1023,8 @@ describe("renderExtensionPointsMarkdown", () => {
     expect(rowAfter("## Permissions")).toBe(
       "| `m.permission` | m | stable | d |",
     );
+    expect(rowAfter("## Jobs")).toBe("| `m.job` | m | stable | d |");
+    expect(rowAfter("## Schedules")).toBe("| `m.schedule` | m | stable | d |");
     expect(lines).not.toContain("_None._");
   });
 
@@ -851,5 +1049,97 @@ describe("renderExtensionPointsMarkdown", () => {
     const markdown = renderExtensionPointsMarkdown(EMPTY);
     expect(markdown.endsWith("_None._\n")).toBe(true);
     expect(markdown.endsWith("\n\n")).toBe(false);
+  });
+});
+
+describe("parseExtensionPointsFile: error messages", () => {
+  const FILE = "src/features/demo/extension-points.json";
+  const parse = (text: string) => () =>
+    parseExtensionPointsFile(FILE, text, "demo");
+
+  it("names a stability other than stable or experimental", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "beta", "description": "Panel" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: slots.demo.panel.stability: expected "stable" or "experimental"',
+      ),
+    );
+  });
+
+  it("names an empty description", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must not be empty",
+      ),
+    );
+  });
+
+  it("names a description longer than 160 characters", () => {
+    expect(
+      parse(
+        `{ "slots": { "demo.panel": { "stability": "stable", "description": "${DESCRIPTION_161}" } } }`,
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must be at most 160 characters",
+      ),
+    );
+  });
+
+  it("names a description with a newline", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "a\\nb" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: slots.demo.panel.description: must be a single line",
+      ),
+    );
+  });
+
+  it("names a description with a pipe", () => {
+    expect(
+      parse(
+        '{ "slots": { "demo.panel": { "stability": "stable", "description": "a | b" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: slots.demo.panel.description: must not contain "|"',
+      ),
+    );
+  });
+
+  it("joins two problems with a semicolon and names each path with dots", () => {
+    expect(
+      parse(
+        '{ "jobs": { "demo.job": { "stability": "beta", "description": "" } } }',
+      ),
+    ).toThrow(
+      new Error(
+        'src/features/demo/extension-points.json: jobs.demo.job.stability: expected "stable" or "experimental"; jobs.demo.job.description: must not be empty',
+      ),
+    );
+  });
+
+  it("names an empty top-level description without a nested path", () => {
+    expect(parse('{ "stability": "stable", "description": "" }')).toThrow(
+      new Error(
+        "src/features/demo/extension-points.json: description: must not be empty",
+      ),
+    );
+  });
+
+  it("names invalid JSON with the file path and the parser message", () => {
+    expect(parse('{ "slots": ')).toThrow(
+      /^src\/features\/demo\/extension-points\.json: invalid JSON \(.+\)$/,
+    );
   });
 });

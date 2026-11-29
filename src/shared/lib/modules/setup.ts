@@ -1,4 +1,4 @@
-import { moduleSetups } from "@/modules.generated";
+import { moduleSetups } from "@/server-registry.generated";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import { prisma } from "@/shared/lib/prisma";

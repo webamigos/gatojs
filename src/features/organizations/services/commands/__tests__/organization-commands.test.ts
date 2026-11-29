@@ -9,7 +9,7 @@ const { mockPrisma, emitted, timeline } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: [
     {

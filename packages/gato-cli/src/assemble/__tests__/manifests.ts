@@ -19,6 +19,8 @@ export function manifestOf(
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
     ...overrides,
   };
 }

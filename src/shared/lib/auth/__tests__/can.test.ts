@@ -32,6 +32,9 @@ vi.mock("@/modules.client.generated", () => {
   ];
   return { authClientPlugins: [], clientModules: modules, gatoBranding: {} };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import {
   can,

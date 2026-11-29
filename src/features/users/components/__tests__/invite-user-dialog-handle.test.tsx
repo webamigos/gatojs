@@ -19,6 +19,9 @@ vi.mock("@/modules.client.generated", () => {
     clientModules: modules,
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

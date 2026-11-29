@@ -369,3 +369,133 @@ describe("generate: wa:workspaces region in the Dockerfile", () => {
     });
   });
 });
+
+const WORKER_DOCKERFILE = [
+  "FROM node:22-alpine AS deps",
+  "WORKDIR /app",
+  "COPY package.json package-lock.json ./",
+  "# wa:workspaces:start",
+  "# wa:workspaces:end",
+  "RUN npm ci --ignore-scripts",
+  "",
+].join("\n");
+
+const WORKER_DOCKERFILE_PATH = "docker/worker.Dockerfile";
+
+async function readWorkerDockerfile(dir: string): Promise<string> {
+  return readFile(join(dir, WORKER_DOCKERFILE_PATH), "utf8");
+}
+
+function regionLines(content: string): string[] {
+  const lines = content.split("\n");
+  return lines.slice(
+    lines.indexOf("# wa:workspaces:start") + 1,
+    lines.indexOf("# wa:workspaces:end"),
+  );
+}
+
+describe("docker/worker.Dockerfile workspaces region target", () => {
+  it("REGION_FILES contains docker/worker.Dockerfile", () => {
+    expect(REGION_FILES).toContain("docker/worker.Dockerfile");
+  });
+
+  it("contentHash ignores the body of the workspaces region in docker/worker.Dockerfile", () => {
+    const empty = Buffer.from(WORKER_DOCKERFILE);
+    const filled = Buffer.from(
+      WORKER_DOCKERFILE.replace(
+        "# wa:workspaces:start\n",
+        "# wa:workspaces:start\nCOPY packages/env/package.json ./packages/env/package.json\n",
+      ),
+    );
+
+    expect(contentHash(WORKER_DOCKERFILE_PATH, filled)).toBe(
+      contentHash(WORKER_DOCKERFILE_PATH, empty),
+    );
+  });
+});
+
+describe("generate: wa:workspaces region in docker/worker.Dockerfile", () => {
+  it("fills the region with one COPY line per package, in code point order", async () => {
+    const dir = await makeProject(DOCKERFILE);
+    await put(dir, WORKER_DOCKERFILE_PATH, WORKER_DOCKERFILE);
+    await addPackage(dir, "observability");
+    await addPackage(dir, "env");
+
+    const { changed } = await generate(dir);
+
+    expect(await readWorkerDockerfile(dir)).toBe(
+      [
+        "FROM node:22-alpine AS deps",
+        "WORKDIR /app",
+        "COPY package.json package-lock.json ./",
+        "# wa:workspaces:start",
+        "COPY packages/env/package.json ./packages/env/package.json",
+        "COPY packages/observability/package.json ./packages/observability/package.json",
+        "# wa:workspaces:end",
+        "RUN npm ci --ignore-scripts",
+        "",
+      ].join("\n"),
+    );
+    expect(changed).toContain("docker/worker.Dockerfile");
+  });
+
+  it("holds exactly the lines of the core Dockerfile region", async () => {
+    const dir = await makeProject(DOCKERFILE);
+    await put(dir, WORKER_DOCKERFILE_PATH, WORKER_DOCKERFILE);
+    await addPackage(dir, "env");
+    await addPackage(dir, "observability");
+    await addPackage(dir, "eslint-config");
+
+    await generate(dir);
+
+    expect(regionLines(await readWorkerDockerfile(dir))).toEqual([
+      "COPY packages/env/package.json ./packages/env/package.json",
+      "COPY packages/eslint-config/package.json ./packages/eslint-config/package.json",
+      "COPY packages/observability/package.json ./packages/observability/package.json",
+    ]);
+    expect(regionLines(await readDockerfile(dir))).toEqual([
+      "COPY packages/env/package.json ./packages/env/package.json",
+      "COPY packages/eslint-config/package.json ./packages/eslint-config/package.json",
+      "COPY packages/observability/package.json ./packages/observability/package.json",
+    ]);
+  });
+
+  it("is idempotent on a second run", async () => {
+    const dir = await makeProject(DOCKERFILE);
+    await put(dir, WORKER_DOCKERFILE_PATH, WORKER_DOCKERFILE);
+    await addPackage(dir, "env");
+    await generate(dir);
+    const first = await readWorkerDockerfile(dir);
+
+    const { changed } = await generate(dir);
+
+    expect(await readWorkerDockerfile(dir)).toBe(first);
+    expect(changed).not.toContain("docker/worker.Dockerfile");
+  });
+
+  it("does not create docker/worker.Dockerfile when the project has none and leaves it out of changed", async () => {
+    const dir = await makeProject(DOCKERFILE);
+    await addPackage(dir, "env");
+
+    const { changed } = await generate(dir);
+
+    await expect(stat(join(dir, WORKER_DOCKERFILE_PATH))).rejects.toMatchObject(
+      { code: "ENOENT" },
+    );
+    await expect(stat(join(dir, "docker"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(changed).not.toContain("docker/worker.Dockerfile");
+    expect(changed).toContain("Dockerfile");
+  });
+
+  it("leaves an empty worker region untouched without packages", async () => {
+    const dir = await makeProject(DOCKERFILE);
+    await put(dir, WORKER_DOCKERFILE_PATH, WORKER_DOCKERFILE);
+
+    const { changed } = await generate(dir);
+
+    expect(await readWorkerDockerfile(dir)).toBe(WORKER_DOCKERFILE);
+    expect(changed).not.toContain("docker/worker.Dockerfile");
+  });
+});

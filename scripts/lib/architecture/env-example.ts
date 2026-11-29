@@ -1,5 +1,5 @@
 import { checkEnv } from "@gatojs/env";
-import { moduleEnvSchemas } from "@/modules.generated";
+import { moduleEnvSchemas } from "@/server-registry.generated";
 import { parseDotenv } from "./dotenv";
 import { readRepoFile } from "./repo-files";
 

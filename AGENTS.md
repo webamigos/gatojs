@@ -119,8 +119,9 @@ npx prisma migrate dev --name <name>     # new migration
 
 ### Modules and generated files
 
-- A module does not edit core files. The only joining points: `src/modules.generated.ts`,
-  `src/modules.client.generated.ts` and marker regions:
+- A module does not edit core files. The only joining points: the generated files `src/modules.generated.ts`,
+  `src/modules.client.generated.ts`, `src/modules.data.generated.ts`, `src/server-registry.generated.ts`
+  (worker-safe: no Next.js or React imports) and marker regions:
   - `prisma/schema/auth.prisma`, `prisma/schema/organizations.prisma`: `// wa:relations:start/end`
   - `.env.example`: `# wa:modules:start/end`
   - `docker-compose.yml`: `# wa:services:start/end`

@@ -33,6 +33,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [A Claude Code permission rule ending in `*` accepts any arguments, so `npm test *` also allows the integration config that truncates the test database](lessons/a-wildcard-permission-rule-reaches-the-integration-suite.md)
 - [The commit hook's lint-staged backs up into the git stash, which every worktree of the repo shares](lessons/lint-staged-stashes-into-the-shared-git-stack.md)
 - [lint-staged reformats `packages/gato-cli/src` while committing, so a bundle built before the commit is stale; rebuild after it](lessons/build-the-cli-bundle-after-lint-staged-formats-the-source.md)
+- [A new generated file needs entries in `.prettierignore` and the eslint ignores, or lint-staged reformats it and `generate` leaves a diff](lessons/a-new-generated-file-needs-the-lint-ignores.md)
 
 ### testing
 

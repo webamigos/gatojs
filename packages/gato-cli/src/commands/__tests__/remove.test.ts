@@ -22,7 +22,7 @@ import {
 import { readKitState, writeKitState } from "../../manifest/kit-state.js";
 import type { ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
-import { remove } from "../remove.js";
+import { lstatIfExists, remove } from "../remove.js";
 
 let runner: ReturnType<typeof vi.fn<Runner>>;
 let log: ReturnType<typeof vi.fn<(line: string) => void>>;
@@ -54,6 +54,8 @@ function projectManifest(
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
     ...overrides,
   };
 }
@@ -95,6 +97,49 @@ async function setDemoFiles(
     ...state,
     modules: { ...state.modules, demo: { ...demo, files } },
   });
+}
+
+async function readPackageJson(
+  dir: string,
+): Promise<{ scripts: Record<string, string> }> {
+  return JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+}
+
+async function declareDemoScripts(dir: string): Promise<void> {
+  const state = await readKitState(dir);
+  const demo = state.modules.demo as NonNullable<
+    (typeof state.modules)["demo"]
+  >;
+  await writeKitState(dir, {
+    ...state,
+    modules: {
+      ...state.modules,
+      demo: {
+        ...demo,
+        manifest: {
+          ...demo.manifest,
+          scripts: {
+            "demo:build": "tsx demo.ts",
+            "demo:check": "tsx check.ts",
+          },
+          verify: "npm run demo:check",
+        },
+      },
+    },
+  });
+  const path = join(dir, "package.json");
+  const packageJson = JSON.parse(await readFile(path, "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  packageJson.scripts = {
+    ...packageJson.scripts,
+    "demo:build": "tsx demo.ts",
+    "demo:check": "tsx check.ts",
+    "verify:modules": "npm run demo:check",
+  };
+  await writeFile(path, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
 function removeOptions(
@@ -334,6 +379,28 @@ describe("remove", () => {
       await readFile(join(dir, "package.json"), "utf8"),
     ) as { dependencies: Record<string, string> };
     expect(packageJson.dependencies).toEqual({ zod: "^4.3.6" });
+  });
+
+  it("removes the scripts of the removed module from package.json", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await declareDemoScripts(dir);
+    await remove(removeOptions(dir, "demo"));
+    const packageJson = await readPackageJson(dir);
+    expect(packageJson.scripts["demo:build"]).toBeUndefined();
+    expect(packageJson.scripts["demo:check"]).toBeUndefined();
+    expect(packageJson.scripts["verify:modules"]).toBeUndefined();
+  });
+
+  it("keeps a script of the same name that a remaining project module declares", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await declareDemoScripts(dir);
+    await addProjectModules(dir, [
+      projectManifest("notes", { scripts: { "demo:build": "tsx demo.ts" } }),
+    ]);
+    await remove(removeOptions(dir, "demo"));
+    const packageJson = await readPackageJson(dir);
+    expect(packageJson.scripts["demo:build"]).toBe("tsx demo.ts");
+    expect(packageJson.scripts["demo:check"]).toBeUndefined();
   });
 
   it("zachowuje wpisy projectModules w .wa/kit.json", async () => {
@@ -892,5 +959,27 @@ describe("remove: kept seed files in the log", () => {
     expect(log.mock.calls.at(-1)).toEqual([
       "npx prisma migrate dev --name remove-demo",
     ]);
+  });
+});
+
+describe("lstatIfExists", () => {
+  it("returns null for a missing path", async () => {
+    const dir = await makeTempDir();
+    await expect(lstatIfExists(join(dir, "missing"))).resolves.toBeNull();
+  });
+
+  it("propagates ENOTDIR for a path below a regular file instead of treating it as missing", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "file.txt"), "x");
+    await expect(
+      lstatIfExists(join(dir, "file.txt", "child")),
+    ).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+
+  it("returns the stats of an existing file", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "file.txt"), "x");
+    const stats = await lstatIfExists(join(dir, "file.txt"));
+    expect(stats?.isFile()).toBe(true);
   });
 });

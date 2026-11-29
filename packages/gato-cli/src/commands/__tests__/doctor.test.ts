@@ -376,6 +376,8 @@ function coreManifest(): ModuleManifest {
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
   };
 }
 

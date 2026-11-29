@@ -140,7 +140,7 @@ const { emitted, memberAdded, transaction, steps, setupHooks } = vi.hoisted(
   }),
 );
 
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: [
     {

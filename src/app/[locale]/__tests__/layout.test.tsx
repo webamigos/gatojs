@@ -32,6 +32,7 @@ vi.mock("@/modules.client.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules.client.generated")>()),
   clientModules: installedModules,
 }));
+vi.mock("@/modules.data.generated", () => ({ modules: installedModules }));
 vi.mock("@/modules.generated", () => ({ moduleSlots }));
 vi.mock("@/env", () => ({ env: mockEnv }));
 

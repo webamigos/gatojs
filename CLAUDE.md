@@ -32,7 +32,7 @@ Queries on domain data always go through `getOrgContext()` and an `organizationI
 
 ## Generated files
 
-- Don't edit `src/modules.generated.ts`, `src/modules.client.generated.ts` or `wa:*:start/end` regions.
+- Don't edit `src/*.generated.ts` (modules, modules.client, modules.data, server-registry, extension-points) or `wa:*:start/end` regions.
   Run `npm run wa -- generate`.
 - A module does not edit core files.
 

@@ -135,6 +135,8 @@ function manifest(name: string, files: string[]): ModuleManifest {
     selfhostCompose: null,
     ciSteps: null,
     workspaces: [],
+    scripts: {},
+    verify: null,
   };
 }
 

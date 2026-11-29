@@ -89,13 +89,15 @@ describe("the legacy env module is gone", () => {
   it("src/env.ts re-exports env from the generated registry and the CoreEnv type from @gatojs/env", () => {
     const source = fs.readFileSync(path.join(repoRoot, "src/env.ts"), "utf8");
 
-    expect(source).toContain('export { env } from "@/modules.generated";');
+    expect(source).toContain(
+      'export { env } from "@/server-registry.generated";',
+    );
     expect(source).toContain('export type { CoreEnv } from "@gatojs/env";');
   });
 
   it("the generated server registry binds env with createEnv", () => {
     const source = fs.readFileSync(
-      path.join(repoRoot, "src/modules.generated.ts"),
+      path.join(repoRoot, "src/server-registry.generated.ts"),
       "utf8",
     );
 

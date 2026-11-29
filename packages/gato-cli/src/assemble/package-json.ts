@@ -37,7 +37,7 @@ export function projectPackageJson(
   packageJson.version = "0.1.0";
   packageJson.dependencies = sumDependencies(manifests, "dependencies");
   packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
-  return serialize(packageJson);
+  return applyModuleScripts(serialize(packageJson), manifests);
 }
 
 export function withCliDependency(
@@ -119,5 +119,93 @@ export function removeDependencies(
     }
     parsed[section] = next;
   }
+  return serialize(parsed);
+}
+
+type Scripts = Record<string, string>;
+
+const VERIFY_MODULES_SCRIPT = "verify:modules";
+
+type DeclaredScript = { owner: string; command: string };
+
+function declaredScripts(
+  manifests: ModuleManifest[],
+): Map<string, DeclaredScript> {
+  const declared = new Map<string, DeclaredScript>();
+  for (const manifest of manifests) {
+    for (const [name, command] of Object.entries(manifest.scripts)) {
+      const earlier = declared.get(name);
+      if (!earlier) {
+        declared.set(name, { owner: manifest.name, command });
+      } else if (earlier.command !== command) {
+        throw new Error(
+          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`,
+        );
+      }
+    }
+  }
+  return declared;
+}
+
+export function applyModuleScripts(
+  packageJson: string,
+  manifests: ModuleManifest[],
+): string {
+  const parsed = JSON.parse(packageJson) as PackageJson;
+  const existing = (parsed.scripts ?? {}) as Scripts;
+  const next: Scripts = { ...existing };
+  let changed = false;
+  for (const [name, { owner, command }] of declaredScripts(manifests)) {
+    if (next[name] === undefined) {
+      next[name] = command;
+      changed = true;
+    } else if (next[name] !== command) {
+      throw new Error(
+        `package.json script ${name} is owned by module ${owner}`,
+      );
+    }
+  }
+  const verify = manifests
+    .map((manifest) => manifest.verify)
+    .filter((command): command is string => command !== null);
+  if (verify.length === 0) {
+    if (VERIFY_MODULES_SCRIPT in next) {
+      delete next[VERIFY_MODULES_SCRIPT];
+      changed = true;
+    }
+  } else {
+    const composed = verify.join(" && ");
+    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
+      next[VERIFY_MODULES_SCRIPT] = composed;
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+
+export function removeModuleScripts(
+  packageJson: string,
+  removed: ModuleManifest,
+  remaining: ModuleManifest[],
+): string {
+  const parsed = JSON.parse(packageJson) as PackageJson;
+  const existing = parsed.scripts as Scripts | undefined;
+  if (!existing) {
+    return serialize(parsed);
+  }
+  const stillDeclared = new Set(
+    remaining.flatMap((manifest) => Object.keys(manifest.scripts)),
+  );
+  const next = { ...existing };
+  for (const name of Object.keys(removed.scripts)) {
+    if (!stillDeclared.has(name)) {
+      delete next[name];
+    }
+  }
+  parsed.scripts = next;
   return serialize(parsed);
 }

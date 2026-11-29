@@ -1,4 +1,4 @@
-import { auditSinks } from "@/modules.generated";
+import { auditSinks } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { logger } from "@/shared/lib/logger";
 

@@ -8,7 +8,7 @@ const { received, envOverrides, probeFailures } = vi.hoisted(() => ({
   probeFailures: { deleted: false },
 }));
 
-vi.mock("@/modules.generated", async () => {
+vi.mock("@/server-registry.generated", async () => {
   const realEnv = (await import("@gatojs/env")).createEnv([]);
   const record = (event: DomainEvent) => {
     received.push(event);

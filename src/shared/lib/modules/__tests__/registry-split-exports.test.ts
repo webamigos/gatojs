@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+describe("the split generated registries", () => {
+  it("@/modules.generated exports the server registry lists plus moduleSlots and moduleMessages", async () => {
+    const registry = await import("@/modules.generated");
+    expect(Object.keys(registry).sort()).toEqual([
+      "auditSinks",
+      "authPlugins",
+      "env",
+      "jobRuntimes",
+      "moduleCommandHooks",
+      "moduleEnvSchemas",
+      "moduleEvents",
+      "moduleJobs",
+      "moduleMessages",
+      "moduleSchedules",
+      "moduleSetups",
+      "moduleSlots",
+      "moduleSubscribers",
+      "modules",
+    ]);
+  });
+
+  it("@/server-registry.generated exports the server lists and env, without slots or messages", async () => {
+    const registry = await import("@/server-registry.generated");
+    expect(Object.keys(registry).sort()).toEqual([
+      "auditSinks",
+      "authPlugins",
+      "env",
+      "jobRuntimes",
+      "moduleCommandHooks",
+      "moduleEnvSchemas",
+      "moduleEvents",
+      "moduleJobs",
+      "moduleSchedules",
+      "moduleSetups",
+      "moduleSubscribers",
+      "modules",
+    ]);
+  });
+
+  it("@/modules.data.generated exports only modules", async () => {
+    const data = await import("@/modules.data.generated");
+    expect(Object.keys(data)).toEqual(["modules"]);
+  });
+
+  it("@/modules.client.generated keeps its exports", async () => {
+    const client = await import("@/modules.client.generated");
+    expect(Object.keys(client).sort()).toEqual([
+      "authClientPlugins",
+      "clientComponentOverrides",
+      "clientModuleSlots",
+      "clientModules",
+      "gatoBranding",
+    ]);
+  });
+
+  it("every registry shares the one modules list of the data file", async () => {
+    const { modules } = await import("@/modules.data.generated");
+    const serverRegistry = await import("@/server-registry.generated");
+    const registry = await import("@/modules.generated");
+    const client = await import("@/modules.client.generated");
+    expect(serverRegistry.modules).toBe(modules);
+    expect(registry.modules).toBe(modules);
+    expect(client.clientModules).toBe(modules);
+  });
+
+  it("modules.generated re-exports the server registry lists by reference", async () => {
+    const serverRegistry = await import("@/server-registry.generated");
+    const registry = await import("@/modules.generated");
+    expect(registry.moduleEvents).toBe(serverRegistry.moduleEvents);
+    expect(registry.moduleSubscribers).toBe(serverRegistry.moduleSubscribers);
+    expect(registry.moduleJobs).toBe(serverRegistry.moduleJobs);
+    expect(registry.jobRuntimes).toBe(serverRegistry.jobRuntimes);
+    expect(registry.env).toBe(serverRegistry.env);
+  });
+});

@@ -36,7 +36,6 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@/modules.generated", () => ({
-  auditSinks: [],
   modules: [
     {
       key: "uploads",
@@ -53,6 +52,9 @@ vi.mock("@/modules.generated", () => ({
     },
   ],
 }));
+vi.mock("@/server-registry.generated", () => ({
+  auditSinks: [],
+}));
 vi.mock("@/modules.client.generated", async () => {
   const { applyGatoConfig } = await import("@/shared/lib/modules/gato-config");
   const modules: ModuleDef[] = [
@@ -66,6 +68,9 @@ vi.mock("@/modules.client.generated", async () => {
     }),
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { createUpload } from "../create-upload";
 

@@ -59,7 +59,7 @@ vi.mock("@/i18n/routing", () => ({
   }),
 }));
 vi.mock("@/shared/lib/audit", () => ({ trackAudit: mockTrackAudit }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/server-registry.generated", () => ({
   moduleCommandHooks: [],
   moduleEvents: [],
   moduleSubscribers: [

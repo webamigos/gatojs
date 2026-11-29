@@ -144,7 +144,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "WA App", slug: "wa-app" },
 }));
-vi.mock("@/modules.generated", async () => {
+vi.mock("@/modules.generated", () => ({
+  modules: [{ key: "api-keys", apiScopes: [{ key: "organization:read" }] }],
+}));
+vi.mock("@/server-registry.generated", async () => {
   const { events } = await import("@/features/api-keys/events");
   const record = {
     run: (event: unknown) => {
@@ -152,7 +155,6 @@ vi.mock("@/modules.generated", async () => {
     },
   };
   return {
-    modules: [{ key: "api-keys", apiScopes: [{ key: "organization:read" }] }],
     auditSinks: [],
     moduleCommandHooks: hookStore.entries,
     moduleEvents: [{ module: "api-keys", value: events }],

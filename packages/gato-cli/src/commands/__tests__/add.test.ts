@@ -196,6 +196,8 @@ describe("add", () => {
             selfhostCompose: null,
             ciSteps: null,
             workspaces: [],
+            scripts: {},
+            verify: null,
           },
         },
       },

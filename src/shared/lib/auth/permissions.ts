@@ -1,4 +1,4 @@
-import { clientModules } from "@/modules.client.generated";
+import { modules } from "@/modules.data.generated";
 import type {
   ModuleDef,
   ModulePermission,
@@ -21,7 +21,7 @@ export class UnknownPermissionError extends Error {
   }
 }
 
-const registry: readonly ModuleDef[] = clientModules;
+const registry: readonly ModuleDef[] = modules;
 
 function ownsPath(moduleDef: ModuleDef, path: string): boolean {
   return moduleDef.routePrefixes.some(

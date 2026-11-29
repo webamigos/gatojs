@@ -36,6 +36,9 @@ vi.mock("@/modules.client.generated", () => {
     clientModules: modules,
   };
 });
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (await import("@/modules.client.generated")).clientModules,
+}));
 
 import { overridable } from "../overridable";
 

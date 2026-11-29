@@ -12,7 +12,10 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import { fileHash } from "../assemble/hash.js";
-import { removeDependencies } from "../assemble/package-json.js";
+import {
+  removeDependencies,
+  removeModuleScripts,
+} from "../assemble/package-json.js";
 import { generate } from "../generate/index.js";
 import {
   projectModuleManifests,
@@ -213,8 +216,12 @@ export async function remove(
     ...projectModuleManifests(state),
   ];
   const packageJsonPath = join(projectDir, "package.json");
-  const nextPackageJson = removeDependencies(
-    await readFile(packageJsonPath, "utf8"),
+  const nextPackageJson = removeModuleScripts(
+    removeDependencies(
+      await readFile(packageJsonPath, "utf8"),
+      entry.manifest,
+      remaining,
+    ),
     entry.manifest,
     remaining,
   );

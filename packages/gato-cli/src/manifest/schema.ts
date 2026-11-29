@@ -26,6 +26,8 @@ export const moduleManifestSchema = z.object({
   selfhostCompose: z.string().nullable().default(null),
   ciSteps: z.string().nullable().default(null),
   workspaces: z.array(z.string()).default([]),
+  scripts: z.record(z.string(), z.string()).default({}),
+  verify: z.string().nullable().default(null),
 });
 
 export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
