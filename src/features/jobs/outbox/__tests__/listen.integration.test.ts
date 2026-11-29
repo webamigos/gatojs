@@ -64,6 +64,11 @@ async function rowCount(): Promise<number> {
   );
 }
 
+function listenerProcessId(): number {
+  const { processID } = listener as Client & { processID: number };
+  return processID;
+}
+
 function connectionString(): string {
   return process.env.DATABASE_URL ?? "";
 }
@@ -162,8 +167,8 @@ describe("listenForOutbox with a real pg client", () => {
   it("wakes once for a committed insert", async () => {
     let wakes = 0;
     const outbox = await listenForOutbox({
-      client: new Client({ connectionString: connectionString() }),
-      onWake: () => {
+      createClient: () => new Client({ connectionString: connectionString() }),
+      onWake: async () => {
         wakes += 1;
       },
       pollIntervalMs: 60_000,
@@ -183,8 +188,8 @@ describe("listenForOutbox with a real pg client", () => {
   it("does not wake for a rolled-back insert", async () => {
     let wakes = 0;
     const outbox = await listenForOutbox({
-      client: new Client({ connectionString: connectionString() }),
-      onWake: () => {
+      createClient: () => new Client({ connectionString: connectionString() }),
+      onWake: async () => {
         wakes += 1;
       },
       pollIntervalMs: 60_000,
@@ -200,6 +205,36 @@ describe("listenForOutbox with a real pg client", () => {
       await sleep(QUIET_WINDOW_MS);
 
       expect(wakes).toBe(0);
+    } finally {
+      await outbox.close();
+    }
+  });
+
+  it("listens again after the server terminates its connection", async () => {
+    let wakes = 0;
+    const outbox = await listenForOutbox({
+      createClient: () => new Client({ connectionString: connectionString() }),
+      onWake: async () => {
+        wakes += 1;
+      },
+      pollIntervalMs: 60_000,
+      reconnect: { initialMs: 100, maxMs: 1000 },
+    });
+
+    try {
+      await prisma.$queryRawUnsafe(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'LISTEN gato_job_outbox' AND pid <> $1",
+        listenerProcessId(),
+      );
+      await waitUntil(() => wakes > 0, 5000);
+
+      expect(wakes).toBe(1);
+
+      await insertOutboxRow(entry(orgA.id));
+      await waitUntil(() => wakes > 1, 5000);
+      await sleep(200);
+
+      expect(wakes).toBe(2);
     } finally {
       await outbox.close();
     }

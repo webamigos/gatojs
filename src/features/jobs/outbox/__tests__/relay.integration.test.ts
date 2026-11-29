@@ -110,6 +110,7 @@ interface RowInput {
   traceparent?: string | null;
   createdAt: Date;
   availableAt?: Date;
+  dispatchAttempts?: number;
 }
 
 let orgA: { id: string };
@@ -128,6 +129,9 @@ async function createRow(input: RowInput & { n?: number }) {
       traceparent: input.traceparent ?? null,
       createdAt: input.createdAt,
       availableAt: input.availableAt ?? input.createdAt,
+      ...(input.dispatchAttempts === undefined
+        ? {}
+        : { dispatchAttempts: input.dispatchAttempts }),
     },
   });
 }
@@ -135,6 +139,25 @@ async function createRow(input: RowInput & { n?: number }) {
 async function readRow(id: string) {
   return withoutTenantScope("test: read an outbox row", () =>
     prisma.jobOutbox.findUniqueOrThrow({ where: { id } }),
+  );
+}
+
+async function updateRow(id: string, data: Prisma.JobOutboxUpdateInput) {
+  return withoutTenantScope("test: update an outbox row", () =>
+    prisma.jobOutbox.update({ where: { id }, data }),
+  );
+}
+
+async function makeAvailable(id: string, dispatchAttempts?: number) {
+  await updateRow(id, {
+    availableAt: new Date(Date.now() - 60 * 60 * 1000),
+    ...(dispatchAttempts === undefined ? {} : { dispatchAttempts }),
+  });
+}
+
+async function countRows(where: Prisma.JobOutboxWhereInput) {
+  return withoutTenantScope("test: count outbox rows", () =>
+    prisma.jobOutbox.count({ where }),
   );
 }
 
@@ -180,7 +203,12 @@ describe("outbox relay on a real database", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 3, dispatched: 3, failed: 0 });
+    expect(result).toEqual({
+      claimed: 3,
+      dispatched: 3,
+      failed: 0,
+      deferred: 0,
+    });
     expect(
       queue.calls.map(({ job, envelope, options }) => [
         job,
@@ -230,7 +258,12 @@ describe("outbox relay on a real database", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 1, dispatched: 1, failed: 0 });
+    expect(result).toEqual({
+      claimed: 1,
+      dispatched: 1,
+      failed: 0,
+      deferred: 0,
+    });
     expect((await readRow(row.id)).dispatchedAt).toBeInstanceOf(Date);
   }, 20_000);
 
@@ -250,7 +283,7 @@ describe("outbox relay on a real database", () => {
     expect(result).toMatchObject({ claimed: 1, dispatched: 0 });
     expect(await readRow(row.id)).toMatchObject({
       lastError: "envelope organization does not match the row",
-      dispatchAttempts: 1,
+      dispatchAttempts: 10,
       dispatchedAt: null,
     });
   });
@@ -267,7 +300,7 @@ describe("outbox relay on a real database", () => {
     expect(queue.calls).toEqual([]);
     expect(await readRow(row.id)).toMatchObject({
       lastError: "envelope organization does not match the row",
-      dispatchAttempts: 1,
+      dispatchAttempts: 10,
       dispatchedAt: null,
     });
   });
@@ -284,7 +317,7 @@ describe("outbox relay on a real database", () => {
     expect(queue.calls).toEqual([]);
     expect(await readRow(row.id)).toMatchObject({
       lastError: "envelope does not match v1",
-      dispatchAttempts: 1,
+      dispatchAttempts: 10,
       dispatchedAt: null,
     });
   });
@@ -310,7 +343,12 @@ describe("outbox relay on a real database", () => {
     }).dispatchBatch();
 
     expect(queue.calls).toEqual([]);
-    expect(result).toEqual({ claimed: 0, dispatched: 0, failed: 0 });
+    expect(result).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
     expect(await readRow(row.id)).toMatchObject({
       dispatchAttempts: 0,
       lastError: null,
@@ -330,7 +368,12 @@ describe("outbox relay on a real database", () => {
       batchSize: 2,
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 1, dispatched: 1, failed: 0 });
+    expect(result).toEqual({
+      claimed: 1,
+      dispatched: 1,
+      failed: 0,
+      deferred: 0,
+    });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([known.id]);
   });
 
@@ -347,7 +390,12 @@ describe("outbox relay on a real database", () => {
     }).dispatchBatch();
 
     expect(queue.calls).toEqual([]);
-    expect(result).toEqual({ claimed: 0, dispatched: 0, failed: 0 });
+    expect(result).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
     expect((await readRow(row.id)).dispatchedAt).toBeNull();
   });
 
@@ -366,7 +414,12 @@ describe("outbox relay on a real database", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 3, dispatched: 2, failed: 1 });
+    expect(result).toEqual({
+      claimed: 3,
+      dispatched: 2,
+      failed: 1,
+      deferred: 0,
+    });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([
       first.id,
       second.id,
@@ -381,7 +434,7 @@ describe("outbox relay on a real database", () => {
     expect((await readRow(third.id)).dispatchedAt).toBeInstanceOf(Date);
   });
 
-  it("retries a failed row on the next batch and counts every attempt", async () => {
+  it("retries a failed row once its availableAt has passed and counts every attempt", async () => {
     const row = await createRow({ createdAt: at(1), n: 1 });
     const failing = recordingQueue(async () => {
       throw new Error("redis down");
@@ -391,6 +444,7 @@ describe("outbox relay on a real database", () => {
       queue: failing,
       jobs: [renderJob],
     }).dispatchBatch();
+    await makeAvailable(row.id);
     await createOutboxRelay({
       queue: failing,
       jobs: [renderJob],
@@ -430,7 +484,12 @@ describe("outbox relay on a real database", () => {
     }).dispatchBatch();
 
     expect(queue.calls).toEqual([]);
-    expect(result).toEqual({ claimed: 0, dispatched: 0, failed: 0 });
+    expect(result).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
   });
 
   it("adds a coalesced row with deduplication keepLastIfActive and no ttl or delay", async () => {
@@ -552,7 +611,12 @@ describe("outbox relay on a real database", () => {
       jobs: [systemJob],
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 1, dispatched: 1, failed: 0 });
+    expect(result).toEqual({
+      claimed: 1,
+      dispatched: 1,
+      failed: 0,
+      deferred: 0,
+    });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([row.id]);
   });
 
@@ -568,7 +632,12 @@ describe("outbox relay on a real database", () => {
       batchSize: 2,
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 2, dispatched: 2, failed: 0 });
+    expect(result).toEqual({
+      claimed: 2,
+      dispatched: 2,
+      failed: 0,
+      deferred: 0,
+    });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([
       oldest.id,
       middle.id,
@@ -586,7 +655,12 @@ describe("outbox relay on a real database", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(result).toEqual({ claimed: 2, dispatched: 2, failed: 0 });
+    expect(result).toEqual({
+      claimed: 2,
+      dispatched: 2,
+      failed: 0,
+      deferred: 0,
+    });
     expect(queue.calls.map(({ envelope }) => envelope.organizationId)).toEqual([
       orgA.id,
       orgB.id,
@@ -651,5 +725,446 @@ describe("two relays at once", () => {
         .map(({ options }) => options.jobId)
         .sort(),
     ).toEqual([...ids].sort());
+  });
+});
+
+describe("poison rows", () => {
+  async function createRowsAtHead(
+    count: number,
+    envelopeFor: (index: number) => Prisma.InputJsonObject,
+  ): Promise<void> {
+    await withoutTenantScope("test: seed poison outbox rows", () =>
+      prisma.jobOutbox.createMany({
+        data: Array.from({ length: count }, (_unused, index) => ({
+          organizationId: orgA.id,
+          job: RENDER,
+          envelope: envelopeFor(index),
+          createdAt: at(index),
+          availableAt: at(index),
+        })),
+      }),
+    );
+  }
+
+  it("does not let 120 invalid envelopes at the head starve a valid row", async () => {
+    await createRowsAtHead(120, (index) => ({
+      v: 2,
+      organizationId: orgA.id,
+      payload: { n: index },
+    }));
+    const valid = await createRow({ createdAt: at(500), n: 7 });
+    const queue = recordingQueue();
+    const relay = createOutboxRelay({ queue, jobs: [renderJob] });
+
+    const first = await relay.dispatchBatch();
+
+    expect(first).toMatchObject({ claimed: 100, dispatched: 0, deferred: 0 });
+    expect(queue.calls).toEqual([]);
+    expect(
+      await countRows({
+        dispatchAttempts: 10,
+        lastError: "envelope does not match v1",
+        dispatchedAt: null,
+      }),
+    ).toBe(100);
+
+    const second = await relay.dispatchBatch();
+
+    expect(second).toMatchObject({ claimed: 21, dispatched: 1, deferred: 0 });
+    expect(queue.calls.map(({ options }) => options.jobId)).toEqual([valid.id]);
+    expect(
+      await countRows({
+        dispatchAttempts: 10,
+        lastError: "envelope does not match v1",
+        dispatchedAt: null,
+      }),
+    ).toBe(120);
+
+    const third = await relay.dispatchBatch();
+
+    expect(third).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
+    expect(queue.calls).toHaveLength(1);
+  });
+
+  it("does not let 100 organization mismatches at the head starve a valid row", async () => {
+    await createRowsAtHead(100, (index) => storedEnvelope(orgB.id, index));
+    const valid = await createRow({ createdAt: at(500), n: 7 });
+    const queue = recordingQueue();
+    const relay = createOutboxRelay({ queue, jobs: [renderJob] });
+
+    await relay.dispatchBatch();
+
+    expect(queue.calls).toEqual([]);
+
+    await relay.dispatchBatch();
+
+    expect(queue.calls.map(({ options }) => options.jobId)).toEqual([valid.id]);
+    expect(
+      await countRows({
+        dispatchAttempts: 10,
+        lastError: "envelope organization does not match the row",
+        dispatchedAt: null,
+      }),
+    ).toBe(100);
+  });
+});
+
+describe("job scope against the envelope", () => {
+  const sweepJob: RegisteredJob = {
+    name: "jobs-test.sweep",
+    module: "jobs-test",
+    definition: {
+      scope: "system",
+      payload: z.object({ n: z.number() }),
+      run: () => undefined,
+    },
+  };
+
+  it("never adds a system job row that carries an organization", async () => {
+    const row = await createRow({
+      createdAt: at(1),
+      job: "jobs-test.sweep",
+      envelope: storedEnvelope(orgA.id, 1),
+    });
+    const queue = recordingQueue();
+
+    await createOutboxRelay({ queue, jobs: [sweepJob] }).dispatchBatch();
+
+    expect(queue.calls).toEqual([]);
+    expect(await readRow(row.id)).toMatchObject({
+      lastError: "envelope scope does not match the job",
+      dispatchAttempts: 10,
+      dispatchedAt: null,
+    });
+  });
+
+  it("never adds an organization job row without an organization", async () => {
+    const row = await withoutTenantScope("test: system outbox row", () =>
+      prisma.jobOutbox.create({
+        data: {
+          organizationId: null,
+          job: RENDER,
+          envelope: storedEnvelope(null, 1),
+          createdAt: at(1),
+          availableAt: at(1),
+        },
+      }),
+    );
+    const queue = recordingQueue();
+
+    await createOutboxRelay({ queue, jobs: [renderJob] }).dispatchBatch();
+
+    expect(queue.calls).toEqual([]);
+    expect(await readRow(row.id)).toMatchObject({
+      lastError: "envelope scope does not match the job",
+      dispatchAttempts: 10,
+      dispatchedAt: null,
+    });
+  });
+});
+
+describe("retry backoff of a failed add", () => {
+  const failing = () =>
+    recordingQueue(async () => {
+      throw new Error("redis down");
+    });
+
+  it("pushes availableAt 5 s ahead after the first failure and is not claimed before that", async () => {
+    const row = await createRow({ createdAt: at(1), n: 1 });
+    const queue = failing();
+    const before = Date.now();
+
+    await createOutboxRelay({ queue, jobs: [renderJob] }).dispatchBatch();
+
+    const after = Date.now();
+    const stored = await readRow(row.id);
+    expect(stored).toMatchObject({
+      dispatchAttempts: 1,
+      lastError: "redis down",
+      dispatchedAt: null,
+    });
+    expect(stored.availableAt.getTime()).toBeGreaterThanOrEqual(before + 4000);
+    expect(stored.availableAt.getTime()).toBeLessThanOrEqual(after + 6000);
+
+    const retry = recordingQueue();
+    const result = await createOutboxRelay({
+      queue: retry,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
+    expect(retry.calls).toEqual([]);
+  });
+
+  it("doubles the delay per previous attempt: the 4th failure waits 40 s", async () => {
+    const row = await createRow({
+      createdAt: at(1),
+      n: 1,
+      dispatchAttempts: 3,
+    });
+    const before = Date.now();
+
+    await createOutboxRelay({
+      queue: failing(),
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    const after = Date.now();
+    const stored = await readRow(row.id);
+    expect(stored.dispatchAttempts).toBe(4);
+    expect(stored.availableAt.getTime()).toBeGreaterThanOrEqual(before + 38000);
+    expect(stored.availableAt.getTime()).toBeLessThanOrEqual(after + 42000);
+  });
+
+  it("waits 40 s after a failure that follows three earlier ones on the same row", async () => {
+    const row = await createRow({ createdAt: at(1), n: 1 });
+    await createOutboxRelay({
+      queue: failing(),
+      jobs: [renderJob],
+    }).dispatchBatch();
+    await makeAvailable(row.id, 3);
+    const before = Date.now();
+
+    await createOutboxRelay({
+      queue: failing(),
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    const after = Date.now();
+    const stored = await readRow(row.id);
+    expect(stored.dispatchAttempts).toBe(4);
+    expect(stored.availableAt.getTime()).toBeGreaterThanOrEqual(before + 38000);
+    expect(stored.availableAt.getTime()).toBeLessThanOrEqual(after + 42000);
+  });
+
+  it("caps the delay at 300 s", async () => {
+    const row = await createRow({
+      createdAt: at(1),
+      n: 1,
+      dispatchAttempts: 6,
+    });
+    const before = Date.now();
+
+    await createOutboxRelay({
+      queue: failing(),
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    const after = Date.now();
+    const stored = await readRow(row.id);
+    expect(stored.dispatchAttempts).toBe(7);
+    expect(stored.availableAt.getTime()).toBeGreaterThanOrEqual(
+      before + 298000,
+    );
+    expect(stored.availableAt.getTime()).toBeLessThanOrEqual(after + 302000);
+  });
+
+  it("makes the 10th failure terminal: never claimed again", async () => {
+    const row = await createRow({
+      createdAt: at(1),
+      n: 1,
+      dispatchAttempts: 9,
+    });
+    const queue = failing();
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(result).toMatchObject({ claimed: 1, dispatched: 0, failed: 1 });
+    expect(await readRow(row.id)).toMatchObject({
+      dispatchAttempts: 10,
+      lastError: "redis down",
+      dispatchedAt: null,
+    });
+
+    await makeAvailable(row.id);
+    const later = recordingQueue();
+    const next = await createOutboxRelay({
+      queue: later,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(next).toEqual({ claimed: 0, dispatched: 0, failed: 0, deferred: 0 });
+    expect(later.calls).toEqual([]);
+  });
+
+  it("never claims a row that already has 10 dispatch attempts", async () => {
+    const row = await createRow({
+      createdAt: at(1),
+      n: 1,
+      dispatchAttempts: 10,
+      availableAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
+    const queue = recordingQueue();
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+    });
+    expect(queue.calls).toEqual([]);
+    expect(await readRow(row.id)).toMatchObject({
+      dispatchAttempts: 10,
+      dispatchedAt: null,
+    });
+  });
+});
+
+describe("relay time budget", () => {
+  function steppingClock(stepMs: number) {
+    let current = 1_000_000;
+    return {
+      now: () => current,
+      queue: recordingQueue(async () => {
+        current += stepMs;
+      }),
+    };
+  }
+
+  async function createFiveRows() {
+    const rows = [];
+    for (let second = 1; second <= 5; second += 1) {
+      rows.push(await createRow({ createdAt: at(second), n: second }));
+    }
+    return rows;
+  }
+
+  it("stops adding once the budget has passed and leaves the rest for the next batch", async () => {
+    const rows = await createFiveRows();
+    const clock = steppingClock(600);
+
+    const result = await createOutboxRelay({
+      queue: clock.queue,
+      jobs: [renderJob],
+      timeBudgetMs: 1000,
+      now: clock.now,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 5,
+      dispatched: 2,
+      failed: 0,
+      deferred: 3,
+    });
+    expect(clock.queue.calls.map(({ options }) => options.jobId)).toEqual([
+      rows[0]?.id,
+      rows[1]?.id,
+    ]);
+    for (const row of rows.slice(0, 2)) {
+      expect((await readRow(row.id)).dispatchedAt).toBeInstanceOf(Date);
+    }
+    for (const [index, row] of rows.slice(2).entries()) {
+      expect(await readRow(row.id)).toMatchObject({
+        dispatchAttempts: 0,
+        dispatchedAt: null,
+        lastError: null,
+        availableAt: at(index + 3),
+      });
+    }
+
+    const fast = recordingQueue();
+    const next = await createOutboxRelay({
+      queue: fast,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(next).toEqual({ claimed: 3, dispatched: 3, failed: 0, deferred: 0 });
+    expect(fast.calls.map(({ options }) => options.jobId)).toEqual([
+      rows[2]?.id,
+      rows[3]?.id,
+      rows[4]?.id,
+    ]);
+  });
+
+  it("stops when the elapsed time equals the budget exactly", async () => {
+    await createFiveRows();
+    const clock = steppingClock(500);
+
+    const result = await createOutboxRelay({
+      queue: clock.queue,
+      jobs: [renderJob],
+      timeBudgetMs: 1000,
+      now: clock.now,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 5,
+      dispatched: 2,
+      failed: 0,
+      deferred: 3,
+    });
+  });
+
+  it("dispatches the whole batch when the clock does not pass the budget", async () => {
+    await createFiveRows();
+    const clock = steppingClock(100);
+
+    const result = await createOutboxRelay({
+      queue: clock.queue,
+      jobs: [renderJob],
+      timeBudgetMs: 1000,
+      now: clock.now,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 5,
+      dispatched: 5,
+      failed: 0,
+      deferred: 0,
+    });
+  });
+
+  it("uses a 30 s budget by default", async () => {
+    await createFiveRows();
+    const below = steppingClock(7499);
+
+    const result = await createOutboxRelay({
+      queue: below.queue,
+      jobs: [renderJob],
+      now: below.now,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 5,
+      dispatched: 5,
+      failed: 0,
+      deferred: 0,
+    });
+  });
+
+  it("stops at 30 s by default", async () => {
+    await createFiveRows();
+    const clock = steppingClock(15000);
+
+    const result = await createOutboxRelay({
+      queue: clock.queue,
+      jobs: [renderJob],
+      now: clock.now,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 5,
+      dispatched: 2,
+      failed: 0,
+      deferred: 3,
+    });
   });
 });

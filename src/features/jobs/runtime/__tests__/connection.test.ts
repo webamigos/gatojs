@@ -1,15 +1,88 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type Redis from "ioredis";
 import {
   consumerConnection,
   producerConnection,
+  redisClient,
   throttledErrorLogger,
 } from "../connection";
 
 const LOCAL = "redis://localhost:6379";
 
+const openClients: Redis[] = [];
+
 afterEach(() => {
   vi.useRealTimers();
+  for (const client of openClients.splice(0)) {
+    client.disconnect();
+  }
+});
+
+function tracked(client: Redis): Redis {
+  openClients.push(client);
+  return client;
+}
+
+describe("redisClient", () => {
+  it("builds a TLS client from a rediss:// URL with the connection options, without connecting", () => {
+    const client = tracked(
+      redisClient(
+        producerConnection({
+          REDIS_URL: "rediss://:pw@redis.example.com:6380/2",
+          REDIS_PASSWORD: undefined,
+        }),
+      ),
+    );
+
+    expect(client.options.tls).toBeTruthy();
+    expect(client.options).toMatchObject({
+      host: "redis.example.com",
+      port: 6380,
+      db: 2,
+      password: "pw",
+      lazyConnect: true,
+      commandTimeout: 5000,
+      maxRetriesPerRequest: 3,
+    });
+    expect(client.status).toBe("wait");
+  });
+
+  it("builds a plain client from a redis:// URL", () => {
+    const client = tracked(
+      redisClient(
+        producerConnection({
+          REDIS_URL: "redis://cache.example.com:6390/1",
+          REDIS_PASSWORD: "secret",
+        }),
+      ),
+    );
+
+    expect(client.options.tls).toBeUndefined();
+    expect(client.options).toMatchObject({
+      host: "cache.example.com",
+      port: 6390,
+      db: 1,
+      password: "secret",
+      lazyConnect: true,
+    });
+    expect(client.status).toBe("wait");
+  });
+
+  it("keeps the consumer's unlimited retries", () => {
+    const client = tracked(
+      redisClient(
+        consumerConnection({
+          REDIS_URL: "redis://cache.example.com:6390",
+          REDIS_PASSWORD: undefined,
+        }),
+      ),
+    );
+
+    expect(client.options.maxRetriesPerRequest).toBeNull();
+    expect(client.options.host).toBe("cache.example.com");
+    expect(client.status).toBe("wait");
+  });
 });
 
 describe("producerConnection", () => {

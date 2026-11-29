@@ -30,6 +30,7 @@ const DEFAULTS: JobsEnv = {
   JOBS_DASHBOARD_USER: undefined,
   JOBS_DASHBOARD_PASSWORD: undefined,
   JOBS_DASHBOARD_READ_ONLY: true,
+  JOBS_MAX_ENVELOPE_BYTES: 65536,
 };
 
 const validCore = {
@@ -80,6 +81,7 @@ describe("jobs envSchema defaults", () => {
         JOBS_DASHBOARD_USER: "",
         JOBS_DASHBOARD_PASSWORD: "",
         JOBS_DASHBOARD_READ_ONLY: "",
+        JOBS_MAX_ENVELOPE_BYTES: "",
       }).data,
     ).toStrictEqual(DEFAULTS);
   });
@@ -158,6 +160,7 @@ describe.each([
   ["JOBS_CONCURRENCY"],
   ["JOBS_DB_POOL_MAX"],
   ["JOBS_SHUTDOWN_TIMEOUT_MS"],
+  ["JOBS_MAX_ENVELOPE_BYTES"],
 ])("%s", (key) => {
   it.each(["0", "1.5", "abc", "-3"])(
     "rejects %j as not a positive integer",
@@ -192,6 +195,25 @@ test.prop([fc.integer({ min: 1, max: 1_000_000 })])(
     ).toBe(concurrency);
   },
 );
+
+describe("JOBS_MAX_ENVELOPE_BYTES", () => {
+  it("defaults to 65536 when absent", () => {
+    expect(envSchema.parse({ REDIS_URL }).JOBS_MAX_ENVELOPE_BYTES).toBe(65536);
+  });
+
+  it('reads " 1024 " as the number 1024', () => {
+    expect(parse({ JOBS_MAX_ENVELOPE_BYTES: " 1024 " }).data).toStrictEqual({
+      ...DEFAULTS,
+      JOBS_MAX_ENVELOPE_BYTES: 1024,
+    });
+  });
+
+  it.each(["0", "-1", "abc"])("rejects %j", (value) => {
+    expect(issuesOf(parse({ JOBS_MAX_ENVELOPE_BYTES: value }))).toEqual([
+      { path: ["JOBS_MAX_ENVELOPE_BYTES"], message: POSITIVE_INTEGER_MESSAGE },
+    ]);
+  });
+});
 
 describe("JOBS_WORKER_PORT", () => {
   it.each(["0", "65536"])("rejects %j", (value) => {

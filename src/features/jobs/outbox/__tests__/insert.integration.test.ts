@@ -1,5 +1,15 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { JobEnvelope, JobOutboxEntry } from "@/shared/lib/jobs";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.JOBS_MAX_ENVELOPE_BYTES = "2048";
+});
+
+import {
+  JobOptionsError,
+  JobPayloadError,
+  type JobEnvelope,
+  type JobOutboxEntry,
+} from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import {
   runInOrganizationScope,
@@ -11,7 +21,11 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { jobRuntime } from "../../job-runtime";
-import { insertOutboxRow, isOutboxWriter } from "../insert";
+import {
+  insertOutboxRow,
+  isOutboxWriter,
+  OUTBOX_MAX_ENVELOPE_BYTES,
+} from "../insert";
 
 interface World {
   orgA: { id: string };
@@ -63,6 +77,24 @@ function systemEntry(overrides: Partial<JobOutboxEntry> = {}): JobOutboxEntry {
     delayMs: 0,
     ...overrides,
   };
+}
+
+const ENVELOPE_PADDING_KEY = "text";
+
+function envelopeOfBytes(
+  organizationId: string,
+  bytes: number,
+  character = "a",
+): JobEnvelope {
+  const empty = envelope(organizationId, { [ENVELOPE_PADDING_KEY]: "" });
+  const missing = bytes - Buffer.byteLength(JSON.stringify(empty), "utf8");
+  const characterBytes = Buffer.byteLength(character, "utf8");
+  const padding =
+    character.repeat(Math.floor(missing / characterBytes)) +
+    "a".repeat(missing % characterBytes);
+  const sized = envelope(organizationId, { [ENVELOPE_PADDING_KEY]: padding });
+  expect(Buffer.byteLength(JSON.stringify(sized), "utf8")).toBe(bytes);
+  return sized;
 }
 
 async function allRows() {
@@ -381,6 +413,153 @@ describe("jobRuntime.enqueue on a real database", () => {
       }),
     ).rejects.toThrow("rollback");
 
+    expect(await allRows()).toEqual([]);
+  });
+});
+
+describe("outbox envelope size cap", () => {
+  it("stores an envelope of exactly maxEnvelopeBytes bytes", async () => {
+    const entry = organizationEntry(world.orgA.id, {
+      envelope: envelopeOfBytes(world.orgA.id, 600),
+    });
+
+    const result = await insertOutboxRow(entry, { maxEnvelopeBytes: 600 });
+
+    expect((await allRows()).map(({ id }) => id)).toEqual([result.outboxId]);
+  });
+
+  it("rejects an envelope one byte over the cap, naming the job and the limit, and writes no row", async () => {
+    const entry = organizationEntry(world.orgA.id, {
+      envelope: envelopeOfBytes(world.orgA.id, 601),
+    });
+
+    const attempt = insertOutboxRow(entry, { maxEnvelopeBytes: 600 });
+
+    await expect(attempt).rejects.toBeInstanceOf(JobPayloadError);
+    await expect(attempt).rejects.toThrow("invoices.render-pdf");
+    await expect(attempt).rejects.toThrow("600");
+    expect(await allRows()).toEqual([]);
+  });
+
+  it("rejects an oversized envelope inside a transaction before writing anything", async () => {
+    const entry = organizationEntry(world.orgA.id, {
+      envelope: envelopeOfBytes(world.orgA.id, 601),
+    });
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const error = await insertOutboxRow(entry, {
+        tx,
+        maxEnvelopeBytes: 600,
+      }).catch((caught: unknown) => caught);
+      const rowsInTx = await tx.jobOutbox.count({
+        where: { organizationId: world.orgA.id },
+      });
+      return { error, rowsInTx };
+    });
+
+    expect(outcome.error).toBeInstanceOf(JobPayloadError);
+    expect(outcome.rowsInTx).toBe(0);
+    expect(await allRows()).toEqual([]);
+  });
+
+  it("counts UTF-8 bytes, so an envelope of multi-byte characters within the cap in characters is rejected", async () => {
+    const sized = envelopeOfBytes(world.orgA.id, 700, "ż");
+    expect(JSON.stringify(sized).length).toBeLessThan(600);
+
+    await expect(
+      insertOutboxRow(organizationEntry(world.orgA.id, { envelope: sized }), {
+        maxEnvelopeBytes: 600,
+      }),
+    ).rejects.toBeInstanceOf(JobPayloadError);
+    expect(await allRows()).toEqual([]);
+  });
+
+  it("stores an envelope of multi-byte characters exactly at the cap in bytes", async () => {
+    const sized = envelopeOfBytes(world.orgA.id, 600, "ż");
+
+    const result = await insertOutboxRow(
+      organizationEntry(world.orgA.id, { envelope: sized }),
+      { maxEnvelopeBytes: 600 },
+    );
+
+    expect((await allRows()).map(({ id }) => id)).toEqual([result.outboxId]);
+  });
+
+  it("rejects a multi-byte envelope one byte over the cap", async () => {
+    const sized = envelopeOfBytes(world.orgA.id, 601, "ż");
+
+    await expect(
+      insertOutboxRow(organizationEntry(world.orgA.id, { envelope: sized }), {
+        maxEnvelopeBytes: 600,
+      }),
+    ).rejects.toBeInstanceOf(JobPayloadError);
+  });
+
+  it("caps at 65536 bytes without the option", async () => {
+    expect(OUTBOX_MAX_ENVELOPE_BYTES).toBe(65536);
+    const atLimit = organizationEntry(world.orgA.id, {
+      envelope: envelopeOfBytes(world.orgA.id, 65536),
+    });
+    const overLimit = organizationEntry(world.orgA.id, {
+      keyHash: "h2",
+      envelope: envelopeOfBytes(world.orgA.id, 65537),
+    });
+
+    const stored = await insertOutboxRow(atLimit);
+
+    await expect(insertOutboxRow(overLimit)).rejects.toBeInstanceOf(
+      JobPayloadError,
+    );
+    expect((await allRows()).map(({ id }) => id)).toEqual([stored.outboxId]);
+  });
+});
+
+describe("system job inside an organization scope", () => {
+  const MESSAGE =
+    "system job jobs.outbox-prune cannot be enqueued inside an organization scope";
+
+  it("rejects with JobOptionsError and writes no row", async () => {
+    const attempt = runInOrganizationScope(world.orgA.id, () =>
+      insertOutboxRow(systemEntry()),
+    );
+
+    await expect(attempt).rejects.toBeInstanceOf(JobOptionsError);
+    await expect(attempt).rejects.toThrow(MESSAGE);
+    expect(await allRows()).toEqual([]);
+  });
+
+  it("rejects inside the caller's transaction too", async () => {
+    const attempt = runInOrganizationScope(world.orgA.id, () =>
+      prisma.$transaction((tx) => insertOutboxRow(systemEntry(), { tx })),
+    );
+
+    await expect(attempt).rejects.toBeInstanceOf(JobOptionsError);
+    await expect(attempt).rejects.toThrow(MESSAGE);
+    expect(await allRows()).toEqual([]);
+  });
+});
+
+describe("jobRuntime.enqueue envelope cap", () => {
+  it("stores an envelope at JOBS_MAX_ENVELOPE_BYTES", async () => {
+    const result = await jobRuntime.enqueue(
+      organizationEntry(world.orgA.id, {
+        envelope: envelopeOfBytes(world.orgA.id, 2048),
+      }),
+      {},
+    );
+
+    expect((await allRows()).map(({ id }) => id)).toEqual([result.outboxId]);
+  });
+
+  it("rejects an envelope over JOBS_MAX_ENVELOPE_BYTES although it is under the default cap", async () => {
+    await expect(
+      jobRuntime.enqueue(
+        organizationEntry(world.orgA.id, {
+          envelope: envelopeOfBytes(world.orgA.id, 2049),
+        }),
+        {},
+      ),
+    ).rejects.toBeInstanceOf(JobPayloadError);
     expect(await allRows()).toEqual([]);
   });
 });
