@@ -1,0 +1,20 @@
+model JobOutbox {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String?   @map("organization_id")
+  job              String
+  envelope         Json
+  keyHash          String?   @unique @map("key_hash")
+  coalesceKey      String?   @map("coalesce_key")
+  traceparent      String?
+  availableAt      DateTime  @default(now()) @map("available_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  dispatchedAt     DateTime? @map("dispatched_at") @db.Timestamptz
+  dispatchAttempts Int       @default(0) @map("dispatch_attempts")
+  lastError        String?   @map("last_error")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchedAt, availableAt, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("job_outbox")
+}

@@ -15,6 +15,7 @@ model Organization {
   apiKeys ApiKey[]
   auditLogs AuditLog[]
   dataKey OrganizationDataKey?
+  jobOutbox JobOutbox[]
   uploads Upload[]
   // wa:relations:end
 

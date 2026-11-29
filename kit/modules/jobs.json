@@ -1,0 +1,52 @@
+{
+  "name": "jobs",
+  "version": "0.1.0",
+  "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
+  "requires": [],
+  "files": [
+    "prisma/schema/jobs.prisma",
+    "src/features/jobs/**",
+    "src/app/[locale]/(app)/admin/jobs/**",
+    "docker/worker.Dockerfile",
+    "docker/jobs.compose.yml",
+    "docker/jobs.selfhost.compose.yml",
+    "ci/jobs.integration-steps.yml"
+  ],
+  "dependencies": {
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "env": [
+    {
+      "name": "REDIS_URL",
+      "example": "redis://localhost:6379",
+      "selfhostExample": "redis://redis:6379",
+      "required": true
+    },
+    {
+      "name": "REDIS_PASSWORD",
+      "example": "",
+      "selfhostExample": "",
+      "required": false
+    },
+    { "name": "JOBS_CONCURRENCY", "example": "5", "required": false },
+    { "name": "JOBS_PREFIX", "example": "{{projectSlug}}", "required": false },
+    {
+      "name": "JOBS_SHUTDOWN_TIMEOUT_MS",
+      "example": "25000",
+      "required": false
+    },
+    { "name": "JOBS_WORKER_PORT", "example": "3100", "required": false },
+    { "name": "JOBS_DB_POOL_MAX", "example": "5", "required": false },
+    { "name": "JOBS_DASHBOARD_USER", "example": "", "required": false },
+    { "name": "JOBS_DASHBOARD_PASSWORD", "example": "", "required": false },
+    { "name": "JOBS_DASHBOARD_READ_ONLY", "example": "true", "required": false }
+  ],
+  "schemaRelations": [
+    { "model": "Organization", "field": "jobOutbox JobOutbox[]" }
+  ],
+  "workspaces": []
+}

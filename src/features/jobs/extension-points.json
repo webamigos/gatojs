@@ -1,0 +1,16 @@
+{
+  "stability": "experimental",
+  "description": "Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox",
+  "jobs": {
+    "jobs.outbox-prune": {
+      "stability": "experimental",
+      "description": "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept"
+    }
+  },
+  "schedules": {
+    "jobs.outbox-prune-daily": {
+      "stability": "experimental",
+      "description": "Runs jobs.outbox-prune every day at 04:15, enabled by default"
+    }
+  }
+}
