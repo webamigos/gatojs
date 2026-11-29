@@ -124,6 +124,7 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `jobs.outbox-prune` | jobs | experimental | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
+| `jobs.purge-organization` | jobs | experimental | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
 
 ## Schedules
 

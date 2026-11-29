@@ -25,6 +25,7 @@ import { events as jobsEvents } from "@/features/jobs/events";
 import { events as uploadsEvents } from "@/features/uploads/events";
 import { subscribers as organizationsSubscribers } from "@/features/organizations/subscribers";
 import { subscribers as auditLogsSubscribers } from "@/features/audit-logs/subscribers";
+import { subscribers as jobsSubscribers } from "@/features/jobs/subscribers";
 import { jobs as jobsJobs, schedules as jobsSchedules } from "@/features/jobs/jobs";
 import { jobRuntime as jobsJobRuntime } from "@/features/jobs/job-runtime";
 
@@ -34,7 +35,7 @@ export const moduleEnvSchemas = enabledEntries([{ module: "api-keys", value: api
 export const authPlugins: never[] = [];
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);
 export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "jobs", value: jobsEvents }, { module: "uploads", value: uploadsEvents }];
-export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }], gatoConfig);
+export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "jobs", value: jobsSubscribers }], gatoConfig);
 export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, uploadsModule], hooks: [] }, gatoConfig);
 export const moduleSetups: never[] = [];
 export const moduleJobs = [{ module: "jobs", value: jobsJobs }];

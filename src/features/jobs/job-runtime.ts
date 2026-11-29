@@ -1,5 +1,5 @@
 import { JobOptionsError, type JobRuntime } from "@/shared/lib/jobs";
-import { readJobsEnv } from "./env";
+import { readMaxEnvelopeBytes } from "./env";
 import { insertOutboxRow, isOutboxWriter } from "./outbox/insert";
 
 let cachedMaxEnvelopeBytes: number | undefined;
@@ -7,7 +7,7 @@ let cachedMaxEnvelopeBytes: number | undefined;
 // WHY: "@/env" re-exports the server registry, which imports this file;
 // reading the module env here keeps that import cycle out.
 function maxEnvelopeBytes(): number {
-  cachedMaxEnvelopeBytes ??= readJobsEnv().JOBS_MAX_ENVELOPE_BYTES;
+  cachedMaxEnvelopeBytes ??= readMaxEnvelopeBytes();
   return cachedMaxEnvelopeBytes;
 }
 

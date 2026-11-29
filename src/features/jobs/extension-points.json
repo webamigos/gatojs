@@ -5,6 +5,10 @@
     "jobs.outbox-prune": {
       "stability": "experimental",
       "description": "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept"
+    },
+    "jobs.purge-organization": {
+      "stability": "experimental",
+      "description": "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish"
     }
   },
   "schedules": {

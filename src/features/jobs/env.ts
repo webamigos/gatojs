@@ -25,6 +25,7 @@ const PORT_NUMBER = "must be a port number from 1 to 65535";
 const PREFIX_PATTERN = /^[a-z0-9_-]+$/;
 const DASHBOARD_PASSWORD_MIN_LENGTH = 16;
 const MAX_PORT = 65535;
+const DEFAULT_MAX_ENVELOPE_BYTES = 65536;
 
 const optionalText = blankAsUndefined(z.string().optional());
 
@@ -93,7 +94,7 @@ const fields = z.object({
   JOBS_DASHBOARD_USER: optionalText,
   JOBS_DASHBOARD_PASSWORD: dashboardPasswordField,
   JOBS_DASHBOARD_READ_ONLY: readOnlyField,
-  JOBS_MAX_ENVELOPE_BYTES: positiveInteger(65536),
+  JOBS_MAX_ENVELOPE_BYTES: positiveInteger(DEFAULT_MAX_ENVELOPE_BYTES),
 });
 
 type ParsedFields = z.output<typeof fields>;
@@ -136,4 +137,12 @@ export function readJobsEnv(
   source: Record<string, string | undefined> = process.env,
 ): JobsEnv {
   return envSchema.parse(source);
+}
+
+const maxEnvelopeBytesField = positiveInteger(DEFAULT_MAX_ENVELOPE_BYTES);
+
+export function readMaxEnvelopeBytes(
+  source: Record<string, string | undefined> = process.env,
+): number {
+  return maxEnvelopeBytesField.parse(source.JOBS_MAX_ENVELOPE_BYTES);
 }
