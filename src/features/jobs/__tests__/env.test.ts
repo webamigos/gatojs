@@ -2,6 +2,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { checkEnv } from "@gatojs/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { project } from "@/shared/config/project";
 import { envSchema, readJobsEnv, type JobsEnv } from "../env";
 
 const REDIS_URL = "redis://localhost:6379";
@@ -22,7 +23,7 @@ const DEFAULTS: JobsEnv = {
   REDIS_URL,
   REDIS_PASSWORD: undefined,
   JOBS_CONCURRENCY: 5,
-  JOBS_PREFIX: "wa-app",
+  JOBS_PREFIX: project.slug,
   JOBS_SHUTDOWN_TIMEOUT_MS: 25000,
   JOBS_WORKER_PORT: 3100,
   JOBS_DB_POOL_MAX: 5,
@@ -55,6 +56,11 @@ afterEach(() => {
 });
 
 describe("jobs envSchema defaults", () => {
+  it("defaults JOBS_PREFIX to the project slug, which is a valid prefix", () => {
+    expect(project.slug).toMatch(/^[a-z0-9_-]+$/);
+    expect(envSchema.parse({ REDIS_URL }).JOBS_PREFIX).toBe(project.slug);
+  });
+
   it("fills every default when only REDIS_URL is set", () => {
     expect(envSchema.safeParse({ REDIS_URL })).toStrictEqual({
       success: true,
