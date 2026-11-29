@@ -166,6 +166,13 @@ describe.each([
     expect(parse({ [key]: "8" }).data).toStrictEqual({ ...DEFAULTS, [key]: 8 });
   });
 
+  it('trims surrounding whitespace, reading " 8 " as the number 8', () => {
+    expect(parse({ [key]: " 8 " }).data).toStrictEqual({
+      ...DEFAULTS,
+      [key]: 8,
+    });
+  });
+
   it("accepts 1 as the smallest value", () => {
     expect(parse({ [key]: "1" }).data).toStrictEqual({ ...DEFAULTS, [key]: 1 });
   });
@@ -211,6 +218,13 @@ describe("JOBS_WORKER_PORT", () => {
       ).toBe(port);
     },
   );
+
+  it('trims surrounding whitespace, reading " 3100 " as the number 3100', () => {
+    expect(parse({ JOBS_WORKER_PORT: " 3100 " }).data).toStrictEqual({
+      ...DEFAULTS,
+      JOBS_WORKER_PORT: 3100,
+    });
+  });
 
   it("rejects a value that is not a number on JOBS_WORKER_PORT", () => {
     expect(
