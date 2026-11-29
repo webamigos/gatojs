@@ -138,6 +138,7 @@ describe("checkEvictionPolicy", () => {
     ["an array without a value", ["maxmemory-policy"]],
     ["an empty object", {}],
     ["null", null],
+    ["undefined", undefined],
     ["an array naming another parameter", ["other", "x"]],
     ["an empty policy", ["maxmemory-policy", ""]],
     ["an empty policy in the object form", { "maxmemory-policy": "" }],
