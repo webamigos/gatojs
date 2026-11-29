@@ -21194,6 +21194,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ),
     "",
     "export { modules };",
+    "export { gatoConfig };",
     enabledList(
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema")))
@@ -25597,7 +25598,7 @@ function cliDependency(input2) {
 }
 
 // src/bin.ts
-var identity = { name: "wa", version: "0.18.0" };
+var identity = { name: "wa", version: "0.19.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);

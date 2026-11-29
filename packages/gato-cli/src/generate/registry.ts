@@ -247,6 +247,7 @@ export function renderRegistry(
     ),
     "",
     "export { modules };",
+    "export { gatoConfig };",
     enabledList(
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema"))),
