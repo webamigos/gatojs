@@ -53,15 +53,10 @@ describe("kit/modules/jobs.json", () => {
     });
   });
 
-  it("owns every path the module will ship", () => {
+  it("owns only the schema and the feature directory, both of which exist", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/jobs.prisma",
       "src/features/jobs/**",
-      "src/app/[locale]/(app)/admin/jobs/**",
-      "docker/worker.Dockerfile",
-      "docker/jobs.compose.yml",
-      "docker/jobs.selfhost.compose.yml",
-      "ci/jobs.integration-steps.yml",
     ]);
   });
 
