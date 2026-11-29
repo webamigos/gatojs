@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobEnvelope } from "@/shared/lib/jobs";
 import { consumerConnection } from "../connection";
 import { purgeOrganizationJobs } from "../purge-organization";
@@ -217,6 +217,63 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
     expect(await client.get(`${prefix}:workers:host-1`)).toBe("alive");
     await client.del(`${prefix}:workers:host-1`);
+  });
+
+  it("leaves the organization's completed, failed and lock-lost active jobs and the other organization's", async () => {
+    const alpha = queueIn(ALPHA);
+    const worker = new Worker(ALPHA, async () => undefined, {
+      connection: client,
+      prefix,
+      autorun: false,
+    });
+    workers.push(worker);
+    const settled = [
+      ["a-completed", "org-a", "complete"],
+      ["a-failed", "org-a", "fail"],
+      ["b-completed", "org-b", "complete"],
+      ["b-failed", "org-b", "fail"],
+    ] as const;
+    for (const [jobId, organizationId, outcome] of settled) {
+      await alpha.add("job", envelope(organizationId), { jobId });
+      const token = `token-${jobId}`;
+      const job = await worker.getNextJob(token);
+      if (outcome === "complete") {
+        await job?.moveToCompleted("done", token, false);
+      } else {
+        await job?.moveToFailed(new Error("boom"), token, false);
+      }
+    }
+    await alpha.add("job", envelope("org-a"), { jobId: "a-lost-lock" });
+    const lostToken = "token-lost";
+    await worker.getNextJob(lostToken);
+    await client.del(`${prefix}:${ALPHA}:a-lost-lock:lock`);
+    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+
+    await purge("org-a");
+
+    expect(await stateOf(alpha, "a-completed")).toBe("completed");
+    expect(await stateOf(alpha, "a-failed")).toBe("failed");
+    expect(await stateOf(alpha, "a-lost-lock")).toBe("active");
+    expect(await stateOf(alpha, "b-completed")).toBe("completed");
+    expect(await stateOf(alpha, "b-failed")).toBe("failed");
+    expect(await stateOf(alpha, "a-waiting")).toBe("missing");
+  });
+
+  it("releases the Redis connection it opened once the purge is done", async () => {
+    const alpha = queueIn(ALPHA);
+    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    const connectedClients = async () => {
+      const list = (await client.client("LIST")) as string;
+      return list.split("\n").filter((line) => line.includes(" db=13 ")).length;
+    };
+    const before = await connectedClients();
+
+    await purge("org-a");
+
+    await vi.waitFor(
+      async () => expect(await connectedClients()).toBe(before),
+      { timeout: 2000, interval: 50 },
+    );
   });
 
   it("resolves when the prefix has no queues", async () => {
