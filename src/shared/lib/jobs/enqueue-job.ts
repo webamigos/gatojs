@@ -1,4 +1,5 @@
 import {
+  gatoConfig,
   jobRuntimes,
   moduleJobs,
   moduleSchedules,
@@ -13,6 +14,7 @@ function serverJobRegistry(): JobRegistry {
   registry ??= createJobRegistry({
     jobs: moduleJobs,
     schedules: moduleSchedules,
+    config: gatoConfig,
   });
   return registry;
 }

@@ -24,6 +24,7 @@ import { subscribers as organizationsSubscribers } from "@/features/organization
 import { subscribers as auditLogsSubscribers } from "@/features/audit-logs/subscribers";
 
 export { modules };
+export { gatoConfig };
 export const moduleEnvSchemas = enabledEntries([{ module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "uploads", value: uploadsEnvSchema }], gatoConfig);
 export const authPlugins: never[] = [];
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);
