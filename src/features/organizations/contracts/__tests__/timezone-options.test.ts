@@ -1,5 +1,5 @@
 import { fc, test } from "@fast-check/vitest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { timezoneOptions, utcOffsetLabel } from "../timezone-options";
 
 const WINTER = new Date("2026-01-15T12:00:00Z");
@@ -24,6 +24,28 @@ describe("utcOffsetLabel", () => {
     ["Europe/London", SUMMER, "UTC+01:00"],
   ])("%s on %s is %s", (zone, now, expected) => {
     expect(utcOffsetLabel(zone, now)).toBe(expected);
+  });
+});
+
+describe("utcOffsetLabel with a runtime that names the zone GMT", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("maps a bare GMT zone name to UTC+00:00", () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([
+      { type: "timeZoneName", value: "GMT" },
+    ]);
+
+    expect(utcOffsetLabel("Europe/London", WINTER)).toBe("UTC+00:00");
+  });
+
+  it("maps a GMT offset name to the UTC offset", () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([
+      { type: "timeZoneName", value: "GMT-03:30" },
+    ]);
+
+    expect(utcOffsetLabel("America/St_Johns", WINTER)).toBe("UTC-03:30");
   });
 });
 

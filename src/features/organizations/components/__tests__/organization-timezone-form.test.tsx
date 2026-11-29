@@ -216,6 +216,114 @@ describe("OrganizationTimezoneForm", () => {
     expect(mockRefresh).not.toHaveBeenCalled();
   });
 
+  it("the combobox is named by the timezone label", () => {
+    renderForm({ timezone: null, appTimezone: "UTC" });
+
+    expect(screen.getByRole("combobox", { name: "Timezone" })).toBe(trigger());
+  });
+
+  it("marks the stored zone as checked and the app default as not checked", async () => {
+    const user = userEvent.setup();
+    renderForm({ timezone: "Europe/Warsaw", appTimezone: "UTC" });
+
+    await user.click(trigger());
+
+    expect(
+      await screen.findByRole("option", { name: "(UTC+01:00) Europe/Warsaw" }),
+    ).toHaveAttribute("data-checked", "true");
+    expect(
+      screen.getByRole("option", { name: "Use the app default (UTC)" }),
+    ).toHaveAttribute("data-checked", "false");
+    expect(
+      screen.getByRole("option", { name: "(UTC-05:00) America/New_York" }),
+    ).toHaveAttribute("data-checked", "false");
+  });
+
+  it("marks the app default as checked when the organization has no zone", async () => {
+    const user = userEvent.setup();
+    renderForm({ timezone: null, appTimezone: "UTC" });
+
+    await user.click(trigger());
+
+    expect(
+      await screen.findByRole("option", { name: "Use the app default (UTC)" }),
+    ).toHaveAttribute("data-checked", "true");
+    expect(
+      screen.getByRole("option", { name: "(UTC+01:00) Europe/Warsaw" }),
+    ).toHaveAttribute("data-checked", "false");
+    expect(
+      screen.getByRole("option", { name: "(UTC+00:00) UTC" }),
+    ).toHaveAttribute("data-checked", "false");
+  });
+
+  describe("saving state", () => {
+    function pendingCommand() {
+      let resolve: (value: unknown) => void = () => undefined;
+      mockCommand.mockImplementation(
+        () =>
+          new Promise((settle) => {
+            resolve = settle;
+          }),
+      );
+      return (value: unknown) => resolve(value);
+    }
+
+    it("while the command runs the button is disabled and shows the saving text", async () => {
+      pendingCommand();
+      const user = userEvent.setup();
+      renderForm({ timezone: null, appTimezone: "UTC" });
+
+      await save(user);
+
+      const busy = await screen.findByRole("button", { name: "Saving zone" });
+      expect(busy).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: "Save zone" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("before saving the button is enabled with the save text", () => {
+      renderForm({ timezone: null, appTimezone: "UTC" });
+
+      expect(screen.getByRole("button", { name: "Save zone" })).toBeEnabled();
+    });
+
+    it.each([
+      ["a success", { success: true, data: { timezone: null } }],
+      ["a failure", { success: false, error: "Nie udało się" }],
+    ])("after %s the button is enabled again", async (_label, outcome) => {
+      const finish = pendingCommand();
+      const user = userEvent.setup();
+      renderForm({ timezone: null, appTimezone: "UTC" });
+
+      await save(user);
+      await screen.findByRole("button", { name: "Saving zone" });
+      finish(outcome);
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save zone" })).toBeEnabled(),
+      );
+    });
+
+    it("after a cancelled confirmation the button is enabled again", async () => {
+      const user = userEvent.setup();
+      renderForm({ timezone: null, appTimezone: "UTC" }, true);
+
+      await save(user);
+      const heading = await screen.findByText("Service mode");
+      const dialog = heading.closest('[role="alertdialog"],[role="dialog"]');
+      if (!(dialog instanceof HTMLElement)) {
+        throw new Error("no service mode confirmation dialog");
+      }
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save zone" })).toBeEnabled(),
+      );
+      expect(mockCommand).not.toHaveBeenCalled();
+    });
+  });
+
   describe("in service mode", () => {
     async function confirmationDialog() {
       const heading = await screen.findByText("Service mode");
