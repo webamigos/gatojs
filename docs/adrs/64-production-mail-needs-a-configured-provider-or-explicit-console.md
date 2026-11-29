@@ -1,6 +1,6 @@
 # ADR-64: Production mail needs a configured provider or an explicit `console`, not Resend specifically
 
-**Status:** Accepted (supersedes the production `RESEND_API_KEY` rule of [D17](../decyzje.md#d17) and the matching note in [D18](../decyzje.md#d18))
+**Status:** Accepted (supersedes the production `RESEND_API_KEY` rule of [ADR-17](17-env-validation-is-strict-and-fails-with-one-report.md) and the matching note in [ADR-18](18-mail-is-sent-through-smtp-then-resend-then-a-log-line.md))
 **Date:** 2026-11-24
 **Decided by:** Patryk (self-hosting spec, decisions of 2026-11-22 and 2026-11-23), written up by an agent
 

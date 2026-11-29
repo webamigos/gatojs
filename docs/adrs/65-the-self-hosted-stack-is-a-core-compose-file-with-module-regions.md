@@ -48,7 +48,7 @@ production install.
 
 - A module that needs a service or other values in a self-hosted install sets `selfhostCompose` or
   `env[].selfhostExample` in its manifest; core files stay untouched.
-- Projects do not commit migrations from GatoJS ([D13](../decyzje.md#d13)): `migrate` applies the project's own
+- Projects do not commit migrations from GatoJS ([ADR-13](13-the-kit-commits-no-migrations-and-the-project-does.md)): `migrate` applies the project's own
   `prisma/migrations`, so an install needs at least one committed migration.
 - One `app` instance with local storage. More instances need `STORAGE_PROVIDER=s3`.
 

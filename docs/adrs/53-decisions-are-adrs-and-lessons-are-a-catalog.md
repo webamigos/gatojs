@@ -16,7 +16,7 @@ Ragen solves both with one file per ADR (`docs/adrs/NN-*.md`) and a lessons cata
 ## Decision
 
 - New decisions are ADR files in `docs/adrs/`, in English, numbered from 53 so they continue the D-log without reusing a number. Format and rules: [`README.md`](README.md).
-- `docs/decyzje.md` stays as the log of D01–D52 (D47 arrives with PR #14; its number is reserved) until the English migration splits it into ADR files with the same numbers.
+- `docs/decyzje.md` stayed as the log of D01–D52 (D47 arrived with PR #14; its number was reserved) until the English migration split it into ADR files with the same numbers. The split is done: D01–D52 are now ADR-01 … ADR-52, and `docs/decyzje.md` is gone (see "Update 2026-11-28").
 - Non-obvious corrections and gotchas go to the lessons catalog: one file per lesson in `docs/lessons/<slug>.md` and one title-only line in [`../lessons.md`](../lessons.md). Each lesson has front matter (`title`, `areas`, `topics`), an "In short" paragraph and four sections: Context, Problem, Rule, Applies to.
 - An agent checks the lessons for the area it touches before nontrivial work, and adds or extends a lesson after a nontrivial correction (`kit/CLAUDE.md`).
 
@@ -44,3 +44,5 @@ Convention only, through `kit/CLAUDE.md` and `docs/agents/domain.md`. A test tha
 ## Update 2026-11-28
 
 Specs, plans and notes moved from `docs/superpowers/{specs,plans,notes}` to `docs/specs`, `docs/plans` and `docs/notes`. Historical documents keep their original text, so older ones may still mention the old paths.
+
+The split of `docs/decyzje.md` into `docs/adrs/01-…` … `docs/adrs/52-…` is done, with the same numbers as the old `D01`–`D52`. Each entry was translated, its paths were corrected against the code, and decisions that later ADRs replaced carry the status "Superseded by" or "Partly superseded by". Links to `decyzje.md#dNN` now point at the matching ADR file, and `docs/decyzje.md` was deleted.

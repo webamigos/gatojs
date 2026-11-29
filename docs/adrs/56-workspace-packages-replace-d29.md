@@ -1,6 +1,6 @@
 # ADR-56: GatoJS code that needs its own package lives in `packages/`, as a tool package or a project package
 
-**Status:** Accepted (supersedes [D29](../decyzje.md#d29) and the "outside the workspaces" part of [D28](../decyzje.md#d28))
+**Status:** Accepted (supersedes [ADR-29](29-workspaces-packages-and-apps-are-static-and-empty.md) and the "outside the workspaces" part of [ADR-28](28-the-cli-ships-as-a-committed-bundle-and-the-kit-is-fetched-by-git-tag.md))
 **Date:** 2026-11-22
 **Decided by:** Patryk (spec decisions of 2026-11-22), written up by an agent
 
