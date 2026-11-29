@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import auditLogsPl from "../src/features/audit-logs/i18n/pl.json";
 import organizationsPl from "../src/features/organizations/i18n/pl.json";
 import { E2E_ADMIN } from "./env";
 import {
@@ -8,6 +7,7 @@ import {
   LABELS,
   setNewPassword,
   signIn,
+  signInThroughApi,
 } from "./helpers";
 
 const JAN = {
@@ -162,8 +162,10 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
 
   test("the owner sets the organization timezone on /organization and the audit log records it", async ({
     page,
+    baseURL,
   }) => {
-    await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
+    await signInThroughApi(page, baseURL!, E2E_ADMIN.email, E2E_ADMIN.password);
+    await page.goto("/dashboard");
 
     await page
       .getByRole("link", { name: organizationsPl["nav-settings"] })
@@ -193,15 +195,17 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await page.goto("/audit-log");
     await expect(
       page.getByRole("table").getByRole("row").filter({
-        hasText: auditLogsPl["action-organization-timezone-changed"],
+        hasText: "Zmieniono strefę czasową organizacji",
       }),
     ).toHaveCount(1);
   });
 
   test("a member has no organization settings link and /organization is not found", async ({
     page,
+    baseURL,
   }) => {
-    await signIn(page, JAN.email, JAN.newPassword);
+    await signInThroughApi(page, baseURL!, JAN.email, JAN.newPassword);
+    await page.goto("/dashboard");
     await expect(page.getByText(`Witaj, ${JAN.name}`)).toBeVisible();
 
     await expect(

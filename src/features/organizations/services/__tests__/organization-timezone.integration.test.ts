@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { currentSession, readMockedSession } = vi.hoisted(() => {
@@ -100,8 +102,34 @@ async function setStoredZone(
   });
 }
 
+const hasAuditLogs = fs.existsSync(
+  path.join(process.cwd(), "src/features/audit-logs/module.ts"),
+);
+
+type TimezoneAuditRow = {
+  action: string;
+  entityType: string;
+  entityId: string;
+  userId: string;
+  serviceMode: boolean;
+  oldData: unknown;
+  newData: unknown;
+};
+
+type AuditLogReader = {
+  auditLog: {
+    findMany(args: unknown): Promise<TimezoneAuditRow[]>;
+    count(args: unknown): Promise<number>;
+  };
+};
+
+function auditLogModel() {
+  // WHY: the auditLog model exists only with the audit-logs module; projects without it still type-check.
+  return (prisma as unknown as AuditLogReader).auditLog;
+}
+
 function timezoneAuditRows(organization: { id: string }) {
-  return prisma.auditLog.findMany({
+  return auditLogModel().findMany({
     where: {
       organizationId: organization.id,
       action: "organization.timezone_changed",
@@ -199,23 +227,26 @@ describe("updateOrganizationTimezoneCommand isolation on a real database", () =>
     expect(await storedZone(world.orgB)).toBeNull();
   });
 
-  it("writes one organization.timezone_changed audit row in A and none in B", async () => {
-    await signInAs(world.alice, world.orgA);
+  it.skipIf(!hasAuditLogs)(
+    "writes one organization.timezone_changed audit row in A and none in B",
+    async () => {
+      await signInAs(world.alice, world.orgA);
 
-    await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
+      await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
 
-    const rowsA = await timezoneAuditRows(world.orgA);
-    expect(rowsA).toHaveLength(1);
-    expect(rowsA[0]).toMatchObject({
-      action: "organization.timezone_changed",
-      entityType: "organization",
-      entityId: world.orgA.id,
-      userId: world.alice.id,
-      oldData: { timezone: null },
-      newData: { timezone: "Europe/Warsaw" },
-    });
-    expect(await timezoneAuditRows(world.orgB)).toEqual([]);
-  });
+      const rowsA = await timezoneAuditRows(world.orgA);
+      expect(rowsA).toHaveLength(1);
+      expect(rowsA[0]).toMatchObject({
+        action: "organization.timezone_changed",
+        entityType: "organization",
+        entityId: world.orgA.id,
+        userId: world.alice.id,
+        oldData: { timezone: null },
+        newData: { timezone: "Europe/Warsaw" },
+      });
+      expect(await timezoneAuditRows(world.orgB)).toEqual([]);
+    },
+  );
 
   it("an organizationId of B in the input still changes only A", async () => {
     await signInAs(world.alice, world.orgA);
@@ -244,44 +275,55 @@ describe("updateOrganizationTimezoneCommand isolation on a real database", () =>
     });
     expect(await storedZone(world.orgA)).toBe("Asia/Tokyo");
     expect(
-      await withoutTenantScope("test assertion", () =>
-        prisma.auditLog.count({
-          where: { action: "organization.timezone_changed" },
-        }),
-      ),
+      hasAuditLogs
+        ? await withoutTenantScope("test assertion", () =>
+            auditLogModel().count({
+              where: { action: "organization.timezone_changed" },
+            }),
+          )
+        : 0,
     ).toBe(0);
   });
 
-  it("the same zone again writes no second audit row", async () => {
-    await signInAs(world.alice, world.orgA);
+  it.skipIf(!hasAuditLogs)(
+    "the same zone again writes no second audit row",
+    async () => {
+      await signInAs(world.alice, world.orgA);
 
-    await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
-    await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
+      await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
+      await updateOrganizationTimezoneCommand({ timezone: "Europe/Warsaw" });
 
-    expect(await timezoneAuditRows(world.orgA)).toHaveLength(1);
-  });
+      expect(await timezoneAuditRows(world.orgA)).toHaveLength(1);
+    },
+  );
 
-  it("a superadmin in B with B's confirmation changes only B, and the audit row is marked service mode", async () => {
-    await signInAs(world.root, world.orgB, "superadmin");
+  it.skipIf(!hasAuditLogs)(
+    "a superadmin in B with B's confirmation changes only B, and the audit row is marked service mode",
+    async () => {
+      await signInAs(world.root, world.orgB, "superadmin");
 
-    const result = await updateOrganizationTimezoneCommand(
-      { timezone: "Asia/Tokyo" },
-      { serviceModeConfirmed: true, organizationId: world.orgB.id },
-    );
+      const result = await updateOrganizationTimezoneCommand(
+        { timezone: "Asia/Tokyo" },
+        { serviceModeConfirmed: true, organizationId: world.orgB.id },
+      );
 
-    expect(result).toEqual({ success: true, data: { timezone: "Asia/Tokyo" } });
-    expect(await storedZone(world.orgB)).toBe("Asia/Tokyo");
-    expect(await storedZone(world.orgA)).toBeNull();
-    const rowsB = await timezoneAuditRows(world.orgB);
-    expect(rowsB).toHaveLength(1);
-    expect(rowsB[0]).toMatchObject({
-      userId: world.root.id,
-      serviceMode: true,
-      oldData: { timezone: null },
-      newData: { timezone: "Asia/Tokyo" },
-    });
-    expect(await timezoneAuditRows(world.orgA)).toEqual([]);
-  });
+      expect(result).toEqual({
+        success: true,
+        data: { timezone: "Asia/Tokyo" },
+      });
+      expect(await storedZone(world.orgB)).toBe("Asia/Tokyo");
+      expect(await storedZone(world.orgA)).toBeNull();
+      const rowsB = await timezoneAuditRows(world.orgB);
+      expect(rowsB).toHaveLength(1);
+      expect(rowsB[0]).toMatchObject({
+        userId: world.root.id,
+        serviceMode: true,
+        oldData: { timezone: null },
+        newData: { timezone: "Asia/Tokyo" },
+      });
+      expect(await timezoneAuditRows(world.orgA)).toEqual([]);
+    },
+  );
 });
 
 describe("getOrganizationSettingsQuery isolation on a real database", () => {
