@@ -44,10 +44,10 @@ const manifest = () => manifestSchema.parse(readJson("kit/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasKitManifest)("kit/modules/jobs.json", () => {
-  it("is the jobs module 0.2.0 with no required modules", () => {
+  it("is the jobs module 0.3.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.2.0",
+      version: "0.3.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],

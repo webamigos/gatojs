@@ -119,11 +119,20 @@ describe("BullMQ cron parser vs isFiveFieldCron", () => {
     },
   );
 
-  test.prop([fiveFieldCron], { numRuns: 300 })(
+  test.prop([fiveFieldCron], { numRuns: 500 })(
     "BullMQ's parser accepts every cron isFiveFieldCron accepts",
     (expression) => {
-      expect(isFiveFieldCron(expression)).toBe(true);
-      expect(bullmqAccepts(expression)).toBe(true);
+      if (isFiveFieldCron(expression)) {
+        expect(bullmqAccepts(expression)).toBe(true);
+      }
+    },
+  );
+
+  it.each(["0-0 *,* * 1-1 0-0", "0 0 31 2 *", "* * * * 0,7"])(
+    "isFiveFieldCron rejects %j, which BullMQ rejects too",
+    (expression) => {
+      expect(bullmqAccepts(expression)).toBe(false);
+      expect(isFiveFieldCron(expression)).toBe(false);
     },
   );
 });

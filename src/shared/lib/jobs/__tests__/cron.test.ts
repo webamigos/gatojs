@@ -10,6 +10,14 @@ const FIELD_BOUNDS: readonly (readonly [number, number])[] = [
   [0, 7],
 ];
 
+const POSSIBLE_BOUNDS: readonly (readonly [number, number])[] = [
+  [0, 59],
+  [0, 23],
+  [1, 28],
+  [1, 12],
+  [0, 7],
+];
+
 function itemArbitrary([min, max]: readonly [number, number]) {
   const value = fc.integer({ min, max }).map(String);
   const range = fc
@@ -24,18 +32,16 @@ function itemArbitrary([min, max]: readonly [number, number]) {
 }
 
 function fieldArbitrary(bounds: readonly [number, number]) {
-  return fc
-    .array(itemArbitrary(bounds), { minLength: 1, maxLength: 3 })
-    .map((items) => items.join(","));
+  return itemArbitrary(bounds);
 }
 
 const validCron = fc
   .tuple(
-    fieldArbitrary(FIELD_BOUNDS[0]),
-    fieldArbitrary(FIELD_BOUNDS[1]),
-    fieldArbitrary(FIELD_BOUNDS[2]),
-    fieldArbitrary(FIELD_BOUNDS[3]),
-    fieldArbitrary(FIELD_BOUNDS[4]),
+    fieldArbitrary(POSSIBLE_BOUNDS[0]),
+    fieldArbitrary(POSSIBLE_BOUNDS[1]),
+    fieldArbitrary(POSSIBLE_BOUNDS[2]),
+    fieldArbitrary(POSSIBLE_BOUNDS[3]),
+    fieldArbitrary(POSSIBLE_BOUNDS[4]),
   )
   .map((fields) => fields.join(" "));
 
@@ -58,6 +64,14 @@ describe("isFiveFieldCron: przyjmowane wyrażenia", () => {
     "  0 3 * * *  ",
     "0\t3 * * *",
     "0  3 * * *",
+    "0 0 31 2 1",
+    "0 0 29 2 *",
+    "0 0 31 4,5 *",
+    "0 0 31 1 *",
+    "* * * * 0-7",
+    "*/20,30 * * * *",
+    "* 1,*/2 * * *",
+    "1,2-3 * * * *",
   ])("przyjmuje %j", (expression) => {
     expect(isFiveFieldCron(expression)).toBe(true);
   });
@@ -112,6 +126,17 @@ describe("isFiveFieldCron: odrzucane wyrażenia", () => {
     "* * * *",
     "* * * * * *",
     "0 0 3 * * *",
+    "0-0 *,* * 1-1 0-0",
+    "0 0 31 2 *",
+    "0 0 30 2 *",
+    "0 0 31 4 *",
+    "0 0 30-31 2 *",
+    "* * * * 0,7",
+    "* * * * 7,0",
+    "1,1 * * * *",
+    "1,1-3 * * * *",
+    "*,5 * * * *",
+    "* 2,*/2 * * *",
     "",
     "   ",
   ])("odrzuca %j", (expression) => {
@@ -121,7 +146,7 @@ describe("isFiveFieldCron: odrzucane wyrażenia", () => {
 
 describe("isFiveFieldCron: własności", () => {
   test.prop([validCron])(
-    "każde wyrażenie zbudowane w granicach pól jest przyjęte",
+    "every non-overlapping, reachable expression built within the field bounds is accepted",
     (expression) => {
       expect(isFiveFieldCron(expression)).toBe(true);
     },
