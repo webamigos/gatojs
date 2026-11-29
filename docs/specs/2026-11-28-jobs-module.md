@@ -222,6 +222,11 @@ without declaring the dependency.
     },
     { "name": "JOBS_WORKER_PORT", "example": "3100", "required": false },
     { "name": "JOBS_DB_POOL_MAX", "example": "5", "required": false },
+    {
+      "name": "JOBS_MAX_ENVELOPE_BYTES",
+      "example": "65536",
+      "required": false
+    },
     { "name": "JOBS_DASHBOARD_USER", "example": "", "required": false },
     { "name": "JOBS_DASHBOARD_PASSWORD", "example": "", "required": false },
     { "name": "JOBS_DASHBOARD_READ_ONLY", "example": "true", "required": false }

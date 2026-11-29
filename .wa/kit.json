@@ -380,6 +380,11 @@
             "required": false
           },
           {
+            "name": "JOBS_MAX_ENVELOPE_BYTES",
+            "example": "65536",
+            "required": false
+          },
+          {
             "name": "JOBS_DASHBOARD_USER",
             "example": "",
             "required": false
