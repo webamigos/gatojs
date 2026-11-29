@@ -28,11 +28,16 @@ export interface RelayBatchResult {
   claimed: number;
   dispatched: number;
   failed: number;
+  deferred: number;
 }
 
 export const RELAY_BATCH_SIZE = 100;
+export const CLAIM_TRANSACTION_TIMEOUT_MS = 60_000;
+export const RELAY_TIME_BUDGET_MS = 30_000;
+export const OUTBOX_MAX_DISPATCH_ATTEMPTS = 10;
+export const DISPATCH_RETRY_BASE_MS = 5000;
+export const DISPATCH_RETRY_MAX_MS = 300_000;
 
-const CLAIM_TRANSACTION_TIMEOUT_MS = 60_000;
 const LAST_ERROR_MAX_LENGTH = 500;
 const DEFAULT_ATTEMPTS = 3;
 const DEFAULT_BACKOFF = { type: "exponential", delayMs: 5000 } as const;
@@ -40,6 +45,7 @@ const DEFAULT_REMOVE_ON_COMPLETE = { age: 86_400, count: 1000 };
 const DEFAULT_REMOVE_ON_FAIL = { age: 604_800, count: 5000 };
 const INVALID_ENVELOPE = "envelope does not match v1";
 const ORGANIZATION_MISMATCH = "envelope organization does not match the row";
+const SCOPE_MISMATCH = "envelope scope does not match the job";
 
 interface ClaimedRow {
   id: string;
@@ -49,13 +55,24 @@ interface ClaimedRow {
   keyHash: string | null;
   coalesceKey: string | null;
   traceparent: string | null;
+  dispatchAttempts: number;
 }
 
 type OutboxTransaction = Parameters<
   Parameters<typeof prisma.$transaction>[0]
 >[0];
 
-type RowOutcome = { id: string; error: string | null };
+type RowOutcome =
+  | { kind: "dispatched"; row: ClaimedRow }
+  | { kind: "retryable"; row: ClaimedRow; error: string }
+  | { kind: "terminal"; row: ClaimedRow; error: string };
+
+export function dispatchRetryDelayMs(previousAttempts: number): number {
+  return Math.min(
+    DISPATCH_RETRY_BASE_MS * 2 ** previousAttempts,
+    DISPATCH_RETRY_MAX_MS,
+  );
+}
 
 function retention(
   rule: JobRetentionRule | undefined,
@@ -118,10 +135,12 @@ function claimRows(
            envelope,
            key_hash AS "keyHash",
            coalesce_key AS "coalesceKey",
-           traceparent
+           traceparent,
+           dispatch_attempts AS "dispatchAttempts"
       FROM job_outbox
      WHERE dispatched_at IS NULL
        AND available_at <= now()
+       AND dispatch_attempts < ${OUTBOX_MAX_DISPATCH_ATTEMPTS}
        AND job = ANY(${jobNames}::text[])
      ORDER BY created_at, id
      LIMIT ${batchSize}
@@ -140,14 +159,47 @@ async function markDispatched(
      WHERE id = ANY(${ids}::uuid[])`;
 }
 
-async function markFailed(
+async function markTerminal(
   tx: OutboxTransaction,
-  outcome: RowOutcome,
+  id: string,
+  error: string,
 ): Promise<void> {
   await tx.$executeRaw`
     UPDATE job_outbox
-       SET dispatch_attempts = dispatch_attempts + 1, last_error = ${outcome.error}
-     WHERE id = ${outcome.id}::uuid`;
+       SET dispatch_attempts = ${OUTBOX_MAX_DISPATCH_ATTEMPTS}, last_error = ${error}
+     WHERE id = ${id}::uuid`;
+}
+
+async function markRetry(
+  tx: OutboxTransaction,
+  row: ClaimedRow,
+  error: string,
+): Promise<void> {
+  const delayMs = dispatchRetryDelayMs(row.dispatchAttempts);
+  await tx.$executeRaw`
+    UPDATE job_outbox
+       SET dispatch_attempts = dispatch_attempts + 1,
+           last_error = ${error},
+           available_at = now() + ${delayMs} * interval '1 millisecond'
+     WHERE id = ${row.id}::uuid`;
+}
+
+async function markFailed(
+  tx: OutboxTransaction,
+  outcome: Exclude<RowOutcome, { kind: "dispatched" }>,
+): Promise<void> {
+  if (outcome.kind === "terminal") {
+    await markTerminal(tx, outcome.row.id, outcome.error);
+    return;
+  }
+  await markRetry(tx, outcome.row, outcome.error);
+}
+
+function matchesScope(
+  definition: JobDefinition,
+  organizationId: string | null,
+): boolean {
+  return (definition.scope === "organization") === (organizationId !== null);
 }
 
 async function dispatchRow(
@@ -157,17 +209,20 @@ async function dispatchRow(
 ): Promise<RowOutcome> {
   const parsed = envelopeSchema.safeParse(row.envelope);
   if (!parsed.success) {
-    return { id: row.id, error: INVALID_ENVELOPE };
+    return { kind: "terminal", row, error: INVALID_ENVELOPE };
   }
   if (parsed.data.organizationId !== row.organizationId) {
-    return { id: row.id, error: ORGANIZATION_MISMATCH };
+    return { kind: "terminal", row, error: ORGANIZATION_MISMATCH };
+  }
+  if (!matchesScope(definition, parsed.data.organizationId)) {
+    return { kind: "terminal", row, error: SCOPE_MISMATCH };
   }
   const envelope = { ...parsed.data, trace: traceFor(row, parsed.data.trace) };
   try {
     await queue.add(row.job, envelope, queueAddOptions(row, definition));
-    return { id: row.id, error: null };
+    return { kind: "dispatched", row };
   } catch (error) {
-    return { id: row.id, error: errorMessage(error) };
+    return { kind: "retryable", row, error: errorMessage(error) };
   }
 }
 
@@ -175,36 +230,50 @@ export function createOutboxRelay(options: {
   queue: QueueAdder;
   jobs: readonly RegisteredJob[];
   batchSize?: number;
+  timeBudgetMs?: number;
+  now?: () => number;
 }): { dispatchBatch(): Promise<RelayBatchResult> } {
   const definitions = new Map(
     options.jobs.map((job) => [job.name, job.definition]),
   );
   const jobNames = [...definitions.keys()];
   const batchSize = options.batchSize ?? RELAY_BATCH_SIZE;
+  const timeBudgetMs = options.timeBudgetMs ?? RELAY_TIME_BUDGET_MS;
+  const now = options.now ?? Date.now;
 
   async function dispatchClaimed(
     tx: OutboxTransaction,
   ): Promise<RelayBatchResult> {
+    const startedAt = now();
     const rows = await claimRows(tx, jobNames, batchSize);
     const outcomes: RowOutcome[] = [];
+    let attempted = 0;
     for (const row of rows) {
+      if (now() - startedAt >= timeBudgetMs) {
+        break;
+      }
+      attempted += 1;
       const definition = definitions.get(row.job);
       if (definition !== undefined) {
         outcomes.push(await dispatchRow(options.queue, row, definition));
       }
     }
-    const failed = outcomes.filter(({ error }) => error !== null);
+    const failed = outcomes.filter(
+      (outcome): outcome is Exclude<RowOutcome, { kind: "dispatched" }> =>
+        outcome.kind !== "dispatched",
+    );
     for (const outcome of failed) {
       await markFailed(tx, outcome);
     }
     const dispatchedIds = outcomes
-      .filter(({ error }) => error === null)
-      .map(({ id }) => id);
+      .filter(({ kind }) => kind === "dispatched")
+      .map(({ row }) => row.id);
     await markDispatched(tx, dispatchedIds);
     return {
       claimed: rows.length,
       dispatched: dispatchedIds.length,
       failed: failed.length,
+      deferred: rows.length - attempted,
     };
   }
 
