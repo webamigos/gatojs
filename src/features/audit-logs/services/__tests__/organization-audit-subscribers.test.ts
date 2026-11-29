@@ -46,10 +46,11 @@ beforeEach(() => {
 });
 
 describe("organizationAuditSubscribers: subscriptions", () => {
-  it("subscribes to exactly the five organization events", () => {
+  it("subscribes to exactly the six organization events", () => {
     expect(Object.keys(organizationAuditSubscribers).sort()).toEqual([
       "organizations.member-removed",
       "organizations.member-role-changed",
+      "organizations.timezone-changed",
       "users.invitation-accepted",
       "users.invitation-canceled",
       "users.invited",
@@ -62,6 +63,10 @@ describe("organizationAuditSubscribers: subscriptions", () => {
     ["users.invitation-accepted", "audit-logs.invitation-accepted"],
     ["organizations.member-role-changed", "audit-logs.member-role-changed"],
     ["organizations.member-removed", "audit-logs.member-removed"],
+    [
+      "organizations.timezone-changed",
+      "audit-logs.organization-timezone-changed",
+    ],
   ])("%s has one subscriber with the id %s", (name, id) => {
     expect(onlySubscriberOf(name).id).toBe(id);
   });
@@ -167,6 +172,48 @@ describe.each([false, true])(
       });
     });
 
+    it("organizations.timezone-changed writes organization.timezone_changed with the previous zone in oldData and the new one in newData", async () => {
+      await onlySubscriberOf("organizations.timezone-changed").run(
+        event(
+          "organizations.timezone-changed",
+          { previous: null, timezone: "Europe/Warsaw" },
+          serviceMode,
+        ),
+      );
+
+      expect(onlyAuditEntry()).toEqual({
+        organizationId: "org-a",
+        actorUserId: "user-actor",
+        serviceMode,
+        action: "organization.timezone_changed",
+        entityType: "organization",
+        entityId: "org-a",
+        oldData: { timezone: null },
+        newData: { timezone: "Europe/Warsaw" },
+      });
+    });
+
+    it("organizations.timezone-changed back to the app default keeps null in newData", async () => {
+      await onlySubscriberOf("organizations.timezone-changed").run(
+        event(
+          "organizations.timezone-changed",
+          { previous: "Asia/Tokyo", timezone: null },
+          serviceMode,
+        ),
+      );
+
+      expect(onlyAuditEntry()).toEqual({
+        organizationId: "org-a",
+        actorUserId: "user-actor",
+        serviceMode,
+        action: "organization.timezone_changed",
+        entityType: "organization",
+        entityId: "org-a",
+        oldData: { timezone: "Asia/Tokyo" },
+        newData: { timezone: null },
+      });
+    });
+
     it("organizations.member-removed writes member.removed with the user and role in oldData", async () => {
       await onlySubscriberOf("organizations.member-removed").run(
         event(
@@ -239,6 +286,59 @@ describe("organizationAuditSubscribers: origin of the entry", () => {
     await running;
     expect(settled).toBe(true);
   });
+});
+
+describe("organizationAuditSubscribers: timezone entry identity", () => {
+  it("the entity id is the event's organization, not a fixed value", async () => {
+    await onlySubscriberOf("organizations.timezone-changed").run(
+      Object.freeze({
+        name: "organizations.timezone-changed",
+        organizationId: "org-q",
+        actorUserId: "user-q",
+        serviceMode: true,
+        payload: Object.freeze({
+          previous: "Europe/Warsaw",
+          timezone: "America/New_York",
+        }),
+      }),
+    );
+
+    expect(onlyAuditEntry()).toEqual({
+      organizationId: "org-q",
+      actorUserId: "user-q",
+      serviceMode: true,
+      action: "organization.timezone_changed",
+      entityType: "organization",
+      entityId: "org-q",
+      oldData: { timezone: "Europe/Warsaw" },
+      newData: { timezone: "America/New_York" },
+    });
+  });
+});
+
+describe("audit-logs module: timezone audit action", () => {
+  it("declares organization.timezone_changed with its label key", async () => {
+    const { default: auditLogsModule } =
+      await import("@/features/audit-logs/module");
+
+    expect(auditLogsModule.auditActions).toContainEqual({
+      action: "organization.timezone_changed",
+      labelKey: "action-organization-timezone-changed",
+    });
+  });
+
+  it.each(["en", "pl"])(
+    "has a %s label for organization.timezone_changed",
+    async (locale) => {
+      const messages = (
+        await import(`@/features/audit-logs/i18n/${locale}.json`)
+      ).default as Record<string, unknown>;
+
+      expect(messages["action-organization-timezone-changed"]).toEqual(
+        expect.any(String),
+      );
+    },
+  );
 });
 
 describe("generated registry with audit-logs", () => {
