@@ -752,6 +752,32 @@ describe("createFailedReporter: waitForInFlight", () => {
     expect(done).toBe(true);
   });
 
+  it("leaves no timer behind when nothing was in flight", async () => {
+    vi.useFakeTimers();
+    const { reporter } = setup();
+
+    await reporter.waitForInFlight(5000);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("clears its timer when the in-flight report finishes early", async () => {
+    vi.useFakeTimers();
+    const gate = deferred();
+    const { reporter } = setup(recordingEmit(() => gate.promise));
+    const { job } = failedJob();
+
+    const report = reporter.report(job);
+    await vi.advanceTimersByTimeAsync(0);
+    const waiting = reporter.waitForInFlight(5000);
+    await vi.advanceTimersByTimeAsync(100);
+    gate.resolve();
+    await report;
+    await waiting;
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("gives up after the timeout when a report never finishes", async () => {
     vi.useFakeTimers();
     const { reporter } = setup(

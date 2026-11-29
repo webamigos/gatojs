@@ -743,6 +743,107 @@ describe("createJobProcessor: abort signal", () => {
     expect(captured?.signal.aborted).toBe(true);
     expect(await outcome).toBe("rejected");
   });
+
+  it("times out a handler that ignores ctx.signal", async () => {
+    vi.useFakeTimers();
+    const { processor } = setup({
+      jobs: [orgJob(() => new Promise(() => undefined), { timeoutMs: 1000 })],
+    });
+
+    const outcome = processor(fakeJob(envelope()).job).then(
+      () => "resolved",
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(999);
+    let settled = false;
+    void outcome.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = await outcome;
+    expect(error).toBeInstanceOf(JobTimeoutError);
+    expect((error as Error).message).toBe("x.y timed out after 1000 ms");
+  });
+
+  it("never aborts a job without timeoutMs, however long it runs", async () => {
+    vi.useFakeTimers();
+    let captured: Ctx | undefined;
+    const { processor } = setup({
+      jobs: [
+        orgJob(async (_payload, ctx) => {
+          captured = ctx;
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+        }),
+      ],
+    });
+
+    const outcome = processor(fakeJob(envelope()).job);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(await outcome).toBe("completed");
+    expect(captured?.signal.aborted).toBe(false);
+  });
+
+  it("hands the handler an aborted ctx.signal when the BullMQ signal is already aborted", async () => {
+    const seen: boolean[] = [];
+    const { processor } = setup({
+      jobs: [
+        orgJob(async (_payload, ctx) => {
+          seen.push(ctx.signal.aborted);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }),
+      ],
+    });
+    const controller = new AbortController();
+    controller.abort(new Error("worker shutdown timeout"));
+
+    await rejection(
+      processor(fakeJob(envelope()).job, "token-1", controller.signal),
+    );
+
+    expect(seen).toStrictEqual([true]);
+  });
+
+  it("rejects a quick handler when the BullMQ signal is already aborted before the call", async () => {
+    const seen: boolean[] = [];
+    const { processor } = setup({
+      jobs: [
+        orgJob(async (_payload, ctx) => {
+          seen.push(ctx.signal.aborted);
+        }),
+      ],
+    });
+    const controller = new AbortController();
+    controller.abort(new Error("worker shutdown timeout"));
+
+    await rejection(
+      processor(fakeJob(envelope()).job, "token-1", controller.signal),
+    );
+
+    expect(seen.every((aborted) => aborted)).toBe(true);
+  });
+
+  it("leaves a finished job's ctx.signal alone when the BullMQ signal aborts later", async () => {
+    let captured: Ctx | undefined;
+    const { processor } = setup({
+      jobs: [
+        orgJob((_payload, ctx) => {
+          captured = ctx;
+        }),
+      ],
+    });
+    const controller = new AbortController();
+
+    expect(
+      await processor(fakeJob(envelope()).job, "token-1", controller.signal),
+    ).toBe("completed");
+    controller.abort(new Error("worker shutdown timeout"));
+
+    expect(captured?.signal.aborted).toBe(false);
+  });
 });
 
 describe("createJobProcessor: failure mapping", () => {
@@ -978,5 +1079,48 @@ describe("createJobProcessor: consumer span", () => {
     const spans = jobSpans();
     expect(spans).toHaveLength(1);
     expect(spans[0]?.status.code).not.toBe(SpanStatusCode.ERROR);
+  });
+
+  it.each([
+    ["a prefix", `x${TRACEPARENT}`],
+    ["a suffix", `${TRACEPARENT}-extra`],
+  ])(
+    "starts a root span when the traceparent has %s",
+    async (_label, traceparent) => {
+      const { processor } = setup({ jobs: [orgJob(() => undefined)] });
+
+      await processor(fakeJob(envelope({ trace: { traceparent } })).job);
+
+      const [span] = jobSpans();
+      expect(span).toBeDefined();
+      expect(span?.parentSpanContext).toBeUndefined();
+      expect(span?.spanContext().traceId).not.toBe(
+        "0af7651916cd43dd8448eb211c80319c",
+      );
+    },
+  );
+
+  it("uses an empty job id in ctx and in the span for a job without an id", async () => {
+    let captured: Ctx | undefined;
+    const { processor } = setup({
+      jobs: [
+        orgJob((_payload, ctx) => {
+          captured = ctx;
+        }),
+      ],
+    });
+
+    await processor(fakeJob(envelope(), { id: undefined }).job);
+
+    expect(captured?.jobId).toBe("");
+    expect(jobSpans()[0]?.attributes["gatojs.job.id"]).toBe("");
+  });
+
+  it("records spans under the gatojs-jobs tracer by default", async () => {
+    const { processor } = setup({ jobs: [orgJob(() => undefined)] });
+
+    await processor(fakeJob(envelope()).job);
+
+    expect(jobSpans()[0]?.instrumentationScope.name).toBe("gatojs-jobs");
   });
 });

@@ -45,6 +45,8 @@ const OK = "jobs-test.ok";
 const FLAKY = "jobs-test.flaky";
 const FATAL = "jobs-test.fatal";
 const HANG = "jobs-test.hang";
+const CANCEL = "jobs-test.cancel";
+const LIMITED = "jobs-test.limited";
 
 const WAIT = { timeout: 10_000, interval: 50 };
 const LONG_WAIT = { timeout: 15_000, interval: 50 };
@@ -76,11 +78,12 @@ function recordingLogger(): Logger & { entries: LogEntry[] } {
 const handled = {
   ok: [] as Array<{ payload: unknown; organizationId: unknown }>,
   hangRuns: 0,
+  cancelSignals: [] as AbortSignal[],
 };
 
 type Run = (
   payload: Record<string, unknown>,
-  ctx: { organizationId?: string },
+  ctx: { organizationId?: string; signal: AbortSignal },
 ) => unknown;
 
 function definition(run: Run) {
@@ -124,7 +127,27 @@ const hangJob: RegisteredJob = {
   }),
 };
 
-const ALL_JOBS = [okJob, flakyJob, fatalJob, hangJob];
+const cancelJob: RegisteredJob = {
+  name: CANCEL,
+  module: "jobs-test",
+  definition: definition(
+    (_payload, ctx) =>
+      new Promise((_resolve, reject) => {
+        handled.cancelSignals.push(ctx.signal);
+        ctx.signal.addEventListener("abort", () => reject(ctx.signal.reason), {
+          once: true,
+        });
+      }),
+  ),
+};
+
+const limitedJob: RegisteredJob = {
+  name: LIMITED,
+  module: "jobs-test",
+  definition: { ...definition(() => undefined), globalConcurrency: 2 },
+};
+
+const ALL_JOBS = [okJob, flakyJob, fatalJob, hangJob, cancelJob, limitedJob];
 
 function storedEnvelope(
   organizationId: string,
@@ -214,8 +237,10 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
       reporter?: ReturnType<typeof createFailedReporter>;
       lockDurationMs?: number;
       stalledIntervalMs?: number;
+      autorun?: boolean;
     } = {},
   ): Promise<JobWorker[]> {
+    const { autorun = true, ...workerOptions } = options;
     const processor = createJobProcessor({
       registry: { job: (name) => ALL_JOBS.find((job) => job.name === name) },
       organizationExists,
@@ -232,13 +257,20 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
       }),
       prefix,
       concurrency: {},
-      ...options,
+      ...workerOptions,
     });
     workers.push(...started);
-    for (const worker of started) {
-      worker.run();
+    if (autorun) {
+      for (const worker of started) {
+        worker.run();
+      }
     }
     return started;
+  }
+
+  async function connectedClients(): Promise<number> {
+    const list = (await producer.client("LIST")) as string;
+    return list.split("\n").filter((line) => line.includes(" db=15 ")).length;
   }
 
   async function stateOf(name: string, jobId: string): Promise<string> {
@@ -259,6 +291,7 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
     };
     handled.ok = [];
     handled.hangRuns = 0;
+    handled.cancelSignals = [];
   });
 
   afterEach(async () => {
@@ -467,5 +500,80 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
     });
     expect(await reporter.sweep([queue(FATAL)])).toBe(0);
     expect(emitted).toHaveLength(1);
+  });
+
+  it("aborts the running handler's ctx.signal on cancelAllJobs", async () => {
+    const [worker] = await startWorkers([cancelJob]);
+    await queue(CANCEL).add(CANCEL, storedEnvelope(orgA.id, { n: 1 }), {
+      jobId: "cancel-1",
+      attempts: 1,
+    });
+    await vi.waitFor(() => expect(handled.cancelSignals).toHaveLength(1), WAIT);
+    expect(handled.cancelSignals[0]?.aborted).toBe(false);
+
+    worker?.cancelAllJobs("worker shutdown timeout");
+
+    await vi.waitFor(
+      () => expect(handled.cancelSignals[0]?.aborted).toBe(true),
+      WAIT,
+    );
+    await vi.waitFor(
+      async () => expect(await stateOf(CANCEL, "cancel-1")).toBe("failed"),
+      WAIT,
+    );
+  });
+
+  it("processes nothing before run() and the job after it", async () => {
+    const [worker] = await startWorkers([okJob], { autorun: false });
+    await queue(OK).add(OK, storedEnvelope(orgA.id, { n: 3 }), {
+      jobId: "idle-1",
+      attempts: 1,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(handled.ok).toStrictEqual([]);
+    expect(await stateOf(OK, "idle-1")).toBe("waiting");
+
+    worker?.run();
+
+    await vi.waitFor(
+      async () => expect(await stateOf(OK, "idle-1")).toBe("completed"),
+      WAIT,
+    );
+    expect(handled.ok).toStrictEqual([
+      { payload: { n: 3 }, organizationId: orgA.id },
+    ]);
+  });
+
+  it("sets the queue's global concurrency from the job definition", async () => {
+    await startWorkers([limitedJob]);
+
+    const probe = new Queue(queueNameFor(LIMITED), {
+      connection: producer,
+      prefix,
+    });
+    try {
+      expect(await probe.getGlobalConcurrency()).toBe(2);
+    } finally {
+      await probe.close();
+    }
+  });
+
+  it("releases its Redis connections on close()", async () => {
+    await queue(OK).getJobCounts();
+    const before = await connectedClients();
+    const started = await startWorkers([okJob, flakyJob]);
+    await vi.waitFor(
+      async () =>
+        expect(await connectedClients()).toBeGreaterThanOrEqual(before + 4),
+      WAIT,
+    );
+
+    await Promise.all(started.map((worker) => worker.close()));
+
+    await vi.waitFor(
+      async () => expect(await connectedClients()).toBe(before),
+      { timeout: 2000, interval: 50 },
+    );
   });
 });

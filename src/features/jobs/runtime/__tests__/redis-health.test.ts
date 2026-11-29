@@ -138,6 +138,9 @@ describe("checkEvictionPolicy", () => {
     ["an array without a value", ["maxmemory-policy"]],
     ["an empty object", {}],
     ["null", null],
+    ["an array naming another parameter", ["other", "x"]],
+    ["an empty policy", ["maxmemory-policy", ""]],
+    ["an empty policy in the object form", { "maxmemory-policy": "" }],
   ])("warns and reports unverified for %s", async (_label, answer) => {
     const log = recordingLogger();
 
@@ -147,6 +150,7 @@ describe("checkEvictionPolicy", () => {
     expect(
       log.entries.map((entry) => [entry.level, entry.message]),
     ).toStrictEqual([["warn", UNVERIFIED_WARNING]]);
+    expect(log.entries[0]?.attributes).toStrictEqual({});
   });
 
   it("asks for maxmemory-policy with CONFIG GET", async () => {

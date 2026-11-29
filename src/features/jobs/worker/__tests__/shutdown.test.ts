@@ -435,6 +435,92 @@ describe("createShutdown: failing steps", () => {
   });
 });
 
+type StepName = "markUnhealthy" | "closeWorkers" | AsyncStep;
+
+function stepFailure(
+  step: StepName,
+  calls: string[],
+  failure: Error,
+): Parameters<typeof fakeSteps>[1] {
+  if (step === "closeWorkers") {
+    return {
+      workers: [
+        fakeWorker("w1", calls, { closeError: failure }),
+        fakeWorker("w2", calls),
+      ],
+    };
+  }
+  if (step === "markUnhealthy") {
+    return { markUnhealthyError: failure };
+  }
+  return { failing: { [step]: failure } };
+}
+
+describe("createShutdown: step names in the error log", () => {
+  it.each([
+    "markUnhealthy",
+    "stopRelay",
+    "closeWorkers",
+    "waitForFailedReports",
+    "closeQueues",
+    "disconnectPrisma",
+    "closeHttp",
+    "flushTelemetry",
+  ] as const)("names %s when it fails", async (step) => {
+    const calls: string[] = [];
+    const log = recordingLogger();
+    const failure = new Error(`${step} broke`);
+    const options = stepFailure(step, calls, failure);
+    const shutdown = createShutdown(fakeSteps(calls, options), {
+      timeoutMs: 1000,
+      log,
+    });
+
+    await shutdown("SIGTERM");
+
+    const errors = log.entries.filter((entry) => entry.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.attributes).toEqual(expect.objectContaining({ step }));
+    expect(calls.at(-1)).toBe("exit:1");
+  });
+});
+
+describe("createShutdown: timers", () => {
+  it("leaves no timer behind when the workers close in time", async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const shutdown = createShutdown(fakeSteps(calls), {
+      timeoutMs: 30_000,
+      log: recordingLogger(),
+    });
+
+    await shutdown("SIGTERM");
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("leaves no timer behind after a forced close", async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const shutdown = createShutdown(
+      fakeSteps(calls, {
+        workers: [
+          fakeWorker("w1", calls, {
+            closeWaits: new Promise<void>(() => undefined),
+          }),
+        ],
+      }),
+      { timeoutMs: 1000, log: recordingLogger() },
+    );
+
+    const done = shutdown("SIGTERM");
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("installShutdownHandlers", () => {
   it("registers SIGTERM and SIGINT on the target and forwards the signal", () => {
     const listeners = new Map<string, (signal: string) => void>();
