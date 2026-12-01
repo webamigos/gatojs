@@ -69,8 +69,8 @@ describe("stateSync writes the checkout's own state where projectLayout finds it
     expect(state.gatoRepo).toBe("https://github.com/webamigos/gatojs.git");
     expect(state.gatoFormat).toBe(13);
     expect(Object.keys(state.modules as object)).toEqual([
-      "core",
       "audit-logs",
+      "core",
     ]);
   });
 
