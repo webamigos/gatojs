@@ -223,6 +223,20 @@ describe("readKitSnapshot of a gato/ checkout", () => {
   });
 });
 
+describe("readKitSnapshot of modules without package.json", () => {
+  it("resolves without a package.json entry when no selected module owns package.json", async () => {
+    const snapshot = await readKitSnapshot(source, ["audit-logs"], {
+      name: "Acme Shop",
+      slug: "acme-shop",
+      snake: "acme_shop",
+    });
+    expect(snapshot.files.has("package.json")).toBe(false);
+    expect([...snapshot.files.keys()]).toEqual([
+      "src/features/audit-logs/module.ts",
+    ]);
+  });
+});
+
 describe("resolveKitSource with a local gato/ checkout", () => {
   it("checks the project version against gato/gato.json, not the stub", async () => {
     await staleStubVersion(source);
@@ -367,6 +381,31 @@ describe("updateFromSource with a bundle from a gato/ checkout", () => {
     );
     expect(runner.mock.calls.filter(([name]) => name === "node")).toEqual([]);
     expect(await readdir(tmpRoot)).toEqual([]);
+  });
+
+  it("treats a bundle directory with an empty gato/ folder as no bundle and delegates to the target clone", async () => {
+    const bundleDir = await makeTempDir("gato-layout-bundle-");
+    await mkdir(join(bundleDir, "gato"));
+    expect(await run(bundleDir)).toEqual({ exitCode: 0 });
+    const clone = runner.mock.calls.find(([name]) => name === "git");
+    const clonePath = clone?.[1][clone[1].length - 1] as string;
+    expect(clonePath).toMatch(/\/wa-update-[^/]+\/target$/);
+    expect(runner.mock.calls.filter(([name]) => name === "node")).toEqual([
+      [
+        "node",
+        [
+          join(clonePath, ".wa/bin/wa.mjs"),
+          "update",
+          "0.2.0",
+          "--from-kit",
+          clonePath,
+          "--kit",
+          kitDir,
+          "--no-install",
+        ],
+        projectDir,
+      ],
+    ]);
   });
 
   it("updates in process when gato/gato.json matches the target, ignoring a stub kit/kit.json", async () => {

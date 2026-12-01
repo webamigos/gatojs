@@ -297,6 +297,37 @@ describe("stateSync on a gato/ checkout with stubs already present", () => {
     });
   });
 
+  it("reports changed true when the only change is a stale stub kit/kit.json version", async () => {
+    await stateSync(dir);
+    await editJson("kit/kit.json", (json) => {
+      json.version = "0.0.1";
+    });
+    expect(await stateSync(dir)).toEqual({ changed: true });
+    expect(await readJson("kit/kit.json")).toEqual(STUB_CONFIG_2_0_0);
+  });
+
+  it("reports changed true when the only change is an edited stub kit/modules/core.json", async () => {
+    await stateSync(dir);
+    await editJson("kit/modules/core.json", (json) => {
+      json.description = "Stale stub";
+    });
+    expect(await stateSync(dir)).toEqual({ changed: true });
+    expect(await readJson("kit/modules/core.json")).toEqual(CORE_STUB);
+  });
+
+  it("keeps a non-JSON file in kit/modules byte for byte", async () => {
+    await writeFile(join(dir, "kit/modules/README.md"), "Stubs only\n");
+    await stateSync(dir);
+    expect(await readFile(join(dir, "kit/modules/README.md"), "utf8")).toBe(
+      "Stubs only\n",
+    );
+    expect(await stubModuleFiles()).toEqual([
+      "README.md",
+      "audit-logs.json",
+      "core.json",
+    ]);
+  });
+
   it("rewrites a stub kit/kit.json with a stale version from gato/gato.json", async () => {
     await editJson("kit/kit.json", (json) => {
       json.version = "0.0.1";
