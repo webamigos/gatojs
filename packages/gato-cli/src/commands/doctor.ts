@@ -17,16 +17,18 @@ const TARGET_ENVS = [
   "production",
 ] as const;
 
-const TARGET_ENV_DERIVED_FROM_NODE_ENV: Readonly<Record<string, string>> = {
-  development: "local",
-  test: "test",
-  production: "production",
-};
+const TARGET_ENV_DERIVED_FROM_NODE_ENV: ReadonlyMap<
+  string | undefined,
+  string
+> = new Map([
+  ["test", "test"],
+  ["production", "production"],
+]);
 
 type ProcessEnv = Record<string, string | undefined>;
 
 function derivedTargetEnv(nodeEnv: string | undefined): string {
-  return TARGET_ENV_DERIVED_FROM_NODE_ENV[nodeEnv ?? "development"] ?? "local";
+  return TARGET_ENV_DERIVED_FROM_NODE_ENV.get(nodeEnv) ?? "local";
 }
 
 export function targetEnvReportLine(env: ProcessEnv): string {

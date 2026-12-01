@@ -22685,13 +22685,12 @@ var TARGET_ENVS = [
   "staging",
   "production"
 ];
-var TARGET_ENV_DERIVED_FROM_NODE_ENV = {
-  development: "local",
-  test: "test",
-  production: "production"
-};
+var TARGET_ENV_DERIVED_FROM_NODE_ENV = /* @__PURE__ */ new Map([
+  ["test", "test"],
+  ["production", "production"]
+]);
 function derivedTargetEnv(nodeEnv) {
-  return TARGET_ENV_DERIVED_FROM_NODE_ENV[nodeEnv ?? "development"] ?? "local";
+  return TARGET_ENV_DERIVED_FROM_NODE_ENV.get(nodeEnv) ?? "local";
 }
 function targetEnvReportLine(env) {
   const explicit = env.TARGET_ENV?.trim().toLowerCase() ?? "";
