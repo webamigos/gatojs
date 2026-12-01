@@ -939,7 +939,7 @@ describe("generate: extension points catalog", () => {
   });
 });
 
-const kitJson = new URL("../../../../../kit/kit.json", import.meta.url);
+const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
 
 describe("GENERATED_FILES", () => {
   it("lists the registries, the locales file and both catalog files", () => {
@@ -954,10 +954,10 @@ describe("GENERATED_FILES", () => {
     ]);
   });
 
-  it.skipIf(!existsSync(kitJson))(
-    "equals generatedFiles of kit/kit.json as a set",
+  it.skipIf(!existsSync(gatoJson))(
+    "equals generatedFiles of gato/gato.json as a set",
     async () => {
-      const kit = JSON.parse(await readFile(kitJson, "utf8")) as {
+      const kit = JSON.parse(await readFile(gatoJson, "utf8")) as {
         generatedFiles: string[];
       };
       expect(new Set(kit.generatedFiles)).toEqual(new Set(GENERATED_FILES));
