@@ -71,6 +71,12 @@ describe("migrateGitignore (M5)", () => {
     );
   });
 
+  it("keeps CRLF line endings on the five lines", () => {
+    expect(migrateGitignore("node_modules\r\n.gato/\r\n.env\r\n")).toBe(
+      "node_modules\r\n/.gato/*\r\n!/.gato/state.json\r\n!/.gato/bin/\r\n/.gato/bin/*\r\n!/.gato/bin/gato.mjs\r\n.env\r\n",
+    );
+  });
+
   it("returns empty content unchanged", () => {
     expect(migrateGitignore("")).toBe("");
   });
@@ -90,13 +96,13 @@ describe("migrateGitignore (M5)", () => {
     fc.string({ maxLength: 12 }).filter((line) => !/[\r\n]/.test(line)),
   );
 
-  test.prop([fc.array(lineArbitrary, { maxLength: 10 })])(
-    "a second pass changes nothing",
-    (lines) => {
-      const once = migrateGitignore(lines.join("\n"));
-      expect(migrateGitignore(once)).toBe(once);
-    },
-  );
+  test.prop([
+    fc.array(lineArbitrary, { maxLength: 10 }),
+    fc.constantFrom("\n", "\r\n"),
+  ])("a second pass changes nothing", (lines, eol) => {
+    const once = migrateGitignore(lines.join(eol));
+    expect(migrateGitignore(once)).toBe(once);
+  });
 
   test.prop([
     fc.array(

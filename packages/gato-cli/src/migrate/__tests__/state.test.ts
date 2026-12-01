@@ -130,7 +130,9 @@ describe("migrateLegacyState (M1)", () => {
         ".wa/kit.json",
       ),
     ).toThrow(
-      ".wa/kit.json has format 13; only formats 1 to 12 use the .wa/ layout",
+      new Error(
+        ".wa/kit.json has format 13; only formats 1 to 12 use the .wa/ layout",
+      ),
     );
   });
 
@@ -141,7 +143,9 @@ describe("migrateLegacyState (M1)", () => {
         ".wa/kit.json",
       ),
     ).toThrow(
-      ".wa/kit.json has format 20; only formats 1 to 12 use the .wa/ layout",
+      new Error(
+        ".wa/kit.json has format 20; only formats 1 to 12 use the .wa/ layout",
+      ),
     );
   });
 
@@ -160,6 +164,13 @@ describe("migrateLegacyState (M1)", () => {
     ["kitFormat 0", { ...legacyState, kitFormat: 0 }],
     ["a string kitFormat", { ...legacyState, kitFormat: "12" }],
   ])("rejects a state with %s", (_label, value) => {
-    expect(() => migrateLegacyState(raw(value), ".wa/kit.json")).toThrow();
+    let thrown: unknown;
+    try {
+      migrateLegacyState(raw(value), ".wa/kit.json");
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toMatch(/^\.wa\/kit\.json:/);
   });
 });

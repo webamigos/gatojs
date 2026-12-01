@@ -48,6 +48,15 @@ const differentCurrentContent = `${JSON.stringify(
   2,
 )}\n`;
 
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
 const absent = { present: false, tracked: false, content: null };
 
 describe("resolveStateFiles (8.4)", () => {
@@ -151,7 +160,9 @@ describe("resolveStateFiles (8.4)", () => {
         },
       }),
     ).toThrow(
-      "Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again",
+      new Error(
+        "Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again",
+      ),
     );
   });
 
@@ -170,7 +181,9 @@ describe("resolveStateFiles (8.4)", () => {
         current: { present: true, tracked: true, content: sameCurrentContent },
       }),
     ).toThrow(
-      "Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again",
+      new Error(
+        "Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again",
+      ),
     );
   });
 
@@ -178,7 +191,78 @@ describe("resolveStateFiles (8.4)", () => {
     expect(() =>
       resolveStateFiles({ dir, legacy: absent, current: absent }),
     ).toThrow(
-      "No .gato/state.json in /work/acme-shop; this is not a GatoJS project",
+      new Error(
+        "No .gato/state.json in /work/acme-shop; this is not a GatoJS project",
+      ),
+    );
+  });
+  it("both untracked and different stops", () => {
+    expect(() =>
+      resolveStateFiles({
+        dir,
+        legacy: { present: true, tracked: false, content: legacyContent },
+        current: {
+          present: true,
+          tracked: false,
+          content: differentCurrentContent,
+        },
+      }),
+    ).toThrow(
+      new Error(
+        "Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again",
+      ),
+    );
+  });
+
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])(
+    "a malformed .gato/state.json next to .wa/kit.json (tracked %s/%s) names the file",
+    (legacyTracked, currentTracked) => {
+      const error = thrownBy(() =>
+        resolveStateFiles({
+          dir,
+          legacy: {
+            present: true,
+            tracked: legacyTracked,
+            content: legacyContent,
+          },
+          current: {
+            present: true,
+            tracked: currentTracked,
+            content: "{ gatoVersion: ",
+          },
+        }),
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/^\.gato\/state\.json:/);
+    },
+  );
+
+  it("a present .gato/state.json without its content is refused", () => {
+    expect(() =>
+      resolveStateFiles({
+        dir,
+        legacy: { present: true, tracked: true, content: legacyContent },
+        current: { present: true, tracked: false, content: null },
+      }),
+    ).toThrow(
+      new Error(".gato/state.json is present but its content was not read"),
+    );
+  });
+
+  it("a present .wa/kit.json without its content is refused", () => {
+    expect(() =>
+      resolveStateFiles({
+        dir,
+        legacy: { present: true, tracked: true, content: null },
+        current: { present: true, tracked: false, content: sameCurrentContent },
+      }),
+    ).toThrow(
+      new Error(".wa/kit.json is present but its content was not read"),
     );
   });
 });

@@ -104,7 +104,9 @@ describe("migratePackageScripts (M3)", () => {
         scripts: { wa: "node .wa/bin/wa.mjs", gato: "echo hi" },
       }),
     ).toThrow(
-      'package.json already has a "gato" script; rename it and run update again',
+      new Error(
+        'package.json already has a "gato" script; rename it and run update again',
+      ),
     );
   });
 
@@ -114,6 +116,41 @@ describe("migratePackageScripts (M3)", () => {
     });
     expect(result).toEqual({
       pkg: { scripts: { gato: "node .gato/bin/gato.mjs" } },
+      changed: true,
+    });
+  });
+
+  it("drops the wa script when a gato script with the migrated value comes first", () => {
+    const result = migratePackageScripts({
+      scripts: { gato: "node .gato/bin/gato.mjs", wa: "node .wa/bin/wa.mjs" },
+    });
+    expect(result).toEqual({
+      pkg: { scripts: { gato: "node .gato/bin/gato.mjs" } },
+      changed: true,
+    });
+  });
+
+  it("rewrites npm run wa at the end of a value", () => {
+    expect(migratePackageScripts({ scripts: { x: "npm run wa" } })).toEqual({
+      pkg: { scripts: { x: "npm run gato" } },
+      changed: true,
+    });
+  });
+
+  it("rewrites a bare .wa/bin/wa.mjs path", () => {
+    expect(
+      migratePackageScripts({ scripts: { x: ".wa/bin/wa.mjs generate" } }),
+    ).toEqual({
+      pkg: { scripts: { x: ".gato/bin/gato.mjs generate" } },
+      changed: true,
+    });
+  });
+
+  it("keeps a non-string script value next to a wa script", () => {
+    expect(
+      migratePackageScripts({ scripts: { n: 1, wa: "node .wa/bin/wa.mjs" } }),
+    ).toEqual({
+      pkg: { scripts: { n: 1, gato: "node .gato/bin/gato.mjs" } },
       changed: true,
     });
   });

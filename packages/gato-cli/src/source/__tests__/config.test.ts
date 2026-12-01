@@ -151,21 +151,25 @@ describe("readSourceConfig", () => {
 
   it("a checkout with neither file is not a GatoJS checkout", async () => {
     await expect(readSourceConfig(dir)).rejects.toThrow(
-      `No gato/gato.json in ${dir}; this is not a GatoJS checkout`,
+      new Error(`No gato/gato.json in ${dir}; this is not a GatoJS checkout`),
     );
   });
 
   it("refuses a lone kit/kit.json at format 13 as a compatibility stub", async () => {
     await put("kit/kit.json", stubKitJson);
     await expect(readSourceConfig(dir)).rejects.toThrow(
-      `kit/kit.json in ${dir} is a compatibility stub (format 13); this checkout has no gato/gato.json`,
+      new Error(
+        `kit/kit.json in ${dir} is a compatibility stub (format 13); this checkout has no gato/gato.json`,
+      ),
     );
   });
 
   it("refuses a lone kit/kit.json above format 13 naming its format", async () => {
     await put("kit/kit.json", { ...stubKitJson, kitFormat: 14 });
     await expect(readSourceConfig(dir)).rejects.toThrow(
-      `kit/kit.json in ${dir} is a compatibility stub (format 14); this checkout has no gato/gato.json`,
+      new Error(
+        `kit/kit.json in ${dir} is a compatibility stub (format 14); this checkout has no gato/gato.json`,
+      ),
     );
   });
 
@@ -194,6 +198,19 @@ describe("readSourceConfig", () => {
   it("rejects a gato/gato.json that is not JSON", async () => {
     await put("gato/gato.json", "{ not json");
     await expect(readSourceConfig(dir)).rejects.toThrow();
+  });
+
+  it("does not fall back to kit/kit.json when gato is a file", async () => {
+    await put("gato", "not a directory");
+    await put("kit/kit.json", legacyKitJson);
+    await expect(readSourceConfig(dir)).rejects.toMatchObject({
+      code: "ENOTDIR",
+    });
+  });
+
+  it("defaults seedFiles to an empty list in gato/gato.json", async () => {
+    await put("gato/gato.json", without(gatoJson, "seedFiles"));
+    expect((await readSourceConfig(dir)).seedFiles).toEqual([]);
   });
 
   it("does not mask a read error other than a missing file", async () => {
@@ -271,7 +288,7 @@ describe("readSourceManifests", () => {
     await put("gato/gato.json", gatoJson);
     await put("gato/modules/x.json", manifest("y", "Mismatch"));
     await expect(readSourceManifests(dir)).rejects.toThrow(
-      'gato/modules/x.json: name "y" does not match the file name',
+      new Error('gato/modules/x.json: name "y" does not match the file name'),
     );
   });
 
@@ -279,7 +296,7 @@ describe("readSourceManifests", () => {
     await put("kit/kit.json", legacyKitJson);
     await put("kit/modules/x.json", manifest("y", "Mismatch"));
     await expect(readSourceManifests(dir)).rejects.toThrow(
-      'kit/modules/x.json: name "y" does not match the file name',
+      new Error('kit/modules/x.json: name "y" does not match the file name'),
     );
   });
 
@@ -291,6 +308,13 @@ describe("readSourceManifests", () => {
     expect(manifests.map((entry: ModuleManifest) => entry.name)).toEqual([
       "core",
     ]);
+  });
+
+  it("a checkout with neither file is not a GatoJS checkout", async () => {
+    await expect(readSourceManifests(dir)).rejects.toHaveProperty(
+      "message",
+      `No gato/gato.json in ${dir}; this is not a GatoJS checkout`,
+    );
   });
 
   it("rejects a manifest without a description", async () => {
