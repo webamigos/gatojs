@@ -184,7 +184,7 @@ describe("findExtensionPointProblems", () => {
       write("src/features/billing/module.ts", USERS_MODULE);
       remove("src/app/dashboard/page.tsx");
       await expect(problems()).resolves.toEqual([
-        "src/extension-points.generated.ts: missing; run npm run wa -- generate",
+        "src/extension-points.generated.ts: missing; run npm run gato -- generate",
       ]);
     });
   });

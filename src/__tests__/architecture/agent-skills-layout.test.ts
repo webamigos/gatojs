@@ -104,12 +104,12 @@ describe("generated .claude/skills links", () => {
     };
     expect(
       pkg.scripts?.postinstall?.startsWith(
-        "node .wa/bin/wa.mjs skills link && ",
+        "node .gato/bin/gato.mjs skills link && ",
       ),
     ).toBe(true);
   });
 
-  it(".claude/settings.json has a SessionStart hook that runs wa skills link", () => {
+  it(".claude/settings.json has a SessionStart hook that runs gato skills link", () => {
     const settings = JSON.parse(readRepoFile(".claude/settings.json")) as {
       hooks?: { SessionStart?: unknown[] };
     };
@@ -117,7 +117,9 @@ describe("generated .claude/skills links", () => {
     expect(
       entries.some((entry) => {
         const text = JSON.stringify(entry);
-        return text.includes(".wa/bin/wa.mjs") && text.includes("skills link");
+        return (
+          text.includes(".gato/bin/gato.mjs") && text.includes("skills link")
+        );
       }),
     ).toBe(true);
   });

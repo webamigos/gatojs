@@ -24,7 +24,7 @@ const MODULE_FEATURE_FILE = /^src\/features\/([^/]+)\//;
 const SOURCE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
 function installedModules(root: string): Set<string> {
-  const state = JSON.parse(readRepoFile(root, ".wa/kit.json")) as {
+  const state = JSON.parse(readRepoFile(root, ".gato/state.json")) as {
     modules?: Record<string, unknown>;
     projectModules?: Record<string, unknown>;
   };
@@ -211,7 +211,7 @@ describe("missingAllowlistedFiles on fixtures", () => {
 
   function writeKitState(modules: string[]) {
     write(
-      ".wa/kit.json",
+      ".gato/state.json",
       JSON.stringify({
         modules: Object.fromEntries(modules.map((name) => [name, {}])),
         projectModules: {},
@@ -251,7 +251,7 @@ describe("missingAllowlistedFiles on fixtures", () => {
 
   it("uploads registered as a project module also requires its file", () => {
     write(
-      ".wa/kit.json",
+      ".gato/state.json",
       JSON.stringify({
         modules: { core: {} },
         projectModules: { uploads: {} },

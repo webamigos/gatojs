@@ -67,7 +67,7 @@ vi.mock("@opentelemetry/exporter-trace-otlp-http", async (importOriginal) => {
 
 function isModuleInstalled(name: string): boolean {
   const state = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), ".wa/kit.json"), "utf8"),
+    fs.readFileSync(path.join(process.cwd(), ".gato/state.json"), "utf8"),
   ) as {
     modules: Record<string, unknown>;
   };
