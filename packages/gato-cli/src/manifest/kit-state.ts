@@ -1,4 +1,5 @@
 import { compareCodePoint, compareModuleNames } from "../compare.js";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertSupportedKitFormat } from "../kit/kit-format.js";
@@ -6,20 +7,58 @@ import { kitStateSchema } from "./schema.js";
 import type { KitState, ModuleManifest } from "./schema.js";
 
 export const KIT_STATE_PATH = ".wa/kit.json";
+export const GATO_STATE_PATH = ".gato/state.json";
+
+export type ProjectLayout = "gato" | "wa";
+
+export function projectLayout(projectDir: string): ProjectLayout {
+  return existsSync(join(projectDir, GATO_STATE_PATH)) ? "gato" : "wa";
+}
+
+export function stateFilePath(layout: ProjectLayout): string {
+  return layout === "gato" ? GATO_STATE_PATH : KIT_STATE_PATH;
+}
+
+export function kitStatePath(projectDir: string): string {
+  return stateFilePath(projectLayout(projectDir));
+}
+
+function fromGatoKeys(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) {
+    return raw;
+  }
+  const { gatoVersion, gatoRepo, gatoFormat, ...rest } = raw as Record<
+    string,
+    unknown
+  >;
+  return {
+    ...rest,
+    kitVersion: gatoVersion,
+    kitRepo: gatoRepo,
+    kitFormat: gatoFormat,
+  };
+}
+
+export function parseStateFile(raw: string, layout: ProjectLayout): KitState {
+  const json: unknown = JSON.parse(raw);
+  return kitStateSchema.parse(layout === "gato" ? fromGatoKeys(json) : json);
+}
 
 export async function readKitState(projectDir: string): Promise<KitState> {
+  const layout = projectLayout(projectDir);
+  const path = stateFilePath(layout);
   let raw: string;
   try {
-    raw = await readFile(join(projectDir, KIT_STATE_PATH), "utf8");
+    raw = await readFile(join(projectDir, path), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(
-        `No .wa/kit.json in ${projectDir} — this is not a GatoJS project`,
+        `No ${path} in ${projectDir} — this is not a GatoJS project`,
       );
     }
     throw error;
   }
-  const state = kitStateSchema.parse(JSON.parse(raw));
+  const state = parseStateFile(raw, layout);
   assertSupportedKitFormat(state.kitFormat);
   validateProjectModules(state);
   return state;
@@ -64,6 +103,7 @@ function validateProjectModules(state: KitState): void {
 export async function writeKitState(
   projectDir: string,
   state: KitState,
+  layout: ProjectLayout = projectLayout(projectDir),
 ): Promise<void> {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b)),
@@ -76,15 +116,25 @@ export async function writeKitState(
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b)),
   );
-  const target = join(projectDir, KIT_STATE_PATH);
+  const target = join(projectDir, stateFilePath(layout));
+  const header =
+    layout === "gato"
+      ? {
+          gatoVersion: state.kitVersion,
+          gatoRepo: state.kitRepo,
+          gatoFormat: state.kitFormat,
+        }
+      : {
+          kitVersion: state.kitVersion,
+          kitRepo: state.kitRepo,
+          kitFormat: state.kitFormat,
+        };
   await mkdir(dirname(target), { recursive: true });
   await writeFile(
     target,
     `${JSON.stringify(
       {
-        kitVersion: state.kitVersion,
-        kitRepo: state.kitRepo,
-        kitFormat: state.kitFormat,
+        ...header,
         project: state.project,
         locales: state.locales,
         modules: sortedModules,

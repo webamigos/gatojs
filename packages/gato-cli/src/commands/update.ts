@@ -22,7 +22,7 @@ import { compareCodePoint } from "../compare.js";
 import { generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import {
-  KIT_STATE_PATH,
+  kitStatePath,
   readKitState,
   writeKitState,
 } from "../manifest/kit-state.js";
@@ -200,10 +200,10 @@ async function rollbackUpdate(input: {
         run: () => rmdir(join(projectDir, directory)),
       })),
     {
-      path: KIT_STATE_PATH,
+      path: kitStatePath(projectDir),
       run: () =>
         restoreOriginal(
-          originals.get(join(projectDir, KIT_STATE_PATH)) as Original,
+          originals.get(join(projectDir, kitStatePath(projectDir))) as Original,
         ),
     },
   ];
@@ -260,11 +260,11 @@ async function writeUpdate(input: {
   log: (line: string) => void;
 }): Promise<void> {
   const { projectDir, writes } = input;
-  const kitStatePath = join(projectDir, KIT_STATE_PATH);
+  const stateFile = join(projectDir, kitStatePath(projectDir));
   const originals = new Map<string, Original>();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
-    kitStatePath,
+    stateFile,
   ]) {
     const original = await rememberOriginal(absolute);
     if (original) {
@@ -344,7 +344,7 @@ export async function update(
   }
 
   for (const path of [
-    KIT_STATE_PATH,
+    kitStatePath(projectDir),
     ...target.config.generatedFiles,
     ...REGION_FILES,
   ]) {

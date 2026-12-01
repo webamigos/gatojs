@@ -191,6 +191,55 @@
       "original": "\"utf8\"",
       "replacement": "\"\"",
       "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string (lines 30 and 58)"
+    },
+    {
+      "file": "src/manifest/kit-state.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string"
+    },
+    {
+      "file": "src/generate/regions.ts",
+      "mutator": "Regex",
+      "original": "/\\r?\\n/",
+      "replacement": "/\\r\\n/",
+      "reason": "equivalent: hasMarker is a substring search and markers contain no line break, so the split does not change the result"
+    },
+    {
+      "file": "src/commands/create.ts",
+      "mutator": "ConditionalExpression",
+      "original": "manifest.name === \"core\"",
+      "replacement": "true",
+      "reason": "equivalent: readSourceManifests/readKitManifests sort with compareModuleNames, which puts core first"
+    },
+    {
+      "file": "src/commands/create.ts",
+      "mutator": "OptionalChaining",
+      "original": "core?.files",
+      "replacement": "core.files",
+      "reason": "equivalent: create cannot proceed without a core manifest"
+    },
+    {
+      "file": "src/commands/create.ts",
+      "mutator": "StringLiteral",
+      "original": "\"wa\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: stateFilePath and the state header treat any non-\"gato\" layout as wa; generate reads the layout from disk"
+    },
+    {
+      "file": "src/generate/registry.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ hasGatoConfig: false }",
+      "replacement": "{}",
+      "reason": "equivalent: undefined hasGatoConfig is falsy and undefined layout defaults to \"wa\""
+    },
+    {
+      "file": "src/manifest/kit-state.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof raw !== \"object\"",
+      "replacement": "false",
+      "reason": "equivalent: parsed JSON is never undefined; null is still caught, and any other non-object fails the Zod schema with the same error"
     }
   ]
 }

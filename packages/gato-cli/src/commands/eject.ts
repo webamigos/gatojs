@@ -4,7 +4,7 @@ import { GENERATED_FILES, generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import { resolveKitSource } from "../kit/source.js";
 import {
-  KIT_STATE_PATH,
+  kitStatePath,
   readKitState,
   writeKitState,
 } from "../manifest/kit-state.js";
@@ -103,7 +103,7 @@ export async function undoEject(options: {
   const absolute = await insideProject(projectDir, path);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join(projectDir, KIT_STATE_PATH),
+    join(projectDir, kitStatePath(projectDir)),
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry]) => entry !== path),

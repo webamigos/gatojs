@@ -31,6 +31,7 @@ import { readSourceManifests } from "../source/config.js";
 import type { KitConfig } from "../kit/kit-config.js";
 import { assertSupportedKitFormat } from "../kit/kit-format.js";
 import { writeKitState } from "../manifest/kit-state.js";
+import type { ProjectLayout } from "../manifest/kit-state.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 import type { Prompter, SelectChoice } from "../process/prompter.js";
 import type { Runner } from "../process/runner.js";
@@ -133,6 +134,13 @@ async function discardAssembly(dir: string, existed: boolean): Promise<void> {
   }
 }
 
+const GATO_BUNDLE = ".gato/bin/gato.mjs";
+
+function sourceLayout(manifests: ModuleManifest[]): ProjectLayout {
+  const core = manifests.find((manifest) => manifest.name === "core");
+  return core?.files.includes(GATO_BUNDLE) ? "gato" : "wa";
+}
+
 async function assemble(input: {
   options: CreateOptions;
   projectDir: string;
@@ -177,16 +185,20 @@ async function assemble(input: {
       names,
     }),
   );
-  await writeKitState(projectDir, {
-    kitVersion: config.version,
-    kitRepo: config.repo,
-    kitFormat: config.kitFormat,
-    project: { name: names.name, slug: names.slug },
-    locales,
-    modules,
-    projectModules: {},
-    ejected: {},
-  });
+  await writeKitState(
+    projectDir,
+    {
+      kitVersion: config.version,
+      kitRepo: config.repo,
+      kitFormat: config.kitFormat,
+      project: { name: names.name, slug: names.slug },
+      locales,
+      modules,
+      projectModules: {},
+      ejected: {},
+    },
+    sourceLayout(manifests),
+  );
   await generate(projectDir);
 }
 
