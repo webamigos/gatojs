@@ -5,7 +5,9 @@
     "src/assemble/",
     "src/commands/",
     "src/kit/",
-    "src/update/"
+    "src/update/",
+    "src/migrate/",
+    "src/source/"
   ],
   "allowed": [
     {
@@ -98,6 +100,90 @@
       "original": "{ mode: 0o600 }",
       "replacement": "{}",
       "reason": "equivalent: right after the write, chmod(envPath, 0o600) sets the same permissions on .env"
+    },
+    {
+      "file": "src/migrate/cli-dependency.ts",
+      "mutator": "Regex",
+      "original": "/^[\\^~=]/",
+      "replacement": "/[\\^~=]/",
+      "reason": "equivalent: a non-leading operator character leaves a rest that can never parse as x.y.z, and a whole-parsing string holds no operator"
+    },
+    {
+      "file": "src/migrate/package-json.ts",
+      "mutator": "ConditionalExpression",
+      "original": "value === null",
+      "replacement": "false",
+      "reason": "equivalent: for null the function returns value, which is null"
+    },
+    {
+      "file": "src/migrate/resolve-state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n      cause: error,\n    }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "ConditionalExpression",
+      "original": "beforeEntries.length === after.length",
+      "replacement": "true",
+      "reason": "equivalent: renaming never adds entries; a shorter list fails the per-index name check"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "OptionalChaining",
+      "original": "after[index]?.[0]",
+      "replacement": "after[index][0]",
+      "reason": "equivalent: every() runs only after the length check passed"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "OptionalChaining",
+      "original": "after[index]?.[1]",
+      "replacement": "after[index][1]",
+      "reason": "equivalent: [1] is read only after [0] matched"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    throw new Error(`${path}: ${(error as Error).message}`, { cause: error });\n  }",
+      "replacement": "{}",
+      "reason": "message only: the schema step still throws with the path prefix"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "CallExpression",
+      "original": "throw new Error(`${path}: ${(error as Error).message}`, { cause: error });",
+      "replacement": ";",
+      "reason": "message only: same as the catch block"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ cause: error }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n      cause: parsed.error,\n    }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/source/config.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string (lines 64 and 130)"
+    },
+    {
+      "file": "src/source/config.ts",
+      "mutator": "StringLiteral",
+      "original": "\"legacy\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: the layout is only compared with \"gato\""
     }
   ]
 }

@@ -1,0 +1,72 @@
+import { asRecord } from "./package-json.js";
+import type { PackageJson, PackageJsonMigration } from "./package-json.js";
+
+const CLI_PACKAGE = "gato-cli";
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const OPERATOR = /^[\^~=]/;
+
+type Version = [major: number, minor: number, patch: number];
+
+function parseVersion(value: string): Version | null {
+  const match = VERSION.exec(value);
+  return match === null
+    ? null
+    : [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareVersions(a: Version, b: Version): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+function upperBound(operator: string, [major, minor, patch]: Version): Version {
+  if (operator === "~") {
+    return [major, minor + 1, 0];
+  }
+  if (operator !== "^") {
+    return [major, minor, patch + 1];
+  }
+  if (major > 0) {
+    return [major + 1, 0, 0];
+  }
+  if (minor > 0) {
+    return [0, minor + 1, 0];
+  }
+  return [0, 0, patch + 1];
+}
+
+function rangeExcludes(range: string, running: Version): boolean {
+  const trimmed = range.trim();
+  const operator = OPERATOR.test(trimmed) ? trimmed.slice(0, 1) : "";
+  const lower = parseVersion(trimmed.slice(operator.length));
+  return (
+    lower !== null &&
+    (compareVersions(running, lower) < 0 ||
+      compareVersions(running, upperBound(operator, lower)) >= 0)
+  );
+}
+
+export function migrateCliDependency(
+  pkg: PackageJson,
+  runningVersion: string,
+): PackageJsonMigration {
+  const devDependencies = asRecord(pkg.devDependencies) ?? {};
+  const range = devDependencies[CLI_PACKAGE];
+  const running = parseVersion(runningVersion);
+  if (
+    typeof range !== "string" ||
+    running === null ||
+    !rangeExcludes(range, running)
+  ) {
+    return { pkg, changed: false };
+  }
+  return {
+    pkg: {
+      ...pkg,
+      devDependencies: {
+        ...devDependencies,
+        [CLI_PACKAGE]: `^${runningVersion}`,
+      },
+    },
+    changed: true,
+  };
+}
