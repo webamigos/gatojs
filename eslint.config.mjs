@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "packages/gato-cli/**",
     "packages/create-gato-app/**",
+    "gato/**",
     "kit/**",
     "docs/**",
     ".gato/**",

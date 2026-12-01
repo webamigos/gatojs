@@ -32,20 +32,20 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: kit/release/package-lock.json
+          cache-dependency-path: gato/release/package-lock.json
 
       - name: Install pinned npm
         run: npm install -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 
       - name: Install release dependencies
-        run: npm ci --prefix kit/release
+        run: npm ci --prefix gato/release
 
       - name: Test release scripts
-        run: npm test --prefix kit/release
+        run: npm test --prefix gato/release
 
       - name: Version before the release
         id: before
-        run: echo "version=$(node -p "require('./kit/kit.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(node -p "require('./gato/gato.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Release
         env:
@@ -54,14 +54,14 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: npm run release --prefix kit/release
+        run: npm run release --prefix gato/release
 
       - name: Released version
         id: released
         env:
           BEFORE: ${{ steps.before.outputs.version }}
         run: |
-          after=$(node -p "require('./kit/kit.json').version")
+          after=$(node -p "require('./gato/gato.json').version")
           if [ "$after" != "$BEFORE" ]; then
             echo "version=$after" >> "$GITHUB_OUTPUT"
           fi

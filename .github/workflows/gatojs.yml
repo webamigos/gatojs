@@ -63,7 +63,7 @@ jobs:
       - name: Manifests follow package.json
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: npx tsx scripts/kit/sync-manifest-deps.ts --check --base "origin/$BASE_REF"
+        run: npx tsx scripts/gato/sync-manifest-deps.ts --check --base "origin/$BASE_REF"
 
   release-scripts:
     name: Release scripts
@@ -77,13 +77,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: kit/release/package-lock.json
+          cache-dependency-path: gato/release/package-lock.json
 
       - name: Install release dependencies
-        run: npm ci --prefix kit/release
+        run: npm ci --prefix gato/release
 
       - name: Test release scripts
-        run: npm test --prefix kit/release
+        run: npm test --prefix gato/release
 
   cli-package:
     name: CLI package (pack + run gato)
