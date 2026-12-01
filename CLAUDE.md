@@ -11,7 +11,7 @@ Core and module code comes from the GatoJS kit (`.wa/kit.json`); send general fi
 ## Skills
 
 Skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/<name>` is a generated, git-ignored link
-(`npm run wa -- skills link`, also run by `postinstall` and `npm run wa -- generate`). Add or change skills in `.agents/skills/`.
+(`npm run gato -- skills link`, also run by `postinstall` and `npm run gato -- generate`). Add or change skills in `.agents/skills/`.
 
 ## Data
 
@@ -33,7 +33,7 @@ Queries on domain data always go through `getOrgContext()` and an `organizationI
 ## Generated files
 
 - Don't edit `src/*.generated.ts` (modules, modules.client, modules.data, server-registry, extension-points) or `wa:*:start/end` regions.
-  Run `npm run wa -- generate`.
+  Run `npm run gato -- generate`.
 - A module does not edit core files.
 
 ## Tests

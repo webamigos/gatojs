@@ -29,10 +29,10 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 
 ## 4. Generated files and module boundaries
 
-- `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `wa:*:start/end` regions are not edited by hand. After a module change: `npm run wa -- generate` and no diff in those files.
+- `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `wa:*:start/end` regions are not edited by hand. After a module change: `npm run gato -- generate` and no diff in those files.
 - A module does not change core files. A relation to `User` or `Organization` goes through `schemaRelations` in the manifest, not through an edit of `prisma/schema/auth.prisma` or `prisma/schema/organizations.prisma`.
 - A new project feature has an entry in `projectModules` in `.wa/kit.json`.
-- A Gato file is changed only through an extension point from `EXTENSION_POINTS.md` or after `npm run wa -- eject <file> --reason "<why>"`; `npm run wa -- doctor --files` lists the rest.
+- A Gato file is changed only through an extension point from `EXTENSION_POINTS.md` or after `npm run gato -- eject <file> --reason "<why>"`; `npm run gato -- doctor --files` lists the rest.
 
 ## 5. Tests
 
