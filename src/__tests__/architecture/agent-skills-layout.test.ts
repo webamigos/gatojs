@@ -125,12 +125,12 @@ describe("generated .claude/skills links", () => {
   });
 });
 
-describe.skipIf(!fs.existsSync(path.join(repoRoot, "kit/modules/core.json")))(
+describe.skipIf(!fs.existsSync(path.join(repoRoot, "gato/modules/core.json")))(
   "core module owns .agents/skills",
   () => {
     const coreFiles = (): string[] =>
       (
-        JSON.parse(readRepoFile("kit/modules/core.json")) as {
+        JSON.parse(readRepoFile("gato/modules/core.json")) as {
           files?: string[];
         }
       ).files ?? [];

@@ -8,6 +8,7 @@ import {
   readKitConfig,
   readKitManifests,
 } from "../kit-config.js";
+import { readSourceConfig } from "../../source/config.js";
 
 const fixturesDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -203,13 +204,36 @@ describe("readKitManifests", () => {
   });
 });
 
-describe("the repository's own kit/kit.json", () => {
-  it("keeps the project state out of kitOnly patterns that would drop the bundle", async () => {
-    const config = await readKitConfig(
-      join(dirname(fileURLToPath(import.meta.url)), "../../../../.."),
-    );
-    expect(config.kitOnly).toContain(".gato/state.json");
-    expect(config.kitOnly).not.toContain(".gato/**");
-    expect(config.kitOnly).not.toContain(".wa/kit.json");
+describe("the repository's own gato/gato.json", () => {
+  const repositoryRoot = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../../..",
+  );
+
+  it("is format 13", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(13);
   });
+
+  it.each([
+    "kit/**",
+    ".wa/**",
+    "gato/**",
+    "scripts/gato/**",
+    ".gato/state.json",
+    ".github/workflows/gatojs.yml",
+    ".github/workflows/gatojs-mutation.yml",
+  ])("keeps %s out of the projects through gatoOnly", async (pattern) => {
+    expect((await readSourceConfig(repositoryRoot)).gatoOnly).toContain(
+      pattern,
+    );
+  });
+
+  it.each([".gato/**", ".wa/kit.json", ".github/workflows/kit.yml"])(
+    "does not list %s in gatoOnly",
+    async (pattern) => {
+      expect((await readSourceConfig(repositoryRoot)).gatoOnly).not.toContain(
+        pattern,
+      );
+    },
+  );
 });

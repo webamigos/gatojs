@@ -15,11 +15,11 @@ describe("SUPPORTED_KIT_FORMATS", () => {
   });
 });
 
-const kitJson = new URL("../../../../../kit/kit.json", import.meta.url);
+const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
 
-describe.skipIf(!existsSync(kitJson))("kit/kit.json", () => {
-  it("declares kitFormat 12", () => {
-    expect(JSON.parse(readFileSync(kitJson, "utf8")).kitFormat).toBe(12);
+describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
+  it("declares gatoFormat 13", () => {
+    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(13);
   });
 });
 

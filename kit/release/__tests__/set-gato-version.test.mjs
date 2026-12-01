@@ -1,12 +1,20 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const scriptPath = fileURLToPath(new URL("../set-kit-version.mjs", import.meta.url));
+const scriptPath = fileURLToPath(
+  new URL("../set-gato-version.mjs", import.meta.url),
+);
 
 async function loadSetKitVersion() {
   const module = await import(scriptPath);
@@ -81,7 +89,7 @@ describe("setKitVersion", () => {
     assert.equal(setKitVersion(input, "0.3.1"), expected);
   });
 
-  it("nie myli klucza version z kluczem o podobnej nazwie ani z wartością \"version\"", async () => {
+  it('nie myli klucza version z kluczem o podobnej nazwie ani z wartością "version"', async () => {
     const setKitVersion = await loadSetKitVersion();
     const input = `{
   "versionNote": "0.1.0",
@@ -101,7 +109,10 @@ describe("setKitVersion", () => {
   it("zachowuje zapis bez spacji w jednej linii", async () => {
     const setKitVersion = await loadSetKitVersion();
     assert.equal(
-      setKitVersion('{"version":"0.1.0","nested":{"version":"0.1.0"}}', "0.2.0"),
+      setKitVersion(
+        '{"version":"0.1.0","nested":{"version":"0.1.0"}}',
+        "0.2.0",
+      ),
       '{"version":"0.2.0","nested":{"version":"0.1.0"}}',
     );
   });
@@ -122,7 +133,10 @@ describe("setKitVersion", () => {
 
   it("przyjmuje wielocyfrowe składniki wersji", async () => {
     const setKitVersion = await loadSetKitVersion();
-    assert.equal(JSON.parse(setKitVersion(kitJson, "10.20.30")).version, "10.20.30");
+    assert.equal(
+      JSON.parse(setKitVersion(kitJson, "10.20.30")).version,
+      "10.20.30",
+    );
   });
 
   it("zwraca identyczny tekst, gdy wersja się nie zmienia", async () => {
@@ -132,7 +146,10 @@ describe("setKitVersion", () => {
 
   it("drugie wywołanie na wyniku pierwszego daje plik z drugą wersją", async () => {
     const setKitVersion = await loadSetKitVersion();
-    assert.equal(setKitVersion(setKitVersion(kitJson, "9.9.9"), "0.2.0"), kitJsonAt020);
+    assert.equal(
+      setKitVersion(setKitVersion(kitJson, "9.9.9"), "0.2.0"),
+      kitJsonAt020,
+    );
   });
 
   for (const invalid of [
@@ -192,7 +209,10 @@ describe("setKitVersion", () => {
 
   it("rzuca no top-level version, gdy w obiekcie nie ma klucza version", async () => {
     const setKitVersion = await loadSetKitVersion();
-    assert.throws(() => setKitVersion('{\n  "repo": "x"\n}\n', "0.2.0"), /no top-level version/);
+    assert.throws(
+      () => setKitVersion('{\n  "repo": "x"\n}\n', "0.2.0"),
+      /no top-level version/,
+    );
   });
 
   it("rzuca błąd dla tekstu, który nie jest poprawnym JSON", async () => {

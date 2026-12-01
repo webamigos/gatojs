@@ -34,7 +34,7 @@ const messagesByLocale = {
 
 const featureDir = path.resolve(__dirname, "../..");
 const repoRoot = path.resolve(featureDir, "../../..");
-const inKitRepo = existsSync(path.join(repoRoot, "kit/kit.json"));
+const inGatoRepo = existsSync(path.join(repoRoot, "gato/gato.json"));
 
 type SeedDocument = { default: ComponentType; updatedAt: string };
 
@@ -74,7 +74,7 @@ async function renderDocumentHtml(
   );
 }
 
-describe.runIf(inKitRepo)("shipped legal content", () => {
+describe.runIf(inGatoRepo)("shipped legal content", () => {
   beforeAll(async () => {
     ({ legalDocuments } = await importSeed<{ legalDocuments: SeedLoaders }>(
       "content/index.ts",
@@ -135,7 +135,7 @@ describe.runIf(inKitRepo)("shipped legal content", () => {
   });
 });
 
-describe.runIf(inKitRepo)("shipped legal config", () => {
+describe.runIf(inGatoRepo)("shipped legal config", () => {
   it("is plain data: no cookie categories and consent version 1", async () => {
     const { legalConfig } = await importSeed<{ legalConfig: unknown }>(
       "legal.config.ts",

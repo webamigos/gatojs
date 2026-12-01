@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-const hasKitManifest = existsSync(path.join(repoRoot, "kit/modules/jobs.json"));
+const hasGatoManifest = existsSync(
+  path.join(repoRoot, "gato/modules/jobs.json"),
+);
 
 const envEntrySchema = z.object({
   name: z.string(),
@@ -40,10 +42,10 @@ function readJson(relativePath: string): unknown {
   return JSON.parse(readFileSync(path.join(repoRoot, relativePath), "utf8"));
 }
 
-const manifest = () => manifestSchema.parse(readJson("kit/modules/jobs.json"));
+const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
-describe.skipIf(!hasKitManifest)("kit/modules/jobs.json", () => {
+describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
   it("is the jobs module 0.3.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",

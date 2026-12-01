@@ -104,6 +104,24 @@ describe("findMissingCitedPaths", () => {
     ).toEqual([]);
   });
 
+  it("skips gato/ and kit/ paths, which exist only in the GatoJS repository", () => {
+    expect(
+      findMissingCitedPaths(
+        "`gato/gato.json`, [m](gato/modules/core.json) and `kit/kit.json`",
+        nothingExists,
+      ),
+    ).toEqual([]);
+  });
+
+  it("still reports a missing path under scripts/ next to a gato/ path", () => {
+    expect(
+      findMissingCitedPaths(
+        "`gato/gato.json` and `scripts/nope.ts`",
+        nothingExists,
+      ),
+    ).toEqual(["scripts/nope.ts"]);
+  });
+
   it("pomija kandydatów z <, * i {", () => {
     expect(
       findMissingCitedPaths(
