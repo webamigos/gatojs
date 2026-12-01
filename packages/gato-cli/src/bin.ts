@@ -18,14 +18,14 @@ import { doctorFiles } from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
-import { kitSync } from "./commands/kit-sync.js";
+import { stateSync } from "./commands/state-sync.js";
 import { generate } from "./generate/index.js";
 import { linkAgentSkills, skillLinkMessages } from "./skills/links.js";
 import type { SkillLinkReport } from "./skills/links.js";
 import { list } from "./commands/list.js";
 import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
-import { readKitManifests } from "./kit/kit-config.js";
+import { readSourceManifests } from "./source/config.js";
 import { resolveKitSource } from "./kit/source.js";
 import { readKitState } from "./manifest/kit-state.js";
 import {
@@ -47,7 +47,8 @@ async function listCommand(kit: string | null): Promise<void> {
   const state = await readKitState(projectDir);
   const tmpDir = await mkdtemp(join(tmpdir(), "wa-list-"));
   try {
-    let available: Awaited<ReturnType<typeof readKitManifests>> | null = null;
+    let available: Awaited<ReturnType<typeof readSourceManifests>> | null =
+      null;
     let availableError: string | null = null;
     try {
       const kitDir = await resolveKitSource({
@@ -57,7 +58,7 @@ async function listCommand(kit: string | null): Promise<void> {
         runner: spawnRunner,
         tmpDir,
       });
-      available = await readKitManifests(kitDir);
+      available = await readSourceManifests(kitDir);
     } catch (error) {
       availableError = error instanceof Error ? error.message : String(error);
     }
@@ -118,8 +119,8 @@ async function main(argv: string[]): Promise<number> {
     return meta.exitCode;
   }
   const [command] = argv;
-  if (command === "kit") {
-    const { changed } = await kitSync(process.cwd());
+  if (command === "state" || command === "kit") {
+    const { changed } = await stateSync(process.cwd());
     console.log(changed ? "Updated .wa/kit.json" : "No changes");
     return 0;
   }

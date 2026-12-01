@@ -8,9 +8,9 @@ import {
 } from "../kit-format.js";
 
 describe("SUPPORTED_KIT_FORMATS", () => {
-  it("lists formats 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12", () => {
+  it("lists formats 1 to 13", () => {
     expect(SUPPORTED_KIT_FORMATS).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
     ]);
   });
 });
@@ -80,10 +80,14 @@ describe("assertSupportedKitFormat", () => {
     );
   });
 
-  it("rejects format 13, the first one after the supported range", () => {
-    expect(() => assertSupportedKitFormat(13)).toThrow(
+  it("accepts format 13 of a source in the gato/ layout", () => {
+    expect(() => assertSupportedKitFormat(13)).not.toThrow();
+  });
+
+  it("rejects format 14, the first one after the supported range", () => {
+    expect(() => assertSupportedKitFormat(14)).toThrow(
       new Error(
-        "This project uses kit format 13; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses kit format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
       ),
     );
   });
@@ -112,14 +116,14 @@ describe("assertSupportedKitFormat", () => {
           n !== 9 &&
           n !== 10 &&
           n !== 11 &&
-          n !== 12,
+          n !== 12 &&
+          n !== 13,
       ),
-  ])(
-    "rejects every format other than 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12 and names it",
-    (format) => {
-      expect(() => assertSupportedKitFormat(format)).toThrow(
-        `This project uses kit format ${format}; update gato-cli`,
-      );
-    },
-  );
+  ])("rejects every format other than 1 to 13 and names it", (format) => {
+    expect(() => assertSupportedKitFormat(format)).toThrow(
+      new Error(
+        `This project uses kit format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`,
+      ),
+    );
+  });
 });

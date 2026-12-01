@@ -14,7 +14,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { UpdateArgs } from "../args.js";
 import { fileHash } from "../assemble/hash.js";
-import { readKitConfig } from "../kit/kit-config.js";
+import { readSourceKitConfig } from "../kit/kit-config.js";
 import { assertSupportedKitFormat } from "../kit/kit-format.js";
 import { cloneKitVersion, kitSourceLocation } from "../kit/source.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
@@ -402,10 +402,13 @@ export async function update(
 }
 
 async function bundleKitVersion(bundleKitDir: string): Promise<string | null> {
-  if (!existsSync(join(bundleKitDir, "kit", "kit.json"))) {
+  if (
+    !existsSync(join(bundleKitDir, "gato", "gato.json")) &&
+    !existsSync(join(bundleKitDir, "kit", "kit.json"))
+  ) {
     return null;
   }
-  return (await readKitConfig(bundleKitDir)).version;
+  return (await readSourceKitConfig(bundleKitDir)).version;
 }
 
 async function delegateToTarget(input: {

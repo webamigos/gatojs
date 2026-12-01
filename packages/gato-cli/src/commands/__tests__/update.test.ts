@@ -1568,13 +1568,30 @@ describe("update: kitFormat, ejected and seed files", () => {
     ]);
   });
 
-  it("a target kit with kitFormat 99 stops with the update gato-cli message and changes nothing", async () => {
+  it("a target source with gatoFormat 99 stops with the update gato-cli message and changes nothing", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
         await changeAuthModule(kitDir);
-        await editJson(kitDir, "kit/kit.json", (json) => {
-          json.kitFormat = 99;
+        const legacy = JSON.parse(
+          await readFile(join(kitDir, "kit/kit.json"), "utf8"),
+        ) as Record<string, unknown>;
+        await mkdir(join(kitDir, "gato"), { recursive: true });
+        await cp(join(kitDir, "kit/modules"), join(kitDir, "gato/modules"), {
+          recursive: true,
         });
+        await writeFile(
+          join(kitDir, "gato/gato.json"),
+          JSON.stringify({
+            version: "0.2.0",
+            repo: legacy.repo,
+            gatoFormat: 99,
+            gatoOnly: legacy.kitOnly,
+            placeholders: legacy.placeholders,
+            placeholderFiles: legacy.placeholderFiles,
+            generatedFiles: legacy.generatedFiles,
+            managedFiles: legacy.managedFiles,
+          }),
+        );
       },
     });
     const before = await snapshotTree(setup.dir);

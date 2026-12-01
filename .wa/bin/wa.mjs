@@ -209,7 +209,7 @@ var require_lib = __commonJS({
 // src/bin.ts
 import { dirname as dirname9, join as join16, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
+import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
 
 // src/args.ts
@@ -1153,7 +1153,8 @@ var SUPPORTED_KIT_FORMATS = [
   9,
   10,
   11,
-  12
+  12,
+  13
 ];
 function assertSupportedKitFormat(format) {
   if (!SUPPORTED_KIT_FORMATS.includes(format)) {
@@ -21737,9 +21738,122 @@ async function generate(projectDir) {
   return { changed: changed.map((p) => p.file), skillLinks };
 }
 
-// src/kit/kit-config.ts
-import { readdir as readdir3, readFile as readFile6 } from "node:fs/promises";
+// src/source/config.ts
+import { readdir as readdir3, readFile as readFile6, stat as stat5 } from "node:fs/promises";
 import { basename, join as join7 } from "node:path";
+var placeholdersSchema = external_exports.object({
+  projectName: external_exports.string(),
+  projectSlug: external_exports.string(),
+  projectSnake: external_exports.string()
+});
+var sourceConfigSchema = external_exports.object({
+  version: external_exports.string().min(1),
+  repo: external_exports.string().min(1),
+  gatoFormat: external_exports.number().int().positive(),
+  gatoOnly: external_exports.array(external_exports.string()),
+  placeholders: placeholdersSchema,
+  placeholderFiles: external_exports.array(external_exports.string()),
+  generatedFiles: external_exports.array(external_exports.string()),
+  managedFiles: external_exports.array(external_exports.string()),
+  seedFiles: external_exports.array(external_exports.string()).default([])
+});
+var legacyKitConfigSchema = external_exports.object({
+  version: external_exports.string().min(1),
+  repo: external_exports.string().min(1),
+  kitFormat: external_exports.number().int().positive().default(1),
+  kitOnly: external_exports.array(external_exports.string()),
+  placeholders: external_exports.object({
+    projectName: external_exports.string(),
+    projectSlug: external_exports.string(),
+    projectSnake: external_exports.string()
+  }),
+  placeholderFiles: external_exports.array(external_exports.string()),
+  generatedFiles: external_exports.array(external_exports.string()),
+  managedFiles: external_exports.array(external_exports.string()),
+  seedFiles: external_exports.array(external_exports.string()).default([])
+});
+var GATO_CONFIG_PATH = "gato/gato.json";
+var GATO_MODULES_DIR = "gato/modules";
+var LEGACY_CONFIG_PATH = "kit/kit.json";
+var LEGACY_MODULES_DIR = "kit/modules";
+var FIRST_GATO_FORMAT = 13;
+function isMissing(error62) {
+  return error62.code === "ENOENT";
+}
+function notACheckout(dir) {
+  return new Error(
+    `No ${GATO_CONFIG_PATH} in ${dir}; this is not a GatoJS checkout`
+  );
+}
+async function readOptional(path2) {
+  try {
+    return await readFile6(path2, "utf8");
+  } catch (error62) {
+    if (isMissing(error62)) {
+      return null;
+    }
+    throw error62;
+  }
+}
+async function exists2(path2) {
+  try {
+    await stat5(path2);
+    return true;
+  } catch (error62) {
+    if (isMissing(error62)) {
+      return false;
+    }
+    throw error62;
+  }
+}
+async function readSourceConfig(dir) {
+  const raw = await readOptional(join7(dir, GATO_CONFIG_PATH));
+  if (raw !== null) {
+    return sourceConfigSchema.parse(JSON.parse(raw));
+  }
+  const legacyRaw = await readOptional(join7(dir, LEGACY_CONFIG_PATH));
+  if (legacyRaw === null) {
+    throw notACheckout(dir);
+  }
+  const { kitFormat, kitOnly, ...rest } = legacyKitConfigSchema.parse(
+    JSON.parse(legacyRaw)
+  );
+  if (kitFormat >= FIRST_GATO_FORMAT) {
+    throw new Error(
+      `${LEGACY_CONFIG_PATH} in ${dir} is a compatibility stub (format ${kitFormat}); this checkout has no ${GATO_CONFIG_PATH}`
+    );
+  }
+  return { ...rest, gatoFormat: kitFormat, gatoOnly: kitOnly };
+}
+async function sourceLayout(dir) {
+  if (await exists2(join7(dir, GATO_CONFIG_PATH))) {
+    return "gato";
+  }
+  if (await exists2(join7(dir, LEGACY_CONFIG_PATH))) {
+    return "legacy";
+  }
+  throw notACheckout(dir);
+}
+async function readSourceManifests(dir) {
+  const relativeModulesDir = await sourceLayout(dir) === "gato" ? GATO_MODULES_DIR : LEGACY_MODULES_DIR;
+  const modulesDir = join7(dir, relativeModulesDir);
+  const entries = (await readdir3(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
+  const manifests = [];
+  for (const { fileName, name } of entries) {
+    const manifest = moduleManifestSchema.parse(
+      JSON.parse(await readFile6(join7(modulesDir, fileName), "utf8"))
+    );
+    if (manifest.name !== name) {
+      throw new Error(
+        `${relativeModulesDir}/${fileName}: name "${manifest.name}" does not match the file name`
+      );
+    }
+    manifests.push(manifest);
+  }
+  return manifests;
+}
+
+// src/kit/kit-config.ts
 var kitConfigSchema = external_exports.object({
   version: external_exports.string().min(1),
   repo: external_exports.string().min(1),
@@ -21755,36 +21869,9 @@ var kitConfigSchema = external_exports.object({
   managedFiles: external_exports.array(external_exports.string()),
   seedFiles: external_exports.array(external_exports.string()).default([])
 });
-async function readKitConfig(kitDir) {
-  let raw;
-  try {
-    raw = await readFile6(join7(kitDir, "kit/kit.json"), "utf8");
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      throw new Error(
-        `No kit/kit.json in ${kitDir} \u2014 this is not a GatoJS repository`
-      );
-    }
-    throw error62;
-  }
-  return kitConfigSchema.parse(JSON.parse(raw));
-}
-async function readKitManifests(kitDir) {
-  const modulesDir = join7(kitDir, "kit/modules");
-  const entries = (await readdir3(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
-  const manifests = [];
-  for (const { fileName, name } of entries) {
-    const manifest = moduleManifestSchema.parse(
-      JSON.parse(await readFile6(join7(modulesDir, fileName), "utf8"))
-    );
-    if (manifest.name !== name) {
-      throw new Error(
-        `kit/modules/${fileName}: name "${manifest.name}" does not match the file name`
-      );
-    }
-    manifests.push(manifest);
-  }
-  return manifests;
+async function readSourceKitConfig(dir) {
+  const { gatoFormat, gatoOnly, ...rest } = await readSourceConfig(dir);
+  return { ...rest, kitFormat: gatoFormat, kitOnly: gatoOnly };
 }
 
 // src/kit/source.ts
@@ -21825,7 +21912,7 @@ async function cloneKit(input2) {
 }
 async function cloneKitVersion(input2) {
   const target = await cloneKit(input2);
-  const config2 = await readKitConfig(target);
+  const config2 = await readSourceKitConfig(target);
   if (config2.version !== input2.version) {
     throw new Error(
       `Kit in ${target} has version ${config2.version}, expected ${input2.version}`
@@ -21852,7 +21939,7 @@ async function resolveKitSource(input2) {
       name: "wa-kit"
     });
   }
-  const config2 = await readKitConfig(source);
+  const config2 = await readSourceKitConfig(source);
   if (config2.version !== state.kitVersion) {
     throw new Error(
       `Kit in ${source} has version ${config2.version}, the project uses ${state.kitVersion}`
@@ -21944,8 +22031,8 @@ async function add(options) {
       `Module ${module} is a project module; rename it or remove its projectModules entry`
     );
   }
-  const config2 = await readKitConfig(kitDir);
-  const manifests = await readKitManifests(kitDir);
+  const config2 = await readSourceKitConfig(kitDir);
+  const manifests = await readSourceManifests(kitDir);
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules)
   );
@@ -22348,8 +22435,8 @@ function assertKitDir(kitDir) {
   if (!existsSync2(kitDir)) {
     throw new Error(`--kit: ${kitDir} does not exist`);
   }
-  if (!existsSync2(join10(kitDir, "kit/kit.json"))) {
-    throw new Error(`${kitDir} is not a GatoJS checkout (no kit/kit.json)`);
+  if (!existsSync2(join10(kitDir, "gato/gato.json")) && !existsSync2(join10(kitDir, "kit/kit.json"))) {
+    throw new Error(`${kitDir} is not a GatoJS checkout (no gato/gato.json)`);
   }
 }
 async function create(options) {
@@ -22363,9 +22450,9 @@ async function create(options) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
   assertKitDir(options.kitDir);
-  const config2 = await readKitConfig(options.kitDir);
+  const config2 = await readSourceKitConfig(options.kitDir);
   assertSupportedKitFormat(config2.kitFormat);
-  const available = await readKitManifests(options.kitDir);
+  const available = await readSourceManifests(options.kitDir);
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
   const resolved = resolveModules(answers.modules, available);
@@ -22788,10 +22875,10 @@ function selectManifests(modules, available, version2) {
   });
 }
 async function readKitSnapshot(kitDir, modules, names) {
-  const config2 = await readKitConfig(kitDir);
+  const config2 = await readSourceKitConfig(kitDir);
   const manifests = selectManifests(
     modules,
-    await readKitManifests(kitDir),
+    await readSourceManifests(kitDir),
     config2.version
   );
   const available = await assemblableFiles(kitDir, config2);
@@ -22832,7 +22919,7 @@ import {
   readFile as readFile11,
   rm as rm5,
   rmdir as rmdir4,
-  stat as stat5,
+  stat as stat6,
   writeFile as writeFile8
 } from "node:fs/promises";
 import { dirname as dirname7, join as join13, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
@@ -23180,7 +23267,7 @@ async function rememberOriginal(absolute) {
   if (!content) {
     return null;
   }
-  const mode = (await stat5(absolute)).mode & PERMISSION_BITS2;
+  const mode = (await stat6(absolute)).mode & PERMISSION_BITS2;
   return { path: absolute, content, mode };
 }
 async function applyWrite(projectDir, { file: file2, absolute }) {
@@ -23396,10 +23483,10 @@ async function update(options) {
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync3(join13(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync3(join13(bundleKitDir2, "gato", "gato.json")) && !existsSync3(join13(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
-  return (await readKitConfig(bundleKitDir2)).version;
+  return (await readSourceKitConfig(bundleKitDir2)).version;
 }
 async function delegateToTarget(input2) {
   const { args, targetKitDir } = input2;
@@ -25445,12 +25532,17 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
   });
 });
 
-// src/commands/kit-sync.ts
-import { readFile as readFile12 } from "node:fs/promises";
+// src/commands/state-sync.ts
+import { existsSync as existsSync4 } from "node:fs";
+import { mkdir as mkdir8, readdir as readdir6, readFile as readFile12, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
 import { join as join15 } from "node:path";
-async function readExisting(kitDir) {
+var STATE_PATH = ".wa/kit.json";
+var GATO_CONFIG_PATH2 = "gato/gato.json";
+var STUB_CONFIG_PATH = "kit/kit.json";
+var STUB_MODULES_DIR = "kit/modules";
+async function readOptional2(path2) {
   try {
-    return await readFile12(join15(kitDir, ".wa/kit.json"), "utf8");
+    return await readFile12(path2, "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -25465,15 +25557,14 @@ function readExistingOwnState(raw) {
   const { projectModules, ejected } = kitStateSchema.parse(JSON.parse(raw));
   return { projectModules, ejected };
 }
-async function kitSync(kitDir) {
-  const config2 = await readKitConfig(kitDir);
-  const manifests = await readKitManifests(kitDir);
-  const before = await readExisting(kitDir);
+async function writeProjectState(dir, config2, manifests) {
+  const path2 = join15(dir, STATE_PATH);
+  const before = await readOptional2(path2);
   const { projectModules, ejected } = readExistingOwnState(before);
-  const state = {
+  await writeKitState(dir, {
     kitVersion: config2.version,
     kitRepo: config2.repo,
-    kitFormat: config2.kitFormat,
+    kitFormat: config2.gatoFormat,
     project: {
       name: config2.placeholders.projectName,
       slug: config2.placeholders.projectSlug
@@ -25487,9 +25578,72 @@ async function kitSync(kitDir) {
     ),
     projectModules,
     ejected
-  };
-  await writeKitState(kitDir, state);
-  return { changed: before !== await readExisting(kitDir) };
+  });
+  return before !== await readOptional2(path2);
+}
+function toJson(value) {
+  return `${JSON.stringify(value, null, 2)}
+`;
+}
+async function writeIfDifferent(path2, content) {
+  if (await readOptional2(path2) === content) {
+    return false;
+  }
+  await writeFile10(path2, content);
+  return true;
+}
+function stubConfig(config2) {
+  return toJson({
+    version: config2.version,
+    repo: config2.repo,
+    kitFormat: config2.gatoFormat,
+    kitOnly: ["**"],
+    placeholders: config2.placeholders,
+    placeholderFiles: [],
+    generatedFiles: [],
+    managedFiles: []
+  });
+}
+function stubManifest(manifest) {
+  return toJson({
+    name: manifest.name,
+    version: manifest.version,
+    description: manifest.description,
+    requires: manifest.requires
+  });
+}
+async function writeStubs(dir, config2, manifests) {
+  const modulesDir = join15(dir, STUB_MODULES_DIR);
+  await mkdir8(modulesDir, { recursive: true });
+  const changes = [
+    await writeIfDifferent(join15(dir, STUB_CONFIG_PATH), stubConfig(config2))
+  ];
+  const wanted = new Set(manifests.map(({ name }) => `${name}.json`));
+  for (const fileName of await readdir6(modulesDir)) {
+    if (fileName.endsWith(".json") && !wanted.has(fileName)) {
+      await rm7(join15(modulesDir, fileName));
+      changes.push(true);
+    }
+  }
+  for (const manifest of manifests) {
+    changes.push(
+      await writeIfDifferent(
+        join15(modulesDir, `${manifest.name}.json`),
+        stubManifest(manifest)
+      )
+    );
+  }
+  return changes.includes(true);
+}
+async function stateSync(dir) {
+  const config2 = await readSourceConfig(dir);
+  const manifests = await readSourceManifests(dir);
+  const stateChanged = await writeProjectState(dir, config2, manifests);
+  if (!existsSync4(join15(dir, GATO_CONFIG_PATH2))) {
+    return { changed: stateChanged };
+  }
+  const stubsChanged = await writeStubs(dir, config2, manifests);
+  return { changed: stateChanged || stubsChanged };
 }
 
 // src/commands/list.ts
@@ -25559,6 +25713,7 @@ function usage(name) {
     `  ${name} doctor --files`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--kit <path|url>]`,
+    `  ${name} state sync`,
     `  ${name} kit sync`,
     `  ${name} skills link`,
     `  ${name} help`,
@@ -25568,7 +25723,11 @@ function usage(name) {
     "then the kitRepo from .wa/kit.json at tag v<kitVersion>."
   ].join("\n");
 }
-var SUBCOMMANDS = { kit: "sync", skills: "link" };
+var SUBCOMMANDS = {
+  state: "sync",
+  kit: "sync",
+  skills: "link"
+};
 function isKnownCommand(argv) {
   const [command, subcommand] = argv;
   if (Object.hasOwn(SUBCOMMANDS, command)) {
@@ -25624,7 +25783,7 @@ function cliDependency(input2) {
 }
 
 // src/bin.ts
-var identity = { name: "wa", version: "0.20.0" };
+var identity = { name: "wa", version: "0.21.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);
@@ -25640,13 +25799,13 @@ async function listCommand(kit) {
         runner: spawnRunner,
         tmpDir
       });
-      available = await readKitManifests(kitDir);
+      available = await readSourceManifests(kitDir);
     } catch (error62) {
       availableError = error62 instanceof Error ? error62.message : String(error62);
     }
     list({ state, available, availableError, log: console.log });
   } finally {
-    await rm7(tmpDir, { recursive: true });
+    await rm8(tmpDir, { recursive: true });
   }
 }
 async function ejectCommand(argv) {
@@ -25673,7 +25832,7 @@ async function ejectCommand(argv) {
       log: console.log
     });
   } finally {
-    await rm7(tmpDir, { recursive: true });
+    await rm8(tmpDir, { recursive: true });
   }
 }
 function printSkillLinks(report) {
@@ -25697,8 +25856,8 @@ async function main(argv) {
     return meta3.exitCode;
   }
   const [command] = argv;
-  if (command === "kit") {
-    const { changed: changed2 } = await kitSync(process.cwd());
+  if (command === "state" || command === "kit") {
+    const { changed: changed2 } = await stateSync(process.cwd());
     console.log(changed2 ? "Updated .wa/kit.json" : "No changes");
     return 0;
   }

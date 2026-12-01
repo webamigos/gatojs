@@ -25,13 +25,6 @@
       "reason": "equivalent: ends.length !== 1 already rules out a missing end; the condition only narrows the type for TypeScript"
     },
     {
-      "file": "src/commands/kit-sync.ts",
-      "mutator": "ConditionalExpression",
-      "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
-      "replacement": "true",
-      "reason": "equivalent: on an error other than ENOENT, writeKitState throws the same error on write; at most the place of the error changes"
-    },
-    {
       "file": "src/manifest/schema.ts",
       "mutator": "ObjectLiteral",
       "original": "{\n    message: 'locales must include \"pl\"',\n  }",
@@ -184,6 +177,20 @@
       "original": "\"legacy\"",
       "replacement": "\"\"",
       "reason": "equivalent: the layout is only compared with \"gato\""
+    },
+    {
+      "file": "src/commands/state-sync.ts",
+      "mutator": "ConditionalExpression",
+      "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
+      "replacement": "true",
+      "reason": "equivalent: on an error other than ENOENT, the write of .wa/kit.json or of the stub that follows throws the same error; at most the place of the error changes (moved from kit-sync.ts)"
+    },
+    {
+      "file": "src/kit/kit-config.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string (lines 30 and 58)"
     }
   ]
 }

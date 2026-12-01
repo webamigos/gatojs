@@ -26,7 +26,8 @@ import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { generate } from "../generate/index.js";
 import { assemblableFiles } from "../kit/files.js";
-import { readKitConfig, readKitManifests } from "../kit/kit-config.js";
+import { readSourceKitConfig } from "../kit/kit-config.js";
+import { readSourceManifests } from "../source/config.js";
 import type { KitConfig } from "../kit/kit-config.js";
 import { assertSupportedKitFormat } from "../kit/kit-format.js";
 import { writeKitState } from "../manifest/kit-state.js";
@@ -291,8 +292,11 @@ function assertKitDir(kitDir: string): void {
   if (!existsSync(kitDir)) {
     throw new Error(`--kit: ${kitDir} does not exist`);
   }
-  if (!existsSync(join(kitDir, "kit/kit.json"))) {
-    throw new Error(`${kitDir} is not a GatoJS checkout (no kit/kit.json)`);
+  if (
+    !existsSync(join(kitDir, "gato/gato.json")) &&
+    !existsSync(join(kitDir, "kit/kit.json"))
+  ) {
+    throw new Error(`${kitDir} is not a GatoJS checkout (no gato/gato.json)`);
   }
 }
 
@@ -309,9 +313,9 @@ export async function create(
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
   assertKitDir(options.kitDir);
-  const config = await readKitConfig(options.kitDir);
+  const config = await readSourceKitConfig(options.kitDir);
   assertSupportedKitFormat(config.kitFormat);
-  const available = await readKitManifests(options.kitDir);
+  const available = await readSourceManifests(options.kitDir);
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
   const resolved = resolveModules(answers.modules, available);

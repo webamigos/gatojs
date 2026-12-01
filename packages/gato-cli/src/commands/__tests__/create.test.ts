@@ -306,11 +306,11 @@ describe("create: składanie projektu", () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  it("a kitDir without kit/kit.json is rejected as not a GatoJS checkout", async () => {
+  it("a kitDir with neither gato/gato.json nor kit/kit.json is rejected as not a GatoJS checkout", async () => {
     const emptyKit = await makeTempDir();
     await expect(
       messageOf(create(opts({ kitDir: emptyKit, yes: true }))),
-    ).resolves.toBe(`${emptyKit} is not a GatoJS checkout (no kit/kit.json)`);
+    ).resolves.toBe(`${emptyKit} is not a GatoJS checkout (no gato/gato.json)`);
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });
 
@@ -707,6 +707,26 @@ describe("create: kitFormat and seed files", () => {
     await writeFile(configPath, `${JSON.stringify(json, null, 2)}\n`);
   }
 
+  async function writeGatoConfigWithFormat(gatoFormat: number): Promise<void> {
+    const legacy = JSON.parse(
+      await readFile(join(kit, "kit/kit.json"), "utf8"),
+    ) as Record<string, unknown>;
+    await mkdir(join(kit, "gato"), { recursive: true });
+    await writeFile(
+      join(kit, "gato/gato.json"),
+      JSON.stringify({
+        version: legacy.version,
+        repo: legacy.repo,
+        gatoFormat,
+        gatoOnly: legacy.kitOnly,
+        placeholders: legacy.placeholders,
+        placeholderFiles: legacy.placeholderFiles,
+        generatedFiles: legacy.generatedFiles,
+        managedFiles: legacy.managedFiles,
+      }),
+    );
+  }
+
   it("writes kitFormat 2 of the fixture kit into .wa/kit.json after kitRepo", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
@@ -742,10 +762,8 @@ describe("create: kitFormat and seed files", () => {
     expect(JSON.parse(await read(dir, ".wa/kit.json")).kitFormat).toBe(1);
   });
 
-  it("a kit with kitFormat 99 stops with the update gato-cli message and creates no directory", async () => {
-    await editKitConfig((json) => {
-      json.kitFormat = 99;
-    });
+  it("a source with gatoFormat 99 stops with the update gato-cli message and creates no directory", async () => {
+    await writeGatoConfigWithFormat(99);
     const dir = join(tmp, "acme-shop");
     await expect(
       messageOf(create(opts({ target: dir, yes: true, install: true }))),
@@ -756,10 +774,8 @@ describe("create: kitFormat and seed files", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("a kit with kitFormat 99 leaves an existing empty target empty", async () => {
-    await editKitConfig((json) => {
-      json.kitFormat = 99;
-    });
+  it("a source with gatoFormat 99 leaves an existing empty target empty", async () => {
+    await writeGatoConfigWithFormat(99);
     const dir = join(tmp, "acme-shop");
     await mkdir(dir);
     await expect(create(opts({ target: dir, yes: true }))).rejects.toThrow(
@@ -768,10 +784,8 @@ describe("create: kitFormat and seed files", () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it("an interactive create from a kit with kitFormat 99 stops before any question or log line", async () => {
-    await editKitConfig((json) => {
-      json.kitFormat = 99;
-    });
+  it("an interactive create from a source with gatoFormat 99 stops before any question or log line", async () => {
+    await writeGatoConfigWithFormat(99);
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter([]);
     await expect(

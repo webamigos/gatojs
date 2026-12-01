@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import type { KitState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
-import { readKitConfig } from "./kit-config.js";
+import { readSourceKitConfig } from "./kit-config.js";
 
 const REMOTE_PREFIXES = ["https://", "ssh://", "file://", "git@"];
 
@@ -55,7 +55,7 @@ export async function cloneKitVersion(input: {
   name: string;
 }): Promise<string> {
   const target = await cloneKit(input);
-  const config = await readKitConfig(target);
+  const config = await readSourceKitConfig(target);
   if (config.version !== input.version) {
     throw new Error(
       `Kit in ${target} has version ${config.version}, expected ${input.version}`,
@@ -98,7 +98,7 @@ export async function resolveKitSource(input: {
       name: "wa-kit",
     });
   }
-  const config = await readKitConfig(source);
+  const config = await readSourceKitConfig(source);
   if (config.version !== state.kitVersion) {
     throw new Error(
       `Kit in ${source} has version ${config.version}, the project uses ${state.kitVersion}`,
