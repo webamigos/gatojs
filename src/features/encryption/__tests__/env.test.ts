@@ -7,8 +7,8 @@ const OWN_KEY =
 const OWN_KEY_BASE64 = "wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t8=";
 const REQUIRED_MESSAGE =
   'ENCRYPTION_MASTER_KEY is required when ENCRYPTION_PROVIDER is "local"';
-const EXAMPLE_IN_PRODUCTION_MESSAGE =
-  "must not be the .env.example value in production";
+const EXAMPLE_IN_STAGING_OR_PRODUCTION_MESSAGE =
+  "must not be the .env.example value in staging or production";
 
 const validCore = {
   DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/wa",
@@ -21,6 +21,7 @@ function parse(input: {
   ENCRYPTION_PROVIDER?: string;
   ENCRYPTION_MASTER_KEY?: string;
   NODE_ENV?: string;
+  TARGET_ENV?: string;
 }) {
   return envSchema.safeParse({ NODE_ENV: "development", ...input });
 }
@@ -143,7 +144,7 @@ describe("envSchema encryption", () => {
     ).toEqual([
       {
         path: ["ENCRYPTION_MASTER_KEY"],
-        message: EXAMPLE_IN_PRODUCTION_MESSAGE,
+        message: EXAMPLE_IN_STAGING_OR_PRODUCTION_MESSAGE,
       },
     ]);
   });
@@ -159,7 +160,7 @@ describe("envSchema encryption", () => {
     expect(issues).toEqual([
       {
         path: ["ENCRYPTION_MASTER_KEY"],
-        message: EXAMPLE_IN_PRODUCTION_MESSAGE,
+        message: EXAMPLE_IN_STAGING_OR_PRODUCTION_MESSAGE,
       },
     ]);
   });
@@ -230,5 +231,119 @@ describe("startup report with the encryption module", () => {
     expect(
       checkEnv({ ...validCore, ENCRYPTION_MASTER_KEY: OWN_KEY }, [envSchema]),
     ).toMatchObject({ ok: true });
+  });
+});
+
+describe("envSchema encryption: the example key follows TARGET_ENV", () => {
+  it.each([
+    ["TARGET_ENV=staging", { TARGET_ENV: "staging" }],
+    ["TARGET_ENV=production", { TARGET_ENV: "production" }],
+    ["TARGET_ENV=' STAGING '", { TARGET_ENV: " STAGING " }],
+    [
+      "TARGET_ENV=staging with NODE_ENV=development",
+      { TARGET_ENV: "staging", NODE_ENV: "development" },
+    ],
+    [
+      "TARGET_ENV=production with NODE_ENV=test",
+      { TARGET_ENV: "production", NODE_ENV: "test" },
+    ],
+  ])("%s rejects the .env.example master key", (_, source) => {
+    expect(
+      issuesOf(
+        parse({
+          ENCRYPTION_MASTER_KEY: EXAMPLE_ENCRYPTION_MASTER_KEY,
+          ...source,
+        }),
+      ),
+    ).toEqual([
+      {
+        path: ["ENCRYPTION_MASTER_KEY"],
+        message: "must not be the .env.example value in staging or production",
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "TARGET_ENV=e2e with NODE_ENV=production",
+      { TARGET_ENV: "e2e", NODE_ENV: "production" },
+    ],
+    [
+      "TARGET_ENV=ci with NODE_ENV=production",
+      { TARGET_ENV: "ci", NODE_ENV: "production" },
+    ],
+    ["TARGET_ENV=local", { TARGET_ENV: "local" }],
+    ["TARGET_ENV=test", { TARGET_ENV: "test" }],
+  ])("%s accepts the .env.example master key", (_, source) => {
+    expect(
+      parse({
+        ENCRYPTION_MASTER_KEY: EXAMPLE_ENCRYPTION_MASTER_KEY,
+        ...source,
+      }),
+    ).toStrictEqual({
+      success: true,
+      data: {
+        ENCRYPTION_PROVIDER: "local",
+        ENCRYPTION_MASTER_KEY: EXAMPLE_ENCRYPTION_MASTER_KEY,
+      },
+    });
+  });
+
+  it("TARGET_ENV=staging accepts an own key and returns only the provider and the key", () => {
+    expect(
+      envSchema.parse({
+        ENCRYPTION_MASTER_KEY: OWN_KEY,
+        TARGET_ENV: "staging",
+        NODE_ENV: "production",
+      }),
+    ).toStrictEqual({
+      ENCRYPTION_PROVIDER: "local",
+      ENCRYPTION_MASTER_KEY: OWN_KEY,
+    });
+  });
+
+  it("the startup check in staging reports the example key under ENCRYPTION_MASTER_KEY", () => {
+    expect(
+      checkEnv(
+        {
+          ...validCore,
+          SMTP_URL: "smtp://127.0.0.1:1025",
+          TARGET_ENV: "staging",
+          ENCRYPTION_MASTER_KEY: EXAMPLE_ENCRYPTION_MASTER_KEY,
+        },
+        [envSchema],
+      ),
+    ).toEqual({
+      ok: false,
+      issues: [
+        {
+          name: "ENCRYPTION_MASTER_KEY",
+          message:
+            "must not be the .env.example value in staging or production",
+        },
+      ],
+    });
+  });
+
+  it("the startup check with an unknown TARGET_ENV reports TARGET_ENV instead of crashing", () => {
+    expect(
+      checkEnv(
+        {
+          ...validCore,
+          SMTP_URL: "smtp://127.0.0.1:1025",
+          TARGET_ENV: "prod",
+          ENCRYPTION_MASTER_KEY: EXAMPLE_ENCRYPTION_MASTER_KEY,
+        },
+        [envSchema],
+      ),
+    ).toEqual({
+      ok: false,
+      issues: expect.arrayContaining([
+        {
+          name: "TARGET_ENV",
+          message: "must be one of local, test, e2e, ci, staging, production",
+        },
+      ]),
+    });
   });
 });

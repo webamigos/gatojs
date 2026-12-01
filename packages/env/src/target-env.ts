@@ -62,3 +62,30 @@ export function resolveTargetEnv(
   const [issue] = result.error.issues;
   throw new Error(`${issue.path.join(".")}: ${issue.message}`);
 }
+
+export function targetEnvOrUndefined(
+  source: Record<string, unknown>,
+): TargetEnv | undefined {
+  const result = targetEnvSourceSchema.safeParse({
+    NODE_ENV: source.NODE_ENV,
+    TARGET_ENV: source.TARGET_ENV,
+  });
+  return result.success ? result.data.TARGET_ENV : undefined;
+}
+
+const TARGET_ENVS_REFUSING_EXAMPLE_VALUES: readonly TargetEnv[] = [
+  "staging",
+  "production",
+];
+
+export const EXAMPLE_VALUE_REFUSED_MESSAGE =
+  "must not be the .env.example value in staging or production";
+
+export function refusesExampleValues(
+  targetEnv: TargetEnv | undefined,
+): boolean {
+  return (
+    targetEnv !== undefined &&
+    TARGET_ENVS_REFUSING_EXAMPLE_VALUES.includes(targetEnv)
+  );
+}

@@ -2,7 +2,9 @@ import { z } from "zod";
 import { blankAsUndefined, flag, httpUrl } from "./fragments";
 import { MAIL_PROVIDERS, mailRules } from "./mail";
 import {
+  EXAMPLE_VALUE_REFUSED_MESSAGE,
   nodeEnvField,
+  refusesExampleValues,
   targetEnvField,
   withResolvedTargetEnv,
 } from "./target-env";
@@ -74,11 +76,11 @@ const coreEnvObject = z
   })
   .refine(
     (value) =>
-      value.NODE_ENV !== "production" ||
+      !refusesExampleValues(withResolvedTargetEnv(value).TARGET_ENV) ||
       value.BETTER_AUTH_SECRET !== EXAMPLE_BETTER_AUTH_SECRET,
     {
       path: ["BETTER_AUTH_SECRET"],
-      message: "must not be the .env.example value in production",
+      message: EXAMPLE_VALUE_REFUSED_MESSAGE,
     },
   )
   .transform(withResolvedTargetEnv);

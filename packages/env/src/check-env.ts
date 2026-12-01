@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { coreEnvSchema, type CoreEnv } from "./core-env-schema";
+import { envWarnings } from "./mail";
 
 export type EnvSource = Record<string, string | undefined>;
 
@@ -13,6 +14,7 @@ export type EnvCheck =
 
 export interface StartupIo {
   error: (message: string) => void;
+  warn: (message: string) => void;
   exit: (code: number) => void;
 }
 
@@ -76,6 +78,10 @@ export function verifyEnvOnStartup(
   if (!result.ok) {
     io.error(formatEnvReport(result.issues));
     io.exit(1);
+    return;
+  }
+  for (const warning of envWarnings(result.env)) {
+    io.warn(warning);
   }
 }
 
@@ -83,5 +89,7 @@ export function verifyEnvOnStartup(
 export const processStartupIo: StartupIo = {
   // eslint-disable-next-line no-console -- the startup report goes to stderr before the logger exists
   error: (message: string) => console.error(message),
+  // eslint-disable-next-line no-console -- startup warnings go to stderr before the logger exists
+  warn: (message: string) => console.warn(message),
   exit: (code: number) => process.exit(code),
 };

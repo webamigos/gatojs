@@ -1,5 +1,6 @@
 import type { CoreEnv } from "./core-env-schema";
 import { allOrNone, requiredForProvider, type EnvRule } from "./rules";
+import { targetEnvOrUndefined, type TargetEnv } from "./target-env";
 
 export const MAIL_PROVIDERS = ["smtp", "resend", "console"] as const;
 
@@ -116,17 +117,23 @@ const smtpUrlExcludesSplitSettings: EnvRule = (env, ctx) => {
   }
 };
 
+const PROVIDER_VARIABLES = [
+  "MAIL_PROVIDER",
+  "SMTP_HOST",
+  "SMTP_URL",
+  "RESEND_API_KEY",
+] as const;
+
+type ProviderVariable = (typeof PROVIDER_VARIABLES)[number];
+
+function providerConfigured(
+  env: Partial<Record<ProviderVariable, unknown>>,
+): boolean {
+  return PROVIDER_VARIABLES.some((name) => isSet(env[name]));
+}
+
 const productionNeedsProvider: EnvRule = (env, ctx) => {
-  const configured = [
-    "MAIL_PROVIDER",
-    "SMTP_HOST",
-    "SMTP_URL",
-    "RESEND_API_KEY",
-  ];
-  if (
-    env.NODE_ENV === "production" &&
-    !configured.some((name) => isSet(env[name]))
-  ) {
+  if (targetEnvOrUndefined(env) === "production" && !providerConfigured(env)) {
     ctx.addIssue({
       code: "custom",
       path: ["MAIL_PROVIDER"],
@@ -149,3 +156,14 @@ export const mailRules: EnvRule = (env, ctx) => {
     rule(env, ctx);
   }
 };
+
+export type WarningEnv = { TARGET_ENV: TargetEnv } & Partial<
+  Record<ProviderVariable, string | undefined>
+>;
+
+export function envWarnings(env: WarningEnv): string[] {
+  if (env.TARGET_ENV === "staging" && !providerConfigured(env)) {
+    return ["no mail provider configured for staging: mail is only logged"];
+  }
+  return [];
+}
