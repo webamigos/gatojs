@@ -233,6 +233,13 @@
       "original": "{ hasGatoConfig: false }",
       "replacement": "{}",
       "reason": "equivalent: undefined hasGatoConfig is falsy and undefined layout defaults to \"wa\""
+    },
+    {
+      "file": "src/manifest/kit-state.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof raw !== \"object\"",
+      "replacement": "false",
+      "reason": "equivalent: parsed JSON is never undefined; null is still caught, and any other non-object fails the Zod schema with the same error"
     }
   ]
 }
