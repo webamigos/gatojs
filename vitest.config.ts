@@ -24,6 +24,7 @@ export default defineConfig({
   },
   test: {
     setupFiles: ["./vitest.setup.ts"],
+    env: { TARGET_ENV: "test" },
     globals: true,
     clearMocks: true,
     passWithNoTests: true,

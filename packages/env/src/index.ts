@@ -24,5 +24,6 @@ export {
   type MailProvider,
   type SmtpOptions,
 } from "./mail";
+export { resolveTargetEnv, TARGET_ENVS, type TargetEnv } from "./target-env";
 export { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
 export { allOrNone, requiredForProvider, type EnvRule } from "./rules";

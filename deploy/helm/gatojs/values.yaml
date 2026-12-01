@@ -17,6 +17,7 @@ existingSecret: ""
 
 # Non-secret variables, the same names as in .env.selfhost.example.
 env:
+  TARGET_ENV: production
   APP_URL: https://app.example.com
   EMAIL_FROM: "WA App <noreply@example.com>"
   MAIL_PROVIDER: smtp

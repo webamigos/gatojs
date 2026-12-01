@@ -55,5 +55,6 @@ export function appEnv(options: {
       process.env.E2E_UPLOADS_DIR ?? join(tmpdir(), "wa-app-e2e-uploads"),
     REDIS_URL: "redis://localhost:6379",
     LOG_LEVEL: "warn",
+    TARGET_ENV: "e2e",
   };
 }
