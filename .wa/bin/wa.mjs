@@ -446,7 +446,7 @@ function parseEjectArgs(argv) {
 }
 
 // src/commands/add.ts
-import { existsSync } from "node:fs";
+import { existsSync as existsSync2 } from "node:fs";
 import {
   lstat as lstat2,
   mkdtemp,
@@ -492,9 +492,27 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 // src/generate/regions.ts
+var REGION_PREFIXES = ["wa", "gato"];
+function hasMarker(lines, prefix, marker) {
+  return lines.some(
+    (line) => line.includes(`${prefix}:${marker}:start`) || line.includes(`${prefix}:${marker}:end`)
+  );
+}
+function regionPrefix(content, file2, marker) {
+  const lines = content.split(/\r?\n/);
+  const used = REGION_PREFIXES.filter(
+    (prefix) => hasMarker(lines, prefix, marker)
+  );
+  if (used.length > 1) {
+    throw new Error(`region ${marker} in ${file2} mixes wa: and gato: markers`);
+  }
+  return used[0] ?? null;
+}
 function replaceRegion(content, file2, marker, body) {
-  const startToken = `wa:${marker}:start`;
-  const endToken = `wa:${marker}:end`;
+  const prefix = regionPrefix(content, file2, marker) ?? "wa";
+  const region = `${prefix}:${marker}`;
+  const startToken = `${region}:start`;
+  const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
   const starts = indicesOf(lines, startToken);
@@ -502,14 +520,14 @@ function replaceRegion(content, file2, marker, body) {
   const [start] = starts;
   const [end] = ends;
   if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
-    throw new Error(`${file2}: malformed region wa:${marker}`);
+    throw new Error(`${file2}: malformed region ${region}`);
   }
   const bodyLines = body === "" ? [] : body.split(/\r?\n/).map((line) => line.replace(/\r$/, ""));
   if (bodyLines.some(
     (line) => line.includes(startToken) || line.includes(endToken)
   )) {
     throw new Error(
-      `${file2}: content of region wa:${marker} contains a region marker`
+      `${file2}: content of region ${region} contains a region marker`
     );
   }
   return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
@@ -655,9 +673,6 @@ var regionTargets = [
   }
 ];
 var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
-function hasAnyRegionMarker(content, marker) {
-  return content.includes(`wa:${marker}:start`) || content.includes(`wa:${marker}:end`);
-}
 async function renderRegionTarget(target, context) {
   let current;
   try {
@@ -669,7 +684,7 @@ async function renderRegionTarget(target, context) {
     throw error62;
   }
   const body = await target.body(context);
-  if (!hasAnyRegionMarker(current, target.marker)) {
+  if (regionPrefix(current, target.file, target.marker) === null) {
     if (body === "") {
       return null;
     }
@@ -685,7 +700,7 @@ async function renderRegionTarget(target, context) {
 }
 
 // src/assemble/hash.ts
-var REGION_START = /wa:([^:\s]+):start/;
+var REGION_START = /(wa|gato):([^:\s]+):start/;
 function stripRegions(content) {
   const lines = content.split("\n");
   const kept = [];
@@ -694,12 +709,13 @@ function stripRegions(content) {
     const line = lines[index];
     kept.push(line);
     index += 1;
-    const region = REGION_START.exec(line)?.[1];
-    if (region === void 0) {
+    const match = REGION_START.exec(line);
+    if (match === null) {
       continue;
     }
+    const endToken = `${match[1]}:${match[2]}:end`;
     const end = lines.findIndex(
-      (candidate, position) => position >= index && candidate.includes(`wa:${region}:end`)
+      (candidate, position) => position >= index && candidate.includes(endToken)
     );
     if (end === -1) {
       continue;
@@ -1137,6 +1153,7 @@ function skillLinkMessages(report) {
 }
 
 // src/manifest/kit-state.ts
+import { existsSync } from "node:fs";
 import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
 import { dirname as dirname3, join as join4 } from "node:path";
 
@@ -20936,19 +20953,47 @@ var kitStateSchema = external_exports.object({
 
 // src/manifest/kit-state.ts
 var KIT_STATE_PATH = ".wa/kit.json";
+var GATO_STATE_PATH = ".gato/state.json";
+function projectLayout(projectDir) {
+  return existsSync(join4(projectDir, GATO_STATE_PATH)) ? "gato" : "wa";
+}
+function stateFilePath(layout) {
+  return layout === "gato" ? GATO_STATE_PATH : KIT_STATE_PATH;
+}
+function kitStatePath(projectDir) {
+  return stateFilePath(projectLayout(projectDir));
+}
+function fromGatoKeys(raw) {
+  if (typeof raw !== "object" || raw === null) {
+    return raw;
+  }
+  const { gatoVersion, gatoRepo, gatoFormat, ...rest } = raw;
+  return {
+    ...rest,
+    kitVersion: gatoVersion,
+    kitRepo: gatoRepo,
+    kitFormat: gatoFormat
+  };
+}
+function parseStateFile(raw, layout) {
+  const json2 = JSON.parse(raw);
+  return kitStateSchema.parse(layout === "gato" ? fromGatoKeys(json2) : json2);
+}
 async function readKitState(projectDir) {
+  const layout = projectLayout(projectDir);
+  const path2 = stateFilePath(layout);
   let raw;
   try {
-    raw = await readFile3(join4(projectDir, KIT_STATE_PATH), "utf8");
+    raw = await readFile3(join4(projectDir, path2), "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       throw new Error(
-        `No .wa/kit.json in ${projectDir} \u2014 this is not a GatoJS project`
+        `No ${path2} in ${projectDir} \u2014 this is not a GatoJS project`
       );
     }
     throw error62;
   }
-  const state = kitStateSchema.parse(JSON.parse(raw));
+  const state = parseStateFile(raw, layout);
   assertSupportedKitFormat(state.kitFormat);
   validateProjectModules(state);
   return state;
@@ -20985,7 +21030,7 @@ function validateProjectModules(state) {
     }
   }
 }
-async function writeKitState(projectDir, state) {
+async function writeKitState(projectDir, state, layout = projectLayout(projectDir)) {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b))
   );
@@ -20997,15 +21042,22 @@ async function writeKitState(projectDir, state) {
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b))
   );
-  const target = join4(projectDir, KIT_STATE_PATH);
+  const target = join4(projectDir, stateFilePath(layout));
+  const header = layout === "gato" ? {
+    gatoVersion: state.kitVersion,
+    gatoRepo: state.kitRepo,
+    gatoFormat: state.kitFormat
+  } : {
+    kitVersion: state.kitVersion,
+    kitRepo: state.kitRepo,
+    kitFormat: state.kitFormat
+  };
   await mkdir3(dirname3(target), { recursive: true });
   await writeFile2(
     target,
     `${JSON.stringify(
       {
-        kitVersion: state.kitVersion,
-        kitRepo: state.kitRepo,
-        kitFormat: state.kitFormat,
+        ...header,
         project: state.project,
         locales: state.locales,
         modules: sortedModules,
@@ -21033,7 +21085,10 @@ import { readFile as readFile4 } from "node:fs/promises";
 import { join as join5 } from "node:path";
 
 // src/generate/registry.ts
-var GENERATED_HEADER = "// generated by GatoJS \u2014 do not edit. Run: npm run wa -- generate";
+function generatedHeader(layout = "wa") {
+  return `// generated by GatoJS \u2014 do not edit. Run: npm run ${layout} -- generate`;
+}
+var GENERATED_HEADER = generatedHeader();
 function identifier(name, suffix) {
   const camel = name.replace(
     /[-_.]+(.)/g,
@@ -21096,12 +21151,13 @@ function usedHelpers(uses) {
   ];
   return order.filter((helper) => uses[helper]);
 }
-function renderLocales(locales) {
-  return `${GENERATED_HEADER}
+function renderLocales(locales, layout = "wa") {
+  return `${generatedHeader(layout)}
 export const locales = ${array2(locales.map((l) => `"${l}"`))} as const;
 `;
 }
 function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
+  const header = generatedHeader(options.layout);
   const withModule = modules.filter((m) => m.hasModuleTs);
   const withEnv = modules.filter((m) => m.hasEnv);
   const withAuth = modules.filter((m) => m.hasAuth);
@@ -21138,7 +21194,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     })
   );
   const data = [
-    GENERATED_HEADER,
+    header,
     dataImports.config,
     ...dataImports.helpers,
     ...moduleImports,
@@ -21159,7 +21215,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     })
   );
   const serverRegistry = [
-    GENERATED_HEADER,
+    header,
     serverRegistryImports.config,
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
@@ -21243,7 +21299,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     })
   );
   const server = [
-    GENERATED_HEADER,
+    header,
     serverImports.config,
     'import type { Locale } from "@/i18n/config";',
     ...serverImports.helpers,
@@ -21278,7 +21334,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   );
   const hasModules = withModule.length > 0;
   const client = [
-    GENERATED_HEADER,
+    header,
     clientImports.config,
     ...clientImports.helpers,
     `import { clientSlotRegistry } from "${SLOTS_MODULE}";`,
@@ -21498,9 +21554,9 @@ function renderUnion(rows) {
   }
   return rows.map((row) => JSON.stringify(row.key)).join(" | ");
 }
-function renderExtensionPointsTs(catalog) {
+function renderExtensionPointsTs(catalog, layout = "wa") {
   return [
-    GENERATED_HEADER,
+    generatedHeader(layout),
     'export type ExtensionPointStability = "stable" | "experimental";',
     "",
     "export interface ExtensionPoint {",
@@ -21581,9 +21637,9 @@ function renderMarkdownTable(rows) {
     )
   ];
 }
-function renderExtensionPointsMarkdown(catalog) {
+function renderExtensionPointsMarkdown(catalog, layout = "wa") {
   return [
-    "<!-- generated by GatoJS \u2014 do not edit. Run: npm run wa -- generate -->",
+    `<!-- generated by GatoJS \u2014 do not edit. Run: npm run ${layout} -- generate -->`,
     "# Extension points",
     "",
     MARKDOWN_INTRO,
@@ -21688,10 +21744,12 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
 }
 async function generate(projectDir) {
   const state = await readKitState(projectDir);
+  const layout = projectLayout(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
-    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE))
+    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
+    layout
   });
   const catalog = await readExtensionPoints(projectDir, features);
   const pending = [];
@@ -21700,9 +21758,9 @@ async function generate(projectDir) {
     [SERVER_ONLY_REGISTRY, registry2.serverRegistry],
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
-    [LOCALES_FILE, renderLocales(state.locales)],
-    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
-    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
+    [LOCALES_FILE, renderLocales(state.locales, layout)],
+    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog, layout)],
+    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog, layout)]
   ]) {
     const current = await readIfExists2(join6(projectDir, file2));
     pending.push({ file: file2, current, next });
@@ -21953,7 +22011,7 @@ function missingDirectories(projectDir, files) {
   const missing = /* @__PURE__ */ new Set();
   for (const file2 of files) {
     let directory = dirname5(file2);
-    while (!existsSync(join9(projectDir, directory))) {
+    while (!existsSync2(join9(projectDir, directory))) {
       missing.add(directory);
       directory = dirname5(directory);
     }
@@ -21998,7 +22056,7 @@ async function rollbackAdd(input2) {
       path: file2,
       run: () => removeModuleFile(join9(projectDir, file2))
     })),
-    ...input2.createdDirectories.filter((directory) => existsSync(join9(projectDir, directory))).map((directory) => ({
+    ...input2.createdDirectories.filter((directory) => existsSync2(join9(projectDir, directory))).map((directory) => ({
       path: directory,
       run: () => rmdir2(join9(projectDir, directory))
     })),
@@ -22007,8 +22065,11 @@ async function rollbackAdd(input2) {
       run: () => restoreFile(join9(projectDir, PACKAGE_JSON2), input2.originalPackageJson)
     },
     {
-      path: KIT_STATE_PATH,
-      run: () => restoreFile(join9(projectDir, KIT_STATE_PATH), input2.originalKitState)
+      path: kitStatePath(projectDir),
+      run: () => restoreFile(
+        join9(projectDir, kitStatePath(projectDir)),
+        input2.originalKitState
+      )
     }
   ];
   for (const step of steps) {
@@ -22061,7 +22122,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   const packageJsonPath = join9(projectDir, PACKAGE_JSON2);
   const originalPackageJson = await readFile7(packageJsonPath, "utf8");
   const originalKitState = await readFile7(
-    join9(projectDir, KIT_STATE_PATH),
+    join9(projectDir, kitStatePath(projectDir)),
     "utf8"
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);
@@ -22112,7 +22173,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   log(`npx prisma migrate dev --name add-${module}`);
   const added = toAdd.map((manifest) => manifest.name);
   for (const name of added) {
-    if (existsSync(join9(projectDir, "src", "features", name, "setup.ts"))) {
+    if (existsSync2(join9(projectDir, "src", "features", name, "setup.ts"))) {
       log(
         `Existing organizations did not run ${name}'s setup: npm run setup:organizations -- --module ${name}`
       );
@@ -22146,7 +22207,7 @@ async function addFromSource(options) {
 
 // src/commands/create.ts
 import { randomBytes } from "node:crypto";
-import { existsSync as existsSync2 } from "node:fs";
+import { existsSync as existsSync3 } from "node:fs";
 import {
   chmod as chmod2,
   mkdir as mkdir5,
@@ -22256,7 +22317,7 @@ function projectNames(target, title) {
 var DEFAULT_LOCALES = "pl,en";
 var SETUP_QUESTION = "Start the database, run migrations and admin:create now? [y/N]";
 async function isNonEmptyDirectory(dir) {
-  if (!existsSync2(dir)) {
+  if (!existsSync3(dir)) {
     return false;
   }
   return (await readdir4(dir)).length > 0;
@@ -22311,6 +22372,11 @@ async function discardAssembly(dir, existed) {
     await rm2(dir, { recursive: true });
   }
 }
+var GATO_BUNDLE = ".gato/bin/gato.mjs";
+function sourceLayout2(manifests) {
+  const core = manifests.find((manifest) => manifest.name === "core");
+  return core?.files.includes(GATO_BUNDLE) ? "gato" : "wa";
+}
 async function assemble(input2) {
   const { options, projectDir, config: config2, manifests, names, locales } = input2;
   const available = await assemblableFiles(options.kitDir, config2);
@@ -22345,16 +22411,20 @@ async function assemble(input2) {
       names
     })
   );
-  await writeKitState(projectDir, {
-    kitVersion: config2.version,
-    kitRepo: config2.repo,
-    kitFormat: config2.kitFormat,
-    project: { name: names.name, slug: names.slug },
-    locales,
-    modules,
-    projectModules: {},
-    ejected: {}
-  });
+  await writeKitState(
+    projectDir,
+    {
+      kitVersion: config2.version,
+      kitRepo: config2.repo,
+      kitFormat: config2.kitFormat,
+      project: { name: names.name, slug: names.slug },
+      locales,
+      modules,
+      projectModules: {},
+      ejected: {}
+    },
+    sourceLayout2(manifests)
+  );
   await generate(projectDir);
 }
 async function writeEnvFile(projectDir, adminEmail, manifests) {
@@ -22432,20 +22502,20 @@ function nextSteps(input2) {
   return steps;
 }
 function assertKitDir(kitDir) {
-  if (!existsSync2(kitDir)) {
+  if (!existsSync3(kitDir)) {
     throw new Error(`--kit: ${kitDir} does not exist`);
   }
-  if (!existsSync2(join10(kitDir, "gato/gato.json")) && !existsSync2(join10(kitDir, "kit/kit.json"))) {
+  if (!existsSync3(join10(kitDir, "gato/gato.json")) && !existsSync3(join10(kitDir, "kit/kit.json"))) {
     throw new Error(`${kitDir} is not a GatoJS checkout (no gato/gato.json)`);
   }
 }
 async function create(options) {
   const projectDir = resolve3(options.target);
-  if (options.cliSource && !existsSync2(options.cliSource)) {
+  if (options.cliSource && !existsSync3(options.cliSource)) {
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
   const names = projectNames(projectDir, options.title);
-  const existed = existsSync2(projectDir);
+  const existed = existsSync3(projectDir);
   if (await isNonEmptyDirectory(projectDir)) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
@@ -22911,7 +22981,7 @@ async function readKitSnapshot(kitDir, modules, names) {
 
 // src/commands/update.ts
 import { execFile as execFile3 } from "node:child_process";
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync4 } from "node:fs";
 import {
   chmod as chmod3,
   mkdir as mkdir6,
@@ -23299,14 +23369,14 @@ async function rollbackUpdate(input2) {
         run: () => original ? restoreOriginal(original) : rm5(absolute, { force: true })
       };
     }),
-    ...input2.createdDirectories.filter((directory) => existsSync3(join13(projectDir, directory))).map((directory) => ({
+    ...input2.createdDirectories.filter((directory) => existsSync4(join13(projectDir, directory))).map((directory) => ({
       path: directory,
       run: () => rmdir4(join13(projectDir, directory))
     })),
     {
-      path: KIT_STATE_PATH,
+      path: kitStatePath(projectDir),
       run: () => restoreOriginal(
-        originals.get(join13(projectDir, KIT_STATE_PATH))
+        originals.get(join13(projectDir, kitStatePath(projectDir)))
       )
     }
   ];
@@ -23349,11 +23419,11 @@ function nextState(state, target, undecided2) {
 }
 async function writeUpdate(input2) {
   const { projectDir, writes } = input2;
-  const kitStatePath = join13(projectDir, KIT_STATE_PATH);
+  const stateFile = join13(projectDir, kitStatePath(projectDir));
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
-    kitStatePath
+    stateFile
   ]) {
     const original = await rememberOriginal(absolute);
     if (original) {
@@ -23429,7 +23499,7 @@ async function update(options) {
     return { exitCode: 0 };
   }
   for (const path2 of [
-    KIT_STATE_PATH,
+    kitStatePath(projectDir),
     ...target.config.generatedFiles,
     ...REGION_FILES
   ]) {
@@ -23483,7 +23553,7 @@ async function update(options) {
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync3(join13(bundleKitDir2, "gato", "gato.json")) && !existsSync3(join13(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync4(join13(bundleKitDir2, "gato", "gato.json")) && !existsSync4(join13(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceKitConfig(bundleKitDir2)).version;
@@ -23641,7 +23711,7 @@ async function undoEject(options) {
   const absolute = await insideProject(projectDir, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join14(projectDir, KIT_STATE_PATH)
+    join14(projectDir, kitStatePath(projectDir))
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -25533,10 +25603,9 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
 });
 
 // src/commands/state-sync.ts
-import { existsSync as existsSync4 } from "node:fs";
+import { existsSync as existsSync5 } from "node:fs";
 import { mkdir as mkdir8, readdir as readdir6, readFile as readFile12, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
 import { join as join15 } from "node:path";
-var STATE_PATH = ".wa/kit.json";
 var GATO_CONFIG_PATH2 = "gato/gato.json";
 var STUB_CONFIG_PATH = "kit/kit.json";
 var STUB_MODULES_DIR = "kit/modules";
@@ -25550,35 +25619,40 @@ async function readOptional2(path2) {
     throw error62;
   }
 }
-function readExistingOwnState(raw) {
+function readExistingOwnState(raw, layout) {
   if (raw === null) {
     return { projectModules: {}, ejected: {} };
   }
-  const { projectModules, ejected } = kitStateSchema.parse(JSON.parse(raw));
+  const { projectModules, ejected } = parseStateFile(raw, layout);
   return { projectModules, ejected };
 }
 async function writeProjectState(dir, config2, manifests) {
-  const path2 = join15(dir, STATE_PATH);
+  const layout = projectLayout(dir);
+  const path2 = join15(dir, stateFilePath(layout));
   const before = await readOptional2(path2);
-  const { projectModules, ejected } = readExistingOwnState(before);
-  await writeKitState(dir, {
-    kitVersion: config2.version,
-    kitRepo: config2.repo,
-    kitFormat: config2.gatoFormat,
-    project: {
-      name: config2.placeholders.projectName,
-      slug: config2.placeholders.projectSlug
+  const { projectModules, ejected } = readExistingOwnState(before, layout);
+  await writeKitState(
+    dir,
+    {
+      kitVersion: config2.version,
+      kitRepo: config2.repo,
+      kitFormat: config2.gatoFormat,
+      project: {
+        name: config2.placeholders.projectName,
+        slug: config2.placeholders.projectSlug
+      },
+      locales: ["pl", "en"],
+      modules: Object.fromEntries(
+        manifests.map((manifest) => [
+          manifest.name,
+          { version: manifest.version, manifest, files: {} }
+        ])
+      ),
+      projectModules,
+      ejected
     },
-    locales: ["pl", "en"],
-    modules: Object.fromEntries(
-      manifests.map((manifest) => [
-        manifest.name,
-        { version: manifest.version, manifest, files: {} }
-      ])
-    ),
-    projectModules,
-    ejected
-  });
+    layout
+  );
   return before !== await readOptional2(path2);
 }
 function toJson(value) {
@@ -25639,7 +25713,7 @@ async function stateSync(dir) {
   const config2 = await readSourceConfig(dir);
   const manifests = await readSourceManifests(dir);
   const stateChanged = await writeProjectState(dir, config2, manifests);
-  if (!existsSync4(join15(dir, GATO_CONFIG_PATH2))) {
+  if (!existsSync5(join15(dir, GATO_CONFIG_PATH2))) {
     return { changed: stateChanged };
   }
   const stubsChanged = await writeStubs(dir, config2, manifests);
@@ -25760,8 +25834,8 @@ function runMetaCommand(argv, identity2) {
 ${usage(identity2.name)}`
   };
 }
-function commandPrefix(name) {
-  return name === "gato" ? "gato" : "npm run wa --";
+function commandPrefix(name, layout = "wa") {
+  return name === "gato" ? "gato" : `npm run ${layout} --`;
 }
 function kitSourceFromEnv(env) {
   return env["GATO_KIT_SOURCE"] || env["WA_KIT_SOURCE"] || void 0;
@@ -25858,7 +25932,9 @@ async function main(argv) {
   const [command] = argv;
   if (command === "state" || command === "kit") {
     const { changed: changed2 } = await stateSync(process.cwd());
-    console.log(changed2 ? "Updated .wa/kit.json" : "No changes");
+    console.log(
+      changed2 ? `Updated ${kitStatePath(process.cwd())}` : "No changes"
+    );
     return 0;
   }
   if (command === "skills") {
@@ -25900,7 +25976,7 @@ async function main(argv) {
     parseDoctorArgs(argv.slice(1));
     const { exitCode } = await doctorFiles({
       projectDir: process.cwd(),
-      cli: commandPrefix(identity.name),
+      cli: commandPrefix(identity.name, projectLayout(process.cwd())),
       log: console.log
     });
     return exitCode;
