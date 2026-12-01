@@ -13,6 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    env: { TARGET_ENV: "test" },
     include: ["src/**/*.integration.test.ts"],
     globalSetup: ["./src/test/integration/global-setup.ts"],
     setupFiles: ["./src/test/integration/setup-env.ts"],

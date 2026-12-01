@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { blankAsUndefined, flag, httpUrl } from "./fragments";
 import { MAIL_PROVIDERS, mailRules } from "./mail";
+import {
+  nodeEnvField,
+  targetEnvField,
+  withResolvedTargetEnv,
+} from "./target-env";
 
 const SECRET_MIN_LENGTH = 32;
 const DEFAULT_SMTP_PORT = 587;
@@ -41,9 +46,8 @@ const rawMailRules = z
 
 const coreEnvObject = z
   .object({
-    NODE_ENV: z
-      .enum(["development", "test", "production"])
-      .default("development"),
+    NODE_ENV: nodeEnvField(),
+    TARGET_ENV: targetEnvField(),
     DATABASE_URL: z.string().min(1),
     BETTER_AUTH_SECRET: z
       .string()
@@ -76,7 +80,8 @@ const coreEnvObject = z
       path: ["BETTER_AUTH_SECRET"],
       message: "must not be the .env.example value in production",
     },
-  );
+  )
+  .transform(withResolvedTargetEnv);
 
 export const coreEnvSchema = z.intersection(coreEnvObject, rawMailRules);
 

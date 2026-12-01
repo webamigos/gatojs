@@ -17,6 +17,7 @@ env:
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/wa_app_e2e
   MAILPIT_URL: http://localhost:8025
   SMTP_URL: smtp://localhost:1025
+  TARGET_ENV: ci
 
 jobs:
   test-e2e:

@@ -277,6 +277,7 @@ function withOperatorValues(
   }
   source.DATABASE_URL = "postgresql://db:5432/app";
   source.NODE_ENV = "production";
+  source.TARGET_ENV = "production";
   return source;
 }
 

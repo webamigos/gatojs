@@ -1043,6 +1043,11 @@ describe("checkSelfhostEnvExample", () => {
     expect(checkSelfhostEnvExample(root)).toEqual([]);
   });
 
+  it("forces TARGET_ENV=production over an invalid file value", () => {
+    writeEnv([...baseLines, "TARGET_ENV=prod"]);
+    expect(checkSelfhostEnvExample(root)).toEqual([]);
+  });
+
   it("sets DATABASE_URL as compose does, over a blank file value", () => {
     writeEnv([...baseLines, "DATABASE_URL="]);
     expect(checkSelfhostEnvExample(root)).toEqual([]);
