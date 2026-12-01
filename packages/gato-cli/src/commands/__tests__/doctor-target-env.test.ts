@@ -103,6 +103,42 @@ describe("targetEnvReportLine", () => {
     ).toBe(INVALID_PROD_LINE);
   });
 
+  it("falls back to local for an unknown NODE_ENV", () => {
+    expect(targetEnvReportLine({ NODE_ENV: "staging" })).toBe(
+      "TARGET_ENV: local (derived from NODE_ENV)",
+    );
+  });
+
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "falls back to local for NODE_ENV=%s instead of an inherited object key",
+    (nodeEnv) => {
+      expect(targetEnvReportLine({ NODE_ENV: nodeEnv })).toBe(
+        "TARGET_ENV: local (derived from NODE_ENV)",
+      );
+    },
+  );
+
+  test.prop([
+    fc
+      .oneof(
+        fc.string(),
+        fc.constantFrom(...Object.getOwnPropertyNames(Object.prototype)),
+      )
+      .filter(
+        (value) =>
+          !["development", "test", "production"].includes(
+            value.trim().toLowerCase(),
+          ),
+      ),
+  ])(
+    "falls back to local for any NODE_ENV other than development, test or production",
+    (nodeEnv) => {
+      expect(targetEnvReportLine({ NODE_ENV: nodeEnv })).toBe(
+        "TARGET_ENV: local (derived from NODE_ENV)",
+      );
+    },
+  );
+
   test.prop([
     fc.constantFrom(...ALLOWED),
     fc.func(fc.boolean()),
