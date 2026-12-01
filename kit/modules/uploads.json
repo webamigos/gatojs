@@ -1,0 +1,6 @@
+{
+  "name": "uploads",
+  "version": "0.7.1",
+  "description": "Organization files on disk or in S3 storage",
+  "requires": []
+}

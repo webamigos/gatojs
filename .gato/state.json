@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.59.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 12,
+  "gatoFormat": 13,
   "project": {
     "name": "WA App",
     "slug": "wa-app"
