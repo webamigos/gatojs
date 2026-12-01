@@ -6,15 +6,15 @@ import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import { CORE_MODULE_KEYS } from "@/test/core-modules";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
-const kitModulesDir = path.join(repoRoot, "kit/modules");
-const hasKitModules = fs.existsSync(kitModulesDir);
+const gatoModulesDir = path.join(repoRoot, "gato/modules");
+const hasGatoModules = fs.existsSync(gatoModulesDir);
 
 const registry: readonly ModuleDef[] = clientModules;
 
 function isGatoModule(key: string): boolean {
   return (
     (CORE_MODULE_KEYS as readonly string[]).includes(key) ||
-    fs.existsSync(path.join(kitModulesDir, `${key}.json`))
+    fs.existsSync(path.join(gatoModulesDir, `${key}.json`))
   );
 }
 
@@ -30,7 +30,7 @@ function hasModule(key: string): boolean {
   return registry.some((moduleDef) => moduleDef.key === key);
 }
 
-describe.skipIf(!hasKitModules)("Gato module nav items have ids", () => {
+describe.skipIf(!hasGatoModules)("Gato module nav items have ids", () => {
   it("every nav item of a Gato module has an id prefixed with its module key", () => {
     const missing = gatoModules.flatMap((moduleDef) =>
       moduleDef.nav

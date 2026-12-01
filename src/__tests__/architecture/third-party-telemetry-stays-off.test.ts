@@ -604,21 +604,21 @@ describe("checkTelemetry", () => {
     ]);
   });
 
-  it("skips kit/modules/core.json when it does not exist", () => {
+  it("skips gato/modules/core.json when it does not exist", () => {
     cleanRepo();
 
     expect(() => checkTelemetry(root)).not.toThrow();
     expect(checkTelemetry(root)).toEqual([]);
   });
 
-  it("reports an analytics package in kit/modules/core.json after package.json", () => {
+  it("reports an analytics package in gato/modules/core.json after package.json", () => {
     cleanRepo();
     write(
       "package.json",
       JSON.stringify({ dependencies: { "react-ga4": "2" } }),
     );
     write(
-      "kit/modules/core.json",
+      "gato/modules/core.json",
       JSON.stringify({
         name: "core",
         dependencies: { "mixpanel-browser": "2" },
@@ -628,8 +628,8 @@ describe("checkTelemetry", () => {
 
     expect(checkTelemetry(root)).toEqual([
       "package.json: react-ga4",
-      "kit/modules/core.json: mixpanel-browser",
-      "kit/modules/core.json: @segment/analytics-next",
+      "gato/modules/core.json: mixpanel-browser",
+      "gato/modules/core.json: @segment/analytics-next",
     ]);
   });
 
@@ -713,7 +713,7 @@ describe("checkTelemetry", () => {
       JSON.stringify({ optionalDependencies: { "@hotjar/browser": "1" } }),
     );
     write(
-      "kit/modules/core.json",
+      "gato/modules/core.json",
       JSON.stringify({
         peerDependencies: { "@amplitude/analytics-browser": "1" },
       }),
@@ -723,7 +723,7 @@ describe("checkTelemetry", () => {
     expect(checkTelemetry(root)).toEqual([
       "Dockerfile runner: CHECKPOINT_DISABLE=1 missing",
       "package.json: @hotjar/browser",
-      "kit/modules/core.json: @amplitude/analytics-browser",
+      "gato/modules/core.json: @amplitude/analytics-browser",
       "src/app/layout.tsx: G-ABC123XYZ9",
     ]);
   });

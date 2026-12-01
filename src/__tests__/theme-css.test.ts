@@ -58,7 +58,7 @@ describe("project theme layer", () => {
   });
 });
 
-describe.runIf(fs.existsSync(path.join(repoRoot, "kit/kit.json")))(
+describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
   "src/theme.css in the kit",
   () => {
     const readTheme = () =>

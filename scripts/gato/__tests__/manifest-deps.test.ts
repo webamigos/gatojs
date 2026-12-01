@@ -18,10 +18,10 @@ type ManifestShape = {
   devDependencies: Pins;
 };
 
-const UPLOADS_PATH = "kit/modules/uploads.json";
-const CORE_PATH = "kit/modules/core.json";
-const API_KEYS_PATH = "kit/modules/api-keys.json";
-const ENCRYPTION_PATH = "kit/modules/encryption.json";
+const UPLOADS_PATH = "gato/modules/uploads.json";
+const CORE_PATH = "gato/modules/core.json";
+const API_KEYS_PATH = "gato/modules/api-keys.json";
+const ENCRYPTION_PATH = "gato/modules/encryption.json";
 const ENV_PACKAGE_PATH = "packages/env/package.json";
 const CRYPTO_PACKAGE_PATH = "packages/crypto/package.json";
 const GATO_CLI_PACKAGE_PATH = "packages/gato-cli/package.json";
@@ -1406,9 +1406,9 @@ describe("formatReport", () => {
   it("lists each module bump with its updates under it, then the warnings", () => {
     expect(formatReport(twoModules)).toBe(
       [
-        "kit/modules/uploads.json 0.2.6 -> 0.2.7",
+        "gato/modules/uploads.json 0.2.6 -> 0.2.7",
         "  sharp ^0.35.5 -> ^0.35.6",
-        "kit/modules/core.json 0.13.0 -> 0.13.1",
+        "gato/modules/core.json 0.13.0 -> 0.13.1",
         "  zod ^4.3.6 -> ^4.4.0",
         "warning: packages/env/package.json pins zod ^4.3.6; package.json has ^4.4.0",
       ].join("\n"),
@@ -1423,14 +1423,14 @@ describe("formatReport", () => {
         bumps: [
           {
             module: "core",
-            path: "kit/modules/core.json",
+            path: "gato/modules/core.json",
             from: "0.13.0",
             to: "0.13.1",
           },
         ],
         warnings: [],
       }),
-    ).toBe("kit/modules/core.json 0.13.0 -> 0.13.1");
+    ).toBe("gato/modules/core.json 0.13.0 -> 0.13.1");
   });
 
   it("a result with only an update lists the manifest path and the update under it", () => {
@@ -1440,7 +1440,7 @@ describe("formatReport", () => {
         updates: [
           {
             module: "uploads",
-            path: "kit/modules/uploads.json",
+            path: "gato/modules/uploads.json",
             section: "dependencies",
             name: "sharp",
             from: "^0.35.5",
@@ -1450,7 +1450,7 @@ describe("formatReport", () => {
         bumps: [],
         warnings: [],
       }),
-    ).toBe("kit/modules/uploads.json\n  sharp ^0.35.5 -> ^0.35.6");
+    ).toBe("gato/modules/uploads.json\n  sharp ^0.35.5 -> ^0.35.6");
   });
 
   it("an empty result reports that the manifests already follow package.json", () => {

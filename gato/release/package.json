@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "release": "cd ../.. && semantic-release --extends ./kit/release/release.config.mjs"
+    "release": "cd ../.. && semantic-release --extends ./gato/release/release.config.mjs"
   },
   "devDependencies": {
     "@semantic-release/exec": "^7.1.0",

@@ -7,7 +7,7 @@ import { checkOwnership } from "../ownership.js";
 function findRepoRoot(start: string): string {
   let dir = resolve(start);
   while (!(
-    existsSync(join(dir, "kit/kit.json")) &&
+    existsSync(join(dir, "gato/gato.json")) &&
     existsSync(join(dir, "packages/gato-cli/package.json"))
   )) {
     const parent = dirname(dir);

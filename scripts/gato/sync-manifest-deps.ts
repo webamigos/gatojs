@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { formatReport, parseSyncArgs } from "./manifest-deps";
 import { runManifestSync } from "./run-manifest-sync";
 
-const COMMAND = "npx tsx scripts/kit/sync-manifest-deps.ts";
+const COMMAND = "npx tsx scripts/gato/sync-manifest-deps.ts";
 
 function runWa(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {

@@ -44,9 +44,9 @@ function stepsRunningNodeTooling(file: string) {
   );
 }
 
-describe("kit.yml and TARGET_ENV", () => {
-  it("every step of kit.yml that runs npm, npx or node sees TARGET_ENV=ci", () => {
-    const steps = stepsRunningNodeTooling("kit.yml");
+describe("gatojs.yml and TARGET_ENV", () => {
+  it("every step of gatojs.yml that runs npm, npx or node sees TARGET_ENV=ci", () => {
+    const steps = stepsRunningNodeTooling("gatojs.yml");
 
     expect(steps.length).toBeGreaterThan(0);
     expect(steps.filter(({ targetEnv }) => targetEnv !== "ci")).toEqual([]);

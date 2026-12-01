@@ -27,7 +27,7 @@ const DEPENDENCY_SECTIONS = [
   "peerDependencies",
 ] as const;
 
-const PACKAGE_MANIFESTS = ["package.json", "kit/modules/core.json"] as const;
+const PACKAGE_MANIFESTS = ["package.json", "gato/modules/core.json"] as const;
 
 const ANALYTICS_ID =
   /\b(?:G-[A-Z0-9]{9,}|GTM-[A-Z0-9]{6,}|UA-\d{4,}-\d+|AW-\d{9,}|phc_[A-Za-z0-9]{20,})\b/g;

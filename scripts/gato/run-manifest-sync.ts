@@ -16,7 +16,7 @@ export type RunManifestSyncOptions = {
   runWa: RunWa;
 };
 
-const MODULES_DIR = "kit/modules";
+const MODULES_DIR = "gato/modules";
 const WORKSPACE_DIRS = ["packages", "apps"];
 
 function git(repoDir: string, args: string[]): string {

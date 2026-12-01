@@ -11,7 +11,7 @@ on:
       - "src/features/uploads/**"
       - "packages/env/**"
       - package-lock.json
-      - "kit/egress-check/**"
+      - "gato/egress-check/**"
       - .github/workflows/egress-check.yml
   workflow_dispatch:
 
@@ -35,16 +35,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: kit/egress-check/package-lock.json
+          cache-dependency-path: gato/egress-check/package-lock.json
 
       - name: Install
-        run: npm ci --prefix kit/egress-check
+        run: npm ci --prefix gato/egress-check
 
       - name: Typecheck
-        run: npm run typecheck --prefix kit/egress-check
+        run: npm run typecheck --prefix gato/egress-check
 
       - name: Unit tests
-        run: npm test --prefix kit/egress-check
+        run: npm test --prefix gato/egress-check
 
   egress-check:
     name: Sealed stack (${{ matrix.storage }})
@@ -64,10 +64,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: kit/egress-check/package-lock.json
+          cache-dependency-path: gato/egress-check/package-lock.json
 
       - name: Install
-        run: npm ci --prefix kit/egress-check
+        run: npm ci --prefix gato/egress-check
 
       - name: Docker versions
         run: |
@@ -75,4 +75,4 @@ jobs:
           docker compose version
 
       - name: Run the stack on a network with no way out
-        run: npm run check --prefix kit/egress-check -- --storage ${{ matrix.storage }}
+        run: npm run check --prefix gato/egress-check -- --storage ${{ matrix.storage }}

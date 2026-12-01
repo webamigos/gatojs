@@ -388,7 +388,7 @@ describe("repo", () => {
     expect(checkTestRunners(repoRoot)).toEqual([]);
   });
 
-  it.runIf(fs.existsSync(path.join(repoRoot, "kit/kit.json")))(
+  it.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
     "the check sees the gato-cli tool package in the GatoJS repo",
     () => {
       expect(workspaceDirs(repoRoot)).toContain("gato-cli");

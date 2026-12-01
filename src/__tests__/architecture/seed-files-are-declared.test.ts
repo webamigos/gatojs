@@ -11,11 +11,11 @@ const readJson = (relative: string) =>
     files?: unknown;
   };
 
-describe.runIf(fs.existsSync(path.join(repoRoot, "kit/kit.json")))(
-  "seed files in the kit",
+describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
+  "seed files in the repository",
   () => {
-    it("kit/kit.json declares README.md, src/theme.css and the legal config and content as seed files", () => {
-      expect(readJson("kit/kit.json").seedFiles).toEqual([
+    it("gato/gato.json declares README.md, src/theme.css and the legal config and content as seed files", () => {
+      expect(readJson("gato/gato.json").seedFiles).toEqual([
         "README.md",
         "src/theme.css",
         "src/features/legal/legal.config.ts",
@@ -27,13 +27,13 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "kit/kit.json")))(
       ]);
     });
 
-    it("kit/modules/legal.json owns the legal seed files through its glob", () => {
-      expect(readJson("kit/modules/legal.json").files).toContain(
+    it("gato/modules/legal.json owns the legal seed files through its glob", () => {
+      expect(readJson("gato/modules/legal.json").files).toContain(
         "src/features/legal/**",
       );
     });
 
-    it("every legal seed file exists in the kit", () => {
+    it("every legal seed file exists in the repository", () => {
       for (const seed of [
         "src/features/legal/legal.config.ts",
         "src/features/legal/content/index.ts",
@@ -46,8 +46,8 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "kit/kit.json")))(
       }
     });
 
-    it("kit/modules/core.json owns src/theme.css", () => {
-      expect(readJson("kit/modules/core.json").files).toContain(
+    it("gato/modules/core.json owns src/theme.css", () => {
+      expect(readJson("gato/modules/core.json").files).toContain(
         "src/theme.css",
       );
     });
@@ -80,8 +80,8 @@ function resolveSpecifier(fromFile: string, specifier: string): string | null {
 
 function featureDirsOfModules(): Map<string, string> {
   const dirs = new Map<string, string>();
-  for (const name of fs.readdirSync(path.join(repoRoot, "kit/modules"))) {
-    const files = readJson(`kit/modules/${name}`).files;
+  for (const name of fs.readdirSync(path.join(repoRoot, "gato/modules"))) {
+    const files = readJson(`gato/modules/${name}`).files;
     for (const glob of Array.isArray(files) ? files : []) {
       const match = /^(src\/features\/[^/]+)\/\*\*$/.exec(String(glob));
       if (match?.[1]) {
@@ -143,15 +143,15 @@ describe("import specifier extraction", () => {
   });
 });
 
-const hasKit = fs.existsSync(path.join(repoRoot, "kit/kit.json"));
+const hasGato = fs.existsSync(path.join(repoRoot, "gato/gato.json"));
 
-describe.runIf(hasKit)(
+describe.runIf(hasGato)(
   "seed files stand alone after the module is removed",
   () => {
-    const seeds = hasKit
-      ? (readJson("kit/kit.json").seedFiles as string[])
+    const seeds = hasGato
+      ? (readJson("gato/gato.json").seedFiles as string[])
       : [];
-    const dirs = hasKit ? featureDirsOfModules() : new Map<string, string>();
+    const dirs = hasGato ? featureDirsOfModules() : new Map<string, string>();
     const moduleSeeds = seeds.filter((seed) => ownerDir(seed, dirs) !== null);
 
     it("finds the legal seed files under src/features/legal", () => {

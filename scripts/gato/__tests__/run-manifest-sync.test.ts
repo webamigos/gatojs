@@ -260,7 +260,7 @@ beforeEach(() => {
   git("config", "user.name", "Test Writer");
   git("config", "user.email", "test-writer@example.com");
   writeRepoFile("package.json", ROOT_AT_BASE);
-  writeRepoFile("kit/modules/uploads.json", UPLOADS_AT_BASE);
+  writeRepoFile("gato/modules/uploads.json", UPLOADS_AT_BASE);
   writeRepoFile("packages/env/package.json", ENV_PACKAGE);
   git("add", "-A");
   git("commit", "-q", "-m", "chore: base");
@@ -280,7 +280,7 @@ describe("runManifestSync", () => {
       const contentAtGenerate: string[] = [];
       const { calls, runWa } = recordingRunWa((args) => {
         if (args[0] === "generate") {
-          contentAtGenerate.push(readRepoFile("kit/modules/uploads.json"));
+          contentAtGenerate.push(readRepoFile("gato/modules/uploads.json"));
         }
       });
 
@@ -292,13 +292,13 @@ describe("runManifestSync", () => {
       });
 
       expect(first.changed).toBe(true);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_SYNCED);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
       expect(calls).toEqual([["generate"], ["kit", "sync"]]);
       expect(contentAtGenerate).toEqual([UPLOADS_SYNCED]);
       expect(first.result.bumps).toEqual([
         {
           module: "uploads",
-          path: "kit/modules/uploads.json",
+          path: "gato/modules/uploads.json",
           from: "0.2.6",
           to: "0.2.7",
         },
@@ -315,7 +315,7 @@ describe("runManifestSync", () => {
 
       expect(second.changed).toBe(false);
       expect(second.result.files).toEqual([]);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_SYNCED);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
     },
     GIT_TIMEOUT,
   );
@@ -334,7 +334,7 @@ describe("runManifestSync", () => {
       });
 
       expect(outcome.changed).toBe(true);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_SYNCED);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
     },
     GIT_TIMEOUT,
   );
@@ -353,11 +353,11 @@ describe("runManifestSync", () => {
 
       expect(outcome.changed).toBe(true);
       expect(calls).toEqual([]);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_AT_BASE);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_AT_BASE);
       expect(outcome.result.updates).toEqual([
         {
           module: "uploads",
-          path: "kit/modules/uploads.json",
+          path: "gato/modules/uploads.json",
           section: "dependencies",
           name: "sharp",
           from: "^0.35.5",
@@ -371,7 +371,7 @@ describe("runManifestSync", () => {
   it(
     "a changed workspace package under packages/ bumps the owning manifest in the file",
     async () => {
-      writeRepoFile("kit/modules/core.json", CORE_AT_BASE);
+      writeRepoFile("gato/modules/core.json", CORE_AT_BASE);
       const ownerBase = commitAll("chore: add core manifest");
       writeRepoFile("packages/env/package.json", ENV_PACKAGE_WITH_NEW_ZOD);
       commitAll("chore(deps): bump zod in env");
@@ -384,7 +384,7 @@ describe("runManifestSync", () => {
       });
 
       expect(outcome.changed).toBe(true);
-      expect(readRepoFile("kit/modules/core.json")).toBe(CORE_BUMPED);
+      expect(readRepoFile("gato/modules/core.json")).toBe(CORE_BUMPED);
       expect(readRepoFile("packages/env/package.json")).toBe(
         ENV_PACKAGE_WITH_NEW_ZOD,
       );
@@ -395,7 +395,7 @@ describe("runManifestSync", () => {
   it(
     "a changed workspace package under apps/ bumps the owning manifest in the file",
     async () => {
-      writeRepoFile("kit/modules/docs.json", DOCS_AT_BASE);
+      writeRepoFile("gato/modules/docs.json", DOCS_AT_BASE);
       writeRepoFile("apps/docs/package.json", DOCS_APP_AT_BASE);
       const ownerBase = commitAll("chore: add docs app");
       writeRepoFile("apps/docs/package.json", DOCS_APP_WITH_NEW_NEXT);
@@ -409,7 +409,7 @@ describe("runManifestSync", () => {
       });
 
       expect(outcome.changed).toBe(true);
-      expect(readRepoFile("kit/modules/docs.json")).toBe(DOCS_BUMPED);
+      expect(readRepoFile("gato/modules/docs.json")).toBe(DOCS_BUMPED);
       expect(readRepoFile("apps/docs/package.json")).toBe(
         DOCS_APP_WITH_NEW_NEXT,
       );
@@ -418,9 +418,9 @@ describe("runManifestSync", () => {
   );
 
   it(
-    "ignores a non-JSON file in kit/modules",
+    "ignores a non-JSON file in gato/modules",
     async () => {
-      writeRepoFile("kit/modules/README.md", "# Module manifests\n");
+      writeRepoFile("gato/modules/README.md", "# Module manifests\n");
       commitAll("docs: describe module manifests");
 
       const outcome = await runManifestSync({
@@ -431,8 +431,8 @@ describe("runManifestSync", () => {
       });
 
       expect(outcome.changed).toBe(true);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_SYNCED);
-      expect(readRepoFile("kit/modules/README.md")).toBe(
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
+      expect(readRepoFile("gato/modules/README.md")).toBe(
         "# Module manifests\n",
       );
     },
@@ -453,7 +453,7 @@ describe("runManifestSync", () => {
       });
 
       expect(outcome.changed).toBe(true);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_SYNCED);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
     },
     GIT_TIMEOUT,
   );
@@ -491,7 +491,7 @@ describe("runManifestSync", () => {
         }),
       ).rejects.toThrow();
       expect(calls).toEqual([]);
-      expect(readRepoFile("kit/modules/uploads.json")).toBe(UPLOADS_AT_BASE);
+      expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_AT_BASE);
     },
     GIT_TIMEOUT,
   );

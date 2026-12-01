@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import { assemblableFiles, matchFiles } from "./files.js";
-import { readKitConfig, readKitManifests } from "./kit-config.js";
+import { readSourceKitConfig } from "./kit-config.js";
+import { readSourceManifests } from "../source/config.js";
 
 const SECTIONS = ["dependencies", "devDependencies"] as const;
 
@@ -27,8 +28,8 @@ export type OwnershipReport = {
 const MISSING_IN_PACKAGE_JSON = "<missing>";
 
 export async function checkOwnership(kitDir: string): Promise<OwnershipReport> {
-  const config = await readKitConfig(kitDir);
-  const manifests = await readKitManifests(kitDir);
+  const config = await readSourceKitConfig(kitDir);
+  const manifests = await readSourceManifests(kitDir);
   const files = await assemblableFiles(kitDir, config);
 
   const ownersByFile = new Map<string, string[]>();

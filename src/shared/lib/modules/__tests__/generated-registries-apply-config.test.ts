@@ -15,7 +15,7 @@ vi.mock("@/shared/lib/modules/gato-config", async (importOriginal) => ({
 }));
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../../..");
-const hasKitModules = fs.existsSync(path.join(repoRoot, "kit/modules"));
+const hasGatoModules = fs.existsSync(path.join(repoRoot, "gato/modules"));
 const hasOptionalModules = [
   "api-keys",
   "audit-logs",
@@ -27,7 +27,7 @@ const hasOptionalModules = [
   fs.existsSync(path.join(repoRoot, "src/features", key, "module.ts")),
 );
 
-describe.skipIf(!hasKitModules || !hasOptionalModules)(
+describe.skipIf(!hasGatoModules || !hasOptionalModules)(
   "generated registries with api-keys and audit-logs disabled in the config",
   () => {
     it("modules has neither api-keys nor audit-logs", async () => {
