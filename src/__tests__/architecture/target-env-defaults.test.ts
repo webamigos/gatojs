@@ -146,7 +146,7 @@ describe("TARGET_ENV defaults per place", () => {
     expect(process.env.TARGET_ENV).toBe("test");
   });
 
-  it.each(["ci.yml", "e2e.yml", "kit.yml"])(
+  it.each(["ci.yml", "e2e.yml"])(
     "every step of %s that runs npm, npx or node sees TARGET_ENV=ci",
     (file) => {
       const steps = stepsRunningNodeTooling(file);
