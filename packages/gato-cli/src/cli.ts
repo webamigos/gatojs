@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { ProjectLayout } from "./manifest/kit-state.js";
 
 export type CliName = "gato" | "wa";
 
@@ -92,8 +93,11 @@ export function runMetaCommand(
   };
 }
 
-export function commandPrefix(name: CliName): string {
-  return name === "gato" ? "gato" : "npm run wa --";
+export function commandPrefix(
+  name: CliName,
+  layout: ProjectLayout = "wa",
+): string {
+  return name === "gato" ? "gato" : `npm run ${layout} --`;
 }
 
 export function kitSourceFromEnv(

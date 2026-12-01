@@ -27,7 +27,11 @@ import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
 import { readSourceManifests } from "./source/config.js";
 import { resolveKitSource } from "./kit/source.js";
-import { readKitState } from "./manifest/kit-state.js";
+import {
+  kitStatePath,
+  projectLayout,
+  readKitState,
+} from "./manifest/kit-state.js";
 import {
   cliDependency,
   commandPrefix,
@@ -121,7 +125,9 @@ async function main(argv: string[]): Promise<number> {
   const [command] = argv;
   if (command === "state" || command === "kit") {
     const { changed } = await stateSync(process.cwd());
-    console.log(changed ? "Updated .wa/kit.json" : "No changes");
+    console.log(
+      changed ? `Updated ${kitStatePath(process.cwd())}` : "No changes",
+    );
     return 0;
   }
   if (command === "skills") {
@@ -163,7 +169,7 @@ async function main(argv: string[]): Promise<number> {
     parseDoctorArgs(argv.slice(1));
     const { exitCode } = await doctorFiles({
       projectDir: process.cwd(),
-      cli: commandPrefix(identity.name),
+      cli: commandPrefix(identity.name, projectLayout(process.cwd())),
       log: console.log,
     });
     return exitCode;

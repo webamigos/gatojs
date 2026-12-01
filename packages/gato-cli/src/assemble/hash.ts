@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { KitConfig } from "../kit/kit-config.js";
 import { REGION_FILES } from "../generate/targets.js";
 
-const REGION_START = /wa:([^:\s]+):start/;
+const REGION_START = /(wa|gato):([^:\s]+):start/;
 
 export function stripRegions(content: string): string {
   const lines = content.split("\n");
@@ -12,13 +12,14 @@ export function stripRegions(content: string): string {
     const line = lines[index] as string;
     kept.push(line);
     index += 1;
-    const region = REGION_START.exec(line)?.[1];
-    if (region === undefined) {
+    const match = REGION_START.exec(line);
+    if (match === null) {
       continue;
     }
+    const endToken = `${match[1]}:${match[2]}:end`;
     const end = lines.findIndex(
       (candidate, position) =>
-        position >= index && candidate.includes(`wa:${region}:end`),
+        position >= index && candidate.includes(endToken),
     );
     if (end === -1) {
       continue;

@@ -2,7 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import type { ModuleManifest } from "../manifest/schema.js";
-import { replaceRegion } from "./regions.js";
+import { regionPrefix, replaceRegion } from "./regions.js";
 
 export type RegionContext = {
   modules: ModuleManifest[];
@@ -187,13 +187,6 @@ export const REGION_FILES: string[] = regionTargets
   .map((target) => target.file)
   .sort(compareCodePoint);
 
-function hasAnyRegionMarker(content: string, marker: string): boolean {
-  return (
-    content.includes(`wa:${marker}:start`) ||
-    content.includes(`wa:${marker}:end`)
-  );
-}
-
 export async function renderRegionTarget(
   target: RegionTarget,
   context: RegionContext,
@@ -208,7 +201,7 @@ export async function renderRegionTarget(
     throw error;
   }
   const body = await target.body(context);
-  if (!hasAnyRegionMarker(current, target.marker)) {
+  if (regionPrefix(current, target.file, target.marker) === null) {
     if (body === "") {
       return null;
     }
