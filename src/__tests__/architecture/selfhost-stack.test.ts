@@ -27,7 +27,7 @@ interface KitState {
 
 function readKitState(): KitState {
   return JSON.parse(
-    fs.readFileSync(path.join(repoRoot, ".wa/kit.json"), "utf8"),
+    fs.readFileSync(path.join(repoRoot, ".gato/state.json"), "utf8"),
   ) as KitState;
 }
 
@@ -946,9 +946,9 @@ describe("checkSelfhostEnvExample", () => {
 
   const baseLines = [
     ...coreLines,
-    "# wa:modules:start",
+    "# gato:modules:start",
     ...moduleLines,
-    "# wa:modules:end",
+    "# gato:modules:end",
   ];
 
   const without = (lines: string[], name: string) =>
@@ -962,15 +962,15 @@ describe("checkSelfhostEnvExample", () => {
   };
 
   const writeKitState = (state: KitState) => {
-    fs.mkdirSync(path.join(root, ".wa"), { recursive: true });
+    fs.mkdirSync(path.join(root, ".gato"), { recursive: true });
     fs.writeFileSync(
-      path.join(root, ".wa/kit.json"),
+      path.join(root, ".gato/state.json"),
       JSON.stringify(state, null, 2),
     );
   };
 
   const removeKitState = () => {
-    fs.rmSync(path.join(root, ".wa"), { recursive: true, force: true });
+    fs.rmSync(path.join(root, ".gato"), { recursive: true, force: true });
   };
 
   beforeEach(() => {
@@ -1074,7 +1074,7 @@ describe("checkSelfhostEnvExample", () => {
   );
 
   it.skipIf(!isModuleInstalled("api-keys"))(
-    "fills the secret-32 API_KEY_PEPPER only from the kit state: without .wa/kit.json it is reported",
+    "fills the secret-32 API_KEY_PEPPER only from the kit state: without .gato/state.json it is reported",
     () => {
       removeKitState();
       writeEnv(baseLines);
@@ -1111,7 +1111,7 @@ describe("checkSelfhostEnvExample", () => {
   );
 
   it.skipIf(!isModuleInstalled("encryption"))(
-    "does not fill ENCRYPTION_MASTER_KEY without .wa/kit.json",
+    "does not fill ENCRYPTION_MASTER_KEY without .gato/state.json",
     () => {
       removeKitState();
       writeEnv(baseLines);
@@ -1253,11 +1253,17 @@ describe("self-hosted stack in the repository", () => {
 
     const moduleRegion = () =>
       linesOf(
-        regionOf(readEnvExample(), "# wa:modules:start", "# wa:modules:end"),
+        regionOf(
+          readEnvExample(),
+          "# gato:modules:start",
+          "# gato:modules:end",
+        ),
       );
 
     it("asks for SMTP and leaves the operator secrets blank in the core part", () => {
-      const core = parseDotenv(readEnvExample().split("# wa:modules:start")[0]);
+      const core = parseDotenv(
+        readEnvExample().split("# gato:modules:start")[0],
+      );
       expect({
         MAIL_PROVIDER: core.MAIL_PROVIDER,
         BETTER_AUTH_SECRET: core.BETTER_AUTH_SECRET,
@@ -1273,7 +1279,7 @@ describe("self-hosted stack in the repository", () => {
 
     it("has the module region markers", () => {
       expect(linesOf(readEnvExample())).toEqual(
-        expect.arrayContaining(["# wa:modules:start", "# wa:modules:end"]),
+        expect.arrayContaining(["# gato:modules:start", "# gato:modules:end"]),
       );
     });
 
@@ -1350,7 +1356,10 @@ describe("self-hosted stack in the repository", () => {
 
     it("has the service region markers", () => {
       expect(linesOf(readComposeText())).toEqual(
-        expect.arrayContaining(["# wa:services:start", "# wa:services:end"]),
+        expect.arrayContaining([
+          "# gato:services:start",
+          "# gato:services:end",
+        ]),
       );
     });
 
@@ -1359,8 +1368,8 @@ describe("self-hosted stack in the repository", () => {
       () => {
         const region = regionOf(
           readComposeText(),
-          "# wa:services:start",
-          "# wa:services:end",
+          "# gato:services:start",
+          "# gato:services:end",
         );
         expect(region).toMatch(/^\s+minio:\s*$/m);
         expect(region).toMatch(/^\s+minio-init:\s*$/m);

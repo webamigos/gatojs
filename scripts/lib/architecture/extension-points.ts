@@ -440,7 +440,7 @@ export async function findExtensionPointProblems(
     CATALOG_FILE,
   );
   if (imported === null) {
-    return [`${CATALOG_FILE}: missing; run npm run wa -- generate`];
+    return [`${CATALOG_FILE}: missing; run npm run gato -- generate`];
   }
   const catalog = imported.extensionPoints ?? {};
   const modules = await moduleDeclarations(root);

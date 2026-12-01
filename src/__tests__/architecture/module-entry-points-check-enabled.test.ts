@@ -127,11 +127,11 @@ describe("module entry point detector on fixtures", () => {
   };
 
   const writeKit = (kit: unknown) => {
-    write(".wa/kit.json", JSON.stringify(kit, null, 2));
+    write(".gato/state.json", JSON.stringify(kit, null, 2));
   };
 
   const removeKit = () => {
-    fs.rmSync(path.join(root, ".wa"), { recursive: true, force: true });
+    fs.rmSync(path.join(root, ".gato"), { recursive: true, force: true });
   };
 
   const unguarded = () => findUnguardedModuleEntryPoints(root, NONE);
@@ -636,7 +636,7 @@ describe("module entry point detector on fixtures", () => {
       expect(unguarded()).toEqual([]);
     });
 
-    it("accepts a feature outside .wa/kit.json guarded with the key from its path", () => {
+    it("accepts a feature outside .gato/state.json guarded with the key from its path", () => {
       const file = "src/features/zeta/services/commands/z.ts";
       write(file, serverAction(E, '  requireModuleEnabled("zeta");'));
 
@@ -751,7 +751,7 @@ describe("module entry point detector on fixtures", () => {
       expect(unguarded()).toEqual(["src/app/api/other/route.ts#GET"]);
     });
 
-    it("reports a guarded route when .wa/kit.json is missing", () => {
+    it("reports a guarded route when .gato/state.json is missing", () => {
       removeKit();
       write(BILLING_ROUTE, routeGet(E, '  requireModuleEnabled("billing");'));
 
@@ -2051,7 +2051,7 @@ describe("module entry point detector on fixtures", () => {
       expect(unguarded()).toEqual([]);
     });
 
-    it("ignores a use server file in src/shared when .wa/kit.json is missing", () => {
+    it("ignores a use server file in src/shared when .gato/state.json is missing", () => {
       removeKit();
       write("src/shared/lib/actions.ts", `"use server";\n\n${COMMAND_BODY}`);
 

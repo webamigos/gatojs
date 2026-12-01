@@ -16,11 +16,11 @@ model User {
   members     Member[]
   invitations Invitation[]
 
-  // wa:relations:start
+  // gato:relations:start
   createdApiKeys ApiKey[]
   auditLogs AuditLog[]
   uploads Upload[]
-  // wa:relations:end
+  // gato:relations:end
 
   @@map("users")
 }

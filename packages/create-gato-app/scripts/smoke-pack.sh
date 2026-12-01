@@ -101,7 +101,7 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
 else
   "$creator" "$app" --kit "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" "$@"
 fi
-test -f "$app/.wa/kit.json" || fail "no .wa/kit.json in the project"
+test -f "$app/.gato/state.json" || fail "no .gato/state.json in the project"
 assert_env "$app" BETTER_AUTH_SECRET '^[A-Za-z0-9_-]{43}$'
 assert_env "$app" COMPOSE_PROJECT_NAME '^smoke-app-[a-z0-9]{6}$'
 

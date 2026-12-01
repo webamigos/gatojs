@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 function modulesRegionLines(): string[] {
   const source = readFileSync(join(process.cwd(), ".env.example"), "utf8");
   const region = source
-    .split("# wa:modules:start")[1]
-    ?.split("# wa:modules:end")[0];
+    .split("# gato:modules:start")[1]
+    ?.split("# gato:modules:end")[0];
   if (region === undefined) {
-    throw new Error(".env.example has no wa:modules region");
+    throw new Error(".env.example has no gato:modules region");
   }
   return region.split(/\r?\n/);
 }

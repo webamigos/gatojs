@@ -21,7 +21,7 @@ describe("dockerfileWorkspacesRegion", () => {
   it("returns the lines strictly between the markers", () => {
     expect(
       dockerfileWorkspacesRegion(
-        `FROM base AS deps\nCOPY package.json package-lock.json ./\n# wa:workspaces:start\n${ENV_LINE}\n${GONE_LINE}\n# wa:workspaces:end\nRUN npm ci --ignore-scripts\n`,
+        `FROM base AS deps\nCOPY package.json package-lock.json ./\n# gato:workspaces:start\n${ENV_LINE}\n${GONE_LINE}\n# gato:workspaces:end\nRUN npm ci --ignore-scripts\n`,
       ),
     ).toBe(`${ENV_LINE}\n${GONE_LINE}`);
   });
@@ -29,21 +29,23 @@ describe("dockerfileWorkspacesRegion", () => {
   it("returns an empty string for an empty region", () => {
     expect(
       dockerfileWorkspacesRegion(
-        "COPY package.json ./\n# wa:workspaces:start\n# wa:workspaces:end\nRUN npm ci\n",
+        "COPY package.json ./\n# gato:workspaces:start\n# gato:workspaces:end\nRUN npm ci\n",
       ),
     ).toBe("");
   });
 
   it("returns an empty string when the markers are the first two lines", () => {
     expect(
-      dockerfileWorkspacesRegion("# wa:workspaces:start\n# wa:workspaces:end"),
+      dockerfileWorkspacesRegion(
+        "# gato:workspaces:start\n# gato:workspaces:end",
+      ),
     ).toBe("");
   });
 
   it("returns null when the end marker comes before the start marker", () => {
     expect(
       dockerfileWorkspacesRegion(
-        `# wa:workspaces:end\n${ENV_LINE}\n# wa:workspaces:start\n`,
+        `# gato:workspaces:end\n${ENV_LINE}\n# gato:workspaces:start\n`,
       ),
     ).toBeNull();
   });
@@ -51,18 +53,20 @@ describe("dockerfileWorkspacesRegion", () => {
   it("returns an empty string when both markers are on one line", () => {
     expect(
       dockerfileWorkspacesRegion(
-        "FROM base\n# wa:workspaces:start # wa:workspaces:end\nRUN npm ci\n",
+        "FROM base\n# gato:workspaces:start # gato:workspaces:end\nRUN npm ci\n",
       ),
     ).toBe("");
     expect(
-      dockerfileWorkspacesRegion("# wa:workspaces:start # wa:workspaces:end"),
+      dockerfileWorkspacesRegion(
+        "# gato:workspaces:start # gato:workspaces:end",
+      ),
     ).toBe("");
   });
 
   it("recognises indented marker lines", () => {
     expect(
       dockerfileWorkspacesRegion(
-        `  # wa:workspaces:start\n${ENV_LINE}\n  # wa:workspaces:end\n`,
+        `  # gato:workspaces:start\n${ENV_LINE}\n  # gato:workspaces:end\n`,
       ),
     ).toBe(ENV_LINE);
   });
@@ -70,18 +74,18 @@ describe("dockerfileWorkspacesRegion", () => {
   it("keeps blank lines inside the region", () => {
     expect(
       dockerfileWorkspacesRegion(
-        `# wa:workspaces:start\n\n${ENV_LINE}\n# wa:workspaces:end`,
+        `# gato:workspaces:start\n\n${ENV_LINE}\n# gato:workspaces:end`,
       ),
     ).toBe(`\n${ENV_LINE}`);
   });
 
   it.each([
     ["no markers", "FROM base\nRUN npm ci\n"],
-    ["only the start marker", `# wa:workspaces:start\n${ENV_LINE}\n`],
-    ["only the end marker", `${ENV_LINE}\n# wa:workspaces:end\n`],
+    ["only the start marker", `# gato:workspaces:start\n${ENV_LINE}\n`],
+    ["only the end marker", `${ENV_LINE}\n# gato:workspaces:end\n`],
     [
       "markers of another region",
-      `# wa:modules:start\n${ENV_LINE}\n# wa:modules:end\n`,
+      `# gato:modules:start\n${ENV_LINE}\n# gato:modules:end\n`,
     ],
   ])("returns null with %s", (_case, dockerfile) => {
     expect(dockerfileWorkspacesRegion(dockerfile)).toBeNull();
@@ -210,12 +214,12 @@ describe("findDockerfileWorkspaceGaps", () => {
   it("reports marker lines that leaked into the region", () => {
     expect(
       findDockerfileWorkspaceGaps(
-        `# wa:workspaces:start\n${ENV_LINE}\n# wa:workspaces:end`,
+        `# gato:workspaces:start\n${ENV_LINE}\n# gato:workspaces:end`,
         ["env"],
       ),
     ).toEqual([
-      "unexpected line: # wa:workspaces:start",
-      "unexpected line: # wa:workspaces:end",
+      "unexpected line: # gato:workspaces:start",
+      "unexpected line: # gato:workspaces:end",
     ]);
   });
 
@@ -271,9 +275,9 @@ describe("workspaceDirs and checkDockerfileWorkspaces", () => {
       "FROM node:22-alpine AS base",
       "FROM base AS deps",
       "COPY package.json package-lock.json ./",
-      "# wa:workspaces:start",
+      "# gato:workspaces:start",
       ...region,
-      "# wa:workspaces:end",
+      "# gato:workspaces:end",
       "RUN npm ci --ignore-scripts",
       "",
     ].join("\n");
@@ -349,7 +353,7 @@ describe("workspaceDirs and checkDockerfileWorkspaces", () => {
     );
 
     expect(checkDockerfileWorkspaces(root)).toEqual([
-      "Dockerfile: no wa:workspaces region",
+      "Dockerfile: no gato:workspaces region",
     ]);
   });
 });

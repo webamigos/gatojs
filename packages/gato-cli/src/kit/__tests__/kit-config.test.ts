@@ -202,3 +202,14 @@ describe("readKitManifests", () => {
     );
   });
 });
+
+describe("the repository's own kit/kit.json", () => {
+  it("keeps the project state out of kitOnly patterns that would drop the bundle", async () => {
+    const config = await readKitConfig(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../../.."),
+    );
+    expect(config.kitOnly).toContain(".gato/state.json");
+    expect(config.kitOnly).not.toContain(".gato/**");
+    expect(config.kitOnly).not.toContain(".wa/kit.json");
+  });
+});

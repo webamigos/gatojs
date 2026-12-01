@@ -12,13 +12,13 @@ model Organization {
   invitations  Invitation[]
   moduleSetups OrganizationModuleSetup[]
 
-  // wa:relations:start
+  // gato:relations:start
   apiKeys ApiKey[]
   auditLogs AuditLog[]
   dataKey OrganizationDataKey?
   jobOutbox JobOutbox[]
   uploads Upload[]
-  // wa:relations:end
+  // gato:relations:end
 
   @@map("organizations")
 }

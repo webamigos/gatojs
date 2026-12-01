@@ -21,13 +21,13 @@ export default {
       "@semantic-release/exec",
       {
         prepareCmd:
-          "node kit/release/set-kit-version.mjs ${nextRelease.version} && node .wa/bin/wa.mjs kit sync",
+          "node kit/release/set-kit-version.mjs ${nextRelease.version} && node .gato/bin/gato.mjs kit sync",
       },
     ],
     [
       "@semantic-release/git",
       {
-        assets: ["kit/kit.json", ".wa/kit.json"],
+        assets: ["kit/kit.json", ".gato/state.json"],
         message: "chore(release): ${nextRelease.version} [skip ci]",
       },
     ],

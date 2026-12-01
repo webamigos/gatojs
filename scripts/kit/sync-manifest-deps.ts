@@ -7,7 +7,7 @@ const COMMAND = "npx tsx scripts/kit/sync-manifest-deps.ts";
 
 function runWa(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [".wa/bin/wa.mjs", ...args], {
+    const child = spawn(process.execPath, [".gato/bin/gato.mjs", ...args], {
       stdio: "inherit",
     });
     child.on("error", reject);

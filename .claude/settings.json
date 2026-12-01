@@ -8,8 +8,8 @@
       "Bash(npm run test)",
       "Bash(npm run test:hooks)",
       "Bash(npm run test:mutation:gate)",
-      "Bash(npm run wa -- generate)",
-      "Bash(npm run wa -- doctor --files)",
+      "Bash(npm run gato -- generate)",
+      "Bash(npm run gato -- doctor --files)",
       "Bash(npx tsc --noEmit)",
       "Bash(git status)",
       "Bash(git status *)",
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node .wa/bin/wa.mjs skills link"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node .gato/bin/gato.mjs skills link"
           }
         ]
       }
