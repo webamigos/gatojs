@@ -28,9 +28,13 @@ const brokenEnv = { ...validCore, DATABASE_URL: undefined, DEMO_TOKEN: "" };
 function createIo() {
   return {
     error: vi.fn<(message: string) => void>(),
+    warn: vi.fn<(message: string) => void>(),
     exit: vi.fn<(code: number) => void>(),
   };
 }
+
+const STAGING_WITHOUT_PROVIDER =
+  "no mail provider configured for staging: mail is only logged";
 
 describe("checkEnv", () => {
   it("valid core and module variables → ok with the parsed env", () => {
@@ -379,7 +383,152 @@ describe("verifyEnvOnStartup", () => {
   });
 });
 
+describe("verifyEnvOnStartup: warnings", () => {
+  it("staging without a mail provider → warns once with the staging line, no report, no exit", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "staging" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.warn.mock.calls).toEqual([[STAGING_WITHOUT_PROVIDER]]);
+    expect(io.error).not.toHaveBeenCalled();
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+
+  it("staging with NODE_ENV=production and no mail provider → still only the warning, no exit", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "staging", NODE_ENV: "production" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.warn.mock.calls).toEqual([[STAGING_WITHOUT_PROVIDER]]);
+    expect(io.error).not.toHaveBeenCalled();
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+
+  it("staging with SMTP_URL → no warning", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "staging", SMTP_URL: "smtp://mail:1025" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.warn).not.toHaveBeenCalled();
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+
+  it.each(["local", "test", "e2e", "ci"])(
+    "TARGET_ENV=%s with NODE_ENV=production and no mail provider → no warning, no report, no exit",
+    (targetEnv) => {
+      const io = createIo();
+
+      verifyEnvOnStartup(
+        { ...validCore, TARGET_ENV: targetEnv, NODE_ENV: "production" },
+        io,
+        moduleSchemas,
+      );
+
+      expect(io.warn).not.toHaveBeenCalled();
+      expect(io.error).not.toHaveBeenCalled();
+      expect(io.exit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("TARGET_ENV=production without a mail provider → the report and exit 1, no warning", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "production" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.error.mock.calls).toEqual([
+      [
+        "Invalid environment variables (1):\n- MAIL_PROVIDER: no mail provider configured for production: set SMTP_HOST, SMTP_URL or RESEND_API_KEY, or MAIL_PROVIDER=console to send no mail",
+      ],
+    ]);
+    expect(io.exit.mock.calls).toEqual([[1]]);
+    expect(io.warn).not.toHaveBeenCalled();
+  });
+
+  it("an invalid staging env without a mail provider → the report and exit 1, no warning", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...brokenEnv, TARGET_ENV: "staging" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.exit.mock.calls).toEqual([[1]]);
+    expect(io.warn).not.toHaveBeenCalled();
+  });
+
+  it("the next build phase with TARGET_ENV=staging → no warning", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { NEXT_PHASE: "phase-production-build", TARGET_ENV: "staging" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.warn).not.toHaveBeenCalled();
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+
+  it("two startups in staging → one warning per startup", () => {
+    const io = createIo();
+
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "staging" },
+      io,
+      moduleSchemas,
+    );
+    verifyEnvOnStartup(
+      { ...validCore, TARGET_ENV: "staging" },
+      io,
+      moduleSchemas,
+    );
+
+    expect(io.warn.mock.calls).toEqual([
+      [STAGING_WITHOUT_PROVIDER],
+      [STAGING_WITHOUT_PROVIDER],
+    ]);
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+});
+
 describe("processStartupIo", () => {
+  it("warn writes the message once to stderr through the console", () => {
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const processExit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+
+    processStartupIo.warn("ostrzeżenie");
+
+    expect([...consoleWarn.mock.calls, ...consoleError.mock.calls]).toEqual([
+      ["ostrzeżenie"],
+    ]);
+    expect(processExit).not.toHaveBeenCalled();
+    consoleWarn.mockRestore();
+    consoleError.mockRestore();
+    processExit.mockRestore();
+  });
+
   it("error writes the message to console.error", () => {
     const consoleError = vi
       .spyOn(console, "error")

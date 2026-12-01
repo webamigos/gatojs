@@ -5,7 +5,15 @@ import { context, propagation, trace } from "@opentelemetry/api";
 import { logs } from "@opentelemetry/api-logs";
 import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { register } from "@/instrumentation";
 
 const exporterConfigs = vi.hoisted(() => ({
@@ -85,6 +93,11 @@ function isSpanRecording(): boolean {
 }
 
 describe("register: walidacja env przy starcie", () => {
+  beforeAll(async () => {
+    await import("@gatojs/env");
+    await import("@/server-registry.generated");
+  }, 60_000);
+
   beforeEach(() => {
     exporterConfigs.logs.length = 0;
     exporterConfigs.traces.length = 0;
@@ -383,6 +396,109 @@ describe("register: walidacja env przy starcie", () => {
     const { resource } = span as unknown as ReadableSpan;
     expect(resource.attributes["service.name"]).toBe("billing-api");
     expect(resource.attributes["service.version"]).toBe("abc123");
+  });
+
+  function stubNoMailProvider() {
+    vi.stubEnv("MAIL_PROVIDER", undefined);
+    vi.stubEnv("SMTP_HOST", undefined);
+    vi.stubEnv("SMTP_URL", undefined);
+    vi.stubEnv("RESEND_API_KEY", undefined);
+  }
+
+  function deploymentEnvironmentName(): unknown {
+    const span = trace.getTracer("x").startSpan("probe");
+    span.end();
+    return (span as unknown as ReadableSpan).resource.attributes[
+      "deployment.environment.name"
+    ];
+  }
+
+  it("OTLP endpoint with TARGET_ENV=staging and NODE_ENV=production → deployment.environment.name is staging", async () => {
+    stubValidCoreEnv();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("STORAGE_LOCAL_PATH", "/var/lib/app/uploads");
+    vi.stubEnv("TARGET_ENV", "staging");
+    vi.stubEnv("SMTP_URL", "smtp://127.0.0.1:1025");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.error.mock.calls).toEqual([]);
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(deploymentEnvironmentName()).toBe("staging");
+  });
+
+  it("OTLP endpoint with neither TARGET_ENV nor NODE_ENV set → deployment.environment.name is local", async () => {
+    stubValidCoreEnv();
+    vi.stubEnv("NODE_ENV", undefined);
+    vi.stubEnv("TARGET_ENV", undefined);
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(deploymentEnvironmentName()).toBe("local");
+  });
+
+  it("OTLP endpoint with TARGET_ENV=' E2E ' and NODE_ENV=production → deployment.environment.name is the resolved e2e", async () => {
+    stubValidCoreEnv();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("STORAGE_LOCAL_PATH", "/var/lib/app/uploads");
+    vi.stubEnv("TARGET_ENV", " E2E ");
+    vi.stubEnv("SMTP_URL", "smtp://127.0.0.1:1025");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.error.mock.calls).toEqual([]);
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(deploymentEnvironmentName()).toBe("e2e");
+  });
+
+  it("OTLP endpoint with TARGET_ENV unset and NODE_ENV=test → deployment.environment.name is test", async () => {
+    stubValidCoreEnv();
+    vi.stubEnv("TARGET_ENV", undefined);
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(deploymentEnvironmentName()).toBe("test");
+  });
+
+  it("nodejs runtime in staging without a mail provider → one warning line on stderr, no exit", async () => {
+    stubValidCoreEnv();
+    stubNoMailProvider();
+    vi.stubEnv("TARGET_ENV", "staging");
+    const output = spyOnStartupOutput();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect([...warn.mock.calls, ...output.error.mock.calls]).toEqual([
+      ["no mail provider configured for staging: mail is only logged"],
+    ]);
+  });
+
+  it("nodejs runtime with TARGET_ENV=e2e, NODE_ENV=production and no mail provider → no warning, no report, no exit", async () => {
+    stubValidCoreEnv();
+    stubNoMailProvider();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("STORAGE_LOCAL_PATH", "/var/lib/app/uploads");
+    vi.stubEnv("TARGET_ENV", "e2e");
+    const output = spyOnStartupOutput();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(output.error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("edge runtime with an OTLP endpoint → no exporters", async () => {

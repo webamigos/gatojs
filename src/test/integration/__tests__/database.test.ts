@@ -1,0 +1,93 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/shared/lib/prisma";
+import { resetDatabase } from "../database";
+
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: { $executeRawUnsafe: vi.fn(async () => 0) },
+}));
+
+const TEST_DATABASE = "postgresql://u:p@localhost:5432/app_test";
+
+function truncations(): number {
+  return vi.mocked(prisma.$executeRawUnsafe).mock.calls.length;
+}
+
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", TEST_DATABASE);
+  vi.stubEnv("NODE_ENV", "test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("resetDatabase: TARGET_ENV guard", () => {
+  it("refuses app_test with TARGET_ENV=local and truncates nothing", async () => {
+    vi.stubEnv("TARGET_ENV", "local");
+
+    await expect(resetDatabase()).rejects.toThrow(
+      new Error(
+        'Integration tests wipe the database, so TARGET_ENV must be test or ci (got: "local")',
+      ),
+    );
+    expect(truncations()).toBe(0);
+  });
+
+  it.each(["e2e", "staging", "production"])(
+    "refuses app_test with TARGET_ENV=%s and truncates nothing",
+    async (targetEnv) => {
+      vi.stubEnv("TARGET_ENV", targetEnv);
+
+      await expect(resetDatabase()).rejects.toThrow(
+        new Error(
+          `Integration tests wipe the database, so TARGET_ENV must be test or ci (got: "${targetEnv}")`,
+        ),
+      );
+      expect(truncations()).toBe(0);
+    },
+  );
+
+  it("refuses when TARGET_ENV is unset and NODE_ENV=production derives production", async () => {
+    vi.stubEnv("TARGET_ENV", undefined);
+    vi.stubEnv("NODE_ENV", "production");
+
+    await expect(resetDatabase()).rejects.toThrow(
+      new Error(
+        'Integration tests wipe the database, so TARGET_ENV must be test or ci (got: "production")',
+      ),
+    );
+    expect(truncations()).toBe(0);
+  });
+
+  it.each(["test", "ci", " CI "])(
+    "truncates app_test once with TARGET_ENV=%j",
+    async (targetEnv) => {
+      vi.stubEnv("TARGET_ENV", targetEnv);
+
+      await resetDatabase();
+
+      expect(truncations()).toBe(1);
+    },
+  );
+
+  it("truncates app_test when TARGET_ENV is unset and NODE_ENV=test derives test", async () => {
+    vi.stubEnv("TARGET_ENV", undefined);
+
+    await resetDatabase();
+
+    expect(truncations()).toBe(1);
+  });
+
+  it("still refuses a database without the _test suffix with TARGET_ENV=test", async () => {
+    vi.stubEnv("TARGET_ENV", "test");
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/app");
+
+    await expect(resetDatabase()).rejects.toThrow(
+      new Error(
+        'Integration tests wipe the database, so its name must end with _test (got: "app")',
+      ),
+    );
+    expect(truncations()).toBe(0);
+  });
+});
