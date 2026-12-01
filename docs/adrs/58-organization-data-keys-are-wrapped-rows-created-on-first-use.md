@@ -41,7 +41,7 @@ are stored, when they are created, how the probe runs at startup and what happen
 
 ## Amendment (`TARGET_ENV`, 2026-12-01)
 
-"In production" in the startup check means `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) of `staging` or `production`: the `.env.example`
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). "In production" in the startup check means `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) of `staging` or `production`: the `.env.example`
 `ENCRYPTION_MASTER_KEY` is refused in both.
 
 ## Rejected alternatives

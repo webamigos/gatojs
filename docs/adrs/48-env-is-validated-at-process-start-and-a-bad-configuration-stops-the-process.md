@@ -19,7 +19,7 @@ Env validation was lazy only: the `env` object checked variables on the first re
 
 ## Amendment (`TARGET_ENV`, 2026-12-01)
 
-`StartupIo` has a third member, `warn`; `processStartupIo` passes it to `console.warn`. After a successful check
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). `StartupIo` has a third member, `warn`; `processStartupIo` passes it to `console.warn`. After a successful check
 `verifyEnvOnStartup` prints each message from `envWarnings(env)` (`packages/env/src/mail.ts`) once, and never exits
 for a warning. Today the only warning is "no mail provider configured for staging: mail is only logged", for
 `TARGET_ENV=staging` without a mail provider. The production conditions in the Consequences below now key on

@@ -32,7 +32,7 @@ only implicitly, so a production install without credentials would silently lose
 
 ## Amendment (`TARGET_ENV`, 2026-12-01)
 
-The production rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: it applies to `TARGET_ENV=production` only, so the built
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). The production rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: it applies to `TARGET_ENV=production` only, so the built
 e2e and CI servers (`e2e`, `ci`) no longer need a provider. `staging` without a provider starts and prints one
 warning, "no mail provider configured for staging: mail is only logged" (`envWarnings`, printed by
 `verifyEnvOnStartup`, [ADR-48](48-env-is-validated-at-process-start-and-a-bad-configuration-stops-the-process.md)).

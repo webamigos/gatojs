@@ -18,7 +18,7 @@ An external system (an AI agent, an integration) calls the app's API with no use
 
 ## Amendment (`TARGET_ENV`, 2026-12-01)
 
-The `API_KEY_PEPPER` example-value rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` value is refused when
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). The `API_KEY_PEPPER` example-value rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` value is refused when
 `TARGET_ENV` is `staging` or `production`.
 
 ## Rejected alternatives

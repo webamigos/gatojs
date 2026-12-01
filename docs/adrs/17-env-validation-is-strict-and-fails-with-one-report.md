@@ -27,7 +27,7 @@ Problems go into one message, `Invalid environment variables: …`. The schema r
 
 ## Amendment (`TARGET_ENV`, 2026-12-01)
 
-The example-secret rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` `BETTER_AUTH_SECRET` is refused when
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). The example-secret rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` `BETTER_AUTH_SECRET` is refused when
 `TARGET_ENV` is `staging` or `production`, and allowed in `local`, `test`, `e2e` and `ci`.
 
 ## Rejected alternatives
