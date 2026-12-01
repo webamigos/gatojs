@@ -16,6 +16,7 @@ export {
 } from "./core-env-schema";
 export { createEnv } from "./create-env";
 export {
+  envWarnings,
   MAIL_PROVIDERS,
   mailRules,
   resolveMailConfig,
@@ -23,7 +24,15 @@ export {
   type MailEnv,
   type MailProvider,
   type SmtpOptions,
+  type WarningEnv,
 } from "./mail";
-export { resolveTargetEnv, TARGET_ENVS, type TargetEnv } from "./target-env";
+export {
+  EXAMPLE_VALUE_REFUSED_MESSAGE,
+  refusesExampleValues,
+  resolveTargetEnv,
+  TARGET_ENVS,
+  targetEnvOrUndefined,
+  type TargetEnv,
+} from "./target-env";
 export { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
 export { allOrNone, requiredForProvider, type EnvRule } from "./rules";

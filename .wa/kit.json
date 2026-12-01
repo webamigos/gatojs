@@ -12,10 +12,10 @@
   ],
   "modules": {
     "api-keys": {
-      "version": "0.5.0",
+      "version": "0.6.0",
       "manifest": {
         "name": "api-keys",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
         "files": [
@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.48.0",
+      "version": "0.49.0",
       "manifest": {
         "name": "core",
-        "version": "0.48.0",
+        "version": "0.49.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -282,10 +282,10 @@
       "files": {}
     },
     "encryption": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "encryption",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "Per-organization envelope encryption (AES-256-GCM) with data keys wrapped by a master key",
         "requires": [],
         "files": [
