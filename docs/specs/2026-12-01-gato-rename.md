@@ -207,7 +207,7 @@ Pattern: `kit/kit.json`, `kit/modules`, `kit/release`, `kit/egress-check`, `kit/
 | 2 | `.wa/bin/wa.mjs` | `.gato/bin/gato.mjs` (plus an error-only stub at the old path in the GatoJS repository, 9.2) | `bundle.mjs`, `kit/modules/core.json` `files`, `package.json`, `.claude/settings.json`, `release.config.mjs`, `scripts/kit/sync-manifest-deps.ts`, `kit.yml`, `update.ts` delegation | P | D |
 | 3 | script `wa`, `npm run wa --` | script `gato`, `npm run gato --` | `package.json` (`wa`, `postinstall`, `verify`), messages, generated headers, docs, `.claude/settings.json` allow list | P | D |
 | 4 | `wa:<name>:start/end` | `gato:<name>:start/end` | 10 region files, `regions.ts`, `targets.ts`, `hash.ts`, `scripts/lib/architecture/workspaces.ts`, tests, docs | P | D |
-| 5 | `.gitignore` line `.gato/` | `/.gato/*`, `!/.gato/state.json`, `!/.gato/bin/` | `.gitignore` (a core file) | P | D |
+| 5 | `.gitignore` line `.gato/` | `/.gato/*`, `!/.gato/state.json`, `!/.gato/bin/`, `/.gato/bin/*`, `!/.gato/bin/gato.mjs` | `.gitignore` (a core file) | P | D |
 | 6 | state key `kitVersion` | `gatoVersion` | `.gato/state.json`, schema, every reader, issue template, `SECURITY.md` | P | D |
 | 7 | state key `kitRepo` | `gatoRepo` | `.gato/state.json`, schema, `source.ts` | P | D |
 | 8 | state key `kitFormat` | `gatoFormat` | `.gato/state.json`, schema, `kit-format.ts`, `EXTENSION_POINTS.md` text, skill `gato-extend` | P | D |
@@ -284,9 +284,17 @@ moves them to a follow-up.
   /.gato/*
   !/.gato/state.json
   !/.gato/bin/
+  /.gato/bin/*
+  !/.gato/bin/gato.mjs
   ```
 
-  Every future local file under `.gato/` stays ignored by default.
+  Every future local file under `.gato/` and under `.gato/bin/` stays ignored by default. The directory itself is
+  never ignored with `.gato/` (git cannot re-include a file inside an excluded directory); `/.gato/*` ignores its
+  entries, and `!/.gato/bin/` re-includes the directory so that `/.gato/bin/*` and `!/.gato/bin/gato.mjs` can apply.
+  Checked with `git check-ignore --no-index -v` in an empty repository: `.gato/phase` → ignored by `/.gato/*`,
+  `.gato/state.json` → not ignored, `.gato/bin/gato.mjs` → not ignored, `.gato/bin/other.js` → ignored by
+  `/.gato/bin/*`, `.gato/tmp/x` → ignored by `/.gato/*`. Without the last two lines `.gato/bin/other.js` is not
+  ignored.
 - `gatoOnly` in `gato/gato.json` (row 23): `kit/**` and `.wa/**` (the stubs of 9.2), `gato/**`, `scripts/gato/**`,
   `.gato/state.json` (the repository's own state), the renamed workflows, and the rest of today's list. **`.gato/**`
   (today `kit/kit.json:11`) must not stay: it would drop the bundle from every assembled project.**
@@ -312,8 +320,8 @@ moves them to a follow-up.
   (`protect-tests.test.mjs`) do not read `.gitignore` and stay green.
 - The lock stays per working copy: ignored, so never committed, and a new worktree starts unlocked, as today.
 - Risk: with `.gato/` tracked, a `git add -A` in a copy whose `.gitignore` lacks the new lines would commit
-  `.gato/phase`. Guard: a new architecture test runs `git check-ignore --no-index` and asserts `.gato/phase` and
-  `.gato/anything-local` are ignored while `.gato/state.json` and `.gato/bin/gato.mjs` are not. No test asserts the
+  `.gato/phase`. Guard: a new architecture test runs `git check-ignore --no-index` and asserts `.gato/phase`,
+  `.gato/tmp/x` and `.gato/bin/other.js` are ignored while `.gato/state.json` and `.gato/bin/gato.mjs` are not. No test asserts the
   `.gato/` line today (only `agent-skills-layout.test.ts:93` asserts a `.gitignore` line, `/.claude/skills/`).
 - `src/__tests__/architecture/agent-workflow-is-shipped.test.ts` asserts `mkdir -p .gato` and `rm .gato/phase` in the
   `gato-task` skill; both stay true.
@@ -441,8 +449,21 @@ The migration does not write ahead of the update. It produces **planned writes**
    and writes nothing.
 
 `assertCleanTree` (`update.ts:70`) runs before anything, as today, so the undo is still `git restore . && git clean
--fd`, plus one line for the migration because `git clean` skips ignored files and the restored `.gitignore` ignores
-`.gato/` again: `rm -f .gato/state.json && rm -rf .gato/bin`.
+-fd`, plus one line for the migration, because `git clean` skips ignored files and the restored `.gitignore` ignores
+`.gato/` again. The CLI prints that line itself and names only the paths **this run created** under `.gato/`, for
+example `rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin` (`rmdir` leaves a non-empty directory alone).
+Nothing else under `.gato/` is removed.
+
+The migration never overwrites an untracked file that it cannot restore:
+
+- `.gato/bin/gato.mjs` already present and untracked: equal to the target's → `UNCHANGED` in `decideAdded`
+  (`plan.ts:51-75`), not written and not in the undo line; different → a conflict without content, which
+  `update` does not write (`update.ts:355`: only planned files with content or `removed` are written). Either way the
+  file stays as it was.
+- `.gato/state.json` present and untracked while `.wa/kit.json` is tracked (8.4): before writing, the CLI moves it to
+  `.gato/state.json.bak` (ignored by `/.gato/*`) and prints that path; an existing `.bak` stops the update instead of
+  being replaced. `git restore` cannot recover an untracked file, so the backup is the only copy, and the undo line
+  says to keep it.
 
 ### 8.3 Steps
 
@@ -451,8 +472,8 @@ The migration does not write ahead of the update. It produces **planned writes**
 | M1 state | `.wa/kit.json` exists | read it with the legacy schema (`kitVersion`, `kitRepo`, `kitFormat` 1–12); map keys to `gatoVersion`, `gatoRepo`, `gatoFormat`; if `kitRepo` equals the old default `https://github.com/webamigos/wa-kit.git`, write `https://github.com/webamigos/gatojs.git`; the state is written at the end by `nextState` with the target's format | `.wa/kit.json` absent |
 | M2 markers | any `REGION_FILES` path (`targets.ts:186`) that exists contains `wa:<name>:start` or `wa:<name>:end` for a known region name (`relations`, `modules`, `services`, `ci-integration`, `workspaces`) | replace exactly those tokens with `gato:<name>:…`; nothing else in the file changes; other files that mention `wa:` in prose are left to the three-way merge | no legacy token in any region file |
 | M3 scripts | `package.json` has a `wa` script, or any script value contains `node .wa/bin/wa.mjs` or `npm run wa --` / `npm run --silent wa --` | rename the `wa` script to `gato`; in every script value replace `node .wa/bin/wa.mjs` with `node .gato/bin/gato.mjs` and `npm run wa --` with `npm run gato --` (also with `--silent`). If a `gato` script already exists with another value, stop: `package.json already has a "gato" script; rename it and run update again` | no legacy string in scripts |
-| M4 CLI dependency | `devDependencies["gato-cli"]` exists and its range does not include the running CLI's version | set it to `^<running version>`. Without this, `npx gato` in the project keeps running 0.20.x, which looks for `.wa/kit.json`. Today `update` never touches this entry: `withCliDependency` runs only in `create` (`create.ts:162`), and the snapshots' `package.json` do not contain it | range includes the running version, or no entry |
-| M5 gitignore | `.gitignore` has a line `.gato/`, `.gato`, `/.gato/` or `/.gato` | replace it with the three lines of 6.1, in place; if `.gitignore` is missing, nothing (the core `.gitignore` arrives through the plan) | no such line |
+| M4 CLI dependency | `devDependencies["gato-cli"]` exists and its range does not include the running CLI's version | set it to `^<running version>`. Without this, `npx gato` in the project keeps running 0.20.x, which looks for `.wa/kit.json`. Today `update` never touches this entry: `withCliDependency` runs only in `create` (`create.ts:162`), and the snapshots' `package.json` do not contain it. `update` never writes `package-lock.json` (the snapshots skip it, `snapshot.ts:55`); the lock is brought in line by the `npm install` that `update` already runs after `generate` unless `--no-install` (`update.ts:391-400`). When M4 changed the entry and that install does not run (`--no-install`, or the conflict and undecided exits, which already print `npm install`), the CLI prints `Run npm install: package.json now asks for gato-cli ^<version> and package-lock.json does not yet`, because `npm ci` refuses a lock that does not match `package.json` | range includes the running version, or no entry |
+| M5 gitignore | `.gitignore` has a line `.gato/`, `.gato`, `/.gato/` or `/.gato` | replace it with the five lines of 6.1, in place; if `.gitignore` is missing, nothing (the core `.gitignore` arrives through the plan) | no such line |
 | M6 bundle | handled by the plan, not by a step: the base tag lists `.wa/bin/wa.mjs` and the target `.gato/bin/gato.mjs` in `core` `files`, so an unchanged old bundle is `removed` and the new one `added`; a changed old bundle is `needs decision` as for any Gato file. After writing, empty `.wa/bin/` and `.wa/` are removed (`removeEmptyParents`). The stub `.wa/bin/wa.mjs` of the target tag is in `gatoOnly` and never reaches the project | — | — |
 | M7 check | after writing | `git check-ignore -q .gato/state.json` must fail (not ignored); otherwise stop with the rule that ignores it (`git check-ignore -v`), for example a global excludes file | — |
 | M8 leftovers | after writing | list, without failing, project files that still contain `.wa/`, `npm run wa`, or a `wa:<region>:` token (for example a conflicted `.claude/settings.json`, project docs). Exit code stays as the plan decides | — |
@@ -468,7 +489,7 @@ Files that the three-way merge updates without a step: `.claude/settings.json`, 
 | present | absent | M1 runs (normal migration) |
 | absent | present | no M1; M2 to M5 still run if their detectors fire (a hand-migrated or half-migrated project) |
 | present | present, same content after key mapping | `.wa/kit.json` is removed; continue |
-| present, tracked in `HEAD` | present, untracked | the legacy file wins and the untracked one is overwritten. This is the leftover of an undone migration: `git restore . && git clean -fd` restores `.wa/kit.json` and `.gitignore`, and `git clean` keeps the then-ignored `.gato/state.json` |
+| present, tracked in `HEAD` | present, untracked | the legacy file wins; the untracked one is moved to `.gato/state.json.bak` (8.2) and then replaced. This is the leftover of an undone migration: `git restore . && git clean -fd` restores `.wa/kit.json` and `.gitignore`, and `git clean` keeps the then-ignored `.gato/state.json` |
 | present, untracked | present, tracked | the new file wins; `.wa/kit.json` is removed |
 | both tracked and different | | stop: `Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again` |
 | absent | absent | `No .gato/state.json …` (7.2) |
@@ -648,12 +669,18 @@ possible future `wa inspect` (decision 15); with this change that becomes `gato 
   M2 twice equals applying it once, and M2 changes only lines that contain a known legacy token.
 - **M3:** the three default scripts rewritten to literal new values; a project script `"db": "npm run wa -- generate &&
   prisma migrate dev"` rewritten; an existing different `gato` script stops with the literal message; idempotent.
-- **M4:** `^0.20.0` → `^0.21.0`; `^0.21.0` unchanged; absent entry not added.
+- **M4:** `^0.20.0` → `^0.21.0`; `^0.21.0` unchanged; absent entry not added; with `--no-install` and a changed
+  entry the literal `Run npm install …` line is printed, without a change it is not. Integration (in the end-to-end
+  fixture and in `migrate-0-59`): a project whose `package-lock.json` locks `gato-cli` 0.20.x, `update` with install
+  → `npm ci` succeeds afterwards; `update --no-install`, then `npm install`, then `npm ci` succeeds.
 - **M5:** each of the four line forms replaced in place; surrounding lines and order kept; idempotent; a `.gitignore`
   without the line unchanged.
 - **M7:** a fixture repo with `core.excludesFile` ignoring `.gato/` → stop naming that file.
 - **M8:** lists a conflicted `.claude/settings.json`, exit code unchanged.
-- **8.4:** one test per row of the table, in a temporary git repo.
+- **8.4:** one test per row of the table, in a temporary git repo; the untracked-leftover row moves the file to
+  `.gato/state.json.bak` with its content byte for byte, and an existing `.bak` stops the update with nothing written.
+- **Undo line:** names `.gato/state.json` and `.gato/bin/gato.mjs` only when this run created them; a pre-existing
+  untracked `.gato/bin/gato.mjs` (equal or different) is neither written nor named.
 - **Update end to end** in a fixture: source tags `v1.0.0` (format 12, `kit/` and `.wa/` layout) and `v2.0.0`
   (format 13, `gato/` and `.gato/` layout, with the 9.2 stubs); a project assembled from `v1.0.0` with an ignored
   `.gato/phase`; `update 2.0.0` → literal list of `.gato/state.json` keys, no `.wa/`, no `kit/` in the project,
@@ -727,10 +754,17 @@ dropping neighbouring lines; the resolver preferring the untracked file; idempot
 
 The CLI reads `.gato/state.json` or `.wa/kit.json`, `gato/gato.json` or `kit/kit.json` (through T1's reader), renders
 regions with the prefix the file already has, keeps writing the layout it found. Bundle output moves to
-`.gato/bin/gato.mjs`, and `.wa/bin/wa.mjs` stays as a second output until T3. Lets T3 switch the tree with CI green.
+`.gato/bin/gato.mjs`, and `.wa/bin/wa.mjs` stays as a second output until T3. Adds the command `gato state sync`
+(with `kit sync` kept as a synonym until T5): from a `kit/` checkout it writes `.wa/kit.json` as today; from a `gato/`
+checkout it writes `.gato/state.json` with the new keys **and** the 9.2 stubs `kit/kit.json` (version and format from
+`gato/gato.json`) and `kit/modules/*.json` (adding and removing files). Lets T3 switch the tree with CI green, using
+only this CLI.
 **Behaviours:** generate on a `wa:` fixture keeps `wa:`; on a `gato:` fixture writes `gato:`; a file with both prefixes
-for one region stops; `stripRegions` pairs only same-prefix markers.
-**Mutations to kill:** pairing a `wa:` start with a `gato:` end; preferring `.wa/kit.json` when both exist.
+for one region stops; `stripRegions` pairs only same-prefix markers; `state sync` on a `gato/` fixture writes the
+literal stub `kit/kit.json` and one stub per module, removes a stub whose module is gone, and on a second run changes
+nothing.
+**Mutations to kill:** pairing a `wa:` start with a `gato:` end; preferring `.wa/kit.json` when both exist; the stub
+`kitOnly` not `["**"]`; a stale stub manifest kept.
 
 ### T3: the tree switches (no CLI logic change)
 
@@ -740,8 +774,8 @@ workflows → `gatojs.yml`, `gatojs-mutation.yml`; `.wa/kit.json` → `.gato/sta
 `.prettierignore`, `eslint.config.mjs`, `.claude/settings.json`, `.claude/hooks/protect-gato-files.mjs` (new path,
 `ask` on `.gato/state.json`) and test, `scripts/lib/architecture/*`, `src/__tests__/*`, `release.config.mjs`,
 `release.yml`, `egress-check.yml`, `gato/egress-check/src/run.mts`, `create-gato-app` `wizard.ts` and `smoke-pack.sh`;
-regenerate. Adds the 9.2 stubs, `set-gato-version.mjs` writing both versions, `state sync` writing the stub manifests,
-and the compat-stub test. `core` minor.
+regenerate. Runs T2's `state sync` to create the 9.2 stubs, adds the error-only `.wa/bin/wa.mjs`, `set-gato-version.mjs`
+writing both versions, and the compat-stub test. `core` minor. Depends on T2.
 **Behaviours:** a project assembled from the checkout has `.gato/state.json` and `.gato/bin/gato.mjs` and no `.wa/`,
 `kit/` or `gato/`; `git check-ignore` as in 6.2; the hook asks on `.gato/state.json`; the compat-stub test's literal
 cases.
@@ -761,7 +795,7 @@ ignored by the planner; M7 skipped; dry run writing.
 
 ### T5: the "kit" names in the CLIs
 
-Rows 9 to 20 and 27: `state sync`, `--source`, `--from-source`, `GATO_SOURCE`, messages, identifiers and file names,
+Rows 9 to 20 and 27: removing the `kit sync` synonym of T2, `--source`, `--from-source`, `GATO_SOURCE`, messages, identifiers and file names,
 temp prefixes, `DEFAULT_GATO_REPO`; `create-gato-app` `--source`, `--gato-version`, the 0.4.x aliases and refusals of
 7.6, its usage and messages; the delegation contract test (7.7).
 **Behaviours:** `gato update 1.0.0 --kit x` → `Unknown option: --kit`; `GATO_KIT_SOURCE` set and `GATO_SOURCE` unset →
