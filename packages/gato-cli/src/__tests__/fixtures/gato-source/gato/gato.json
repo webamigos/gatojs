@@ -1,0 +1,24 @@
+{
+  "version": "2.0.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "gatoFormat": 13,
+  "gatoOnly": ["gato/**", "kit/**", ".wa/**", "docs/**", ".gato/state.json"],
+  "placeholders": {
+    "projectName": "WA App",
+    "projectSlug": "wa-app",
+    "projectSnake": "wa_app"
+  },
+  "placeholderFiles": [
+    "src/shared/config/project.ts",
+    "package.json",
+    "docker-compose.yml",
+    ".env.example"
+  ],
+  "generatedFiles": [
+    "src/modules.generated.ts",
+    "src/modules.client.generated.ts",
+    "src/i18n/locales.generated.ts"
+  ],
+  "managedFiles": ["package.json", "package-lock.json"],
+  "seedFiles": []
+}

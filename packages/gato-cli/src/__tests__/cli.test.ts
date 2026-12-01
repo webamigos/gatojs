@@ -518,3 +518,36 @@ describe("commandPrefix", () => {
     expect(commandPrefix("wa")).toBe("npm run wa --");
   });
 });
+
+describe("state sync", () => {
+  it.each(["gato", "wa"] as const)(
+    "%s usage has the exact line for state sync",
+    (name) => {
+      expect(linesOf(usage(name))).toContain(`  ${name} state sync`);
+    },
+  );
+
+  it.each([[["state", "sync"]], [["kit", "sync"]]])(
+    "%j is a known command left to the caller",
+    (argv) => {
+      expect(runMetaCommand(argv, gato)).toBeNull();
+      expect(runMetaCommand(argv, wa)).toBeNull();
+    },
+  );
+
+  it("state without a subcommand is unknown", () => {
+    expect(runMetaCommand(["state"], gato)).toEqual({
+      exitCode: 1,
+      stdout: null,
+      stderr: "Unknown command: state\n\n" + usage("gato"),
+    });
+  });
+
+  it("state with another subcommand is unknown and names both words", () => {
+    expect(runMetaCommand(["state", "link", "extra"], gato)).toEqual({
+      exitCode: 1,
+      stdout: null,
+      stderr: "Unknown command: state link\n\n" + usage("gato"),
+    });
+  });
+});

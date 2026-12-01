@@ -91,11 +91,12 @@ describe("kitSync", () => {
     expect(await kitSync(kitDir)).toEqual({ changed: false });
   });
 
-  it("katalog bez kit/kit.json konczy sie bledem i nie tworzy stanu", async () => {
+  it("a directory with neither gato/gato.json nor kit/kit.json fails and writes no state", async () => {
     const empty = await mkdtemp(join(tmpdir(), "wa-kit-sync-empty-"));
     try {
-      await expect(kitSync(empty)).rejects.toThrow(
-        `No kit/kit.json in ${empty} — this is not a GatoJS repository`,
+      await expect(kitSync(empty)).rejects.toHaveProperty(
+        "message",
+        `No gato/gato.json in ${empty}; this is not a GatoJS checkout`,
       );
       await expect(
         readFile(join(empty, ".wa/kit.json"), "utf8"),

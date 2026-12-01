@@ -1,0 +1,21 @@
+{
+  "name": "core",
+  "version": "1.5.0",
+  "description": "Core fixture",
+  "requires": [],
+  "files": [
+    "src/features/auth/**",
+    "src/shared/**",
+    "src/i18n/config.ts",
+    "prisma/schema/**",
+    "package.json",
+    "package-lock.json",
+    ".env.example",
+    "docker-compose.yml",
+    "docs/**",
+    "src/modules.generated.ts"
+  ],
+  "dependencies": {
+    "zod": "^4.3.6"
+  }
+}
