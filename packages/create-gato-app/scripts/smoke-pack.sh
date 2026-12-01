@@ -148,7 +148,7 @@ EOF
 
 [ "$(dependency_of "$app")" = "file:$gato_tarball" ] ||
   fail "the project does not use the packed gato-cli: $(dependency_of "$app")"
-for kit_only in kit packages/gato-cli packages/create-gato-app; do
+for kit_only in gato kit .wa packages/gato-cli packages/create-gato-app; do
   [ ! -e "$app/$kit_only" ] || fail "kit-only $kit_only reached the project"
 done
 
