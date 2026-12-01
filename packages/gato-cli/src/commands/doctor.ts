@@ -6,6 +6,42 @@ import type { FileProtectionMode } from "../doctor/mode.js";
 import { readKitState } from "../manifest/kit-state.js";
 import { insideProject } from "./remove.js";
 
+// WHY: mirrors TARGET_ENVS and the NODE_ENV derivation in @gatojs/env (packages/env/src/target-env.ts);
+// that package ships TypeScript sources only, so the bundled CLI keeps its own copy.
+const TARGET_ENVS = [
+  "local",
+  "test",
+  "e2e",
+  "ci",
+  "staging",
+  "production",
+] as const;
+
+const TARGET_ENV_DERIVED_FROM_NODE_ENV: ReadonlyMap<
+  string | undefined,
+  string
+> = new Map([
+  ["test", "test"],
+  ["production", "production"],
+]);
+
+type ProcessEnv = Record<string, string | undefined>;
+
+function derivedTargetEnv(nodeEnv: string | undefined): string {
+  return TARGET_ENV_DERIVED_FROM_NODE_ENV.get(nodeEnv) ?? "local";
+}
+
+export function targetEnvReportLine(env: ProcessEnv): string {
+  const explicit = env.TARGET_ENV?.trim().toLowerCase() ?? "";
+  if (explicit === "") {
+    return `TARGET_ENV: ${derivedTargetEnv(env.NODE_ENV)} (derived from NODE_ENV)`;
+  }
+  if (!(TARGET_ENVS as readonly string[]).includes(explicit)) {
+    return `TARGET_ENV: invalid "${explicit}" (one of ${TARGET_ENVS.join(", ")})`;
+  }
+  return `TARGET_ENV: ${explicit}`;
+}
+
 export type DoctorFilesSettings = { mode: FileProtectionMode; cli: string };
 
 function nextSteps(path: string, cli: string): string[] {
@@ -78,6 +114,7 @@ export async function doctorFiles(options: {
   mode?: FileProtectionMode;
   cli: string;
   log: (line: string) => void;
+  env?: ProcessEnv;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir } = options;
   const state = await readKitState(projectDir);
@@ -90,6 +127,7 @@ export async function doctorFiles(options: {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli,
   });
+  options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
   return { exitCode };
 }

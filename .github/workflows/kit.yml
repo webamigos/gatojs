@@ -333,7 +333,7 @@ jobs:
           git add -A
           doctor=$(npm run --silent wa -- doctor --files)
           echo "$doctor"
-          if [ "$doctor" != "GatoJS files: no changes" ]; then
+          if ! printf '%s\n' "$doctor" | grep -qx "GatoJS files: no changes"; then
             echo "The invoices fixture changed a Gato file; use an extension point instead." >&2
             exit 1
           fi

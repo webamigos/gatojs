@@ -22677,6 +22677,31 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
 }
 
 // src/commands/doctor.ts
+var TARGET_ENVS = [
+  "local",
+  "test",
+  "e2e",
+  "ci",
+  "staging",
+  "production"
+];
+var TARGET_ENV_DERIVED_FROM_NODE_ENV = /* @__PURE__ */ new Map([
+  ["test", "test"],
+  ["production", "production"]
+]);
+function derivedTargetEnv(nodeEnv) {
+  return TARGET_ENV_DERIVED_FROM_NODE_ENV.get(nodeEnv) ?? "local";
+}
+function targetEnvReportLine(env) {
+  const explicit = env.TARGET_ENV?.trim().toLowerCase() ?? "";
+  if (explicit === "") {
+    return `TARGET_ENV: ${derivedTargetEnv(env.NODE_ENV)} (derived from NODE_ENV)`;
+  }
+  if (!TARGET_ENVS.includes(explicit)) {
+    return `TARGET_ENV: invalid "${explicit}" (one of ${TARGET_ENVS.join(", ")})`;
+  }
+  return `TARGET_ENV: ${explicit}`;
+}
 function nextSteps2(path2, cli) {
   return [
     `    revert: ${cli} eject --undo ${path2} (or git checkout HEAD -- ${path2})`,
@@ -22738,6 +22763,7 @@ async function doctorFiles(options) {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli
   });
+  options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
   return { exitCode };
 }
@@ -25598,7 +25624,7 @@ function cliDependency(input2) {
 }
 
 // src/bin.ts
-var identity = { name: "wa", version: "0.19.0" };
+var identity = { name: "wa", version: "0.20.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);
