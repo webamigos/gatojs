@@ -1,9 +1,9 @@
 # Renaming `wa` and `kit` names to `gato`
 
 Date: 2026-12-01, against `main` at `df9cf82` (GatoJS `0.59.0`, `kitFormat` 12, `core` 0.49.0, `gato-cli` 0.20.0,
-`create-gato-app` 0.3.19). Drafted by an agent for Patryk. **Status: decided, with three naming confirmations left
-(section 14).** The owner's brief and the owner's answers to the first draft's eleven open questions (2026-12-01) are
-recorded in section 2. No plan file yet; section 12 is the outline the plan will expand.
+`create-gato-app` 0.3.19). Drafted by an agent for Patryk. **Status: decided.** The owner's brief and
+the owner's answers to the first draft's eleven questions and the second draft's three (all 2026-12-01) are recorded in
+section 2; no question is open (section 14). No plan file yet; section 12 is the outline the plan will expand.
 
 Owner's brief (Patryk, 2026-12-01): finish the move from the working name `wa-kit` to GatoJS. The project state file,
 the bundled CLI, the npm alias and the generated region markers still say `wa`; state keys, CLI commands, flags and
@@ -98,19 +98,31 @@ section 12, question 1). Every in-flight lane writes "existing spellings stay un
    `kit/modules/*.json` and the rest of section 5 get `gato` names in this change, and `gato-cli` and
    `create-gato-app` that read the new names are published in the same release. **Compatibility stubs** stay at the old
    paths in every new tag so that old CLIs stop with their own "update gato-cli" error (section 9). The exact new
-   names are proposals (section 4, open question 1).
+   names are decision 17.
 8. **No `npm run wa` alias** (question 3). The `.wa/bin/wa.mjs` file that section 9 keeps in the GatoJS repository is
    not an alias: it never reaches a project and only prints an error.
 9. **`create-gato-app` flag aliases** (question 4): `--kit` and `--kit-version` are accepted in 0.4.x with one stderr
    line naming the new flag, and removed in 0.5.0. `gato-cli` gets no aliases.
 10. **`.gitignore` form** (question 5): the allowlist of 6.1.
 11. **Placeholders** `WA App`, `wa-app`, `wa_app` (question 6): renamed in a separate follow-up, not here.
-12. **Workflow files** (question 7): renamed with the repository-internal names (row 28, proposal).
+12. **Workflow files** (question 7): renamed with the repository-internal names (row 28, decision 17).
 13. **Hand edits of `.gato/state.json`** (question 8): the `protect-gato-files` hook **asks** before an agent edits it
     (6.1).
 14. **Order with jobs T9** (question 9): the rename lands first (10.1).
 15. **Integration branch** (question 10): `feat/gato-rename`, task pull requests into it, one merge to `main`.
 16. **`docs/specs/` and `docs/lessons.md`** (question 11): historical, like plans and ADRs.
+
+### 2.3 Owner's answers to the second draft (2026-12-01)
+
+17. **Repository-internal names** (second-draft question 1), confirmed as proposed in section 4, rows 21 to 28:
+    `gato/` for `kit/`, `gato/gato.json`, `gatoOnly` (not `repoOnly`), `gatoFormat` in `gato/gato.json`,
+    `gato/modules/*.json`, `gato/release/` with `set-gato-version.mjs`, `gato/egress-check/`, `scripts/gato/`, gato-cli
+    `src/source/` with the `Source*` identifiers, create-gato-app `source-*.ts`, workflows `gatojs.yml` and
+    `gatojs-mutation.yml`.
+18. **The compatibility stubs stay until 1.0** (question 2): `kit/kit.json`, `kit/modules/*.json`, `.wa/bin/wa.mjs`,
+    the `old-clis-stop` and `migrate-0-59` CI jobs and the `.wa/` migration code.
+19. **The error-only `.wa/bin/wa.mjs` stub is confirmed** (question 3): it lives only in the GatoJS repository, never
+    reaches a project and is not an alias (decision 8 stands).
 
 ## 3. Inventory
 
@@ -187,7 +199,7 @@ Pattern: `kit/kit.json`, `kit/modules`, `kit/release`, `kit/egress-check`, `kit/
 ## 4. Rename table
 
 "Facing": **P** = a project or its developer sees it; **R** = only the GatoJS repository and its CI see it.
-"Status": **D** = decided (section 2); **P?** = proposal, still to confirm (open question 1).
+"Status": **D** = decided (section 2). Every row is decided.
 
 | # | Old | New | Where it appears | Facing | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -211,14 +223,14 @@ Pattern: `kit/kit.json`, `kit/modules`, `kit/release`, `kit/egress-check`, `kit/
 | 18 | `DEFAULT_KIT_REPO = https://github.com/webamigos/wa-kit.git` | `DEFAULT_GATO_REPO = https://github.com/webamigos/gatojs.git` | `manifest/schema.ts:35` | P (default of a state key) | D (follows 7) |
 | 19 | `CliName = "gato" \| "wa"` | `CliDistribution = "npm" \| "bundle"`, both named `gato`; prefix `gato` (npm) or `npm run gato --` (bundle) | `cli.ts`, `bin.ts`, `bundle.mjs` | R | D (follows 2, 3) |
 | 20 | temp prefixes `wa-list-`, `wa-eject-`, `wa-update-`, `wa-add-`, `wa-merge-`, clone dir `wa-kit` | `gato-…`, `gato` | `bin.ts`, `commands/*.ts`, `merge.ts`, `source.ts:98` | R | D (follows 7) |
-| 21 | `kit/` (directory) | `gato/` | repository root; `tsconfig.json:39`, `vitest.config.ts:43`, `.dockerignore`, workflows, docs | R | P? |
-| 22 | `kit/kit.json` | `gato/gato.json`; a stub stays at `kit/kit.json` (9.2) | CLI, `create-gato-app`, `release.yml`, release scripts, tests | R | P? |
-| 23 | key `kitOnly` | `gatoOnly` | `gato/gato.json`, `kitConfigSchema`, `files.ts`, `package-lock.ts`, `smoke-pack.sh` | R | P? |
-| 24 | key `kitFormat` in `kit/kit.json` | `gatoFormat` in `gato/gato.json`; the stub keeps `kitFormat` | `kit-config.ts`, `kit-format.ts` | R | P? |
-| 25 | `kit/modules/*.json` | `gato/modules/*.json`; stubs stay at `kit/modules/*.json` (9.2) | CLI, `create-gato-app/src/kit-modules.ts`, `scripts/kit/`, tests | R | P? |
-| 26 | `kit/release/`, `set-kit-version.mjs`, `kit/egress-check/`, `kit/README.md`, `kit/CLAUDE.md`, `scripts/kit/` | `gato/release/`, `set-gato-version.mjs`, `gato/egress-check/`, `gato/README.md`, `gato/CLAUDE.md`, `scripts/gato/` | release, egress check, contributor docs | R | P? |
-| 27 | gato-cli `src/kit/` (`kit-config.ts`, `kit-format.ts`, `source.ts`, `files.ts`, `ownership.ts`), `KitConfig`, `readKitConfig`, `readKitManifests`, `KitSnapshot`, `readKitSnapshot`, `cloneKitVersion`; `KitState`, `readKitState`, `writeKitState`, `KIT_STATE_PATH`, `kitStateSchema`, `manifest/kit-state.ts`, `commands/kit-sync.ts`; create-gato-app `kit-{download,modules,version,engines}.ts`, `readKitModules` | `src/source/` (`config.ts`, `format.ts`, `fetch.ts`, `files.ts`, `ownership.ts`), `SourceConfig`, `readSourceConfig`, `readSourceManifests`, `SourceSnapshot`, `readSourceSnapshot`, `cloneSourceVersion`; `GatoState`, `readState`, `writeState`, `STATE_PATH`, `stateSchema`, `manifest/state.ts`, `commands/state-sync.ts`; `source-{download,modules,version,engines}.ts`, `readSourceModules` | code identifiers | R | P? |
-| 28 | `.github/workflows/kit.yml`, `kit-mutation.yml` (concurrency group `kit-mutation-…`, artifact `kit-mutation-report`) | `gatojs.yml`, `gatojs-mutation.yml` (`gatojs-mutation-…`, `gatojs-mutation-report`) | workflows, `gatoOnly`, docs | R | P? |
+| 21 | `kit/` (directory) | `gato/` | repository root; `tsconfig.json:39`, `vitest.config.ts:43`, `.dockerignore`, workflows, docs | R | D (decision 17) |
+| 22 | `kit/kit.json` | `gato/gato.json`; a stub stays at `kit/kit.json` (9.2) | CLI, `create-gato-app`, `release.yml`, release scripts, tests | R | D (decision 17) |
+| 23 | key `kitOnly` | `gatoOnly` | `gato/gato.json`, `kitConfigSchema`, `files.ts`, `package-lock.ts`, `smoke-pack.sh` | R | D (decision 17) |
+| 24 | key `kitFormat` in `kit/kit.json` | `gatoFormat` in `gato/gato.json`; the stub keeps `kitFormat` | `kit-config.ts`, `kit-format.ts` | R | D (decision 17) |
+| 25 | `kit/modules/*.json` | `gato/modules/*.json`; stubs stay at `kit/modules/*.json` (9.2) | CLI, `create-gato-app/src/kit-modules.ts`, `scripts/kit/`, tests | R | D (decision 17) |
+| 26 | `kit/release/`, `set-kit-version.mjs`, `kit/egress-check/`, `kit/README.md`, `kit/CLAUDE.md`, `scripts/kit/` | `gato/release/`, `set-gato-version.mjs`, `gato/egress-check/`, `gato/README.md`, `gato/CLAUDE.md`, `scripts/gato/` | release, egress check, contributor docs | R | D (decision 17) |
+| 27 | gato-cli `src/kit/` (`kit-config.ts`, `kit-format.ts`, `source.ts`, `files.ts`, `ownership.ts`), `KitConfig`, `readKitConfig`, `readKitManifests`, `KitSnapshot`, `readKitSnapshot`, `cloneKitVersion`; `KitState`, `readKitState`, `writeKitState`, `KIT_STATE_PATH`, `kitStateSchema`, `manifest/kit-state.ts`, `commands/kit-sync.ts`; create-gato-app `kit-{download,modules,version,engines}.ts`, `readKitModules` | `src/source/` (`config.ts`, `format.ts`, `fetch.ts`, `files.ts`, `ownership.ts`), `SourceConfig`, `readSourceConfig`, `readSourceManifests`, `SourceSnapshot`, `readSourceSnapshot`, `cloneSourceVersion`; `GatoState`, `readState`, `writeState`, `STATE_PATH`, `stateSchema`, `manifest/state.ts`, `commands/state-sync.ts`; `source-{download,modules,version,engines}.ts`, `readSourceModules` | code identifiers | R | D (decision 17) |
+| 28 | `.github/workflows/kit.yml`, `kit-mutation.yml` (concurrency group `kit-mutation-…`, artifact `kit-mutation-report`) | `gatojs.yml`, `gatojs-mutation.yml` (`gatojs-mutation-…`, `gatojs-mutation-report`) | workflows, `gatoOnly`, docs | R | D (decision 17) |
 | 29 | placeholders `WA App`, `wa-app`, `wa_app` | follow-up (decision 11) | 79 living files | R | D (not here) |
 
 ## 5. Project-facing and repository-internal names
@@ -536,7 +548,7 @@ Every path where a published CLI reads a GatoJS checkout:
   only errors.
 - All three are in `gatoOnly` (`kit/**`, `.wa/**`), so `gato create` and `update` never copy them into a project, and
   the legacy-name check (11.3) allowlists them.
-- How long they stay: open question 2.
+- How long they stay: until 1.0 (decision 18).
 
 ### 9.3 Keeping the stubs in sync
 
@@ -678,7 +690,7 @@ possible future `wa inspect` (decision 15); with this change that becomes `gato 
      wants: a clone of `$GITHUB_WORKSPACE` with `gato/release/set-gato-version.mjs <next>` committed and tagged
      `v<next>`; in the old project run its own `npm run wa -- update <next> --kit "$SOURCE" --no-install` → exit 1,
      output contains `moved to the .gato/ layout`, `git status --porcelain` is empty.
-  The commands use the published versions on purpose; the job stays as long as the stubs stay (open question 2).
+  The commands use the published versions on purpose; both jobs stay until 1.0 (decision 18).
 - **CI job `migrate-0-59`** (`gatojs.yml`), the assemble-in-CI check of a migrated old project, reusing step 4's old
   project and source:
   1. `node "$SOURCE/.gato/bin/gato.mjs" update <next> --from-source "$SOURCE" --source
@@ -841,14 +853,4 @@ Release note for GatoJS 0.60.0, `gato-cli` 0.21.0, `create-gato-app` 0.4.0:
 
 ## 14. Open questions
 
-1. **Repository-internal names** (section 4, rows 21 to 28, proposals): `gato/` for `kit/`, `gato/gato.json`,
-   `gatoOnly` (alternative: `repoOnly`, which says "never copied into a project" without repeating the product name),
-   `gatoFormat` in `gato/gato.json`, `gato/modules/*.json`, `gato/release/` with `set-gato-version.mjs`,
-   `gato/egress-check/`, `scripts/gato/`, gato-cli `src/source/` with the `Source*` identifiers, create-gato-app
-   `source-*.ts`, workflows `gatojs.yml` and `gatojs-mutation.yml`. Confirm or replace each.
-2. **How long do the compatibility stubs stay** (`kit/kit.json`, `kit/modules/*.json`, `.wa/bin/wa.mjs`, and with them
-   the `old-clis-stop` and `migrate-0-59` CI jobs and the `.wa/` migration code)? Recommendation: until 1.0, because
-   `create-gato-app` 0.3.19 picks the highest tag forever and a stub costs one test.
-3. **The error-only `.wa/bin/wa.mjs` stub** (9.2): it is required for an old project's `npm run wa -- update <new>` to
-   end with a message instead of node's `Cannot find module` (the old code never checks the target's format itself,
-   9.1). It is not an alias and never reaches a project, so it should be compatible with decision 8; confirm.
+None. Every question of the first and second drafts is answered (section 2.2 and 2.3).
