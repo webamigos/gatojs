@@ -22677,6 +22677,32 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
 }
 
 // src/commands/doctor.ts
+var TARGET_ENVS = [
+  "local",
+  "test",
+  "e2e",
+  "ci",
+  "staging",
+  "production"
+];
+var TARGET_ENV_DERIVED_FROM_NODE_ENV = {
+  development: "local",
+  test: "test",
+  production: "production"
+};
+function derivedTargetEnv(nodeEnv) {
+  return TARGET_ENV_DERIVED_FROM_NODE_ENV[nodeEnv ?? "development"] ?? "local";
+}
+function targetEnvReportLine(env) {
+  const explicit = env.TARGET_ENV?.trim().toLowerCase() ?? "";
+  if (explicit === "") {
+    return `TARGET_ENV: ${derivedTargetEnv(env.NODE_ENV)} (derived from NODE_ENV)`;
+  }
+  if (!TARGET_ENVS.includes(explicit)) {
+    return `TARGET_ENV: invalid "${explicit}" (one of ${TARGET_ENVS.join(", ")})`;
+  }
+  return `TARGET_ENV: ${explicit}`;
+}
 function nextSteps2(path2, cli) {
   return [
     `    revert: ${cli} eject --undo ${path2} (or git checkout HEAD -- ${path2})`,
@@ -22738,6 +22764,7 @@ async function doctorFiles(options) {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli
   });
+  options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
   return { exitCode };
 }
