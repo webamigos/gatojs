@@ -20,7 +20,7 @@ const shared = {
 };
 
 const outputs = [
-  { name: "gato", outfile: "../../.gato/bin/gato.mjs" },
+  { name: "wa", outfile: "../../.gato/bin/gato.mjs" },
   { name: "gato", outfile: "dist/gato.mjs" },
 ];
 
