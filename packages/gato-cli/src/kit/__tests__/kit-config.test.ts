@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -204,11 +205,20 @@ describe("readKitManifests", () => {
   });
 });
 
+function findRepositoryRoot(start: string): string | null {
+  let dir = resolve(start);
+  while (!existsSync(join(dir, "gato/gato.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return null;
+    }
+    dir = parent;
+  }
+  return dir;
+}
+
 describe("the repository's own gato/gato.json", () => {
-  const repositoryRoot = join(
-    dirname(fileURLToPath(import.meta.url)),
-    "../../../../..",
-  );
+  const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
   it("is format 13", async () => {
     expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(13);

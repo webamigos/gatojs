@@ -45,6 +45,7 @@ describe("extractCitedPaths", () => {
     "postcss.config.cjs",
     "next.config.js",
     "vite.config.mts",
+    "gato/gato.json",
   ])("rozpoznaje %s jako ścieżkę repo", (candidate) => {
     expect(extractCitedPaths(`zob. \`${candidate}\``)).toEqual([candidate]);
   });

@@ -1,18 +1,26 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const repositoryRoot = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../..",
-);
-
-function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(join(repositoryRoot, path), "utf8"));
+function findRepositoryRoot(start: string): string | null {
+  let dir = resolve(start);
+  while (!existsSync(join(dir, "gato/gato.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return null;
+    }
+    dir = parent;
+  }
+  return dir;
 }
 
-describe.runIf(existsSync(join(repositoryRoot, "gato/gato.json")))(
+const repositoryRoot = findRepositoryRoot(import.meta.dirname);
+
+function readJson(path: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(repositoryRoot ?? "", path), "utf8"));
+}
+
+describe.runIf(repositoryRoot !== null)(
   "the compatibility stubs in the repository",
   () => {
     it("kit/kit.json is the stub with the version of gato/gato.json and kitFormat 13", () => {
@@ -33,9 +41,9 @@ describe.runIf(existsSync(join(repositoryRoot, "gato/gato.json")))(
     });
 
     it("kit/modules holds one stub per gato/modules manifest", () => {
-      expect(readdirSync(join(repositoryRoot, "kit/modules")).sort()).toEqual(
-        readdirSync(join(repositoryRoot, "gato/modules")).sort(),
-      );
+      expect(
+        readdirSync(join(repositoryRoot ?? "", "kit/modules")).sort(),
+      ).toEqual(readdirSync(join(repositoryRoot ?? "", "gato/modules")).sort());
     });
 
     it.each([

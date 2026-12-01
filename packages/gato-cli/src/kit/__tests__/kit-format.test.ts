@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,20 @@ describe("SUPPORTED_KIT_FORMATS", () => {
   });
 });
 
-const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
+function findRepositoryRoot(start: string): string | null {
+  let dir = resolve(start);
+  while (!existsSync(join(dir, "gato/gato.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return null;
+    }
+    dir = parent;
+  }
+  return dir;
+}
+
+const repositoryRoot = findRepositoryRoot(import.meta.dirname);
+const gatoJson = join(repositoryRoot ?? "", "gato/gato.json");
 
 describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
   it("declares gatoFormat 13", () => {
