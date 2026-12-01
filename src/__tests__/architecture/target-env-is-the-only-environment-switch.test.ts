@@ -19,7 +19,29 @@ const ALLOWED_NODE_ENV_SWITCHES = [
   "packages/env/src/target-env.ts",
 ];
 
+const MODULE_FEATURE_FILE = /^src\/features\/([^/]+)\//;
+
 const SOURCE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+
+function installedModules(root: string): Set<string> {
+  const state = JSON.parse(readRepoFile(root, ".wa/kit.json")) as {
+    modules?: Record<string, unknown>;
+    projectModules?: Record<string, unknown>;
+  };
+  return new Set([
+    ...Object.keys(state.modules ?? {}),
+    ...Object.keys(state.projectModules ?? {}),
+  ]);
+}
+
+function missingAllowlistedFiles(root: string): string[] {
+  const installed = installedModules(root);
+  return ALLOWED_NODE_ENV_SWITCHES.filter((file) => {
+    const owner = MODULE_FEATURE_FILE.exec(file)?.[1];
+    const required = owner === undefined || installed.has(owner);
+    return required && !fs.existsSync(path.join(root, file));
+  });
+}
 
 const TEST_FILE = /(^|\/)__tests__\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
@@ -178,6 +200,79 @@ describe("environmentSwitchViolations on fixtures", () => {
   });
 });
 
+describe("missingAllowlistedFiles on fixtures", () => {
+  let root: string;
+
+  function write(file: string, content: string) {
+    const full = path.join(root, file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content);
+  }
+
+  function writeKitState(modules: string[]) {
+    write(
+      ".wa/kit.json",
+      JSON.stringify({
+        modules: Object.fromEntries(modules.map((name) => [name, {}])),
+        projectModules: {},
+      }),
+    );
+  }
+
+  function writeCoreAllowlistedFiles() {
+    write("src/shared/lib/commands/run-command.ts", "export {};\n");
+    write("src/shared/lib/logger.ts", "export {};\n");
+    write("packages/env/src/target-env.ts", "export {};\n");
+  }
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "target-env-allowlist-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("a project without the uploads module does not need the uploads file", () => {
+    writeKitState(["core"]);
+    writeCoreAllowlistedFiles();
+
+    expect(missingAllowlistedFiles(root)).toEqual([]);
+  });
+
+  it("a project with the uploads module installed but its file missing reports it", () => {
+    writeKitState(["core", "uploads"]);
+    writeCoreAllowlistedFiles();
+
+    expect(missingAllowlistedFiles(root)).toEqual([
+      "src/features/uploads/services/storage-env.ts",
+    ]);
+  });
+
+  it("uploads registered as a project module also requires its file", () => {
+    write(
+      ".wa/kit.json",
+      JSON.stringify({
+        modules: { core: {} },
+        projectModules: { uploads: {} },
+      }),
+    );
+    writeCoreAllowlistedFiles();
+
+    expect(missingAllowlistedFiles(root)).toEqual([
+      "src/features/uploads/services/storage-env.ts",
+    ]);
+  });
+
+  it("a missing core file is reported whatever modules are installed", () => {
+    writeKitState(["core"]);
+    write("src/shared/lib/commands/run-command.ts", "export {};\n");
+    write("packages/env/src/target-env.ts", "export {};\n");
+
+    expect(missingAllowlistedFiles(root)).toEqual(["src/shared/lib/logger.ts"]);
+  });
+});
+
 describe("TARGET_ENV is the only environment switch", () => {
   it("scans the app and the env package", () => {
     const scanned = SCANNED_DIRECTORIES.flatMap((directory) =>
@@ -187,15 +282,11 @@ describe("TARGET_ENV is the only environment switch", () => {
     expect(scanned).toContain("src/instrumentation.ts");
     expect(scanned).toContain("packages/env/src/mail.ts");
     expect(scanned).toContain("packages/env/src/core-env-schema.ts");
-    expect(scanned).toContain("src/features/api-keys/env.ts");
+    expect(scanned).toContain("src/shared/lib/auth/org-context.ts");
   });
 
-  it("every allowlisted file exists", () => {
-    expect(
-      ALLOWED_NODE_ENV_SWITCHES.filter(
-        (file) => !fs.existsSync(path.join(repoRoot, file)),
-      ),
-    ).toEqual([]);
+  it("every allowlisted file of the core and of installed modules exists", () => {
+    expect(missingAllowlistedFiles(repoRoot)).toEqual([]);
   });
 
   it("no file under src or packages/env/src outside the allowlist compares NODE_ENV with production", () => {
