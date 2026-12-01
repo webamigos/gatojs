@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { projectLayout, readKitState, writeKitState } from "../kit-state.js";
+import { ZodError } from "zod";
+import {
+  parseStateFile,
+  projectLayout,
+  readKitState,
+  writeKitState,
+} from "../kit-state.js";
 import type { KitState } from "../schema.js";
 
 let tmp: string;
@@ -153,6 +159,25 @@ describe("readKitState in the gato layout", () => {
       "message",
       "This project uses kit format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
+  });
+
+  it("rejects a .gato/state.json holding null with a ZodError", async () => {
+    await mkdir(join(tmp, ".gato"), { recursive: true });
+    await writeFile(join(tmp, ".gato/state.json"), "null\n");
+    const error: unknown = await readKitState(tmp).catch((caught) => caught);
+    expect(error).toBeInstanceOf(ZodError);
+    expect(error).toHaveProperty("name", "ZodError");
+  });
+
+  it("parseStateFile of null in the gato layout throws a ZodError", () => {
+    let error: unknown = null;
+    try {
+      parseStateFile("null", "gato");
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ZodError);
+    expect(error).toHaveProperty("name", "ZodError");
   });
 
   it("rejects a .gato/state.json without gatoVersion", async () => {
