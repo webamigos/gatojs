@@ -101,8 +101,6 @@ describe("migrateCliDependency (M4)", () => {
     ["^1.2.0", "1.3.0"],
     ["0.21.0", "0.21.0"],
     ["=0.21.0", "0.21.0"],
-    ["^0.21.0-beta.1", "0.21.0-beta.2"],
-    ["^0.21.0", "0.21.0+sha.1"],
   ])("leaves %s unchanged when it includes %s", (range, running) => {
     expect(migrateCliDependency(dependency(range), running)).toEqual({
       pkg: { devDependencies: { "gato-cli": range } },
@@ -116,8 +114,7 @@ describe("migrateCliDependency (M4)", () => {
     ["~1.2.0", "1.3.0", "^1.3.0"],
     ["^0.21.5", "0.21.3", "^0.21.3"],
     ["0.21.0", "0.21.1", "^0.21.1"],
-    ["^0.20.0", "0.21.0-beta.1", "^0.21.0-beta.1"],
-    ["^0.20.0", "0.21.0-rc.1", "^0.21.0-rc.1"],
+    ["^0.20.0", "0.21.10", "^0.21.10"],
     ["^10.0.0", "11.0.0", "^11.0.0"],
     [" ^0.20.0", "0.21.0", "^0.21.0"],
   ])("raises %s to a caret on %s", (range, running, expected) => {
@@ -140,8 +137,22 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
-  it.each([[" 0.21.0"], ["0.21.0 "]])(
-    "leaves the entry unchanged when the running version %j has surrounding whitespace",
+  it.each([
+    ["^0.21.0-beta.1", "0.21.0"],
+    ["=0.21.0-beta.1", "0.21.0"],
+    ["", "0.21.0"],
+  ])(
+    "leaves the range %j whose version is not plain x.y.z unchanged",
+    (range, running) => {
+      expect(migrateCliDependency(dependency(range), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": range } },
+        changed: false,
+      });
+    },
+  );
+
+  it.each([[" 0.21.0"], ["0.21.0 "], ["0.21.0-beta.1"], ["0.21.0+sha.1"]])(
+    "leaves the entry unchanged when the running version %j is not plain x.y.z",
     (running) => {
       expect(migrateCliDependency(dependency("^0.20.0"), running)).toEqual({
         pkg: { devDependencies: { "gato-cli": "^0.20.0" } },
@@ -157,7 +168,7 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
-  const part = fc.integer({ min: 0, max: 30 });
+  const part = fc.integer({ min: 0, max: 120 });
   const versionArbitrary = fc
     .tuple(part, part, part)
     .map(([major, minor, patch]) => `${major}.${minor}.${patch}`);
@@ -176,6 +187,32 @@ describe("migrateCliDependency (M4)", () => {
       changed: false,
     });
   });
+
+  const aboveRangeArbitrary = fc
+    .tuple(fc.constantFrom("^", "~", "=", ""), part, part, part, part, part)
+    .map(([operator, major, minor, patch, bump, newPatch]) => {
+      const rangeVersion = `${major}.${minor}.${patch}`;
+      const running = {
+        "^":
+          major === 0
+            ? `0.${minor + 1 + bump}.${newPatch}`
+            : `${major + 1 + bump}.0.${newPatch}`,
+        "~": `${major}.${minor + 1 + bump}.${newPatch}`,
+        "=": `${major}.${minor}.${patch + 1 + bump}`,
+        "": `${major}.${minor}.${patch + 1 + bump}`,
+      }[operator];
+      return { range: `${operator}${rangeVersion}`, running };
+    });
+
+  test.prop([aboveRangeArbitrary])(
+    "a running version above the range raises it to a caret on that version",
+    ({ range, running }) => {
+      expect(migrateCliDependency(dependency(range), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": `^${running}` } },
+        changed: true,
+      });
+    },
+  );
 
   test.prop([versionArbitrary])("^x.y.z includes x.y.z", (version) => {
     expect(migrateCliDependency(dependency(`^${version}`), version)).toEqual({

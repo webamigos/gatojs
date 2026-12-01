@@ -317,6 +317,15 @@ describe("readSourceManifests", () => {
     );
   });
 
+  it("does not fall back to kit/modules when gato is a file", async () => {
+    await put("gato", "not a directory");
+    await put("kit/kit.json", legacyKitJson);
+    await put("kit/modules/core.json", manifest("core", "Core (legacy)"));
+    await expect(readSourceManifests(dir)).rejects.toMatchObject({
+      code: "ENOTDIR",
+    });
+  });
+
   it("rejects a manifest without a description", async () => {
     await put("gato/gato.json", gatoJson);
     await put("gato/modules/core.json", { name: "core", version: "1.0.0" });
