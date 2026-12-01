@@ -1,0 +1,11 @@
+export { migrateCliDependency } from "./cli-dependency.js";
+export { migrateGitignore } from "./gitignore.js";
+export { findLegacyMentions } from "./leftovers.js";
+export type { ProjectFile } from "./leftovers.js";
+export type { PackageJson, PackageJsonMigration } from "./package-json.js";
+export { migrateRegionMarkers } from "./regions.js";
+export { resolveStateFiles } from "./resolve-state.js";
+export type { StateFileSide, StateResolution } from "./resolve-state.js";
+export { migratePackageScripts } from "./scripts.js";
+export { migrateLegacyState } from "./state.js";
+export type { MigratedState } from "./state.js";
