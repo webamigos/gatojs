@@ -140,6 +140,16 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
+  it.each([[" 0.21.0"], ["0.21.0 "]])(
+    "leaves the entry unchanged when the running version %j has surrounding whitespace",
+    (running) => {
+      expect(migrateCliDependency(dependency("^0.20.0"), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "^0.20.0" } },
+        changed: false,
+      });
+    },
+  );
+
   it("leaves the entry unchanged when the running version is not a version", () => {
     expect(migrateCliDependency(dependency("^0.20.0"), "dev")).toEqual({
       pkg: { devDependencies: { "gato-cli": "^0.20.0" } },
