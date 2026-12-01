@@ -4,6 +4,7 @@ import { z } from "zod";
 import { compareModuleNames } from "../compare.js";
 import { moduleManifestSchema } from "../manifest/schema.js";
 import type { ModuleManifest } from "../manifest/schema.js";
+import { readSourceConfig } from "../source/config.js";
 
 export const kitConfigSchema = z.object({
   version: z.string().min(1),
@@ -36,6 +37,11 @@ export async function readKitConfig(kitDir: string): Promise<KitConfig> {
     throw error;
   }
   return kitConfigSchema.parse(JSON.parse(raw));
+}
+
+export async function readSourceKitConfig(dir: string): Promise<KitConfig> {
+  const { gatoFormat, gatoOnly, ...rest } = await readSourceConfig(dir);
+  return { ...rest, kitFormat: gatoFormat, kitOnly: gatoOnly };
 }
 
 export async function readKitManifests(

@@ -17,7 +17,8 @@ import {
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { generate } from "../generate/index.js";
 import { assemblableFiles } from "../kit/files.js";
-import { readKitConfig, readKitManifests } from "../kit/kit-config.js";
+import { readSourceKitConfig } from "../kit/kit-config.js";
+import { readSourceManifests } from "../source/config.js";
 import { resolveKitSource } from "../kit/source.js";
 import {
   KIT_STATE_PATH,
@@ -140,8 +141,8 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
       `Module ${module} is a project module; rename it or remove its projectModules entry`,
     );
   }
-  const config = await readKitConfig(kitDir);
-  const manifests = await readKitManifests(kitDir);
+  const config = await readSourceKitConfig(kitDir);
+  const manifests = await readSourceManifests(kitDir);
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules),
   );

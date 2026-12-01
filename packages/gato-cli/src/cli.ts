@@ -37,6 +37,7 @@ export function usage(name: CliName): string {
     `  ${name} doctor --files`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--kit <path|url>]`,
+    `  ${name} state sync`,
     `  ${name} kit sync`,
     `  ${name} skills link`,
     `  ${name} help`,
@@ -47,7 +48,11 @@ export function usage(name: CliName): string {
   ].join("\n");
 }
 
-const SUBCOMMANDS: Record<string, string> = { kit: "sync", skills: "link" };
+const SUBCOMMANDS: Record<string, string> = {
+  state: "sync",
+  kit: "sync",
+  skills: "link",
+};
 
 function isKnownCommand(argv: string[]): boolean {
   const [command, subcommand] = argv;

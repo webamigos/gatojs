@@ -4,7 +4,8 @@ import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareModuleNames } from "../compare.js";
 import { assemblableFiles } from "../kit/files.js";
-import { readKitConfig, readKitManifests } from "../kit/kit-config.js";
+import { readSourceKitConfig } from "../kit/kit-config.js";
+import { readSourceManifests } from "../source/config.js";
 import type { KitConfig } from "../kit/kit-config.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 
@@ -42,10 +43,10 @@ export async function readKitSnapshot(
   modules: string[],
   names: ProjectNames,
 ): Promise<KitSnapshot> {
-  const config = await readKitConfig(kitDir);
+  const config = await readSourceKitConfig(kitDir);
   const manifests = selectManifests(
     modules,
-    await readKitManifests(kitDir),
+    await readSourceManifests(kitDir),
     config.version,
   );
   const available = await assemblableFiles(kitDir, config);
