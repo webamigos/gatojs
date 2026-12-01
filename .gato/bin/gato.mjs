@@ -25857,7 +25857,7 @@ function cliDependency(input2) {
 }
 
 // src/bin.ts
-var identity = { name: "gato", version: "0.21.0" };
+var identity = { name: "wa", version: "0.21.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);

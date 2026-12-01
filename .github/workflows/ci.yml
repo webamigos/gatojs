@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Regenerate wa files
-        run: npm run wa -- generate
+        run: npm run gato -- generate
 
       - name: Generated files are up to date
         run: git diff --exit-code
