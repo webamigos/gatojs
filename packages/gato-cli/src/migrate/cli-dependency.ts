@@ -14,7 +14,7 @@ interface Version {
 }
 
 function parseVersion(value: string): Version | null {
-  const match = VERSION.exec(value.trim());
+  const match = VERSION.exec(value);
   if (match === null) {
     return null;
   }
