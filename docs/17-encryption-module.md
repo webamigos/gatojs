@@ -70,7 +70,7 @@ unreadable without it.
 | Variable | Required | Rule |
 | --- | --- | --- |
 | `ENCRYPTION_PROVIDER` | no | `local` (also when blank or unset). Any other value stops the server. |
-| `ENCRYPTION_MASTER_KEY` | yes, for `local` | 32 bytes: 64 hex characters, or base64 of exactly 32 bytes. Surrounding whitespace is trimmed. In production it must not be the `.env.example` value. |
+| `ENCRYPTION_MASTER_KEY` | yes, for `local` | 32 bytes: 64 hex characters, or base64 of exactly 32 bytes. Surrounding whitespace is trimmed. With `TARGET_ENV` `staging` or `production` it must not be the `.env.example` value. |
 
 Generate a key:
 
@@ -90,7 +90,7 @@ The `.env.example` value (`0011…eeff`) works in development and tests. Integra
 
 `env.ts` validates the key with `parseMasterKey` inside the schema, so core's `verifyEnvOnStartup` (called from
 `src/instrumentation.ts`) prints a report and exits with code 1 when the key is missing, malformed, or the example
-value in production. The report names `ENCRYPTION_MASTER_KEY`.
+value with `TARGET_ENV` `staging` or `production` (unset, `TARGET_ENV` derives from `NODE_ENV`). The report names `ENCRYPTION_MASTER_KEY`.
 
 The full provider probe (`probeEncryptionProvider`: generate a data key, unwrap it, compare the bytes) runs once
 per process on the first `encryptForOrganization` or `decryptForOrganization`. A failed probe makes every call

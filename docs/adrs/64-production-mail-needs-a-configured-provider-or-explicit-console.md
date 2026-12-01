@@ -30,6 +30,14 @@ only implicitly, so a production install without credentials would silently lose
 - `resolveMailConfig(env)` (pure, `@gatojs/env`) returns the `MailConfig` the mailer (`src/shared/lib/mailer.ts`) uses:
   an SMTP URL or options for `nodemailer.createTransport`, a Resend key, or `console`.
 
+## Amendment (`TARGET_ENV`, 2026-12-01)
+
+The production rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: it applies to `TARGET_ENV=production` only, so the built
+e2e and CI servers (`e2e`, `ci`) no longer need a provider. `staging` without a provider starts and prints one
+warning, "no mail provider configured for staging: mail is only logged" (`envWarnings`, printed by
+`verifyEnvOnStartup`, [ADR-48](48-env-is-validated-at-process-start-and-a-bad-configuration-stops-the-process.md)).
+The `SMTP_URL` conflict still applies in every environment.
+
 ## Rejected alternatives
 
 - Keep the Resend requirement and let self-hosted installs set a dummy key: the key would never be used while SMTP wins,

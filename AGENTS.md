@@ -31,7 +31,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
-| Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
+| Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
 | i18n | `src/app/messages/`, `src/features/<x>/i18n/`; https://docs.gatojs.com/guides/i18n |
 | Mail | `src/shared/lib/mailer.ts`, `src/app/emails/`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
@@ -194,7 +194,7 @@ src/app/[locale]/(auth|app)
 ### Mail
 
 - `MAIL_PROVIDER` (`smtp`/`resend`/`console`) or detection: SMTP (`SMTP_URL`, mailpit in dev/e2e, or `SMTP_HOST`) wins
-  over `RESEND_API_KEY`, else mail is only logged. Production needs a provider or `MAIL_PROVIDER=console` (ADR-64).
+  over `RESEND_API_KEY`, else mail is only logged. `TARGET_ENV=production` needs a provider or `MAIL_PROVIDER=console` (ADR-64); `staging` without one only warns.
 
 ## Tests
 

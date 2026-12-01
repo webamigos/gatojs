@@ -17,6 +17,15 @@ Env validation was lazy only: the `env` object checked variables on the first re
 - The lazy `env` stays and protects the import in `next build` and in tests without a full environment ([ADR-17](17-env-validation-is-strict-and-fails-with-one-report.md)). `parseEnv` uses `checkEnv` and throws a one-line error.
 - The check has no "already checked" flag: with correct variables it prints nothing, and with bad ones the process exits on the first call, so a later `register()` call does not repeat the report.
 
+## Amendment (`TARGET_ENV`, 2026-12-01)
+
+`StartupIo` has a third member, `warn`; `processStartupIo` passes it to `console.warn`. After a successful check
+`verifyEnvOnStartup` prints each message from `envWarnings(env)` (`packages/env/src/mail.ts`) once, and never exits
+for a warning. Today the only warning is "no mail provider configured for staging: mail is only logged", for
+`TARGET_ENV=staging` without a mail provider. The production conditions in the Consequences below now key on
+`TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`): the example `API_KEY_PEPPER` stops a `staging` or `production` start, and a `NODE_ENV=production` server with
+`TARGET_ENV=e2e` or `ci` (the e2e and CI servers) starts with it.
+
 ## Rejected alternatives
 
 - Lazy validation only, on the first read of `env`: the state before this decision. Bad variables passed the healthcheck and the app returned 500 only at the first request that reads `env` (spec §4.2).

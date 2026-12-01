@@ -16,6 +16,11 @@ An external system (an AI agent, an integration) calls the app's API with no use
 - Creating, revoking and deleting keys are commands with the service-mode contract ([ADR-22](22-service-mode-confirms-in-a-dialog-and-again-in-the-command.md)), available to organization `owner` and `admin`. Creation checks the limit of 10 active keys under a `pg_advisory_xact_lock` per organization. Each operation writes an audit entry without the key and hash.
 - `API_KEY_PEPPER` (a module variable, `src/features/api-keys/env.ts`) has at least 32 characters, and with `NODE_ENV=production` must not be the `.env.example` value.
 
+## Amendment (`TARGET_ENV`, 2026-12-01)
+
+The `API_KEY_PEPPER` example-value rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` value is refused when
+`TARGET_ENV` is `staging` or `production`.
+
 ## Rejected alternatives
 
 An unpeppered SHA-256 hash from the sources (company-dashboard), an MCP server, OAuth, key rotation and rate limiting (plan 3 spec, §2 and §6). An MCP server was later designed separately ([the MCP spec](../specs/2026-11-28-mcp-module.md)).
