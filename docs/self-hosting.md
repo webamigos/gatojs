@@ -54,6 +54,7 @@ The TLS examples and the upgrade path have not been run (not verified).
 | [Install](#install) | written, verified 2026-11-25 |
 | [First administrator](#first-administrator) | written, verified 2026-11-25 |
 | [Mail](#mail) | written |
+| [Environment (`TARGET_ENV`)](#environment-target_env) | written |
 | [Files (`uploads`)](#files-uploads) | written, local volume and `s3` profile verified 2026-11-25 |
 | [TLS](#tls) | written, examples not run |
 | [Back up](#back-up) and [restore](#restore) | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
@@ -172,7 +173,41 @@ that self-hosts already runs one.
   either, a production start stops with "no mail provider configured for production".
 - Resend works too (`MAIL_PROVIDER=resend`, `RESEND_API_KEY`), but it is an outside service.
 
+The rule applies to `TARGET_ENV=production` ([Environment](#environment-target_env)). A `staging` deployment without a
+provider starts and prints one warning, "no mail provider configured for staging: mail is only logged".
+
 Details: [Environment variables](https://docs.gatojs.com/configuration/environment-variables).
+
+## Environment (`TARGET_ENV`)
+
+`TARGET_ENV` says where a copy of the app runs: `local`, `test`, `e2e`, `ci`, `staging` or `production`. `NODE_ENV`
+only says how the app was built, and every built server has `NODE_ENV=production`, so without `TARGET_ENV` a
+staging deployment looks like production. The value is trimmed and lower-cased; an unknown value stops the start with a
+report listing the allowed ones. The definition is `packages/env/src/target-env.ts`.
+
+Unset or blank, it is derived from `NODE_ENV`: `development` → `local`, `test` → `test`, `production` → `production`.
+A deployment that forgets the variable therefore gets the strict production rules, never the relaxed ones.
+
+| Where | Value |
+| --- | --- |
+| The image (`Dockerfile`, runner stage) | `ENV TARGET_ENV=production`; a deployment overrides it |
+| Self-hosted stack (`.env.selfhost.example`) | `TARGET_ENV=production` |
+| Helm (`deploy/helm/gatojs/values.yaml`) | `env.TARGET_ENV: production`; a staging release sets `TARGET_ENV: staging` in its own values file |
+| Railway | a service variable set per environment: `staging` in the staging environment, `production` (or unset) in production |
+| Local development (`.env.example`) | `TARGET_ENV=local` |
+
+What it changes:
+
+| Behaviour | `production` | `staging` | `local`, `test`, `e2e`, `ci` |
+| --- | --- | --- | --- |
+| No mail provider ([Mail](#mail)) | the start stops | one startup warning, mail is only logged | mail is only logged |
+| `.env.example` value of `BETTER_AUTH_SECRET`, `API_KEY_PEPPER` (`api-keys`), `ENCRYPTION_MASTER_KEY` (`encryption`) | the start stops | the start stops | allowed |
+| OpenTelemetry `deployment.environment.name` | `production` | `staging` | the value |
+| Seeds (`assertSeedAllowed` in `src/shared/lib/seed/assert-seed-allowed.ts`) | refused | allowed | allowed |
+
+`npm run admin:create` is not a seed and works in every environment. The test suites check it too: the e2e database
+reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
+`npm run wa -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
 
 ## Files (`uploads`)
 
@@ -531,6 +566,8 @@ gets no tables.
   `STORAGE_LOCAL_PATH=/app/volumes/uploads` (one replica only), or `STORAGE_PROVIDER=s3` with a preset from the
   [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets) for more replicas.
 - Module secrets such as `API_KEY_PEPPER` and `ENCRYPTION_MASTER_KEY`, generated as in [Install](#1-write-the-environment).
+- `TARGET_ENV` per Railway environment: `staging` in a staging environment; production can keep the image's
+  `production` ([Environment](#environment-target_env)).
 
 ### First administrator
 
@@ -621,6 +658,9 @@ Storage:
   Helm keeps the PVC after `helm uninstall`.
 - `storage.provider: s3`: no PVC, any `replicaCount`, rolling updates. Set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`
   and `S3_FORCE_PATH_STYLE` in `env` (the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets)) and the keys in the Secret.
+
+A staging release uses its own values file with `TARGET_ENV: staging` in `env`; the chart's default is `production`
+([Environment](#environment-target_env)).
 
 The chart sets `STORAGE_PROVIDER` and `STORAGE_LOCAL_PATH` itself; do not put them in `env`. The pod runs as UID 1001
 (the `nextjs` user of the image), and `fsGroup: 1001` makes the PVC writable for it.

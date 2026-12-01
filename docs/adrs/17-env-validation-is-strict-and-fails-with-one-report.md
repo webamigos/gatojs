@@ -25,6 +25,11 @@ Also, better-auth expects a secret of at least 32 characters (R18).
 
 Problems go into one message, `Invalid environment variables: …`. The schema runs on the first read of `env`, not on import, so a mere import does not break `next build` or tests without a full environment. The Next.js server also checks the same schema at process start ([ADR-48](48-env-is-validated-at-process-start-and-a-bad-configuration-stops-the-process.md)).
 
+## Amendment (`TARGET_ENV`, 2026-12-01)
+
+Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). The example-secret rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` `BETTER_AUTH_SECRET` is refused when
+`TARGET_ENV` is `staging` or `production`, and allowed in `local`, `test`, `e2e` and `ci`.
+
 ## Rejected alternatives
 
 - The earlier lenient validation: any flag value other than `true` gave `false`, and `APP_URL` could be any non-empty string (the state before `494224e`).
