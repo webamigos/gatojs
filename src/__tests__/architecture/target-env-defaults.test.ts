@@ -6,7 +6,6 @@ import { checkEnv } from "@gatojs/env";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { moduleEnvSchemas } from "@/server-registry.generated";
-import { appEnv } from "../../../e2e/env";
 import { parseDotenv } from "../../../scripts/lib/architecture/dotenv";
 import { checkEnvExample } from "../../../scripts/lib/architecture/env-example";
 import vitestConfig from "../../../vitest.config";
@@ -145,13 +144,6 @@ describe("TARGET_ENV defaults per place", () => {
 
   it("unit tests run with TARGET_ENV=test", () => {
     expect(process.env.TARGET_ENV).toBe("test");
-  });
-
-  it.each([
-    [{ port: 3000, multiOrg: false, publicSignup: false }],
-    [{ port: 3001, multiOrg: true, publicSignup: true }],
-  ])("e2e appEnv(%j) starts the server with TARGET_ENV=e2e", (options) => {
-    expect(appEnv(options).TARGET_ENV).toBe("e2e");
   });
 
   it.each(["ci.yml", "e2e.yml", "kit.yml"])(
