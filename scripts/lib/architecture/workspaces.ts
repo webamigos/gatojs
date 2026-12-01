@@ -8,8 +8,8 @@ export const PACKAGES_TEST_INCLUDE = "packages/*/src/**/*.test.ts";
 const PACKAGES_DIRECTORY = "packages";
 const DOCKERFILE = "Dockerfile";
 const LINT_STAGED_FILE = ".lintstagedrc.json";
-const WORKSPACES_START = "wa:workspaces:start";
-const WORKSPACES_END = "wa:workspaces:end";
+const WORKSPACES_START = "gato:workspaces:start";
+const WORKSPACES_END = "gato:workspaces:end";
 const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist"]);
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
@@ -120,7 +120,7 @@ export function checkDockerfileWorkspaces(root: string): string[] {
   const dockerfile = fs.readFileSync(path.join(root, DOCKERFILE), "utf8");
   const region = dockerfileWorkspacesRegion(dockerfile);
   if (region === null) {
-    return [`${DOCKERFILE}: no wa:workspaces region`];
+    return [`${DOCKERFILE}: no gato:workspaces region`];
   }
   return findDockerfileWorkspaceGaps(region, workspaceDirs(root));
 }

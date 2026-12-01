@@ -34,10 +34,10 @@ jobs:
         run: npm run verify --prefix packages/gato-cli
 
       - name: Kit state and generated files are up to date
-        run: npm run wa -- kit sync && npm run wa -- generate && git diff --exit-code
+        run: npm run gato -- kit sync && npm run gato -- generate && git diff --exit-code
 
       - name: Bundle is up to date
-        run: git diff --exit-code -- .wa/bin/wa.mjs
+        run: git diff --exit-code -- .gato/bin/gato.mjs
 
   # Dependabot updates package.json only; the module manifests pin the same versions.
   # Read-only on purpose: no write-back, no secret, the job prints the command to run.
@@ -134,7 +134,7 @@ jobs:
       - name: Creates a project from the checked-out kit
         run: |
           "$GATO" create "$RUNNER_TEMP/gato-app" --kit "$GITHUB_WORKSPACE" --yes --no-install --no-git
-          test -f "$RUNNER_TEMP/gato-app/.wa/kit.json"
+          test -f "$RUNNER_TEMP/gato-app/.gato/state.json"
 
       - name: Lists modules and regenerates inside the project
         working-directory: ${{ runner.temp }}/gato-app
@@ -193,7 +193,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Create project from the checked-out kit
-        run: node .wa/bin/wa.mjs create "$RUNNER_TEMP/matrix-app" --yes --kit "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --kit "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
 
       - name: Test gates are in the project
         working-directory: ${{ runner.temp }}/matrix-app
@@ -203,7 +203,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
           set +e
-          git grep -nE "WA App|wa-app|wa_app" -- . ':!**/__tests__/**' ':!**/*.test.*' ':!package-lock.json' ':!.wa/bin/**'
+          git grep -nE "WA App|wa-app|wa_app" -- . ':!**/__tests__/**' ':!**/*.test.*' ':!package-lock.json' ':!.gato/bin/**'
           status=$?
           set -e
           if [ "$status" -eq 0 ]; then
@@ -236,7 +236,7 @@ jobs:
 
       - name: Generated files are up to date
         working-directory: ${{ runner.temp }}/matrix-app
-        run: npm run wa -- generate && git diff --exit-code
+        run: npm run gato -- generate && git diff --exit-code
 
       - name: Verify project
         working-directory: ${{ runner.temp }}/matrix-app
@@ -282,7 +282,7 @@ jobs:
           cp -R "$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures/project-module/." .
           node -e '
             const fs = require("node:fs");
-            const state = JSON.parse(fs.readFileSync(".wa/kit.json", "utf8"));
+            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
             state.projectModules = {
               ...state.projectModules,
               notes: {
@@ -302,9 +302,9 @@ jobs:
                 },
               },
             };
-            fs.writeFileSync(".wa/kit.json", JSON.stringify(state, null, 2) + "\n");
+            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
           '
-          npm run wa -- generate
+          npm run gato -- generate
           npm run typecheck
           npm test
           npm run build
@@ -323,15 +323,15 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const manifest = JSON.parse(fs.readFileSync(process.env.FIXTURE + "/manifest.json", "utf8"));
-            const state = JSON.parse(fs.readFileSync(".wa/kit.json", "utf8"));
+            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
             state.projectModules = { ...state.projectModules, invoices: { manifest } };
-            fs.writeFileSync(".wa/kit.json", JSON.stringify(state, null, 2) + "\n");
+            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
           '
-          npm run wa -- generate
+          npm run gato -- generate
           npx prisma migrate dev --name add-invoices
           npx prisma generate
           git add -A
-          doctor=$(npm run --silent wa -- doctor --files)
+          doctor=$(npm run --silent gato -- doctor --files)
           echo "$doctor"
           if ! printf '%s\n' "$doctor" | grep -qx "GatoJS files: no changes"; then
             echo "The invoices fixture changed a Gato file; use an extension point instead." >&2
@@ -341,7 +341,7 @@ jobs:
           npm test
           npm run test:integration
           npm run build
-          npm run wa -- generate
+          npm run gato -- generate
           git diff --exit-code
 
   # The S3 presets in https://docs.gatojs.com/deployment/file-storage#s3-presets marked "verified in CI" run here.

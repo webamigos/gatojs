@@ -12,7 +12,6 @@ const eslintConfig = defineConfig([
     ".gato/**",
     ".superpowers/**",
     ".claude/**",
-    ".wa/**",
     "src/generated/**",
     "src/modules.generated.ts",
     "src/modules.data.generated.ts",

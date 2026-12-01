@@ -9,7 +9,11 @@ build/
 !.env.example
 !.env.selfhost.example
 volumes/
-.gato/
+/.gato/*
+!/.gato/state.json
+!/.gato/bin/
+/.gato/bin/*
+!/.gato/bin/gato.mjs
 /.claude/skills/
 .superpowers/
 .worktrees/

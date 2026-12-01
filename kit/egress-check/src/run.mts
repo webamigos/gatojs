@@ -254,7 +254,7 @@ function storageValues(storage: Storage): Record<string, string> {
 
 function environmentValues(storage: Storage): Record<string, string> {
   const kit = JSON.parse(
-    readFileSync(path.join(REPO, ".wa/kit.json"), "utf8"),
+    readFileSync(path.join(REPO, ".gato/state.json"), "utf8"),
   ) as KitFile;
   return {
     APP_URL,

@@ -275,13 +275,29 @@ async function commit(context: Context, version: string): Promise<boolean> {
   return true;
 }
 
+async function readStateFile(
+  projectDir: string,
+  path: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return JSON.parse(await readFile(join(projectDir, path), "utf8")) as Record<
+      string,
+      unknown
+    >;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function kitVersionOf(projectDir: string): Promise<string> {
-  const state = JSON.parse(
-    await readFile(join(projectDir, ".wa/kit.json"), "utf8"),
-  ) as {
-    kitVersion?: unknown;
-  };
-  return typeof state.kitVersion === "string" ? state.kitVersion : "unknown";
+  const gatoState = await readStateFile(projectDir, ".gato/state.json");
+  const version = gatoState
+    ? gatoState.gatoVersion
+    : (await readStateFile(projectDir, ".wa/kit.json"))?.kitVersion;
+  return typeof version === "string" ? version : "unknown";
 }
 
 function profilesFor(answers: Answers): string[] {
