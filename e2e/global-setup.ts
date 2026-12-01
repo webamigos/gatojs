@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { resolveTargetEnv } from "@gatojs/env";
 import { assertE2eDatabase } from "./database-guard";
 import { appEnv, E2E_ADMIN, E2E_PORTS } from "./env";
 import { clearMailbox } from "./helpers";
 import { hasMigrations } from "./migrations";
 
+function commandEnv(env: Record<string, string>): NodeJS.ProcessEnv {
+  return { ...process.env, ...env };
+}
+
 function run(args: string[], env: Record<string, string>): void {
-  execFileSync("npx", args, {
-    stdio: "inherit",
-    env: { ...process.env, ...env },
-  });
+  execFileSync("npx", args, { stdio: "inherit", env: commandEnv(env) });
 }
 
 export default async function globalSetup(): Promise<void> {
@@ -17,7 +19,7 @@ export default async function globalSetup(): Promise<void> {
     multiOrg: false,
     publicSignup: false,
   });
-  assertE2eDatabase(env.DATABASE_URL);
+  assertE2eDatabase(env.DATABASE_URL, resolveTargetEnv(commandEnv(env)));
 
   run(
     hasMigrations("prisma/migrations")

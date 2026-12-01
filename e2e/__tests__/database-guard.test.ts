@@ -12,7 +12,7 @@ describe("databaseName", () => {
 describe("assertE2eDatabase", () => {
   it("przepuszcza bazę kończącą się na _e2e", () => {
     expect(() =>
-      assertE2eDatabase("postgresql://u:p@localhost:5432/wa_app_e2e"),
+      assertE2eDatabase("postgresql://u:p@localhost:5432/wa_app_e2e", "e2e"),
     ).not.toThrow();
   });
 
@@ -22,6 +22,45 @@ describe("assertE2eDatabase", () => {
     "postgresql://u:p@localhost:5432/",
     "nie-url",
   ])("odrzuca %s", (url) => {
-    expect(() => assertE2eDatabase(url)).toThrow(/_e2e/);
+    expect(() => assertE2eDatabase(url, "e2e")).toThrow(/_e2e/);
+  });
+
+  it("keeps the database name message when TARGET_ENV is e2e", () => {
+    expect(() =>
+      assertE2eDatabase("postgresql://u:p@localhost:5432/wa_app", "e2e"),
+    ).toThrow(
+      new Error(
+        'E2E resets the database, so its name must end with _e2e (got: "wa_app")',
+      ),
+    );
+  });
+
+  it("refuses app_e2e when TARGET_ENV is local", () => {
+    expect(() =>
+      assertE2eDatabase("postgresql://u:p@localhost:5432/app_e2e", "local"),
+    ).toThrow(
+      new Error(
+        'E2E resets the database, so TARGET_ENV must be e2e (got: "local")',
+      ),
+    );
+  });
+
+  it.each(["test", "ci", "staging", "production"] as const)(
+    "refuses app_e2e when TARGET_ENV is %s",
+    (targetEnv) => {
+      expect(() =>
+        assertE2eDatabase("postgresql://u:p@localhost:5432/app_e2e", targetEnv),
+      ).toThrow(
+        new Error(
+          `E2E resets the database, so TARGET_ENV must be e2e (got: "${targetEnv}")`,
+        ),
+      );
+    },
+  );
+
+  it("lets app_e2e through when TARGET_ENV is e2e", () => {
+    expect(
+      assertE2eDatabase("postgresql://u:p@localhost:5432/app_e2e", "e2e"),
+    ).toBeUndefined();
   });
 });

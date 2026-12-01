@@ -5,7 +5,8 @@ export async function register() {
     return;
   }
 
-  const { verifyEnvOnStartup, processStartupIo } = await import("@gatojs/env");
+  const { verifyEnvOnStartup, processStartupIo, resolveTargetEnv } =
+    await import("@gatojs/env");
   const { moduleEnvSchemas } = await import("@/server-registry.generated");
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
 
@@ -30,7 +31,7 @@ export async function register() {
   const resource = resourceFromAttributes({
     "service.name": process.env.OTEL_SERVICE_NAME?.trim() || project.slug,
     "service.version": process.env.GIT_COMMIT_SHA ?? "dev",
-    "deployment.environment.name": process.env.NODE_ENV ?? "development",
+    "deployment.environment.name": resolveTargetEnv(process.env),
   });
 
   const loggerProvider = new LoggerProvider({

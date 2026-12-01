@@ -226,7 +226,8 @@ describe("parseEnv: APP_URL and BETTER_AUTH_SECRET", () => {
       issues: [
         {
           name: "BETTER_AUTH_SECRET",
-          message: "must not be the .env.example value in production",
+          message:
+            "must not be the .env.example value in staging or production",
         },
       ],
     });
@@ -248,7 +249,8 @@ describe("parseEnv: APP_URL and BETTER_AUTH_SECRET", () => {
       issues: [
         {
           name: "BETTER_AUTH_SECRET",
-          message: "must not be the .env.example value in production",
+          message:
+            "must not be the .env.example value in staging or production",
         },
       ],
     });
@@ -261,6 +263,86 @@ describe("parseEnv: APP_URL and BETTER_AUTH_SECRET", () => {
         BETTER_AUTH_SECRET: EXAMPLE_BETTER_AUTH_SECRET,
       }).BETTER_AUTH_SECRET,
     ).toBe(EXAMPLE_BETTER_AUTH_SECRET);
+  });
+
+  it.each([
+    ["TARGET_ENV=staging", { TARGET_ENV: "staging" }],
+    ["TARGET_ENV=production", { TARGET_ENV: "production" }],
+    ["TARGET_ENV=' Staging '", { TARGET_ENV: " Staging " }],
+    [
+      "TARGET_ENV=staging with NODE_ENV=development",
+      { TARGET_ENV: "staging", NODE_ENV: "development" },
+    ],
+    [
+      "TARGET_ENV=production with NODE_ENV=test",
+      { TARGET_ENV: "production", NODE_ENV: "test" },
+    ],
+  ])(
+    "%s with the .env.example BETTER_AUTH_SECRET → only the example-secret issue",
+    (_, targetEnv) => {
+      expect(
+        checkEnv(
+          {
+            ...validCore,
+            ...targetEnv,
+            SMTP_URL: "smtp://127.0.0.1:1025",
+            BETTER_AUTH_SECRET: EXAMPLE_BETTER_AUTH_SECRET,
+          },
+          [],
+        ),
+      ).toEqual({
+        ok: false,
+        issues: [
+          {
+            name: "BETTER_AUTH_SECRET",
+            message:
+              "must not be the .env.example value in staging or production",
+          },
+        ],
+      });
+    },
+  );
+
+  it.each([
+    [
+      "TARGET_ENV=e2e with NODE_ENV=production",
+      { TARGET_ENV: "e2e", NODE_ENV: "production" },
+    ],
+    [
+      "TARGET_ENV=ci with NODE_ENV=production",
+      { TARGET_ENV: "ci", NODE_ENV: "production" },
+    ],
+    ["TARGET_ENV=local", { TARGET_ENV: "local" }],
+    ["TARGET_ENV=test", { TARGET_ENV: "test" }],
+  ])("%s accepts the .env.example BETTER_AUTH_SECRET", (_, targetEnv) => {
+    expect(
+      checkEnv(
+        {
+          ...validCore,
+          ...targetEnv,
+          SMTP_URL: "smtp://127.0.0.1:1025",
+          BETTER_AUTH_SECRET: EXAMPLE_BETTER_AUTH_SECRET,
+        },
+        [],
+      ),
+    ).toMatchObject({
+      ok: true,
+      env: { BETTER_AUTH_SECRET: EXAMPLE_BETTER_AUTH_SECRET },
+    });
+  });
+
+  it("TARGET_ENV=staging accepts an own BETTER_AUTH_SECRET", () => {
+    expect(
+      checkEnv(
+        {
+          ...validCore,
+          TARGET_ENV: "staging",
+          SMTP_URL: "smtp://127.0.0.1:1025",
+          BETTER_AUTH_SECRET: "q".repeat(40),
+        },
+        [],
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it("the placeholder constant keeps its literal value", () => {

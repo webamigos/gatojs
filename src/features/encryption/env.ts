@@ -1,5 +1,11 @@
 import { parseMasterKey } from "@gatojs/crypto";
-import { blankAsUndefined, requiredForProvider } from "@gatojs/env";
+import {
+  blankAsUndefined,
+  EXAMPLE_VALUE_REFUSED_MESSAGE,
+  refusesExampleValues,
+  requiredForProvider,
+  targetEnvOrUndefined,
+} from "@gatojs/env";
 import { z } from "zod";
 
 export const EXAMPLE_ENCRYPTION_MASTER_KEY =
@@ -28,6 +34,7 @@ export const envSchema = z
     ).transform((provider) => provider ?? "local"),
     ENCRYPTION_MASTER_KEY: blankAsUndefined(z.string().optional()),
     NODE_ENV: z.string().optional(),
+    TARGET_ENV: z.string().optional(),
   })
   .superRefine(
     requiredForProvider("ENCRYPTION_PROVIDER", "local", [MASTER_KEY]),
@@ -47,13 +54,13 @@ export const envSchema = z
       return;
     }
     if (
-      value.NODE_ENV === "production" &&
+      refusesExampleValues(targetEnvOrUndefined(value)) &&
       key === EXAMPLE_ENCRYPTION_MASTER_KEY
     ) {
       context.addIssue({
         code: "custom",
         path: [MASTER_KEY],
-        message: "must not be the .env.example value in production",
+        message: EXAMPLE_VALUE_REFUSED_MESSAGE,
       });
     }
   })

@@ -1,6 +1,9 @@
+import type { TargetEnv } from "@gatojs/env";
 import { readServicePortEnv, servicePorts } from "../service-ports";
 
 export const TEST_DATABASE_SUFFIX = "_test";
+
+const INTEGRATION_TARGET_ENVS: readonly TargetEnv[] = ["test", "ci"];
 
 export function defaultIntegrationDatabaseUrl(dbPort: number): string {
   return `postgresql://postgres:postgres@localhost:${dbPort}/wa_app_test`;
@@ -25,4 +28,12 @@ export function assertTestDatabase(databaseUrl: string): string {
     );
   }
   return name;
+}
+
+export function assertIntegrationTargetEnv(targetEnv: TargetEnv): void {
+  if (!INTEGRATION_TARGET_ENVS.includes(targetEnv)) {
+    throw new Error(
+      `Integration tests wipe the database, so TARGET_ENV must be ${INTEGRATION_TARGET_ENVS.join(" or ")} (got: "${targetEnv}")`,
+    );
+  }
 }
