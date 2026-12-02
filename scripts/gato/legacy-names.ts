@@ -206,6 +206,11 @@ export const ALLOWLIST: AllowEntry[] = [
     reason: "tests the .wa/ migration",
   },
   {
+    path: "packages/gato-cli/src/commands/__tests__/update-migration-handoff.test.ts",
+    kind: "file",
+    reason: "tests the .wa/ migration",
+  },
+  {
     path: "packages/gato-cli/src/commands/__tests__/update-migration-rollback.test.ts",
     kind: "file",
     reason: "tests the .wa/ migration",
