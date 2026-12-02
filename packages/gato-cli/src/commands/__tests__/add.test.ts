@@ -22,7 +22,7 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
+import { readState, writeState } from "../../manifest/state.js";
 import type { Runner } from "../../process/runner.js";
 import { add, addFromSource } from "../add.js";
 
@@ -33,7 +33,7 @@ let runner: ReturnType<typeof vi.fn<Runner>>;
 let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 
 beforeEach(async () => {
-  kitDir = await makeKitRepo("kit");
+  kitDir = await makeKitRepo("source");
   runner = vi.fn<Runner>(async () => {});
   log = vi.fn<(line: string) => void>();
 });
@@ -94,7 +94,7 @@ describe("add", () => {
       runner,
       log,
     });
-    const { modules } = await readKitState(dir);
+    const { modules } = await readState(dir);
     expect(Object.keys(modules)).toEqual(["core", "demo"]);
     expect(modules["demo"]?.version).toBe("0.3.0");
     expect(Object.keys(modules["demo"]?.files ?? {})).toContain(
@@ -177,8 +177,8 @@ describe("add", () => {
 
   it("add demo przy wpisie demo w projectModules kończy się błędem i nie zmienia projektu", async () => {
     const dir = await createProject("app", []);
-    const state = await readKitState(dir);
-    await writeKitState(dir, {
+    const state = await readState(dir);
+    await writeState(dir, {
       ...state,
       projectModules: {
         demo: {
@@ -240,7 +240,7 @@ describe("add", () => {
       "Files already exist; stopped without changes:\n  src/features/demo/module.ts",
     );
     expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("dwa istniejące pliki docelowe są zgłoszone w dwóch liniach, bez plików niekolidujących", async () => {
@@ -508,7 +508,7 @@ describe("add", () => {
         log,
       }),
     ).rejects.toThrow("Module added, but npm install failed. Run: npm install");
-    expect(Object.keys((await readKitState(dir)).modules)).toContain("demo");
+    expect(Object.keys((await readState(dir)).modules)).toContain("demo");
     expect(log).not.toHaveBeenCalledWith(
       "npx prisma migrate dev --name add-demo",
     );
@@ -547,7 +547,7 @@ describe("add", () => {
 
 describe("add na zmodyfikowanej kopii kitu", () => {
   it("projectSnake z projektu my-app zastępuje wa_app w pliku modułu jako my_app", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
       join(kitCopy, "src/features/demo/module.ts"),
       "export const prefix = 'wa_app';\n",
@@ -572,7 +572,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   });
 
   it("kolizje są wypisane alfabetycznie, także gdy zależność alpha wymaga zeta", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
       join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
@@ -613,7 +613,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   });
 
   it("kolizje są posortowane po ścieżce, gdy kolejność modułów daje ścieżki nieposortowane", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
       join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
@@ -793,8 +793,8 @@ describe("addFromSource", () => {
 
   it("niezgodna wersja lokalnego kitu kończy się błędem, projekt bez zmian, katalog tymczasowy usunięty", async () => {
     const dir = await createProject("app", []);
-    const state = await readKitState(dir);
-    await writeKitState(dir, { ...state, kitVersion: "9.9.9" });
+    const state = await readState(dir);
+    await writeState(dir, { ...state, kitVersion: "9.9.9" });
     const snapshot = await snapshotDir(dir, IGNORE);
     await expect(
       addFromSource({
@@ -861,7 +861,7 @@ function warnings(): string[] {
 
 describe("add: ostrzeżenie o innej wersji zależności", () => {
   it("projekt ma zod ^3, moduł wymaga ^4: ostrzega, a package.json zostaje przy ^3", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -884,7 +884,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("ostrzeżenie pojawia się przed ostatnią linią z migracją", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -908,7 +908,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("ta sama wersja nie daje ostrzeżenia", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -961,7 +961,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("zależność projektu w dependencies, moduł w devDependencies: bez ostrzeżenia", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "tooling",
       devDependencies: { zod: "^3" },
@@ -979,7 +979,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("kilka konfliktów jest wypisanych po sekcji, potem po nazwie, z nazwą sekcji", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "multi",
       dependencies: { zeta: "^2", alpha: "^2" },
@@ -1006,7 +1006,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("przy kilku modułach porównuje z package.json po dodaniu poprzednich", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "base",
       dependencies: { foo: "^1" },
@@ -1043,7 +1043,7 @@ const DEMO_FILES = [
 
 describe("add: sprzątanie po błędzie I/O", () => {
   async function kitWithMissingFile(relative: string): Promise<string> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await rm(join(kitCopy, relative));
     return kitCopy;
   }
@@ -1301,7 +1301,7 @@ describe("add: organization setup hint", () => {
     "Existing organizations did not run needs-demo's setup: npm run setup:organizations -- --module needs-demo";
 
   async function kitWithSetups(modules: string[]): Promise<string> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     for (const name of modules) {
       await writeProjectFile(
         kitCopy,

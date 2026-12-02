@@ -12,7 +12,7 @@ import {
   snapshotDir,
 } from "../../__tests__/helpers.js";
 import type { UpdateArgs } from "../../args.js";
-import { cloneKitVersion } from "../../kit/source.js";
+import { cloneSourceVersion } from "../../source/fetch.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { updateFromSource } from "../update.js";
@@ -73,7 +73,7 @@ function run(
 }
 
 async function cloneTag(version: string): Promise<string> {
-  return cloneKitVersion({
+  return cloneSourceVersion({
     source: kitDir,
     version,
     runner: spawnRunner,

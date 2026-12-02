@@ -8,14 +8,10 @@ import {
   makeTempDir,
   removeTempDirs,
 } from "../../__tests__/helpers.js";
-import type { KitState } from "../../manifest/schema.js";
+import type { GatoState } from "../../manifest/schema.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
-import {
-  cloneKitVersion,
-  kitSourceLocation,
-  resolveKitSource,
-} from "../source.js";
+import { cloneSourceVersion, sourceLocation, resolveSource } from "../fetch.js";
 
 // WHY: every test builds git repos through several subprocesses (about 1 s idle); on a loaded runner that
 // passes the default 5 s, so this file raises its own limit instead of the global one.
@@ -23,7 +19,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const git = promisify(execFile);
 
-const baseState: KitState = {
+const baseState: GatoState = {
   kitVersion: "0.1.0",
   kitRepo: "https://github.com/webamigos/wa-kit.git",
   kitFormat: 13,
@@ -46,10 +42,10 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-describe("resolveKitSource", () => {
+describe("resolveSource", () => {
   it("lokalna ścieżka z zgodną wersją jest zwracana bez klonowania", async () => {
-    const kitDir = await makeKitRepo("kit");
-    const source = await resolveKitSource({
+    const kitDir = await makeKitRepo("source");
+    const source = await resolveSource({
       kitFlag: kitDir,
       envSource: undefined,
       state: baseState,
@@ -61,9 +57,9 @@ describe("resolveKitSource", () => {
   });
 
   it("lokalny kit w wersji 0.1.0 przy projekcie 9.9.9 kończy się błędem z obiema wersjami", async () => {
-    const kitDir = await makeKitRepo("kit");
+    const kitDir = await makeKitRepo("source");
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: kitDir,
         envSource: undefined,
         state: { ...baseState, kitVersion: "9.9.9" },
@@ -76,9 +72,9 @@ describe("resolveKitSource", () => {
   });
 
   it("niezgodna wersja lokalnego kitu z GATO_SOURCE też kończy się błędem", async () => {
-    const kitDir = await makeKitRepo("kit");
+    const kitDir = await makeKitRepo("source");
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: null,
         envSource: kitDir,
         state: { ...baseState, kitVersion: "9.9.9" },
@@ -89,9 +85,9 @@ describe("resolveKitSource", () => {
   });
 
   it("niezgodna wersja lokalnego kitu z state.kitRepo też kończy się błędem", async () => {
-    const kitDir = await makeKitRepo("kit");
+    const kitDir = await makeKitRepo("source");
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: null,
         envSource: undefined,
         state: { ...baseState, kitVersion: "9.9.9", kitRepo: kitDir },
@@ -102,10 +98,10 @@ describe("resolveKitSource", () => {
   });
 
   it("kitFlag ma pierwszeństwo przed GATO_SOURCE i state.kitRepo", async () => {
-    const flagKit = await makeKitRepo("kit");
-    const envKit = await makeKitRepo("kit");
-    const repoKit = await makeKitRepo("kit");
-    const source = await resolveKitSource({
+    const flagKit = await makeKitRepo("source");
+    const envKit = await makeKitRepo("source");
+    const repoKit = await makeKitRepo("source");
+    const source = await resolveSource({
       kitFlag: flagKit,
       envSource: envKit,
       state: { ...baseState, kitRepo: repoKit },
@@ -116,9 +112,9 @@ describe("resolveKitSource", () => {
   });
 
   it("GATO_SOURCE ma pierwszeństwo przed state.kitRepo, gdy brak kitFlag", async () => {
-    const envKit = await makeKitRepo("kit");
-    const repoKit = await makeKitRepo("kit");
-    const source = await resolveKitSource({
+    const envKit = await makeKitRepo("source");
+    const repoKit = await makeKitRepo("source");
+    const source = await resolveSource({
       kitFlag: null,
       envSource: envKit,
       state: { ...baseState, kitRepo: repoKit },
@@ -129,8 +125,8 @@ describe("resolveKitSource", () => {
   });
 
   it("state.kitRepo jest użyte, gdy brak kitFlag i GATO_SOURCE", async () => {
-    const repoKit = await makeKitRepo("kit");
-    const source = await resolveKitSource({
+    const repoKit = await makeKitRepo("source");
+    const source = await resolveSource({
       kitFlag: null,
       envSource: undefined,
       state: { ...baseState, kitRepo: repoKit },
@@ -141,7 +137,7 @@ describe("resolveKitSource", () => {
   });
 
   it("URL z :// jest klonowany płytko na tag wersji projektu do tmpDir/wa-kit", async () => {
-    const source = await resolveKitSource({
+    const source = await resolveSource({
       kitFlag: "https://example.com/org/wa-kit.git",
       envSource: undefined,
       state: baseState,
@@ -170,7 +166,7 @@ describe("resolveKitSource", () => {
   });
 
   it("adres git@ jest traktowany jak URL, a nie jak ścieżka lokalna", async () => {
-    const source = await resolveKitSource({
+    const source = await resolveSource({
       kitFlag: "git@github.com:webamigos/wa-kit.git",
       envSource: undefined,
       state: baseState,
@@ -208,7 +204,7 @@ describe("resolveKitSource", () => {
     "źródło z %s zaczynające się od myślnika (%s) jest odrzucone przed uruchomieniem runnera",
     async (origin, value) => {
       await expect(
-        resolveKitSource({
+        resolveSource({
           kitFlag: origin === "kitFlag" ? value : null,
           envSource: origin === "envSource" ? value : undefined,
           state:
@@ -239,7 +235,7 @@ describe("resolveKitSource", () => {
     "źródło z %s o nieznanym transporcie (%s) jest odrzucone przed uruchomieniem runnera",
     async (origin, value) => {
       await expect(
-        resolveKitSource({
+        resolveSource({
           kitFlag: origin === "kitFlag" ? value : null,
           envSource: origin === "envSource" ? value : undefined,
           state:
@@ -262,7 +258,7 @@ describe("resolveKitSource", () => {
   ])(
     "źródło %s ze znanym transportem jest klonowane jako zdalne",
     async (url) => {
-      const source = await resolveKitSource({
+      const source = await resolveSource({
         kitFlag: url,
         envSource: undefined,
         state: baseState,
@@ -292,7 +288,7 @@ describe("resolveKitSource", () => {
   );
 
   it("tag w klonie wynika z wersji projektu", async () => {
-    await resolveKitSource({
+    await resolveSource({
       kitFlag: "git@github.com:webamigos/wa-kit.git",
       envSource: undefined,
       state: { ...baseState, kitVersion: "2.4.6" },
@@ -303,7 +299,7 @@ describe("resolveKitSource", () => {
   });
 
   it("domyślne state.kitRepo w postaci URL jest klonowane", async () => {
-    await resolveKitSource({
+    await resolveSource({
       kitFlag: null,
       envSource: undefined,
       state: baseState,
@@ -318,7 +314,7 @@ describe("resolveKitSource", () => {
   it("błąd klonowania dostaje komunikat z wersją, adresem i podpowiedzią", async () => {
     runner.mockRejectedValueOnce(new Error("fatal"));
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: "https://example.com/org/wa-kit.git",
         envSource: undefined,
         state: baseState,
@@ -333,7 +329,7 @@ describe("resolveKitSource", () => {
   it("błąd klonowania zachowuje błąd runnera jako cause", async () => {
     const failure = new Error("fatal: repository not found");
     runner.mockRejectedValueOnce(failure);
-    const error: unknown = await resolveKitSource({
+    const error: unknown = await resolveSource({
       kitFlag: "https://example.com/org/wa-kit.git",
       envSource: undefined,
       state: baseState,
@@ -349,7 +345,7 @@ describe("resolveKitSource", () => {
 
   it("nieistniejące repo przez prawdziwy git kończy się podpowiedzią gh auth status i --source", async () => {
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: "file:///nie/istnieje.git",
         envSource: undefined,
         state: baseState,
@@ -378,7 +374,7 @@ async function commitAndTag(dir: string, tag: string): Promise<void> {
 }
 
 async function makeTaggedRepo(): Promise<string> {
-  const dir = await makeKitRepo("kit");
+  const dir = await makeKitRepo("source");
   await writeFile(join(dir, "marker.txt"), "z tagu v0.1.0");
   await commitAndTag(dir, "v0.1.0");
   await setKitVersion(dir, "0.2.0");
@@ -389,10 +385,10 @@ async function makeTaggedRepo(): Promise<string> {
   return dir;
 }
 
-describe("cloneKitVersion", () => {
+describe("cloneSourceVersion", () => {
   it("klon lokalnego repozytorium na v0.1.0 ma kit.json 0.1.0 i treść z tagu, a nie z drzewa roboczego", async () => {
     const repo = await makeTaggedRepo();
-    const cloned = await cloneKitVersion({
+    const cloned = await cloneSourceVersion({
       source: repo,
       version: "0.1.0",
       runner: spawnRunner,
@@ -411,7 +407,7 @@ describe("cloneKitVersion", () => {
 
   it("klon na v0.2.0 bierze treść tagu v0.2.0", async () => {
     const repo = await makeTaggedRepo();
-    const cloned = await cloneKitVersion({
+    const cloned = await cloneSourceVersion({
       source: repo,
       version: "0.2.0",
       runner: spawnRunner,
@@ -426,7 +422,7 @@ describe("cloneKitVersion", () => {
   it("nieistniejący tag kończy się komunikatem z wersją, źródłem i podpowiedzią", async () => {
     const repo = await makeTaggedRepo();
     await expect(
-      cloneKitVersion({
+      cloneSourceVersion({
         source: repo,
         version: "9.9.9",
         runner: spawnRunner,
@@ -442,7 +438,7 @@ describe("cloneKitVersion", () => {
     const repo = await makeTaggedRepo();
     await git("git", ["-C", repo, "tag", "-a", "v0.3.0", "v0.2.0", "-m", "x"]);
     await expect(
-      cloneKitVersion({
+      cloneSourceVersion({
         source: repo,
         version: "0.3.0",
         runner: spawnRunner,
@@ -457,7 +453,7 @@ describe("cloneKitVersion", () => {
   it("runner dostaje płytki klon tagu wersji z -- przed źródłem i katalogiem tmpDir/name", async () => {
     runner.mockRejectedValueOnce(new Error("stop"));
     await expect(
-      cloneKitVersion({
+      cloneSourceVersion({
         source: "https://example.com/org/wa-kit.git",
         version: "0.2.0",
         runner,
@@ -490,7 +486,7 @@ describe("cloneKitVersion", () => {
   it("błąd klonu wersji zachowuje błąd runnera jako cause", async () => {
     const failure = new Error("fatal: Remote branch v0.2.0 not found");
     runner.mockRejectedValueOnce(failure);
-    const error: unknown = await cloneKitVersion({
+    const error: unknown = await cloneSourceVersion({
       source: "/sciezka/do/kitu",
       version: "0.2.0",
       runner,
@@ -507,7 +503,7 @@ describe("cloneKitVersion", () => {
   it("źródło file:// jest klonowane płytko", async () => {
     runner.mockRejectedValueOnce(new Error("stop"));
     await expect(
-      cloneKitVersion({
+      cloneSourceVersion({
         source: "file:///tmp/wa-kit.git",
         version: "0.2.0",
         runner,
@@ -533,7 +529,7 @@ describe("cloneKitVersion", () => {
   it("ścieżka lokalna też jest klonowana przez runner, a nie użyta wprost", async () => {
     runner.mockRejectedValueOnce(new Error("stop"));
     await expect(
-      cloneKitVersion({
+      cloneSourceVersion({
         source: "/sciezka/do/kitu",
         version: "0.1.0",
         runner,
@@ -555,12 +551,12 @@ describe("cloneKitVersion", () => {
   });
 });
 
-describe("kitSourceLocation", () => {
+describe("sourceLocation", () => {
   it.each(["-x", "ext::sh", "ext::sh -c touch% /tmp/x"])(
     "flaga --source=%s jest odrzucona jako nieprawidłowe źródło",
     (value) => {
       expect(() =>
-        kitSourceLocation({
+        sourceLocation({
           kitFlag: value,
           envSource: undefined,
           state: baseState,
@@ -571,13 +567,13 @@ describe("kitSourceLocation", () => {
 
   it("GATO_SOURCE zaczynające się od myślnika jest odrzucone", () => {
     expect(() =>
-      kitSourceLocation({ kitFlag: null, envSource: "-x", state: baseState }),
+      sourceLocation({ kitFlag: null, envSource: "-x", state: baseState }),
     ).toThrow("Invalid GatoJS source: -x");
   });
 
   it("bez flagi i GATO_SOURCE zwraca state.kitRepo", () => {
     expect(
-      kitSourceLocation({
+      sourceLocation({
         kitFlag: null,
         envSource: undefined,
         state: baseState,
@@ -587,7 +583,7 @@ describe("kitSourceLocation", () => {
 
   it("flaga ma pierwszeństwo przed GATO_SOURCE", () => {
     expect(
-      kitSourceLocation({
+      sourceLocation({
         kitFlag: "git@github.com:flaga/wa-kit.git",
         envSource: "https://example.com/env/wa-kit.git",
         state: baseState,
@@ -597,7 +593,7 @@ describe("kitSourceLocation", () => {
 
   it("GATO_SOURCE ma pierwszeństwo przed state.kitRepo", () => {
     expect(
-      kitSourceLocation({
+      sourceLocation({
         kitFlag: null,
         envSource: "https://example.com/env/wa-kit.git",
         state: baseState,
@@ -607,7 +603,7 @@ describe("kitSourceLocation", () => {
 
   it("względna ścieżka lokalna jest zwracana jako bezwzględna", () => {
     expect(
-      kitSourceLocation({
+      sourceLocation({
         kitFlag: "kit-lokalny",
         envSource: undefined,
         state: baseState,

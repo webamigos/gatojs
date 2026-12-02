@@ -42,7 +42,7 @@ let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 const runner = vi.fn<Runner>(async () => {});
 
 beforeEach(async () => {
-  kitDir = await makeKitRepo("kit");
+  kitDir = await makeKitRepo("source");
   log = vi.fn<(line: string) => void>();
   failure.armed = false;
 });

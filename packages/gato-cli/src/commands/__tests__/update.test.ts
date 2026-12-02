@@ -26,8 +26,8 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { cloneKitVersion } from "../../kit/source.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
+import { cloneSourceVersion } from "../../source/fetch.js";
+import { readState, writeState } from "../../manifest/state.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { assertCleanTree, checkVersions, update } from "../update.js";
@@ -90,7 +90,7 @@ async function commitAll(dir: string): Promise<void> {
 }
 
 async function cloneTag(kitDir: string, version: string): Promise<string> {
-  return cloneKitVersion({
+  return cloneSourceVersion({
     source: kitDir,
     version,
     runner: spawnRunner,
@@ -319,7 +319,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
       },
       project: staleRegistry,
     });
-    const before = await readKitState(setup.dir);
+    const before = await readState(setup.dir);
 
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
@@ -341,7 +341,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(state.modules.core?.files["src/i18n/config.ts"]).toBe(
       sha256('export type Locale = "pl" | "en";\n'),
     );
-    const after = await readKitState(setup.dir);
+    const after = await readState(setup.dir);
     expect(after.kitRepo).toBe(before.kitRepo);
     expect(after.project).toEqual({ name: "App", slug: "app" });
     expect(after.locales).toEqual(["pl", "en"]);
@@ -395,8 +395,8 @@ describe("update: kit zmienił plik, projekt nie", () => {
           "src/features/notes/module.ts",
           'export default { key: "notes" };\n',
         );
-        const state = await readKitState(dir);
-        await writeKitState(dir, { ...state, projectModules: { notes } });
+        const state = await readState(dir);
+        await writeState(dir, { ...state, projectModules: { notes } });
       },
     });
 

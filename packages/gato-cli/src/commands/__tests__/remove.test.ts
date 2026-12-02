@@ -19,7 +19,7 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
+import { readState, writeState } from "../../manifest/state.js";
 import type { ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
 import { lstatIfExists, remove } from "../remove.js";
@@ -64,12 +64,12 @@ async function addProjectModules(
   dir: string,
   manifests: ModuleManifest[],
 ): Promise<void> {
-  const state = await readKitState(dir);
+  const state = await readState(dir);
   const projectModules = { ...state.projectModules };
   for (const manifest of manifests) {
     projectModules[manifest.name] = { manifest };
   }
-  await writeKitState(dir, { ...state, projectModules });
+  await writeState(dir, { ...state, projectModules });
 }
 
 async function writeProjectFile(
@@ -89,11 +89,11 @@ async function setDemoFiles(
   dir: string,
   files: Record<string, string>,
 ): Promise<void> {
-  const state = await readKitState(dir);
+  const state = await readState(dir);
   const demo = state.modules.demo as NonNullable<
     (typeof state.modules)["demo"]
   >;
-  await writeKitState(dir, {
+  await writeState(dir, {
     ...state,
     modules: { ...state.modules, demo: { ...demo, files } },
   });
@@ -108,11 +108,11 @@ async function readPackageJson(
 }
 
 async function declareDemoScripts(dir: string): Promise<void> {
-  const state = await readKitState(dir);
+  const state = await readState(dir);
   const demo = state.modules.demo as NonNullable<
     (typeof state.modules)["demo"]
   >;
-  await writeKitState(dir, {
+  await writeState(dir, {
     ...state,
     modules: {
       ...state.modules,
@@ -178,7 +178,7 @@ describe("remove", () => {
   it("usuwa moduł z .gato/state.json i zostawia rdzeń", async () => {
     const dir = await createProject("app", ["demo"]);
     await remove(removeOptions(dir, "demo"));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules)).toEqual(["core"]);
   });
 
@@ -186,7 +186,7 @@ describe("remove", () => {
     const dir = await createProject("app", ["needs-demo"]);
     const result = await remove(removeOptions(dir, "needs-demo"));
     expect(result).toEqual({ removed: ["needs-demo"] });
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules)).toEqual(["core", "demo"]);
     expect(existsSync(join(dir, "src/features/demo/module.ts"))).toBe(true);
     expect(existsSync(join(dir, "src/features/needs-demo"))).toBe(false);
@@ -226,18 +226,18 @@ describe("remove", () => {
     await appendFile(join(dir, "src/features/demo/module.ts"), "\n");
     await remove(removeOptions(dir, "demo", { force: true }));
     expect(existsSync(join(dir, "src/features/demo"))).toBe(false);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules)).toEqual(["core"]);
   });
 
   it("zmiana poza regionem w pliku regionów liczy się jako zmiana", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const envHash = state.modules.core?.files[".env.example"] as string;
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
-    await writeKitState(dir, {
+    await writeState(dir, {
       ...state,
       modules: {
         ...state.modules,
@@ -254,12 +254,12 @@ describe("remove", () => {
 
   it("zmiana tylko w treści regionu wa:* nie liczy się jako zmiana", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const envHash = state.modules.core?.files[".env.example"] as string;
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
-    await writeKitState(dir, {
+    await writeState(dir, {
       ...state,
       modules: {
         ...state.modules,
@@ -407,7 +407,7 @@ describe("remove", () => {
     const dir = await createProject("app", ["demo"]);
     await addProjectModules(dir, [projectManifest("notes")]);
     await remove(removeOptions(dir, "demo"));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.projectModules)).toEqual(["notes"]);
   });
 
@@ -434,13 +434,13 @@ describe("remove", () => {
   it("projectDir i jego rodzic nigdy nie znikają nawet gdy moduł ma wszystkie pliki katalogu", async () => {
     const dir = await createProject("app", ["demo"]);
     const parent = dirname(dir);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
     const extra = "plik-w-korzeniu.txt";
     await writeProjectFile(dir, extra, "x\n");
-    await writeKitState(dir, {
+    await writeState(dir, {
       ...state,
       modules: {
         ...state.modules,
@@ -585,7 +585,7 @@ describe("remove", () => {
 
   it("błąd odczytu inny niż brak pliku (katalog w files) przerywa remove bez usuwania", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -605,7 +605,7 @@ describe("remove", () => {
     const dir = await createProject("app", ["demo"]);
     await writeProjectFile(dir, "src/features/demo/sub/a.ts", "a\n");
     await writeProjectFile(dir, "src/features/demo/sub/b.ts", "b\n");
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -629,13 +629,13 @@ describe("remove", () => {
     ).rejects.toThrow(
       "Module removed, but npm install failed. Run: npm install",
     );
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
     expect(existsSync(join(dir, "src/features/demo"))).toBe(false);
   });
 
   it("plik modułu w brakujących katalogach nie blokuje remove i nie zostawia śladów", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -648,12 +648,12 @@ describe("remove", () => {
     });
     expect(existsSync(join(dir, "src/features/demo"))).toBe(false);
     expect(existsSync(dir)).toBe(true);
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("brakujący plik w brakujących katalogach tuż pod korzeniem projektu nie blokuje remove", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -684,7 +684,7 @@ describe("remove", () => {
     const dir = await createProject("app", ["demo"]);
     await writeProjectFile(dir, "src/features/demo/real/f.ts", "f\n");
     await symlink("real", join(dir, "src/features/demo/inner"));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -704,7 +704,7 @@ describe("remove", () => {
 
   it("dwa brakujące poziomy katalogów pod korzeniem projektu nie blokują remove", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -719,7 +719,7 @@ describe("remove", () => {
 
   it("wpis files pod zwykłym plikiem kończy się błędem ENOTDIR, nie sukcesem ani odrzuceniem jako poza projektem", async () => {
     const dir = await createProject("app", ["demo"]);
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     const demo = state.modules.demo as NonNullable<
       (typeof state.modules)["demo"]
     >;
@@ -762,7 +762,7 @@ describe("remove", () => {
       expect(existsSync(join(dir, "src/features/demo/i18n/pl.json"))).toBe(
         true,
       );
-      expect(Object.keys((await readKitState(dir)).modules)).toEqual([
+      expect(Object.keys((await readState(dir)).modules)).toEqual([
         "core",
         "demo",
       ]);
@@ -821,7 +821,7 @@ describe("remove: ejected and seed files", () => {
     ).toBe(seedContent);
     expect(existsSync(join(dir, "src/features/demo/env.ts"))).toBe(false);
     expect(existsSync(join(dir, "src/features/demo/i18n"))).toBe(false);
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("does not count a changed seed file as a changed file and leaves it on disk without --force", async () => {

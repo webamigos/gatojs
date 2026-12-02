@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
-import { writeKitState } from "../../manifest/kit-state.js";
-import type { KitState, ModuleManifest } from "../../manifest/schema.js";
+import { writeState } from "../../manifest/state.js";
+import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import { doctorFiles, targetEnvReportLine } from "../doctor.js";
 
 const INVALID_PROD_LINE =
@@ -200,7 +200,7 @@ function coreManifest(): ModuleManifest {
   };
 }
 
-function state(): KitState {
+function state(): GatoState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
@@ -221,7 +221,7 @@ function state(): KitState {
 
 async function projectWith(content: string): Promise<string> {
   const dir = await makeTempDir();
-  await writeKitState(dir, state());
+  await writeState(dir, state());
   await mkdir(dirname(join(dir, "src/a.ts")), { recursive: true });
   await writeFile(join(dir, "src/a.ts"), content);
   return dir;

@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
 import type { GatoFilesReport } from "../../doctor/files.js";
-import { writeKitState } from "../../manifest/kit-state.js";
-import type { KitState, ModuleManifest } from "../../manifest/schema.js";
+import { writeState } from "../../manifest/state.js";
+import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import { doctorFiles, doctorFilesReport } from "../doctor.js";
 
 const CLEAN: GatoFilesReport = {
@@ -381,7 +381,7 @@ function coreManifest(): ModuleManifest {
   };
 }
 
-function stateWith(ejected: KitState["ejected"] = {}): KitState {
+function stateWith(ejected: GatoState["ejected"] = {}): GatoState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
@@ -426,7 +426,7 @@ describe("doctorFiles", () => {
 
   it("exits 1 by default with a modified Gato file and names it", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
     const result = await doctorFiles({ projectDir: dir, cli: "gato", log });
     expect(result).toEqual({ exitCode: 1 });
@@ -436,7 +436,7 @@ describe("doctorFiles", () => {
 
   it("prints no warning line by default for a modified Gato file", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
     await doctorFiles({ projectDir: dir, cli: "gato", log });
     expect(log).toHaveBeenCalled();
@@ -447,7 +447,7 @@ describe("doctorFiles", () => {
 
   it("exits 0 by default when the modified Gato file is ejected", async () => {
     const dir = await makeTempDir();
-    await writeKitState(
+    await writeState(
       dir,
       stateWith({
         "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
@@ -461,7 +461,7 @@ describe("doctorFiles", () => {
 
   it("exits 0 by default for an unchanged project and logs no changes", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "x");
     const result = await doctorFiles({ projectDir: dir, cli: "gato", log });
     expect(result).toEqual({ exitCode: 0 });
@@ -470,7 +470,7 @@ describe("doctorFiles", () => {
 
   it("exits 1 in block mode with a modified Gato file", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
     const result = await doctorFiles({
       projectDir: dir,
@@ -483,7 +483,7 @@ describe("doctorFiles", () => {
 
   it("exits 1 in block mode with a deleted Gato file", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     const result = await doctorFiles({
       projectDir: dir,
       mode: "block",
@@ -496,7 +496,7 @@ describe("doctorFiles", () => {
 
   it("exits 0 in block mode for an unchanged project and logs no changes", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "x");
     const result = await doctorFiles({
       projectDir: dir,
@@ -510,7 +510,7 @@ describe("doctorFiles", () => {
 
   it("exits 0 in block mode when the modified file is ejected", async () => {
     const dir = await makeTempDir();
-    await writeKitState(
+    await writeState(
       dir,
       stateWith({
         "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
@@ -529,7 +529,7 @@ describe("doctorFiles", () => {
 
   it("uses the cli prefix it is given in logged next steps", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
     await doctorFiles({ projectDir: dir, cli: "npm run gato --", log });
     expect(logged()).toContain("npm run gato -- eject --undo src/a.ts");
@@ -537,7 +537,7 @@ describe("doctorFiles", () => {
 
   it("rejects instead of reporting deleted when a Gato path cannot be read", async () => {
     const dir = await makeTempDir();
-    await writeKitState(dir, stateWith());
+    await writeState(dir, stateWith());
     await mkdir(join(dir, "src/a.ts"), { recursive: true });
     await expect(
       doctorFiles({ projectDir: dir, cli: "gato", log }),
@@ -547,7 +547,7 @@ describe("doctorFiles", () => {
 
   it("logs (changed) for an ejected file whose content differs", async () => {
     const dir = await makeTempDir();
-    await writeKitState(
+    await writeState(
       dir,
       stateWith({
         "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
@@ -564,7 +564,7 @@ describe("doctorFiles", () => {
 
   it("logs (unchanged) for an ejected file equal to the recorded hash", async () => {
     const dir = await makeTempDir();
-    await writeKitState(
+    await writeState(
       dir,
       stateWith({
         "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },

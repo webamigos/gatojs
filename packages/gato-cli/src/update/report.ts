@@ -1,6 +1,6 @@
 import { compareCodePoint } from "../compare.js";
 import type { PlanAction, PlannedFile, UpdatePlan } from "./plan.js";
-import type { KitSnapshot } from "./snapshot.js";
+import type { SourceSnapshot } from "./snapshot.js";
 
 const ACTION_ORDER: PlanAction[] = [
   "updated",
@@ -53,7 +53,7 @@ export function planReport(input: {
   ];
 }
 
-function schemaChanged(base: KitSnapshot, target: KitSnapshot): boolean {
+function schemaChanged(base: SourceSnapshot, target: SourceSnapshot): boolean {
   const paths = new Set([...base.files.keys(), ...target.files.keys()]);
   return [...paths]
     .filter((path) => path.startsWith(SCHEMA_PREFIX))
@@ -64,7 +64,7 @@ function schemaChanged(base: KitSnapshot, target: KitSnapshot): boolean {
     });
 }
 
-function newEnvNames(base: KitSnapshot, target: KitSnapshot): string[] {
+function newEnvNames(base: SourceSnapshot, target: SourceSnapshot): string[] {
   const known = new Set(
     base.manifests.flatMap((manifest) => manifest.env.map(({ name }) => name)),
   );
@@ -74,7 +74,10 @@ function newEnvNames(base: KitSnapshot, target: KitSnapshot): string[] {
   return [...new Set(added)].sort(compareCodePoint);
 }
 
-export function successHints(base: KitSnapshot, target: KitSnapshot): string[] {
+export function successHints(
+  base: SourceSnapshot,
+  target: SourceSnapshot,
+): string[] {
   const hints: string[] = [];
   if (schemaChanged(base, target)) {
     hints.push(`npx prisma migrate dev --name kit-${target.version}`);

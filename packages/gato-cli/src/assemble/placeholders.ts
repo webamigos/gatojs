@@ -1,10 +1,10 @@
-import type { KitConfig } from "../kit/kit-config.js";
+import type { SourceConfig } from "../source/config.js";
 import type { ProjectNames } from "./project-names.js";
 
 export function applyPlaceholders(
   file: string,
   content: string,
-  config: KitConfig,
+  config: SourceConfig,
   names: ProjectNames,
 ): string {
   if (!config.placeholderFiles.includes(file)) {

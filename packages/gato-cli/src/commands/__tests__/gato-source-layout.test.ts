@@ -11,11 +11,11 @@ import {
   makeTempDir,
   removeTempDirs,
 } from "../../__tests__/helpers.js";
-import { cloneKitVersion, resolveKitSource } from "../../kit/source.js";
-import type { KitState } from "../../manifest/schema.js";
+import { cloneSourceVersion, resolveSource } from "../../source/fetch.js";
+import type { GatoState } from "../../manifest/schema.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
-import { readKitSnapshot } from "../../update/snapshot.js";
+import { readSourceSnapshot } from "../../update/snapshot.js";
 import { add } from "../add.js";
 import { create } from "../create.js";
 import type { CreateOptions } from "../create.js";
@@ -94,7 +94,7 @@ async function messageOf(promise: Promise<unknown>): Promise<string> {
   throw new Error("expected a rejection");
 }
 
-function stateAt(version: string): KitState {
+function stateAt(version: string): GatoState {
   return {
     kitVersion: version,
     kitRepo: "https://github.com/webamigos/gatojs.git",
@@ -202,10 +202,10 @@ describe("add from a gato/ checkout", () => {
   });
 });
 
-describe("readKitSnapshot of a gato/ checkout", () => {
+describe("readSourceSnapshot of a gato/ checkout", () => {
   it("reads the version and module files from gato/, never the stubs", async () => {
     await staleStubVersion(source);
-    const snapshot = await readKitSnapshot(source, ["core", "audit-logs"], {
+    const snapshot = await readSourceSnapshot(source, ["core", "audit-logs"], {
       name: "Acme Shop",
       slug: "acme-shop",
       snake: "acme_shop",
@@ -223,9 +223,9 @@ describe("readKitSnapshot of a gato/ checkout", () => {
   });
 });
 
-describe("readKitSnapshot of modules without package.json", () => {
+describe("readSourceSnapshot of modules without package.json", () => {
   it("resolves without a package.json entry when no selected module owns package.json", async () => {
-    const snapshot = await readKitSnapshot(source, ["audit-logs"], {
+    const snapshot = await readSourceSnapshot(source, ["audit-logs"], {
       name: "Acme Shop",
       slug: "acme-shop",
       snake: "acme_shop",
@@ -237,11 +237,11 @@ describe("readKitSnapshot of modules without package.json", () => {
   });
 });
 
-describe("resolveKitSource with a local gato/ checkout", () => {
+describe("resolveSource with a local gato/ checkout", () => {
   it("checks the project version against gato/gato.json, not the stub", async () => {
     await staleStubVersion(source);
     await expect(
-      resolveKitSource({
+      resolveSource({
         kitFlag: source,
         envSource: undefined,
         state: stateAt("2.0.0"),
@@ -254,7 +254,7 @@ describe("resolveKitSource with a local gato/ checkout", () => {
   it("names the gato/gato.json version when it differs from the project", async () => {
     await expect(
       messageOf(
-        resolveKitSource({
+        resolveSource({
           kitFlag: source,
           envSource: undefined,
           state: stateAt("1.9.0"),
@@ -268,7 +268,7 @@ describe("resolveKitSource with a local gato/ checkout", () => {
   });
 });
 
-describe("cloneKitVersion of a gato/ tag", () => {
+describe("cloneSourceVersion of a gato/ tag", () => {
   beforeEach(async () => {
     await staleStubVersion(source);
     await git("git", ["-C", source, "add", "-A"]);
@@ -277,7 +277,7 @@ describe("cloneKitVersion of a gato/ tag", () => {
   });
 
   it("accepts the clone when gato/gato.json has the requested version", async () => {
-    const cloned = await cloneKitVersion({
+    const cloned = await cloneSourceVersion({
       source,
       version: "2.0.0",
       runner: spawnRunner,
@@ -308,7 +308,7 @@ describe("cloneKitVersion of a gato/ tag", () => {
     await git("git", ["-C", source, "tag", "-f", "-a", "v2.0.0", "-m", "x"]);
     await expect(
       messageOf(
-        cloneKitVersion({
+        cloneSourceVersion({
           source,
           version: "2.0.0",
           runner: spawnRunner,

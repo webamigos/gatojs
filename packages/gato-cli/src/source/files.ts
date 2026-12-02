@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { compareCodePoint } from "../compare.js";
-import type { KitConfig } from "./kit-config.js";
+import type { SourceConfig } from "./config.js";
 
 const run = promisify(execFile);
 const GIT_FATAL_EXIT_CODE = 128;
@@ -36,7 +36,7 @@ export function matchFiles(globs: string[], files: string[]): string[] {
     .sort(compareCodePoint);
 }
 
-export async function listKitFiles(kitDir: string): Promise<string[]> {
+export async function listSourceFiles(kitDir: string): Promise<string[]> {
   let stdout: string;
   try {
     ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
@@ -53,11 +53,11 @@ export async function listKitFiles(kitDir: string): Promise<string[]> {
 
 export async function assemblableFiles(
   kitDir: string,
-  config: KitConfig,
+  config: SourceConfig,
 ): Promise<string[]> {
-  const files = await listKitFiles(kitDir);
+  const files = await listSourceFiles(kitDir);
   const excluded = new Set(
-    matchFiles([...config.kitOnly, ...config.generatedFiles], files),
+    matchFiles([...config.gatoOnly, ...config.generatedFiles], files),
   );
   return files.filter((file) => !excluded.has(file));
 }

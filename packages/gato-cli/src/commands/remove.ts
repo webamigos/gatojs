@@ -19,10 +19,10 @@ import {
 import { generate } from "../generate/index.js";
 import {
   projectModuleManifests,
-  readKitState,
-  writeKitState,
-} from "../manifest/kit-state.js";
-import type { KitState } from "../manifest/schema.js";
+  readState,
+  writeState,
+} from "../manifest/state.js";
+import type { GatoState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 
 export type RemoveOptions = {
@@ -37,7 +37,7 @@ export type RemoveOptions = {
 const HASH_CONFIG = { managedFiles: [], seedFiles: [] };
 const SEED = "seed";
 
-function assertRemovable(state: KitState, module: string): void {
+function assertRemovable(state: GatoState, module: string): void {
   if (module === "core") {
     throw new Error("Cannot remove core");
   }
@@ -190,7 +190,7 @@ export async function remove(
   options: RemoveOptions,
 ): Promise<{ removed: string[] }> {
   const { projectDir, module, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   assertRemovable(state, module);
   const entry = state.modules[module] as NonNullable<
     (typeof state.modules)[string]
@@ -233,7 +233,7 @@ export async function remove(
   }
 
   await writeFile(packageJsonPath, nextPackageJson);
-  await writeKitState(projectDir, { ...state, modules });
+  await writeState(projectDir, { ...state, modules });
   await generate(projectDir);
 
   if (options.install) {
