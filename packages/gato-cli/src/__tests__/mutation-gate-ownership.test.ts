@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { makeTempDir, removeTempDirs } from "./helpers";
+import { makeTempDir, removeTempDirs } from "./helpers.js";
 
 const run = promisify(execFile);
 const repoRoot = resolve(
@@ -53,7 +53,10 @@ describe.runIf(existsSync(join(repoRoot, "gato/gato.json")))(
         const gate = await run(
           join(repoRoot, "node_modules/.bin/tsx"),
           [join(target, "scripts/mutation-gate.ts")],
-          { cwd: target },
+          {
+            cwd: target,
+            env: { ...process.env, NODE_PATH: join(repoRoot, "node_modules") },
+          },
         );
         expect(gate.stdout).toBe(
           "Mutation gate: no critical files in mutation-gate.project.json (task mode: light); nothing to check.\n",
