@@ -13,7 +13,7 @@ npm install -g gato-cli       # or install it, then just `gato`
 Reach for `npx` for a one-off `create`. A global install goes stale without saying so; upgrade it
 yourself (`npm install -g gato-cli@latest`).
 
-`gato create` reads the kit from a local clone of the public `webamigos/gatojs` repository, passed with `--kit`;
+`gato create` reads the kit from a local clone of the public `webamigos/gatojs` repository, passed with `--source`;
 `create-gato-app` downloads one for you. `add`, `list` and `update` clone the kit themselves (see `gato help`).
 
 ## The package is `gato-cli`; the command is `gato`
@@ -64,7 +64,7 @@ gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-
 | `--cli-source <tarball>` | Write `"gato-cli": "file:<absolute path>"` instead of `"^<version>"` into the project's `devDependencies` (CI: test a packed CLI). The file must exist. |
 
 `gato create` adds `"gato-cli": "^<its own version>"` to the project's `devDependencies`, so
-`npx gato` in the project runs a matching CLI. `npm run wa -- create` leaves `devDependencies` as they
+`npx gato` in the project runs a matching CLI. `npm run gato -- create` leaves `devDependencies` as they
 are unless `--cli-source` is given.
 
 `create` copies the files git tracks in the checkout, so the checkout must be a git repository. Without
@@ -105,12 +105,12 @@ source must be a git repository with both tags.
 A source is a local path or a `https://`, `ssh://`, `file://` or `git@` URL. A local checkout must have
 the same kit version as the project (`kit/kit.json` vs `kitVersion` in `.wa/kit.json`).
 
-## `gato` and `npm run wa`
+## `gato` and `npm run gato`
 
 Projects created from the kit also carry the same CLI as a committed bundle, `.wa/bin/wa.mjs`, run as
-`npm run wa -- <command>`. Both are built from the same source in one build; they differ only in the
-name they print. Inside the kit checkout, `npm run wa -- create <dir>` uses that checkout without
-`--kit`.
+`npm run gato -- <command>`. Both are built from the same source in one build; they differ only in the
+name they print. Inside the kit checkout, `npm run gato -- create <dir>` uses that checkout without
+`--source`.
 
 ## Node
 

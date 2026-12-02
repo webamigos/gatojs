@@ -80,6 +80,6 @@ export async function runManifestSync(
     writeFileSync(join(repoDir, file.path), file.text);
   }
   await options.runWa(["generate"]);
-  await options.runWa(["kit", "sync"]);
+  await options.runWa(["state", "sync"]);
   return { changed, result };
 }
