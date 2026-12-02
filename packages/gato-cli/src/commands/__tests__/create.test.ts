@@ -17,6 +17,10 @@ import {
 import { create } from "../create.js";
 import type { CreateOptions } from "../create.js";
 
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const COMMIT_COMMAND =
   "git commit -q --no-verify -m chore: initial commit from GatoJS v0.1.0";
 const SECRET_LINE = /^BETTER_AUTH_SECRET=([A-Za-z0-9_-]{43})$/m;

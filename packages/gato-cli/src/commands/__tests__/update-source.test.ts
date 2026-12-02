@@ -17,6 +17,10 @@ import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { updateFromSource } from "../update.js";
 
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const exec = promisify(execFile);
 
 const AUTH_MODULE = "src/features/auth/module.ts";

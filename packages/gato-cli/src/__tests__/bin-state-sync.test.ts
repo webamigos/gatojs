@@ -4,8 +4,20 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { makeTempDir, removeTempDirs } from "./helpers.js";
+
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
