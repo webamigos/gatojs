@@ -97,6 +97,7 @@ type HarnessOptions = {
   cwdName?: string;
   legacyState?: boolean;
   legacySourceVersion?: string;
+  bareSource?: boolean;
 };
 
 type Harness = {
@@ -150,13 +151,23 @@ async function writeProject(
   );
 }
 
+async function writeBareSource(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "gatojs", engines: { node: KIT_NODE_RANGE } }),
+  );
+}
+
 async function harness(options: HarnessOptions = {}): Promise<Harness> {
   const root = await mkdtemp(join(tmpdir(), "create-gato-app-cli-"));
   createdDirs.push(root);
   const cwd = join(root, options.cwdName ?? "work");
   const kitDir = join(root, "kit");
   await mkdir(cwd, { recursive: true });
-  if (options.legacySourceVersion === undefined) {
+  if (options.bareSource) {
+    await writeBareSource(kitDir);
+  } else if (options.legacySourceVersion === undefined) {
     await writeKit(kitDir, options.kitPackageJson);
   } else {
     await writeLegacyKit(kitDir, options.legacySourceVersion);
@@ -205,7 +216,9 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     if (command === "tar") {
       const target = args[args.indexOf("-C") + 1];
       if (target === undefined) throw new Error("tar without -C");
-      if (options.legacySourceVersion === undefined) {
+      if (options.bareSource) {
+        await writeBareSource(target);
+      } else if (options.legacySourceVersion === undefined) {
         await writeKit(target);
       } else {
         await writeLegacyKit(target, options.legacySourceVersion);
@@ -2181,5 +2194,89 @@ describe("run: GatoJS wording and the deprecated --kit alias", () => {
         "git commit -q --no-verify -m chore: initial commit from GatoJS vunknown",
       ).args.at(-1),
     ).toBe("chore: initial commit from GatoJS vunknown");
+  });
+});
+
+describe("run: checkouts without any gato layout", () => {
+  it("accepts --gato-version 1.2.0, a major above zero, and fetches that tag", async () => {
+    const h = await harness({
+      routes: {
+        "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0":
+          KIT_PACKAGE,
+        "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0":
+          bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(
+        ["my-app", "--gato-version", "1.2.0", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0",
+      "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0",
+    ]);
+  });
+
+  test.prop([fc.nat(59), fc.nat(99)])(
+    "refuses every 0.<minor below 60>.<patch> before any request",
+    async (minor, patch) => {
+      const h = await harness();
+      const version = `0.${minor}.${patch}`;
+      await expect(
+        run(["my-app", "--gato-version", version, "--yes"], h.deps),
+      ).resolves.toBe(1);
+      expect(h.errors).toEqual([
+        `GatoJS ${version} needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version ${version}`,
+      ]);
+      expect(h.fetchCalls).toEqual([]);
+    },
+  );
+
+  test.prop([fc.integer({ min: 1, max: 50 }), fc.nat(99), fc.nat(99)])(
+    "never refuses a major above zero",
+    async (major, minor, patch) => {
+      const h = await harness();
+      await expect(
+        run(
+          ["my-app", "--gato-version", `${major}.${minor}.${patch}`, "--yes"],
+          h.deps,
+        ),
+      ).resolves.toBe(1);
+      expect(h.errors.join("\n")).not.toContain("needs create-gato-app");
+    },
+  );
+
+  it("refuses a --source checkout with neither gato/gato.json nor kit/kit.json without spawning anything", async () => {
+    const h = await harness({ bareSource: true });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `${h.kitDir} has no gato/gato.json: it is not a GatoJS 0.60.0 or newer checkout; older ones need create-gato-app 0.3.19`,
+    ]);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses a downloaded v0.60.0 without gato/gato.json and kit/kit.json, naming 0.60.0, and removes the temp directory", async () => {
+    const h = await harness({
+      bareSource: true,
+      routes: {
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "GatoJS 0.60.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.60.0",
+    ]);
+    expect(steps(h)).toEqual([]);
+    expect(h.tempDirs).toHaveLength(1);
+    expect(h.removed).toEqual(h.tempDirs);
   });
 });
