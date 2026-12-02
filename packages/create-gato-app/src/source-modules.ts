@@ -34,12 +34,12 @@ export function parseKitModule(raw: unknown, file: string): KitModule {
   return { name, description: description ?? "", requires: requires ?? [] };
 }
 
-export async function readKitModules(kitDir: string): Promise<KitModule[]> {
-  const dir = join(kitDir, "kit/modules");
+export async function readSourceModules(kitDir: string): Promise<KitModule[]> {
+  const dir = join(kitDir, "gato/modules");
   const files = (await readdir(dir)).filter((file) => file.endsWith(".json"));
   const modules: KitModule[] = [];
   for (const file of files) {
-    const relative = `kit/modules/${file}`;
+    const relative = `gato/modules/${file}`;
     let raw: unknown;
     try {
       raw = JSON.parse(await readFile(join(dir, file), "utf8"));
