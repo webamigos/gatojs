@@ -103,6 +103,22 @@ describe("usage", () => {
     },
   );
 
+  it.each([
+    ["npm", "gato"],
+    ["bundle", "npm run gato --"],
+  ] as const)(
+    "%s usage has the exact update and source order lines",
+    (distribution, prefix) => {
+      const lines = linesOf(usage(distribution));
+      expect(lines).toContain(
+        `  ${prefix} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
+      );
+      expect(lines).toContain(
+        "then the gatoRepo from .gato/state.json at tag v<gatoVersion>.",
+      );
+    },
+  );
+
   it("create usage documents --source <path>", () => {
     expect(usage("npm")).toContain(
       "[--no-git] [--source <path>] [--cli-source <tarball>]",
