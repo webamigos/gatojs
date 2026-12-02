@@ -228,6 +228,60 @@ describe("leftoverLines", () => {
       "  scripts-notes.md",
     ]);
   });
+
+  async function projectWithState(
+    modules: Record<string, unknown>,
+    files: Record<string, string>,
+  ): Promise<string> {
+    const dir = await makeTempDir("gato-apply-leftovers-state-");
+    await git(dir, ["init", "-q"]);
+    await mkdir(join(dir, ".gato"), { recursive: true });
+    await writeFile(
+      join(dir, ".gato/state.json"),
+      JSON.stringify({ gatoVersion: "0.60.0", gatoFormat: 13, modules }),
+    );
+    for (const [path, content] of Object.entries(files)) {
+      await writeFile(join(dir, path), content);
+    }
+    await git(dir, ["add", "-f", "-A"]);
+    return dir;
+  }
+
+  it("lists a project file and skips an owned one when a module entry has no files", async () => {
+    const dir = await projectWithState(
+      {
+        bare: { version: "0.60.0" },
+        gone: null,
+        core: { version: "0.60.0", files: { "owned.md": "sha256:abc123" } },
+      },
+      { "owned.md": "see .wa/kit.json\n", "mine.md": "see .wa/kit.json\n" },
+    );
+    expect(await leftoverLines(dir)).toEqual([HEADER, "  mine.md"]);
+  });
+
+  it("does not list an owned file whose line merely contains seven angle brackets", async () => {
+    const dir = await projectWithState(
+      { core: { version: "0.60.0", files: { "owned.md": "sha256:abc123" } } },
+      { "owned.md": "x <<<<<<< y\nsee .wa/kit.json\n" },
+    );
+    expect(await leftoverLines(dir)).toEqual([]);
+  });
+
+  it("lists an owned file with a bare conflict marker line", async () => {
+    const dir = await projectWithState(
+      { core: { version: "0.60.0", files: { "owned.md": "sha256:abc123" } } },
+      { "owned.md": "a\n<<<<<<<\nsee .wa/kit.json\n" },
+    );
+    expect(await leftoverLines(dir)).toEqual([HEADER, "  owned.md"]);
+  });
+
+  it("lists an owned file with a conflict marker followed by a label", async () => {
+    const dir = await projectWithState(
+      { core: { version: "0.60.0", files: { "owned.md": "sha256:abc123" } } },
+      { "owned.md": "<<<<<<< HEAD\nsee .wa/kit.json\n" },
+    );
+    expect(await leftoverLines(dir)).toEqual([HEADER, "  owned.md"]);
+  });
 });
 
 async function overlayOf(dir: string) {
