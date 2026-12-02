@@ -152,6 +152,82 @@ describe("leftoverLines", () => {
     await git(dir, ["add", "-A"]);
     expect(await leftoverLines(dir)).toEqual([]);
   });
+
+  const HEADER =
+    "These files still mention the .wa/ layout; update them by hand:";
+
+  async function migratedProject(
+    files: Record<string, string>,
+    ejected: Record<string, unknown> = {},
+  ): Promise<string> {
+    const dir = await makeTempDir("gato-apply-leftovers-owned-");
+    await git(dir, ["init", "-q"]);
+    await mkdir(join(dir, ".gato/bin"), { recursive: true });
+    await mkdir(join(dir, ".claude/hooks"), { recursive: true });
+    await writeFile(
+      join(dir, ".gato/state.json"),
+      JSON.stringify({
+        gatoVersion: "0.60.0",
+        gatoFormat: 13,
+        modules: { core: { version: "0.60.0", files } },
+        ejected,
+      }),
+    );
+    await writeFile(
+      join(dir, ".gato/bin/gato.mjs"),
+      'const a = ".wa/kit.json";\n',
+    );
+    await writeFile(
+      join(dir, ".claude/hooks/protect-gato-files.test.mjs"),
+      "expect('.wa/kit.json');\n",
+    );
+    await writeFile(join(dir, "README.md"), "see .wa/kit.json\n");
+    await writeFile(join(dir, "scripts-notes.md"), "see .wa/kit.json\n");
+    await git(dir, ["add", "-f", "-A"]);
+    return dir;
+  }
+
+  it("does not list the .gato/bin bundle", async () => {
+    const dir = await migratedProject({});
+    expect(await leftoverLines(dir)).not.toContain("  .gato/bin/gato.mjs");
+  });
+
+  it("does not list a file owned by GatoJS through a recorded hash", async () => {
+    const dir = await migratedProject({
+      ".claude/hooks/protect-gato-files.test.mjs": "sha256:abc123",
+    });
+    expect(await leftoverLines(dir)).toEqual([
+      HEADER,
+      "  README.md",
+      "  scripts-notes.md",
+    ]);
+  });
+
+  it("lists a project-owned file and a file recorded as managed or seed", async () => {
+    const dir = await migratedProject({
+      "README.md": "managed",
+      "scripts-notes.md": "seed",
+      ".claude/hooks/protect-gato-files.test.mjs": "sha256:abc123",
+    });
+    expect(await leftoverLines(dir)).toEqual([
+      HEADER,
+      "  README.md",
+      "  scripts-notes.md",
+    ]);
+  });
+
+  it("lists an ejected GatoJS file because the project owns it now", async () => {
+    const dir = await migratedProject(
+      { ".claude/hooks/protect-gato-files.test.mjs": "sha256:def456" },
+      { ".claude/hooks/protect-gato-files.test.mjs": { reason: "custom" } },
+    );
+    expect(await leftoverLines(dir)).toEqual([
+      HEADER,
+      "  .claude/hooks/protect-gato-files.test.mjs",
+      "  README.md",
+      "  scripts-notes.md",
+    ]);
+  });
 });
 
 async function overlayOf(dir: string) {
