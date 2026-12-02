@@ -14,7 +14,8 @@
     "src/features/api-keys/services/",
     "src/features/uploads/services/",
     "packages/crypto/src/",
-    "src/features/encryption/services/"
+    "src/features/encryption/services/",
+    "scripts/lib/task-mode.ts"
   ],
   "allowed": [
     {

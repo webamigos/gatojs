@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.50.0",
+      "version": "0.51.0",
       "manifest": {
         "name": "core",
-        "version": "0.50.0",
+        "version": "0.51.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -134,7 +134,6 @@
           "docker-compose.selfhost.yml",
           "e2e/**",
           "eslint.config.mjs",
-          "mutation-gate.json",
           "next.config.ts",
           "package-lock.json",
           "package.json",

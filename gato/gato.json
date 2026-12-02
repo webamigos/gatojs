@@ -9,6 +9,7 @@
     "packages/gato-cli/**",
     "packages/create-gato-app/**",
     "scripts/gato/**",
+    "mutation-gate.json",
     "docs/**",
     ".gato/state.json",
     ".superpowers/**",

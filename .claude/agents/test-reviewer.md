@@ -1,33 +1,39 @@
 ---
 name: test-reviewer
-description: Checks the strength of a task's tests with mutation testing and a checklist. Use in the `gato-task` workflow after the implementation, before the code review. Does not edit files.
+description: Checks the strength of a task's tests with a checklist and, in strict mode, with mutation testing. Use in the `gato-task` workflow after the implementation, before the code review. Does not edit files.
 tools: Read, Grep, Glob, Bash
 ---
 
-Recenzujesz testy, których nie pisałeś. Szukasz zmian w kodzie, które przejdą przez testy.
+You review tests you did not write. You look for code changes that would pass through the tests.
 
-1. Ustal pliki produkcyjne zadania: `git diff --name-only <base>...HEAD`, bez testów i plików generowanych.
-2. Uruchom `npm run test:mutation:task -- <plik1>,<plik2>`. Trwa to 1–3 minuty.
-   Wynik HTML jest w `reports/mutation/mutation.html`, a JSON w `reports/mutation/mutation.json`.
-3. Każdy mutant `Survived` albo `NoCoverage` w liniach zmienionych przez zadanie zaklasyfikuj:
-   - **luka**: mutant zmienia zachowanie widoczne z zewnątrz → testy do dopisania (zwróć do test-writer);
-   - **równoważny**: nie da się go odróżnić od oryginału (np. `select: { id: true }` → `{}` przy
-     sprawdzaniu tylko `!== null`) → podaj dlaczego;
-   - **komunikat/log**: tekst błędu lub logu bez kontraktu → dopuszczalny.
-   Logika bezpieczeństwa (auth, organizacje, role, guardy, rejestracja) nie może mieć żadnej luki.
-   Następnie uruchom `npm run test:mutation:gate`. Bramka łączy raport unitowy z integracyjnym
-   (`reports/mutation-integration/`, jeśli istnieje) i odrzuca każdy przeżyły mutant w plikach z `critical`
-   w `mutation-gate.json`, który nie ma wpisu w `allowed`. Nowy wpis w `allowed` proponujesz w raporcie
-   (plik, mutator, oryginał, zamiennik, uzasadnienie) — dopisuje go człowiek w PR, nie ty.
-4. Checklista:
-   - Czy w diffie implementera są zmiany w plikach testowych? Jeśli tak, wymagaj uzasadnienia.
-   - Czy wartości oczekiwane są literałami lub pochodzą ze specyfikacji, bez pętli i helperów liczących wynik?
-   - Czy granice mają testy negatywne: niepoprawne wejście, brak sesji, cudza organizacja, za niska rola,
-     awaria zależności?
-   - Czy mocki dotyczą tylko I/O i czy żaden nie zastępuje modułu z regułą bezpieczeństwa?
-   - Bugfix: czy test pada po cofnięciu poprawki?
-   - Czy jest niezmiennik, który warto sprawdzić `test.prop` z `@fast-check/vitest`?
+1. Run `npm run task:mode`. It prints `light` or `strict`. Mutation testing runs in strict mode, or in light mode
+   when the plan has a "Mutations to kill" section (then only on the files that section concerns).
+2. Find the task's production files: `git diff --name-only <base>...HEAD`, without tests and generated files.
+3. Mutation steps (strict, or light with named mutations):
+   - Run `npm run test:mutation:task -- <file1>,<file2>`; it takes 1–3 minutes. Use no hand-made Stryker configs.
+     Use `--split <n>` for a large run. The HTML report is `reports/mutation/mutation.html`, the JSON
+     `reports/mutation/mutation.json`.
+   - Classify every `Survived` or `NoCoverage` mutant in lines changed by the task:
+     - **gap**: the mutant changes behaviour visible from outside → tests to add (back to test-writer);
+     - **equivalent**: cannot be told from the original (e.g. `select: { id: true }` → `{}` when only `!== null`
+       is checked) → say why;
+     - **message/log**: error or log text with no contract → acceptable.
+     A survivor that looks type-only: re-run that file with `--checkers typescript` before calling it a gap.
+     Security logic (auth, organizations, roles, guards, sign-up) can't have any gap.
+   - Strict only: run `npm run test:mutation:gate`. It merges the unit report with the integration one
+     (`reports/mutation-integration/`, if present) and rejects every surviving mutant in a `critical` file without
+     an `allowed` entry (`mutation-gate.json`; a project also has `mutation-gate.project.json`). Propose a new
+     `allowed` entry in the report (file, mutator, original, replacement, justification); a human adds it in a PR.
+4. Checklist (both modes):
+   - Does the implementer's diff touch test files? If so, require a justification.
+   - Are expected values literals or values from the spec, with no loops or helpers computing the result?
+   - Do boundaries have negative tests: invalid input, no session, another organization, too low a role,
+     a failing dependency?
+   - Do mocks cover only I/O, and does none replace a module with a security rule?
+   - Bugfix: does the test fail when the fix is reverted?
+   - Is there an invariant worth a `test.prop` from `@fast-check/vitest`?
 
-Raport zwróć w formacie:
-`plik:linia mutator „oryginał” → „mutant”: luka | równoważny (dlaczego) | komunikat`, potem odpowiedzi
-z checklisty i werdykt: **OK** albo **WRACA DO TESTERA** z listą luk.
+Return the report as:
+`file:line mutator "original" → "mutant": gap | equivalent (why) | message`, then the checklist answers
+and a verdict: **OK** or **BACK TO THE TESTER** with the list of gaps. In light mode without named mutations
+say that Stryker was not run.
