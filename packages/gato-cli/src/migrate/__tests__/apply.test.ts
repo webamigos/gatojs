@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import {
   assertStateNotIgnored,
   leftoverLines,
   migrateBaseFile,
+  migrationOverlay,
   readProjectState,
 } from "../apply.js";
 
@@ -151,4 +152,53 @@ describe("leftoverLines", () => {
     await git(dir, ["add", "-A"]);
     expect(await leftoverLines(dir)).toEqual([]);
   });
+});
+
+async function overlayOf(dir: string) {
+  const overlay = await migrationOverlay(dir, "0.21.0");
+  return {
+    files: [...overlay.files.keys()],
+    steps: overlay.steps,
+    cliDependencyChanged: overlay.cliDependencyChanged,
+  };
+}
+
+describe("migrationOverlay", () => {
+  it.each(["[]", "null"])(
+    "leaves a package.json holding %s out of the overlay",
+    async (content) => {
+      const dir = await makeTempDir("gato-apply-overlay-");
+      await writeFile(join(dir, "package.json"), content);
+      expect(await overlayOf(dir)).toEqual({
+        files: [],
+        steps: [],
+        cliDependencyChanged: false,
+      });
+    },
+  );
+
+  it("skips a .gitignore and a region file that are directories", async () => {
+    const dir = await makeTempDir("gato-apply-overlay-");
+    await mkdir(join(dir, ".gitignore"));
+    await mkdir(join(dir, ".env.example"));
+    expect(await overlayOf(dir)).toEqual({
+      files: [],
+      steps: [],
+      cliDependencyChanged: false,
+    });
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "rejects a package.json it may not read",
+    async () => {
+      const dir = await makeTempDir("gato-apply-overlay-");
+      await writeFile(join(dir, "package.json"), "{}");
+      await chmod(join(dir, "package.json"), 0o000);
+      await expect(migrationOverlay(dir, "0.21.0")).rejects.toHaveProperty(
+        "code",
+        "EACCES",
+      );
+      await chmod(join(dir, "package.json"), 0o644);
+    },
+  );
 });

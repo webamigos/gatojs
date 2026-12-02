@@ -431,6 +431,23 @@ describe("refusals before any write", () => {
     expect(await snapshotDir(dir, SNAPSHOT_IGNORE)).toEqual(before);
   });
 
+  it("refuses a .wa/kit.json that is a symbolic link inside the project", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      await cp(
+        join(project, ".wa/kit.json"),
+        join(project, "legacy-state.json"),
+      );
+      await rm(join(project, ".wa/kit.json"));
+      await symlink("../legacy-state.json", join(project, ".wa/kit.json"));
+    });
+    const before = await snapshotDir(dir, SNAPSHOT_IGNORE);
+    await expect(runUpdate(dir)).rejects.toHaveProperty(
+      "message",
+      "Symbolic link on a write path: .wa/kit.json",
+    );
+    expect(await snapshotDir(dir, SNAPSHOT_IGNORE)).toEqual(before);
+  });
+
   it("refuses a .wa/kit.json with a project module keyed differently from its name", async () => {
     const dir = await makeLegacyProject(async (project) => {
       const state = JSON.parse(
