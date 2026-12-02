@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { USAGE } from "../args.js";
 import { run, type CliDeps } from "../cli.js";
 import type { FetchLike, HttpResponse } from "../github.js";
-import type { Spawn, SpawnResult } from "../kit-download.js";
+import type { Spawn, SpawnResult } from "../source-download.js";
 import { CancelledError } from "../questions.js";
 import type { Ui } from "../ui.js";
 import { bytesResponse, jsonResponse, statusResponse } from "./fake-http.js";
@@ -25,6 +25,7 @@ import {
   KIT_COMPOSE,
   KIT_NODE_RANGE,
   writeKit,
+  writeLegacyKit,
 } from "./kit-fixture.js";
 
 const SECRET = "ghp_SECRET_TOKEN_123";
@@ -32,16 +33,16 @@ const NODE = "/usr/local/bin/node";
 const GATO = "/nm/gato-cli/dist/gato.mjs";
 const TAGS_PAGE_1 =
   "https://api.github.com/repos/webamigos/gatojs/tags?per_page=100&page=1";
-const CONTENTS_010 =
-  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.1.0";
-const CONTENTS_020 =
-  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.2.0";
-const API_TARBALL_010 =
-  "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.1.0";
-const CODELOAD_TARBALL_010 =
-  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.1.0";
-const CODELOAD_TARBALL_020 =
-  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.2.0";
+const CONTENTS_0600 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.60.0";
+const CONTENTS_0610 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.61.0";
+const API_TARBALL_0600 =
+  "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.60.0";
+const CODELOAD_TARBALL_0600 =
+  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.60.0";
+const CODELOAD_TARBALL_0610 =
+  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.61.0";
 
 const GATO_CREATE = "gato create";
 const GIT_INIT = "git init -q";
@@ -94,6 +95,9 @@ type HarnessOptions = {
   projectEnvExtra?: string;
   kitPackageJson?: unknown;
   cwdName?: string;
+  legacyState?: boolean;
+  legacySourceVersion?: string;
+  bareSource?: boolean;
 };
 
 type Harness = {
@@ -129,13 +133,29 @@ function label(call: { command: string; args: string[] }): string {
   return [call.command, ...call.args].join(" ");
 }
 
-async function writeProject(projectDir: string, extra: string): Promise<void> {
-  await mkdir(join(projectDir, ".wa"), { recursive: true });
+async function writeProject(
+  projectDir: string,
+  extra: string,
+  legacyState: boolean,
+): Promise<void> {
+  await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, ".env"), `${PROJECT_ENV}${extra}`);
   await writeFile(join(projectDir, "docker-compose.yml"), KIT_COMPOSE);
+  const [directory, file, key] = legacyState
+    ? [".wa", "kit.json", "kitVersion"]
+    : [".gato", "state.json", "gatoVersion"];
+  await mkdir(join(projectDir, directory), { recursive: true });
   await writeFile(
-    join(projectDir, ".wa", "kit.json"),
-    JSON.stringify({ kitVersion: "0.9.0" }),
+    join(projectDir, directory, file),
+    JSON.stringify({ [key]: "0.9.0" }),
+  );
+}
+
+async function writeBareSource(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "gatojs", engines: { node: KIT_NODE_RANGE } }),
   );
 }
 
@@ -145,7 +165,13 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
   const cwd = join(root, options.cwdName ?? "work");
   const kitDir = join(root, "kit");
   await mkdir(cwd, { recursive: true });
-  await writeKit(kitDir, options.kitPackageJson);
+  if (options.bareSource) {
+    await writeBareSource(kitDir);
+  } else if (options.legacySourceVersion === undefined) {
+    await writeKit(kitDir, options.kitPackageJson);
+  } else {
+    await writeLegacyKit(kitDir, options.legacySourceVersion);
+  }
   const routes = options.routes ?? {};
   const busy = options.busy ?? [];
   const { prompter } = scriptedPrompter(options.script ?? []);
@@ -190,7 +216,13 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     if (command === "tar") {
       const target = args[args.indexOf("-C") + 1];
       if (target === undefined) throw new Error("tar without -C");
-      await writeKit(target);
+      if (options.bareSource) {
+        await writeBareSource(target);
+      } else if (options.legacySourceVersion === undefined) {
+        await writeKit(target);
+      } else {
+        await writeLegacyKit(target, options.legacySourceVersion);
+      }
       return options.tarResult ?? { code: 0, stdout: "", stderr: "" };
     }
     if ((options.rejects ?? []).some((key) => name.startsWith(key))) {
@@ -209,7 +241,11 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
       const projectDir = args[2];
       if (projectDir === undefined)
         throw new Error("gato create without a directory");
-      await writeProject(projectDir, options.projectEnvExtra ?? "");
+      await writeProject(
+        projectDir,
+        options.projectEnvExtra ?? "",
+        options.legacyState ?? false,
+      );
     }
     if (name.startsWith("docker compose") && name.includes(" up")) {
       h.envAtComposeUp.push(await readFile(join(h.projectDir, ".env"), "utf8"));
@@ -397,8 +433,8 @@ describe("run: pomoc i wersja", () => {
 describe("run: błędy argumentów", () => {
   it.each([
     [
-      ["app", "--kit", "../kit", "--kit-version", "0.1.0"],
-      "--kit and --kit-version cannot be used together",
+      ["app", "--source", "../kit", "--gato-version", "0.60.0"],
+      "--source and --gato-version cannot be used together",
     ],
     [[], "Missing project directory."],
     [["my-app", "--nope"], "Unknown option: --nope"],
@@ -411,7 +447,7 @@ describe("run: błędy argumentów", () => {
     "%j kończy się kodem 1 bez pobierania i bez procesów",
     async (argv, message) => {
       const h = await harness({
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
       });
       await expect(run(argv, h.deps)).resolves.toBe(1);
       expect(output(h)).toContain(message);
@@ -425,7 +461,7 @@ describe("run: błędy argumentów", () => {
 describe("run: katalog docelowy i terminal", () => {
   it("istniejący niepusty katalog kończy się kodem 1 bez pobierania i procesów", async () => {
     const h = await harness({
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
     });
     await mkdir(h.projectDir);
     await writeFile(join(h.projectDir, "README.md"), "x");
@@ -441,7 +477,7 @@ describe("run: katalog docelowy i terminal", () => {
     const h = await harness();
     await mkdir(h.projectDir);
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
   });
@@ -449,7 +485,7 @@ describe("run: katalog docelowy i terminal", () => {
   it("bez terminala i bez --yes kończy się kodem 1 przed pobieraniem", async () => {
     const h = await harness({
       interactive: false,
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
     });
     await expect(run(["my-app"], h.deps)).resolves.toBe(1);
     expect(
@@ -464,7 +500,7 @@ describe("run: katalog docelowy i terminal", () => {
   it("bez terminala z --yes kreator działa", async () => {
     const h = await harness({ interactive: false });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
   });
@@ -475,7 +511,9 @@ describe("run: katalog docelowy i terminal", () => {
         { method: "multiselect", answer: new CancelledError("cancelled") },
       ],
     });
-    await expect(run(["my-app", "--kit", h.kitDir], h.deps)).resolves.toBe(1);
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      1,
+    );
     expect(lines(h)).toContain("Cancelled; nothing was written.");
     expect(steps(h)).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(false);
@@ -484,7 +522,10 @@ describe("run: katalog docelowy i terminal", () => {
   it("nieznany moduł z --modules kończy się kodem 1 bez gato create", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--modules", "nope"], h.deps),
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--modules", "nope"],
+        h.deps,
+      ),
     ).resolves.toBe(1);
     expect(output(h)).toContain(
       'Unknown module "nope". Available: api-keys, uploads.',
@@ -497,7 +538,7 @@ describe("run: katalog docelowy i terminal", () => {
     const empty = join(h.root, "empty-kit");
     await mkdir(empty);
     await expect(
-      run(["my-app", "--kit", empty, "--yes"], h.deps),
+      run(["my-app", "--source", empty, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain(
       `${empty} is not a GatoJS checkout (no package.json)`,
@@ -510,7 +551,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
   it("uruchamia gato create z odpowiedziami, potem git init, npm install i commit w katalogu projektu", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
       GATO_CREATE,
@@ -549,7 +590,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
   it("nie uruchamia dockera ani migracji", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(h.calls.some((call) => call.command === "docker")).toBe(false);
     expect(h.calls.some((call) => call.command === "npx")).toBe(false);
@@ -558,7 +599,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
   it("dopisuje do .env COMPOSE_PROJECT_NAME z przyrostkiem z randomBytes i nie rusza reszty", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     const env = await projectEnv(h);
     expect(env).toContain("COMPOSE_PROJECT_NAME=my-app-abc9ad");
@@ -575,7 +616,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       projectEnvExtra: "COMPOSE_PROJECT_NAME=keep-me\n",
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     const env = await projectEnv(h);
     expect(env).toContain("COMPOSE_PROJECT_NAME=keep-me");
@@ -587,7 +628,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
   it("następne kroki to Docker, migracja, admin i dev, bez npm install i commita", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
@@ -605,16 +646,16 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(output(h)).not.toContain("Projekt gotowy");
     expect(output(h)).not.toContain("Ostrzeżenie");
   });
 
-  it("względny --kit jest liczony od cwd", async () => {
+  it("względny --source jest liczony od cwd", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", "../kit", "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", "../kit", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(callNamed(h, GATO_CREATE).args.at(-1)).toBe(`--source=${h.kitDir}`);
   });
@@ -625,7 +666,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--skip-install",
@@ -658,7 +699,7 @@ describe("run: --skip-install", () => {
   it("uruchamia tylko gato create i git init, bez commita", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
     expect(nextStepsOf(h).slice(0, 2)).toEqual(["cd my-app", "npm install"]);
@@ -668,7 +709,7 @@ describe("run: --skip-install", () => {
   it("dalej zapisuje COMPOSE_PROJECT_NAME", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(await projectEnv(h)).toContain("COMPOSE_PROJECT_NAME=my-app-abc9ad");
   });
@@ -678,7 +719,7 @@ describe("run: pełna konfiguracja z --yes", () => {
   it("przy wolnych portach uruchamia Dockera, instalację, migrację i commit w tej kolejności", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
       GATO_CREATE,
@@ -702,7 +743,7 @@ describe("run: pełna konfiguracja z --yes", () => {
   it("sprawdza porty db i mail przed docker info", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect([...h.probed].sort((a, b) => a - b)).toEqual([1025, 5432, 8025]);
   });
@@ -710,7 +751,7 @@ describe("run: pełna konfiguracja z --yes", () => {
   it(".env ma COMPOSE_PROJECT_NAME, zanim ruszy docker compose up", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(h.envAtComposeUp).toHaveLength(1);
     expect(h.envAtComposeUp[0]?.split("\n")).toContain(
@@ -722,7 +763,7 @@ describe("run: pełna konfiguracja z --yes", () => {
     const h = await harness();
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -748,7 +789,7 @@ describe("run: pełna konfiguracja z --yes", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--modules",
@@ -773,7 +814,7 @@ describe("run: pełna konfiguracja z --yes", () => {
     const h = await harness();
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--modules", "uploads"],
+        ["my-app", "--source", h.kitDir, "--yes", "--modules", "uploads"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -785,7 +826,7 @@ describe("run: pełna konfiguracja z --yes", () => {
   it("DB_PORT z otoczenia zmienia sprawdzany port bazy", async () => {
     const h = await harness({ env: { DB_PORT: "5544" } });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(h.probed).toContain(5544);
     expect(h.probed).not.toContain(5432);
@@ -796,7 +837,7 @@ describe("run: porażki kroków", () => {
   it("a busy port whose variable is set in the shell env skips Docker and migration, installs, commits and exits 1", async () => {
     const h = await harness({ env: { DB_PORT: "5544" }, busy: [5544] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h)).toEqual([
       GATO_CREATE,
@@ -820,7 +861,7 @@ describe("run: porażki kroków", () => {
       results: { [DOCKER_INFO]: { code: 1, stderr: "Cannot connect" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h)).toContain(DOCKER_INFO);
     expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
@@ -836,7 +877,7 @@ describe("run: porażki kroków", () => {
     });
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(1);
@@ -853,7 +894,7 @@ describe("run: porażki kroków", () => {
     });
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(1);
@@ -869,7 +910,7 @@ describe("run: porażki kroków", () => {
   it("nieudane npm install bez Dockera też nie commituje", async () => {
     const h = await harness({ results: { [NPM_INSTALL]: { code: 1 } } });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT, NPM_INSTALL]);
   });
@@ -880,7 +921,7 @@ describe("run: porażki kroków", () => {
     });
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(1);
@@ -896,7 +937,7 @@ describe("run: porażki kroków", () => {
     });
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(1);
@@ -908,7 +949,7 @@ describe("run: porażki kroków", () => {
       results: { "git commit": { code: 1, stderr: "Author identity unknown" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(output(h)).toContain("Could not create the first commit");
     expect(nextStepsOf(h)).toContain(COMMIT_HINT);
@@ -917,7 +958,7 @@ describe("run: porażki kroków", () => {
   it("--no-git nie uruchamia git", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--no-git"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--no-git"], h.deps),
     ).resolves.toBe(0);
     expect(h.calls.some((call) => call.command === "git")).toBe(false);
     expect(nextStepsOf(h)).not.toContain(COMMIT_HINT);
@@ -928,7 +969,7 @@ describe("run: porażki kroków", () => {
       results: { [GATO_CREATE]: { code: 2, stderr: "boom" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("boom");
     expect(steps(h)).toEqual([GATO_CREATE]);
@@ -941,7 +982,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
       projectEnvExtra: "DB_PORT=5544\n# DB_PORT=6000\n",
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(h.probed).toContain(5544);
     expect(h.probed).not.toContain(5432);
@@ -954,7 +995,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--modules",
@@ -979,7 +1020,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
       results: { [GIT_INIT]: { code: 1, stderr: "fatal" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).not.toContain(GIT_ADD);
     expect(steps(h)).not.toContain(COMMIT);
@@ -991,7 +1032,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
       results: { [GIT_ADD]: { code: 1, stderr: "fatal" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toContain(GIT_ADD);
     expect(steps(h)).not.toContain(COMMIT);
@@ -1001,7 +1042,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
   it("brak programu docker kończy się kodem 1 i komunikatem o niedostępnym Dockerze", async () => {
     const h = await harness({ rejects: ["docker"] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("Docker is not available");
     expect(steps(h)).not.toContain(MIGRATE);
@@ -1011,7 +1052,7 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
     const h = await harness({ rejects: ["npm run admin:create"] });
     await expect(
       run(
-        ["my-app", "--kit", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(1);
@@ -1032,7 +1073,9 @@ describe("run: pytania interaktywne", () => {
         { method: "confirm", answer: false },
       ],
     });
-    await expect(run(["my-app", "--kit", h.kitDir], h.deps)).resolves.toBe(0);
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      0,
+    );
     expect(callNamed(h, GATO_CREATE).args).toEqual([
       GATO,
       "create",
@@ -1063,7 +1106,9 @@ describe("run: pytania interaktywne", () => {
         { method: "confirm", answer: false },
       ],
     });
-    await expect(run(["my-app", "--kit", h.kitDir], h.deps)).resolves.toBe(0);
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      0,
+    );
     const env = await projectEnv(h);
     expect(env.filter((line) => line.startsWith("SMTP_URL="))).toEqual([
       "SMTP_URL=",
@@ -1079,7 +1124,7 @@ describe("run: mail in .env", () => {
   it("--yes without mail flags keeps the local mailpit SMTP_URL and writes no MAIL_PROVIDER", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     const env = await projectEnv(h);
     expect(env.filter((line) => line.startsWith("SMTP_URL="))).toEqual([
@@ -1094,7 +1139,7 @@ describe("run: mail in .env", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--skip-docker",
@@ -1117,7 +1162,7 @@ describe("run: mail in .env", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--skip-docker",
@@ -1145,7 +1190,7 @@ describe("run: zakres Node z kitu", () => {
       kitPackageJson: { engines: { node: "^24.0.0" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("too old");
     expect(h.calls).toEqual([]);
@@ -1158,7 +1203,7 @@ describe("run: zakres Node z kitu", () => {
       kitPackageJson: { engines: { node: "^24.0.0" } },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(output(h)).toContain("too old");
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
@@ -1167,7 +1212,7 @@ describe("run: zakres Node z kitu", () => {
   it("nieparzysty Node jest odrzucony z zakresem kitu", async () => {
     const h = await harness({ nodeVersion: "v23.3.0" });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain(
       `Node 23.3.0 is an unsupported odd-numbered release line: GatoJS supports Node ${KIT_NODE_RANGE}.`,
@@ -1181,7 +1226,7 @@ describe("run: zakres Node z kitu", () => {
       kitPackageJson: { name: "gatojs" },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain(
       "Node 21.7.3 is too old: GatoJS needs Node >=22.",
@@ -1195,23 +1240,23 @@ describe("run: zakres Node z kitu", () => {
       kitPackageJson: { name: "gatojs" },
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
   });
 });
 
 describe("run: pobieranie kitu", () => {
-  it("bez --kit-version pobiera listę tagów, potem package.json najwyższego tagu, potem archiwum", async () => {
+  it("bez --gato-version pobiera listę tagów, potem package.json najwyższego tagu, potem archiwum", async () => {
     const h = await harness({
       routes: {
         [TAGS_PAGE_1]: jsonResponse([
-          { name: "v0.1.0" },
-          { name: "v0.2.0" },
+          { name: "v0.60.0" },
+          { name: "v0.61.0" },
           { name: "v0.10.0-rc.1" },
         ]),
-        [CONTENTS_020]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_020]: bytesResponse([1]),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1219,8 +1264,8 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_020,
-      CODELOAD_TARBALL_020,
+      CONTENTS_0610,
+      CODELOAD_TARBALL_0610,
     ]);
   });
 
@@ -1228,15 +1273,15 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_010,
+      CONTENTS_0600,
     ]);
     expect(output(h)).toContain("too old");
     expect(h.calls).toEqual([]);
@@ -1247,14 +1292,14 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v20.0.0",
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
-    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_010]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_0600]);
     expect(output(h)).toContain(
       `Node 20.0.0 is too old: GatoJS needs Node ${KIT_NODE_RANGE}.`,
     );
@@ -1265,9 +1310,9 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: contentsResponse({ name: "gatojs" }),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: contentsResponse({ name: "gatojs" }),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1275,21 +1320,21 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_010,
-      CODELOAD_TARBALL_010,
+      CONTENTS_0600,
+      CODELOAD_TARBALL_0600,
     ]);
   });
 
   it("niezrozumiały zakres Node kitu daje ostrzeżenie i sprawdzenie względem >=22", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: contentsResponse({ engines: { node: "22.x" } }),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: contentsResponse({ engines: { node: "22.x" } }),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -1302,19 +1347,19 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: "tok" },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([31, 139]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([31, 139]),
       },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
-      CONTENTS_010,
-      API_TARBALL_010,
+      CONTENTS_0600,
+      API_TARBALL_0600,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer tok",
@@ -1337,16 +1382,16 @@ describe("run: pobieranie kitu", () => {
   it("moduły pochodzą z pobranego kitu", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
         [
           "my-app",
-          "--kit-version",
-          "0.1.0",
+          "--gato-version",
+          "0.60.0",
           "--yes",
           "--skip-install",
           "--modules",
@@ -1361,19 +1406,19 @@ describe("run: pobieranie kitu", () => {
   it("bez tokenu pobiera z codeload bez Authorization", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
-      CONTENTS_010,
-      CODELOAD_TARBALL_010,
+      CONTENTS_0600,
+      CODELOAD_TARBALL_0600,
     ]);
     for (const call of h.fetchCalls) {
       expect(call.headers).not.toHaveProperty("Authorization");
@@ -1384,13 +1429,13 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       gh: "gho_fromgh\n",
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -1403,12 +1448,12 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       results: { [GATO_CREATE]: { code: 2, stderr: "boom" } },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(h.removed).toEqual(h.tempDirs);
     expect(h.removed).toHaveLength(1);
@@ -1423,12 +1468,12 @@ describe("run: pobieranie kitu", () => {
         stderr: "gzip: stdin: not in gzip format",
       },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("Could not extract");
     expect(h.removed).toEqual(h.tempDirs);
@@ -1440,12 +1485,12 @@ describe("run: pobieranie kitu", () => {
   it("404 na archiwum daje kod 1, podpowiada prywatne repozytorium i usuwa katalog tymczasowy", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: statusResponse(404),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: statusResponse(404),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("may be private");
     expect(h.removed).toEqual(h.tempDirs);
@@ -1455,15 +1500,15 @@ describe("run: pobieranie kitu", () => {
   it("404 na package.json kitu daje kod 1 bez pobierania archiwum", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: statusResponse(404),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: statusResponse(404),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("GitHub returned 404");
-    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_010]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_0600]);
     expect(h.calls).toEqual([]);
   });
 
@@ -1471,12 +1516,12 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: statusResponse(404),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: statusResponse(404),
       },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("404");
     expect(output(h)).not.toContain(SECRET);
@@ -1486,9 +1531,9 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1538,10 +1583,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     routeByToken(h, {
       [TAGS_PAGE_1]: {
         withToken: statusResponse(401),
-        anonymous: jsonResponse([{ name: "v0.1.0" }, { name: "v0.2.0" }]),
+        anonymous: jsonResponse([{ name: "v0.60.0" }, { name: "v0.61.0" }]),
       },
-      [CONTENTS_020]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_020]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0610]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0610]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
@@ -1549,8 +1594,8 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
       TAGS_PAGE_1,
-      CONTENTS_020,
-      CODELOAD_TARBALL_020,
+      CONTENTS_0610,
+      CODELOAD_TARBALL_0610,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
@@ -1565,44 +1610,44 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
   it("401 na package.json kitu ponawia bez tokenu", async () => {
     const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
     routeByToken(h, {
-      [CONTENTS_010]: {
+      [CONTENTS_0600]: {
         withToken: statusResponse(401),
         anonymous: KIT_PACKAGE,
       },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
-    const contents = h.fetchCalls.filter((call) => call.url === CONTENTS_010);
+    const contents = h.fetchCalls.filter((call) => call.url === CONTENTS_0600);
     expect(contents.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
       undefined,
     ]);
-    expect(h.fetchCalls.at(-1)?.url).toBe(CODELOAD_TARBALL_010);
+    expect(h.fetchCalls.at(-1)?.url).toBe(CODELOAD_TARBALL_0600);
     expect(retryWarnings(h)).toBe(1);
   });
 
   it("401 na archiwum z API przechodzi na codeload bez tokenu", async () => {
     const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
     routeByToken(h, {
-      [CONTENTS_010]: { withToken: KIT_PACKAGE, anonymous: KIT_PACKAGE },
-      [API_TARBALL_010]: { withToken: statusResponse(401) },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0600]: { withToken: KIT_PACKAGE, anonymous: KIT_PACKAGE },
+      [API_TARBALL_0600]: { withToken: statusResponse(401) },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(
-        ["my-app", "--kit-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
-    const tarballs = h.fetchCalls.filter((call) => call.url !== CONTENTS_010);
+    const tarballs = h.fetchCalls.filter((call) => call.url !== CONTENTS_0600);
     expect(tarballs.map((call) => call.url)).toEqual([
-      API_TARBALL_010,
-      CODELOAD_TARBALL_010,
+      API_TARBALL_0600,
+      CODELOAD_TARBALL_0600,
     ]);
     expect(tarballs.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
@@ -1617,10 +1662,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     routeByToken(h, {
       [TAGS_PAGE_1]: {
         withToken: statusResponse(401),
-        anonymous: jsonResponse([{ name: "v0.1.0" }]),
+        anonymous: jsonResponse([{ name: "v0.60.0" }]),
       },
-      [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
@@ -1653,10 +1698,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       routeByToken(h, {
         [TAGS_PAGE_1]: {
           withToken: statusResponse(status),
-          anonymous: jsonResponse([{ name: "v0.1.0" }]),
+          anonymous: jsonResponse([{ name: "v0.60.0" }]),
         },
-        [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-        [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+        [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+        [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
       });
       await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
       expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
@@ -1670,14 +1715,14 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
   it("401 bez żadnego tokenu nie jest ponawiane", async () => {
     const h = await harness();
     routeByToken(h, {
-      [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_010]: { anonymous: statusResponse(401) },
+      [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0600]: { anonymous: statusResponse(401) },
     });
     await expect(
-      run(["my-app", "--kit-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(
-      h.fetchCalls.filter((call) => call.url === CODELOAD_TARBALL_010),
+      h.fetchCalls.filter((call) => call.url === CODELOAD_TARBALL_0600),
     ).toHaveLength(1);
     expect(retryWarnings(h)).toBe(0);
   });
@@ -1694,7 +1739,7 @@ describe("run: nazwa projektu", () => {
     async (target) => {
       const h = await harness({
         env: { GITHUB_TOKEN: SECRET },
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
       });
       await expect(run([target, "--yes"], h.deps)).resolves.toBe(1);
       expect(lines(h)).toContain(
@@ -1709,7 +1754,7 @@ describe("run: nazwa projektu", () => {
   it("nazwą jest ostatni segment ścieżki", async () => {
     const h = await harness();
     await expect(
-      run(["nested/Bad Dir", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["nested/Bad Dir", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(lines(h)).toContain(`Project name "Bad Dir": ${NAME_ERROR_SUFFIX}`);
     expect(h.calls).toEqual([]);
@@ -1717,9 +1762,9 @@ describe("run: nazwa projektu", () => {
 
   it(". w źle nazwanym cwd jest odrzucona z nazwą cwd", async () => {
     const h = await harness({ cwdName: "Bad Dir" });
-    await expect(run([".", "--kit", h.kitDir, "--yes"], h.deps)).resolves.toBe(
-      1,
-    );
+    await expect(
+      run([".", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(1);
     expect(lines(h)).toContain(`Project name "Bad Dir": ${NAME_ERROR_SUFFIX}`);
     expect(h.calls).toEqual([]);
   });
@@ -1729,7 +1774,7 @@ describe("run: nazwa projektu", () => {
     async (target) => {
       const h = await harness();
       await expect(
-        run([target, "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+        run([target, "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
       ).resolves.toBe(0);
       expect(callNamed(h, GATO_CREATE).args[2]).toBe(join(h.cwd, target));
     },
@@ -1739,7 +1784,7 @@ describe("run: nazwa projektu", () => {
     const h = await harness({ cwdName: "acme-crm" });
     h.projectDir = h.cwd;
     await expect(
-      run([".", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+      run([".", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(callNamed(h, GATO_CREATE).args[2]).toBe(h.cwd);
     expect(callNamed(h, GATO_CREATE).args).toContain("--title=Acme Crm");
@@ -1766,7 +1811,7 @@ describe("run: nazwa projektu", () => {
     async (name) => {
       const h = await harness();
       await expect(
-        run([name, "--kit", h.kitDir, "--yes"], h.deps),
+        run([name, "--source", h.kitDir, "--yes"], h.deps),
       ).resolves.toBe(1);
       expect(lines(h)).toContain(
         `Project name "${name}": ${NAME_ERROR_SUFFIX}`,
@@ -1786,7 +1831,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("busy 5432 writes DB_PORT=5433 and the rewritten DATABASE_URL before compose up, then migrates and exits 0", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
       GATO_CREATE,
@@ -1815,7 +1860,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
       return port === 5432;
     };
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     const dockerInfo = h.events.indexOf(`spawn ${DOCKER_INFO}`);
     expect(dockerInfo).toBeGreaterThan(-1);
@@ -1829,7 +1874,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("busy 5432 reports the move from 5432 to 5433 on one line naming DB_PORT", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(
       lines(h).some(
@@ -1847,7 +1892,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("busy 5432 tells that the tests read the moved ports from .env", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(
       lines(h).filter(
@@ -1861,7 +1906,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("all ports free say nothing about moved ports for the tests", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(output(h)).not.toContain("read the moved ports from .env");
   });
@@ -1869,7 +1914,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("all ports free write no port variables and keep DATABASE_URL on 5432", async () => {
     const h = await harness();
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     const envAtUp = await envAtComposeUp(h);
     expect(
@@ -1886,7 +1931,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("busy 1025 writes MAILPIT_SMTP_PORT=1026 and SMTP_URL on 1026 and leaves the database alone", async () => {
     const h = await harness({ busy: [1025] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     const envAtUp = await envAtComposeUp(h);
     expect(envAtUp).toContain("MAILPIT_SMTP_PORT=1026");
@@ -1902,7 +1947,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("after moving busy 5432 the project .env is readable by its owner only", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(await projectEnv(h)).toContain("DB_PORT=5433");
     expect((await stat(join(h.projectDir, ".env"))).mode & 0o777).toBe(0o600);
@@ -1911,7 +1956,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("busy 5432 and 5433 write DB_PORT=5434", async () => {
     const h = await harness({ busy: [5432, 5433] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     const envAtUp = await envAtComposeUp(h);
     expect(envAtUp).toContain("DB_PORT=5434");
@@ -1924,7 +1969,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
       run(
         [
           "my-app",
-          "--kit",
+          "--source",
           h.kitDir,
           "--yes",
           "--modules",
@@ -1947,7 +1992,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
     const busy = Array.from({ length: 101 }, (_, index) => 5432 + index);
     const h = await harness({ busy });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
       false,
@@ -1964,7 +2009,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("DB_PORT=5544 in the shell env with 5544 busy refuses compose, names DB_PORT and exits 1", async () => {
     const h = await harness({ env: { DB_PORT: "5544" }, busy: [5544] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
       false,
@@ -1979,7 +2024,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
   it("--skip-docker probes no port and writes no port variable even when 5432 is busy", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-docker"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(h.probed).toEqual([]);
     const env = await projectEnv(h);
@@ -1994,11 +2039,244 @@ describe("run: busy ports move to free ports before docker compose up", () => {
         "# DATABASE_URL=postgresql://localhost:5432/old\nOTHER_URL=http://localhost:54321/x\n",
     });
     await expect(
-      run(["my-app", "--kit", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     const envAtUp = await envAtComposeUp(h);
     expect(envAtUp).toContain("# DATABASE_URL=postgresql://localhost:5432/old");
     expect(envAtUp).toContain("OTHER_URL=http://localhost:54321/x");
     expect(databaseUrlOf(envAtUp)).toEqual(devDatabaseOnPort("5433"));
+  });
+});
+
+const REFUSAL_059 =
+  "GatoJS 0.59.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.59.0";
+
+describe("run: GatoJS version and layout refusals", () => {
+  it("refuses --gato-version 0.59.0 before any request, process or temp directory", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--gato-version", "0.59.0", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([REFUSAL_059]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.calls).toEqual([]);
+    expect(h.tempDirs).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses the deprecated --kit-version 0.59.0 the same way", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--kit-version", "0.59.0", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toContain(REFUSAL_059);
+    expect(h.fetchCalls).toEqual([]);
+  });
+
+  it("names the requested version in the refusal", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--gato-version", "0.9.4", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "GatoJS 0.9.4 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.9.4",
+    ]);
+    expect(h.fetchCalls).toEqual([]);
+  });
+
+  it("accepts --gato-version 0.60.0, the first format-13 release, and downloads it", async () => {
+    const h = await harness({
+      routes: {
+        "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.60.0":
+          KIT_PACKAGE,
+        "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.60.0":
+          bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.logs).toContain("Downloading GatoJS v0.60.0…");
+  });
+
+  it("refuses a --source checkout without gato/gato.json with the version of its kit/kit.json", async () => {
+    const h = await harness({ legacySourceVersion: "0.59.0" });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([REFUSAL_059]);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses a downloaded checkout without gato/gato.json and removes the temp directory", async () => {
+    const h = await harness({
+      legacySourceVersion: "0.60.0",
+      routes: {
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "GatoJS 0.60.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.60.0",
+    ]);
+    expect(steps(h)).toEqual([]);
+    expect(h.removed).toEqual(h.tempDirs);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses a --source directory that is not a GatoJS checkout at all without creating the project", async () => {
+    const h = await harness();
+    const empty = join(h.root, "empty");
+    await mkdir(empty);
+    await expect(
+      run(["my-app", "--source", empty, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+});
+
+describe("run: GatoJS wording and the deprecated --kit alias", () => {
+  it("logs Downloading GatoJS v<version>… for a download", async () => {
+    const h = await harness({
+      routes: {
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.logs).toContain("Downloading GatoJS v0.60.0…");
+    expect(h.logs.filter((line) => line.startsWith("Downloading"))).toEqual([
+      "Downloading GatoJS v0.60.0…",
+    ]);
+  });
+
+  it("creates a project with --kit as with --source and passes --source= to gato create", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--kit", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(callNamed(h, GATO_CREATE).args).toContain(`--source=${h.kitDir}`);
+    expect(
+      callNamed(h, GATO_CREATE).args.some((arg) => arg.startsWith("--kit")),
+    ).toBe(false);
+  });
+
+  it("takes the first commit's version from .gato/state.json", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(callNamed(h, COMMIT).args.at(-1)).toBe(
+      "chore: initial commit from GatoJS v0.9.0",
+    );
+  });
+
+  it("does not fall back to .wa/kit.json for the first commit's version", async () => {
+    const h = await harness({ legacyState: true });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(
+      callNamed(
+        h,
+        "git commit -q --no-verify -m chore: initial commit from GatoJS vunknown",
+      ).args.at(-1),
+    ).toBe("chore: initial commit from GatoJS vunknown");
+  });
+});
+
+describe("run: checkouts without any gato layout", () => {
+  it("accepts --gato-version 1.2.0, a major above zero, and fetches that tag", async () => {
+    const h = await harness({
+      routes: {
+        "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0":
+          KIT_PACKAGE,
+        "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0":
+          bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(
+        ["my-app", "--gato-version", "1.2.0", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0",
+      "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0",
+    ]);
+  });
+
+  test.prop([fc.nat(59), fc.nat(99)])(
+    "refuses every 0.<minor below 60>.<patch> before any request",
+    async (minor, patch) => {
+      const h = await harness();
+      const version = `0.${minor}.${patch}`;
+      await expect(
+        run(["my-app", "--gato-version", version, "--yes"], h.deps),
+      ).resolves.toBe(1);
+      expect(h.errors).toEqual([
+        `GatoJS ${version} needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version ${version}`,
+      ]);
+      expect(h.fetchCalls).toEqual([]);
+    },
+  );
+
+  test.prop([fc.integer({ min: 1, max: 50 }), fc.nat(99), fc.nat(99)])(
+    "never refuses a major above zero",
+    async (major, minor, patch) => {
+      const h = await harness();
+      await expect(
+        run(
+          ["my-app", "--gato-version", `${major}.${minor}.${patch}`, "--yes"],
+          h.deps,
+        ),
+      ).resolves.toBe(1);
+      expect(h.errors.join("\n")).not.toContain("needs create-gato-app");
+    },
+  );
+
+  it("refuses a --source checkout with neither gato/gato.json nor kit/kit.json without spawning anything", async () => {
+    const h = await harness({ bareSource: true });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `${h.kitDir} has no gato/gato.json: it is not a GatoJS 0.60.0 or newer checkout; older ones need create-gato-app 0.3.19`,
+    ]);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses a downloaded v0.60.0 without gato/gato.json and kit/kit.json, naming 0.60.0, and removes the temp directory", async () => {
+    const h = await harness({
+      bareSource: true,
+      routes: {
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "GatoJS 0.60.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.60.0",
+    ]);
+    expect(steps(h)).toEqual([]);
+    expect(h.tempDirs).toHaveLength(1);
+    expect(h.removed).toEqual(h.tempDirs);
   });
 });

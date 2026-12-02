@@ -4,7 +4,7 @@ import type {
   MailProvider,
   StorageProvider,
 } from "./args.js";
-import { withRequired, type KitModule } from "./kit-modules.js";
+import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
   envValueError,

@@ -64,7 +64,12 @@ export const KIT_COMPOSE = `services:
 export const KIT_NODE_RANGE = "^22.12.0 || ^24.0.0 || ^26.0.0";
 
 export const KIT_MODULE_FILES: Record<string, unknown> = {
-  "core.json": { name: "core", version: "0.10.2", description: "Core", requires: [] },
+  "core.json": {
+    name: "core",
+    version: "0.10.2",
+    description: "Core",
+    requires: [],
+  },
   "uploads.json": {
     name: "uploads",
     version: "0.2.7",
@@ -80,14 +85,44 @@ export const KIT_MODULE_FILES: Record<string, unknown> = {
   },
 };
 
+export const SOURCE_VERSION = "0.60.0";
+
 export async function writeKit(
   kitDir: string,
   packageJson: unknown = { name: "gatojs", engines: { node: KIT_NODE_RANGE } },
 ): Promise<void> {
-  await mkdir(join(kitDir, "kit", "modules"), { recursive: true });
+  await mkdir(join(kitDir, "gato", "modules"), { recursive: true });
   await writeFile(join(kitDir, "package.json"), JSON.stringify(packageJson));
+  await writeFile(
+    join(kitDir, "gato", "gato.json"),
+    JSON.stringify({ version: SOURCE_VERSION, gatoFormat: 13 }),
+  );
   for (const [file, manifest] of Object.entries(KIT_MODULE_FILES)) {
-    await writeFile(join(kitDir, "kit", "modules", file), JSON.stringify(manifest));
+    await writeFile(
+      join(kitDir, "gato", "modules", file),
+      JSON.stringify(manifest),
+    );
+  }
+}
+
+export async function writeLegacyKit(
+  kitDir: string,
+  version: string,
+): Promise<void> {
+  await mkdir(join(kitDir, "kit", "modules"), { recursive: true });
+  await writeFile(
+    join(kitDir, "package.json"),
+    JSON.stringify({ name: "gatojs", engines: { node: KIT_NODE_RANGE } }),
+  );
+  await writeFile(
+    join(kitDir, "kit", "kit.json"),
+    JSON.stringify({ version, kitFormat: 12 }),
+  );
+  for (const [file, manifest] of Object.entries(KIT_MODULE_FILES)) {
+    await writeFile(
+      join(kitDir, "kit", "modules", file),
+      JSON.stringify(manifest),
+    );
   }
 }
 

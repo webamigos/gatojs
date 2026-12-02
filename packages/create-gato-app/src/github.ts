@@ -1,4 +1,4 @@
-import { highestSemverTag } from "./kit-version.js";
+import { highestSemverTag } from "./source-version.js";
 
 export const KIT_REPO = "webamigos/gatojs";
 
@@ -79,10 +79,10 @@ function httpErrorMessage(
     return `${prefix} GitHub rejected the token: check GITHUB_TOKEN / GH_TOKEN or "gh auth status".`;
   }
   if ((status === 403 || status === 429) && token === null) {
-    return `${prefix} This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --kit <path> to use a local GatoJS checkout.`;
+    return `${prefix} This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --source <path> to use a local GatoJS checkout.`;
   }
   if (status === 403 || status === 429) {
-    return `${prefix} This is a rate limit or missing access: wait for the limit to reset, check that your token can read ${KIT_REPO}, or pass --kit <path> to use a local GatoJS checkout.`;
+    return `${prefix} This is a rate limit or missing access: wait for the limit to reset, check that your token can read ${KIT_REPO}, or pass --source <path> to use a local GatoJS checkout.`;
   }
   return prefix;
 }
@@ -157,7 +157,7 @@ export async function resolveKitVersion(input: {
   const highest = highestSemverTag(await fetchTagNames(input));
   if (highest === null) {
     throw new Error(
-      `No v<x.y.z> tag found in ${KIT_REPO}; pass --kit-version <x.y.z> or --kit <path>.`,
+      `No v<x.y.z> tag found in ${KIT_REPO}; pass --gato-version <x.y.z> or --source <path>.`,
     );
   }
   return highest;

@@ -1,6 +1,6 @@
 # create-gato-app
 
-Create a new [GatoJS](https://github.com/webamigos/gatojs) project, the open-source Next.js kit, with one command:
+Create a new [GatoJS](https://github.com/webamigos/gatojs) project, the open-source Next.js starter, with one command:
 
 ```bash
 npx create-gato-app my-app
@@ -8,7 +8,7 @@ npx create-gato-app my-app
 npm create gato-app@latest my-app
 ```
 
-You need Node.js in the range the chosen kit version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
+You need Node.js in the range the chosen GatoJS version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
 today), `git`, and Docker for the database.
 
 ## What it does
@@ -18,12 +18,12 @@ The order follows the rule "refuse before anything is written":
 1. **Checks the flags, the directory and the project name.** The last segment of `<dir>` becomes the project
    name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters); the directory must be
    missing or empty. `--title` and `--admin-email` are validated here.
-2. **Picks the kit version** (`--kit-version <x.y.z>`, or the highest `v<x.y.z>` tag of `webamigos/gatojs`) and
+2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the highest `v<x.y.z>` tag of `webamigos/gatojs`) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
    whether Node is too old, an unsupported odd-numbered release line, or too new. `--yes` does not bypass it;
-   `--skip-install` turns it into a warning. Kit versions without `engines.node` are checked against `>=22`.
-3. **Downloads the kit** tag tarball into a temporary directory (no clone, no history), removed at the end.
-4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that kit version, locales,
+   `--skip-install` turns it into a warning. GatoJS versions without `engines.node` are checked against `>=22`.
+3. **Downloads GatoJS** tag tarball into a temporary directory (no clone, no history), removed at the end.
+4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version, locales,
    display name, first admin's email, file storage when `uploads` is chosen (`local`, or `s3` with endpoint and
    keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), how the app sends mail
    (`smtp`, `resend` or `console`), and whether to set up the database now. A flag skips its question.
@@ -60,7 +60,7 @@ migration); the project stays in place and the next steps say how to continue.
 
 | Flag                             | Meaning                                                                           |
 | -------------------------------- | --------------------------------------------------------------------------------- |
-| `--modules a,b`                  | Kit modules besides the core (`--modules ""` = core only).                        |
+| `--modules a,b`                  | GatoJS modules besides the core (`--modules ""` = core only).                        |
 | `--locales pl\|pl,en`            | App locales (`pl` is required).                                                   |
 | `--title <text>`                 | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks). |
 | `--admin-email <email>`          | First admin's email.                                                              |
@@ -79,8 +79,8 @@ migration); the project stays in place and the next steps say how to continue.
 | `--skip-docker`                  | Do not start Docker (and so no migration or admin).                               |
 | `--skip-install`, `--no-install` | Write files only; an unsupported Node only warns.                                 |
 | `--no-git`                       | No `git init` and no first commit.                                                |
-| `--kit-version <x.y.z>`          | Kit version (tag `v<x.y.z>`). Default: the highest `v<x.y.z>` tag.                |
-| `--kit <path>`                   | Use a local kit checkout instead of downloading one (kit development, CI).        |
+| `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the highest tag.       |
+| `--source <path>`                | Use a local GatoJS checkout instead of downloading one (development, CI).         |
 | `--cli-source <tgz>`             | The project's `gato-cli` from a packed tarball (`file:`), for CI.                 |
 | `--help`, `-h`                   | Print usage.                                                                      |
 | `--version`, `-v`                | Print the `create-gato-app` version.                                              |
@@ -94,7 +94,7 @@ npx create-gato-app my-app --yes --modules uploads --storage s3 \
   --s3-endpoint https://s3.example.com --s3-access-key-id AKIA… --s3-secret-access-key …
 npx create-gato-app my-app --yes --mail-provider smtp --smtp-host smtp.example.com \
   --smtp-user app --smtp-pass …
-npx create-gato-app my-app --kit ../gatojs --yes --skip-install --no-git
+npx create-gato-app my-app --source ../gatojs --yes --skip-install --no-git
 ```
 
 ## GitHub token
@@ -113,12 +113,18 @@ GITHUB_TOKEN=$(gh auth token) npx create-gato-app my-app
 The token is only sent to `api.github.com`; it is never printed. When GitHub rejects the token (401),
 `create-gato-app` says so and retries once without it. On a 403 or 429 (rate limit or missing access) without a
 token, set `GITHUB_TOKEN` (or `GH_TOKEN`) or log in with `gh auth login`; with a token, check that it can read
-`webamigos/gatojs`. Either way you can wait for the limit to reset, or pass `--kit <path>` to use a local GatoJS
-checkout. `--kit-version` does not help here: it still calls the GitHub API.
+`webamigos/gatojs`. Either way you can wait for the limit to reset, or pass `--source <path>` to use a local GatoJS
+checkout. `--gato-version` does not help here: it still calls the GitHub API.
+
+## Deprecated flags
+
+`--kit` and `--kit-version` still work as aliases of `--source` and `--gato-version`, print a deprecation line on
+stderr, and are removed in create-gato-app 0.5.0. GatoJS versions before 0.60.0 need `create-gato-app@0.3.19`:
+`npx create-gato-app@0.3.19 <dir> --kit-version <version>`.
 
 ## Not yet
 
-The default kit version still comes from the highest tag; choosing it from GitHub Releases filtered by `kitFormat`
+The default GatoJS version still comes from the highest tag; choosing it from GitHub Releases filtered by `gatoFormat`
 (spec `docs/specs/2026-11-21-gato-cli-design.md` §5) comes later.
 
 ## Development
@@ -142,7 +148,7 @@ projects' `gato` is the packed one, and runs the wizard against a busy `DB_PORT`
 `create-gato-app` depends on `gato-cli` at an exact version, which must equal `packages/gato-cli/package.json`
 (a unit test and CI check it). When both change, publish `gato-cli` first and wait until its staged version is
 approved and live; `publish-packages.yml` refuses to publish `create-gato-app` before that. The runbook is in
-`kit/CLAUDE.md` of the GatoJS repository.
+`gato/CLAUDE.md` of the GatoJS repository.
 
 ## License
 

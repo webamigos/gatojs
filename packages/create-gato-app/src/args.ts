@@ -17,8 +17,8 @@ export type MailProvider = "smtp" | "resend" | "console";
 export type CreateCliArgs = {
   kind: "create";
   target: string;
-  kitVersion: string | null;
-  kitPath: string | null;
+  gatoVersion: string | null;
+  source: string | null;
   modules: string[] | null;
   locales: Locale[] | null;
   title: string | null;
@@ -46,11 +46,11 @@ export type CliArgs = { kind: "help" } | { kind: "version" } | CreateCliArgs;
 export const USAGE = [
   "Usage: create-gato-app <dir> [options]",
   "",
-  "Creates a GatoJS project: checks Node, downloads the kit, asks a few questions, assembles the project",
+  "Creates a GatoJS project: checks Node, downloads GatoJS, asks a few questions, assembles the project",
   "with gato-cli, writes .env (secrets, COMPOSE_PROJECT_NAME), starts Docker, installs, migrates and commits.",
   "",
   "Answers (asked when missing, defaults with --yes):",
-  '  --modules <a,b>              kit modules besides the core ("" = core only)',
+  '  --modules <a,b>              GatoJS modules besides the core ("" = core only)',
   "  --locales <pl|pl,en>         app locales (pl is required)",
   "  --title <text>               display name",
   "  --admin-email <email>        first admin's email",
@@ -74,9 +74,9 @@ export const USAGE = [
   "                               an unsupported Node only warns (alias --no-install)",
   "  --no-git                     no git init and no first commit",
   "",
-  "Kit source:",
-  "  --kit-version <x.y.z>        kit version (tag v<x.y.z>); default: the highest v<x.y.z> tag",
-  "  --kit <path>                 use a local kit checkout instead of downloading one",
+  "GatoJS source:",
+  "  --gato-version <x.y.z>       GatoJS version (tag v<x.y.z>); default: the highest v<x.y.z> tag",
+  "  --source <path>              use a local GatoJS checkout instead of downloading one",
   "  --cli-source <tarball>       the project's gato-cli from a packed tarball (CI)",
   "",
   "  -h, --help                   print this help",
@@ -85,15 +85,24 @@ export const USAGE = [
   "Rate limits: set GITHUB_TOKEN or GH_TOKEN, or log in with `gh auth login`.",
 ].join("\n");
 
-const KIT_VERSION_PATTERN =
+const GATO_VERSION_PATTERN =
   /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
 const LOCALES_ERROR = "--locales: use pl or pl,en (pl is required)";
 const ALLOWED_LOCALES = ["pl", "en"];
 const MISSING_VALUE_MESSAGES: Record<string, string> = {
-  "--kit-version": "--kit-version needs a value, e.g. --kit-version 0.1.0",
-  "--kit": "--kit needs a path",
+  "--gato-version": "--gato-version needs a value, e.g. --gato-version 0.1.0",
+  "--kit-version": "--gato-version needs a value, e.g. --gato-version 0.1.0",
+  "--source": "--source needs a path",
+  "--kit": "--source needs a path",
 };
-const SINGLE_USE_OPTIONS = ["kit-version", "kit"];
+const SINGLE_USE_OPTIONS = [
+  { name: "source", aliases: ["kit"] },
+  { name: "gato-version", aliases: ["kit-version"] },
+];
+const DEPRECATED_ALIASES = [
+  { alias: "kit", replacement: "source" },
+  { alias: "kit-version", replacement: "gato-version" },
+];
 const S3_FLAGS = [
   "s3-endpoint",
   "s3-access-key-id",
@@ -130,6 +139,8 @@ const OPTIONS = {
   "skip-install": { type: "boolean" },
   "no-install": { type: "boolean" },
   "no-git": { type: "boolean" },
+  "gato-version": { type: "string" },
+  source: { type: "string" },
   "kit-version": { type: "string" },
   kit: { type: "string" },
   "cli-source": { type: "string" },
@@ -205,14 +216,14 @@ function nonEmpty(value: string | undefined, flag: string): string | null {
   return value;
 }
 
-function parseKitVersion(value: string | undefined): string | null {
-  const text = nonEmpty(value, "--kit-version");
+function parseGatoVersion(value: string | undefined): string | null {
+  const text = nonEmpty(value, "--gato-version");
   if (text === null) {
     return null;
   }
-  const match = KIT_VERSION_PATTERN.exec(text);
+  const match = GATO_VERSION_PATTERN.exec(text);
   if (!match) {
-    throw new Error(`--kit-version: expected x.y.z, got "${text}"`);
+    throw new Error(`--gato-version: expected x.y.z, got "${text}"`);
   }
   return match[1] as string;
 }
@@ -367,12 +378,23 @@ export function parseCliArgs(argv: string[]): CliArgs {
     return { kind: "version" };
   }
   const { values, positionals, tokens } = parseOptions(argv);
-  for (const name of SINGLE_USE_OPTIONS) {
+  for (const { name, aliases } of SINGLE_USE_OPTIONS) {
     const uses = tokens.filter(
-      (token) => token.kind === "option" && token.name === name,
+      (token) =>
+        token.kind === "option" &&
+        (token.name === name || aliases.includes(token.name)),
     );
     if (uses.length > 1) {
       throw new Error(`--${name} given more than once`);
+    }
+  }
+  for (const { alias, replacement } of DEPRECATED_ALIASES) {
+    if (
+      tokens.some((token) => token.kind === "option" && token.name === alias)
+    ) {
+      process.stderr.write(
+        `--${alias} is deprecated; use --${replacement} (removed in create-gato-app 0.5.0)\n`,
+      );
     }
   }
   const [target, unexpected] = positionals;
@@ -382,10 +404,12 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (unexpected !== undefined) {
     throw new Error(`Unexpected argument: ${unexpected}`);
   }
-  const kitVersion = parseKitVersion(values["kit-version"]);
-  const kitPath = nonEmpty(values.kit, "--kit");
-  if (kitVersion !== null && kitPath !== null) {
-    throw new Error("--kit and --kit-version cannot be used together");
+  const gatoVersion = parseGatoVersion(
+    values["gato-version"] ?? values["kit-version"],
+  );
+  const source = nonEmpty(values.source ?? values.kit, "--source");
+  if (gatoVersion !== null && source !== null) {
+    throw new Error("--source and --gato-version cannot be used together");
   }
   const install = !(values["skip-install"] || values["no-install"]);
   const docker = install && !values["skip-docker"];
@@ -398,8 +422,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const args: CreateCliArgs = {
     kind: "create",
     target,
-    kitVersion,
-    kitPath,
+    gatoVersion,
+    source,
     modules: values.modules === undefined ? null : listOf(values.modules),
     locales: values.locales === undefined ? null : parseLocales(values.locales),
     title: parseTitle(values.title),

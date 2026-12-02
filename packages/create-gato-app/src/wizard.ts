@@ -18,8 +18,8 @@ import {
   SUFFIX_LENGTH,
   wizardEnvValues,
 } from "./env-file.js";
-import type { SpawnResult } from "./kit-download.js";
-import { readKitModules } from "./kit-modules.js";
+import type { SpawnResult } from "./source-download.js";
+import { readSourceModules } from "./source-modules.js";
 import { displayDir, nextSteps, type Outcome } from "./next-steps.js";
 import { collectAnswers, type Answers } from "./questions.js";
 
@@ -292,11 +292,9 @@ async function readStateFile(
   }
 }
 
-async function kitVersionOf(projectDir: string): Promise<string> {
+async function gatoVersionOf(projectDir: string): Promise<string> {
   const gatoState = await readStateFile(projectDir, ".gato/state.json");
-  const version = gatoState
-    ? gatoState.gatoVersion
-    : (await readStateFile(projectDir, ".wa/kit.json"))?.kitVersion;
+  const version = gatoState?.gatoVersion;
   return typeof version === "string" ? version : "unknown";
 }
 
@@ -317,12 +315,12 @@ export async function runWizard(
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
-    modules: await readKitModules(kitDir),
+    modules: await readSourceModules(kitDir),
     prompter: deps.prompter,
   });
   await assemble(context, args, kitDir, answers);
   const envText = await writeWizardEnv(context, answers);
-  const version = await kitVersionOf(projectDir);
+  const version = await gatoVersionOf(projectDir);
   const profiles = profilesFor(answers);
   const outcome: Outcome = {
     dir: displayDir(deps.cwd, projectDir),

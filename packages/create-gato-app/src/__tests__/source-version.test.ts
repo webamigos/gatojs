@@ -1,7 +1,7 @@
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { highestSemverTag } from "../kit-version.js";
+import { highestSemverTag } from "../source-version.js";
 
 type Triple = [number, number, number];
 

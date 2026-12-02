@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
 import {
   fetchKitPackageJson,
@@ -9,11 +9,11 @@ import {
   resolveToken,
   type FetchLike,
 } from "./github.js";
-import { downloadKit, type Spawn } from "./kit-download.js";
+import { downloadKit, type Spawn } from "./source-download.js";
 import {
   nodeRangesFromPackageJson,
   readKitPackageJson,
-} from "./kit-engines.js";
+} from "./source-engines.js";
 import { checkNodeVersion } from "./node-version.js";
 import { assertProjectName } from "./project-name.js";
 import { CancelledError, type Prompter } from "./questions.js";
@@ -45,6 +45,9 @@ const TOKEN_RETRY_WARNING =
   "GitHub rejected the token (401); retrying without it.";
 const NO_TERMINAL =
   "No terminal for questions: pass --yes to accept defaults (and flags such as --modules or --admin-email for the rest).";
+const LAST_KIT_CREATOR = "0.3.19";
+const FIRST_GATO_VERSION = "0.60.0";
+const FIRST_GATO_MINOR = 60;
 const CANCELLED = "Cancelled; nothing was written.";
 
 class StopError extends Error {
@@ -73,6 +76,49 @@ function checkNode(
   }
 }
 
+function refusalFor(version: string): StopError {
+  return new StopError(
+    `GatoJS ${version} needs create-gato-app ${LAST_KIT_CREATOR}: npx create-gato-app@${LAST_KIT_CREATOR} <dir> --kit-version ${version}`,
+  );
+}
+
+function isBeforeFirstGatoRelease(version: string): boolean {
+  const [major, minor] = version.split(".").map(Number) as [number, number];
+  return major === 0 && minor < FIRST_GATO_MINOR;
+}
+
+function assertSupportedGatoVersion(version: string | null): void {
+  if (version !== null && isBeforeFirstGatoRelease(version)) {
+    throw refusalFor(version);
+  }
+}
+
+async function legacyVersionOf(sourceDir: string): Promise<unknown> {
+  try {
+    const text = await readFile(join(sourceDir, "kit/kit.json"), "utf8");
+    return (JSON.parse(text) as { version?: unknown }).version;
+  } catch {
+    return undefined;
+  }
+}
+
+async function assertGatoLayout(
+  sourceDir: string,
+  tagVersion: string | null,
+): Promise<void> {
+  if (existsSync(join(sourceDir, "gato/gato.json"))) {
+    return;
+  }
+  const legacy = await legacyVersionOf(sourceDir);
+  const version = typeof legacy === "string" ? legacy : tagVersion;
+  if (version === null) {
+    throw new StopError(
+      `${sourceDir} has no gato/gato.json: it is not a GatoJS ${FIRST_GATO_VERSION} or newer checkout; older ones need create-gato-app ${LAST_KIT_CREATOR}`,
+    );
+  }
+  throw refusalFor(version);
+}
+
 async function assertEmptyTarget(projectDir: string): Promise<void> {
   if (existsSync(projectDir) && (await readdir(projectDir)).length > 0) {
     throw new StopError(
@@ -88,7 +134,7 @@ async function downloadAndRun(
   token: string | null,
 ): Promise<number> {
   const version = await resolveKitVersion({
-    requested: args.kitVersion,
+    requested: args.gatoVersion,
     fetch: deps.fetch,
     token,
   });
@@ -97,7 +143,7 @@ async function downloadAndRun(
     args,
     await fetchKitPackageJson({ fetch: deps.fetch, token, version }),
   );
-  deps.log(`Downloading GatoJS kit v${version}…`);
+  deps.log(`Downloading GatoJS v${version}…`);
   const workDir = await deps.makeTempDir();
   try {
     const kitDir = await downloadKit({
@@ -107,6 +153,7 @@ async function downloadAndRun(
       spawn: deps.spawn,
       workDir,
     });
+    await assertGatoLayout(kitDir, version);
     return await runWizard(deps, args, kitDir, projectDir);
   } finally {
     await deps.removeDir(workDir);
@@ -135,17 +182,19 @@ async function createFromDownload(
 }
 
 async function create(deps: CliDeps, args: CreateCliArgs): Promise<number> {
+  assertSupportedGatoVersion(args.gatoVersion);
   assertProjectName(deps.cwd, args.target);
   const projectDir = resolve(deps.cwd, args.target);
   await assertEmptyTarget(projectDir);
   if (!args.yes && !deps.interactive) {
     throw new StopError(NO_TERMINAL);
   }
-  if (args.kitPath === null) {
+  if (args.source === null) {
     return createFromDownload(deps, args, projectDir);
   }
-  const kitDir = resolve(deps.cwd, args.kitPath);
+  const kitDir = resolve(deps.cwd, args.source);
   checkNode(deps, args, await readKitPackageJson(kitDir));
+  await assertGatoLayout(kitDir, null);
   return runWizard(deps, args, kitDir, projectDir);
 }
 
