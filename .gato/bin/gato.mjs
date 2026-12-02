@@ -324,7 +324,7 @@ function parseCreateArgs(argv) {
     yes: { type: "boolean", default: false },
     "no-install": { type: "boolean", default: false },
     "no-git": { type: "boolean", default: false },
-    kit: { type: "string" },
+    source: { type: "string" },
     "cli-source": { type: "string" }
   });
   const [target] = positionals;
@@ -345,13 +345,13 @@ function parseCreateArgs(argv) {
     setup: values.setup,
     install: !values["no-install"],
     git: !values["no-git"],
-    kit: optionalValue(values.kit, "--kit"),
+    kit: optionalValue(values.source, "--source"),
     cliSource: optionalValue(values["cli-source"], "--cli-source")
   };
 }
 function parseAddArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" },
+    source: { type: "string" },
     "no-install": { type: "boolean", default: false }
   });
   const [module] = positionals;
@@ -361,7 +361,7 @@ function parseAddArgs(argv) {
   assertMaxPositionals(positionals, 1);
   return {
     module,
-    kit: optionalValue(values.kit, "--kit"),
+    kit: optionalValue(values.source, "--source"),
     install: !values["no-install"]
   };
 }
@@ -379,27 +379,27 @@ function parseRemoveArgs(argv) {
 }
 function parseListArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" }
+    source: { type: "string" }
   });
   assertMaxPositionals(positionals, 0);
-  return { kit: optionalValue(values.kit, "--kit") };
+  return { kit: optionalValue(values.source, "--source") };
 }
 function parseUpdateArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" },
-    "from-kit": { type: "string" },
+    source: { type: "string" },
+    "from-source": { type: "string" },
     "dry-run": { type: "boolean", default: false },
     "no-install": { type: "boolean", default: false }
   });
   const [version2] = positionals;
   if (version2 === void 0) {
-    throw new Error("Specify the kit version");
+    throw new Error("Specify the GatoJS version");
   }
   assertMaxPositionals(positionals, 1);
   return {
     version: parseVersion(version2),
-    kit: optionalValue(values.kit, "--kit"),
-    fromKit: optionalValue(values["from-kit"], "--from-kit"),
+    kit: optionalValue(values.source, "--source"),
+    fromKit: optionalValue(values["from-source"], "--from-source"),
     dryRun: values["dry-run"],
     install: !values["no-install"]
   };
@@ -411,7 +411,7 @@ function parseDoctorArgs(argv) {
   assertMaxPositionals(positionals, 0);
   if (!values.files) {
     throw new Error(
-      "Only wa doctor --files is implemented; run it with --files"
+      "Only gato doctor --files is implemented; run it with --files"
     );
   }
   return { files: true };
@@ -420,7 +420,7 @@ function parseEjectArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
     reason: { type: "string" },
     undo: { type: "boolean", default: false },
-    kit: { type: "string" }
+    source: { type: "string" }
   });
   const [file2] = positionals;
   if (file2 === void 0) {
@@ -430,8 +430,8 @@ function parseEjectArgs(argv) {
   if (values.undo && values.reason !== void 0) {
     throw new Error("--undo takes no --reason");
   }
-  if (!values.undo && values.kit !== void 0) {
-    throw new Error("--kit is only used with --undo");
+  if (!values.undo && values.source !== void 0) {
+    throw new Error("--source is only used with --undo");
   }
   const reason = values.reason?.trim() ?? "";
   if (!values.undo && reason === "") {
@@ -441,7 +441,7 @@ function parseEjectArgs(argv) {
     file: file2,
     reason: values.undo ? null : reason,
     undo: values.undo,
-    kit: optionalValue(values.kit, "--kit")
+    kit: optionalValue(values.source, "--source")
   };
 }
 
@@ -1165,7 +1165,7 @@ var SUPPORTED_BASE_FORMATS = [
 function assertSupportedKitFormat(format, supported = SUPPORTED_KIT_FORMATS) {
   if (!supported.includes(format)) {
     throw new Error(
-      `This project uses kit format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
+      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
     );
   }
 }
@@ -20997,7 +20997,7 @@ function validateProjectModules(state) {
     }
     if (key in state.modules) {
       throw new Error(
-        `Module ${key} is both a kit module and a project module`
+        `Module ${key} is both a GatoJS module and a project module`
       );
     }
     for (const required2 of manifest.requires) {
@@ -21937,7 +21937,7 @@ async function cloneKit(input2) {
     );
   } catch (error62) {
     throw new Error(
-      `Could not fetch GatoJS v${input2.version} from ${input2.source}. Check access (gh auth status) or pass --kit <path>`,
+      `Could not fetch GatoJS v${input2.version} from ${input2.source}. Check access (gh auth status) or pass --source <path>`,
       { cause: error62 }
     );
   }
@@ -21948,7 +21948,7 @@ async function cloneKitVersion(input2) {
   const config2 = await readSourceKitConfig(target);
   if (config2.version !== input2.version) {
     throw new Error(
-      `Kit in ${target} has version ${config2.version}, expected ${input2.version}`
+      `GatoJS checkout in ${target} has version ${config2.version}, expected ${input2.version}`
     );
   }
   return target;
@@ -21956,7 +21956,7 @@ async function cloneKitVersion(input2) {
 function kitSourceLocation(input2) {
   const source = input2.kitFlag ?? input2.envSource ?? input2.state.kitRepo;
   if (source.startsWith("-") || !isRemote(source) && looksLikeTransport(source)) {
-    throw new Error(`Invalid kit source: ${source}`);
+    throw new Error(`Invalid GatoJS source: ${source}`);
   }
   return isRemote(source) ? source : resolve2(source);
 }
@@ -21969,13 +21969,13 @@ async function resolveKitSource(input2) {
       version: state.kitVersion,
       runner: input2.runner,
       tmpDir: input2.tmpDir,
-      name: "wa-kit"
+      name: "gato"
     });
   }
   const config2 = await readSourceKitConfig(source);
   if (config2.version !== state.kitVersion) {
     throw new Error(
-      `Kit in ${source} has version ${config2.version}, the project uses ${state.kitVersion}`
+      `GatoJS checkout in ${source} has version ${config2.version}, the project uses ${state.kitVersion}`
     );
   }
   return source;
@@ -22155,7 +22155,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
 }
 async function addFromSource(options) {
   const state = await readKitState(options.projectDir);
-  const tmpDir = await mkdtemp(join9(options.tmpRoot, "wa-add-"));
+  const tmpDir = await mkdtemp(join9(options.tmpRoot, "gato-add-"));
   try {
     const kitDir = await resolveKitSource({
       kitFlag: options.kitFlag,
@@ -22466,7 +22466,7 @@ function nextSteps(input2) {
 }
 function assertKitDir(kitDir) {
   if (!existsSync3(kitDir)) {
-    throw new Error(`--kit: ${kitDir} does not exist`);
+    throw new Error(`--source: ${kitDir} does not exist`);
   }
   if (!existsSync3(join10(kitDir, "gato/gato.json")) && !existsSync3(join10(kitDir, "kit/kit.json"))) {
     throw new Error(`${kitDir} is not a GatoJS checkout (no gato/gato.json)`);
@@ -22619,7 +22619,7 @@ function assertRemovable(state, module) {
   }
   if (module in state.projectModules) {
     throw new Error(
-      `Module ${module} belongs to the project; remove only handles kit modules. Delete its files and its projectModules entry by hand`
+      `Module ${module} belongs to the project; remove only handles GatoJS modules. Delete its files and its projectModules entry by hand`
     );
   }
   if (!(module in state.modules)) {
@@ -23482,7 +23482,7 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join13(tmpdir(), "wa-merge-"));
+  const dir = await mkdtemp2(join13(tmpdir(), "gato-merge-"));
   try {
     const oursFile = join13(dir, "ours");
     const baseFile = join13(dir, "base");
@@ -24032,7 +24032,7 @@ async function update(options) {
   const target = await readKitSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version2) {
     throw new Error(
-      `Target kit has version ${target.version}, expected ${version2}`
+      `Target GatoJS checkout has version ${target.version}, expected ${version2}`
     );
   }
   assertTargetFormat(target);
@@ -24159,9 +24159,9 @@ async function delegateToTarget(input2) {
         join14(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
-        "--from-kit",
+        "--from-source",
         targetKitDir,
-        "--kit",
+        "--source",
         input2.source,
         ...flags
       ],
@@ -24200,7 +24200,7 @@ async function updateFromSource(options) {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`
     );
   }
-  const tmpDir = await mkdtemp3(join14(options.tmpRoot, "wa-update-"));
+  const tmpDir = await mkdtemp3(join14(options.tmpRoot, "gato-update-"));
   try {
     const clone2 = (version2, name) => cloneKitVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
@@ -26318,7 +26318,7 @@ function list(options) {
     log(`  ${name} ${entry2.version}`);
   }
   if (available === null) {
-    log(`Available: could not fetch the kit (${availableError})`);
+    log(`Available: could not fetch GatoJS (${availableError})`);
   } else {
     const rest = available.filter(
       (manifest) => manifest.name !== "core" && !(manifest.name in state.modules)
@@ -26357,33 +26357,32 @@ var COMMANDS = [
   "doctor",
   "eject"
 ];
-function usage(name) {
+function usage(distribution) {
+  const name = commandPrefix(distribution);
   return [
     `Usage: ${name} <command> [options]`,
     "",
     "Commands:",
-    `  ${name} create <dir> [--modules <a,b>] [--locales <pl,en>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--kit <path>] [--cli-source <tarball>]`,
-    `  ${name} add <module> [--kit <path|url>] [--no-install]`,
+    `  ${name} create <dir> [--modules <a,b>] [--locales <pl,en>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
+    `  ${name} add <module> [--source <path|url>] [--no-install]`,
     `  ${name} remove <module> [--force] [--no-install]`,
-    `  ${name} list [--kit <path|url>]`,
-    `  ${name} update <version> [--kit <path|url>] [--dry-run] [--no-install]`,
+    `  ${name} list [--source <path|url>]`,
+    `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
     `  ${name} doctor --files`,
     `  ${name} eject <file> --reason "<why>"`,
-    `  ${name} eject --undo <file> [--kit <path|url>]`,
+    `  ${name} eject --undo <file> [--source <path|url>]`,
     `  ${name} state sync`,
-    `  ${name} kit sync`,
     `  ${name} skills link`,
     `  ${name} help`,
     `  ${name} version`,
     "",
-    "add, list, update and eject --undo read the kit from --kit, then GATO_KIT_SOURCE (or WA_KIT_SOURCE),",
-    "then the kitRepo from .wa/kit.json at tag v<kitVersion>."
+    "add, list, update and eject --undo read GatoJS from --source, then GATO_SOURCE,",
+    "then the gatoRepo from .gato/state.json at tag v<gatoVersion>."
   ].join("\n");
 }
 var SUBCOMMANDS = {
   state: "sync",
-  kit: "sync",
   skills: "link"
 };
 function isKnownCommand(argv) {
@@ -26399,10 +26398,10 @@ function unknownCommandName(argv) {
 function runMetaCommand(argv, identity2) {
   const [command] = argv;
   if (command === void 0) {
-    return { exitCode: 1, stdout: null, stderr: usage(identity2.name) };
+    return { exitCode: 1, stdout: null, stderr: usage(identity2.distribution) };
   }
   if (HELP_ALIASES.includes(command)) {
-    return { exitCode: 0, stdout: usage(identity2.name), stderr: null };
+    return { exitCode: 0, stdout: usage(identity2.distribution), stderr: null };
   }
   if (VERSION_ALIASES.includes(command)) {
     return { exitCode: 0, stdout: identity2.version, stderr: null };
@@ -26415,21 +26414,21 @@ function runMetaCommand(argv, identity2) {
     stdout: null,
     stderr: `Unknown command: ${unknownCommandName(argv)}
 
-${usage(identity2.name)}`
+${usage(identity2.distribution)}`
   };
 }
-function commandPrefix(name) {
-  return name === "gato" ? "gato" : "npm run gato --";
+function commandPrefix(distribution) {
+  return distribution === "npm" ? "gato" : "npm run gato --";
 }
 function kitSourceFromEnv(env) {
-  return env["GATO_KIT_SOURCE"] || env["WA_KIT_SOURCE"] || void 0;
+  return env["GATO_SOURCE"] || void 0;
 }
 function createKitDir(input2) {
   if (input2.kitFlag !== null) {
     return resolve7(input2.kitFlag);
   }
-  if (input2.name === "gato") {
-    throw new Error("gato create needs --kit <path to a GatoJS checkout>");
+  if (input2.distribution === "npm") {
+    throw new Error("gato create needs --source <path to a GatoJS checkout>");
   }
   return resolve7(input2.bundleDir, "../..");
 }
@@ -26437,15 +26436,18 @@ function cliDependency(input2) {
   if (input2.cliSource !== null) {
     return `file:${resolve7(input2.cwd, input2.cliSource)}`;
   }
-  return input2.name === "gato" ? `^${input2.version}` : null;
+  return input2.distribution === "npm" ? `^${input2.version}` : null;
 }
 
 // src/bin.ts
-var identity = { name: "wa", version: "0.21.0" };
+var identity = {
+  distribution: "bundle",
+  version: "0.21.0"
+};
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);
-  const tmpDir = await mkdtemp4(join17(tmpdir2(), "wa-list-"));
+  const tmpDir = await mkdtemp4(join17(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -26478,7 +26480,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join17(tmpdir2(), "wa-eject-"));
+  const tmpDir = await mkdtemp4(join17(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -26514,7 +26516,7 @@ async function main(argv) {
     return meta3.exitCode;
   }
   const [command] = argv;
-  if (command === "state" || command === "kit") {
+  if (command === "state") {
     const { changed: changed2 } = await stateSync(process.cwd());
     console.log(changed2 ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
@@ -26558,7 +26560,7 @@ async function main(argv) {
     parseDoctorArgs(argv.slice(1));
     const { exitCode } = await doctorFiles({
       projectDir: process.cwd(),
-      cli: commandPrefix(identity.name),
+      cli: commandPrefix(identity.distribution),
       log: console.log
     });
     return exitCode;
@@ -26590,14 +26592,14 @@ async function main(argv) {
       ...parsed,
       cliSource: cliSource === null ? null : resolve8(cliSource),
       cliDependency: cliDependency({
-        name: identity.name,
+        distribution: identity.distribution,
         version: identity.version,
         cliSource,
         cwd: process.cwd()
       }),
       kitDir: createKitDir({
         kitFlag: kit,
-        name: identity.name,
+        distribution: identity.distribution,
         bundleDir: dirname9(fileURLToPath(import.meta.url))
       }),
       runner: spawnRunner,
