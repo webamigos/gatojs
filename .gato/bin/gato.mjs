@@ -919,7 +919,7 @@ function removeModuleScripts(packageJson, removed, remaining) {
   return serialize(parsed);
 }
 
-// src/kit/files.ts
+// src/source/files.ts
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 var run = promisify(execFile);
@@ -950,7 +950,7 @@ function matchFiles(globs, files) {
   const patterns = globs.map(globToRegExp);
   return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
 }
-async function listKitFiles(kitDir) {
+async function listSourceFiles(kitDir) {
   let stdout;
   try {
     ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
@@ -965,9 +965,9 @@ async function listKitFiles(kitDir) {
   return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
 }
 async function assemblableFiles(kitDir, config2) {
-  const files = await listKitFiles(kitDir);
+  const files = await listSourceFiles(kitDir);
   const excluded = new Set(
-    matchFiles([...config2.kitOnly, ...config2.generatedFiles], files)
+    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
   );
   return files.filter((file2) => !excluded.has(file2));
 }
@@ -1140,13 +1140,13 @@ function skillLinkMessages(report) {
   };
 }
 
-// src/manifest/kit-state.ts
+// src/manifest/state.ts
 import { existsSync } from "node:fs";
 import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
 import { dirname as dirname3, join as join4 } from "node:path";
 
-// src/kit/kit-format.ts
-var SUPPORTED_KIT_FORMATS = [13];
+// src/source/format.ts
+var SUPPORTED_GATO_FORMATS = [13];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1162,7 +1162,7 @@ var SUPPORTED_BASE_FORMATS = [
   12,
   13
 ];
-function assertSupportedKitFormat(format, supported = SUPPORTED_KIT_FORMATS) {
+function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
     throw new Error(
       `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
@@ -20919,7 +20919,7 @@ var localesSchema = external_exports.array(external_exports.enum(["pl", "en"])).
 }).refine((locales) => new Set(locales).size === locales.length, {
   message: "locales must not contain duplicates"
 });
-var kitStateSchema = external_exports.object({
+var stateSchema = external_exports.object({
   kitVersion: external_exports.string(),
   kitRepo: external_exports.string().default(DEFAULT_KIT_REPO),
   kitFormat: external_exports.number().int().positive().default(1),
@@ -20940,7 +20940,7 @@ var kitStateSchema = external_exports.object({
   ).default({})
 });
 
-// src/manifest/kit-state.ts
+// src/manifest/state.ts
 var GATO_STATE_PATH = ".gato/state.json";
 var LEGACY_STATE_PATH = ".wa/kit.json";
 var LEGACY_LAYOUT_MESSAGE = "This project uses the .wa/ layout of GatoJS 0.59 or older. Migrate it: npx gato-cli@latest update <version>";
@@ -20960,9 +20960,9 @@ function fromGatoKeys(raw) {
   };
 }
 function parseStateFile(raw) {
-  return kitStateSchema.parse(fromGatoKeys(JSON.parse(raw)));
+  return stateSchema.parse(fromGatoKeys(JSON.parse(raw)));
 }
-async function readKitState(projectDir) {
+async function readState(projectDir) {
   let raw;
   try {
     raw = await readFile3(join4(projectDir, GATO_STATE_PATH), "utf8");
@@ -20978,7 +20978,7 @@ async function readKitState(projectDir) {
     throw error62;
   }
   const state = parseStateFile(raw);
-  assertSupportedKitFormat(state.kitFormat);
+  assertSupportedGatoFormat(state.kitFormat);
   validateProjectModules(state);
   return state;
 }
@@ -21014,7 +21014,7 @@ function validateProjectModules(state) {
     }
   }
 }
-async function writeKitState(projectDir, state) {
+async function writeState(projectDir, state) {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b))
   );
@@ -21720,7 +21720,7 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
   return entries;
 }
 async function generate(projectDir) {
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
@@ -21886,28 +21886,7 @@ async function readSourceManifests(dir) {
   return manifests;
 }
 
-// src/kit/kit-config.ts
-var kitConfigSchema = external_exports.object({
-  version: external_exports.string().min(1),
-  repo: external_exports.string().min(1),
-  kitFormat: external_exports.number().int().positive().default(1),
-  kitOnly: external_exports.array(external_exports.string()),
-  placeholders: external_exports.object({
-    projectName: external_exports.string(),
-    projectSlug: external_exports.string(),
-    projectSnake: external_exports.string()
-  }),
-  placeholderFiles: external_exports.array(external_exports.string()),
-  generatedFiles: external_exports.array(external_exports.string()),
-  managedFiles: external_exports.array(external_exports.string()),
-  seedFiles: external_exports.array(external_exports.string()).default([])
-});
-async function readSourceKitConfig(dir) {
-  const { gatoFormat, gatoOnly, ...rest } = await readSourceConfig(dir);
-  return { ...rest, kitFormat: gatoFormat, kitOnly: gatoOnly };
-}
-
-// src/kit/source.ts
+// src/source/fetch.ts
 import { join as join8, resolve as resolve2 } from "node:path";
 var REMOTE_PREFIXES = ["https://", "ssh://", "file://", "git@"];
 function isRemote(source) {
@@ -21943,9 +21922,9 @@ async function cloneKit(input2) {
   }
   return target;
 }
-async function cloneKitVersion(input2) {
+async function cloneSourceVersion(input2) {
   const target = await cloneKit(input2);
-  const config2 = await readSourceKitConfig(target);
+  const config2 = await readSourceConfig(target);
   if (config2.version !== input2.version) {
     throw new Error(
       `GatoJS checkout in ${target} has version ${config2.version}, expected ${input2.version}`
@@ -21953,16 +21932,16 @@ async function cloneKitVersion(input2) {
   }
   return target;
 }
-function kitSourceLocation(input2) {
+function sourceLocation(input2) {
   const source = input2.kitFlag ?? input2.envSource ?? input2.state.kitRepo;
   if (source.startsWith("-") || !isRemote(source) && looksLikeTransport(source)) {
     throw new Error(`Invalid GatoJS source: ${source}`);
   }
   return isRemote(source) ? source : resolve2(source);
 }
-async function resolveKitSource(input2) {
+async function resolveSource(input2) {
   const { state } = input2;
-  const source = kitSourceLocation(input2);
+  const source = sourceLocation(input2);
   if (isRemote(source)) {
     return cloneKit({
       source,
@@ -21972,7 +21951,7 @@ async function resolveKitSource(input2) {
       name: "gato"
     });
   }
-  const config2 = await readSourceKitConfig(source);
+  const config2 = await readSourceConfig(source);
   if (config2.version !== state.kitVersion) {
     throw new Error(
       `GatoJS checkout in ${source} has version ${config2.version}, the project uses ${state.kitVersion}`
@@ -22055,7 +22034,7 @@ async function rollbackAdd(input2) {
 }
 async function add(options) {
   const { projectDir, module, kitDir, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   if (module in state.modules) {
     throw new Error(`Module ${module} is already installed`);
   }
@@ -22064,7 +22043,7 @@ async function add(options) {
       `Module ${module} is a project module; rename it or remove its projectModules entry`
     );
   }
-  const config2 = await readSourceKitConfig(kitDir);
+  const config2 = await readSourceConfig(kitDir);
   const manifests = await readSourceManifests(kitDir);
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules)
@@ -22122,7 +22101,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
       packageJson = addDependencies(packageJson, manifest);
     }
     await writeFile4(packageJsonPath, packageJson);
-    await writeKitState(projectDir, { ...state, modules });
+    await writeState(projectDir, { ...state, modules });
   } catch (error62) {
     await rollbackAdd({
       projectDir,
@@ -22154,10 +22133,10 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   return { added };
 }
 async function addFromSource(options) {
-  const state = await readKitState(options.projectDir);
+  const state = await readState(options.projectDir);
   const tmpDir = await mkdtemp(join9(options.tmpRoot, "gato-add-"));
   try {
-    const kitDir = await resolveKitSource({
+    const kitDir = await resolveSource({
       kitFlag: options.kitFlag,
       envSource: options.envSource,
       state,
@@ -22260,7 +22239,10 @@ function withGeneratedSecrets(envText, variables, randomBytes2) {
   let text = envText;
   for (const { name, kind } of variables) {
     const line = new RegExp(`^${name}=.*$`, "m");
-    text = text.replace(line, () => `${name}=${generateSecret(kind, randomBytes2)}`);
+    text = text.replace(
+      line,
+      () => `${name}=${generateSecret(kind, randomBytes2)}`
+    );
   }
   return text;
 }
@@ -22374,14 +22356,14 @@ async function assemble(input2) {
   await writeFile5(
     packageLockPath,
     projectPackageLock(await readFile8(packageLockPath, "utf8"), {
-      kitOnly: config2.kitOnly,
+      kitOnly: config2.gatoOnly,
       names
     })
   );
-  await writeKitState(projectDir, {
+  await writeState(projectDir, {
     kitVersion: config2.version,
     kitRepo: config2.repo,
-    kitFormat: config2.kitFormat,
+    kitFormat: config2.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales,
     modules,
@@ -22483,8 +22465,8 @@ async function create(options) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
   assertKitDir(options.kitDir);
-  const config2 = await readSourceKitConfig(options.kitDir);
-  assertSupportedKitFormat(config2.kitFormat);
+  const config2 = await readSourceConfig(options.kitDir);
+  assertSupportedGatoFormat(config2.gatoFormat);
   const available = await readSourceManifests(options.kitDir);
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
@@ -22740,7 +22722,7 @@ async function keptSeedFiles(projectDir, files) {
 }
 async function remove(options) {
   const { projectDir, module, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   assertRemovable(state, module);
   const entry2 = state.modules[module];
   const absolutePaths = await Promise.all(
@@ -22775,7 +22757,7 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     await removeEmptyParents(projectDir, path2);
   }
   await writeFile6(packageJsonPath, nextPackageJson);
-  await writeKitState(projectDir, { ...state, modules });
+  await writeState(projectDir, { ...state, modules });
   await generate(projectDir);
   if (options.install) {
     try {
@@ -22874,7 +22856,7 @@ async function readIfExists4(path2) {
 }
 async function doctorFiles(options) {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const report = await checkGatoFiles({
     state,
     readProject: async (path2) => readIfExists4(await insideProject(projectDir, path2))
@@ -22907,8 +22889,8 @@ function selectManifests(modules, available, version2) {
     return manifest;
   });
 }
-async function readKitSnapshot(kitDir, modules, names) {
-  const config2 = await readSourceKitConfig(kitDir);
+async function readSourceSnapshot(kitDir, modules, names) {
+  const config2 = await readSourceConfig(kitDir);
   const manifests = selectManifests(
     modules,
     await readSourceManifests(kitDir),
@@ -23083,7 +23065,7 @@ function parseJson(raw, path2) {
   }
 }
 function migrateLegacyState(raw, path2) {
-  const parsed = kitStateSchema.safeParse(parseJson(raw, path2));
+  const parsed = stateSchema.safeParse(parseJson(raw, path2));
   if (!parsed.success) {
     throw new Error(`${path2}: ${parsed.error.message}`, {
       cause: parsed.error
@@ -23278,7 +23260,7 @@ function fromMigrated({
 }
 function parseCurrent2(raw, supported) {
   const state = parseStateFile(raw);
-  assertSupportedKitFormat(state.kitFormat, supported);
+  assertSupportedGatoFormat(state.kitFormat, supported);
   return state;
 }
 function contentOf2(side) {
@@ -23301,7 +23283,7 @@ async function readProjectState(projectDir) {
   let result;
   if (resolution === "use-current") {
     result = {
-      state: parseCurrent2(contentOf2(current), SUPPORTED_KIT_FORMATS),
+      state: parseCurrent2(contentOf2(current), SUPPORTED_GATO_FORMATS),
       legacyPresent: false,
       backupCurrent: false,
       steps: []
@@ -23881,7 +23863,7 @@ function nextState(state, target, undecided2) {
   return {
     ...state,
     kitVersion: target.version,
-    kitFormat: target.config.kitFormat,
+    kitFormat: target.config.gatoFormat,
     modules
   };
 }
@@ -23907,7 +23889,7 @@ async function writeUpdate(input2) {
     for (const write of input2.writes) {
       await applyWrite(projectDir, write);
     }
-    await writeKitState(projectDir, input2.state);
+    await writeState(projectDir, input2.state);
     if (input2.migrating) {
       await assertStateNotIgnored(projectDir);
     }
@@ -23934,7 +23916,7 @@ ${UNDO_HINT}`, {
   return { createdFiles, createdDirectories };
 }
 function inGatoLayout(base) {
-  if (base.config.kitFormat >= FIRST_GATO_FORMAT3) {
+  if (base.config.gatoFormat >= FIRST_GATO_FORMAT3) {
     return base;
   }
   const files = new Map(
@@ -23962,10 +23944,10 @@ function withOverlayMerges(plan, overlay, target) {
   };
 }
 function assertTargetFormat(target) {
-  if (target.config.kitFormat < FIRST_GATO_FORMAT3) {
+  if (target.config.gatoFormat < FIRST_GATO_FORMAT3) {
     throw new Error(legacyTargetMessage(target.version));
   }
-  assertSupportedKitFormat(target.config.kitFormat);
+  assertSupportedGatoFormat(target.config.gatoFormat);
 }
 async function fileWrite(projectDir, path2, action, content) {
   const absolute = await writableInsideProject(projectDir, path2);
@@ -24027,9 +24009,9 @@ async function update(options) {
   };
   const modules = Object.keys(state.modules);
   const base = inGatoLayout(
-    await readKitSnapshot(options.baseKitDir, modules, names)
+    await readSourceSnapshot(options.baseKitDir, modules, names)
   );
-  const target = await readKitSnapshot(options.targetKitDir, modules, names);
+  const target = await readSourceSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version2) {
     throw new Error(
       `Target GatoJS checkout has version ${target.version}, expected ${version2}`
@@ -24144,7 +24126,7 @@ async function bundleKitVersion(bundleKitDir2) {
   if (!existsSync5(join14(bundleKitDir2, "gato", "gato.json")) && !existsSync5(join14(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
-  return (await readSourceKitConfig(bundleKitDir2)).version;
+  return (await readSourceConfig(bundleKitDir2)).version;
 }
 async function delegateToTarget(input2) {
   const { args, targetKitDir } = input2;
@@ -24189,7 +24171,7 @@ async function updateFromSource(options) {
   if (!args.dryRun) {
     await assertCleanTree(projectDir);
   }
-  const source = kitSourceLocation({
+  const source = sourceLocation({
     kitFlag: args.kit,
     envSource: options.envSource,
     state
@@ -24202,7 +24184,7 @@ async function updateFromSource(options) {
   }
   const tmpDir = await mkdtemp3(join14(options.tmpRoot, "gato-update-"));
   try {
-    const clone2 = (version2, name) => cloneKitVersion({ source, version: version2, runner, tmpDir, name });
+    const clone2 = (version2, name) => cloneSourceVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
       return await delegateToTarget({
         projectDir,
@@ -24257,7 +24239,7 @@ async function gatoFilePath(projectDir, file2, state) {
 }
 async function eject(options) {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const path2 = await gatoFilePath(projectDir, options.file, state);
   const existing = state.ejected[path2];
   if (existing !== void 0) {
@@ -24269,7 +24251,7 @@ async function eject(options) {
   if (reason === "") {
     throw new Error(REASON_REQUIRED);
   }
-  await writeKitState(projectDir, {
+  await writeState(projectDir, {
     ...state,
     ejected: {
       ...state.ejected,
@@ -24282,9 +24264,9 @@ async function eject(options) {
 }
 async function undoEject(options) {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const path2 = await gatoFilePath(projectDir, options.file, state);
-  const snapshot = await readKitSnapshot(
+  const snapshot = await readSourceSnapshot(
     options.kitDir,
     Object.keys(state.modules),
     {
@@ -24309,7 +24291,7 @@ async function undoEject(options) {
     await mkdir7(dirname8(absolute), { recursive: true });
     await writeFile9(absolute, kitFile.content);
     await chmod4(absolute, kitFile.mode);
-    await writeKitState(projectDir, { ...state, ejected });
+    await writeState(projectDir, { ...state, ejected });
     if (REGION_FILES.includes(path2)) {
       await generate(projectDir);
     }
@@ -24323,8 +24305,8 @@ async function undoEject(options) {
   options.log(`Restored ${path2} from GatoJS ${state.kitVersion}`);
 }
 async function undoEjectFromSource(options) {
-  const state = await readKitState(options.projectDir);
-  const kitDir = await resolveKitSource({
+  const state = await readState(options.projectDir);
+  const kitDir = await resolveSource({
     kitFlag: options.kitFlag,
     envSource: options.envSource,
     state,
@@ -26219,7 +26201,7 @@ async function writeProjectState(dir, config2, manifests) {
   const path2 = join16(dir, GATO_STATE_PATH);
   const before = await readOptional2(path2);
   const { projectModules, ejected } = readExistingOwnState(before);
-  await writeKitState(dir, {
+  await writeState(dir, {
     kitVersion: config2.version,
     kitRepo: config2.repo,
     kitFormat: config2.gatoFormat,
@@ -26446,13 +26428,13 @@ var identity = {
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const tmpDir = await mkdtemp4(join17(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
     try {
-      const kitDir = await resolveKitSource({
+      const kitDir = await resolveSource({
         kitFlag: kit,
         envSource: kitSourceFromEnv(process.env),
         state,

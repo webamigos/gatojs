@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it, vi } from "vitest";
-import type { KitState, ModuleManifest } from "../../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import { checkGatoFiles } from "../files.js";
 
 function sha256(text: string): string {
@@ -32,9 +32,9 @@ function manifest(name: string, files: string[] = []): ModuleManifest {
 
 function stateWith(options: {
   modules: Record<string, Record<string, string>>;
-  ejected?: KitState["ejected"];
+  ejected?: GatoState["ejected"];
   projectModules?: string[];
-}): KitState {
+}): GatoState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
@@ -407,7 +407,7 @@ describe("checkGatoFiles", () => {
         "z-mod": {},
       };
       const files: Record<string, string> = {};
-      const ejected: KitState["ejected"] = {};
+      const ejected: GatoState["ejected"] = {};
       for (const [path, entry] of Object.entries(entries)) {
         const moduleFiles = modules[entry.module] ?? {};
         moduleFiles[path] =

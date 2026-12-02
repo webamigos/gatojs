@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import { readKitState, writeKitState } from "../kit-state.js";
-import type { KitState } from "../schema.js";
+import { readState, writeState } from "../state.js";
+import type { GatoState } from "../schema.js";
 
 let tmp: string;
 
@@ -50,7 +50,7 @@ const LEGACY_STATE_1_0_0 = {
   ejected: {},
 };
 
-const STATE_3_0_0: KitState = {
+const STATE_3_0_0: GatoState = {
   kitVersion: "3.0.0",
   kitRepo: "https://example.com/written.git",
   kitFormat: 13,
@@ -76,10 +76,10 @@ async function readJson(path: string): Promise<Record<string, unknown>> {
 const LEGACY_LAYOUT_MESSAGE =
   "This project uses the .wa/ layout of GatoJS 0.59 or older. Migrate it: npx gato-cli@latest update <version>";
 
-describe("readKitState reads only .gato/state.json", () => {
+describe("readState reads only .gato/state.json", () => {
   it("stops a project with only .wa/kit.json with the migrate message", async () => {
     await putJson(".wa/kit.json", LEGACY_STATE_1_0_0);
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       LEGACY_LAYOUT_MESSAGE,
     );
@@ -89,14 +89,14 @@ describe("readKitState reads only .gato/state.json", () => {
     await putJson(".wa/kit.json", LEGACY_STATE_1_0_0);
     await mkdir(join(tmp, ".gato"), { recursive: true });
     await writeFile(join(tmp, ".gato/phase"), "implement\n");
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       LEGACY_LAYOUT_MESSAGE,
     );
   });
 
   it("names .gato/state.json when neither state file exists", async () => {
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       `No .gato/state.json in ${tmp}; this is not a GatoJS project`,
     );
@@ -104,7 +104,7 @@ describe("readKitState reads only .gato/state.json", () => {
 
   it("rejects gatoFormat 12 at .gato/state.json", async () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 12 });
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       "This project uses GatoJS format 12; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
@@ -112,17 +112,17 @@ describe("readKitState reads only .gato/state.json", () => {
 
   it("rejects gatoFormat 1 at .gato/state.json", async () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 1 });
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       "This project uses GatoJS format 1; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 });
 
-describe("readKitState in the gato layout", () => {
+describe("readState in the gato layout", () => {
   it("maps the gato keys of .gato/state.json to the in-memory state", async () => {
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
-    expect(await readKitState(tmp)).toEqual({
+    expect(await readState(tmp)).toEqual({
       kitVersion: "2.0.0",
       kitRepo: "https://github.com/webamigos/gatojs.git",
       kitFormat: 13,
@@ -139,7 +139,7 @@ describe("readKitState in the gato layout", () => {
   it("reads .gato/state.json, not .wa/kit.json, when both exist", async () => {
     await putJson(".wa/kit.json", LEGACY_STATE_1_0_0);
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
-    const state = await readKitState(tmp);
+    const state = await readState(tmp);
     expect(state.kitVersion).toBe("2.0.0");
     expect(state.kitRepo).toBe("https://github.com/webamigos/gatojs.git");
     expect(state.project).toEqual({ name: "Acme", slug: "acme" });
@@ -147,7 +147,7 @@ describe("readKitState in the gato layout", () => {
 
   it("rejects gatoFormat 14 with the update gato-cli message", async () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 14 });
-    await expect(readKitState(tmp)).rejects.toHaveProperty(
+    await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
       "This project uses GatoJS format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
@@ -156,7 +156,7 @@ describe("readKitState in the gato layout", () => {
   it("rejects a .gato/state.json holding null with a ZodError", async () => {
     await mkdir(join(tmp, ".gato"), { recursive: true });
     await writeFile(join(tmp, ".gato/state.json"), "null\n");
-    const error: unknown = await readKitState(tmp).catch((caught) => caught);
+    const error: unknown = await readState(tmp).catch((caught) => caught);
     expect(error).toBeInstanceOf(ZodError);
     expect(error).toHaveProperty("name", "ZodError");
   });
@@ -167,14 +167,14 @@ describe("readKitState in the gato layout", () => {
       gatoFormat: 13,
       modules: {},
     });
-    await expect(readKitState(tmp)).rejects.toBeInstanceOf(Error);
+    await expect(readState(tmp)).rejects.toBeInstanceOf(Error);
   });
 });
 
-describe("writeKitState writes only .gato/state.json", () => {
+describe("writeState writes only .gato/state.json", () => {
   it("writes .gato/state.json with the gato keys in order when the project has it", async () => {
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
-    await writeKitState(tmp, STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
     const written = await readJson(".gato/state.json");
     expect(Object.keys(written)).toEqual(GATO_STATE_KEYS);
     expect(written).toEqual({
@@ -192,7 +192,7 @@ describe("writeKitState writes only .gato/state.json", () => {
 
   it("ends .gato/state.json with a newline and two-space indentation", async () => {
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
-    await writeKitState(tmp, STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
     const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(raw.startsWith('{\n  "gatoVersion": "3.0.0",\n')).toBe(true);
     expect(raw.endsWith("}\n")).toBe(true);
@@ -201,7 +201,7 @@ describe("writeKitState writes only .gato/state.json", () => {
   it("writes .gato/state.json and leaves .wa/kit.json byte for byte when the project has only it", async () => {
     await putJson(".wa/kit.json", LEGACY_STATE_1_0_0);
     const legacyBefore = await readFile(join(tmp, ".wa/kit.json"), "utf8");
-    await writeKitState(tmp, STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
     expect(Object.keys(await readJson(".gato/state.json"))).toEqual(
       GATO_STATE_KEYS,
     );
@@ -214,7 +214,7 @@ describe("writeKitState writes only .gato/state.json", () => {
     await putJson(".wa/kit.json", LEGACY_STATE_1_0_0);
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
     const legacyBefore = await readFile(join(tmp, ".wa/kit.json"), "utf8");
-    await writeKitState(tmp, STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
     expect((await readJson(".gato/state.json")).gatoVersion).toBe("3.0.0");
     expect(await readFile(join(tmp, ".wa/kit.json"), "utf8")).toBe(
       legacyBefore,
@@ -223,12 +223,12 @@ describe("writeKitState writes only .gato/state.json", () => {
 
   it("round-trips a state through .gato/state.json", async () => {
     await putJson(".gato/state.json", GATO_STATE_2_0_0);
-    await writeKitState(tmp, STATE_3_0_0);
-    expect(await readKitState(tmp)).toEqual(STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
+    expect(await readState(tmp)).toEqual(STATE_3_0_0);
   });
 
   it("writes .gato/state.json, not .wa/kit.json, in a directory with neither", async () => {
-    await writeKitState(tmp, STATE_3_0_0);
+    await writeState(tmp, STATE_3_0_0);
     expect((await readJson(".gato/state.json")).gatoVersion).toBe("3.0.0");
     expect(existsSync(join(tmp, ".wa/kit.json"))).toBe(false);
   });

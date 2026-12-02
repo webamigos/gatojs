@@ -8,7 +8,6 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { kitSync } from "../kit-sync.js";
 import { stateSync } from "../state-sync.js";
 
 const fixturesDir = join(
@@ -409,15 +408,15 @@ describe("stateSync on a directory that is not a GatoJS checkout", () => {
   });
 });
 
-describe("kitSync as a synonym of stateSync", () => {
+describe("stateSync as a synonym of stateSync", () => {
   it("writes the compatibility stubs on a gato/ checkout", async () => {
     dir = await copyFixture("gato-source");
     await rm(join(dir, "kit"), { recursive: true });
     await mkdir(join(dir, "kit/modules"), { recursive: true });
     await writeFile(join(dir, "kit/modules/legal.json"), "{}");
-    expect(await kitSync(dir)).toEqual({ changed: true });
+    expect(await stateSync(dir)).toEqual({ changed: true });
     expect(await readJson("kit/kit.json")).toEqual(STUB_CONFIG_2_0_0);
     expect(await stubModuleFiles()).toEqual(["audit-logs.json", "core.json"]);
-    expect(await kitSync(dir)).toEqual({ changed: false });
+    expect(await stateSync(dir)).toEqual({ changed: false });
   });
 });

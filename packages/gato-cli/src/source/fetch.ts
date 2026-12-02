@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
-import type { KitState } from "../manifest/schema.js";
+import type { GatoState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
-import { readSourceKitConfig } from "./kit-config.js";
+import { readSourceConfig } from "./config.js";
 
 const REMOTE_PREFIXES = ["https://", "ssh://", "file://", "git@"];
 
@@ -47,7 +47,7 @@ async function cloneKit(input: {
   return target;
 }
 
-export async function cloneKitVersion(input: {
+export async function cloneSourceVersion(input: {
   source: string;
   version: string;
   runner: Runner;
@@ -55,7 +55,7 @@ export async function cloneKitVersion(input: {
   name: string;
 }): Promise<string> {
   const target = await cloneKit(input);
-  const config = await readSourceKitConfig(target);
+  const config = await readSourceConfig(target);
   if (config.version !== input.version) {
     throw new Error(
       `GatoJS checkout in ${target} has version ${config.version}, expected ${input.version}`,
@@ -64,10 +64,10 @@ export async function cloneKitVersion(input: {
   return target;
 }
 
-export function kitSourceLocation(input: {
+export function sourceLocation(input: {
   kitFlag: string | null;
   envSource: string | undefined;
-  state: KitState;
+  state: GatoState;
 }): string {
   const source = input.kitFlag ?? input.envSource ?? input.state.kitRepo;
   if (
@@ -79,17 +79,17 @@ export function kitSourceLocation(input: {
   return isRemote(source) ? source : resolve(source);
 }
 
-export async function resolveKitSource(input: {
+export async function resolveSource(input: {
   kitFlag: string | null;
   envSource: string | undefined;
-  state: KitState;
+  state: GatoState;
   runner: Runner;
   tmpDir: string;
 }): Promise<string> {
   const { state } = input;
-  const source = kitSourceLocation(input);
+  const source = sourceLocation(input);
   if (isRemote(source)) {
-    // WHY: dotychczasowy kontrakt nie sprawdza wersji zdalnego klonu; cloneKitVersion by to zmienił
+    // WHY: dotychczasowy kontrakt nie sprawdza wersji zdalnego klonu; cloneSourceVersion by to zmienił
     return cloneKit({
       source,
       version: state.kitVersion,
@@ -98,7 +98,7 @@ export async function resolveKitSource(input: {
       name: "gato",
     });
   }
-  const config = await readSourceKitConfig(source);
+  const config = await readSourceConfig(source);
   if (config.version !== state.kitVersion) {
     throw new Error(
       `GatoJS checkout in ${source} has version ${config.version}, the project uses ${state.kitVersion}`,

@@ -4,7 +4,7 @@ import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
-import { readKitState, registeredModules } from "../manifest/kit-state.js";
+import { readState, registeredModules } from "../manifest/state.js";
 import {
   EXTENSION_POINTS_MD,
   EXTENSION_POINTS_TS,
@@ -121,7 +121,7 @@ async function featureEntries(
 export async function generate(
   projectDir: string,
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry = renderRegistry(features, state.locales, {

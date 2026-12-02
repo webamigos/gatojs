@@ -4,9 +4,9 @@ import { join } from "node:path";
 import {
   GATO_STATE_PATH,
   parseStateFile,
-  writeKitState,
-} from "../manifest/kit-state.js";
-import type { KitState, ModuleManifest } from "../manifest/schema.js";
+  writeState,
+} from "../manifest/state.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import { readSourceConfig, readSourceManifests } from "../source/config.js";
 import type { SourceConfig } from "../source/config.js";
 
@@ -27,7 +27,7 @@ async function readOptional(path: string): Promise<string | null> {
 
 function readExistingOwnState(
   raw: string | null,
-): Pick<KitState, "projectModules" | "ejected"> {
+): Pick<GatoState, "projectModules" | "ejected"> {
   if (raw === null) {
     return { projectModules: {}, ejected: {} };
   }
@@ -43,7 +43,7 @@ async function writeProjectState(
   const path = join(dir, GATO_STATE_PATH);
   const before = await readOptional(path);
   const { projectModules, ejected } = readExistingOwnState(before);
-  await writeKitState(dir, {
+  await writeState(dir, {
     kitVersion: config.version,
     kitRepo: config.repo,
     kitFormat: config.gatoFormat,
