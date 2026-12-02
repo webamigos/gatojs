@@ -176,7 +176,11 @@ describe("taskStrykerConfig", () => {
       checkers: [],
       mutate: ["src/a.ts:11-13"],
       concurrency: 2,
-      ignorePatterns: ["volumes", "reports"],
+      ignorePatterns: [
+        "volumes",
+        "reports",
+        "!/reports/mutation-task/vitest.related.config.ts",
+      ],
       timeoutMS: 15000,
       vitest: {
         pool: "forks",
