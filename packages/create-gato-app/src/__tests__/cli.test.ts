@@ -33,16 +33,16 @@ const NODE = "/usr/local/bin/node";
 const GATO = "/nm/gato-cli/dist/gato.mjs";
 const TAGS_PAGE_1 =
   "https://api.github.com/repos/webamigos/gatojs/tags?per_page=100&page=1";
-const CONTENTS_010 =
-  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.1.0";
-const CONTENTS_020 =
-  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.2.0";
-const API_TARBALL_010 =
-  "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.1.0";
-const CODELOAD_TARBALL_010 =
-  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.1.0";
-const CODELOAD_TARBALL_020 =
-  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.2.0";
+const CONTENTS_0600 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.60.0";
+const CONTENTS_0610 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.61.0";
+const API_TARBALL_0600 =
+  "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.60.0";
+const CODELOAD_TARBALL_0600 =
+  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.60.0";
+const CODELOAD_TARBALL_0610 =
+  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.61.0";
 
 const GATO_CREATE = "gato create";
 const GIT_INIT = "git init -q";
@@ -137,6 +137,7 @@ async function writeProject(
   extra: string,
   legacyState: boolean,
 ): Promise<void> {
+  await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, ".env"), `${PROJECT_ENV}${extra}`);
   await writeFile(join(projectDir, "docker-compose.yml"), KIT_COMPOSE);
   const [directory, file, key] = legacyState
@@ -419,7 +420,7 @@ describe("run: pomoc i wersja", () => {
 describe("run: błędy argumentów", () => {
   it.each([
     [
-      ["app", "--source", "../kit", "--gato-version", "0.1.0"],
+      ["app", "--source", "../kit", "--gato-version", "0.60.0"],
       "--source and --gato-version cannot be used together",
     ],
     [[], "Missing project directory."],
@@ -433,7 +434,7 @@ describe("run: błędy argumentów", () => {
     "%j kończy się kodem 1 bez pobierania i bez procesów",
     async (argv, message) => {
       const h = await harness({
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
       });
       await expect(run(argv, h.deps)).resolves.toBe(1);
       expect(output(h)).toContain(message);
@@ -447,7 +448,7 @@ describe("run: błędy argumentów", () => {
 describe("run: katalog docelowy i terminal", () => {
   it("istniejący niepusty katalog kończy się kodem 1 bez pobierania i procesów", async () => {
     const h = await harness({
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
     });
     await mkdir(h.projectDir);
     await writeFile(join(h.projectDir, "README.md"), "x");
@@ -471,7 +472,7 @@ describe("run: katalog docelowy i terminal", () => {
   it("bez terminala i bez --yes kończy się kodem 1 przed pobieraniem", async () => {
     const h = await harness({
       interactive: false,
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
     });
     await expect(run(["my-app"], h.deps)).resolves.toBe(1);
     expect(
@@ -1237,12 +1238,12 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       routes: {
         [TAGS_PAGE_1]: jsonResponse([
-          { name: "v0.1.0" },
-          { name: "v0.2.0" },
+          { name: "v0.60.0" },
+          { name: "v0.61.0" },
           { name: "v0.10.0-rc.1" },
         ]),
-        [CONTENTS_020]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_020]: bytesResponse([1]),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1250,8 +1251,8 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_020,
-      CODELOAD_TARBALL_020,
+      CONTENTS_0610,
+      CODELOAD_TARBALL_0610,
     ]);
   });
 
@@ -1259,15 +1260,15 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_010,
+      CONTENTS_0600,
     ]);
     expect(output(h)).toContain("too old");
     expect(h.calls).toEqual([]);
@@ -1278,14 +1279,14 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v20.0.0",
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
-    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_010]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_0600]);
     expect(output(h)).toContain(
       `Node 20.0.0 is too old: GatoJS needs Node ${KIT_NODE_RANGE}.`,
     );
@@ -1296,9 +1297,9 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: contentsResponse({ name: "gatojs" }),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: contentsResponse({ name: "gatojs" }),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1306,21 +1307,21 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
-      CONTENTS_010,
-      CODELOAD_TARBALL_010,
+      CONTENTS_0600,
+      CODELOAD_TARBALL_0600,
     ]);
   });
 
   it("niezrozumiały zakres Node kitu daje ostrzeżenie i sprawdzenie względem >=22", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: contentsResponse({ engines: { node: "22.x" } }),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: contentsResponse({ engines: { node: "22.x" } }),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -1333,19 +1334,19 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: "tok" },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([31, 139]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([31, 139]),
       },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
-      CONTENTS_010,
-      API_TARBALL_010,
+      CONTENTS_0600,
+      API_TARBALL_0600,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer tok",
@@ -1368,8 +1369,8 @@ describe("run: pobieranie kitu", () => {
   it("moduły pochodzą z pobranego kitu", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1377,7 +1378,7 @@ describe("run: pobieranie kitu", () => {
         [
           "my-app",
           "--gato-version",
-          "0.1.0",
+          "0.60.0",
           "--yes",
           "--skip-install",
           "--modules",
@@ -1392,19 +1393,19 @@ describe("run: pobieranie kitu", () => {
   it("bez tokenu pobiera z codeload bez Authorization", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
-      CONTENTS_010,
-      CODELOAD_TARBALL_010,
+      CONTENTS_0600,
+      CODELOAD_TARBALL_0600,
     ]);
     for (const call of h.fetchCalls) {
       expect(call.headers).not.toHaveProperty("Authorization");
@@ -1415,13 +1416,13 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       gh: "gho_fromgh\n",
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
@@ -1434,12 +1435,12 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       results: { [GATO_CREATE]: { code: 2, stderr: "boom" } },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(h.removed).toEqual(h.tempDirs);
     expect(h.removed).toHaveLength(1);
@@ -1454,12 +1455,12 @@ describe("run: pobieranie kitu", () => {
         stderr: "gzip: stdin: not in gzip format",
       },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("Could not extract");
     expect(h.removed).toEqual(h.tempDirs);
@@ -1471,12 +1472,12 @@ describe("run: pobieranie kitu", () => {
   it("404 na archiwum daje kod 1, podpowiada prywatne repozytorium i usuwa katalog tymczasowy", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: statusResponse(404),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: statusResponse(404),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("may be private");
     expect(h.removed).toEqual(h.tempDirs);
@@ -1486,15 +1487,15 @@ describe("run: pobieranie kitu", () => {
   it("404 na package.json kitu daje kod 1 bez pobierania archiwum", async () => {
     const h = await harness({
       routes: {
-        [CONTENTS_010]: statusResponse(404),
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [CONTENTS_0600]: statusResponse(404),
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("GitHub returned 404");
-    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_010]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_0600]);
     expect(h.calls).toEqual([]);
   });
 
@@ -1502,12 +1503,12 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
       routes: {
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: statusResponse(404),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: statusResponse(404),
       },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("404");
     expect(output(h)).not.toContain(SECRET);
@@ -1517,9 +1518,9 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [API_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
@@ -1569,10 +1570,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     routeByToken(h, {
       [TAGS_PAGE_1]: {
         withToken: statusResponse(401),
-        anonymous: jsonResponse([{ name: "v0.1.0" }, { name: "v0.2.0" }]),
+        anonymous: jsonResponse([{ name: "v0.60.0" }, { name: "v0.61.0" }]),
       },
-      [CONTENTS_020]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_020]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0610]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0610]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
@@ -1580,8 +1581,8 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
       TAGS_PAGE_1,
-      CONTENTS_020,
-      CODELOAD_TARBALL_020,
+      CONTENTS_0610,
+      CODELOAD_TARBALL_0610,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
@@ -1596,44 +1597,44 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
   it("401 na package.json kitu ponawia bez tokenu", async () => {
     const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
     routeByToken(h, {
-      [CONTENTS_010]: {
+      [CONTENTS_0600]: {
         withToken: statusResponse(401),
         anonymous: KIT_PACKAGE,
       },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
-    const contents = h.fetchCalls.filter((call) => call.url === CONTENTS_010);
+    const contents = h.fetchCalls.filter((call) => call.url === CONTENTS_0600);
     expect(contents.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
       undefined,
     ]);
-    expect(h.fetchCalls.at(-1)?.url).toBe(CODELOAD_TARBALL_010);
+    expect(h.fetchCalls.at(-1)?.url).toBe(CODELOAD_TARBALL_0600);
     expect(retryWarnings(h)).toBe(1);
   });
 
   it("401 na archiwum z API przechodzi na codeload bez tokenu", async () => {
     const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
     routeByToken(h, {
-      [CONTENTS_010]: { withToken: KIT_PACKAGE, anonymous: KIT_PACKAGE },
-      [API_TARBALL_010]: { withToken: statusResponse(401) },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0600]: { withToken: KIT_PACKAGE, anonymous: KIT_PACKAGE },
+      [API_TARBALL_0600]: { withToken: statusResponse(401) },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(
-        ["my-app", "--gato-version", "0.1.0", "--yes", "--skip-install"],
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
         h.deps,
       ),
     ).resolves.toBe(0);
-    const tarballs = h.fetchCalls.filter((call) => call.url !== CONTENTS_010);
+    const tarballs = h.fetchCalls.filter((call) => call.url !== CONTENTS_0600);
     expect(tarballs.map((call) => call.url)).toEqual([
-      API_TARBALL_010,
-      CODELOAD_TARBALL_010,
+      API_TARBALL_0600,
+      CODELOAD_TARBALL_0600,
     ]);
     expect(tarballs.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
@@ -1648,10 +1649,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     routeByToken(h, {
       [TAGS_PAGE_1]: {
         withToken: statusResponse(401),
-        anonymous: jsonResponse([{ name: "v0.1.0" }]),
+        anonymous: jsonResponse([{ name: "v0.60.0" }]),
       },
-      [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+      [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
@@ -1684,10 +1685,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       routeByToken(h, {
         [TAGS_PAGE_1]: {
           withToken: statusResponse(status),
-          anonymous: jsonResponse([{ name: "v0.1.0" }]),
+          anonymous: jsonResponse([{ name: "v0.60.0" }]),
         },
-        [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-        [CODELOAD_TARBALL_010]: { anonymous: bytesResponse([1]) },
+        [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+        [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
       });
       await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
       expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
@@ -1701,14 +1702,14 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
   it("401 bez żadnego tokenu nie jest ponawiane", async () => {
     const h = await harness();
     routeByToken(h, {
-      [CONTENTS_010]: { anonymous: KIT_PACKAGE },
-      [CODELOAD_TARBALL_010]: { anonymous: statusResponse(401) },
+      [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [CODELOAD_TARBALL_0600]: { anonymous: statusResponse(401) },
     });
     await expect(
-      run(["my-app", "--gato-version", "0.1.0", "--yes"], h.deps),
+      run(["my-app", "--gato-version", "0.60.0", "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(
-      h.fetchCalls.filter((call) => call.url === CODELOAD_TARBALL_010),
+      h.fetchCalls.filter((call) => call.url === CODELOAD_TARBALL_0600),
     ).toHaveLength(1);
     expect(retryWarnings(h)).toBe(0);
   });
@@ -1725,7 +1726,7 @@ describe("run: nazwa projektu", () => {
     async (target) => {
       const h = await harness({
         env: { GITHUB_TOKEN: SECRET },
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]) },
+        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
       });
       await expect(run([target, "--yes"], h.deps)).resolves.toBe(1);
       expect(lines(h)).toContain(
@@ -2100,18 +2101,18 @@ describe("run: GatoJS version and layout refusals", () => {
 
   it("refuses a downloaded checkout without gato/gato.json and removes the temp directory", async () => {
     const h = await harness({
-      legacySourceVersion: "0.1.0",
+      legacySourceVersion: "0.60.0",
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(1);
     expect(h.errors).toEqual([
-      "GatoJS 0.1.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.1.0",
+      "GatoJS 0.60.0 needs create-gato-app 0.3.19: npx create-gato-app@0.3.19 <dir> --kit-version 0.60.0",
     ]);
     expect(steps(h)).toEqual([]);
     expect(h.removed).toEqual(h.tempDirs);
@@ -2134,17 +2135,17 @@ describe("run: GatoJS wording and the deprecated --kit alias", () => {
   it("logs Downloading GatoJS v<version>… for a download", async () => {
     const h = await harness({
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.1.0" }]),
-        [CONTENTS_010]: KIT_PACKAGE,
-        [CODELOAD_TARBALL_010]: bytesResponse([1]),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(h.logs).toContain("Downloading GatoJS v0.1.0…");
+    expect(h.logs).toContain("Downloading GatoJS v0.60.0…");
     expect(h.logs.filter((line) => line.startsWith("Downloading"))).toEqual([
-      "Downloading GatoJS v0.1.0…",
+      "Downloading GatoJS v0.60.0…",
     ]);
   });
 
