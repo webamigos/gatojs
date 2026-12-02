@@ -8,7 +8,7 @@ GatoJS is a kit for multi-tenant business applications: sign-in, organizations, 
 
 Include what you have; a partial report is better than none:
 
-- the affected area (core, a kit module, the CLI) and the kit version (`kitVersion` in `.wa/kit.json`, or the commit);
+- the affected area (core, a GatoJS module, the CLI) and the GatoJS version (`gatoVersion` in `.gato/state.json`, or the commit);
 - steps to reproduce, or a proof of concept;
 - the impact as you understand it (for example: data from another organization, privilege escalation, account takeover).
 
@@ -29,14 +29,14 @@ In scope:
 - organization isolation (`getOrgContext()`, the runtime organization guard, `withoutTenantScope`);
 - authentication and roles (better-auth configuration, the superadmin and admin rules, impersonation, service mode);
 - the signup gate and invitations;
-- kit modules (`api-keys`, `audit-logs`, `uploads`) and the CLI that assembles projects.
+- GatoJS modules (`api-keys`, `audit-logs`, `uploads`) and the CLI that assembles projects.
 
 Out of scope:
 
 - vulnerabilities in third-party dependencies with no GatoJS-specific impact: report them upstream (we still want to know if GatoJS makes one exploitable);
-- projects built from GatoJS that changed the affected kit code;
+- projects built from GatoJS that changed the affected GatoJS code;
 - findings that need a compromised machine, server or administrator account.
 
 ## Supported versions
 
-Security fixes go to the latest released kit version. Projects pick them up by moving to that version.
+Security fixes go to the latest released GatoJS version. Projects pick them up by moving to that version.
