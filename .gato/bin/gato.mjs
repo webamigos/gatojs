@@ -21922,7 +21922,7 @@ async function cloneKit(input2) {
   }
   return target;
 }
-async function cloneSourceVersion(input2) {
+async function cloneSourceCheckout(input2) {
   const target = await cloneKit(input2);
   const config2 = await readSourceConfig(target);
   if (config2.version !== input2.version) {
@@ -21930,7 +21930,10 @@ async function cloneSourceVersion(input2) {
       `GatoJS checkout in ${target} has version ${config2.version}, expected ${input2.version}`
     );
   }
-  return target;
+  return { dir: target, config: config2 };
+}
+async function cloneSourceVersion(input2) {
+  return (await cloneSourceCheckout(input2)).dir;
 }
 function sourceLocation(input2) {
   const source = input2.kitFlag ?? input2.envSource ?? input2.state.kitRepo;
@@ -23435,7 +23438,7 @@ async function readOwnershipState(projectDir) {
   const raw = await readOptionalText(join12(projectDir, STATE_PATH));
   return raw === null ? {} : JSON.parse(raw);
 }
-async function leftoverLines(projectDir) {
+async function leftoverLines(projectDir, except = []) {
   const state = await readOwnershipState(projectDir);
   const { stdout } = await execFileAsync(
     "git",
@@ -23445,7 +23448,7 @@ async function leftoverLines(projectDir) {
   const files = [];
   for (const path2 of new Set(stdout.split("\0"))) {
     const content = path2 === "" ? null : await readOptionalText(join12(projectDir, path2));
-    if (content !== null && !content.includes("\0") && (hasConflictMarker(content) || !isGatoOwned(state, path2))) {
+    if (content !== null && !except.includes(path2) && !content.includes("\0") && (hasConflictMarker(content) || !isGatoOwned(state, path2))) {
       files.push({ path: path2, content });
     }
   }
@@ -24120,8 +24123,13 @@ async function update(options) {
   try {
     await generate(projectDir);
   } catch (error62) {
+    const migrationLines = migrating ? [...await leftoverLines(projectDir, GENERATED_FILES), ...undoLines] : [];
     throw new Error(
-      `Updated to GatoJS ${version2}, but generate failed. Run: npm run gato -- generate`,
+      [
+        `Updated to GatoJS ${version2}, but generate failed. Run: npm run gato -- generate`,
+        ...migrationLines,
+        ...options.install ? [] : installLine
+      ].join("\n"),
       { cause: error62 }
     );
   }
@@ -24209,11 +24217,21 @@ async function updateFromSource(options) {
   try {
     const clone2 = (version2, name) => cloneSourceVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
+      const target = await cloneSourceCheckout({
+        source,
+        version: args.version,
+        runner,
+        tmpDir,
+        name: "target"
+      });
+      if (target.config.gatoFormat < FIRST_GATO_FORMAT3) {
+        throw new Error(legacyTargetMessage(args.version));
+      }
       return await delegateToTarget({
         projectDir,
         args,
         source,
-        targetKitDir: await clone2(args.version, "target"),
+        targetKitDir: target.dir,
         runner
       });
     }
