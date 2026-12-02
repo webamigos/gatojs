@@ -40,7 +40,7 @@ describe("gatojs.yml CLI names", () => {
   });
 
   it("creates the matrix app from the checkout with --source", () => {
-    expect(linesWith("matrix-app")).toEqual([
+    expect(linesWith("gato.mjs create")).toEqual([
       '        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"',
     ]);
   });
