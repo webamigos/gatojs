@@ -29,13 +29,13 @@ anything.)
 ## Commands
 
 ```
-gato create <dir> [options]   assemble a new project from a kit checkout (--kit is required)
+gato create <dir> [options]   assemble a new project from a GatoJS checkout (--source is required)
 gato add <module>             copy a kit module into the project, add its npm deps, regenerate
 gato remove <module>          remove a module's files and unused deps, regenerate
 gato list                     installed modules, modules available in the kit, project modules
 gato update <version>         move core and kit modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and wa:* regions from .wa/kit.json
-gato kit sync                 refresh .wa/kit.json from kit/ (only inside the kit repository)
+gato state sync               refresh .gato/state.json from gato/ (only inside the GatoJS repository)
 gato help                     also --help, -h
 gato version                  also --version, -v
 ```
@@ -46,13 +46,13 @@ An unknown command, or no command, prints the usage to stderr and exits with cod
 
 ```bash
 git clone https://github.com/webamigos/gatojs.git ~/gatojs
-gato create ./my-app --kit ~/gatojs
-gato create ./my-app --kit ~/gatojs --yes --modules audit-logs,api-keys --no-install
+gato create ./my-app --source ~/gatojs
+gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-install
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--kit <path>` | Local GatoJS checkout the project is assembled from. Required for `gato`. |
+| `--source <path>` | Local GatoJS checkout the project is assembled from. Required for `gato`. |
 | `--modules a,b` | Kit modules to install. `--modules ""` (and `--yes` without this option) means core only. |
 | `--locales pl,en` | App languages; `pl` and `en` are allowed, `pl` is required (default `pl,en`). |
 | `--title <text>` | Display name (default: from the directory name). |
@@ -87,7 +87,7 @@ gato generate
 After `add` and `remove` the database schema changes: create and commit a migration. `add` does not
 touch `.env`; copy the module's new variables from the `wa:modules` region of `.env.example`.
 
-`gato update <version> [--kit <source>] [--dry-run] [--no-install]` needs a clean git tree (except
+`gato update <version> [--source <source>] [--dry-run] [--no-install]` needs a clean git tree (except
 with `--dry-run`, which only prints the plan). Conflicts leave markers and exit with code 1; details in
 [kit/README.md](../README.md).
 
@@ -95,9 +95,8 @@ with `--dry-run`, which only prints the plan). Conflicts leave markers and exit 
 
 In this order:
 
-1. `--kit <source>`;
-2. the `GATO_KIT_SOURCE` environment variable (the older name `WA_KIT_SOURCE` still works; an empty value
-   counts as unset);
+1. `--source <source>`;
+2. the `GATO_SOURCE` environment variable (an empty value counts as unset);
 3. `kitRepo` from `.wa/kit.json`, cloned at the tag `v<kitVersion>` with `git clone --depth 1`.
 
 `update` clones its source at two tags, `v<kitVersion>` (the base of the merge) and `v<version>`, so its

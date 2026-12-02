@@ -460,7 +460,7 @@ export async function update(
   const target = await readKitSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version) {
     throw new Error(
-      `Target kit has version ${target.version}, expected ${version}`,
+      `Target GatoJS checkout has version ${target.version}, expected ${version}`,
     );
   }
   assertTargetFormat(target);
@@ -610,9 +610,9 @@ async function delegateToTarget(input: {
         join(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
-        "--from-kit",
+        "--from-source",
         targetKitDir,
-        "--kit",
+        "--source",
         input.source,
         ...flags,
       ],
@@ -663,7 +663,7 @@ export async function updateFromSource(options: {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`,
     );
   }
-  const tmpDir = await mkdtemp(join(options.tmpRoot, "wa-update-"));
+  const tmpDir = await mkdtemp(join(options.tmpRoot, "gato-update-"));
   try {
     const clone = (version: string, name: string) =>
       cloneKitVersion({ source, version, runner, tmpDir, name });

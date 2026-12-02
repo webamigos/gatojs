@@ -76,7 +76,7 @@ export function validateProjectModules(state: KitState): void {
     }
     if (key in state.modules) {
       throw new Error(
-        `Module ${key} is both a kit module and a project module`,
+        `Module ${key} is both a GatoJS module and a project module`,
       );
     }
     for (const required of manifest.requires) {

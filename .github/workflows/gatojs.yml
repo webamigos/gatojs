@@ -34,7 +34,7 @@ jobs:
         run: npm run verify --prefix packages/gato-cli
 
       - name: Kit state and generated files are up to date
-        run: npm run gato -- kit sync && npm run gato -- generate && git diff --exit-code
+        run: npm run gato -- state sync && npm run gato -- generate && git diff --exit-code
 
       - name: Bundle is up to date
         run: git diff --exit-code -- .gato/bin/gato.mjs
@@ -133,13 +133,13 @@ jobs:
 
       - name: Creates a project from the checked-out kit
         run: |
-          "$GATO" create "$RUNNER_TEMP/gato-app" --kit "$GITHUB_WORKSPACE" --yes --no-install --no-git
+          "$GATO" create "$RUNNER_TEMP/gato-app" --source "$GITHUB_WORKSPACE" --yes --no-install --no-git
           test -f "$RUNNER_TEMP/gato-app/.gato/state.json"
 
       - name: Lists modules and regenerates inside the project
         working-directory: ${{ runner.temp }}/gato-app
         run: |
-          "$GATO" list --kit "$GITHUB_WORKSPACE"
+          "$GATO" list --source "$GITHUB_WORKSPACE"
           "$GATO" generate
 
   assemble:
@@ -193,7 +193,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Create project from the checked-out kit
-        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --kit "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
 
       - name: Test gates are in the project
         working-directory: ${{ runner.temp }}/matrix-app

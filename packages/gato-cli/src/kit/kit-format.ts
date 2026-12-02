@@ -14,7 +14,7 @@ export function assertSupportedKitFormat(
 ): void {
   if (!supported.includes(format)) {
     throw new Error(
-      `This project uses kit format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`,
+      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`,
     );
   }
 }

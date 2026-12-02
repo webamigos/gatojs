@@ -37,15 +37,18 @@ import {
   type CliIdentity,
 } from "./cli.js";
 
-declare const __CLI_NAME__: CliIdentity["name"];
+declare const __CLI_DISTRIBUTION__: CliIdentity["distribution"];
 declare const __CLI_VERSION__: string;
 
-const identity: CliIdentity = { name: __CLI_NAME__, version: __CLI_VERSION__ };
+const identity: CliIdentity = {
+  distribution: __CLI_DISTRIBUTION__,
+  version: __CLI_VERSION__,
+};
 
 async function listCommand(kit: string | null): Promise<void> {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);
-  const tmpDir = await mkdtemp(join(tmpdir(), "wa-list-"));
+  const tmpDir = await mkdtemp(join(tmpdir(), "gato-list-"));
   try {
     let available: Awaited<ReturnType<typeof readSourceManifests>> | null =
       null;
@@ -80,7 +83,7 @@ async function ejectCommand(argv: string[]): Promise<void> {
     });
     return;
   }
-  const tmpDir = await mkdtemp(join(tmpdir(), "wa-eject-"));
+  const tmpDir = await mkdtemp(join(tmpdir(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -119,7 +122,7 @@ async function main(argv: string[]): Promise<number> {
     return meta.exitCode;
   }
   const [command] = argv;
-  if (command === "state" || command === "kit") {
+  if (command === "state") {
     const { changed } = await stateSync(process.cwd());
     console.log(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
@@ -163,7 +166,7 @@ async function main(argv: string[]): Promise<number> {
     parseDoctorArgs(argv.slice(1));
     const { exitCode } = await doctorFiles({
       projectDir: process.cwd(),
-      cli: commandPrefix(identity.name),
+      cli: commandPrefix(identity.distribution),
       log: console.log,
     });
     return exitCode;
@@ -195,14 +198,14 @@ async function main(argv: string[]): Promise<number> {
       ...parsed,
       cliSource: cliSource === null ? null : resolve(cliSource),
       cliDependency: cliDependency({
-        name: identity.name,
+        distribution: identity.distribution,
         version: identity.version,
         cliSource,
         cwd: process.cwd(),
       }),
       kitDir: createKitDir({
         kitFlag: kit,
-        name: identity.name,
+        distribution: identity.distribution,
         bundleDir: dirname(fileURLToPath(import.meta.url)),
       }),
       runner: spawnRunner,
