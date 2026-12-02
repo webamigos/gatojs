@@ -61,7 +61,7 @@ services:
       db:
         condition: service_healthy
     restart: "no"
-  # wa:services:start
+  # gato:services:start
   minio:
     image: cgr.dev/chainguard/minio:latest@sha256:3b6e40c30ecd5cea627e382ff0b82ca841f58c52294578787043ee80c8ef7c82
     profiles: ["s3"]
@@ -100,7 +100,7 @@ services:
       interval: 2s
       timeout: 2s
       retries: 45
-  # wa:services:end
+  # gato:services:end
 
 volumes:
   postgres-data: {}

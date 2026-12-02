@@ -4,8 +4,9 @@
     "src/manifest/",
     "src/assemble/",
     "src/commands/",
-    "src/kit/",
-    "src/update/"
+    "src/update/",
+    "src/migrate/",
+    "src/source/"
   ],
   "allowed": [
     {
@@ -21,13 +22,6 @@
       "original": "end === undefined",
       "replacement": "false",
       "reason": "equivalent: ends.length !== 1 already rules out a missing end; the condition only narrows the type for TypeScript"
-    },
-    {
-      "file": "src/commands/kit-sync.ts",
-      "mutator": "ConditionalExpression",
-      "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
-      "replacement": "true",
-      "reason": "equivalent: on an error other than ENOENT, writeKitState throws the same error on write; at most the place of the error changes"
     },
     {
       "file": "src/manifest/schema.ts",
@@ -58,21 +52,21 @@
       "reason": "message only: rejecting duplicates is tested; the message text is not a contract"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "ObjectLiteral",
       "original": "{\n      maxBuffer: 64 * 1024 * 1024,\n    }",
       "replacement": "{}",
       "reason": "deliberate configuration constant: buffer for large repositories; the fixture fits in the default"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "ConditionalExpression",
       "original": "(error as { code?: unknown }).code === GIT_FATAL_EXIT_CODE",
       "replacement": "true",
       "reason": "message only: another git error (e.g. missing binary) gets the not-a-repository message instead of the original; behaviour (rejection) is unchanged"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "MethodExpression",
       "original": "stdout.split(\"\\0\").filter(Boolean).sort(compareCodePoint)",
       "replacement": "stdout.split(\"\\0\").filter(Boolean)",
@@ -98,6 +92,279 @@
       "original": "{ mode: 0o600 }",
       "replacement": "{}",
       "reason": "equivalent: right after the write, chmod(envPath, 0o600) sets the same permissions on .env"
+    },
+    {
+      "file": "src/migrate/cli-dependency.ts",
+      "mutator": "Regex",
+      "original": "/^[\\^~=]/",
+      "replacement": "/[\\^~=]/",
+      "reason": "equivalent: a non-leading operator character leaves a rest that can never parse as x.y.z, and a whole-parsing string holds no operator"
+    },
+    {
+      "file": "src/migrate/package-json.ts",
+      "mutator": "ConditionalExpression",
+      "original": "value === null",
+      "replacement": "false",
+      "reason": "equivalent: for null the function returns value, which is null"
+    },
+    {
+      "file": "src/migrate/resolve-state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n      cause: error,\n    }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "ConditionalExpression",
+      "original": "beforeEntries.length === after.length",
+      "replacement": "true",
+      "reason": "equivalent: renaming never adds entries; a shorter list fails the per-index name check"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "OptionalChaining",
+      "original": "after[index]?.[0]",
+      "replacement": "after[index][0]",
+      "reason": "equivalent: every() runs only after the length check passed"
+    },
+    {
+      "file": "src/migrate/scripts.ts",
+      "mutator": "OptionalChaining",
+      "original": "after[index]?.[1]",
+      "replacement": "after[index][1]",
+      "reason": "equivalent: [1] is read only after [0] matched"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    throw new Error(`${path}: ${(error as Error).message}`, { cause: error });\n  }",
+      "replacement": "{}",
+      "reason": "message only: the schema step still throws with the path prefix"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "CallExpression",
+      "original": "throw new Error(`${path}: ${(error as Error).message}`, { cause: error });",
+      "replacement": ";",
+      "reason": "message only: same as the catch block"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ cause: error }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/migrate/state.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n      cause: parsed.error,\n    }",
+      "replacement": "{}",
+      "reason": "message only: cause is diagnostic"
+    },
+    {
+      "file": "src/source/config.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string (lines 64 and 130)"
+    },
+    {
+      "file": "src/source/config.ts",
+      "mutator": "StringLiteral",
+      "original": "\"legacy\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: the layout is only compared with \"gato\""
+    },
+    {
+      "file": "src/commands/state-sync.ts",
+      "mutator": "ConditionalExpression",
+      "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
+      "replacement": "true",
+      "reason": "equivalent: on an error other than ENOENT, the write of .wa/kit.json or of the stub that follows throws the same error; at most the place of the error changes (moved from kit-sync.ts)"
+    },
+    {
+      "file": "src/manifest/state.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string"
+    },
+    {
+      "file": "src/generate/regions.ts",
+      "mutator": "Regex",
+      "original": "/\\r?\\n/",
+      "replacement": "/\\r\\n/",
+      "reason": "equivalent: hasMarker is a substring search and markers contain no line break, so the split does not change the result"
+    },
+    {
+      "file": "src/generate/registry.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ hasGatoConfig: false }",
+      "replacement": "{}",
+      "reason": "equivalent: undefined hasGatoConfig is falsy and undefined layout defaults to \"wa\""
+    },
+    {
+      "file": "src/manifest/state.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof raw !== \"object\"",
+      "replacement": "false",
+      "reason": "equivalent: parsed JSON is never undefined; null is still caught, and any other non-object fails the Zod schema with the same error"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "ConditionalExpression",
+      "original": "currentContent !== null",
+      "replacement": "true",
+      "reason": "equivalent: tracked is consulted only when both state files exist; git ls-files on a missing file returns false"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "ConditionalExpression",
+      "original": "packageJson !== null",
+      "replacement": "true",
+      "reason": "equivalent: JSON.parse(null) is null and asRecord(null) yields no change"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent (line 311): findLegacyMentions drops an entry without content"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "ConditionalExpression",
+      "original": "path === \"\"",
+      "replacement": "false",
+      "reason": "equivalent: the empty path reads the project directory, EISDIR gives null"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "StringLiteral",
+      "original": "\"\"",
+      "replacement": "\"Stryker was here!\"",
+      "reason": "equivalent: same as path === \"\""
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "MethodExpression",
+      "original": "stdout.trim()",
+      "replacement": "stdout",
+      "reason": "message only: trailing newline in the M7 error text"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "MethodExpression",
+      "original": "input.writes\n      .filter(({ file }) => file.action !== \"removed\")",
+      "replacement": "input.writes",
+      "reason": "equivalent: a removed file has an original, so the originals filter drops it"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ConditionalExpression",
+      "original": "file.action !== \"removed\"",
+      "replacement": "true",
+      "reason": "equivalent: same as the filter above"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "StringLiteral",
+      "original": "\"removed\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: same as the filter above"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ConditionalExpression",
+      "original": "base.config.gatoFormat >= FIRST_GATO_FORMAT",
+      "replacement": "false",
+      "reason": "equivalent: migrateBaseFile is idempotent on gato-layout content"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "EqualityOperator",
+      "original": "base.config.gatoFormat >= FIRST_GATO_FORMAT",
+      "replacement": "base.config.gatoFormat > FIRST_GATO_FORMAT",
+      "reason": "equivalent: migrateBaseFile is idempotent on gato-layout content"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return base;\n  }",
+      "replacement": "{}",
+      "reason": "equivalent: migrateBaseFile is idempotent on gato-layout content"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ConditionalExpression",
+      "original": "content === null",
+      "replacement": "false",
+      "reason": "equivalent: mode of a removed write is never used"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "StringLiteral",
+      "original": "\"added\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: applyWrite and createdFiles only check for \"removed\""
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "StringLiteral",
+      "original": "\"updated\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: applyWrite and createdFiles only check for \"removed\""
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ConditionalExpression",
+      "original": "!input.planned.has(path)",
+      "replacement": "true",
+      "reason": "equivalent: the later plan write of the same path wins; originals are captured before any write"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ArrowFunction",
+      "original": "({ file }) => file.path",
+      "replacement": "() => undefined",
+      "reason": "equivalent: same as !input.planned.has(path)"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent (line 497): a missing relative path passes writableInsideProject"
+    },
+    {
+      "file": "src/migrate/apply.ts",
+      "mutator": "ConditionalExpression",
+      "original": "cliVersion === undefined",
+      "replacement": "false",
+      "reason": "equivalent: migrateCliDependency leaves the range unchanged when the version does not parse, so package.json stays as it was"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[LEGACY_STATE_PATH]",
+      "replacement": "[]",
+      "reason": "equivalent: removing .wa/kit.json goes through fileWrite, which runs the same writableInsideProject check before writeUpdate starts; same message, nothing written"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "MethodExpression",
+      "original": "[...plan.files, ...merges].sort((a, b) =>\n      compareCodePoint(a.path, b.path),\n    )",
+      "replacement": "[...plan.files, ...merges]",
+      "reason": "equivalent: planReport sorts the report itself; the write order does not change the result, errors or the undo line"
+    },
+    {
+      "file": "src/commands/update.ts",
+      "mutator": "ArrowFunction",
+      "original": "(a, b) =>\n      compareCodePoint(a.path, b.path)",
+      "replacement": "() => undefined",
+      "reason": "equivalent: same as the sort above"
     }
   ]
 }

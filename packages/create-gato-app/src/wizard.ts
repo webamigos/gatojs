@@ -18,8 +18,8 @@ import {
   SUFFIX_LENGTH,
   wizardEnvValues,
 } from "./env-file.js";
-import type { SpawnResult } from "./kit-download.js";
-import { readKitModules } from "./kit-modules.js";
+import type { SpawnResult } from "./source-download.js";
+import { readSourceModules } from "./source-modules.js";
 import { displayDir, nextSteps, type Outcome } from "./next-steps.js";
 import { collectAnswers, type Answers } from "./questions.js";
 
@@ -275,13 +275,27 @@ async function commit(context: Context, version: string): Promise<boolean> {
   return true;
 }
 
-async function kitVersionOf(projectDir: string): Promise<string> {
-  const state = JSON.parse(
-    await readFile(join(projectDir, ".wa/kit.json"), "utf8"),
-  ) as {
-    kitVersion?: unknown;
-  };
-  return typeof state.kitVersion === "string" ? state.kitVersion : "unknown";
+async function readStateFile(
+  projectDir: string,
+  path: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return JSON.parse(await readFile(join(projectDir, path), "utf8")) as Record<
+      string,
+      unknown
+    >;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function gatoVersionOf(projectDir: string): Promise<string> {
+  const gatoState = await readStateFile(projectDir, ".gato/state.json");
+  const version = gatoState?.gatoVersion;
+  return typeof version === "string" ? version : "unknown";
 }
 
 function profilesFor(answers: Answers): string[] {
@@ -301,12 +315,12 @@ export async function runWizard(
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
-    modules: await readKitModules(kitDir),
+    modules: await readSourceModules(kitDir),
     prompter: deps.prompter,
   });
   await assemble(context, args, kitDir, answers);
   const envText = await writeWizardEnv(context, answers);
-  const version = await kitVersionOf(projectDir);
+  const version = await gatoVersionOf(projectDir);
   const profiles = profilesFor(answers);
   const outcome: Outcome = {
     dir: displayDir(deps.cwd, projectDir),

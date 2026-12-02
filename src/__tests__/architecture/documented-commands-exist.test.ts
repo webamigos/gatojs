@@ -21,13 +21,13 @@ describe("findUndocumentedCommands", () => {
 
   it("ignoruje argumenty po nazwie skryptu", () => {
     expect(
-      findUndocumentedCommands("npm run wa -- generate", { wa: "x" }),
+      findUndocumentedCommands("npm run gato -- generate", { gato: "x" }),
     ).toEqual([]);
   });
 
   it("nie dokleja argumentów do nazwy brakującego skryptu", () => {
-    expect(findUndocumentedCommands("npm run wa -- generate", {})).toEqual([
-      "npm run wa",
+    expect(findUndocumentedCommands("npm run gato -- generate", {})).toEqual([
+      "npm run gato",
     ]);
   });
 

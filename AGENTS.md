@@ -6,13 +6,13 @@ Read `AGENTS.project.md` first when it exists: project rules there win over gene
 
 ## What this is
 
-A Next.js app assembled from the **GatoJS** kit: the core (auth, organizations, users, account, dashboard)
-plus modules. `.wa/kit.json` records the kit state.
+A Next.js app assembled from **GatoJS**: the core (auth, organizations, users, account, dashboard)
+plus modules. `.gato/state.json` records the GatoJS state.
 
-**Core and module code comes from the GatoJS kit (`.wa/kit.json`); send general fixes to the `webamigos/gatojs` repo.**
-Make project-specific changes locally; send fixes that would help other projects to the kit as a PR.
+**Core and module code comes from GatoJS (`.gato/state.json`); send general fixes to the `webamigos/gatojs` repo.**
+Make project-specific changes locally; send fixes that would help other projects to the GatoJS repository as a PR.
 
-Kit documentation: https://docs.gatojs.com. It describes the latest kit version; the project's version is in `.wa/kit.json`.
+GatoJS documentation: https://docs.gatojs.com. It describes the latest GatoJS version; the project's version is in `.gato/state.json`.
 
 ## Priorities
 
@@ -24,8 +24,8 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 
 | Task | Where to look |
 | --- | --- |
-| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run wa -- eject` |
-| New feature or module | skill `gato-new-module`; `projectModules` in `.wa/kit.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
+| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run gato -- eject` |
+| New feature or module | skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
 | Query or command on organization data | `src/shared/lib/auth/org-context.ts`; "Data and organizations" below; https://docs.gatojs.com/concepts/organizations |
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
@@ -37,7 +37,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
-| Generated files, `wa` CLI | `npm run wa -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
+| Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json`; https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
@@ -57,9 +57,9 @@ npm run test:mutation:integration   # Stryker under the integration tests (needs
 npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports
 npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's files
 npm run admin:create -- --email <email>   # first admin + first organization
-npm run wa -- generate   # refresh generated files and the .claude/skills links
-npm run wa -- skills link   # only the .claude/skills links (also run by postinstall)
-npm run wa -- update <version>   # move the project to a newer kit version
+npm run gato -- generate   # refresh generated files and the .claude/skills links
+npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
+npm run gato -- update <version>   # move the project to a newer GatoJS version
 npx prisma migrate dev --name <name>     # new migration
 ```
 
@@ -67,13 +67,13 @@ npx prisma migrate dev --name <name>     # new migration
 
 - Project skills live in `.agents/skills/<name>/SKILL.md`, the one copy every agent reads (Codex and Cursor read
   `.agents/skills` natively). Add your own skills there too.
-- Claude Code reads only `.claude/skills/`, so `npm run wa -- generate`, `npm run wa -- skills link` and `postinstall`
+- Claude Code reads only `.claude/skills/`, so `npm run gato -- generate`, `npm run gato -- skills link` and `postinstall`
   create `.claude/skills/<name>` as a link to `.agents/skills/<name>` (a relative symlink; a junction on Windows).
   The links are git-ignored. A real directory in `.claude/skills/` is never overwritten: the command warns instead.
   On a fresh clone without an install (Claude Code on the web), the `SessionStart` hook in `.claude/settings.json` runs the link step.
 - Hooks (`.claude/hooks/`) and the test subagents (`.claude/agents/`) work only in Claude Code. Other agents follow the
   same rules themselves: while `.gato/phase` says `implement`, don't edit `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`;
-  no comments in code (rules below); never edit a Gato file or a generated file (`npm run wa -- doctor --files`, part of
+  no comments in code (rules below); never edit a Gato file or a generated file (`npm run gato -- doctor --files`, part of
   `npm run verify`, reports a changed Gato file); run `test-writer` and `test-reviewer` as separate sessions with the
   agent file as the prompt.
 
@@ -122,18 +122,20 @@ npx prisma migrate dev --name <name>     # new migration
 - A module does not edit core files. The only joining points: the generated files `src/modules.generated.ts`,
   `src/modules.client.generated.ts`, `src/modules.data.generated.ts`, `src/server-registry.generated.ts`
   (worker-safe: no Next.js or React imports) and marker regions:
-  - `prisma/schema/auth.prisma`, `prisma/schema/organizations.prisma`: `// wa:relations:start/end`
-  - `.env.example`: `# wa:modules:start/end`
-  - `docker-compose.yml`: `# wa:services:start/end`
-  - `docker-compose.selfhost.yml`: `# wa:services:start/end`
-  - `.env.selfhost.example`: `# wa:modules:start/end`
-- Gato files (a content hash in `modules.*.files` of `.wa/kit.json`) are protected: use an extension point from
-  `EXTENSION_POINTS.md`, or `npm run wa -- eject <file> --reason "<why>"`. The `.claude/hooks/protect-gato-files.mjs`
+  - `prisma/schema/auth.prisma`, `prisma/schema/organizations.prisma`: `// gato:relations:start/end`
+  - `.env.example`: `# gato:modules:start/end`
+  - `docker-compose.yml`: `# gato:services:start/end`
+  - `docker-compose.selfhost.yml`: `# gato:services:start/end`
+  - `.env.selfhost.example`: `# gato:modules:start/end`
+  - `.github/workflows/ci.yml`, `.github/workflows/mutation.yml`: `# gato:ci-integration:start/end`
+  - `Dockerfile`, `docker/worker.Dockerfile`: `# gato:workspaces:start/end`
+- Gato files (a content hash in `modules.*.files` of `.gato/state.json`) are protected: use an extension point from
+  `EXTENSION_POINTS.md`, or `npm run gato -- eject <file> --reason "<why>"`. The `.claude/hooks/protect-gato-files.mjs`
   hook blocks edits of one and of generated files.
-- Don't edit generated files or regions by hand. Run `npm run wa -- generate`. CI checks that `generate` leaves no diff.
-- Features written in the project (not from the kit) have an entry in `projectModules` in `.wa/kit.json`: just a
-  `manifest` (with `src/features/<x>/**` in `files`), no version or hashes. `wa generate` registers them after the kit
-  modules; `wa kit sync` leaves them alone. Core tests compare the registry with core modules only (`src/test/core-modules.ts`),
+- Don't edit generated files or regions by hand. Run `npm run gato -- generate`. CI checks that `generate` leaves no diff.
+- Features written in the project (not from GatoJS) have an entry in `projectModules` in `.gato/state.json`: just a
+  `manifest` (with `src/features/<x>/**` in `files`), no version or hashes. `gato generate` registers them after the GatoJS
+  modules; `gato state sync` leaves them alone. Core tests compare the registry with core modules only (`src/test/core-modules.ts`),
   so a new feature doesn't require changing core files.
 - Every module: `src/features/<x>/module.ts` with `export default defineModule({...})`; optionally `env.ts`
   (`envSchema`), `auth.ts` (`authPlugin`), `auth-client.ts` (`authClientPlugin`), `i18n/{pl,en}.json`.
@@ -272,7 +274,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   logic (auth, organizations, roles, guards, sign-up) can't have gaps.
 - Full run: `npm run test:mutation` (Stryker, incremental mode, report in `reports/mutation/`).
   It's not part of `npm run verify` or automatic CI: mutations run locally (the reviewer on every
-  task, a full run before a kit release). `.github/workflows/mutation.yml` runs only when triggered by hand
+  task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only when triggered by hand
   (`workflow_dispatch`). The run fails below the `thresholds.break` threshold (75%, baseline 77%).
   Never lower the threshold to let a change through.
 - **Critical-file gate** (`npm run test:mutation:gate`, `mutation-gate.json`): in files on the `critical` list

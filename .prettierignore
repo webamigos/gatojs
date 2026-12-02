@@ -16,6 +16,6 @@ src/extension-points.generated.ts
 EXTENSION_POINTS.md
 reports
 .stryker-tmp
-.wa/bin
-.wa/kit.json
 deploy/helm/*/templates
+kit/kit.json
+kit/modules/*.json

@@ -42,7 +42,7 @@ function textOf(result: Awaited<ReturnType<typeof mergeFile>>) {
 
 async function mergeDirs() {
   return (await readdir(tmpdir())).filter((name) =>
-    name.startsWith("wa-merge-"),
+    name.startsWith("gato-merge-"),
   );
 }
 
@@ -97,13 +97,13 @@ describe("mergeFile", () => {
     const result = textOf(
       await merge(
         ".env.example",
-        "A=1\n# wa:modules:start\nBASE=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nPROJEKT=1\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nKIT=2\n# wa:modules:end\nB=2\n",
+        "A=1\n# gato:modules:start\nBASE=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nPROJEKT=1\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nKIT=2\n# gato:modules:end\nB=2\n",
       ),
     );
     expect(result).toEqual({
-      content: "A=1\n# wa:modules:start\n# wa:modules:end\nB=2\n",
+      content: "A=1\n# gato:modules:start\n# gato:modules:end\nB=2\n",
       conflicts: 0,
     });
   });
@@ -112,13 +112,13 @@ describe("mergeFile", () => {
     const result = textOf(
       await merge(
         "notes.txt",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\nB=2\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\nB=2\n",
       ),
     );
     expect(result).toEqual({
-      content: "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\nB=2\n",
+      content: "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\nB=2\n",
       conflicts: 0,
     });
   });
@@ -143,7 +143,7 @@ describe("mergeFile", () => {
     },
   );
 
-  it("nie zostawia katalogu wa-merge-* po udanym scaleniu i po konflikcie", async () => {
+  it("nie zostawia katalogu gato-merge-* po udanym scaleniu i po konflikcie", async () => {
     const before = await mergeDirs();
     await merge("src/a.ts", "a\n", "b\n", "a\n");
     await merge("src/a.ts", "a\nb\nc\n", "a\nprojekt\nc\n", "a\nkit\nc\n");
@@ -249,7 +249,7 @@ describe("mergeFile z fałszywym gitem", () => {
     ]);
     const paths = [lines[9], lines[11], lines[13]] as string[];
     for (const path of paths) {
-      expect(basename(dirname(path)).startsWith("wa-merge-")).toBe(true);
+      expect(basename(dirname(path)).startsWith("gato-merge-")).toBe(true);
     }
     expect([lines[10], lines[12], lines[14]]).toEqual([
       "TRESC:PROJEKT",

@@ -29,7 +29,9 @@
     "playwright-report",
     "test-results",
     "docs",
-    ".gato",
+    "/.gato/*",
+    "!/.gato/state.json",
+    "!/.gato/bin/",
     ".superpowers",
     ".worktrees",
     ".claude/skills"

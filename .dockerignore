@@ -16,6 +16,7 @@ playwright.config.ts
 test-results
 playwright-report
 src/generated
+gato
 kit
 docs
 deploy

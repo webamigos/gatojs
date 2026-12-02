@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fileHash } from "../../assemble/hash.js";
 import { REGION_FILES } from "../../generate/targets.js";
 import { planUpdate } from "../plan.js";
-import type { KitFile, KitSnapshot } from "../snapshot.js";
+import type { KitFile, SourceSnapshot } from "../snapshot.js";
 
 type FileSpec = string | Buffer | { content: string | Buffer; mode: number };
 
@@ -17,14 +17,14 @@ function snapshot(
   version: string,
   files: Record<string, FileSpec>,
   seedFiles: string[] = [],
-): KitSnapshot {
+): SourceSnapshot {
   return {
     version,
     config: {
       version,
       repo: "webamigos/wa-kit",
-      kitFormat: 2,
-      kitOnly: [],
+      gatoFormat: 2,
+      gatoOnly: [],
       placeholders: { projectName: "", projectSlug: "", projectSnake: "" },
       placeholderFiles: [],
       generatedFiles: [],
@@ -411,19 +411,19 @@ describe("planUpdate", () => {
 
   it("aktualizuje plik z regionami, gdy projekt różni się od bazy tylko treścią regionu", async () => {
     expect(REGION_FILES).toContain(".env.example");
-    const base = "A=1\n# wa:modules:start\nBASE=0\n# wa:modules:end\n";
+    const base = "A=1\n# gato:modules:start\nBASE=0\n# gato:modules:end\n";
     expect(
       await plan({
         base: { ".env.example": base },
         target: {
           ".env.example": {
-            content: "A=2\n# wa:modules:start\nBASE=0\n# wa:modules:end\n",
+            content: "A=2\n# gato:modules:start\nBASE=0\n# gato:modules:end\n",
             mode: 0o600,
           },
         },
         project: {
           ".env.example":
-            "A=1\n# wa:modules:start\nPROJEKT=1\n# wa:modules:end\n",
+            "A=1\n# gato:modules:start\nPROJEKT=1\n# gato:modules:end\n",
         },
         recordedHashes: { ".env.example": recorded(".env.example", base) },
       }),
@@ -434,7 +434,7 @@ describe("planUpdate", () => {
           action: "updated",
           reason: null,
           content: Buffer.from(
-            "A=2\n# wa:modules:start\nBASE=0\n# wa:modules:end\n",
+            "A=2\n# gato:modules:start\nBASE=0\n# gato:modules:end\n",
           ),
           mode: 0o600,
         },
@@ -444,16 +444,17 @@ describe("planUpdate", () => {
   });
 
   it("nie planuje niczego dla pliku z regionami, gdy projekt różni się od kitu tylko treścią regionu", async () => {
-    const base = "A=1\n# wa:modules:start\nBASE=0\n# wa:modules:end\n";
+    const base = "A=1\n# gato:modules:start\nBASE=0\n# gato:modules:end\n";
     expect(
       await plan({
         base: { ".env.example": base },
         target: {
-          ".env.example": "A=2\n# wa:modules:start\nKIT=0\n# wa:modules:end\n",
+          ".env.example":
+            "A=2\n# gato:modules:start\nKIT=0\n# gato:modules:end\n",
         },
         project: {
           ".env.example":
-            "A=2\n# wa:modules:start\nPROJEKT=1\n# wa:modules:end\n",
+            "A=2\n# gato:modules:start\nPROJEKT=1\n# gato:modules:end\n",
         },
         recordedHashes: { ".env.example": recorded(".env.example", base) },
       }),

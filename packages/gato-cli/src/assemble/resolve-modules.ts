@@ -1,5 +1,5 @@
 import { compareModuleNames } from "../compare.js";
-import { matchFiles } from "../kit/files.js";
+import { matchFiles } from "../source/files.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 
 const CORE = "core";

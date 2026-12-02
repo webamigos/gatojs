@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { KitState, ModuleManifest } from "../../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import { list } from "../list.js";
 
 function manifest(
@@ -30,11 +30,11 @@ function manifest(
 function stateWith(
   installed: ModuleManifest[],
   projectModules: ModuleManifest[] = [],
-): KitState {
+): GatoState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 1,
+    kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
     modules: Object.fromEntries(
@@ -55,7 +55,7 @@ const demo = manifest("demo", "1.0.0", "Demo");
 const needsDemo = manifest("needs-demo", "1.0.0", "Wymaga dema", ["demo"]);
 
 function render(options: {
-  state: KitState;
+  state: GatoState;
   available: ModuleManifest[] | null;
   availableError?: string | null;
 }): string[] {
@@ -174,7 +174,7 @@ describe("list", () => {
       "Installed:",
       "  core 0.1.0",
       "  demo 1.0.0",
-      "Available: could not fetch the kit (brak sieci)",
+      "Available: could not fetch GatoJS (brak sieci)",
     ]);
   });
 
@@ -222,7 +222,7 @@ describe("list", () => {
     ).toEqual([
       "Installed:",
       "  core 0.1.0",
-      "Available: could not fetch the kit (brak sieci)",
+      "Available: could not fetch GatoJS (brak sieci)",
       "Project modules:",
       "  notes — Notatki",
     ]);

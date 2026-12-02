@@ -3,7 +3,7 @@ import { checkGatoFiles } from "../doctor/files.js";
 import type { GatoFilesReport } from "../doctor/files.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
-import { readKitState } from "../manifest/kit-state.js";
+import { readState } from "../manifest/state.js";
 import { insideProject } from "./remove.js";
 
 // WHY: mirrors TARGET_ENVS and the NODE_ENV derivation in @gatojs/env (packages/env/src/target-env.ts);
@@ -74,7 +74,7 @@ export function doctorFilesReport(
     ...report.ejected.map(ejectedLine),
     ...report.staleEjected.map(
       (path) =>
-        `  stale     ${path}: no longer a GatoJS file; remove it from ejected in .wa/kit.json`,
+        `  stale     ${path}: no longer a GatoJS file; remove it from ejected in .gato/state.json`,
     ),
   ];
   if (lines.length === 0) {
@@ -117,7 +117,7 @@ export async function doctorFiles(options: {
   env?: ProcessEnv;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const report = await checkGatoFiles({
     state,
     readProject: async (path) =>

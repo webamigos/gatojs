@@ -20,7 +20,7 @@ describe(".env.example against the core env schema from @gatojs/env", () => {
 
   it("declares ADMIN_IMPERSONATION=false outside the modules region", () => {
     const source = readEnvExample();
-    const coreSection = source.split("# wa:modules:start")[0];
+    const coreSection = source.split("# gato:modules:start")[0];
     expect(dotenv.parse(coreSection).ADMIN_IMPERSONATION).toBe("false");
     expect(parseEnv(dotenv.parse(source), []).ADMIN_IMPERSONATION).toBe(false);
   });

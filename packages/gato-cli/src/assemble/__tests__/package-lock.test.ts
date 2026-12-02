@@ -252,7 +252,7 @@ describe("projectPackageLock", () => {
 function findRepoRoot(start: string): string {
   let dir = resolve(start);
   while (!(
-    existsSync(join(dir, "kit/kit.json")) &&
+    existsSync(join(dir, "gato/gato.json")) &&
     existsSync(join(dir, "packages/gato-cli/package.json"))
   )) {
     const parent = dirname(dir);
@@ -265,14 +265,14 @@ function findRepoRoot(start: string): string {
 describe("projectPackageLock on the real kit lock", () => {
   const repoRoot = findRepoRoot(import.meta.dirname);
   const kitConfig = JSON.parse(
-    readFileSync(join(repoRoot, "kit/kit.json"), "utf8"),
-  ) as { kitOnly: string[] };
+    readFileSync(join(repoRoot, "gato/gato.json"), "utf8"),
+  ) as { gatoOnly: string[] };
   const realLock = readFileSync(join(repoRoot, "package-lock.json"), "utf8");
 
   function assembled(): Lock {
     return JSON.parse(
       projectPackageLock(realLock, {
-        kitOnly: kitConfig.kitOnly,
+        kitOnly: kitConfig.gatoOnly,
         names: { name: "Acme Crm", slug: "acme-crm", snake: "acme_crm" },
       }),
     ) as Lock;

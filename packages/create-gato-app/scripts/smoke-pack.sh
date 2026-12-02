@@ -88,7 +88,7 @@ assert_env() {
 
 app="$work_dir/smoke-app"
 if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
-  "$creator" "$app" --kit "$kit_dir" --yes --skip-docker --cli-source "$gato_tarball" "$@" | tee "$work_dir/app.log"
+  "$creator" "$app" --source "$kit_dir" --yes --skip-docker --cli-source "$gato_tarball" "$@" | tee "$work_dir/app.log"
   test -d "$app/node_modules" || fail "the wizard did not run npm install"
   [ "$(git -C "$app" rev-list --count HEAD)" = "1" ] || fail "the project does not have exactly one commit"
   [ -z "$(git -C "$app" status --porcelain)" ] ||
@@ -99,14 +99,14 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
     fail "next steps list npm install although the wizard ran it"
   fi
 else
-  "$creator" "$app" --kit "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" "$@"
+  "$creator" "$app" --source "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" "$@"
 fi
-test -f "$app/.wa/kit.json" || fail "no .wa/kit.json in the project"
+test -f "$app/.gato/state.json" || fail "no .gato/state.json in the project"
 assert_env "$app" BETTER_AUTH_SECRET '^[A-Za-z0-9_-]{43}$'
 assert_env "$app" COMPOSE_PROJECT_NAME '^smoke-app-[a-z0-9]{6}$'
 
 secrets_app="$work_dir/secrets-app"
-"$creator" "$secrets_app" --kit "$kit_dir" --yes --skip-install --no-git --modules api-keys,uploads \
+"$creator" "$secrets_app" --source "$kit_dir" --yes --skip-install --no-git --modules api-keys,uploads \
   --storage s3 --s3-endpoint https://s3.example.com --s3-access-key-id SMOKEKEY --s3-secret-access-key smoke/secret+1 \
   >/dev/null
 assert_env "$secrets_app" API_KEY_PEPPER '^[A-Za-z0-9_-]{43}$'
@@ -119,7 +119,7 @@ assert_env "$app" SMTP_URL '^smtp://localhost:1025$'
 assert_env "$app" MAIL_PROVIDER '^$'
 
 mail_app="$work_dir/mail-app"
-"$creator" "$mail_app" --kit "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" \
+"$creator" "$mail_app" --source "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" \
   --mail-provider console "$@" >/dev/null
 assert_env "$mail_app" MAIL_PROVIDER '^console$'
 assert_env "$mail_app" SMTP_URL '^$'
@@ -148,19 +148,19 @@ EOF
 
 [ "$(dependency_of "$app")" = "file:$gato_tarball" ] ||
   fail "the project does not use the packed gato-cli: $(dependency_of "$app")"
-for kit_only in kit packages/gato-cli packages/create-gato-app; do
+for kit_only in gato kit .wa packages/gato-cli packages/create-gato-app; do
   [ ! -e "$app/$kit_only" ] || fail "kit-only $kit_only reached the project"
 done
 
 registry_app="$work_dir/registry-app"
-"$creator" "$registry_app" --kit "$kit_dir" --yes --no-install --no-git
+"$creator" "$registry_app" --source "$kit_dir" --yes --no-install --no-git
 [ "$(dependency_of "$registry_app")" = "^$gato_version" ] ||
   fail "a project without --cli-source should depend on gato-cli ^$gato_version"
 kit_only_lock_entries=$(node -e '
   const lock = require(process.argv[1]);
-  const kitOnly = Object.keys(lock.packages).filter((key) => /(^|\/)(gato-cli|create-gato-app)$/.test(key) || /^packages\/(gato-cli|create-gato-app)\//.test(key));
-  if (lock.name !== "registry-app") kitOnly.push(`name ${lock.name}`);
-  console.log(kitOnly.join(" "));
+  const repositoryOnly = Object.keys(lock.packages).filter((key) => /(^|\/)(gato-cli|create-gato-app)$/.test(key) || /^packages\/(gato-cli|create-gato-app)\//.test(key));
+  if (lock.name !== "registry-app") repositoryOnly.push(`name ${lock.name}`);
+  console.log(repositoryOnly.join(" "));
 ' "$registry_app/package-lock.json")
 [ -z "$kit_only_lock_entries" ] ||
   fail "the project lockfile keeps kit-only entries: $kit_only_lock_entries"
@@ -187,7 +187,7 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
   sleep 1
   busy_app="$work_dir/busy-app"
   busy_status=0
-  DB_PORT="$busy_port" "$creator" "$busy_app" --kit "$kit_dir" --yes --cli-source "$gato_tarball" \
+  DB_PORT="$busy_port" "$creator" "$busy_app" --source "$kit_dir" --yes --cli-source "$gato_tarball" \
     >"$work_dir/busy.log" 2>&1 || busy_status=$?
   kill "$holder"
   [ "$busy_status" = "1" ] || fail "a busy port should end with exit code 1, got $busy_status:"$'\n'"$(cat "$work_dir/busy.log")"

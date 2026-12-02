@@ -1,11 +1,22 @@
+export function hasRegion(content: string, marker: string): boolean {
+  return content
+    .split(/\r?\n/)
+    .some(
+      (line) =>
+        line.includes(`gato:${marker}:start`) ||
+        line.includes(`gato:${marker}:end`),
+    );
+}
+
 export function replaceRegion(
   content: string,
   file: string,
   marker: string,
   body: string,
 ): string {
-  const startToken = `wa:${marker}:start`;
-  const endToken = `wa:${marker}:end`;
+  const region = `gato:${marker}`;
+  const startToken = `${region}:start`;
+  const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
   const starts = indicesOf(lines, startToken);
@@ -19,7 +30,7 @@ export function replaceRegion(
     end === undefined ||
     end <= start
   ) {
-    throw new Error(`${file}: malformed region wa:${marker}`);
+    throw new Error(`${file}: malformed region ${region}`);
   }
   const bodyLines =
     body === ""
@@ -31,7 +42,7 @@ export function replaceRegion(
     )
   ) {
     throw new Error(
-      `${file}: content of region wa:${marker} contains a region marker`,
+      `${file}: content of region ${region} contains a region marker`,
     );
   }
   return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(

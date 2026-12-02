@@ -1,0 +1,5 @@
+model Organization {
+  id String @id
+  // gato:relations:start
+  // gato:relations:end
+}

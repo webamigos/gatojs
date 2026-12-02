@@ -9,7 +9,12 @@ describe("gatoCreateCommand", () => {
         gatoBin: "/g.mjs",
         kitDir: "/k",
         projectDir: "/w/acme-shop",
-        answers: { modules: ["uploads"], locales: ["pl", "en"], title: "Acme Shop", adminEmail: "a@b.co" },
+        answers: {
+          modules: ["uploads"],
+          locales: ["pl", "en"],
+          title: "Acme Shop",
+          adminEmail: "a@b.co",
+        },
         cliSource: "/c.tgz",
       }),
     ).toEqual({
@@ -26,7 +31,7 @@ describe("gatoCreateCommand", () => {
         "--title=Acme Shop",
         "--admin-email=a@b.co",
         "--cli-source=/c.tgz",
-        "--kit=/k",
+        "--source=/k",
       ],
     });
   });
@@ -38,7 +43,12 @@ describe("gatoCreateCommand", () => {
         gatoBin: "/g.mjs",
         kitDir: "/k",
         projectDir: "/w/acme-shop",
-        answers: { modules: [], locales: ["pl"], title: "Acme Shop", adminEmail: null },
+        answers: {
+          modules: [],
+          locales: ["pl"],
+          title: "Acme Shop",
+          adminEmail: null,
+        },
         cliSource: null,
       }),
     ).toEqual({
@@ -53,7 +63,7 @@ describe("gatoCreateCommand", () => {
         "--modules=",
         "--locales=pl",
         "--title=Acme Shop",
-        "--kit=/k",
+        "--source=/k",
       ],
     });
   });
@@ -64,12 +74,32 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/g.mjs",
       kitDir: "/k",
       projectDir: "/w/acme-shop",
-      answers: { modules: ["demo", "needs-demo", "uploads"], locales: ["pl"], title: "-Acme", adminEmail: null },
+      answers: {
+        modules: ["demo", "needs-demo", "uploads"],
+        locales: ["pl"],
+        title: "-Acme",
+        adminEmail: null,
+      },
       cliSource: null,
     });
     expect(args).toContain("--modules=demo,needs-demo,uploads");
     expect(args).toContain("--title=-Acme");
     expect(args).not.toContain("-Acme");
+  });
+
+  it("passes the checkout as --source= and never as --kit=", () => {
+    const { args } = gatoCreateCommand({
+      nodePath: "/n",
+      gatoBin: "/g.mjs",
+      kitDir: "/k",
+      projectDir: "/w/app",
+      answers: { modules: [], locales: ["pl"], title: "App", adminEmail: null },
+      cliSource: null,
+    });
+    expect(args.filter((arg) => arg.startsWith("--source="))).toEqual([
+      "--source=/k",
+    ]);
+    expect(args.some((arg) => arg.startsWith("--kit"))).toBe(false);
   });
 
   it("nigdy nie uruchamia wa.mjs kitu", () => {

@@ -13,7 +13,7 @@ Verified against the code: branch `feat/module-encryption`, 2026-11-23.
 
 Sources:
 
-- `kit/modules/encryption.json`
+- `gato/modules/encryption.json`
 - `packages/crypto/src/` (`envelope.ts`, `aes-gcm.ts`, `master-key.ts`, `key-provider.ts`, `local-key-provider.ts`,
   `probe.ts`, `assert-encryption-available.ts`) with tests in `__tests__/`
 - `src/features/encryption/` (`module.ts`, `env.ts`, `services/encryption-key-provider.ts`,
@@ -37,7 +37,7 @@ The module adds no UI, no route and no Compose service. It adds:
 | `@gatojs/crypto` (project package, copied like any GatoJS file) | `packages/crypto/` |
 | Model `OrganizationDataKey`, table `organization_data_keys` | `prisma/schema/encryption.prisma`, relation `dataKey` on `Organization` |
 | `encryptForOrganization`, `decryptForOrganization`, `OrganizationDataKeyMissingError` | `src/features/encryption/services/organization-encryption.ts` |
-| `ENCRYPTION_PROVIDER`, `ENCRYPTION_MASTER_KEY` | `src/features/encryption/env.ts`, `.env.example` region `wa:modules` |
+| `ENCRYPTION_PROVIDER`, `ENCRYPTION_MASTER_KEY` | `src/features/encryption/env.ts`, `.env.example` region `gato:modules` |
 
 Out of scope in this version:
 
@@ -55,11 +55,11 @@ Do not add the module for data the database is allowed to read (filters, sorting
 ## Install and remove
 
 ```bash
-npm run wa -- add encryption
+npm run gato -- add encryption
 npx prisma migrate dev --name add-encryption
 ```
 
-Then set `ENCRYPTION_MASTER_KEY` in `.env` (next section). `npm run wa -- remove encryption` removes the files; the
+Then set `ENCRYPTION_MASTER_KEY` in `.env` (next section). `npm run gato -- remove encryption` removes the files; the
 `organization_data_keys` table stays until a migration drops it, and payloads written by other modules stay
 unreadable without it.
 

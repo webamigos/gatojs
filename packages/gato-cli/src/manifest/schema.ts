@@ -44,7 +44,7 @@ const localesSchema = z
     message: "locales must not contain duplicates",
   });
 
-export const kitStateSchema = z.object({
+export const stateSchema = z.object({
   kitVersion: z.string(),
   kitRepo: z.string().default(DEFAULT_KIT_REPO),
   kitFormat: z.number().int().positive().default(1),
@@ -71,4 +71,4 @@ export const kitStateSchema = z.object({
     .default({}),
 });
 
-export type KitState = z.infer<typeof kitStateSchema>;
+export type GatoState = z.infer<typeof stateSchema>;

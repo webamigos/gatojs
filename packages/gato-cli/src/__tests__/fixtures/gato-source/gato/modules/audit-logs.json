@@ -1,0 +1,11 @@
+{
+  "name": "audit-logs",
+  "version": "0.4.0",
+  "description": "Audit log fixture",
+  "requires": ["core"],
+  "files": ["src/features/audit-logs/**"],
+  "dependencies": {},
+  "env": [],
+  "schemaRelations": [{ "model": "User", "field": "auditLogs AuditLog[]" }],
+  "compose": null
+}

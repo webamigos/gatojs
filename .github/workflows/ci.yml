@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Regenerate wa files
-        run: npm run wa -- generate
+        run: npm run gato -- generate
 
       - name: Generated files are up to date
         run: git diff --exit-code
@@ -70,7 +70,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # wa:ci-integration:start
+      # gato:ci-integration:start
       - name: Start MinIO
         run: |
           docker run -d --name minio -p 9000:9000 \
@@ -89,7 +89,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
             -e AWS_DEFAULT_REGION=us-east-1 \
             amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb s3://wa-app-uploads
-      # wa:ci-integration:end
+      # gato:ci-integration:end
 
       - name: Integration tests
         run: npm run test:integration

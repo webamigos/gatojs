@@ -1,0 +1,6 @@
+name: acme
+services:
+  # wa:services:start
+  demo:
+    image: demo:latest
+  # wa:services:end

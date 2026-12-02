@@ -262,7 +262,7 @@ describe("resolveKitVersion", () => {
       resolveKitVersion({ requested: null, fetch, token: null }),
     );
     expect(message).toContain("No v<x.y.z> tag found");
-    expect(message).toContain("--kit-version");
+    expect(message).toContain("--gato-version");
   });
 });
 
@@ -361,9 +361,9 @@ describe.each(calls)("HTTP errors in $label", ({ what, invoke }) => {
     async (status) => {
       const message = await messageOf(invoke(failingFetch(status), null));
       expect(message).toBe(
-        `GitHub returned ${status} for ${what}. This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --kit <path> to use a local GatoJS checkout.`,
+        `GitHub returned ${status} for ${what}. This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --source <path> to use a local GatoJS checkout.`,
       );
-      expect(message).not.toContain("--kit-version");
+      expect(message).not.toContain("--gato-version");
     },
   );
 
@@ -372,9 +372,9 @@ describe.each(calls)("HTTP errors in $label", ({ what, invoke }) => {
     async (status) => {
       const message = await messageOf(invoke(failingFetch(status), SECRET));
       expect(message).toBe(
-        `GitHub returned ${status} for ${what}. This is a rate limit or missing access: wait for the limit to reset, check that your token can read webamigos/gatojs, or pass --kit <path> to use a local GatoJS checkout.`,
+        `GitHub returned ${status} for ${what}. This is a rate limit or missing access: wait for the limit to reset, check that your token can read webamigos/gatojs, or pass --source <path> to use a local GatoJS checkout.`,
       );
-      expect(message).not.toContain("--kit-version");
+      expect(message).not.toContain("--gato-version");
       expect(message).not.toContain(SECRET);
     },
   );
@@ -421,10 +421,10 @@ describe.each(calls)("HTTP error wording in $label", ({ invoke }) => {
   });
 
   it.each([null, SECRET])(
-    "500 (token %s) does not suggest --kit-version",
+    "500 (token %s) does not suggest --gato-version",
     async (token) => {
       const message = await messageOf(invoke(failingFetch(500), token));
-      expect(message).not.toContain("--kit-version");
+      expect(message).not.toContain("--gato-version");
     },
   );
 

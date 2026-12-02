@@ -17,11 +17,12 @@ const REPO_DIRECTORIES = [
   ".claude/",
   ".agents/",
   ".github/",
+  "gato/",
   "kit/",
   "docs/",
 ];
 
-const KIT_ONLY_DIRECTORIES = ["docs/", "kit/"];
+const KIT_ONLY_DIRECTORIES = ["docs/", "gato/", "kit/"];
 
 const ROOT_FILE =
   /^[\w.-]+\.(md|json|jsonc|ya?ml|toml|example)$|^[\w.-]+\.config\.(ts|mts|js|mjs|cjs)$/;

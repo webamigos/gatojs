@@ -2,15 +2,11 @@ import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { GENERATED_FILES, generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
-import { resolveKitSource } from "../kit/source.js";
-import {
-  KIT_STATE_PATH,
-  readKitState,
-  writeKitState,
-} from "../manifest/kit-state.js";
-import type { KitState } from "../manifest/schema.js";
+import { resolveSource } from "../source/fetch.js";
+import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
+import type { GatoState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
-import { readKitSnapshot } from "../update/snapshot.js";
+import { readSourceSnapshot } from "../update/snapshot.js";
 import { recordedHashes } from "../doctor/files.js";
 import { insideProject } from "./remove.js";
 import { rememberOriginal, restoreOriginal } from "./update.js";
@@ -20,13 +16,13 @@ const REASON_REQUIRED = 'Specify why the file is ejected: --reason "<why>"';
 async function gatoFilePath(
   projectDir: string,
   file: string,
-  state: KitState,
+  state: GatoState,
 ): Promise<string> {
   const absolute = await insideProject(projectDir, file);
   const path = relative(resolve(projectDir), absolute).split(sep).join("/");
   if (GENERATED_FILES.includes(path)) {
     throw new Error(
-      `${path} is generated; change the manifest or module files and run npm run wa -- generate`,
+      `${path} is generated; change the manifest or module files and run npm run gato -- generate`,
     );
   }
   const hash = recordedHashes(state).get(path);
@@ -54,19 +50,19 @@ export async function eject(options: {
   log: (line: string) => void;
 }): Promise<void> {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const path = await gatoFilePath(projectDir, options.file, state);
   const existing = state.ejected[path];
   if (existing !== undefined) {
     throw new Error(
-      `${path} is already ejected ("${existing.reason}"); edit its reason in .wa/kit.json`,
+      `${path} is already ejected ("${existing.reason}"); edit its reason in .gato/state.json`,
     );
   }
   const reason = options.reason.trim();
   if (reason === "") {
     throw new Error(REASON_REQUIRED);
   }
-  await writeKitState(projectDir, {
+  await writeState(projectDir, {
     ...state,
     ejected: {
       ...state.ejected,
@@ -85,9 +81,9 @@ export async function undoEject(options: {
   log: (line: string) => void;
 }): Promise<void> {
   const { projectDir } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const path = await gatoFilePath(projectDir, options.file, state);
-  const snapshot = await readKitSnapshot(
+  const snapshot = await readSourceSnapshot(
     options.kitDir,
     Object.keys(state.modules),
     {
@@ -103,7 +99,7 @@ export async function undoEject(options: {
   const absolute = await insideProject(projectDir, path);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join(projectDir, KIT_STATE_PATH),
+    join(projectDir, GATO_STATE_PATH),
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry]) => entry !== path),
@@ -112,7 +108,7 @@ export async function undoEject(options: {
     await mkdir(dirname(absolute), { recursive: true });
     await writeFile(absolute, kitFile.content);
     await chmod(absolute, kitFile.mode);
-    await writeKitState(projectDir, { ...state, ejected });
+    await writeState(projectDir, { ...state, ejected });
     if (REGION_FILES.includes(path)) {
       await generate(projectDir);
     }
@@ -137,8 +133,8 @@ export async function undoEjectFromSource(options: {
   tmpDir: string;
   log: (line: string) => void;
 }): Promise<void> {
-  const state = await readKitState(options.projectDir);
-  const kitDir = await resolveKitSource({
+  const state = await readState(options.projectDir);
+  const kitDir = await resolveSource({
     kitFlag: options.kitFlag,
     envSource: options.envSource,
     state,

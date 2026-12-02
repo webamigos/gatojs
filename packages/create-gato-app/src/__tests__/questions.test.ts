@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CreateCliArgs } from "../args.js";
-import type { KitModule } from "../kit-modules.js";
+import type { KitModule } from "../source-modules.js";
 import {
   CancelledError,
   collectAnswers,
@@ -40,8 +40,8 @@ const MODULES: KitModule[] = [
 const BASE: CreateCliArgs = {
   kind: "create",
   target: "acme-shop",
-  kitVersion: null,
-  kitPath: null,
+  gatoVersion: null,
+  source: null,
   modules: null,
   locales: null,
   title: null,

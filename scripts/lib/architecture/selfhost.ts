@@ -8,7 +8,7 @@ import { readRepoFile } from "./repo-files";
 
 const COMPOSE_FILE = "docker-compose.selfhost.yml";
 const ENV_EXAMPLE_FILE = ".env.selfhost.example";
-const KIT_STATE_FILE = ".wa/kit.json";
+const KIT_STATE_FILE = ".gato/state.json";
 const HEALTHCHECK_PATH = "/api/healthcheck";
 const MAIL_RELAY_IMAGE = "axllent/mailpit";
 const TOOLS_PROFILE = "tools";

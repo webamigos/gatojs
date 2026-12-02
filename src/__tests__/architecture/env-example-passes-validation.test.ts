@@ -9,7 +9,7 @@ import { checkEnvExample } from "../../../scripts/lib/architecture/env-example";
 
 function isModuleInstalled(name: string): boolean {
   const state = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), ".wa/kit.json"), "utf8"),
+    fs.readFileSync(path.join(process.cwd(), ".gato/state.json"), "utf8"),
   ) as {
     modules: Record<string, unknown>;
   };
@@ -149,7 +149,7 @@ describe("checkEnvExample", () => {
 
   it("declares the mail provider variables blank in the core part, next to SMTP_URL", () => {
     const coreSection = parseDotenv(
-      realEnvExample.split("# wa:modules:start")[0],
+      realEnvExample.split("# gato:modules:start")[0],
     );
     expect({
       SMTP_URL: coreSection.SMTP_URL,

@@ -36,6 +36,7 @@
     "packages/gato-cli/**",
     "packages/create-gato-app/**",
     "packages/*/dist/**",
+    "gato/**",
     "kit/**",
     "docs/**",
     ".gato/**",

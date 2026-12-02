@@ -56,7 +56,7 @@ let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 const runner = vi.fn<Runner>(async () => {});
 
 beforeEach(async () => {
-  kitDir = await makeKitRepo("kit");
+  kitDir = await makeKitRepo("source");
   log = vi.fn<(line: string) => void>();
   failures.halfWritePath = null;
   failures.removePath = null;
@@ -87,7 +87,7 @@ describe("add: zapis przerwany w połowie", () => {
   it("package.json zapisany w połowie z ENOSPC: oryginalny błąd, package.json bajt w bajt, brak plików modułu i linii sprzątania", async () => {
     const dir = await createProject("app", []);
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     failures.halfWritePath = join(dir, "package.json");
     await expect(
       add({
@@ -102,7 +102,9 @@ describe("add: zapis przerwany w połowie", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     for (const file of DEMO_FILES) {
       expect(existsSync(join(dir, file))).toBe(false);
     }
@@ -111,11 +113,11 @@ describe("add: zapis przerwany w połowie", () => {
     expect(cleanupWarnings()).toEqual([]);
   });
 
-  it(".wa/kit.json zapisany w połowie z ENOSPC: oba pliki bajt w bajt jak przed, brak plików modułu i linii sprzątania", async () => {
+  it(".gato/state.json zapisany w połowie z ENOSPC: oba pliki bajt w bajt jak przed, brak plików modułu i linii sprzątania", async () => {
     const dir = await createProject("app", []);
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
-    failures.halfWritePath = join(dir, ".wa/kit.json");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
+    failures.halfWritePath = join(dir, ".gato/state.json");
     await expect(
       add({
         projectDir: dir,
@@ -126,7 +128,9 @@ describe("add: zapis przerwany w połowie", () => {
         log,
       }),
     ).rejects.toMatchObject({ code: "ENOSPC" });
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
@@ -143,7 +147,7 @@ describe("add: awaria usuwania pliku modułu przy sprzątaniu", () => {
   async function addWithMissingKitFile(
     removeError: Error,
   ): Promise<{ dir: string; error: unknown }> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await rm(join(kitCopy, "src/features/demo/module.ts"));
     const dir = await createProject("app", []);
     failures.removePath = join(dir, "src/features/demo/module.ts");

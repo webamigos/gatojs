@@ -1,12 +1,12 @@
 # WA App
 
-Aplikacja Next.js zbudowana na **wa-kit**: logowanie i zaproszenia (better-auth), organizacje
-(`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.wa/kit.json`.
+Aplikacja Next.js zbudowana na **GatoJS**: logowanie i zaproszenia (better-auth), organizacje
+(`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.gato/state.json`.
 
 Stos: Next.js 16 · React 19 · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Prisma 7 + PostgreSQL ·
 better-auth · next-intl (pl/en) · Vitest · Playwright. Node 22 (`.nvmrc`).
 
-Dokumentacja: https://docs.gatojs.com. Opisuje najnowszą wersję kitu; wersję projektu podaje `.wa/kit.json`.
+Dokumentacja: https://docs.gatojs.com. Opisuje najnowszą wersję GatoJS; wersję projektu podaje `.gato/state.json`.
 
 ## Start
 
@@ -53,7 +53,7 @@ npm run dev
 | `LOG_LEVEL`                     | Poziom logowania                                                        |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`   | Eksport logów OpenTelemetry (opcjonalne)                                |
 
-Zmienne modułów są dopisywane przez `wa generate` w regionie `# wa:modules:start/end` pliku `.env.example`.
+Zmienne modułów są dopisywane przez `gato generate` w regionie `# gato:modules:start/end` pliku `.env.example`.
 
 ## Komendy
 
@@ -61,7 +61,7 @@ Zmienne modułów są dopisywane przez `wa generate` w regionie `# wa:modules:st
 npm run verify        # lint, typecheck, testy, build, turbo (zadania `test` i `typecheck` w workspace; bez pakietów nic nie robi) oraz testy hooków
 npm test              # Vitest
 npm run test:e2e      # build + Playwright (wymaga docker compose up -d)
-npm run wa -- generate   # odśwież pliki generowane przez wa
+npm run gato -- generate   # odśwież pliki generowane przez gato
 ```
 
 ### E2E
@@ -105,19 +105,19 @@ npm run test:e2e
 5. Konta przy przekazaniu aplikacji: Web Amigos dostaje `--role superadmin`, zleceniodawca domyślne `admin`.
    Konta superadmina może zmienić lub usunąć tylko superadmin, więc po okresie wsparcia usuwamy je sami.
 
-## Moduły wa-kit
+## Moduły GatoJS
 
 ```bash
-npm run wa -- list                       # zainstalowane moduły i dostępne w kicie
-npm run wa -- add <moduł>                # dodaj moduł z kitu
-npm run wa -- remove <moduł> [--force]   # usuń moduł (--force: także pliki zmienione lokalnie)
+npm run gato -- list                       # zainstalowane moduły i dostępne w GatoJS
+npm run gato -- add <moduł>                # dodaj moduł z GatoJS
+npm run gato -- remove <moduł> [--force]   # usuń moduł (--force: także pliki zmienione lokalnie)
 ```
 
-- `add` i `list` pobierają kit z repozytorium `webamigos/wa-kit`, więc wymagają dostępu do niego (zalogowany `git`). Źródło można zmienić opcją `--kit <url|ścieżka>` albo zmienną `WA_KIT_SOURCE`: dozwolone są `https://`, `ssh://`, `file://`, `git@` i ścieżka lokalna.
+- `add` i `list` pobierają GatoJS z repozytorium `webamigos/gatojs`, więc wymagają dostępu do niego (zalogowany `git`). Źródło można zmienić opcją `--source <url|ścieżka>` albo zmienną `GATO_SOURCE`: dozwolone są `https://`, `ssh://`, `file://`, `git@` i ścieżka lokalna.
 - `add` i `remove` domyślnie uruchamiają `npm install`; opcja `--no-install` to pomija.
 - Po `add` i `remove` zmienia się schemat bazy: utwórz i zacommituj migrację (`npx prisma migrate dev --name <nazwa>`).
-- Moduły projektu (funkcje napisane w projekcie) są w `projectModules` w `.wa/kit.json`; `remove` ich nie usuwa.
+- Moduły projektu (funkcje napisane w projekcie) są w `projectModules` w `.gato/state.json`; `remove` ich nie usuwa.
 
-## wa-kit
+## GatoJS
 
-Kod rdzenia i modułów pochodzi z wa-kit (`.wa/kit.json`); poprawki ogólne zgłaszaj do repo `webamigos/wa-kit`.
+Kod rdzenia i modułów pochodzi z GatoJS (`.gato/state.json`); poprawki ogólne zgłaszaj do repo `webamigos/gatojs`.

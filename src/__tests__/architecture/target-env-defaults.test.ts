@@ -16,7 +16,7 @@ const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const readRepoText = (relative: string) =>
   fs.readFileSync(path.join(repoRoot, relative), "utf8");
 
-const coreSectionOf = (text: string) => text.split("# wa:modules:start")[0];
+const coreSectionOf = (text: string) => text.split("# gato:modules:start")[0];
 
 type Env = Record<string, unknown> | undefined;
 

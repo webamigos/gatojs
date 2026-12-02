@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { KitConfig } from "../kit/kit-config.js";
+import type { SourceConfig } from "../source/config.js";
 import { fileHash } from "./hash.js";
 import { applyPlaceholders } from "./placeholders.js";
 import type { ProjectNames } from "./project-names.js";
@@ -10,7 +10,7 @@ const PERMISSION_BITS = 0o777;
 export async function readAssembledFile(input: {
   kitDir: string;
   file: string;
-  config: KitConfig;
+  config: SourceConfig;
   names: ProjectNames;
 }): Promise<{ content: Buffer; mode: number }> {
   const source = join(input.kitDir, input.file);
@@ -32,7 +32,7 @@ export async function copyFiles(input: {
   kitDir: string;
   projectDir: string;
   files: string[];
-  config: KitConfig;
+  config: SourceConfig;
   names: ProjectNames;
 }): Promise<Record<string, string>> {
   const hashes: Record<string, string> = {};

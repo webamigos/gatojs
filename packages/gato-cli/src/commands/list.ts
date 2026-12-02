@@ -1,8 +1,8 @@
 import { compareCodePoint, compareModuleNames } from "../compare.js";
-import type { KitState, ModuleManifest } from "../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 
 export type ListOptions = {
-  state: KitState;
+  state: GatoState;
   available: ModuleManifest[] | null;
   availableError: string | null;
   log: (line: string) => void;
@@ -25,7 +25,7 @@ export function list(options: ListOptions): void {
     log(`  ${name} ${entry.version}`);
   }
   if (available === null) {
-    log(`Available: could not fetch the kit (${availableError})`);
+    log(`Available: could not fetch GatoJS (${availableError})`);
   } else {
     const rest = available
       .filter(

@@ -70,11 +70,11 @@ async function tag(dir: string, version: string): Promise<void> {
 export async function makeTaggedKit(
   changes: (kitDir: string) => Promise<void>,
 ): Promise<string> {
-  const kitDir = await makeKitRepo("kit");
+  const kitDir = await makeKitRepo("source");
   await commitAll(kitDir, "v0.1.0");
   await tag(kitDir, "0.1.0");
   await changes(kitDir);
-  const configPath = join(kitDir, "kit", "kit.json");
+  const configPath = join(kitDir, "gato", "gato.json");
   const config = await readFile(configPath, "utf8");
   await writeFile(
     configPath,
@@ -105,7 +105,7 @@ export async function createProject(
   modules: string[],
   parent?: string,
 ): Promise<string> {
-  return createFromKit(await makeKitRepo("kit"), name, modules, parent);
+  return createFromKit(await makeKitRepo("source"), name, modules, parent);
 }
 
 async function createFromKit(

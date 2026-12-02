@@ -3,16 +3,17 @@ import { projectPackageJson } from "../assemble/package-json.js";
 import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareModuleNames } from "../compare.js";
-import { assemblableFiles } from "../kit/files.js";
-import { readKitConfig, readKitManifests } from "../kit/kit-config.js";
-import type { KitConfig } from "../kit/kit-config.js";
+import { assemblableFiles } from "../source/files.js";
+import { readSourceConfig } from "../source/config.js";
+import { readSourceManifests } from "../source/config.js";
+import type { SourceConfig } from "../source/config.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 
 export type KitFile = { content: Buffer; mode: number };
 
-export type KitSnapshot = {
+export type SourceSnapshot = {
   version: string;
-  config: KitConfig;
+  config: SourceConfig;
   manifests: ModuleManifest[];
   files: Map<string, KitFile>;
 };
@@ -37,15 +38,15 @@ function selectManifests(
   });
 }
 
-export async function readKitSnapshot(
+export async function readSourceSnapshot(
   kitDir: string,
   modules: string[],
   names: ProjectNames,
-): Promise<KitSnapshot> {
-  const config = await readKitConfig(kitDir);
+): Promise<SourceSnapshot> {
+  const config = await readSourceConfig(kitDir);
   const manifests = selectManifests(
     modules,
-    await readKitManifests(kitDir),
+    await readSourceManifests(kitDir),
     config.version,
   );
   const available = await assemblableFiles(kitDir, config);

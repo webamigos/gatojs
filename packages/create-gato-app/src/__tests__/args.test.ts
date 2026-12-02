@@ -4,8 +4,8 @@ import { parseCliArgs, USAGE, type CreateCliArgs } from "../args.js";
 const DEFAULTS: CreateCliArgs = {
   kind: "create",
   target: "my-app",
-  kitVersion: null,
-  kitPath: null,
+  gatoVersion: null,
+  source: null,
   modules: null,
   locales: null,
   title: null,
@@ -65,7 +65,7 @@ describe("parseCliArgs: katalog projektu", () => {
     [["--yes"]],
     [["", "--yes"]],
     [["--title", "Acme"]],
-    [["--kit", "../gatojs"]],
+    [["--source", "../gatojs"]],
   ])("%j bez katalogu jest odrzucone", (argv) => {
     expect(() => parseCliArgs(argv)).toThrow(/^Missing project directory\./);
   });
@@ -390,91 +390,96 @@ describe("parseCliArgs: magazyn plików", () => {
   );
 });
 
-describe("parseCliArgs: --kit i --kit-version", () => {
+describe("parseCliArgs: --source i --gato-version", () => {
   it.each([
-    [["my-app", "--kit-version", "0.1.0"]],
-    [["my-app", "--kit-version=0.1.0"]],
-    [["--kit-version", "0.1.0", "my-app"]],
-  ])("%j ustawia kitVersion", (argv) => {
+    [["my-app", "--gato-version", "0.1.0"]],
+    [["my-app", "--gato-version=0.1.0"]],
+    [["--gato-version", "0.1.0", "my-app"]],
+  ])("%j ustawia gatoVersion", (argv) => {
     expect(parseCliArgs(argv)).toStrictEqual({
       ...DEFAULTS,
-      kitVersion: "0.1.0",
+      gatoVersion: "0.1.0",
     });
   });
 
   it.each([
-    [["my-app", "--kit-version", "v0.2.3"]],
-    [["my-app", "--kit-version=v0.2.3"]],
+    [["my-app", "--gato-version", "v0.2.3"]],
+    [["my-app", "--gato-version=v0.2.3"]],
   ])("%j obcina przedrostek v", (argv) => {
-    expect(parseCliArgs(argv)).toMatchObject({ kitVersion: "0.2.3" });
+    expect(parseCliArgs(argv)).toMatchObject({ gatoVersion: "0.2.3" });
   });
 
   it.each(["1.2.3", "100.0.0", "10.20.300"])(
-    "--kit-version %s jest zachowane",
+    "--gato-version %s jest zachowane",
     (value) => {
-      expect(parseCliArgs(["my-app", "--kit-version", value])).toMatchObject({
-        kitVersion: value,
+      expect(parseCliArgs(["my-app", "--gato-version", value])).toMatchObject({
+        gatoVersion: value,
       });
     },
   );
 
   it.each(["1.0", "latest", "1.0.0-rc.1", "01.0.0", "1.0.0.1", "v1.0"])(
-    "--kit-version %s nie jest x.y.z",
+    "--gato-version %s nie jest x.y.z",
     (value) => {
-      expect(() => parseCliArgs(["my-app", "--kit-version", value])).toThrow(
-        `--kit-version: expected x.y.z, got "${value}"`,
+      expect(() => parseCliArgs(["my-app", "--gato-version", value])).toThrow(
+        `--gato-version: expected x.y.z, got "${value}"`,
       );
     },
   );
 
   it.each([
-    [["my-app", "--kit-version"]],
-    [["my-app", "--kit-version", "--yes"]],
-    [["my-app", "--kit-version="]],
-  ])("%j bez wartości --kit-version jest odrzucone", (argv) => {
+    [["my-app", "--gato-version"]],
+    [["my-app", "--gato-version", "--yes"]],
+    [["my-app", "--gato-version="]],
+  ])("%j bez wartości --gato-version jest odrzucone", (argv) => {
     expect(() => parseCliArgs(argv)).toThrow(
-      "--kit-version needs a value, e.g. --kit-version 0.1.0",
+      "--gato-version needs a value, e.g. --gato-version 0.1.0",
     );
   });
 
   it.each([
-    [["my-app", "--kit", "../gatojs"]],
-    [["my-app", "--kit=../gatojs"]],
-    [["--kit", "../gatojs", "my-app"]],
-  ])("%j ustawia kitPath", (argv) => {
+    [["my-app", "--source", "../gatojs"]],
+    [["my-app", "--source=../gatojs"]],
+    [["--source", "../gatojs", "my-app"]],
+  ])("%j ustawia source", (argv) => {
     expect(parseCliArgs(argv)).toStrictEqual({
       ...DEFAULTS,
-      kitPath: "../gatojs",
+      source: "../gatojs",
     });
   });
 
   it.each([
-    [["my-app", "--kit"]],
-    [["my-app", "--kit="]],
-    [["my-app", "--kit", "--yes"]],
-  ])("%j bez ścieżki --kit jest odrzucone", (argv) => {
-    expect(() => parseCliArgs(argv)).toThrow("--kit needs a path");
+    [["my-app", "--source"]],
+    [["my-app", "--source="]],
+    [["my-app", "--source", "--yes"]],
+  ])("%j bez ścieżki --source jest odrzucone", (argv) => {
+    expect(() => parseCliArgs(argv)).toThrow("--source needs a path");
   });
 
   it.each([
-    [["my-app", "--kit", "../gatojs", "--kit-version", "0.1.0"]],
-    [["my-app", "--kit-version=0.1.0", "--kit=../gatojs"]],
-  ])("%j: --kit i --kit-version razem są odrzucone", (argv) => {
+    [["my-app", "--source", "../gatojs", "--gato-version", "0.1.0"]],
+    [["my-app", "--gato-version=0.1.0", "--source=../gatojs"]],
+  ])("%j: --source i --gato-version razem są odrzucone", (argv) => {
     expect(() => parseCliArgs(argv)).toThrow(
-      "--kit and --kit-version cannot be used together",
+      "--source and --gato-version cannot be used together",
     );
   });
 
-  it("--kit podane dwa razy jest odrzucone", () => {
+  it("--source podane dwa razy jest odrzucone", () => {
     expect(() =>
-      parseCliArgs(["my-app", "--kit", "../a", "--kit", "../b"]),
-    ).toThrow("--kit given more than once");
+      parseCliArgs(["my-app", "--source", "../a", "--source", "../b"]),
+    ).toThrow("--source given more than once");
   });
 
-  it("--kit-version podane dwa razy jest odrzucone", () => {
+  it("--gato-version podane dwa razy jest odrzucone", () => {
     expect(() =>
-      parseCliArgs(["my-app", "--kit-version", "0.1.0", "--kit-version=0.2.0"]),
-    ).toThrow("--kit-version given more than once");
+      parseCliArgs([
+        "my-app",
+        "--gato-version",
+        "0.1.0",
+        "--gato-version=0.2.0",
+      ]),
+    ).toThrow("--gato-version given more than once");
   });
 });
 
@@ -484,7 +489,7 @@ describe("parseCliArgs: wszystkie flagi razem", () => {
       parseCliArgs([
         "--yes",
         "my-app",
-        "--kit",
+        "--source",
         "../gatojs",
         "--modules",
         "uploads,api-keys",
@@ -501,7 +506,7 @@ describe("parseCliArgs: wszystkie flagi razem", () => {
       ]),
     ).toStrictEqual({
       ...DEFAULTS,
-      kitPath: "../gatojs",
+      source: "../gatojs",
       modules: ["uploads", "api-keys"],
       locales: ["pl"],
       title: "Acme",
@@ -801,7 +806,7 @@ describe("USAGE", () => {
   it("opisuje polecenie i wszystkie flagi kreatora", () => {
     expect(USAGE).toContain("create-gato-app <dir>");
     for (const flag of [
-      "--kit-version",
+      "--gato-version",
       "--modules",
       "--locales",
       "--title",
@@ -819,7 +824,7 @@ describe("USAGE", () => {
     ]) {
       expect(USAGE).toContain(flag);
     }
-    expect(USAGE).toMatch(/--kit(?!-)/);
+    expect(USAGE).toMatch(/--source(?!-)/);
   });
 
   it("opisuje token jako obejście limitów, nie dostęp do prywatnego repozytorium", () => {
@@ -886,5 +891,143 @@ describe("parseCliArgs: wstrzyknięcia i flagi bez wartości", () => {
     expect(() => parseCliArgs(["my-app", "--yes=1"])).toThrow(
       "--yes does not take a value",
     );
+  });
+});
+
+const KIT_DEPRECATION =
+  "--kit is deprecated; use --source (removed in create-gato-app 0.5.0)";
+const KIT_VERSION_DEPRECATION =
+  "--kit-version is deprecated; use --gato-version (removed in create-gato-app 0.5.0)";
+
+function captureStderr(): { lines: () => string[]; restore: () => void } {
+  const written: string[] = [];
+  const original = process.stderr.write.bind(process.stderr);
+  process.stderr.write = ((chunk: string | Uint8Array) => {
+    written.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  return {
+    lines: () =>
+      written
+        .join("")
+        .split("\n")
+        .filter((line) => line !== ""),
+    restore: () => {
+      process.stderr.write = original;
+    },
+  };
+}
+
+describe("parseCliArgs: deprecated --kit and --kit-version aliases", () => {
+  it.each([
+    [["my-app", "--kit", "x"]],
+    [["my-app", "--kit=x"]],
+    [["--kit", "x", "my-app"]],
+  ])("%j parses as source and warns exactly once on stderr", (argv) => {
+    const stderr = captureStderr();
+    try {
+      expect(parseCliArgs(argv)).toStrictEqual({ ...DEFAULTS, source: "x" });
+    } finally {
+      stderr.restore();
+    }
+    expect(stderr.lines()).toEqual([KIT_DEPRECATION]);
+  });
+
+  it.each([
+    [["my-app", "--kit-version", "0.60.0"]],
+    [["my-app", "--kit-version=0.60.0"]],
+  ])("%j parses as gatoVersion and warns exactly once on stderr", (argv) => {
+    const stderr = captureStderr();
+    try {
+      expect(parseCliArgs(argv)).toStrictEqual({
+        ...DEFAULTS,
+        gatoVersion: "0.60.0",
+      });
+    } finally {
+      stderr.restore();
+    }
+    expect(stderr.lines()).toEqual([KIT_VERSION_DEPRECATION]);
+  });
+
+  it("warns once per deprecated flag when both aliases are used", () => {
+    const stderr = captureStderr();
+    try {
+      expect(() =>
+        parseCliArgs(["my-app", "--kit", "x", "--kit-version", "0.60.0"]),
+      ).toThrow("--source and --gato-version cannot be used together");
+    } finally {
+      stderr.restore();
+    }
+    expect(
+      stderr.lines().filter((line) => line === KIT_DEPRECATION),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    [["my-app", "--source", "x"]],
+    [["my-app", "--gato-version", "0.60.0"]],
+    [["my-app"]],
+  ])("%j prints nothing to stderr", (argv) => {
+    const stderr = captureStderr();
+    try {
+      parseCliArgs(argv);
+    } finally {
+      stderr.restore();
+    }
+    expect(stderr.lines()).toEqual([]);
+  });
+
+  it.each([
+    [
+      ["my-app", "--kit", "x", "--source", "y"],
+      "--source given more than once",
+    ],
+    [["my-app", "--source", "y", "--kit=x"], "--source given more than once"],
+    [
+      ["my-app", "--kit-version", "0.60.0", "--gato-version", "0.61.0"],
+      "--gato-version given more than once",
+    ],
+    [
+      ["my-app", "--gato-version=0.60.0", "--kit-version=0.61.0"],
+      "--gato-version given more than once",
+    ],
+    [["my-app", "--kit", "x", "--kit", "y"], "--source given more than once"],
+  ])("%j is rejected as given twice", (argv, message) => {
+    const stderr = captureStderr();
+    try {
+      expect(() => parseCliArgs(argv)).toThrow(message);
+    } finally {
+      stderr.restore();
+    }
+  });
+
+  it("rejects a deprecated alias without a value with the new flag's message", () => {
+    const stderr = captureStderr();
+    try {
+      expect(() => parseCliArgs(["my-app", "--kit"])).toThrow(
+        "--source needs a path",
+      );
+      expect(() => parseCliArgs(["my-app", "--kit-version"])).toThrow(
+        "--gato-version needs a value, e.g. --gato-version 0.1.0",
+      );
+    } finally {
+      stderr.restore();
+    }
+  });
+});
+
+describe("USAGE: GatoJS wording", () => {
+  it("names the source section and the modules option in GatoJS terms", () => {
+    expect(USAGE).toContain("GatoJS source:");
+    expect(USAGE).toContain("GatoJS modules besides the core");
+    expect(USAGE).not.toContain("Kit source:");
+    expect(USAGE).not.toContain("kit modules besides the core");
+  });
+
+  it("documents --source and --gato-version and no longer documents the aliases", () => {
+    expect(USAGE).toMatch(/^ {2}--source <path>/m);
+    expect(USAGE).toMatch(/^ {2}--gato-version <x\.y\.z>/m);
+    expect(USAGE).not.toMatch(/--kit(?![a-z])/);
+    expect(USAGE).not.toContain("--kit-version");
   });
 });

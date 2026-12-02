@@ -22,7 +22,7 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
+import { readState, writeState } from "../../manifest/state.js";
 import type { Runner } from "../../process/runner.js";
 import { add, addFromSource } from "../add.js";
 
@@ -33,7 +33,7 @@ let runner: ReturnType<typeof vi.fn<Runner>>;
 let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 
 beforeEach(async () => {
-  kitDir = await makeKitRepo("kit");
+  kitDir = await makeKitRepo("source");
   runner = vi.fn<Runner>(async () => {});
   log = vi.fn<(line: string) => void>();
 });
@@ -84,7 +84,7 @@ describe("add", () => {
     );
   });
 
-  it("add demo zapisuje wersję modułu w .wa/kit.json", async () => {
+  it("add demo zapisuje wersję modułu w .gato/state.json", async () => {
     const dir = await createProject("my-app", []);
     await add({
       projectDir: dir,
@@ -94,7 +94,7 @@ describe("add", () => {
       runner,
       log,
     });
-    const { modules } = await readKitState(dir);
+    const { modules } = await readState(dir);
     expect(Object.keys(modules)).toEqual(["core", "demo"]);
     expect(modules["demo"]?.version).toBe("0.3.0");
     expect(Object.keys(modules["demo"]?.files ?? {})).toContain(
@@ -177,8 +177,8 @@ describe("add", () => {
 
   it("add demo przy wpisie demo w projectModules kończy się błędem i nie zmienia projektu", async () => {
     const dir = await createProject("app", []);
-    const state = await readKitState(dir);
-    await writeKitState(dir, {
+    const state = await readState(dir);
+    await writeState(dir, {
       ...state,
       projectModules: {
         demo: {
@@ -240,7 +240,7 @@ describe("add", () => {
       "Files already exist; stopped without changes:\n  src/features/demo/module.ts",
     );
     expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("dwa istniejące pliki docelowe są zgłoszone w dwóch liniach, bez plików niekolidujących", async () => {
@@ -316,7 +316,7 @@ describe("add", () => {
       "export default 1;\n",
     );
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     await expect(
       add({
         projectDir: dir,
@@ -330,7 +330,9 @@ describe("add", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(runner).not.toHaveBeenCalled();
   });
 
@@ -341,7 +343,7 @@ describe("add", () => {
       await mkdir(join(dir, "src/features/demo"), { recursive: true });
       await symlink("nowhere", join(dir, "src/features/demo/module.ts"));
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       await expect(
         add({
           projectDir: dir,
@@ -360,7 +362,7 @@ describe("add", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(runner).not.toHaveBeenCalled();
@@ -402,7 +404,7 @@ describe("add", () => {
       const dir = await createProject("app", []);
       await mkdir(join(dir, "src/features/demo"), { recursive: true });
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       await chmod(join(dir, "src/features/demo"), 0o000);
       try {
         await expect(
@@ -421,7 +423,7 @@ describe("add", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(log).not.toHaveBeenCalled();
@@ -493,7 +495,7 @@ describe("add", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("npm install pada: komunikat Uruchom: npm install, a .wa/kit.json zawiera demo", async () => {
+  it("npm install pada: komunikat Uruchom: npm install, a .gato/state.json zawiera demo", async () => {
     const dir = await createProject("app", []);
     runner.mockRejectedValueOnce(new Error("x"));
     await expect(
@@ -506,7 +508,7 @@ describe("add", () => {
         log,
       }),
     ).rejects.toThrow("Module added, but npm install failed. Run: npm install");
-    expect(Object.keys((await readKitState(dir)).modules)).toContain("demo");
+    expect(Object.keys((await readState(dir)).modules)).toContain("demo");
     expect(log).not.toHaveBeenCalledWith(
       "npx prisma migrate dev --name add-demo",
     );
@@ -528,7 +530,7 @@ describe("add", () => {
     expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
   });
 
-  it("katalog bez .wa/kit.json nie jest projektem wa-kit", async () => {
+  it("katalog bez .gato/state.json nie jest projektem wa-kit", async () => {
     const dir = await makeTempDir();
     await expect(
       add({
@@ -539,18 +541,18 @@ describe("add", () => {
         runner,
         log,
       }),
-    ).rejects.toThrow("No .wa/kit.json");
+    ).rejects.toThrow("No .gato/state.json");
   });
 });
 
 describe("add na zmodyfikowanej kopii kitu", () => {
   it("projectSnake z projektu my-app zastępuje wa_app w pliku modułu jako my_app", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
       join(kitCopy, "src/features/demo/module.ts"),
       "export const prefix = 'wa_app';\n",
     );
-    const kitJsonPath = join(kitCopy, "kit/kit.json");
+    const kitJsonPath = join(kitCopy, "gato/gato.json");
     const kitJson = JSON.parse(await readFile(kitJsonPath, "utf8"));
     kitJson.placeholderFiles.push("src/features/demo/module.ts");
     await writeFile(kitJsonPath, JSON.stringify(kitJson, null, 2));
@@ -570,9 +572,9 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   });
 
   it("kolizje są wypisane alfabetycznie, także gdy zależność alpha wymaga zeta", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
-      join(kitCopy, "kit/modules/alpha.json"),
+      join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
         name: "alpha",
         version: "1.0.0",
@@ -582,7 +584,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
       }),
     );
     await writeFile(
-      join(kitCopy, "kit/modules/zeta.json"),
+      join(kitCopy, "gato/modules/zeta.json"),
       JSON.stringify({
         name: "zeta",
         version: "1.0.0",
@@ -611,9 +613,9 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   });
 
   it("kolizje są posortowane po ścieżce, gdy kolejność modułów daje ścieżki nieposortowane", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await writeFile(
-      join(kitCopy, "kit/modules/alpha.json"),
+      join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
         name: "alpha",
         version: "1.0.0",
@@ -623,7 +625,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
       }),
     );
     await writeFile(
-      join(kitCopy, "kit/modules/beta.json"),
+      join(kitCopy, "gato/modules/beta.json"),
       JSON.stringify({
         name: "beta",
         version: "1.0.0",
@@ -669,7 +671,7 @@ describe("addFromSource", () => {
     });
   }
 
-  it("lokalne --kit dodaje moduł i nie zostawia katalogu tymczasowego", async () => {
+  it("lokalne --source dodaje moduł i nie zostawia katalogu tymczasowego", async () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,
@@ -730,7 +732,7 @@ describe("addFromSource", () => {
       "https://example.com/org/wa-kit.git",
     ]);
     expect(cloneArgs[10]?.startsWith(`${tmpRoot}/`)).toBe(true);
-    expect(cloneArgs[10]?.endsWith("/wa-kit")).toBe(true);
+    expect(cloneArgs[10]?.endsWith("/gato")).toBe(true);
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
@@ -769,11 +771,11 @@ describe("addFromSource", () => {
         log,
         tmpRoot,
       }),
-    ).rejects.toThrow("Check access (gh auth status) or pass --kit <path>");
+    ).rejects.toThrow("Check access (gh auth status) or pass --source <path>");
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("WA_KIT_SOURCE jest używane, gdy nie podano --kit", async () => {
+  it("GATO_SOURCE jest używane, gdy nie podano --source", async () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,
@@ -791,8 +793,8 @@ describe("addFromSource", () => {
 
   it("niezgodna wersja lokalnego kitu kończy się błędem, projekt bez zmian, katalog tymczasowy usunięty", async () => {
     const dir = await createProject("app", []);
-    const state = await readKitState(dir);
-    await writeKitState(dir, { ...state, kitVersion: "9.9.9" });
+    const state = await readState(dir);
+    await writeState(dir, { ...state, kitVersion: "9.9.9" });
     const snapshot = await snapshotDir(dir, IGNORE);
     await expect(
       addFromSource({
@@ -817,7 +819,7 @@ async function addModuleToKit(
 ): Promise<void> {
   const name = manifest["name"] as string;
   await writeFile(
-    join(kitCopy, `kit/modules/${name}.json`),
+    join(kitCopy, `gato/modules/${name}.json`),
     JSON.stringify({
       version: "1.0.0",
       description: name,
@@ -859,7 +861,7 @@ function warnings(): string[] {
 
 describe("add: ostrzeżenie o innej wersji zależności", () => {
   it("projekt ma zod ^3, moduł wymaga ^4: ostrzega, a package.json zostaje przy ^3", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -882,7 +884,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("ostrzeżenie pojawia się przed ostatnią linią z migracją", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -906,7 +908,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("ta sama wersja nie daje ostrzeżenia", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "zodder",
       dependencies: { zod: "^4" },
@@ -959,7 +961,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("zależność projektu w dependencies, moduł w devDependencies: bez ostrzeżenia", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "tooling",
       devDependencies: { zod: "^3" },
@@ -977,7 +979,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("kilka konfliktów jest wypisanych po sekcji, potem po nazwie, z nazwą sekcji", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "multi",
       dependencies: { zeta: "^2", alpha: "^2" },
@@ -1004,7 +1006,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
   });
 
   it("przy kilku modułach porównuje z package.json po dodaniu poprzednich", async () => {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await addModuleToKit(kitCopy, {
       name: "base",
       dependencies: { foo: "^1" },
@@ -1041,7 +1043,7 @@ const DEMO_FILES = [
 
 describe("add: sprzątanie po błędzie I/O", () => {
   async function kitWithMissingFile(relative: string): Promise<string> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await rm(join(kitCopy, relative));
     return kitCopy;
   }
@@ -1053,7 +1055,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
   ): Promise<void> {
     const snapshot = await snapshotDir(dir, IGNORE);
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     const featuresBefore = await readdir(join(dir, "src/features"));
     const error = await add({
       projectDir: dir,
@@ -1071,7 +1073,9 @@ describe("add: sprzątanie po błędzie I/O", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(await readdir(join(dir, "src/features"))).toEqual(featuresBefore);
     expect(runner).not.toHaveBeenCalled();
     expect(cleanupWarnings()).toEqual([]);
@@ -1134,13 +1138,13 @@ describe("add: sprzątanie po błędzie I/O", () => {
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "błąd w zapisie .wa/kit.json przywraca package.json i usuwa pliki modułu, rzucając oryginalny błąd",
+    "błąd w zapisie .gato/state.json przywraca package.json i usuwa pliki modułu, rzucając oryginalny błąd",
     async () => {
       const dir = await createProject("app", []);
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       const snapshot = await snapshotDir(dir, IGNORE);
-      await chmod(join(dir, ".wa/kit.json"), 0o444);
+      await chmod(join(dir, ".gato/state.json"), 0o444);
       let error: unknown = null;
       try {
         await add({
@@ -1154,13 +1158,13 @@ describe("add: sprzątanie po błędzie I/O", () => {
           error = caught;
         });
       } finally {
-        await chmod(join(dir, ".wa/kit.json"), 0o644);
+        await chmod(join(dir, ".gato/state.json"), 0o644);
       }
       expect(error).toMatchObject({ code: "EACCES" });
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
@@ -1175,7 +1179,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
     async () => {
       const dir = await createProject("app", []);
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       const snapshot = await snapshotDir(dir, IGNORE);
       await chmod(join(dir, "package.json"), 0o444);
       let error: unknown = null;
@@ -1197,7 +1201,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
@@ -1213,7 +1217,7 @@ describe("add: plik w miejscu katalogu modułu", () => {
     const dir = await createProject("app", []);
     await writeProjectFile(dir, "src/features/demo/i18n", "to jest plik\n");
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     const error = await add({
       projectDir: dir,
       module: "demo",
@@ -1233,7 +1237,9 @@ describe("add: plik w miejscu katalogu modułu", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(runner).not.toHaveBeenCalled();
     expect(cleanupWarnings()).toEqual([]);
   });
@@ -1243,7 +1249,7 @@ const EJECTED_BLOCK =
   '  "ejected": {\n    "src/a.ts": {\n      "reason": "custom login",\n      "ejectedAt": "2026-11-23"\n    }\n  }\n}\n';
 
 async function ejectLoginFile(dir: string): Promise<void> {
-  const path = join(dir, ".wa/kit.json");
+  const path = join(dir, ".gato/state.json");
   const json = JSON.parse(await readFile(path, "utf8")) as Record<
     string,
     unknown
@@ -1266,12 +1272,12 @@ describe("add: ejected files", () => {
       runner,
       log,
     });
-    const raw = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(dir, ".gato/state.json"), "utf8");
     expect(raw.endsWith(EJECTED_BLOCK)).toBe(true);
     expect(Object.keys(JSON.parse(raw).modules)).toEqual(["core", "demo"]);
   });
 
-  it("keeps kitFormat 2 of the project after add demo", async () => {
+  it("keeps gatoFormat 13 of the project after add demo", async () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
@@ -1282,8 +1288,9 @@ describe("add: ejected files", () => {
       log,
     });
     expect(
-      JSON.parse(await readFile(join(dir, ".wa/kit.json"), "utf8")).kitFormat,
-    ).toBe(2);
+      JSON.parse(await readFile(join(dir, ".gato/state.json"), "utf8"))
+        .gatoFormat,
+    ).toBe(13);
   });
 });
 
@@ -1294,7 +1301,7 @@ describe("add: organization setup hint", () => {
     "Existing organizations did not run needs-demo's setup: npm run setup:organizations -- --module needs-demo";
 
   async function kitWithSetups(modules: string[]): Promise<string> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     for (const name of modules) {
       await writeProjectFile(
         kitCopy,

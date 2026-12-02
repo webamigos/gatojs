@@ -17,14 +17,14 @@ import {
   makeTempDir,
   removeTempDirs,
 } from "../../__tests__/helpers.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
-import type { KitState, ModuleManifest } from "../../manifest/schema.js";
+import { readState, writeState } from "../../manifest/state.js";
+import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
 import { create } from "../create.js";
 import { eject, undoEject, undoEjectFromSource } from "../eject.js";
 
 const failures = vi.hoisted(() => ({
-  writeKitState: null as Error | null,
+  writeState: null as Error | null,
   generate: null as Error | null,
   chmodPath: null as string | null,
   writePath: null as string | null,
@@ -57,18 +57,18 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
-vi.mock("../../manifest/kit-state.js", async (importOriginal) => {
+vi.mock("../../manifest/state.js", async (importOriginal) => {
   const original =
-    await importOriginal<typeof import("../../manifest/kit-state.js")>();
+    await importOriginal<typeof import("../../manifest/state.js")>();
   return {
     ...original,
-    writeKitState: async (
-      ...args: Parameters<typeof original.writeKitState>
+    writeState: async (
+      ...args: Parameters<typeof original.writeState>
     ): Promise<void> => {
-      const error = failures.writeKitState;
-      if (error === null) return original.writeKitState(...args);
-      failures.writeKitState = null;
-      await original.writeKitState(...args);
+      const error = failures.writeState;
+      if (error === null) return original.writeState(...args);
+      failures.writeState = null;
+      await original.writeState(...args);
       throw error;
     },
   };
@@ -92,7 +92,7 @@ vi.mock("../../generate/index.js", async (importOriginal) => {
 
 const FIXTURE_KIT = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../__tests__/fixtures/kit",
+  "../../__tests__/fixtures/source",
 );
 const AUTH_MODULE = "src/features/auth/module.ts";
 const AUTH_MODULE_CONTENT = 'export default { key: "auth" };\n';
@@ -102,14 +102,14 @@ let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 
 beforeEach(() => {
   log = vi.fn<(line: string) => void>();
-  failures.writeKitState = null;
+  failures.writeState = null;
   failures.generate = null;
   failures.chmodPath = null;
   failures.writePath = null;
 });
 
 afterEach(async () => {
-  failures.writeKitState = null;
+  failures.writeState = null;
   failures.generate = null;
   failures.chmodPath = null;
   failures.writePath = null;
@@ -140,11 +140,11 @@ function manifest(name: string, files: string[]): ModuleManifest {
   };
 }
 
-function stateWith(ejected: KitState["ejected"] = {}): KitState {
+function stateWith(ejected: GatoState["ejected"] = {}): GatoState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 2,
+    kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
     modules: {
@@ -176,10 +176,12 @@ async function writeProjectFile(
   await writeFile(join(dir, relative), content);
 }
 
-async function makeProject(ejected: KitState["ejected"] = {}): Promise<string> {
+async function makeProject(
+  ejected: GatoState["ejected"] = {},
+): Promise<string> {
   const parent = await makeTempDir();
   const dir = join(parent, "app");
-  await writeKitState(dir, stateWith(ejected));
+  await writeState(dir, stateWith(ejected));
   await writeProjectFile(dir, "src/a.ts", "y");
   await writeProjectFile(dir, "src/b.ts", "b");
   await writeProjectFile(dir, "src/features/notes/module.ts", "notes");
@@ -187,7 +189,7 @@ async function makeProject(ejected: KitState["ejected"] = {}): Promise<string> {
 }
 
 async function rawState(dir: string): Promise<string> {
-  return readFile(join(dir, ".wa/kit.json"), "utf8");
+  return readFile(join(dir, ".gato/state.json"), "utf8");
 }
 
 async function ejectedOf(dir: string): Promise<unknown> {
@@ -257,7 +259,7 @@ describe("eject", () => {
       "src/b.ts": { reason: "custom b", ejectedAt: "2026-01-02" },
     });
     await eject(ejectOptions(dir, "src/a.ts", "custom login"));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(state.ejected).toEqual({
       "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
       "src/b.ts": { reason: "custom b", ejectedAt: "2026-01-02" },
@@ -297,31 +299,31 @@ describe("eject", () => {
       "src/modules.generated.ts",
       "src/modules.generated.ts",
       "x",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "src/modules.client.generated.ts",
       "src/modules.client.generated.ts",
       "x",
-      "src/modules.client.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/modules.client.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "src/i18n/locales.generated.ts",
       "src/i18n/locales.generated.ts",
       "x",
-      "src/i18n/locales.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/i18n/locales.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "EXTENSION_POINTS.md",
       "EXTENSION_POINTS.md",
       "x",
-      "EXTENSION_POINTS.md is generated; change the manifest or module files and run npm run wa -- generate",
+      "EXTENSION_POINTS.md is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "src/extension-points.generated.ts",
       "src/extension-points.generated.ts",
       "x",
-      "src/extension-points.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/extension-points.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "a managed file",
@@ -363,7 +365,7 @@ describe("eject", () => {
       "a generated file before a blank reason",
       "src/modules.generated.ts",
       " ",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "a project file before a blank reason",
@@ -378,7 +380,7 @@ describe("eject", () => {
       "Path outside the project: ../x.ts",
     ],
   ])(
-    "refuses %s and leaves .wa/kit.json untouched",
+    "refuses %s and leaves .gato/state.json untouched",
     async (_case, file, reason, message) => {
       const dir = await makeProject();
       const before = await rawState(dir);
@@ -397,7 +399,7 @@ describe("eject", () => {
     await expect(
       eject(ejectOptions(dir, "src/a.ts", "another reason")),
     ).rejects.toThrow(
-      'src/a.ts is already ejected ("custom login"); edit its reason in .wa/kit.json',
+      'src/a.ts is already ejected ("custom login"); edit its reason in .gato/state.json',
     );
     expect(await rawState(dir)).toBe(before);
   });
@@ -407,7 +409,7 @@ describe("eject", () => {
       "src/a.ts": { reason: "custom login", ejectedAt: "2026-01-02" },
     });
     await expect(eject(ejectOptions(dir, "src/a.ts", " "))).rejects.toThrow(
-      'src/a.ts is already ejected ("custom login"); edit its reason in .wa/kit.json',
+      'src/a.ts is already ejected ("custom login"); edit its reason in .gato/state.json',
     );
   });
 });
@@ -419,7 +421,7 @@ async function createFixtureProject(
   kitDir: string;
   dir: string;
 }> {
-  const kitDir = await makeKitRepo("kit");
+  const kitDir = await makeKitRepo("source");
   const dir = join(await makeTempDir(), name);
   await create({
     target: dir,
@@ -448,10 +450,10 @@ async function createFixtureProject(
 
 async function addEjected(
   dir: string,
-  ejected: KitState["ejected"],
+  ejected: GatoState["ejected"],
 ): Promise<void> {
-  const state = await readKitState(dir);
-  await writeKitState(dir, {
+  const state = await readState(dir);
+  await writeState(dir, {
     ...state,
     ejected: { ...state.ejected, ...ejected },
   });
@@ -554,8 +556,8 @@ describe("undoEject", () => {
       const original = await readFile(join(dir, ".env.example"), "utf8");
       expect(original).toContain("DEMO_TOKEN");
       const drifted = original.replace(
-        /# wa:modules:start\n[\s\S]*?# wa:modules:end/,
-        "# wa:modules:start\nDRIFTED=1\n# wa:modules:end",
+        /# gato:modules:start\n[\s\S]*?# gato:modules:end/,
+        "# gato:modules:start\nDRIFTED=1\n# gato:modules:end",
       );
       expect(drifted).toContain("DRIFTED=1");
       expect(drifted).not.toContain("DEMO_TOKEN");
@@ -574,11 +576,11 @@ describe("undoEject", () => {
     "refuses a Gato file that is missing from the kit snapshot",
     async () => {
       const { kitDir, dir } = await createFixtureProject([]);
-      const state = await readKitState(dir);
+      const state = await readState(dir);
       const core = state.modules.core as NonNullable<
         (typeof state.modules)["core"]
       >;
-      await writeKitState(dir, {
+      await writeState(dir, {
         ...state,
         modules: {
           ...state.modules,
@@ -603,7 +605,7 @@ describe("undoEject", () => {
     ["../x.ts", "Path outside the project: ../x.ts"],
     [
       "src/modules.generated.ts",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run wa -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
       "package.json",
@@ -634,11 +636,11 @@ describe("undoEject", () => {
     "refuses a seed file",
     async () => {
       const { kitDir, dir } = await createFixtureProject([]);
-      const state = await readKitState(dir);
+      const state = await readState(dir);
       const core = state.modules.core as NonNullable<
         (typeof state.modules)["core"]
       >;
-      await writeKitState(dir, {
+      await writeState(dir, {
         ...state,
         modules: {
           ...state.modules,
@@ -675,8 +677,8 @@ const MY_APP_ENV_EXAMPLE = `DATABASE_URL=postgresql://postgres:postgres@localhos
 BETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars
 ADMIN_EMAIL=
 
-# wa:modules:start
-# wa:modules:end
+# gato:modules:start
+# gato:modules:end
 `;
 
 describe("undoEject with a hyphenated project slug", () => {
@@ -695,13 +697,13 @@ describe("undoEject with a hyphenated project slug", () => {
 });
 
 async function setKitRepo(dir: string, kitRepo: string): Promise<void> {
-  const state = await readKitState(dir);
-  await writeKitState(dir, { ...state, kitRepo });
+  const state = await readState(dir);
+  await writeState(dir, { ...state, kitRepo });
 }
 
 async function kitWithVersion(version: string): Promise<string> {
-  const kitDir = await makeKitRepo("kit");
-  const configPath = join(kitDir, "kit", "kit.json");
+  const kitDir = await makeKitRepo("source");
+  const configPath = join(kitDir, "gato", "gato.json");
   const config = await readFile(configPath, "utf8");
   await writeFile(
     configPath,
@@ -869,7 +871,7 @@ describe("undoEjectFromSource", () => {
           log,
         }),
       ).rejects.toThrow(
-        `Kit in ${otherKit} has version 0.2.0, the project uses 0.1.0`,
+        `GatoJS checkout in ${otherKit} has version 0.2.0, the project uses 0.1.0`,
       );
       expect(await readFile(join(dir, AUTH_MODULE), "utf8")).toBe(
         "export default {};\n",
@@ -902,11 +904,11 @@ describe("undoEject rollback", () => {
   }
 
   it(
-    "rethrows a failed state write and restores the file content, mode and .wa/kit.json",
+    "rethrows a failed state write and restores the file content, mode and .gato/state.json",
     async () => {
       const { kitDir, dir } = await projectWithModifiedAuthModule();
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
-      failures.writeKitState = new Error("disk full");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
+      failures.writeState = new Error("disk full");
       await expect(
         undoEject({ projectDir: dir, file: AUTH_MODULE, kitDir, log }),
       ).rejects.toThrow("disk full");
@@ -914,7 +916,9 @@ describe("undoEject rollback", () => {
         Buffer.from("project\n"),
       );
       expect(await modeOf(join(dir, AUTH_MODULE))).toBe(0o644);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
       expect(log).not.toHaveBeenCalledWith(
         `Restored ${AUTH_MODULE} from GatoJS 0.1.0`,
       );
@@ -927,13 +931,15 @@ describe("undoEject rollback", () => {
     async () => {
       const { kitDir, dir } = await projectWithModifiedAuthModule();
       await rm(join(dir, AUTH_MODULE));
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
-      failures.writeKitState = new Error("disk full");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
+      failures.writeState = new Error("disk full");
       await expect(
         undoEject({ projectDir: dir, file: AUTH_MODULE, kitDir, log }),
       ).rejects.toThrow("disk full");
       expect(existsSync(join(dir, AUTH_MODULE))).toBe(false);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
     },
     SLOW,
   );
@@ -943,13 +949,15 @@ describe("undoEject rollback", () => {
     async () => {
       const { kitDir, dir } = await projectWithModifiedAuthModule();
       await rm(join(dir, AUTH_MODULE));
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
       failures.writePath = join(dir, AUTH_MODULE);
       await expect(
         undoEject({ projectDir: dir, file: AUTH_MODULE, kitDir, log }),
       ).rejects.toThrow("write denied");
       expect(existsSync(join(dir, AUTH_MODULE))).toBe(false);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
     },
     SLOW,
   );
@@ -958,7 +966,7 @@ describe("undoEject rollback", () => {
     "rethrows a failed mode write and restores the file content and mode",
     async () => {
       const { kitDir, dir } = await projectWithModifiedAuthModule();
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
       failures.chmodPath = join(dir, AUTH_MODULE);
       await expect(
         undoEject({ projectDir: dir, file: AUTH_MODULE, kitDir, log }),
@@ -967,7 +975,9 @@ describe("undoEject rollback", () => {
         Buffer.from("project\n"),
       );
       expect(await modeOf(join(dir, AUTH_MODULE))).toBe(0o644);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
     },
     SLOW,
   );
@@ -982,7 +992,7 @@ describe("undoEject rollback", () => {
       await addEjected(dir, {
         [ENV_EXAMPLE]: { reason: "custom env", ejectedAt: "2026-11-23" },
       });
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
       failures.generate = new Error("generate broke");
       await expect(
         undoEject({ projectDir: dir, file: ENV_EXAMPLE, kitDir, log }),
@@ -991,7 +1001,9 @@ describe("undoEject rollback", () => {
         Buffer.from("CUSTOM=1\n"),
       );
       expect(await modeOf(join(dir, ENV_EXAMPLE))).toBe(0o600);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
       expect(await ejectedOf(dir)).toEqual({
         [ENV_EXAMPLE]: { reason: "custom env", ejectedAt: "2026-11-23" },
       });
@@ -1004,13 +1016,15 @@ describe("undoEject rollback", () => {
     async () => {
       const { kitDir, dir } = await createFixtureProject(["demo"]);
       await rm(join(dir, ENV_EXAMPLE));
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"));
+      const stateBefore = await readFile(join(dir, ".gato/state.json"));
       failures.generate = new Error("generate broke");
       await expect(
         undoEject({ projectDir: dir, file: ENV_EXAMPLE, kitDir, log }),
       ).rejects.toThrow("generate broke");
       expect(existsSync(join(dir, ENV_EXAMPLE))).toBe(false);
-      expect(await readFile(join(dir, ".wa/kit.json"))).toEqual(stateBefore);
+      expect(await readFile(join(dir, ".gato/state.json"))).toEqual(
+        stateBefore,
+      );
     },
     SLOW,
   );

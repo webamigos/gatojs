@@ -58,7 +58,7 @@ jobs:
       - name: Run Stryker (unit)
         run: npm run test:mutation
 
-      # wa:ci-integration:start
+      # gato:ci-integration:start
       - name: Start MinIO
         run: |
           docker run -d --name minio -p 9000:9000 \
@@ -77,7 +77,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
             -e AWS_DEFAULT_REGION=us-east-1 \
             amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb s3://wa-app-uploads
-      # wa:ci-integration:end
+      # gato:ci-integration:end
 
       - name: Run Stryker (integration)
         run: npm run test:mutation:integration

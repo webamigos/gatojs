@@ -9,7 +9,7 @@ import {
   removeTempDirs,
 } from "../../__tests__/helpers.js";
 import { REGION_FILES } from "../../generate/targets.js";
-import { readKitSnapshot } from "../snapshot.js";
+import { readSourceSnapshot } from "../snapshot.js";
 
 const run = promisify(execFile);
 const names = { name: "My App", slug: "my-app", snake: "my_app" };
@@ -17,7 +17,7 @@ const names = { name: "My App", slug: "my-app", snake: "my_app" };
 let kit: string;
 
 beforeEach(async () => {
-  kit = await makeKitRepo("kit");
+  kit = await makeKitRepo("source");
 });
 
 afterEach(async () => {
@@ -25,15 +25,15 @@ afterEach(async () => {
 });
 
 function text(
-  snapshot: Awaited<ReturnType<typeof readKitSnapshot>>,
+  snapshot: Awaited<ReturnType<typeof readSourceSnapshot>>,
   path: string,
 ) {
   return snapshot.files.get(path)?.content.toString("utf8");
 }
 
-describe("readKitSnapshot", () => {
+describe("readSourceSnapshot", () => {
   it("zwraca wersję kitu i manifesty wybranych modułów w kolejności nazw", async () => {
-    const snapshot = await readKitSnapshot(kit, ["demo", "core"], names);
+    const snapshot = await readSourceSnapshot(kit, ["demo", "core"], names);
 
     expect(snapshot.version).toBe("0.1.0");
     expect(snapshot.config.version).toBe("0.1.0");
@@ -44,11 +44,11 @@ describe("readKitSnapshot", () => {
   });
 
   it("zawiera tylko pliki wybranych modułów bez plików kitu, generowanych i package-lock.json", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
     expect([...snapshot.files.keys()].sort()).toEqual([
       ".env.example",
-      ".wa/bin/wa.mjs",
+      ".gato/bin/gato.mjs",
       "docker-compose.yml",
       "package.json",
       "prisma/schema/auth.prisma",
@@ -64,16 +64,16 @@ describe("readKitSnapshot", () => {
   });
 
   it("pomija src/modules.generated.ts, docs/**, kit/** i package-lock.json", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
     expect(snapshot.files.has("src/modules.generated.ts")).toBe(false);
     expect(snapshot.files.has("docs/readme.md")).toBe(false);
-    expect(snapshot.files.has("kit/kit.json")).toBe(false);
+    expect(snapshot.files.has("gato/gato.json")).toBe(false);
     expect(snapshot.files.has("package-lock.json")).toBe(false);
   });
 
   it("nie zawiera plików modułu spoza listy", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core"], names);
 
     expect(snapshot.files.has("src/features/demo/module.ts")).toBe(false);
     expect(snapshot.manifests.map((manifest) => manifest.name)).toEqual([
@@ -82,7 +82,7 @@ describe("readKitSnapshot", () => {
   });
 
   it("podmienia placeholdery w project.ts na nazwy projektu", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
     expect(text(snapshot, "src/shared/config/project.ts")).toBe(
       'export const project = {\n  name: "My App",\n  slug: "my-app",\n} as const;\n',
@@ -96,7 +96,7 @@ describe("readKitSnapshot", () => {
     );
     await run("git", ["-C", kit, "add", "-A"]);
 
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
     expect(snapshot.files.get("src/features/auth/module.ts")?.content).toEqual(
       Buffer.from(
@@ -113,7 +113,7 @@ describe("readKitSnapshot", () => {
     await writeFile(join(kit, "src/features/demo/logo.png"), logo);
     await run("git", ["-C", kit, "add", "-A"]);
 
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
     expect(snapshot.files.get("src/features/demo/logo.png")?.content).toEqual(
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80]),
@@ -121,7 +121,7 @@ describe("readKitSnapshot", () => {
   });
 
   it("każdy plik migawki poza plikami regionów ma w projekcie po create te same bajty i mode", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
     const project = await createProject("my-app", ["demo"]);
 
     const compared = [...snapshot.files.keys()].filter(
@@ -143,7 +143,7 @@ describe("readKitSnapshot", () => {
   });
 
   it("package.json jest równy package.json projektu po create --modules demo z tej samej wersji", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
     const project = await createProject("my-app", ["demo"]);
 
     expect(snapshot.files.get("package.json")?.content).toEqual(
@@ -152,7 +152,7 @@ describe("readKitSnapshot", () => {
   });
 
   it("package.json ma nazwę projektu i zależności wszystkich wybranych modułów", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
     const packageJson = JSON.parse(text(snapshot, "package.json") ?? "");
 
     expect(packageJson.name).toBe("my-app");
@@ -163,26 +163,26 @@ describe("readKitSnapshot", () => {
   });
 
   it("package.json bez modułu demo nie ma jego zależności", async () => {
-    const snapshot = await readKitSnapshot(kit, ["core"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core"], names);
     const packageJson = JSON.parse(text(snapshot, "package.json") ?? "");
 
     expect(packageJson.dependencies).toEqual({ zod: "^4.3.6" });
   });
 
   it("mode pliku wykonywalnego to 0o755, a zwykłego 0o644", async () => {
-    await chmod(join(kit, ".wa/bin/wa.mjs"), 0o755);
+    await chmod(join(kit, ".gato/bin/gato.mjs"), 0o755);
     await chmod(join(kit, "src/i18n/config.ts"), 0o644);
     await run("git", ["-C", kit, "add", "-A"]);
 
-    const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
+    const snapshot = await readSourceSnapshot(kit, ["core", "demo"], names);
 
-    expect(snapshot.files.get(".wa/bin/wa.mjs")?.mode).toBe(0o755);
+    expect(snapshot.files.get(".gato/bin/gato.mjs")?.mode).toBe(0o755);
     expect(snapshot.files.get("src/i18n/config.ts")?.mode).toBe(0o644);
   });
 
   it("moduł spoza kitu kończy się błędem z wersją kitu", async () => {
     await expect(
-      readKitSnapshot(kit, ["core", "ghost"], names),
+      readSourceSnapshot(kit, ["core", "ghost"], names),
     ).rejects.toThrow("Module ghost does not exist in GatoJS 0.1.0");
   });
 });

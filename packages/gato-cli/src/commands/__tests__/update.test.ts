@@ -26,8 +26,8 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { cloneKitVersion } from "../../kit/source.js";
-import { readKitState, writeKitState } from "../../manifest/kit-state.js";
+import { cloneSourceVersion } from "../../source/fetch.js";
+import { readState, writeState } from "../../manifest/state.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { assertCleanTree, checkVersions, update } from "../update.js";
@@ -39,7 +39,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const exec = promisify(execFile);
 
 const RESOLVE_LINE =
-  "Resolve the conflicts, then run: npm run wa -- generate && npm install";
+  "Resolve the conflicts, then run: npm run gato -- generate && npm install";
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 const STALE_REGISTRY = "export const stale = true;\n";
 const AUTH_MODULE = "src/features/auth/module.ts";
@@ -90,7 +90,7 @@ async function commitAll(dir: string): Promise<void> {
 }
 
 async function cloneTag(kitDir: string, version: string): Promise<string> {
-  return cloneKitVersion({
+  return cloneSourceVersion({
     source: kitDir,
     version,
     runner: spawnRunner,
@@ -177,7 +177,7 @@ async function read(dir: string, path: string): Promise<string> {
 }
 
 type RawState = {
-  kitVersion: string;
+  gatoVersion: string;
   modules: Record<
     string,
     {
@@ -190,7 +190,7 @@ type RawState = {
 };
 
 async function rawState(dir: string): Promise<RawState> {
-  return JSON.parse(await read(dir, ".wa/kit.json")) as RawState;
+  return JSON.parse(await read(dir, ".gato/state.json")) as RawState;
 }
 
 const changeAuthModule = async (kitDir: string) => {
@@ -309,17 +309,17 @@ describe("assertCleanTree", () => {
 });
 
 describe("update: kit zmienił plik, projekt nie", () => {
-  it("plik ma treść z v0.2.0, .wa/kit.json ma nową wersję, manifest i hash treści kitu, generate i npm install wołane", async () => {
+  it("plik ma treść z v0.2.0, .gato/state.json ma nową wersję, manifest i hash treści kitu, generate i npm install wołane", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
         await changeAuthModule(kitDir);
-        await editJson(kitDir, "kit/modules/core.json", (json) => {
+        await editJson(kitDir, "gato/modules/core.json", (json) => {
           json.version = "0.3.0";
         });
       },
       project: staleRegistry,
     });
-    const before = await readKitState(setup.dir);
+    const before = await readState(setup.dir);
 
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
@@ -331,7 +331,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
       "  updated        src/features/auth/module.ts",
     ]);
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(state.modules.core?.version).toBe("0.3.0");
     expect(state.modules.core?.manifest.version).toBe("0.3.0");
     expect(state.modules.core?.files[AUTH_MODULE]).toBe(
@@ -341,7 +341,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(state.modules.core?.files["src/i18n/config.ts"]).toBe(
       sha256('export type Locale = "pl" | "en";\n'),
     );
-    const after = await readKitState(setup.dir);
+    const after = await readState(setup.dir);
     expect(after.kitRepo).toBe(before.kitRepo);
     expect(after.project).toEqual({ name: "App", slug: "app" });
     expect(after.locales).toEqual(["pl", "en"]);
@@ -364,7 +364,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(await read(setup.dir, AUTH_MODULE)).toBe(
       'export default { key: "auth", version: "v0.2.0" };\n',
     );
-    expect((await rawState(setup.dir)).kitVersion).toBe("0.2.0");
+    expect((await rawState(setup.dir)).gatoVersion).toBe("0.2.0");
   });
 
   it("projectModules zostają bez zmian", async () => {
@@ -395,8 +395,8 @@ describe("update: kit zmienił plik, projekt nie", () => {
           "src/features/notes/module.ts",
           'export default { key: "notes" };\n',
         );
-        const state = await readKitState(dir);
-        await writeKitState(dir, { ...state, projectModules: { notes } });
+        const state = await readState(dir);
+        await writeState(dir, { ...state, projectModules: { notes } });
       },
     });
 
@@ -419,7 +419,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("gdy kit nie zmienił żadnego pliku projektu, zapisuje .wa/kit.json z nową wersją", async () => {
+  it("gdy kit nie zmienił żadnego pliku projektu, zapisuje .gato/state.json z nową wersją", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
         await writeFile(
@@ -435,7 +435,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  no file changes",
     ]);
-    expect((await rawState(setup.dir)).kitVersion).toBe("0.2.0");
+    expect((await rawState(setup.dir)).gatoVersion).toBe("0.2.0");
   });
 
   it("błąd npm install rzuca błąd z przyczyną, nie cofa zmian, a podpowiedzi są wypisane przed nim", async () => {
@@ -444,7 +444,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
         await changeAuthModule(kitDir);
         await writeFile(
           join(kitDir, "prisma/schema/auth.prisma"),
-          "model User {\n  id String @id\n  email String\n  // wa:relations:start\n  // wa:relations:end\n}\n",
+          "model User {\n  id String @id\n  email String\n  // gato:relations:start\n  // gato:relations:end\n}\n",
         );
       },
     });
@@ -462,9 +462,26 @@ describe("update: kit zmienił plik, projekt nie", () => {
       'export default { key: "auth", version: "v0.2.0" };\n',
     );
     expect(await read(setup.dir, "prisma/schema/auth.prisma")).toBe(
-      "model User {\n  id String @id\n  email String\n  // wa:relations:start\n  // wa:relations:end\n}\n",
+      "model User {\n  id String @id\n  email String\n  // gato:relations:start\n  // gato:relations:end\n}\n",
     );
-    expect((await rawState(setup.dir)).kitVersion).toBe("0.2.0");
+    expect((await rawState(setup.dir)).gatoVersion).toBe("0.2.0");
+  });
+
+  it("a plain update keeps the generate error to the single line", async () => {
+    const setup = await prepare({
+      kit: changeAuthModule,
+      project: async (dir) => {
+        const path = join(dir, ".env.example");
+        await writeFile(
+          path,
+          (await readFile(path, "utf8")).replace("# gato:modules:end\n", ""),
+        );
+      },
+    });
+    await expect(run(setup)).rejects.toHaveProperty(
+      "message",
+      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run gato -- generate",
+    );
   });
 
   it("błąd wa generate po zapisie rzuca błąd z przyczyną, nie cofa zmian i nie woła npm install", async () => {
@@ -474,7 +491,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
         const path = join(dir, ".env.example");
         await writeFile(
           path,
-          (await readFile(path, "utf8")).replace("# wa:modules:end\n", ""),
+          (await readFile(path, "utf8")).replace("# gato:modules:end\n", ""),
         );
       },
     });
@@ -482,11 +499,11 @@ describe("update: kit zmienił plik, projekt nie", () => {
 
     const failure = run(setup);
     await expect(failure).rejects.toThrow(
-      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run wa -- generate",
+      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run gato -- generate",
     );
     const error: unknown = await failure.catch((caught: unknown) => caught);
     expect((error as Error).cause).toMatchObject({
-      message: ".env.example: malformed region wa:modules",
+      message: ".env.example: malformed region gato:modules",
     });
 
     expect(await read(setup.dir, AUTH_MODULE)).toBe(
@@ -494,14 +511,14 @@ describe("update: kit zmienił plik, projekt nie", () => {
     );
     expect(await read(setup.dir, ".env.example")).toBe(brokenEnv);
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(state.modules.core?.files[AUTH_MODULE]).toBe(
       sha256('export default { key: "auth", version: "v0.2.0" };\n'),
     );
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("po aktualizacji package-lock.json ma w .wa/kit.json znacznik managed", async () => {
+  it("po aktualizacji package-lock.json ma w .gato/state.json znacznik managed", async () => {
     const setup = await prepare({ kit: changeAuthModule });
 
     expect(await run(setup)).toEqual({ exitCode: 0 });
@@ -516,7 +533,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     const before = await snapshotDir(setup.dir, IGNORE);
 
     await expect(run(setup, { version: "0.3.0" })).rejects.toThrow(
-      "Target kit has version 0.2.0, expected 0.3.0",
+      "Target GatoJS checkout has version 0.2.0, expected 0.3.0",
     );
 
     expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
@@ -524,7 +541,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
   });
 
   it.skipIf(process.getuid?.() === 0)(
-    "plik do aktualizacji bez prawa odczytu: błąd EACCES, projekt i .wa/kit.json bez zmian",
+    "plik do aktualizacji bez prawa odczytu: błąd EACCES, projekt i .gato/state.json bez zmian",
     async () => {
       const setup = await prepare({ kit: changeAuthModule });
       const before = await snapshotDir(setup.dir, IGNORE);
@@ -549,7 +566,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
 });
 
 describe("update: scalanie", () => {
-  it("projekt i kit zmienili różne linie: obie zmiany w pliku, hash w .wa/kit.json z treści kitu, nie scalonej", async () => {
+  it("projekt i kit zmienili różne linie: obie zmiany w pliku, hash w .gato/state.json z treści kitu, nie scalonej", async () => {
     const setup = await prepare({
       kit: prependKitVersionToConfig,
       project: async (dir) => {
@@ -570,7 +587,7 @@ describe("update: scalanie", () => {
       "  merged         src/shared/config/project.ts",
     ]);
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(state.modules.core?.files[PROJECT_CONFIG]).toBe(
       sha256(
         'export const kitVersion = "0.2.0";\nexport const project = {\n  name: "App",\n  slug: "app",\n} as const;\n',
@@ -579,14 +596,14 @@ describe("update: scalanie", () => {
     expect(runner).toHaveBeenCalledWith("npm", ["install"], setup.dir);
   });
 
-  it("plik różny od tagu, ale zgodny z hashem w .wa/kit.json: linia Uwaga z liczbą plików", async () => {
+  it("plik różny od tagu, ale zgodny z hashem w .gato/state.json: linia Uwaga z liczbą plików", async () => {
     const local =
       'export const project = {\n  name: "App",\n  slug: "app",\n} as const;\nexport const local = true;\n';
     const setup = await prepare({
       kit: prependKitVersionToConfig,
       project: async (dir) => {
         await writeFile(join(dir, PROJECT_CONFIG), local);
-        await editJson(dir, ".wa/kit.json", (json) => {
+        await editJson(dir, ".gato/state.json", (json) => {
           const modules = json.modules as RawState["modules"];
           const core = modules.core as RawState["modules"][string];
           core.files[PROJECT_CONFIG] = sha256(local);
@@ -604,7 +621,7 @@ describe("update: scalanie", () => {
 });
 
 describe("update: konflikty", () => {
-  it("konflikt zostawia markery, zapisuje .wa/kit.json z 0.2.0, kończy kodem 1 i pomija generate oraz npm install", async () => {
+  it("konflikt zostawia markery, zapisuje .gato/state.json z 0.2.0, kończy kodem 1 i pomija generate oraz npm install", async () => {
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
@@ -637,7 +654,7 @@ describe("update: konflikty", () => {
       UNDO_LINE,
     ]);
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(state.modules.core?.files[AUTH_MODULE]).toBe(
       sha256('export default { key: "auth", version: "v0.2.0" };\n'),
     );
@@ -650,7 +667,7 @@ describe("update: konflikty", () => {
   it("projekt i kit podbili zod: markery w package.json i bez npm install", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
-        await editJson(kitDir, "kit/modules/core.json", (json) => {
+        await editJson(kitDir, "gato/modules/core.json", (json) => {
           json.dependencies = { zod: "^4.5.0" };
         });
       },
@@ -778,7 +795,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
       STALE_REGISTRY,
     );
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(AUTH_MODULE in (state.modules.core?.files ?? {})).toBe(false);
   });
 
@@ -792,7 +809,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
           'export type Locale = "pl";\n',
         );
         await changeAuthModule(kitDir);
-        await rm(join(kitDir, ".wa/bin/wa.mjs"));
+        await rm(join(kitDir, ".gato/bin/gato.mjs"));
       },
     });
 
@@ -804,7 +821,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
       "  updated        src/i18n/config.ts",
       "  added          src/shared/lib/a.ts",
       "  added          src/shared/lib/b.ts",
-      "  removed        .wa/bin/wa.mjs",
+      "  removed        .gato/bin/gato.mjs",
     ]);
   });
 });
@@ -815,7 +832,7 @@ describe("update: regiony i podpowiedzi", () => {
       modules: ["demo"],
       kit: async (kitDir) => {
         await addLogLevelToEnvExample(kitDir);
-        await editJson(kitDir, "kit/modules/demo.json", (json) => {
+        await editJson(kitDir, "gato/modules/demo.json", (json) => {
           json.version = "0.4.0";
           json.env = [
             { name: "DEMO_TOKEN", example: "{{projectSlug}}_demo_" },
@@ -829,7 +846,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
     expect(await read(setup.dir, ".env.example")).toBe(
-      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# wa:modules:start\n# demo\nDEMO_TOKEN=app_demo_\nDEMO_EXTRA=sekret\nALPHA_KEY=alfa\n# wa:modules:end\n",
+      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# gato:modules:start\n# demo\nDEMO_TOKEN=app_demo_\nDEMO_EXTRA=sekret\nALPHA_KEY=alfa\n# gato:modules:end\n",
     );
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
@@ -840,7 +857,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(state.modules.demo?.version).toBe("0.4.0");
     expect(state.modules.core?.files[".env.example"]).toBe(
       sha256(
-        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# wa:modules:start\n# wa:modules:end\n",
+        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# gato:modules:start\n# gato:modules:end\n",
       ),
     );
   });
@@ -864,7 +881,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
     expect(await read(setup.dir, ".env.example")).toBe(
-      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# wa:modules:start\n# demo\nDEMO_TOKEN=app_demo_\nDEMO_SECRET=demo-secret-example\n# wa:modules:end\n",
+      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app\nBETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars\nADMIN_EMAIL=\nLOG_LEVEL=info\n\n# gato:modules:start\n# demo\nDEMO_TOKEN=app_demo_\nDEMO_SECRET=demo-secret-example\n# gato:modules:end\n",
     );
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
@@ -878,7 +895,7 @@ describe("update: regiony i podpowiedzi", () => {
       kit: async (kitDir) => {
         await writeFile(
           join(kitDir, "prisma/schema/auth.prisma"),
-          "model User {\n  id String @id\n  email String\n  // wa:relations:start\n  // wa:relations:end\n}\n",
+          "model User {\n  id String @id\n  email String\n  // gato:relations:start\n  // gato:relations:end\n}\n",
         );
       },
     });
@@ -886,7 +903,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
     expect(await read(setup.dir, "prisma/schema/auth.prisma")).toBe(
-      "model User {\n  id String @id\n  email String\n  // wa:relations:start\n  // wa:relations:end\n}\n",
+      "model User {\n  id String @id\n  email String\n  // gato:relations:start\n  // gato:relations:end\n}\n",
     );
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
@@ -988,8 +1005,8 @@ describe("update: kontrole przed zapisem", () => {
       modules: ["demo"],
       kit: async (kitDir) => {
         await changeAuthModule(kitDir);
-        await rm(join(kitDir, "kit/modules/demo.json"));
-        await rm(join(kitDir, "kit/modules/needs-demo.json"));
+        await rm(join(kitDir, "gato/modules/demo.json"));
+        await rm(join(kitDir, "gato/modules/needs-demo.json"));
       },
     });
     const before = await snapshotDir(setup.dir, IGNORE);
@@ -1020,11 +1037,11 @@ describe("update: kontrole przed zapisem", () => {
             files: [["src/features", name, "**"].join("/")],
           };
           await writeFile(
-            join(kitDir, "kit/modules", `${name}.json`),
+            join(kitDir, "gato/modules", `${name}.json`),
             `${JSON.stringify(manifest, null, 2)}\n`,
           );
         }
-        await editJson(kitDir, "kit/modules/needs-demo.json", (json) => {
+        await editJson(kitDir, "gato/modules/needs-demo.json", (json) => {
           json.version = "0.5.0";
           json.requires = ["zeta", "demo", "extra"];
         });
@@ -1063,22 +1080,22 @@ describe("update: kontrole przed zapisem", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it(".wa/kit.json jako symlink do pliku poza projektem: błąd ścieżki, plik zewnętrzny i plik rdzenia bez zmian", async () => {
+  it(".gato/state.json jako symlink do pliku poza projektem: błąd ścieżki, plik zewnętrzny i plik rdzenia bez zmian", async () => {
     const outside = join(await makeTempDir("wa-kit-outside-"), "kit.json");
     let outsideBefore = "";
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
-        outsideBefore = await read(dir, ".wa/kit.json");
+        outsideBefore = await read(dir, ".gato/state.json");
         await writeFile(outside, outsideBefore);
-        await rm(join(dir, ".wa/kit.json"));
-        await symlink(outside, join(dir, ".wa/kit.json"));
+        await rm(join(dir, ".gato/state.json"));
+        await symlink(outside, join(dir, ".gato/state.json"));
       },
     });
     const authBefore = await read(setup.dir, AUTH_MODULE);
 
     await expect(run(setup)).rejects.toThrow(
-      "Path outside the project: .wa/kit.json",
+      "Path outside the project: .gato/state.json",
     );
 
     expect(await readFile(outside, "utf8")).toBe(outsideBefore);
@@ -1190,25 +1207,25 @@ describe("update: kontrole przed zapisem", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it(".wa/kit.json jako dowiązanie do pliku w projekcie: błąd dowiązania, cel bez zmian", async () => {
+  it(".gato/state.json jako dowiązanie do pliku w projekcie: błąd dowiązania, cel bez zmian", async () => {
     let stateBefore = "";
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
-        stateBefore = await read(dir, ".wa/kit.json");
-        await writeFile(join(dir, ".wa/state.json"), stateBefore);
-        await rm(join(dir, ".wa/kit.json"));
-        await symlink("state.json", join(dir, ".wa/kit.json"));
+        stateBefore = await read(dir, ".gato/state.json");
+        await writeFile(join(dir, ".gato/state-target.json"), stateBefore);
+        await rm(join(dir, ".gato/state.json"));
+        await symlink("state-target.json", join(dir, ".gato/state.json"));
       },
     });
     const before = await snapshotTree(setup.dir);
 
     await expect(run(setup)).rejects.toThrow(
-      "Symbolic link on a write path: .wa/kit.json",
+      "Symbolic link on a write path: .gato/state.json",
     );
 
-    expect(await read(setup.dir, ".wa/state.json")).toBe(stateBefore);
-    expect(await isLink(setup.dir, ".wa/kit.json")).toBe(true);
+    expect(await read(setup.dir, ".gato/state-target.json")).toBe(stateBefore);
+    expect(await isLink(setup.dir, ".gato/state.json")).toBe(true);
     expect(await snapshotTree(setup.dir)).toEqual(before);
     expect(runner).not.toHaveBeenCalled();
   });
@@ -1392,7 +1409,7 @@ describe("update: kontrole przed zapisem", () => {
   });
 });
 
-describe("update: wpisy files w .wa/kit.json po aktualizacji", () => {
+describe("update: wpisy files w .gato/state.json po aktualizacji", () => {
   it("files rdzenia to dokładnie pliki rdzenia z v0.2.0 oraz package.json i package-lock.json jako managed, bez pliku usuniętego w kicie", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
@@ -1405,7 +1422,7 @@ describe("update: wpisy files w .wa/kit.json po aktualizacji", () => {
     const files = (await rawState(setup.dir)).modules.core?.files ?? {};
     expect(Object.keys(files).sort()).toEqual([
       ".env.example",
-      ".wa/bin/wa.mjs",
+      ".gato/bin/gato.mjs",
       "docker-compose.yml",
       "package-lock.json",
       "package.json",
@@ -1422,7 +1439,7 @@ describe("update: wpisy files w .wa/kit.json po aktualizacji", () => {
     const setup = await prepare({
       kit: async (kitDir) => {
         await changeAuthModule(kitDir);
-        await editJson(kitDir, "kit/kit.json", (json) => {
+        await editJson(kitDir, "gato/gato.json", (json) => {
           json.managedFiles = ["package.json"];
         });
       },
@@ -1435,11 +1452,11 @@ describe("update: wpisy files w .wa/kit.json po aktualizacji", () => {
     expect(files["package.json"]).toBe("managed");
   });
 
-  it("package-lock.json z ręcznym hashem zamiast managed w .wa/kit.json projektu: po aktualizacji brak wpisu", async () => {
+  it("package-lock.json z ręcznym hashem zamiast managed w .gato/state.json projektu: po aktualizacji brak wpisu", async () => {
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
-        await editJson(dir, ".wa/kit.json", (json) => {
+        await editJson(dir, ".gato/state.json", (json) => {
           const modules = json.modules as RawState["modules"];
           const core = modules.core;
           if (core) core.files["package-lock.json"] = sha256("lock\n");
@@ -1469,7 +1486,7 @@ describe("update: wpisy files w .wa/kit.json po aktualizacji", () => {
       "  needs decision src/features/auth/module.ts (deleted in the project, changed in the kit)",
     );
     const state = await rawState(setup.dir);
-    expect(state.kitVersion).toBe("0.2.0");
+    expect(state.gatoVersion).toBe("0.2.0");
     expect(AUTH_MODULE in (state.modules.core?.files ?? {})).toBe(false);
   });
 });
@@ -1531,7 +1548,7 @@ describe("update: kitFormat, ejected and seed files", () => {
     '  "ejected": {\n    "src/a.ts": {\n      "reason": "custom login",\n      "ejectedAt": "2026-11-23"\n    }\n  }\n}\n';
 
   const markLocaleConfigAsSeed = async (dir: string) => {
-    await editJson(dir, ".wa/kit.json", (json) => {
+    await editJson(dir, ".gato/state.json", (json) => {
       const core = (json.modules as RawState["modules"]).core;
       if (core) core.files[LOCALE_CONFIG] = "seed";
     });
@@ -1539,41 +1556,17 @@ describe("update: kitFormat, ejected and seed files", () => {
 
   const changeLocaleConfigAsSeed = async (kitDir: string) => {
     await writeFile(join(kitDir, LOCALE_CONFIG), LOCALE_KIT);
-    await editJson(kitDir, "kit/kit.json", (json) => {
+    await editJson(kitDir, "gato/gato.json", (json) => {
       json.seedFiles = [LOCALE_CONFIG];
     });
   };
 
-  it("a project on kitFormat 1 gets kitFormat 2 of the target kit", async () => {
-    const setup = await prepare({
-      kit: changeAuthModule,
-      project: async (dir) => {
-        await editJson(dir, ".wa/kit.json", (json) => {
-          json.kitFormat = 1;
-        });
-      },
-    });
-
-    expect(await run(setup)).toEqual({ exitCode: 0 });
-
-    const raw = JSON.parse(await read(setup.dir, ".wa/kit.json")) as Record<
-      string,
-      unknown
-    >;
-    expect(raw.kitFormat).toBe(2);
-    expect(Object.keys(raw).slice(0, 3)).toEqual([
-      "kitVersion",
-      "kitRepo",
-      "kitFormat",
-    ]);
-  });
-
-  it("a target kit with kitFormat 99 stops with the update gato-cli message and changes nothing", async () => {
+  it("a target source with gatoFormat 99 stops with the update gato-cli message and changes nothing", async () => {
     const setup = await prepare({
       kit: async (kitDir) => {
         await changeAuthModule(kitDir);
-        await editJson(kitDir, "kit/kit.json", (json) => {
-          json.kitFormat = 99;
+        await editJson(kitDir, "gato/gato.json", (json) => {
+          json.gatoFormat = 99;
         });
       },
     });
@@ -1581,7 +1574,7 @@ describe("update: kitFormat, ejected and seed files", () => {
 
     await expect(run(setup)).rejects.toMatchObject({
       message:
-        "This project uses kit format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     });
 
     expect(await snapshotTree(setup.dir)).toEqual(before);
@@ -1592,7 +1585,7 @@ describe("update: kitFormat, ejected and seed files", () => {
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
-        await editJson(dir, ".wa/kit.json", (json) => {
+        await editJson(dir, ".gato/state.json", (json) => {
           json.ejected = {
             "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
           };
@@ -1602,7 +1595,7 @@ describe("update: kitFormat, ejected and seed files", () => {
 
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
-    const raw = await read(setup.dir, ".wa/kit.json");
+    const raw = await read(setup.dir, ".gato/state.json");
     expect(raw.endsWith(EJECTED_BLOCK)).toBe(true);
     expect(JSON.parse(raw).ejected).toEqual({
       "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
