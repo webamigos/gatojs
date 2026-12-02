@@ -2,7 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import type { ModuleManifest } from "../manifest/schema.js";
-import { regionPrefix, replaceRegion } from "./regions.js";
+import { hasRegion, replaceRegion } from "./regions.js";
 
 export type RegionContext = {
   modules: ModuleManifest[];
@@ -201,12 +201,12 @@ export async function renderRegionTarget(
     throw error;
   }
   const body = await target.body(context);
-  if (regionPrefix(current, target.file, target.marker) === null) {
+  if (!hasRegion(current, target.marker)) {
     if (body === "") {
       return null;
     }
     throw new Error(
-      `${target.file}: missing region wa:${target.marker}; add lines with the markers wa:${target.marker}:start and wa:${target.marker}:end`,
+      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`,
     );
   }
   return {

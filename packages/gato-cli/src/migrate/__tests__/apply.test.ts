@@ -1,0 +1,204 @@
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fc, test } from "@fast-check/vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
+import { git } from "../../__tests__/migration-fixture.js";
+import {
+  assertStateNotIgnored,
+  leftoverLines,
+  migrateBaseFile,
+  migrationOverlay,
+  readProjectState,
+} from "../apply.js";
+
+// WHY: some tests start git subprocesses; on a loaded runner that passes the default 5 s.
+vi.setConfig({ testTimeout: 60_000 });
+
+afterEach(async () => {
+  await removeTempDirs();
+});
+
+const ALLOWLIST =
+  "node_modules\n/.gato/*\n!/.gato/state.json\n!/.gato/bin/\n/.gato/bin/*\n!/.gato/bin/gato.mjs\n";
+
+describe("migrateBaseFile", () => {
+  it("renames the wa: markers of a region file", () => {
+    expect(
+      migrateBaseFile(
+        ".env.example",
+        Buffer.from("A=1\n# wa:modules:start\nB=2\n# wa:modules:end\n"),
+      ).toString(),
+    ).toBe("A=1\n# gato:modules:start\nB=2\n# gato:modules:end\n");
+  });
+
+  it("replaces the .gato/ line of .gitignore with the allowlist", () => {
+    expect(
+      migrateBaseFile(
+        ".gitignore",
+        Buffer.from("node_modules\n.gato/\n"),
+      ).toString(),
+    ).toBe(ALLOWLIST);
+  });
+
+  it("renames the wa script of package.json", () => {
+    expect(
+      migrateBaseFile(
+        "package.json",
+        Buffer.from(
+          '{\n  "scripts": {\n    "wa": "node .wa/bin/wa.mjs"\n  }\n}\n',
+        ),
+      ).toString(),
+    ).toBe(
+      '{\n  "scripts": {\n    "gato": "node .gato/bin/gato.mjs"\n  }\n}\n',
+    );
+  });
+
+  it("returns the same bytes for a package.json without legacy scripts", () => {
+    const content = Buffer.from('{"name":"acme","scripts":{"dev":"next dev"}}');
+    expect(migrateBaseFile("package.json", content).equals(content)).toBe(true);
+  });
+
+  it("returns the same bytes for a package.json that is not an object", () => {
+    expect(migrateBaseFile("package.json", Buffer.from("[]")).toString()).toBe(
+      "[]",
+    );
+  });
+
+  it("leaves a file that is no region file, .gitignore or package.json unchanged", () => {
+    expect(
+      migrateBaseFile(
+        "src/x.ts",
+        Buffer.from("npm run wa -- x # wa:modules:start"),
+      ).toString(),
+    ).toBe("npm run wa -- x # wa:modules:start");
+  });
+
+  test.prop([
+    fc.constantFrom(
+      ".env.example",
+      "docker-compose.yml",
+      ".gitignore",
+      "src/x.ts",
+    ),
+    fc.array(
+      fc.constantFrom(
+        "# wa:modules:start",
+        "# wa:modules:end",
+        "// wa:relations:start",
+        "  # wa:services:end",
+        ".gato/",
+        "/.gato",
+        "npm run wa --",
+        "x",
+        "",
+      ),
+    ),
+  ])("applying it twice equals applying it once", (path, lines) => {
+    const once = migrateBaseFile(path, Buffer.from(lines.join("\n")));
+    expect(migrateBaseFile(path, once).toString()).toBe(once.toString());
+  });
+});
+
+describe("git errors are not swallowed", () => {
+  it("assertStateNotIgnored rejects in a directory that is not a git repository", async () => {
+    const dir = await makeTempDir("gato-apply-nogit-");
+    const error: unknown = await assertStateNotIgnored(dir).catch(
+      (caught) => caught,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("fatal: not a git repository");
+  });
+
+  it("readProjectState with both state files rejects in a directory that is not a git repository", async () => {
+    const dir = await makeTempDir("gato-apply-nogit-");
+    await mkdir(join(dir, ".wa"));
+    await mkdir(join(dir, ".gato"));
+    await writeFile(
+      join(dir, ".wa/kit.json"),
+      JSON.stringify({ kitVersion: "1.0.0", kitFormat: 12, modules: {} }),
+    );
+    await writeFile(
+      join(dir, ".gato/state.json"),
+      JSON.stringify({ gatoVersion: "1.0.0", gatoFormat: 13, modules: {} }),
+    );
+    const error: unknown = await readProjectState(dir).catch(
+      (caught) => caught,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("fatal: not a git repository");
+  });
+});
+
+describe("leftoverLines", () => {
+  it("skips a binary file and a deleted tracked file", async () => {
+    const dir = await makeTempDir("gato-apply-leftovers-");
+    await git(dir, ["init", "-q"]);
+    await writeFile(join(dir, "bin.dat"), Buffer.from("npm run wa\0x"));
+    await writeFile(join(dir, "gone.md"), "npm run wa\n");
+    await writeFile(join(dir, "keep.md"), "see .wa/kit.json\n");
+    await git(dir, ["add", "-A"]);
+    await rm(join(dir, "gone.md"));
+    expect(await leftoverLines(dir)).toEqual([
+      "These files still mention the .wa/ layout; update them by hand:",
+      "  keep.md",
+    ]);
+  });
+
+  it("returns no header when nothing mentions the .wa/ layout", async () => {
+    const dir = await makeTempDir("gato-apply-leftovers-");
+    await git(dir, ["init", "-q"]);
+    await writeFile(join(dir, "clean.md"), "npm run gato -- generate\n");
+    await git(dir, ["add", "-A"]);
+    expect(await leftoverLines(dir)).toEqual([]);
+  });
+});
+
+async function overlayOf(dir: string) {
+  const overlay = await migrationOverlay(dir, "0.21.0");
+  return {
+    files: [...overlay.files.keys()],
+    steps: overlay.steps,
+    cliDependencyChanged: overlay.cliDependencyChanged,
+  };
+}
+
+describe("migrationOverlay", () => {
+  it.each(["[]", "null"])(
+    "leaves a package.json holding %s out of the overlay",
+    async (content) => {
+      const dir = await makeTempDir("gato-apply-overlay-");
+      await writeFile(join(dir, "package.json"), content);
+      expect(await overlayOf(dir)).toEqual({
+        files: [],
+        steps: [],
+        cliDependencyChanged: false,
+      });
+    },
+  );
+
+  it("skips a .gitignore and a region file that are directories", async () => {
+    const dir = await makeTempDir("gato-apply-overlay-");
+    await mkdir(join(dir, ".gitignore"));
+    await mkdir(join(dir, ".env.example"));
+    expect(await overlayOf(dir)).toEqual({
+      files: [],
+      steps: [],
+      cliDependencyChanged: false,
+    });
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "rejects a package.json it may not read",
+    async () => {
+      const dir = await makeTempDir("gato-apply-overlay-");
+      await writeFile(join(dir, "package.json"), "{}");
+      await chmod(join(dir, "package.json"), 0o000);
+      await expect(migrationOverlay(dir, "0.21.0")).rejects.toHaveProperty(
+        "code",
+        "EACCES",
+      );
+      await chmod(join(dir, "package.json"), 0o644);
+    },
+  );
+});

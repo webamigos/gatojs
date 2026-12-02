@@ -97,13 +97,13 @@ describe("mergeFile", () => {
     const result = textOf(
       await merge(
         ".env.example",
-        "A=1\n# wa:modules:start\nBASE=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nPROJEKT=1\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nKIT=2\n# wa:modules:end\nB=2\n",
+        "A=1\n# gato:modules:start\nBASE=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nPROJEKT=1\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nKIT=2\n# gato:modules:end\nB=2\n",
       ),
     );
     expect(result).toEqual({
-      content: "A=1\n# wa:modules:start\n# wa:modules:end\nB=2\n",
+      content: "A=1\n# gato:modules:start\n# gato:modules:end\nB=2\n",
       conflicts: 0,
     });
   });
@@ -112,13 +112,13 @@ describe("mergeFile", () => {
     const result = textOf(
       await merge(
         "notes.txt",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\n",
-        "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\nB=2\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\n",
+        "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\nB=2\n",
       ),
     );
     expect(result).toEqual({
-      content: "A=1\n# wa:modules:start\nX=0\n# wa:modules:end\nB=2\n",
+      content: "A=1\n# gato:modules:start\nX=0\n# gato:modules:end\nB=2\n",
       conflicts: 0,
     });
   });

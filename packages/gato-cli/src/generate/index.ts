@@ -4,11 +4,7 @@ import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
-import {
-  projectLayout,
-  readKitState,
-  registeredModules,
-} from "../manifest/kit-state.js";
+import { readKitState, registeredModules } from "../manifest/kit-state.js";
 import {
   EXTENSION_POINTS_MD,
   EXTENSION_POINTS_TS,
@@ -126,12 +122,10 @@ export async function generate(
   projectDir: string,
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readKitState(projectDir);
-  const layout = projectLayout(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
-    layout,
   });
   const catalog = await readExtensionPoints(projectDir, features);
 
@@ -141,9 +135,9 @@ export async function generate(
     [SERVER_ONLY_REGISTRY, registry.serverRegistry],
     [SERVER_REGISTRY, registry.server],
     [CLIENT_REGISTRY, registry.client],
-    [LOCALES_FILE, renderLocales(state.locales, layout)],
-    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog, layout)],
-    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog, layout)],
+    [LOCALES_FILE, renderLocales(state.locales)],
+    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
+    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {
     const current = await readIfExists(join(projectDir, file));
     pending.push({ file, current, next });

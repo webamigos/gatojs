@@ -514,8 +514,8 @@ describe("commandPrefix", () => {
     expect(commandPrefix("gato")).toBe("gato");
   });
 
-  it("wa runs its commands through npm run wa --", () => {
-    expect(commandPrefix("wa")).toBe("npm run wa --");
+  it("wa runs its commands through npm run gato --", () => {
+    expect(commandPrefix("wa")).toBe("npm run gato --");
   });
 });
 

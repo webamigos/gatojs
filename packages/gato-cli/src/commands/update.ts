@@ -16,23 +16,33 @@ import type { UpdateArgs } from "../args.js";
 import { fileHash } from "../assemble/hash.js";
 import { readSourceKitConfig } from "../kit/kit-config.js";
 import { assertSupportedKitFormat } from "../kit/kit-format.js";
+import {
+  assertStateNotIgnored,
+  legacyTargetMessage,
+  leftoverLines,
+  migrateBaseFile,
+  migrationOverlay,
+  readProjectState,
+  STATE_BACKUP_PATH,
+  undoMigrationLine,
+} from "../migrate/apply.js";
 import { cloneKitVersion, kitSourceLocation } from "../kit/source.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
 import { generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import {
-  kitStatePath,
-  readKitState,
+  GATO_STATE_PATH,
+  LEGACY_STATE_PATH,
   writeKitState,
 } from "../manifest/kit-state.js";
 import type { KitState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { planUpdate } from "../update/plan.js";
-import type { PlannedFile } from "../update/plan.js";
+import type { PlannedFile, UpdatePlan } from "../update/plan.js";
 import { planReport, successHints } from "../update/report.js";
 import { readKitSnapshot } from "../update/snapshot.js";
-import type { KitSnapshot } from "../update/snapshot.js";
+import type { KitFile, KitSnapshot } from "../update/snapshot.js";
 import { compareVersions } from "../update/version.js";
 import { missingDirectories } from "./add.js";
 import { insideProject, lstatIfExists, removeEmptyParents } from "./remove.js";
@@ -44,6 +54,7 @@ export type UpdateOptions = {
   targetKitDir: string;
   dryRun: boolean;
   install: boolean;
+  cliVersion?: string;
   runner: Runner;
   log: (line: string) => void;
 };
@@ -53,6 +64,9 @@ const UNDO_HINT =
   "Check git status; to undo everything: git restore . && git clean -fd";
 const PERMISSION_BITS = 0o777;
 const MANAGED = "managed";
+const FIRST_GATO_FORMAT = 13;
+const GATO_DIR = ".gato";
+const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 
 export function checkVersions(
   current: string,
@@ -176,6 +190,19 @@ export async function restoreOriginal(original: Original): Promise<void> {
   await chmod(original.path, original.mode);
 }
 
+function restoreStep(
+  path: string,
+  absolute: string,
+  originals: Map<string, Original>,
+): { path: string; run: () => Promise<void> } {
+  const original = originals.get(absolute);
+  return {
+    path,
+    run: () =>
+      original ? restoreOriginal(original) : rm(absolute, { force: true }),
+  };
+}
+
 async function rollbackUpdate(input: {
   projectDir: string;
   writes: Write[];
@@ -185,27 +212,18 @@ async function rollbackUpdate(input: {
 }): Promise<void> {
   const { projectDir, originals } = input;
   const steps = [
-    ...input.writes.map(({ file, absolute }) => {
-      const original = originals.get(absolute);
-      return {
-        path: file.path,
-        run: () =>
-          original ? restoreOriginal(original) : rm(absolute, { force: true }),
-      };
-    }),
-    ...input.createdDirectories
-      .filter((directory) => existsSync(join(projectDir, directory)))
-      .map((directory) => ({
-        path: directory,
-        run: () => rmdir(join(projectDir, directory)),
-      })),
-    {
-      path: kitStatePath(projectDir),
-      run: () =>
-        restoreOriginal(
-          originals.get(join(projectDir, kitStatePath(projectDir))) as Original,
-        ),
-    },
+    ...input.writes.map(({ file, absolute }) =>
+      restoreStep(file.path, absolute, originals),
+    ),
+    restoreStep(GATO_STATE_PATH, join(projectDir, GATO_STATE_PATH), originals),
+    ...input.createdDirectories.map((directory) => ({
+      path: directory,
+      run: async () => {
+        if (existsSync(join(projectDir, directory))) {
+          await rmdir(join(projectDir, directory));
+        }
+      },
+    })),
   ];
   for (const step of steps) {
     try {
@@ -256,11 +274,14 @@ function nextState(
 async function writeUpdate(input: {
   projectDir: string;
   writes: Write[];
+  afterState: Write[];
   state: KitState;
+  migrating: boolean;
   log: (line: string) => void;
-}): Promise<void> {
-  const { projectDir, writes } = input;
-  const stateFile = join(projectDir, kitStatePath(projectDir));
+}): Promise<{ createdFiles: string[]; createdDirectories: string[] }> {
+  const { projectDir } = input;
+  const writes = [...input.writes, ...input.afterState];
+  const stateFile = join(projectDir, GATO_STATE_PATH);
   const originals = new Map<string, Original>();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -271,15 +292,21 @@ async function writeUpdate(input: {
       originals.set(absolute, original);
     }
   }
-  const createdDirectories = missingDirectories(
-    projectDir,
-    writes.map(({ file }) => file.path),
-  );
+  const createdDirectories = missingDirectories(projectDir, [
+    ...writes.map(({ file }) => file.path),
+    GATO_STATE_PATH,
+  ]);
   try {
-    for (const write of writes) {
+    for (const write of input.writes) {
       await applyWrite(projectDir, write);
     }
     await writeKitState(projectDir, input.state);
+    if (input.migrating) {
+      await assertStateNotIgnored(projectDir);
+    }
+    for (const write of input.afterState) {
+      await applyWrite(projectDir, write);
+    }
   } catch (error) {
     await rollbackUpdate({
       projectDir,
@@ -292,13 +319,125 @@ async function writeUpdate(input: {
       cause: error,
     });
   }
+  const createdFiles = [
+    stateFile,
+    ...input.writes
+      .filter(({ file }) => file.action !== "removed")
+      .map(({ absolute }) => absolute),
+  ]
+    .filter((absolute) => !originals.has(absolute))
+    .map((absolute) => relative(projectDir, absolute).split(sep).join("/"));
+  return { createdFiles, createdDirectories };
+}
+
+function inGatoLayout(base: KitSnapshot): KitSnapshot {
+  if (base.config.kitFormat >= FIRST_GATO_FORMAT) {
+    return base;
+  }
+  const files = new Map(
+    [...base.files].map(([path, file]) => [
+      path,
+      { ...file, content: migrateBaseFile(path, file.content) },
+    ]),
+  );
+  return { ...base, files };
+}
+
+function withOverlayMerges(
+  plan: UpdatePlan,
+  overlay: Map<string, Buffer>,
+  target: KitSnapshot,
+): UpdatePlan {
+  const planned = new Set(plan.files.map((file) => file.path));
+  const merges = [...overlay]
+    .filter(([path]) => !planned.has(path) && target.files.has(path))
+    .map(([path, content]): PlannedFile => ({
+      path,
+      action: "merged",
+      reason: null,
+      content,
+      mode: (target.files.get(path) as KitFile).mode,
+    }));
+  return {
+    ...plan,
+    files: [...plan.files, ...merges].sort((a, b) =>
+      compareCodePoint(a.path, b.path),
+    ),
+  };
+}
+
+function assertTargetFormat(target: KitSnapshot): void {
+  if (target.config.kitFormat < FIRST_GATO_FORMAT) {
+    throw new Error(legacyTargetMessage(target.version));
+  }
+  assertSupportedKitFormat(target.config.kitFormat);
+}
+
+async function fileWrite(
+  projectDir: string,
+  path: string,
+  action: "added" | "updated" | "removed",
+  content: Buffer | null,
+): Promise<Write> {
+  const absolute = await writableInsideProject(projectDir, path);
+  const mode =
+    content === null
+      ? null
+      : ((await lstatIfExists(absolute))?.mode ?? 0o644) & PERMISSION_BITS;
+  return {
+    file: { path, action, reason: null, content, mode },
+    absolute,
+  };
+}
+
+async function migrationWrites(input: {
+  projectDir: string;
+  overlay: Map<string, Buffer>;
+  planned: Set<string>;
+  backup: boolean;
+}): Promise<Write[]> {
+  const { projectDir } = input;
+  const writes: Write[] = [];
+  if (input.backup) {
+    writes.push(
+      await fileWrite(
+        projectDir,
+        STATE_BACKUP_PATH,
+        "added",
+        await readFile(join(projectDir, GATO_STATE_PATH)),
+      ),
+    );
+  }
+  for (const [path, content] of input.overlay) {
+    if (!input.planned.has(path)) {
+      writes.push(await fileWrite(projectDir, path, "updated", content));
+    }
+  }
+  return writes;
+}
+
+function migrationUndo(
+  created: { createdFiles: string[]; createdDirectories: string[] },
+  backupCurrent: boolean,
+): string[] {
+  const underGato = (path: string) =>
+    path === GATO_DIR || path.startsWith(`${GATO_DIR}/`);
+  const files = created.createdFiles.filter(
+    (path) => underGato(path) && path !== STATE_BACKUP_PATH,
+  );
+  const line = undoMigrationLine(
+    backupCurrent ? [GATO_STATE_PATH, ...files] : files,
+    created.createdDirectories.filter(underGato),
+  );
+  return line === null ? [] : [line];
 }
 
 export async function update(
   options: UpdateOptions,
 ): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir, version, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const project = await readProjectState(projectDir);
+  const { state } = project;
   if (checkVersions(state.kitVersion, version) === "same") {
     log(`Project is already on GatoJS ${version}`);
     return { exitCode: 0 };
@@ -306,32 +445,42 @@ export async function update(
   if (!options.dryRun) {
     await assertCleanTree(projectDir);
   }
+  const overlay = await migrationOverlay(projectDir, options.cliVersion);
+  const migrationSteps = [...project.steps, ...overlay.steps];
+  const migrating = migrationSteps.length > 0;
   const names = {
     name: state.project.name,
     slug: state.project.slug,
     snake: state.project.slug.replaceAll("-", "_"),
   };
   const modules = Object.keys(state.modules);
-  const base = await readKitSnapshot(options.baseKitDir, modules, names);
+  const base = inGatoLayout(
+    await readKitSnapshot(options.baseKitDir, modules, names),
+  );
   const target = await readKitSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version) {
     throw new Error(
       `Target kit has version ${target.version}, expected ${version}`,
     );
   }
-  assertSupportedKitFormat(target.config.kitFormat);
+  assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
   const recordedHashes = Object.assign(
     {},
     ...Object.values(state.modules).map((entry) => entry.files),
   ) as Record<string, string>;
-  const plan = await planUpdate({
-    base,
+  const plan = withOverlayMerges(
+    await planUpdate({
+      base,
+      target,
+      recordedHashes,
+      readProject: async (path) =>
+        overlay.files.get(path) ??
+        readIfExists(await insideProject(projectDir, path)),
+    }),
+    overlay.files,
     target,
-    recordedHashes,
-    readProject: async (path) =>
-      readIfExists(await insideProject(projectDir, path)),
-  });
+  );
   const report = planReport({
     plan,
     from: state.kitVersion,
@@ -339,21 +488,22 @@ export async function update(
     dryRun: options.dryRun,
   });
   if (options.dryRun) {
-    report.forEach((line) => log(line));
+    [...migrationSteps, ...report].forEach((line) => log(line));
     return { exitCode: 0 };
   }
 
   for (const path of [
-    kitStatePath(projectDir),
+    GATO_STATE_PATH,
+    ...(project.legacyPresent ? [LEGACY_STATE_PATH] : []),
     ...target.config.generatedFiles,
     ...REGION_FILES,
   ]) {
     await writableInsideProject(projectDir, path);
   }
-  const writes: Write[] = [];
+  const planWrites: Write[] = [];
   for (const file of plan.files) {
     if (file.content || file.action === "removed") {
-      writes.push({
+      planWrites.push({
         file,
         absolute: await writableInsideProject(projectDir, file.path),
       });
@@ -364,30 +514,58 @@ export async function update(
       .filter((file) => file.action === "needs decision")
       .map((file) => file.path),
   );
-  await writeUpdate({
+  const created = await writeUpdate({
     projectDir,
-    writes,
+    writes: [
+      ...(await migrationWrites({
+        projectDir,
+        overlay: overlay.files,
+        planned: new Set(planWrites.map(({ file }) => file.path)),
+        backup: project.backupCurrent,
+      })),
+      ...planWrites,
+    ],
+    afterState: project.legacyPresent
+      ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)]
+      : [],
     state: nextState(state, target, undecided),
+    migrating,
     log,
   });
-  report.forEach((line) => log(line));
+  [...migrationSteps, ...report].forEach((line) => log(line));
+  const undoLines = migrating
+    ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)]
+    : [UNDO_LINE];
+  const installLine = overlay.cliDependencyChanged
+    ? [
+        `Run npm install: package.json now asks for gato-cli ^${options.cliVersion} and package-lock.json does not yet`,
+      ]
+    : [];
 
   if (plan.files.some((file) => file.action === "conflict")) {
+    if (migrating) {
+      (await leftoverLines(projectDir)).forEach((line) => log(line));
+    }
     log(
-      "Resolve the conflicts, then run: npm run wa -- generate && npm install",
+      "Resolve the conflicts, then run: npm run gato -- generate && npm install",
     );
-    log("To undo the whole update: git restore . && git clean -fd");
+    [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
   try {
     await generate(projectDir);
   } catch (error) {
     throw new Error(
-      `Updated to GatoJS ${version}, but generate failed. Run: npm run wa -- generate`,
+      `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
       { cause: error },
     );
   }
   successHints(base, target).forEach((line) => log(line));
+  if (migrating) {
+    [...(await leftoverLines(projectDir)), ...undoLines].forEach((line) =>
+      log(line),
+    );
+  }
   if (options.install) {
     try {
       await runner("npm", ["install"], projectDir);
@@ -397,6 +575,8 @@ export async function update(
         { cause: error },
       );
     }
+  } else {
+    installLine.forEach((line) => log(line));
   }
   return { exitCode: undecided.size > 0 ? 1 : 0 };
 }
@@ -427,7 +607,7 @@ async function delegateToTarget(input: {
     await input.runner(
       "node",
       [
-        join(targetKitDir, ".wa/bin/wa.mjs"),
+        join(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
         "--from-kit",
@@ -460,9 +640,10 @@ export async function updateFromSource(options: {
   runner: Runner;
   log: (line: string) => void;
   tmpRoot: string;
+  cliVersion?: string;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir, args, runner } = options;
-  const state = await readKitState(projectDir);
+  const { state } = await readProjectState(projectDir);
   if (checkVersions(state.kitVersion, args.version) === "same") {
     options.log(`Project is already on GatoJS ${args.version}`);
     return { exitCode: 0 };
@@ -506,6 +687,7 @@ export async function updateFromSource(options: {
       targetKitDir,
       dryRun: args.dryRun,
       install: args.install,
+      cliVersion: options.cliVersion,
       runner,
       log: options.log,
     });

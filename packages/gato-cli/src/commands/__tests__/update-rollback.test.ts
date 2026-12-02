@@ -64,7 +64,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const AUTH_MODULE = "src/features/auth/module.ts";
-const BIN = ".wa/bin/wa.mjs";
+const BIN = ".gato/bin/gato.mjs";
 const ADDED = "src/shared/lib/rate-limit.ts";
 const UNDO_HINT =
   "Check git status; to undo everything: git restore . && git clean -fd";
@@ -142,11 +142,11 @@ function run(setup: { dir: string; baseKitDir: string; targetKitDir: string }) {
 }
 
 describe("update: błąd zapisu cofa wszystkie zmiany", () => {
-  it(".wa/kit.json zapisany w połowie z ENOSPC: przywrócony usunięty plik i katalog, zaktualizowane pliki z treścią i trybem, dodany plik i jego katalog usunięte", async () => {
+  it(".gato/state.json zapisany w połowie z ENOSPC: przywrócony usunięty plik i katalog, zaktualizowane pliki z treścią i trybem, dodany plik i jego katalog usunięte", async () => {
     const setup = await prepare();
     const before = await snapshotDir(setup.dir, IGNORE);
     const binModeBefore = (await stat(join(setup.dir, BIN))).mode & 0o777;
-    failures.halfWritePath = join(setup.dir, ".wa/kit.json");
+    failures.halfWritePath = join(setup.dir, ".gato/state.json");
 
     const failure = run(setup);
     await expect(failure).rejects.toThrow(
@@ -171,7 +171,7 @@ describe("update: błąd zapisu cofa wszystkie zmiany", () => {
   it("nieudane usunięcie dodanego pliku przy cofaniu: linia sprzątania z kodem, reszta przywrócona, rzucony pierwotny błąd", async () => {
     const setup = await prepare();
     const before = await snapshotDir(setup.dir, IGNORE);
-    failures.halfWritePath = join(setup.dir, ".wa/kit.json");
+    failures.halfWritePath = join(setup.dir, ".gato/state.json");
     failures.removePath = join(setup.dir, ADDED);
 
     const failure = run(setup);
@@ -189,12 +189,12 @@ describe("update: błąd zapisu cofa wszystkie zmiany", () => {
     expect(after[AUTH_MODULE]).toBe(before[AUTH_MODULE]);
     expect(after[BIN]).toBe(before[BIN]);
     expect(after["src/i18n/config.ts"]).toBe(before["src/i18n/config.ts"]);
-    expect(after[".wa/kit.json"]).toBe(before[".wa/kit.json"]);
+    expect(after[".gato/state.json"]).toBe(before[".gato/state.json"]);
     expect(runner).not.toHaveBeenCalled();
   });
 
   it.skipIf(process.getuid?.() === 0)(
-    "plik tylko do odczytu w katalogu bez prawa zapisu: pierwotny błąd, wszystkie pliki i .wa/kit.json bajt w bajt jak przed komendą",
+    "plik tylko do odczytu w katalogu bez prawa zapisu: pierwotny błąd, wszystkie pliki i .gato/state.json bajt w bajt jak przed komendą",
     async () => {
       const kitDir = await makeTaggedKit(async (kit) => {
         await writeFile(
@@ -231,7 +231,7 @@ describe("update: błąd zapisu cofa wszystkie zmiany", () => {
     },
   );
 
-  it("plik z kitu w trybie 0o444, zapis .wa/kit.json pada ENOSPC: plik bajt w bajt jak przed, tryb 0o644, bez linii sprzątania", async () => {
+  it("plik z kitu w trybie 0o444, zapis .gato/state.json pada ENOSPC: plik bajt w bajt jak przed, tryb 0o644, bez linii sprzątania", async () => {
     const kitDir = await makeTaggedKit(async (kit) => {
       await writeFile(
         join(kit, BIN),
@@ -247,14 +247,14 @@ describe("update: błąd zapisu cofa wszystkie zmiany", () => {
       targetKitDir,
     };
     const before = await snapshotDir(dir, IGNORE);
-    failures.halfWritePath = join(dir, ".wa/kit.json");
+    failures.halfWritePath = join(dir, ".gato/state.json");
 
     await expect(run(setup)).rejects.toThrow(
       `brak miejsca na dysku\n${UNDO_HINT}`,
     );
 
     expect(await readFile(join(dir, BIN), "utf8")).toBe(
-      '#!/usr/bin/env node\nconsole.log("wa");\n',
+      '#!/usr/bin/env node\nconsole.log("gato");\n',
     );
     expect((await stat(join(dir, BIN))).mode & 0o777).toBe(0o644);
     expect(await snapshotDir(dir, IGNORE)).toEqual(before);

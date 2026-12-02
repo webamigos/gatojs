@@ -302,7 +302,7 @@ describe("renderRegionTarget: self-host files", () => {
     await put(
       dir,
       ".env.selfhost.example",
-      "NODE_ENV=production\n# wa:modules:start\n# wa:modules:end\n",
+      "NODE_ENV=production\n# gato:modules:start\n# gato:modules:end\n",
     );
     expect(
       await renderRegionTarget(
@@ -311,8 +311,9 @@ describe("renderRegionTarget: self-host files", () => {
       ),
     ).toEqual({
       file: ".env.selfhost.example",
-      current: "NODE_ENV=production\n# wa:modules:start\n# wa:modules:end\n",
-      next: "NODE_ENV=production\n# wa:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=/app/volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=\n# wa:modules:end\n",
+      current:
+        "NODE_ENV=production\n# gato:modules:start\n# gato:modules:end\n",
+      next: "NODE_ENV=production\n# gato:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=/app/volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=\n# gato:modules:end\n",
     });
   });
 
@@ -323,7 +324,7 @@ describe("renderRegionTarget: self-host files", () => {
     await put(
       dir,
       "docker-compose.selfhost.yml",
-      "services:\n  # wa:services:start\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  # gato:services:end\n",
     );
     const rendered = await renderRegionTarget(
       targetFor("docker-compose.selfhost.yml"),
@@ -338,7 +339,7 @@ describe("renderRegionTarget: self-host files", () => {
       ),
     );
     expect(rendered?.next).toBe(
-      "services:\n  # wa:services:start\n  minio:\n    image: prod\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  minio:\n    image: prod\n  # gato:services:end\n",
     );
   });
 
@@ -381,9 +382,10 @@ describe("generate: self-host regions", () => {
     };
     await put(
       dir,
-      ".wa/kit.json",
+      ".gato/state.json",
       JSON.stringify({
-        kitVersion: "0.0.0",
+        gatoVersion: "0.0.0",
+        gatoFormat: 13,
         project: PROJECT,
         locales: ["pl"],
         modules: {
@@ -396,28 +398,32 @@ describe("generate: self-host regions", () => {
     await put(
       dir,
       "prisma/schema/auth.prisma",
-      "// wa:relations:start\n// wa:relations:end\n",
+      "// gato:relations:start\n// gato:relations:end\n",
     );
     await put(
       dir,
       "prisma/schema/organizations.prisma",
-      "// wa:relations:start\n// wa:relations:end\n",
+      "// gato:relations:start\n// gato:relations:end\n",
     );
-    await put(dir, ".env.example", "# wa:modules:start\n# wa:modules:end\n");
+    await put(
+      dir,
+      ".env.example",
+      "# gato:modules:start\n# gato:modules:end\n",
+    );
     await put(
       dir,
       ".env.selfhost.example",
-      "# wa:modules:start\n# wa:modules:end\n",
+      "# gato:modules:start\n# gato:modules:end\n",
     );
     await put(
       dir,
       "docker-compose.yml",
-      "services:\n  # wa:services:start\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  # gato:services:end\n",
     );
     await put(
       dir,
       "docker-compose.selfhost.yml",
-      "services:\n  # wa:services:start\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  # gato:services:end\n",
     );
     return dir;
   }
@@ -430,16 +436,16 @@ describe("generate: self-host regions", () => {
     const dir = await makeProject();
     const { changed } = await generate(dir);
     expect(await read(dir, "docker-compose.selfhost.yml")).toBe(
-      "services:\n  # wa:services:start\n  minio:\n    image: prod\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  minio:\n    image: prod\n  # gato:services:end\n",
     );
     expect(await read(dir, ".env.selfhost.example")).toBe(
-      "# wa:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=/app/volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=\n# wa:modules:end\n",
+      "# gato:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=/app/volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=\n# gato:modules:end\n",
     );
     expect(await read(dir, "docker-compose.yml")).toBe(
-      "services:\n  # wa:services:start\n  minio:\n    image: dev\n  # wa:services:end\n",
+      "services:\n  # gato:services:start\n  minio:\n    image: dev\n  # gato:services:end\n",
     );
     expect(await read(dir, ".env.example")).toBe(
-      "# wa:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=./volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=minioadmin\n# wa:modules:end\n",
+      "# gato:modules:start\n# uploads\nSTORAGE_LOCAL_PATH=./volumes/uploads\nS3_BUCKET=my-app-uploads\nS3_SECRET_ACCESS_KEY=minioadmin\n# gato:modules:end\n",
     );
     expect(changed).toContain("docker-compose.selfhost.yml");
     expect(changed).toContain(".env.selfhost.example");

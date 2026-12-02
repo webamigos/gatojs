@@ -394,7 +394,7 @@ describe("updateFromSource with a bundle from a gato/ checkout", () => {
       [
         "node",
         [
-          join(clonePath, ".wa/bin/wa.mjs"),
+          join(clonePath, ".gato/bin/gato.mjs"),
           "update",
           "0.2.0",
           "--from-kit",

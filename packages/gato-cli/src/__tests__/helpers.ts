@@ -74,7 +74,7 @@ export async function makeTaggedKit(
   await commitAll(kitDir, "v0.1.0");
   await tag(kitDir, "0.1.0");
   await changes(kitDir);
-  const configPath = join(kitDir, "kit", "kit.json");
+  const configPath = join(kitDir, "gato", "gato.json");
   const config = await readFile(configPath, "utf8");
   await writeFile(
     configPath,

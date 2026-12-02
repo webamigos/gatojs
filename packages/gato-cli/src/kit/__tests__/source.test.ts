@@ -26,7 +26,7 @@ const git = promisify(execFile);
 const baseState: KitState = {
   kitVersion: "0.1.0",
   kitRepo: "https://github.com/webamigos/wa-kit.git",
-  kitFormat: 1,
+  kitFormat: 13,
   project: { name: "WA App", slug: "wa-app" },
   locales: ["pl", "en"],
   modules: {},
@@ -363,7 +363,7 @@ describe("resolveKitSource", () => {
 });
 
 async function setKitVersion(dir: string, version: string): Promise<void> {
-  const path = join(dir, "kit/kit.json");
+  const path = join(dir, "gato/gato.json");
   const config = JSON.parse(await readFile(path, "utf8")) as Record<
     string,
     unknown
@@ -401,7 +401,7 @@ describe("cloneKitVersion", () => {
     });
     expect(cloned).toBe(join(tmpDir, "stary"));
     const config = JSON.parse(
-      await readFile(join(cloned, "kit/kit.json"), "utf8"),
+      await readFile(join(cloned, "gato/gato.json"), "utf8"),
     ) as { version: string };
     expect(config.version).toBe("0.1.0");
     expect(await readFile(join(cloned, "marker.txt"), "utf8")).toBe(

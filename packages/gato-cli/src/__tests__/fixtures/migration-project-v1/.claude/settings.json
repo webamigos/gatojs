@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run wa -- generate)",
+      "Bash(npm run wa -- doctor --files)"
+    ]
+  }
+}

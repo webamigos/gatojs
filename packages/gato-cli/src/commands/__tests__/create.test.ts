@@ -165,7 +165,7 @@ describe("create: składanie projektu", () => {
     });
   });
 
-  it("zapisuje .wa/kit.json z wersją kitu, repo, projektem, językami i pustymi projectModules", async () => {
+  it("zapisuje .gato/state.json z wersją kitu, repo, projektem, językami i pustymi projectModules", async () => {
     const dir = join(tmp, "acme-shop");
     await create(
       opts({ target: dir, modules: ["demo"], locales: ["pl"], yes: true }),
@@ -209,7 +209,7 @@ describe("create: składanie projektu", () => {
       "d5a1b6805846b5c0de242d422f168eb365f7f17de2c38b3320675df2b6f78d67",
     );
     expect(coreFiles[".env.example"]).toBe(
-      "f306ee02586966f80f3f408488855123bfc2bfd44d79cceb34158f17ffb0fbd5",
+      "90e371ba95b89d81b702b8d2b4fa6bc4567544b92c321e82b1d72a91b71f6ad3",
     );
     expect(coreFiles["package.json"]).toBe("managed");
     expect(coreFiles["package-lock.json"]).toBe("managed");
@@ -221,7 +221,7 @@ describe("create: składanie projektu", () => {
     const state = await readKitState(dir);
     expect(Object.keys(state.modules["core"]?.files ?? {}).sort()).toEqual([
       ".env.example",
-      ".wa/bin/wa.mjs",
+      ".gato/bin/gato.mjs",
       "docker-compose.yml",
       "package-lock.json",
       "package.json",
@@ -306,7 +306,7 @@ describe("create: składanie projektu", () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  it("a kitDir with neither gato/gato.json nor kit/kit.json is rejected as not a GatoJS checkout", async () => {
+  it("a kitDir with neither gato/gato.json nor gato/gato.json is rejected as not a GatoJS checkout", async () => {
     const emptyKit = await makeTempDir();
     await expect(
       messageOf(create(opts({ kitDir: emptyKit, yes: true }))),
@@ -324,7 +324,7 @@ describe("create: składanie projektu", () => {
 
   it.each([
     ["missing", false],
-    ["without kit/kit.json", true],
+    ["without gato/gato.json", true],
   ])(
     "a bad kitDir (%s) fails before any question or command",
     async (_case, exists) => {
@@ -408,11 +408,11 @@ describe("create: package-lock.json", () => {
       join(kit, "package-lock.json"),
       `${JSON.stringify(TOOL_LOCK, null, 2)}\n`,
     );
-    const configPath = join(kit, "kit/kit.json");
+    const configPath = join(kit, "gato/gato.json");
     const config = JSON.parse(await readFile(configPath, "utf8")) as {
-      kitOnly: string[];
+      gatoOnly: string[];
     };
-    config.kitOnly.push("packages/gato-cli/**", "packages/create-gato-app/**");
+    config.gatoOnly.push("packages/gato-cli/**", "packages/create-gato-app/**");
     await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
     for (const workspace of ["gato-cli", "create-gato-app"]) {
       await mkdir(join(kit, "packages", workspace), { recursive: true });
@@ -444,7 +444,7 @@ describe("create: package-lock.json", () => {
     expect(existsSync(join(dir, "packages/gato-cli"))).toBe(false);
   });
 
-  it("the lock stays managed in .wa/kit.json", async () => {
+  it("the lock stays managed in .gato/state.json", async () => {
     await addToolWorkspacesToKit();
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
@@ -626,7 +626,7 @@ describe("create: katalog docelowy", () => {
     const dir = join(tmp, "acme-shop");
     await mkdir(dir);
     await create(opts({ target: dir, yes: true }));
-    expect(existsSync(join(dir, ".wa/kit.json"))).toBe(true);
+    expect(existsSync(join(dir, ".gato/state.json"))).toBe(true);
   });
 
   it("zła nazwa → błąd Project name i katalog nie powstaje", async () => {
@@ -659,7 +659,7 @@ describe("create: błąd podczas składania", () => {
   async function breakEnvRegion(): Promise<void> {
     await writeFile(
       join(kit, ".env.example"),
-      "DATABASE_URL=x\n# wa:modules:start\n",
+      "DATABASE_URL=x\n# gato:modules:start\n",
     );
   }
 
@@ -668,7 +668,7 @@ describe("create: błąd podczas składania", () => {
     await writeFile(join(tmp, "sasiad.txt"), "s");
     const dir = join(tmp, "acme-shop");
     await expect(create(opts({ target: dir, yes: true }))).rejects.toThrow(
-      "malformed region wa:modules",
+      "malformed region gato:modules",
     );
     expect(existsSync(dir)).toBe(false);
     expect(await readdir(tmp)).toContain("sasiad.txt");
@@ -679,7 +679,7 @@ describe("create: błąd podczas składania", () => {
     const dir = join(tmp, "acme-shop");
     await mkdir(dir);
     await expect(create(opts({ target: dir, yes: true }))).rejects.toThrow(
-      "malformed region wa:modules",
+      "malformed region gato:modules",
     );
     expect(existsSync(dir)).toBe(true);
     expect(await readdir(dir)).toEqual([]);
@@ -689,7 +689,7 @@ describe("create: błąd podczas składania", () => {
     await breakEnvRegion();
     await expect(
       create(opts({ yes: true, install: true, git: true, setup: true })),
-    ).rejects.toThrow("malformed region wa:modules");
+    ).rejects.toThrow("malformed region gato:modules");
     expect(runner).not.toHaveBeenCalled();
   });
 });
@@ -698,7 +698,7 @@ describe("create: kitFormat and seed files", () => {
   async function editKitConfig(
     edit: (json: Record<string, unknown>) => void,
   ): Promise<void> {
-    const configPath = join(kit, "kit/kit.json");
+    const configPath = join(kit, "gato/gato.json");
     const json = JSON.parse(await readFile(configPath, "utf8")) as Record<
       string,
       unknown
@@ -708,58 +708,35 @@ describe("create: kitFormat and seed files", () => {
   }
 
   async function writeGatoConfigWithFormat(gatoFormat: number): Promise<void> {
-    const legacy = JSON.parse(
-      await readFile(join(kit, "kit/kit.json"), "utf8"),
-    ) as Record<string, unknown>;
-    await mkdir(join(kit, "gato"), { recursive: true });
-    await writeFile(
-      join(kit, "gato/gato.json"),
-      JSON.stringify({
-        version: legacy.version,
-        repo: legacy.repo,
-        gatoFormat,
-        gatoOnly: legacy.kitOnly,
-        placeholders: legacy.placeholders,
-        placeholderFiles: legacy.placeholderFiles,
-        generatedFiles: legacy.generatedFiles,
-        managedFiles: legacy.managedFiles,
-      }),
-    );
+    await editKitConfig((json) => {
+      json.gatoFormat = gatoFormat;
+    });
   }
 
-  it("writes kitFormat 2 of the fixture kit into .wa/kit.json after kitRepo", async () => {
+  it("writes gatoFormat 13 of the fixture source into .gato/state.json after gatoRepo", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    const raw = JSON.parse(await read(dir, ".wa/kit.json")) as Record<
+    const raw = JSON.parse(await read(dir, ".gato/state.json")) as Record<
       string,
       unknown
     >;
-    expect(raw.kitFormat).toBe(2);
+    expect(raw.gatoFormat).toBe(13);
     expect(Object.keys(raw).slice(0, 3)).toEqual([
-      "kitVersion",
-      "kitRepo",
-      "kitFormat",
+      "gatoVersion",
+      "gatoRepo",
+      "gatoFormat",
     ]);
-    expect((await readKitState(dir)).kitFormat).toBe(2);
+    expect((await readKitState(dir)).kitFormat).toBe(13);
   });
 
-  it("writes an empty ejected map into .wa/kit.json of a new project", async () => {
+  it("writes an empty ejected map into .gato/state.json of a new project", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    const raw = JSON.parse(await read(dir, ".wa/kit.json")) as Record<
+    const raw = JSON.parse(await read(dir, ".gato/state.json")) as Record<
       string,
       unknown
     >;
     expect(raw.ejected).toEqual({});
-  });
-
-  it("a kit without kitFormat creates a project with kitFormat 1", async () => {
-    await editKitConfig((json) => {
-      delete json.kitFormat;
-    });
-    const dir = join(tmp, "acme-shop");
-    await create(opts({ target: dir, yes: true }));
-    expect(JSON.parse(await read(dir, ".wa/kit.json")).kitFormat).toBe(1);
   });
 
   it("a source with gatoFormat 99 stops with the update gato-cli message and creates no directory", async () => {
@@ -924,7 +901,7 @@ describe("create: polecenia", () => {
     ).rejects.toThrow(
       `Project created at ${dir}, but npm install failed. Run: cd ${dir} && npm install`,
     );
-    expect(existsSync(join(dir, ".wa/kit.json"))).toBe(true);
+    expect(existsSync(join(dir, ".gato/state.json"))).toBe(true);
     expect(existsSync(join(dir, ".env"))).toBe(true);
   });
 
@@ -1085,8 +1062,8 @@ describe("create: pytania", () => {
       kit,
       "rm",
       "-qf",
-      "kit/modules/demo.json",
-      "kit/modules/needs-demo.json",
+      "gato/modules/demo.json",
+      "gato/modules/needs-demo.json",
     ]);
     const dir = join(tmp, "acme-shop");
     const { prompter, selections } = scriptedPrompter([]);
@@ -1433,7 +1410,7 @@ describe("create: setup failure", () => {
     await expect(
       create(opts({ ...SETUP_OPTIONS, target: dir, adminEmail: "a@x.pl" })),
     ).rejects.toThrow("docker down");
-    expect(existsSync(join(dir, ".wa/kit.json"))).toBe(true);
+    expect(existsSync(join(dir, ".gato/state.json"))).toBe(true);
     expect(existsSync(join(dir, ".env"))).toBe(true);
     expect(commands()).toEqual([
       "git init -q",

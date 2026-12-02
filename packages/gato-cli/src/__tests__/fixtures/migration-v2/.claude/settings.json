@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run gato -- generate)",
+      "Bash(npm run gato -- doctor --files)"
+    ]
+  }
+}

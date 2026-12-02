@@ -369,7 +369,7 @@ describe("stateSync on a gato/ checkout with stubs already present", () => {
   it("reads the real manifests, not the stubs, for the project state", async () => {
     await stateSync(dir);
     const state = JSON.parse(
-      await readFile(join(dir, ".wa/kit.json"), "utf8"),
+      await readFile(join(dir, ".gato/state.json"), "utf8"),
     ) as { modules: Record<string, { manifest: { files: string[] } }> };
     expect(state.modules["audit-logs"]?.manifest.files).toEqual([
       "src/features/audit-logs/**",
@@ -379,7 +379,7 @@ describe("stateSync on a gato/ checkout with stubs already present", () => {
 
 describe("stateSync on a kit/ checkout", () => {
   beforeEach(async () => {
-    dir = await copyFixture("kit");
+    dir = await copyFixture("kit-legacy");
   });
 
   it("leaves the real kit/kit.json and kit/modules/*.json byte for byte the same", async () => {
@@ -395,30 +395,6 @@ describe("stateSync on a kit/ checkout", () => {
       "demo.json",
       "needs-demo.json",
     ]);
-  });
-
-  it("writes the project state to .wa/kit.json as before, with the kit config values", async () => {
-    expect(await stateSync(dir)).toEqual({ changed: true });
-    const state = await readJson(".wa/kit.json");
-    expect(Object.keys(state)).toEqual([
-      "kitVersion",
-      "kitRepo",
-      "kitFormat",
-      "project",
-      "locales",
-      "modules",
-      "projectModules",
-      "ejected",
-    ]);
-    expect(state.kitVersion).toBe("0.1.0");
-    expect(state.kitRepo).toBe("https://github.com/webamigos/wa-kit.git");
-    expect(state.kitFormat).toBe(2);
-    expect(Object.keys(state.modules as object)).toEqual([
-      "core",
-      "demo",
-      "needs-demo",
-    ]);
-    expect(await stateSync(dir)).toEqual({ changed: false });
   });
 });
 

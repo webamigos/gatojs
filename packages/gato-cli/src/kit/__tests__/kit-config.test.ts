@@ -15,7 +15,7 @@ const fixturesDir = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../__tests__/fixtures",
 );
-const fixtureKit = join(fixturesDir, "kit");
+const fixtureKit = join(fixturesDir, "kit-legacy");
 const badKit = join(fixturesDir, "kit-bad-name");
 
 let tmp: string;

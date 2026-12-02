@@ -83,7 +83,7 @@ async function cloneTag(version: string): Promise<string> {
 }
 
 async function setKitVersion(kit: string, version: string): Promise<void> {
-  const path = join(kit, "kit", "kit.json");
+  const path = join(kit, "gato", "gato.json");
   const config = JSON.parse(await readFile(path, "utf8")) as Record<
     string,
     unknown
@@ -126,7 +126,7 @@ describe("updateFromSource — bundel projektu", () => {
     expect(node).toEqual([
       "node",
       [
-        join(clonePath, ".wa/bin/wa.mjs"),
+        join(clonePath, ".gato/bin/gato.mjs"),
         "update",
         "0.2.0",
         "--from-kit",
@@ -146,7 +146,7 @@ describe("updateFromSource — bundel projektu", () => {
       [
         "node",
         [
-          join(clonePath, ".wa/bin/wa.mjs"),
+          join(clonePath, ".gato/bin/gato.mjs"),
           "update",
           "0.2.0",
           "--from-kit",
@@ -166,7 +166,7 @@ describe("updateFromSource — bundel projektu", () => {
     const [clone] = callsOf("git");
     const clonePath = clonePathOf(clone as Parameters<Runner>);
     expect(callsOf("node")[0]?.[1]).toEqual([
-      join(clonePath, ".wa/bin/wa.mjs"),
+      join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
       "--from-kit",
@@ -182,7 +182,7 @@ describe("updateFromSource — bundel projektu", () => {
     const [clone] = callsOf("git");
     const clonePath = clonePathOf(clone as Parameters<Runner>);
     expect(callsOf("node")[0]?.[1]).toEqual([
-      join(clonePath, ".wa/bin/wa.mjs"),
+      join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
       "--from-kit",
@@ -199,7 +199,7 @@ describe("updateFromSource — bundel projektu", () => {
     expect(clone?.[1][7]).toBe(kitDir);
     const clonePath = clonePathOf(clone as Parameters<Runner>);
     expect(callsOf("node")[0]?.[1]).toEqual([
-      join(clonePath, ".wa/bin/wa.mjs"),
+      join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
       "--from-kit",
@@ -251,7 +251,7 @@ describe("updateFromSource — bundel projektu", () => {
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("bundleKitDir z katalogiem kit/ bez kit/kit.json jest bundlem projektu i deleguje do node z --from-kit", async () => {
+  it("bundleKitDir z katalogiem kit/ bez gato/gato.json jest bundlem projektu i deleguje do node z --from-kit", async () => {
     const bundleDir = await makeTempDir("wa-kit-bundle-");
     await mkdir(join(bundleDir, "kit"));
     await writeFile(join(bundleDir, "kit", "README.md"), "inny plik\n");

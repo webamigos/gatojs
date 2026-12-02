@@ -175,7 +175,7 @@ describe("remove", () => {
     });
   });
 
-  it("usuwa moduł z .wa/kit.json i zostawia rdzeń", async () => {
+  it("usuwa moduł z .gato/state.json i zostawia rdzeń", async () => {
     const dir = await createProject("app", ["demo"]);
     await remove(removeOptions(dir, "demo"));
     const state = await readKitState(dir);
@@ -271,8 +271,8 @@ describe("remove", () => {
     await writeFile(
       envPath,
       content.replace(
-        "# wa:modules:start",
-        "# wa:modules:start\nINNA_ZMIENNA=1",
+        "# gato:modules:start",
+        "# gato:modules:start\nINNA_ZMIENNA=1",
       ),
     );
     await expect(remove(removeOptions(dir, "demo"))).resolves.toEqual({
@@ -403,7 +403,7 @@ describe("remove", () => {
     expect(packageJson.scripts["demo:check"]).toBeUndefined();
   });
 
-  it("zachowuje wpisy projectModules w .wa/kit.json", async () => {
+  it("zachowuje wpisy projectModules w .gato/state.json", async () => {
     const dir = await createProject("app", ["demo"]);
     await addProjectModules(dir, [projectManifest("notes")]);
     await remove(removeOptions(dir, "demo"));
@@ -454,7 +454,7 @@ describe("remove", () => {
     expect(existsSync(join(dir, extra))).toBe(false);
     expect(existsSync(dir)).toBe(true);
     expect(existsSync(parent)).toBe(true);
-    expect((await readdir(dir)).includes(".wa")).toBe(true);
+    expect((await readdir(dir)).includes(".gato")).toBe(true);
   });
 
   it("ostatnia linia logu to polecenie migracji remove", async () => {
@@ -478,11 +478,11 @@ describe("remove", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("katalog bez .wa/kit.json kończy się błędem", async () => {
+  it("katalog bez .gato/state.json kończy się błędem", async () => {
     const dir = await createProject("app", ["demo"]);
-    await rm(join(dir, ".wa"), { recursive: true });
+    await rm(join(dir, ".gato"), { recursive: true });
     await expect(remove(removeOptions(dir, "demo"))).rejects.toThrow(
-      "No .wa/kit.json",
+      "No .gato/state.json",
     );
   });
 
@@ -775,7 +775,7 @@ const EJECTED_BLOCK =
   '  "ejected": {\n    "src/a.ts": {\n      "reason": "custom login",\n      "ejectedAt": "2026-11-23"\n    }\n  }\n}\n';
 
 async function ejectLoginFile(dir: string): Promise<void> {
-  const path = join(dir, ".wa/kit.json");
+  const path = join(dir, ".gato/state.json");
   const json = JSON.parse(await readFile(path, "utf8")) as Record<
     string,
     unknown
@@ -787,7 +787,7 @@ async function ejectLoginFile(dir: string): Promise<void> {
 }
 
 async function recordDemoModuleAsSeed(dir: string): Promise<void> {
-  const path = join(dir, ".wa/kit.json");
+  const path = join(dir, ".gato/state.json");
   const json = JSON.parse(await readFile(path, "utf8")) as {
     modules: Record<string, { files: Record<string, string> }>;
   };
@@ -801,7 +801,7 @@ describe("remove: ejected and seed files", () => {
     const dir = await createProject("app", ["demo"]);
     await ejectLoginFile(dir);
     await remove(removeOptions(dir, "demo"));
-    const raw = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(dir, ".gato/state.json"), "utf8");
     expect(raw.endsWith(EJECTED_BLOCK)).toBe(true);
     expect(Object.keys(JSON.parse(raw).modules)).toEqual(["core"]);
   });
@@ -863,7 +863,7 @@ async function recordDemoFilesAsSeedsInOrder(
   dir: string,
   seeds: string[],
 ): Promise<void> {
-  const path = join(dir, ".wa/kit.json");
+  const path = join(dir, ".gato/state.json");
   const json = JSON.parse(await readFile(path, "utf8")) as {
     modules: Record<string, { files: Record<string, string> }>;
   };

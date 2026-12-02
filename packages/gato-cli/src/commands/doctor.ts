@@ -74,7 +74,7 @@ export function doctorFilesReport(
     ...report.ejected.map(ejectedLine),
     ...report.staleEjected.map(
       (path) =>
-        `  stale     ${path}: no longer a GatoJS file; remove it from ejected in .wa/kit.json`,
+        `  stale     ${path}: no longer a GatoJS file; remove it from ejected in .gato/state.json`,
     ),
   ];
   if (lines.length === 0) {

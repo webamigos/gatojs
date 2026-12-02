@@ -38,7 +38,7 @@ function stateWith(options: {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 2,
+    kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
     modules: Object.fromEntries(
@@ -100,33 +100,33 @@ describe("checkGatoFiles", () => {
   });
 
   it("ignores a change inside a wa:modules region of .env.example", async () => {
-    const recorded = sha256("A=1\n# wa:modules:start\n# wa:modules:end\n");
+    const recorded = sha256("A=1\n# gato:modules:start\n# gato:modules:end\n");
     const report = await checkGatoFiles({
       state: stateWith({ modules: { core: { ".env.example": recorded } } }),
       readProject: projectOf({
-        ".env.example": "A=1\n# wa:modules:start\nB=2\n# wa:modules:end\n",
+        ".env.example": "A=1\n# gato:modules:start\nB=2\n# gato:modules:end\n",
       }),
     });
     expect(report).toEqual(EMPTY);
   });
 
   it("reports a change outside the wa:modules region of .env.example", async () => {
-    const recorded = sha256("A=1\n# wa:modules:start\n# wa:modules:end\n");
+    const recorded = sha256("A=1\n# gato:modules:start\n# gato:modules:end\n");
     const report = await checkGatoFiles({
       state: stateWith({ modules: { core: { ".env.example": recorded } } }),
       readProject: projectOf({
-        ".env.example": "A=2\n# wa:modules:start\nB=2\n# wa:modules:end\n",
+        ".env.example": "A=2\n# gato:modules:start\nB=2\n# gato:modules:end\n",
       }),
     });
     expect(report).toEqual({ ...EMPTY, modified: [".env.example"] });
   });
 
   it("does not strip region markers in a file that is not a region file", async () => {
-    const recorded = sha256("A=1\n# wa:modules:start\n# wa:modules:end\n");
+    const recorded = sha256("A=1\n# gato:modules:start\n# gato:modules:end\n");
     const report = await checkGatoFiles({
       state: stateWith({ modules: { core: { "src/env.txt": recorded } } }),
       readProject: projectOf({
-        "src/env.txt": "A=1\n# wa:modules:start\nB=2\n# wa:modules:end\n",
+        "src/env.txt": "A=1\n# gato:modules:start\nB=2\n# gato:modules:end\n",
       }),
     });
     expect(report).toEqual({ ...EMPTY, modified: ["src/env.txt"] });
@@ -213,7 +213,7 @@ describe("checkGatoFiles", () => {
   });
 
   it("uses region-stripped hashes for an ejected region file", async () => {
-    const recorded = sha256("A=1\n# wa:modules:start\n# wa:modules:end\n");
+    const recorded = sha256("A=1\n# gato:modules:start\n# gato:modules:end\n");
     const report = await checkGatoFiles({
       state: stateWith({
         modules: { core: { ".env.example": recorded } },
@@ -222,7 +222,7 @@ describe("checkGatoFiles", () => {
         },
       }),
       readProject: projectOf({
-        ".env.example": "A=1\n# wa:modules:start\nB=2\n# wa:modules:end\n",
+        ".env.example": "A=1\n# gato:modules:start\nB=2\n# gato:modules:end\n",
       }),
     });
     expect(report.ejected).toEqual([

@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname9, join as join16, resolve as resolve8 } from "node:path";
+import { dirname as dirname9, join as join17, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -492,25 +492,13 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 // src/generate/regions.ts
-var REGION_PREFIXES = ["wa", "gato"];
-function hasMarker(lines, prefix, marker) {
-  return lines.some(
-    (line) => line.includes(`${prefix}:${marker}:start`) || line.includes(`${prefix}:${marker}:end`)
+function hasRegion(content, marker) {
+  return content.split(/\r?\n/).some(
+    (line) => line.includes(`gato:${marker}:start`) || line.includes(`gato:${marker}:end`)
   );
-}
-function regionPrefix(content, file2, marker) {
-  const lines = content.split(/\r?\n/);
-  const used = REGION_PREFIXES.filter(
-    (prefix) => hasMarker(lines, prefix, marker)
-  );
-  if (used.length > 1) {
-    throw new Error(`region ${marker} in ${file2} mixes wa: and gato: markers`);
-  }
-  return used[0] ?? null;
 }
 function replaceRegion(content, file2, marker, body) {
-  const prefix = regionPrefix(content, file2, marker) ?? "wa";
-  const region = `${prefix}:${marker}`;
+  const region = `gato:${marker}`;
   const startToken = `${region}:start`;
   const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
@@ -684,12 +672,12 @@ async function renderRegionTarget(target, context) {
     throw error62;
   }
   const body = await target.body(context);
-  if (regionPrefix(current, target.file, target.marker) === null) {
+  if (!hasRegion(current, target.marker)) {
     if (body === "") {
       return null;
     }
     throw new Error(
-      `${target.file}: missing region wa:${target.marker}; add lines with the markers wa:${target.marker}:start and wa:${target.marker}:end`
+      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`
     );
   }
   return {
@@ -1158,7 +1146,8 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/kit/kit-format.ts
-var SUPPORTED_KIT_FORMATS = [
+var SUPPORTED_KIT_FORMATS = [13];
+var SUPPORTED_BASE_FORMATS = [
   1,
   2,
   3,
@@ -1173,8 +1162,8 @@ var SUPPORTED_KIT_FORMATS = [
   12,
   13
 ];
-function assertSupportedKitFormat(format) {
-  if (!SUPPORTED_KIT_FORMATS.includes(format)) {
+function assertSupportedKitFormat(format, supported = SUPPORTED_KIT_FORMATS) {
+  if (!supported.includes(format)) {
     throw new Error(
       `This project uses kit format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
     );
@@ -20952,16 +20941,11 @@ var kitStateSchema = external_exports.object({
 });
 
 // src/manifest/kit-state.ts
-var KIT_STATE_PATH = ".wa/kit.json";
 var GATO_STATE_PATH = ".gato/state.json";
-function projectLayout(projectDir) {
-  return existsSync(join4(projectDir, GATO_STATE_PATH)) ? "gato" : "wa";
-}
-function stateFilePath(layout) {
-  return layout === "gato" ? GATO_STATE_PATH : KIT_STATE_PATH;
-}
-function kitStatePath(projectDir) {
-  return stateFilePath(projectLayout(projectDir));
+var LEGACY_STATE_PATH = ".wa/kit.json";
+var LEGACY_LAYOUT_MESSAGE = "This project uses the .wa/ layout of GatoJS 0.59 or older. Migrate it: npx gato-cli@latest update <version>";
+function isLegacyLayout(projectDir) {
+  return !existsSync(join4(projectDir, GATO_STATE_PATH)) && existsSync(join4(projectDir, LEGACY_STATE_PATH));
 }
 function fromGatoKeys(raw) {
   if (typeof raw !== "object" || raw === null) {
@@ -20975,25 +20959,25 @@ function fromGatoKeys(raw) {
     kitFormat: gatoFormat
   };
 }
-function parseStateFile(raw, layout) {
-  const json2 = JSON.parse(raw);
-  return kitStateSchema.parse(layout === "gato" ? fromGatoKeys(json2) : json2);
+function parseStateFile(raw) {
+  return kitStateSchema.parse(fromGatoKeys(JSON.parse(raw)));
 }
 async function readKitState(projectDir) {
-  const layout = projectLayout(projectDir);
-  const path2 = stateFilePath(layout);
   let raw;
   try {
-    raw = await readFile3(join4(projectDir, path2), "utf8");
+    raw = await readFile3(join4(projectDir, GATO_STATE_PATH), "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
+      if (isLegacyLayout(projectDir)) {
+        throw new Error(LEGACY_LAYOUT_MESSAGE);
+      }
       throw new Error(
-        `No ${path2} in ${projectDir} \u2014 this is not a GatoJS project`
+        `No ${GATO_STATE_PATH} in ${projectDir}; this is not a GatoJS project`
       );
     }
     throw error62;
   }
-  const state = parseStateFile(raw, layout);
+  const state = parseStateFile(raw);
   assertSupportedKitFormat(state.kitFormat);
   validateProjectModules(state);
   return state;
@@ -21030,7 +21014,7 @@ function validateProjectModules(state) {
     }
   }
 }
-async function writeKitState(projectDir, state, layout = projectLayout(projectDir)) {
+async function writeKitState(projectDir, state) {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b))
   );
@@ -21042,22 +21026,15 @@ async function writeKitState(projectDir, state, layout = projectLayout(projectDi
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b))
   );
-  const target = join4(projectDir, stateFilePath(layout));
-  const header = layout === "gato" ? {
-    gatoVersion: state.kitVersion,
-    gatoRepo: state.kitRepo,
-    gatoFormat: state.kitFormat
-  } : {
-    kitVersion: state.kitVersion,
-    kitRepo: state.kitRepo,
-    kitFormat: state.kitFormat
-  };
+  const target = join4(projectDir, GATO_STATE_PATH);
   await mkdir3(dirname3(target), { recursive: true });
   await writeFile2(
     target,
     `${JSON.stringify(
       {
-        ...header,
+        gatoVersion: state.kitVersion,
+        gatoRepo: state.kitRepo,
+        gatoFormat: state.kitFormat,
         project: state.project,
         locales: state.locales,
         modules: sortedModules,
@@ -21085,8 +21062,8 @@ import { readFile as readFile4 } from "node:fs/promises";
 import { join as join5 } from "node:path";
 
 // src/generate/registry.ts
-function generatedHeader(layout = "wa") {
-  return `// generated by GatoJS \u2014 do not edit. Run: npm run ${layout} -- generate`;
+function generatedHeader() {
+  return `// generated by GatoJS \u2014 do not edit. Run: npm run gato -- generate`;
 }
 var GENERATED_HEADER = generatedHeader();
 function identifier(name, suffix) {
@@ -21151,13 +21128,13 @@ function usedHelpers(uses) {
   ];
   return order.filter((helper) => uses[helper]);
 }
-function renderLocales(locales, layout = "wa") {
-  return `${generatedHeader(layout)}
+function renderLocales(locales) {
+  return `${generatedHeader()}
 export const locales = ${array2(locales.map((l) => `"${l}"`))} as const;
 `;
 }
 function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
-  const header = generatedHeader(options.layout);
+  const header = generatedHeader();
   const withModule = modules.filter((m) => m.hasModuleTs);
   const withEnv = modules.filter((m) => m.hasEnv);
   const withAuth = modules.filter((m) => m.hasAuth);
@@ -21554,9 +21531,9 @@ function renderUnion(rows) {
   }
   return rows.map((row) => JSON.stringify(row.key)).join(" | ");
 }
-function renderExtensionPointsTs(catalog, layout = "wa") {
+function renderExtensionPointsTs(catalog) {
   return [
-    generatedHeader(layout),
+    generatedHeader(),
     'export type ExtensionPointStability = "stable" | "experimental";',
     "",
     "export interface ExtensionPoint {",
@@ -21637,9 +21614,9 @@ function renderMarkdownTable(rows) {
     )
   ];
 }
-function renderExtensionPointsMarkdown(catalog, layout = "wa") {
+function renderExtensionPointsMarkdown(catalog) {
   return [
-    `<!-- generated by GatoJS \u2014 do not edit. Run: npm run ${layout} -- generate -->`,
+    `<!-- generated by GatoJS \u2014 do not edit. Run: npm run gato -- generate -->`,
     "# Extension points",
     "",
     MARKDOWN_INTRO,
@@ -21744,12 +21721,10 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
 }
 async function generate(projectDir) {
   const state = await readKitState(projectDir);
-  const layout = projectLayout(projectDir);
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
-    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
-    layout
+    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE))
   });
   const catalog = await readExtensionPoints(projectDir, features);
   const pending = [];
@@ -21758,9 +21733,9 @@ async function generate(projectDir) {
     [SERVER_ONLY_REGISTRY, registry2.serverRegistry],
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
-    [LOCALES_FILE, renderLocales(state.locales, layout)],
-    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog, layout)],
-    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog, layout)]
+    [LOCALES_FILE, renderLocales(state.locales)],
+    [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
+    [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
   ]) {
     const current = await readIfExists2(join6(projectDir, file2));
     pending.push({ file: file2, current, next });
@@ -22065,11 +22040,8 @@ async function rollbackAdd(input2) {
       run: () => restoreFile(join9(projectDir, PACKAGE_JSON2), input2.originalPackageJson)
     },
     {
-      path: kitStatePath(projectDir),
-      run: () => restoreFile(
-        join9(projectDir, kitStatePath(projectDir)),
-        input2.originalKitState
-      )
+      path: GATO_STATE_PATH,
+      run: () => restoreFile(join9(projectDir, GATO_STATE_PATH), input2.originalKitState)
     }
   ];
   for (const step of steps) {
@@ -22122,7 +22094,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   const packageJsonPath = join9(projectDir, PACKAGE_JSON2);
   const originalPackageJson = await readFile7(packageJsonPath, "utf8");
   const originalKitState = await readFile7(
-    join9(projectDir, kitStatePath(projectDir)),
+    join9(projectDir, GATO_STATE_PATH),
     "utf8"
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);
@@ -22372,11 +22344,6 @@ async function discardAssembly(dir, existed) {
     await rm2(dir, { recursive: true });
   }
 }
-var GATO_BUNDLE = ".gato/bin/gato.mjs";
-function sourceLayout2(manifests) {
-  const core = manifests.find((manifest) => manifest.name === "core");
-  return core?.files.includes(GATO_BUNDLE) ? "gato" : "wa";
-}
 async function assemble(input2) {
   const { options, projectDir, config: config2, manifests, names, locales } = input2;
   const available = await assemblableFiles(options.kitDir, config2);
@@ -22411,20 +22378,16 @@ async function assemble(input2) {
       names
     })
   );
-  await writeKitState(
-    projectDir,
-    {
-      kitVersion: config2.version,
-      kitRepo: config2.repo,
-      kitFormat: config2.kitFormat,
-      project: { name: names.name, slug: names.slug },
-      locales,
-      modules,
-      projectModules: {},
-      ejected: {}
-    },
-    sourceLayout2(manifests)
-  );
+  await writeKitState(projectDir, {
+    kitVersion: config2.version,
+    kitRepo: config2.repo,
+    kitFormat: config2.kitFormat,
+    project: { name: names.name, slug: names.slug },
+    locales,
+    modules,
+    projectModules: {},
+    ejected: {}
+  });
   await generate(projectDir);
 }
 async function writeEnvFile(projectDir, adminEmail, manifests) {
@@ -22882,7 +22845,7 @@ function doctorFilesReport(report, { mode, cli }) {
     ]),
     ...report.ejected.map(ejectedLine),
     ...report.staleEjected.map(
-      (path2) => `  stale     ${path2}: no longer a GatoJS file; remove it from ejected in .wa/kit.json`
+      (path2) => `  stale     ${path2}: no longer a GatoJS file; remove it from ejected in .gato/state.json`
     )
   ];
   if (lines.length === 0) {
@@ -22927,7 +22890,7 @@ async function doctorFiles(options) {
 
 // src/commands/eject.ts
 import { chmod as chmod4, mkdir as mkdir7, rm as rm6, writeFile as writeFile9 } from "node:fs/promises";
-import { dirname as dirname8, join as join14, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
+import { dirname as dirname8, join as join15, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
 
 // src/update/snapshot.ts
 var PACKAGE_JSON3 = "package.json";
@@ -22980,28 +22943,528 @@ async function readKitSnapshot(kitDir, modules, names) {
 }
 
 // src/commands/update.ts
-import { execFile as execFile3 } from "node:child_process";
-import { existsSync as existsSync4 } from "node:fs";
+import { execFile as execFile4 } from "node:child_process";
+import { existsSync as existsSync5 } from "node:fs";
 import {
   chmod as chmod3,
   mkdir as mkdir6,
   mkdtemp as mkdtemp3,
-  readFile as readFile11,
+  readFile as readFile12,
   rm as rm5,
   rmdir as rmdir4,
   stat as stat6,
   writeFile as writeFile8
 } from "node:fs/promises";
-import { dirname as dirname7, join as join13, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
-import { promisify as promisify3 } from "node:util";
+import { dirname as dirname7, join as join14, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
+import { promisify as promisify4 } from "node:util";
 
-// src/update/merge.ts
+// src/migrate/apply.ts
 import { execFile as execFile2 } from "node:child_process";
-import { mkdtemp as mkdtemp2, rm as rm4, writeFile as writeFile7 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { existsSync as existsSync4 } from "node:fs";
+import { readFile as readFile11 } from "node:fs/promises";
 import { join as join12 } from "node:path";
 import { promisify as promisify2 } from "node:util";
-var run2 = promisify2(execFile2);
+
+// src/migrate/package-json.ts
+function asRecord(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  return value;
+}
+
+// src/migrate/cli-dependency.ts
+var CLI_PACKAGE2 = "gato-cli";
+var VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+var OPERATOR = /^[\^~=]/;
+function parseVersion2(value) {
+  const match = VERSION.exec(value);
+  return match === null ? null : [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+function compareVersions2(a, b) {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+function upperBound(operator, [major, minor, patch]) {
+  if (operator === "~") {
+    return [major, minor + 1, 0];
+  }
+  if (operator !== "^") {
+    return [major, minor, patch + 1];
+  }
+  if (major > 0) {
+    return [major + 1, 0, 0];
+  }
+  if (minor > 0) {
+    return [0, minor + 1, 0];
+  }
+  return [0, 0, patch + 1];
+}
+function rangeExcludes(range, running) {
+  const trimmed = range.trim();
+  const operator = OPERATOR.test(trimmed) ? trimmed.slice(0, 1) : "";
+  const lower = parseVersion2(trimmed.slice(operator.length));
+  return lower !== null && (compareVersions2(running, lower) < 0 || compareVersions2(running, upperBound(operator, lower)) >= 0);
+}
+function migrateCliDependency(pkg, runningVersion) {
+  const devDependencies = asRecord(pkg.devDependencies) ?? {};
+  const range = devDependencies[CLI_PACKAGE2];
+  const running = parseVersion2(runningVersion);
+  if (typeof range !== "string" || running === null || !rangeExcludes(range, running)) {
+    return { pkg, changed: false };
+  }
+  return {
+    pkg: {
+      ...pkg,
+      devDependencies: {
+        ...devDependencies,
+        [CLI_PACKAGE2]: `^${runningVersion}`
+      }
+    },
+    changed: true
+  };
+}
+
+// src/migrate/gitignore.ts
+var LEGACY_GATO_LINES = /* @__PURE__ */ new Set([".gato/", ".gato", "/.gato/", "/.gato"]);
+var GATO_ALLOWLIST = [
+  "/.gato/*",
+  "!/.gato/state.json",
+  "!/.gato/bin/",
+  "/.gato/bin/*",
+  "!/.gato/bin/gato.mjs"
+];
+function migrateLine(line) {
+  const carriageReturn = line.endsWith("\r") ? "\r" : "";
+  const pattern = carriageReturn ? line.slice(0, -1) : line;
+  if (!LEGACY_GATO_LINES.has(pattern)) {
+    return line;
+  }
+  return `${GATO_ALLOWLIST.join(`${carriageReturn}
+`)}${carriageReturn}`;
+}
+function migrateGitignore(content) {
+  return content.split("\n").map(migrateLine).join("\n");
+}
+
+// src/migrate/regions.ts
+var LEGACY_REGION_MARKER = /(?<![A-Za-z0-9_-])wa:(relations|modules|services|ci-integration|workspaces):(start|end)(?![A-Za-z0-9_-])/g;
+function hasLegacyRegionMarker(content) {
+  return new RegExp(LEGACY_REGION_MARKER.source).test(content);
+}
+function migrateRegionMarkers(content) {
+  return content.replace(LEGACY_REGION_MARKER, "gato:$1:$2");
+}
+
+// src/migrate/leftovers.ts
+var LEGACY_STATE_DIR = /\.wa\//;
+var LEGACY_SCRIPT = /(?<![\w-])npm run (--silent )?wa(?![\w:.-])/;
+function mentionsLegacyName(content) {
+  return LEGACY_STATE_DIR.test(content) || LEGACY_SCRIPT.test(content) || hasLegacyRegionMarker(content);
+}
+function findLegacyMentions(files) {
+  const paths = new Set(
+    files.filter((file2) => mentionsLegacyName(file2.content)).map((file2) => file2.path)
+  );
+  return [...paths].sort(compareCodePoint);
+}
+
+// src/migrate/resolve-state.ts
+import { isDeepStrictEqual } from "node:util";
+
+// src/migrate/state.ts
+var GATO_REPO = "https://github.com/webamigos/gatojs.git";
+var FIRST_GATO_FORMAT2 = 13;
+var LAST_LEGACY_FORMAT = FIRST_GATO_FORMAT2 - 1;
+function parseJson(raw, path2) {
+  try {
+    return JSON.parse(raw);
+  } catch (error62) {
+    throw new Error(`${path2}: ${error62.message}`, { cause: error62 });
+  }
+}
+function migrateLegacyState(raw, path2) {
+  const parsed = kitStateSchema.safeParse(parseJson(raw, path2));
+  if (!parsed.success) {
+    throw new Error(`${path2}: ${parsed.error.message}`, {
+      cause: parsed.error
+    });
+  }
+  const { kitVersion, kitRepo, kitFormat, ...rest } = parsed.data;
+  if (kitFormat > LAST_LEGACY_FORMAT) {
+    throw new Error(
+      `${path2} has format ${kitFormat}; only formats 1 to ${LAST_LEGACY_FORMAT} use the .wa/ layout`
+    );
+  }
+  return {
+    gatoVersion: kitVersion,
+    gatoRepo: kitRepo === DEFAULT_KIT_REPO ? GATO_REPO : kitRepo,
+    gatoFormat: kitFormat,
+    ...rest
+  };
+}
+
+// src/migrate/resolve-state.ts
+var LEGACY_STATE_PATH2 = ".wa/kit.json";
+var STATE_PATH = ".gato/state.json";
+function contentOf(side, path2) {
+  if (side.content === null) {
+    throw new Error(`${path2} is present but its content was not read`);
+  }
+  return side.content;
+}
+function parseCurrent(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch (error62) {
+    throw new Error(`${STATE_PATH}: ${error62.message}`, {
+      cause: error62
+    });
+  }
+}
+function sameState(legacy, current) {
+  const migrated = migrateLegacyState(
+    contentOf(legacy, LEGACY_STATE_PATH2),
+    LEGACY_STATE_PATH2
+  );
+  return isDeepStrictEqual(
+    JSON.parse(JSON.stringify(migrated)),
+    parseCurrent(contentOf(current, STATE_PATH))
+  );
+}
+function resolveStateFiles({
+  dir,
+  legacy,
+  current
+}) {
+  if (!legacy.present && !current.present) {
+    throw new Error(`No ${STATE_PATH} in ${dir}; this is not a GatoJS project`);
+  }
+  if (!current.present) {
+    return "migrate";
+  }
+  if (!legacy.present) {
+    return "use-current";
+  }
+  if (sameState(legacy, current)) {
+    return "drop-legacy";
+  }
+  if (legacy.tracked && !current.tracked) {
+    return "backup-current-then-migrate";
+  }
+  if (current.tracked && !legacy.tracked) {
+    return "drop-legacy";
+  }
+  throw new Error(
+    `Both ${LEGACY_STATE_PATH2} and ${STATE_PATH} exist and differ; keep the right one, commit, and run update again`
+  );
+}
+
+// src/migrate/scripts.ts
+var LEGACY_SCRIPT_NAME = "wa";
+var GATO_SCRIPT_NAME = "gato";
+var LEGACY_BUNDLE = /(?<=^|[\s;&|("'=])\.wa\/bin\/wa\.mjs(?=$|[\s;&|)"'])/g;
+var LEGACY_RUN = /(?<=^|[\s;&|("'])npm run (--silent )?wa(?=$|[\s;&|)"'])/g;
+function migrateScriptValue(value) {
+  if (typeof value !== "string") {
+    return value;
+  }
+  return value.replace(LEGACY_BUNDLE, ".gato/bin/gato.mjs").replace(LEGACY_RUN, "npm run $1gato");
+}
+function renameLegacyScript(scripts) {
+  const entries = Object.entries(scripts).map(
+    ([name, value]) => [name, migrateScriptValue(value)]
+  );
+  if (!(LEGACY_SCRIPT_NAME in scripts)) {
+    return entries;
+  }
+  const migratedLegacy2 = migrateScriptValue(scripts[LEGACY_SCRIPT_NAME]);
+  if (!(GATO_SCRIPT_NAME in scripts)) {
+    return entries.map(([name, value]) => [
+      name === LEGACY_SCRIPT_NAME ? GATO_SCRIPT_NAME : name,
+      value
+    ]);
+  }
+  if (migrateScriptValue(scripts[GATO_SCRIPT_NAME]) !== migratedLegacy2) {
+    throw new Error(
+      'package.json already has a "gato" script; rename it and run update again'
+    );
+  }
+  return entries.filter(([name]) => name !== LEGACY_SCRIPT_NAME);
+}
+function sameEntries(before, after) {
+  const beforeEntries = Object.entries(before);
+  return beforeEntries.length === after.length && beforeEntries.every(
+    ([name, value], index) => after[index]?.[0] === name && after[index]?.[1] === value
+  );
+}
+function migratePackageScripts(pkg) {
+  const scripts = asRecord(pkg.scripts);
+  if (scripts === null) {
+    return { pkg, changed: false };
+  }
+  const migrated = renameLegacyScript(scripts);
+  if (sameEntries(scripts, migrated)) {
+    return { pkg, changed: false };
+  }
+  return {
+    pkg: { ...pkg, scripts: Object.fromEntries(migrated) },
+    changed: true
+  };
+}
+
+// src/migrate/apply.ts
+var execFileAsync = promisify2(execFile2);
+var PACKAGE_JSON4 = "package.json";
+var GITIGNORE = ".gitignore";
+var UNREADABLE_CODES = /* @__PURE__ */ new Set(["ENOENT", "EISDIR"]);
+var LEFTOVERS_HEADER = "These files still mention the .wa/ layout; update them by hand:";
+var LS_FILES_BUFFER = 64 * 1024 * 1024;
+var STATE_BACKUP_PATH = ".gato/state.json.bak";
+var FIRST_GATO_VERSION = "0.60.0";
+async function readOptionalText(path2) {
+  try {
+    return await readFile11(path2, "utf8");
+  } catch (error62) {
+    if (UNREADABLE_CODES.has(error62.code)) {
+      return null;
+    }
+    throw error62;
+  }
+}
+async function isTracked(projectDir, path2) {
+  try {
+    await execFileAsync("git", ["ls-files", "--error-unmatch", "--", path2], {
+      cwd: projectDir
+    });
+    return true;
+  } catch (error62) {
+    if (error62.code === 1) {
+      return false;
+    }
+    throw error62;
+  }
+}
+async function readSides(projectDir) {
+  const legacyContent = await readOptionalText(
+    join12(projectDir, LEGACY_STATE_PATH2)
+  );
+  const currentContent = await readOptionalText(join12(projectDir, STATE_PATH));
+  const both = legacyContent !== null && currentContent !== null;
+  return {
+    legacy: {
+      present: legacyContent !== null,
+      tracked: both && await isTracked(projectDir, LEGACY_STATE_PATH2),
+      content: legacyContent
+    },
+    current: {
+      present: currentContent !== null,
+      tracked: both && await isTracked(projectDir, STATE_PATH),
+      content: currentContent
+    }
+  };
+}
+function fromMigrated({
+  gatoVersion,
+  gatoRepo,
+  gatoFormat,
+  ...rest
+}) {
+  return {
+    kitVersion: gatoVersion,
+    kitRepo: gatoRepo,
+    kitFormat: gatoFormat,
+    ...rest
+  };
+}
+function parseCurrent2(raw, supported) {
+  const state = parseStateFile(raw);
+  assertSupportedKitFormat(state.kitFormat, supported);
+  return state;
+}
+function contentOf2(side) {
+  return side.content;
+}
+function migratedLegacy(legacy) {
+  return fromMigrated(migrateLegacyState(contentOf2(legacy), LEGACY_STATE_PATH2));
+}
+function assertNoBackup(projectDir) {
+  if (existsSync4(join12(projectDir, STATE_BACKUP_PATH))) {
+    throw new Error(
+      `${STATE_BACKUP_PATH} already exists; move it out of the project and run update again`
+    );
+  }
+}
+var MOVE_STATE_STEP = `migrate: move ${LEGACY_STATE_PATH2} to ${STATE_PATH}`;
+async function readProjectState(projectDir) {
+  const { legacy, current } = await readSides(projectDir);
+  const resolution = resolveStateFiles({ dir: projectDir, legacy, current });
+  let result;
+  if (resolution === "use-current") {
+    result = {
+      state: parseCurrent2(contentOf2(current), SUPPORTED_KIT_FORMATS),
+      legacyPresent: false,
+      backupCurrent: false,
+      steps: []
+    };
+  } else if (resolution === "drop-legacy") {
+    result = {
+      state: parseCurrent2(contentOf2(current), SUPPORTED_BASE_FORMATS),
+      legacyPresent: true,
+      backupCurrent: false,
+      steps: [`migrate: remove ${LEGACY_STATE_PATH2}; keep ${STATE_PATH}`]
+    };
+  } else if (resolution === "migrate") {
+    result = {
+      state: migratedLegacy(legacy),
+      legacyPresent: true,
+      backupCurrent: false,
+      steps: [MOVE_STATE_STEP]
+    };
+  } else {
+    assertNoBackup(projectDir);
+    result = {
+      state: migratedLegacy(legacy),
+      legacyPresent: true,
+      backupCurrent: true,
+      steps: [
+        MOVE_STATE_STEP,
+        `migrate: move the untracked ${STATE_PATH} to ${STATE_BACKUP_PATH}; keep that backup`
+      ]
+    };
+  }
+  validateProjectModules(result.state);
+  return result;
+}
+function migratePackageJson(raw, cliVersion) {
+  const pkg = asRecord(JSON.parse(raw));
+  if (pkg === null) {
+    return { content: null, steps: [], cliDependencyChanged: false };
+  }
+  const scripts = migratePackageScripts(pkg);
+  const dependency = cliVersion === void 0 ? { pkg: scripts.pkg, changed: false } : migrateCliDependency(scripts.pkg, cliVersion);
+  const steps = [
+    ...scripts.changed ? [`migrate: rename the wa scripts of ${PACKAGE_JSON4} to gato`] : [],
+    ...dependency.changed ? [`migrate: set gato-cli to ^${cliVersion} in ${PACKAGE_JSON4}`] : []
+  ];
+  return {
+    content: steps.length > 0 ? `${JSON.stringify(dependency.pkg, null, 2)}
+` : null,
+    steps,
+    cliDependencyChanged: dependency.changed
+  };
+}
+function migrateBaseFile(path2, content) {
+  const text = content.toString("utf8");
+  if (REGION_FILES.includes(path2)) {
+    return Buffer.from(migrateRegionMarkers(text));
+  }
+  if (path2 === GITIGNORE) {
+    return Buffer.from(migrateGitignore(text));
+  }
+  if (path2 !== PACKAGE_JSON4) {
+    return content;
+  }
+  const pkg = asRecord(JSON.parse(text));
+  const scripts = pkg === null ? null : migratePackageScripts(pkg);
+  return scripts?.changed === true ? Buffer.from(`${JSON.stringify(scripts.pkg, null, 2)}
+`) : content;
+}
+async function migrationOverlay(projectDir, cliVersion) {
+  const files = /* @__PURE__ */ new Map();
+  const steps = [];
+  const change = (path2, before, after, step) => {
+    if (after !== before) {
+      files.set(path2, Buffer.from(after));
+      steps.push(step);
+    }
+  };
+  for (const path2 of new Set(REGION_FILES)) {
+    const content = await readOptionalText(join12(projectDir, path2));
+    if (content !== null) {
+      change(
+        path2,
+        content,
+        migrateRegionMarkers(content),
+        `migrate: rename the wa: region markers of ${path2} to gato:`
+      );
+    }
+  }
+  let cliDependencyChanged = false;
+  const packageJson = await readOptionalText(join12(projectDir, PACKAGE_JSON4));
+  if (packageJson !== null) {
+    const migrated = migratePackageJson(packageJson, cliVersion);
+    if (migrated.content !== null) {
+      files.set(PACKAGE_JSON4, Buffer.from(migrated.content));
+      steps.push(...migrated.steps);
+    }
+    cliDependencyChanged = migrated.cliDependencyChanged;
+  }
+  const gitignore = await readOptionalText(join12(projectDir, GITIGNORE));
+  if (gitignore !== null) {
+    change(
+      GITIGNORE,
+      gitignore,
+      migrateGitignore(gitignore),
+      `migrate: replace the .gato/ line of ${GITIGNORE} with the .gato/ allowlist`
+    );
+  }
+  return { files, steps, cliDependencyChanged };
+}
+async function checkIgnore(projectDir, flag) {
+  const { stdout } = await execFileAsync(
+    "git",
+    ["check-ignore", "--no-index", flag, STATE_PATH],
+    { cwd: projectDir }
+  );
+  return stdout.trim();
+}
+async function assertStateNotIgnored(projectDir) {
+  try {
+    await checkIgnore(projectDir, "-q");
+  } catch (error62) {
+    if (error62.code === 1) {
+      return;
+    }
+    throw error62;
+  }
+  throw new Error(
+    `${STATE_PATH} is ignored by ${await checkIgnore(projectDir, "-v")}; remove that rule so git tracks the GatoJS state`
+  );
+}
+async function leftoverLines(projectDir) {
+  const { stdout } = await execFileAsync(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { cwd: projectDir, maxBuffer: LS_FILES_BUFFER }
+  );
+  const files = [];
+  for (const path2 of new Set(stdout.split("\0"))) {
+    const content = path2 === "" ? null : await readOptionalText(join12(projectDir, path2));
+    if (content !== null && !content.includes("\0")) {
+      files.push({ path: path2, content });
+    }
+  }
+  const paths = findLegacyMentions(files);
+  return paths.length === 0 ? [] : [LEFTOVERS_HEADER, ...paths.map((path2) => `  ${path2}`)];
+}
+function undoMigrationLine(createdFiles, createdDirectories) {
+  if (createdFiles.length === 0) {
+    return null;
+  }
+  const directories = createdDirectories.length === 0 ? "" : ` && rmdir ${createdDirectories.join(" ")}`;
+  return `To undo the migration too: rm -f ${createdFiles.join(" ")}${directories}`;
+}
+function legacyTargetMessage(version2) {
+  return `GatoJS ${version2} uses the .wa/ layout; update to ${FIRST_GATO_VERSION} or later`;
+}
+
+// src/update/merge.ts
+import { execFile as execFile3 } from "node:child_process";
+import { mkdtemp as mkdtemp2, rm as rm4, writeFile as writeFile7 } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join as join13 } from "node:path";
+import { promisify as promisify3 } from "node:util";
+var run2 = promisify3(execFile3);
 var MAX_CONFLICT_EXIT_CODE = 127;
 function prepareSides(path2, sides) {
   if (!REGION_FILES.includes(path2)) {
@@ -23019,11 +23482,11 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join12(tmpdir(), "wa-merge-"));
+  const dir = await mkdtemp2(join13(tmpdir(), "wa-merge-"));
   try {
-    const oursFile = join12(dir, "ours");
-    const baseFile = join12(dir, "base");
-    const theirsFile = join12(dir, "theirs");
+    const oursFile = join13(dir, "ours");
+    const baseFile = join13(dir, "base");
+    const theirsFile = join13(dir, "theirs");
     await Promise.all([
       writeFile7(oursFile, sides.ours),
       writeFile7(baseFile, sides.base),
@@ -23261,10 +23724,13 @@ function successHints(base, target) {
 }
 
 // src/commands/update.ts
-var execFileAsync = promisify3(execFile3);
+var execFileAsync2 = promisify4(execFile4);
 var UNDO_HINT = "Check git status; to undo everything: git restore . && git clean -fd";
 var PERMISSION_BITS2 = 511;
 var MANAGED2 = "managed";
+var FIRST_GATO_FORMAT3 = 13;
+var GATO_DIR = ".gato";
+var UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 function checkVersions(current, target) {
   const order = compareVersions(target, current);
   if (order < 0) {
@@ -23277,7 +23743,7 @@ function checkVersions(current, target) {
 async function assertCleanTree(projectDir) {
   let status;
   try {
-    ({ stdout: status } = await execFileAsync(
+    ({ stdout: status } = await execFileAsync2(
       "git",
       ["status", "--porcelain"],
       {
@@ -23313,7 +23779,7 @@ function assertRequirementsInstalled(state, target) {
 }
 async function readIfExists5(path2) {
   try {
-    return await readFile11(path2);
+    return await readFile12(path2);
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -23325,7 +23791,7 @@ async function writableInsideProject(projectDir, file2) {
   const absolute = await insideProject(projectDir, file2);
   let current = projectDir;
   for (const segment of relative3(projectDir, absolute).split(sep3)) {
-    current = join13(current, segment);
+    current = join14(current, segment);
     if ((await lstatIfExists(current))?.isSymbolicLink()) {
       throw new Error(`Symbolic link on a write path: ${file2}`);
     }
@@ -23359,26 +23825,28 @@ async function restoreOriginal(original) {
   }
   await chmod3(original.path, original.mode);
 }
+function restoreStep(path2, absolute, originals) {
+  const original = originals.get(absolute);
+  return {
+    path: path2,
+    run: () => original ? restoreOriginal(original) : rm5(absolute, { force: true })
+  };
+}
 async function rollbackUpdate(input2) {
   const { projectDir, originals } = input2;
   const steps = [
-    ...input2.writes.map(({ file: file2, absolute }) => {
-      const original = originals.get(absolute);
-      return {
-        path: file2.path,
-        run: () => original ? restoreOriginal(original) : rm5(absolute, { force: true })
-      };
-    }),
-    ...input2.createdDirectories.filter((directory) => existsSync4(join13(projectDir, directory))).map((directory) => ({
+    ...input2.writes.map(
+      ({ file: file2, absolute }) => restoreStep(file2.path, absolute, originals)
+    ),
+    restoreStep(GATO_STATE_PATH, join14(projectDir, GATO_STATE_PATH), originals),
+    ...input2.createdDirectories.map((directory) => ({
       path: directory,
-      run: () => rmdir4(join13(projectDir, directory))
-    })),
-    {
-      path: kitStatePath(projectDir),
-      run: () => restoreOriginal(
-        originals.get(join13(projectDir, kitStatePath(projectDir)))
-      )
-    }
+      run: async () => {
+        if (existsSync5(join14(projectDir, directory))) {
+          await rmdir4(join14(projectDir, directory));
+        }
+      }
+    }))
   ];
   for (const step of steps) {
     try {
@@ -23418,8 +23886,9 @@ function nextState(state, target, undecided2) {
   };
 }
 async function writeUpdate(input2) {
-  const { projectDir, writes } = input2;
-  const stateFile = join13(projectDir, kitStatePath(projectDir));
+  const { projectDir } = input2;
+  const writes = [...input2.writes, ...input2.afterState];
+  const stateFile = join14(projectDir, GATO_STATE_PATH);
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -23430,15 +23899,21 @@ async function writeUpdate(input2) {
       originals.set(absolute, original);
     }
   }
-  const createdDirectories = missingDirectories(
-    projectDir,
-    writes.map(({ file: file2 }) => file2.path)
-  );
+  const createdDirectories = missingDirectories(projectDir, [
+    ...writes.map(({ file: file2 }) => file2.path),
+    GATO_STATE_PATH
+  ]);
   try {
-    for (const write of writes) {
+    for (const write of input2.writes) {
       await applyWrite(projectDir, write);
     }
     await writeKitState(projectDir, input2.state);
+    if (input2.migrating) {
+      await assertStateNotIgnored(projectDir);
+    }
+    for (const write of input2.afterState) {
+      await applyWrite(projectDir, write);
+    }
   } catch (error62) {
     await rollbackUpdate({
       projectDir,
@@ -23452,10 +23927,89 @@ ${UNDO_HINT}`, {
       cause: error62
     });
   }
+  const createdFiles = [
+    stateFile,
+    ...input2.writes.filter(({ file: file2 }) => file2.action !== "removed").map(({ absolute }) => absolute)
+  ].filter((absolute) => !originals.has(absolute)).map((absolute) => relative3(projectDir, absolute).split(sep3).join("/"));
+  return { createdFiles, createdDirectories };
+}
+function inGatoLayout(base) {
+  if (base.config.kitFormat >= FIRST_GATO_FORMAT3) {
+    return base;
+  }
+  const files = new Map(
+    [...base.files].map(([path2, file2]) => [
+      path2,
+      { ...file2, content: migrateBaseFile(path2, file2.content) }
+    ])
+  );
+  return { ...base, files };
+}
+function withOverlayMerges(plan, overlay, target) {
+  const planned2 = new Set(plan.files.map((file2) => file2.path));
+  const merges = [...overlay].filter(([path2]) => !planned2.has(path2) && target.files.has(path2)).map(([path2, content]) => ({
+    path: path2,
+    action: "merged",
+    reason: null,
+    content,
+    mode: target.files.get(path2).mode
+  }));
+  return {
+    ...plan,
+    files: [...plan.files, ...merges].sort(
+      (a, b) => compareCodePoint(a.path, b.path)
+    )
+  };
+}
+function assertTargetFormat(target) {
+  if (target.config.kitFormat < FIRST_GATO_FORMAT3) {
+    throw new Error(legacyTargetMessage(target.version));
+  }
+  assertSupportedKitFormat(target.config.kitFormat);
+}
+async function fileWrite(projectDir, path2, action, content) {
+  const absolute = await writableInsideProject(projectDir, path2);
+  const mode = content === null ? null : ((await lstatIfExists(absolute))?.mode ?? 420) & PERMISSION_BITS2;
+  return {
+    file: { path: path2, action, reason: null, content, mode },
+    absolute
+  };
+}
+async function migrationWrites(input2) {
+  const { projectDir } = input2;
+  const writes = [];
+  if (input2.backup) {
+    writes.push(
+      await fileWrite(
+        projectDir,
+        STATE_BACKUP_PATH,
+        "added",
+        await readFile12(join14(projectDir, GATO_STATE_PATH))
+      )
+    );
+  }
+  for (const [path2, content] of input2.overlay) {
+    if (!input2.planned.has(path2)) {
+      writes.push(await fileWrite(projectDir, path2, "updated", content));
+    }
+  }
+  return writes;
+}
+function migrationUndo(created, backupCurrent) {
+  const underGato = (path2) => path2 === GATO_DIR || path2.startsWith(`${GATO_DIR}/`);
+  const files = created.createdFiles.filter(
+    (path2) => underGato(path2) && path2 !== STATE_BACKUP_PATH
+  );
+  const line = undoMigrationLine(
+    backupCurrent ? [GATO_STATE_PATH, ...files] : files,
+    created.createdDirectories.filter(underGato)
+  );
+  return line === null ? [] : [line];
 }
 async function update(options) {
   const { projectDir, version: version2, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const project = await readProjectState(projectDir);
+  const { state } = project;
   if (checkVersions(state.kitVersion, version2) === "same") {
     log(`Project is already on GatoJS ${version2}`);
     return { exitCode: 0 };
@@ -23463,31 +24017,40 @@ async function update(options) {
   if (!options.dryRun) {
     await assertCleanTree(projectDir);
   }
+  const overlay = await migrationOverlay(projectDir, options.cliVersion);
+  const migrationSteps = [...project.steps, ...overlay.steps];
+  const migrating = migrationSteps.length > 0;
   const names = {
     name: state.project.name,
     slug: state.project.slug,
     snake: state.project.slug.replaceAll("-", "_")
   };
   const modules = Object.keys(state.modules);
-  const base = await readKitSnapshot(options.baseKitDir, modules, names);
+  const base = inGatoLayout(
+    await readKitSnapshot(options.baseKitDir, modules, names)
+  );
   const target = await readKitSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version2) {
     throw new Error(
       `Target kit has version ${target.version}, expected ${version2}`
     );
   }
-  assertSupportedKitFormat(target.config.kitFormat);
+  assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
   const recordedHashes2 = Object.assign(
     {},
     ...Object.values(state.modules).map((entry2) => entry2.files)
   );
-  const plan = await planUpdate({
-    base,
-    target,
-    recordedHashes: recordedHashes2,
-    readProject: async (path2) => readIfExists5(await insideProject(projectDir, path2))
-  });
+  const plan = withOverlayMerges(
+    await planUpdate({
+      base,
+      target,
+      recordedHashes: recordedHashes2,
+      readProject: async (path2) => overlay.files.get(path2) ?? readIfExists5(await insideProject(projectDir, path2))
+    }),
+    overlay.files,
+    target
+  );
   const report = planReport({
     plan,
     from: state.kitVersion,
@@ -23495,20 +24058,21 @@ async function update(options) {
     dryRun: options.dryRun
   });
   if (options.dryRun) {
-    report.forEach((line) => log(line));
+    [...migrationSteps, ...report].forEach((line) => log(line));
     return { exitCode: 0 };
   }
   for (const path2 of [
-    kitStatePath(projectDir),
+    GATO_STATE_PATH,
+    ...project.legacyPresent ? [LEGACY_STATE_PATH] : [],
     ...target.config.generatedFiles,
     ...REGION_FILES
   ]) {
     await writableInsideProject(projectDir, path2);
   }
-  const writes = [];
+  const planWrites = [];
   for (const file2 of plan.files) {
     if (file2.content || file2.action === "removed") {
-      writes.push({
+      planWrites.push({
         file: file2,
         absolute: await writableInsideProject(projectDir, file2.path)
       });
@@ -23517,29 +24081,51 @@ async function update(options) {
   const undecided2 = new Set(
     plan.files.filter((file2) => file2.action === "needs decision").map((file2) => file2.path)
   );
-  await writeUpdate({
+  const created = await writeUpdate({
     projectDir,
-    writes,
+    writes: [
+      ...await migrationWrites({
+        projectDir,
+        overlay: overlay.files,
+        planned: new Set(planWrites.map(({ file: file2 }) => file2.path)),
+        backup: project.backupCurrent
+      }),
+      ...planWrites
+    ],
+    afterState: project.legacyPresent ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)] : [],
     state: nextState(state, target, undecided2),
+    migrating,
     log
   });
-  report.forEach((line) => log(line));
+  [...migrationSteps, ...report].forEach((line) => log(line));
+  const undoLines = migrating ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)] : [UNDO_LINE];
+  const installLine = overlay.cliDependencyChanged ? [
+    `Run npm install: package.json now asks for gato-cli ^${options.cliVersion} and package-lock.json does not yet`
+  ] : [];
   if (plan.files.some((file2) => file2.action === "conflict")) {
+    if (migrating) {
+      (await leftoverLines(projectDir)).forEach((line) => log(line));
+    }
     log(
-      "Resolve the conflicts, then run: npm run wa -- generate && npm install"
+      "Resolve the conflicts, then run: npm run gato -- generate && npm install"
     );
-    log("To undo the whole update: git restore . && git clean -fd");
+    [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
   try {
     await generate(projectDir);
   } catch (error62) {
     throw new Error(
-      `Updated to GatoJS ${version2}, but generate failed. Run: npm run wa -- generate`,
+      `Updated to GatoJS ${version2}, but generate failed. Run: npm run gato -- generate`,
       { cause: error62 }
     );
   }
   successHints(base, target).forEach((line) => log(line));
+  if (migrating) {
+    [...await leftoverLines(projectDir), ...undoLines].forEach(
+      (line) => log(line)
+    );
+  }
   if (options.install) {
     try {
       await runner("npm", ["install"], projectDir);
@@ -23549,11 +24135,13 @@ async function update(options) {
         { cause: error62 }
       );
     }
+  } else {
+    installLine.forEach((line) => log(line));
   }
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync4(join13(bundleKitDir2, "gato", "gato.json")) && !existsSync4(join13(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync5(join14(bundleKitDir2, "gato", "gato.json")) && !existsSync5(join14(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceKitConfig(bundleKitDir2)).version;
@@ -23568,7 +24156,7 @@ async function delegateToTarget(input2) {
     await input2.runner(
       "node",
       [
-        join13(targetKitDir, ".wa/bin/wa.mjs"),
+        join14(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
         "--from-kit",
@@ -23593,7 +24181,7 @@ async function delegateToTarget(input2) {
 }
 async function updateFromSource(options) {
   const { projectDir, args, runner } = options;
-  const state = await readKitState(projectDir);
+  const { state } = await readProjectState(projectDir);
   if (checkVersions(state.kitVersion, args.version) === "same") {
     options.log(`Project is already on GatoJS ${args.version}`);
     return { exitCode: 0 };
@@ -23612,7 +24200,7 @@ async function updateFromSource(options) {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`
     );
   }
-  const tmpDir = await mkdtemp3(join13(options.tmpRoot, "wa-update-"));
+  const tmpDir = await mkdtemp3(join14(options.tmpRoot, "wa-update-"));
   try {
     const clone2 = (version2, name) => cloneKitVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
@@ -23632,6 +24220,7 @@ async function updateFromSource(options) {
       targetKitDir,
       dryRun: args.dryRun,
       install: args.install,
+      cliVersion: options.cliVersion,
       runner,
       log: options.log
     });
@@ -23647,7 +24236,7 @@ async function gatoFilePath(projectDir, file2, state) {
   const path2 = relative4(resolve6(projectDir), absolute).split(sep4).join("/");
   if (GENERATED_FILES.includes(path2)) {
     throw new Error(
-      `${path2} is generated; change the manifest or module files and run npm run wa -- generate`
+      `${path2} is generated; change the manifest or module files and run npm run gato -- generate`
     );
   }
   const hash2 = recordedHashes(state).get(path2);
@@ -23673,7 +24262,7 @@ async function eject(options) {
   const existing = state.ejected[path2];
   if (existing !== void 0) {
     throw new Error(
-      `${path2} is already ejected ("${existing.reason}"); edit its reason in .wa/kit.json`
+      `${path2} is already ejected ("${existing.reason}"); edit its reason in .gato/state.json`
     );
   }
   const reason = options.reason.trim();
@@ -23711,7 +24300,7 @@ async function undoEject(options) {
   const absolute = await insideProject(projectDir, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join14(projectDir, kitStatePath(projectDir))
+    join15(projectDir, GATO_STATE_PATH)
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -25603,15 +26192,15 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
 });
 
 // src/commands/state-sync.ts
-import { existsSync as existsSync5 } from "node:fs";
-import { mkdir as mkdir8, readdir as readdir6, readFile as readFile12, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
-import { join as join15 } from "node:path";
+import { existsSync as existsSync6 } from "node:fs";
+import { mkdir as mkdir8, readdir as readdir6, readFile as readFile13, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
+import { join as join16 } from "node:path";
 var GATO_CONFIG_PATH2 = "gato/gato.json";
 var STUB_CONFIG_PATH = "kit/kit.json";
 var STUB_MODULES_DIR = "kit/modules";
 async function readOptional2(path2) {
   try {
-    return await readFile12(path2, "utf8");
+    return await readFile13(path2, "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -25619,40 +26208,35 @@ async function readOptional2(path2) {
     throw error62;
   }
 }
-function readExistingOwnState(raw, layout) {
+function readExistingOwnState(raw) {
   if (raw === null) {
     return { projectModules: {}, ejected: {} };
   }
-  const { projectModules, ejected } = parseStateFile(raw, layout);
+  const { projectModules, ejected } = parseStateFile(raw);
   return { projectModules, ejected };
 }
 async function writeProjectState(dir, config2, manifests) {
-  const layout = projectLayout(dir);
-  const path2 = join15(dir, stateFilePath(layout));
+  const path2 = join16(dir, GATO_STATE_PATH);
   const before = await readOptional2(path2);
-  const { projectModules, ejected } = readExistingOwnState(before, layout);
-  await writeKitState(
-    dir,
-    {
-      kitVersion: config2.version,
-      kitRepo: config2.repo,
-      kitFormat: config2.gatoFormat,
-      project: {
-        name: config2.placeholders.projectName,
-        slug: config2.placeholders.projectSlug
-      },
-      locales: ["pl", "en"],
-      modules: Object.fromEntries(
-        manifests.map((manifest) => [
-          manifest.name,
-          { version: manifest.version, manifest, files: {} }
-        ])
-      ),
-      projectModules,
-      ejected
+  const { projectModules, ejected } = readExistingOwnState(before);
+  await writeKitState(dir, {
+    kitVersion: config2.version,
+    kitRepo: config2.repo,
+    kitFormat: config2.gatoFormat,
+    project: {
+      name: config2.placeholders.projectName,
+      slug: config2.placeholders.projectSlug
     },
-    layout
-  );
+    locales: ["pl", "en"],
+    modules: Object.fromEntries(
+      manifests.map((manifest) => [
+        manifest.name,
+        { version: manifest.version, manifest, files: {} }
+      ])
+    ),
+    projectModules,
+    ejected
+  });
   return before !== await readOptional2(path2);
 }
 function toJson(value) {
@@ -25687,22 +26271,22 @@ function stubManifest(manifest) {
   });
 }
 async function writeStubs(dir, config2, manifests) {
-  const modulesDir = join15(dir, STUB_MODULES_DIR);
+  const modulesDir = join16(dir, STUB_MODULES_DIR);
   await mkdir8(modulesDir, { recursive: true });
   const changes = [
-    await writeIfDifferent(join15(dir, STUB_CONFIG_PATH), stubConfig(config2))
+    await writeIfDifferent(join16(dir, STUB_CONFIG_PATH), stubConfig(config2))
   ];
   const wanted = new Set(manifests.map(({ name }) => `${name}.json`));
   for (const fileName of await readdir6(modulesDir)) {
     if (fileName.endsWith(".json") && !wanted.has(fileName)) {
-      await rm7(join15(modulesDir, fileName));
+      await rm7(join16(modulesDir, fileName));
       changes.push(true);
     }
   }
   for (const manifest of manifests) {
     changes.push(
       await writeIfDifferent(
-        join15(modulesDir, `${manifest.name}.json`),
+        join16(modulesDir, `${manifest.name}.json`),
         stubManifest(manifest)
       )
     );
@@ -25713,7 +26297,7 @@ async function stateSync(dir) {
   const config2 = await readSourceConfig(dir);
   const manifests = await readSourceManifests(dir);
   const stateChanged = await writeProjectState(dir, config2, manifests);
-  if (!existsSync5(join15(dir, GATO_CONFIG_PATH2))) {
+  if (!existsSync6(join16(dir, GATO_CONFIG_PATH2))) {
     return { changed: stateChanged };
   }
   const stubsChanged = await writeStubs(dir, config2, manifests);
@@ -25834,8 +26418,8 @@ function runMetaCommand(argv, identity2) {
 ${usage(identity2.name)}`
   };
 }
-function commandPrefix(name, layout = "wa") {
-  return name === "gato" ? "gato" : `npm run ${layout} --`;
+function commandPrefix(name) {
+  return name === "gato" ? "gato" : "npm run gato --";
 }
 function kitSourceFromEnv(env) {
   return env["GATO_KIT_SOURCE"] || env["WA_KIT_SOURCE"] || void 0;
@@ -25861,7 +26445,7 @@ var identity = { name: "wa", version: "0.21.0" };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readKitState(projectDir);
-  const tmpDir = await mkdtemp4(join16(tmpdir2(), "wa-list-"));
+  const tmpDir = await mkdtemp4(join17(tmpdir2(), "wa-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -25894,7 +26478,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join16(tmpdir2(), "wa-eject-"));
+  const tmpDir = await mkdtemp4(join17(tmpdir2(), "wa-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -25932,9 +26516,7 @@ async function main(argv) {
   const [command] = argv;
   if (command === "state" || command === "kit") {
     const { changed: changed2 } = await stateSync(process.cwd());
-    console.log(
-      changed2 ? `Updated ${kitStatePath(process.cwd())}` : "No changes"
-    );
+    console.log(changed2 ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
   }
   if (command === "skills") {
@@ -25976,7 +26558,7 @@ async function main(argv) {
     parseDoctorArgs(argv.slice(1));
     const { exitCode } = await doctorFiles({
       projectDir: process.cwd(),
-      cli: commandPrefix(identity.name, projectLayout(process.cwd())),
+      cli: commandPrefix(identity.name),
       log: console.log
     });
     return exitCode;
@@ -25997,7 +26579,8 @@ async function main(argv) {
       bundleKitDir: bundleKitDir(),
       runner: spawnRunner,
       log: console.log,
-      tmpRoot: tmpdir2()
+      tmpRoot: tmpdir2(),
+      cliVersion: identity.version
     });
     return exitCode;
   }
