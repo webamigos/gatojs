@@ -309,7 +309,10 @@ async function readOwnershipState(projectDir: string): Promise<OwnershipState> {
   return raw === null ? {} : (JSON.parse(raw) as OwnershipState);
 }
 
-export async function leftoverLines(projectDir: string): Promise<string[]> {
+export async function leftoverLines(
+  projectDir: string,
+  except: readonly string[] = [],
+): Promise<string[]> {
   const state = await readOwnershipState(projectDir);
   const { stdout } = await execFileAsync(
     "git",
@@ -322,6 +325,7 @@ export async function leftoverLines(projectDir: string): Promise<string[]> {
       path === "" ? null : await readOptionalText(join(projectDir, path));
     if (
       content !== null &&
+      !except.includes(path) &&
       !content.includes("\0") &&
       (hasConflictMarker(content) || !isGatoOwned(state, path))
     ) {

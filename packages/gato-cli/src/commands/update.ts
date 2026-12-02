@@ -33,7 +33,7 @@ import {
 } from "../source/fetch.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
-import { generate } from "../generate/index.js";
+import { GENERATED_FILES, generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import {
   GATO_STATE_PATH,
@@ -559,8 +559,15 @@ export async function update(
   try {
     await generate(projectDir);
   } catch (error) {
+    const migrationLines = migrating
+      ? [...(await leftoverLines(projectDir, GENERATED_FILES)), ...undoLines]
+      : [];
     throw new Error(
-      `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
+      [
+        `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
+        ...migrationLines,
+        ...(options.install ? [] : installLine),
+      ].join("\n"),
       { cause: error },
     );
   }
