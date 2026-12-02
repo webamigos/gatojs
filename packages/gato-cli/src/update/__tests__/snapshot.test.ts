@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { chmod, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProject,
   makeKitRepo,
@@ -10,6 +10,10 @@ import {
 } from "../../__tests__/helpers.js";
 import { REGION_FILES } from "../../generate/targets.js";
 import { readSourceSnapshot } from "../snapshot.js";
+
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const run = promisify(execFile);
 const names = { name: "My App", slug: "my-app", snake: "my_app" };

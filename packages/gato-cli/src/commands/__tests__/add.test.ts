@@ -26,6 +26,10 @@ import { readState, writeState } from "../../manifest/state.js";
 import type { Runner } from "../../process/runner.js";
 import { add, addFromSource } from "../add.js";
 
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const runCommand = promisify(execFile);
 
 let kitDir: string;

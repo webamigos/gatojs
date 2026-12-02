@@ -15,8 +15,24 @@ import { mergeFile } from "../merge.js";
 
 const labels = { ours: "project", base: "v0.1.0", theirs: "v0.2.0" };
 const originalPath = process.env.PATH;
+const originalTmpdir = process.env.TMPDIR;
+let scopedTmpRoot: string | null = null;
 
-afterEach(() => {
+async function useScopedTmpdir() {
+  scopedTmpRoot = await mkdtemp(join(tmpdir(), "wa-merge-scope-"));
+  process.env.TMPDIR = scopedTmpRoot;
+}
+
+afterEach(async () => {
+  if (originalTmpdir === undefined) {
+    delete process.env.TMPDIR;
+  } else {
+    process.env.TMPDIR = originalTmpdir;
+  }
+  if (scopedTmpRoot) {
+    await rm(scopedTmpRoot, { recursive: true, force: true });
+    scopedTmpRoot = null;
+  }
   process.env.PATH = originalPath;
 });
 
@@ -144,6 +160,7 @@ describe("mergeFile", () => {
   );
 
   it("nie zostawia katalogu gato-merge-* po udanym scaleniu i po konflikcie", async () => {
+    await useScopedTmpdir();
     const before = await mergeDirs();
     await merge("src/a.ts", "a\n", "b\n", "a\n");
     await merge("src/a.ts", "a\nb\nc\n", "a\nprojekt\nc\n", "a\nkit\nc\n");
@@ -151,6 +168,7 @@ describe("mergeFile", () => {
   });
 
   it("rzuca błąd i sprząta katalog tymczasowy, gdy git nie działa", async () => {
+    await useScopedTmpdir();
     const before = await mergeDirs();
     process.env.PATH = "";
     await expect(merge("src/a.ts", "a\n", "b\n", "c\n")).rejects.toThrow();
