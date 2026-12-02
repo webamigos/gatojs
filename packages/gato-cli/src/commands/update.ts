@@ -26,10 +26,14 @@ import {
   STATE_BACKUP_PATH,
   undoMigrationLine,
 } from "../migrate/apply.js";
-import { cloneSourceVersion, sourceLocation } from "../source/fetch.js";
+import {
+  cloneSourceCheckout,
+  cloneSourceVersion,
+  sourceLocation,
+} from "../source/fetch.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
-import { generate } from "../generate/index.js";
+import { GENERATED_FILES, generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import {
   GATO_STATE_PATH,
@@ -555,8 +559,15 @@ export async function update(
   try {
     await generate(projectDir);
   } catch (error) {
+    const migrationLines = migrating
+      ? [...(await leftoverLines(projectDir, GENERATED_FILES)), ...undoLines]
+      : [];
     throw new Error(
-      `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
+      [
+        `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
+        ...migrationLines,
+        ...(options.install ? [] : installLine),
+      ].join("\n"),
       { cause: error },
     );
   }
@@ -668,11 +679,21 @@ export async function updateFromSource(options: {
     const clone = (version: string, name: string) =>
       cloneSourceVersion({ source, version, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
+      const target = await cloneSourceCheckout({
+        source,
+        version: args.version,
+        runner,
+        tmpDir,
+        name: "target",
+      });
+      if (target.config.gatoFormat < FIRST_GATO_FORMAT) {
+        throw new Error(legacyTargetMessage(args.version));
+      }
       return await delegateToTarget({
         projectDir,
         args,
         source,
-        targetKitDir: await clone(args.version, "target"),
+        targetKitDir: target.dir,
         runner,
       });
     }

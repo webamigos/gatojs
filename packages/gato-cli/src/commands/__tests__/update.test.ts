@@ -467,6 +467,23 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect((await rawState(setup.dir)).gatoVersion).toBe("0.2.0");
   });
 
+  it("a plain update keeps the generate error to the single line", async () => {
+    const setup = await prepare({
+      kit: changeAuthModule,
+      project: async (dir) => {
+        const path = join(dir, ".env.example");
+        await writeFile(
+          path,
+          (await readFile(path, "utf8")).replace("# gato:modules:end\n", ""),
+        );
+      },
+    });
+    await expect(run(setup)).rejects.toHaveProperty(
+      "message",
+      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run gato -- generate",
+    );
+  });
+
   it("błąd wa generate po zapisie rzuca błąd z przyczyną, nie cofa zmian i nie woła npm install", async () => {
     const setup = await prepare({
       kit: changeAuthModule,
