@@ -40,7 +40,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
-| Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json`; https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
+| Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
 
 ## Commands
@@ -55,7 +55,8 @@ npm run test:integration     # Vitest on real Postgres (INTEGRATION_DATABASE_URL
 npm run test:mutation        # Stryker on logic (incremental), report in reports/mutation/
 npm run test:mutation:integration   # Stryker under the integration tests (needs the database)
 npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports
-npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's files
+npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript)
+npm run task:mode            # prints the task mode: light or strict
 npm run admin:create -- --email <email>   # first admin + first organization
 npm run gato -- generate   # refresh generated files and the .claude/skills links
 npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
@@ -240,8 +241,13 @@ src/app/[locale]/(auth|app)
 A test written by the code's author, after the code, reproduces the author's assumptions and passes trivially
 (rationale and sources: `docs/notes/2026-10-27-adversarial-testing-research.md`, Polish).
 
-- **Plan:** every task has a "Behaviors" section (input → expected result as a literal) and a
-  "Mutations to kill" section (e.g. "removing the `organizationId` filter", "the `member` role gets access").
+- **Task mode.** `npm run task:mode` prints `light` or `strict`. The GatoJS repository (it has `gato/gato.json`) is always
+  strict. A project is light unless `AGENTS.project.md` has the line `Task mode: strict`. A project that edited the shipped
+  `mutation-gate.json` moves its entries to `mutation-gate.project.json` (the shipped list is the repository's).
+
+**Both modes:**
+
+- **Plan:** every task has a "Behaviors" section (input → expected result as a literal).
 - **Tester ≠ implementer.** A task's tests are written by the `test-writer` subagent (`.claude/agents/test-writer.md`)
   from the plan and signatures, before the implementation; their red run is visible.
 - **Tests are read-only for the implementer.** Before starting it, the orchestrator writes
@@ -250,13 +256,12 @@ A test written by the code's author, after the code, reproduces the author's ass
   After the implementation the orchestrator deletes the file. The implementer reports a wrong test instead of fixing it.
 - **Running a task** (the `gato-task` skill; an agent without skills follows these steps). The orchestrator,
   the main agent session, writes neither tests nor code:
-  1. plan with "Behaviors" and "Mutations to kill", saved as a spec or plan file;
+  1. `npm run task:mode`; plan with "Behaviors" (strict: also "Mutations to kill"), saved as a spec or plan file;
   2. `test-writer` writes the tests from the plan and signatures and shows a red run for the right reason;
   3. the orchestrator writes `implement` to `.gato/phase` in the implementer's working copy;
   4. the implementer makes the tests green without touching them and reports a wrong test;
   5. the orchestrator removes the phase file;
-  6. `test-reviewer` runs `npm run test:mutation:task -- <files>` and `npm run test:mutation:gate`;
-     gaps go back to `test-writer`, `allowed` entries are only proposed;
+  6. `test-reviewer` runs its checklist; strict mode adds the mutation steps below;
   7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
   The superpowers plugin (recommended in `.claude/settings.json`) can help with planning and with running
   subagents, but it is optional: nothing in GatoJS depends on it.
@@ -268,6 +273,12 @@ A test written by the code's author, after the code, reproduces the author's ass
   and don't assert on the mock itself.
 - **Pure functions with an invariant** (parsers, serialization, normalization, slug) get `test.prop`
   from `@fast-check/vitest`.
+
+**Strict mode only** (the GatoJS repository, or a project with `Task mode: strict`):
+
+- **Plan:** every task also has a "Mutations to kill" section (e.g. "removing the `organizationId` filter",
+  "the `member` role gets access"). In light mode a plan may name it for the project's own security code;
+  the reviewer then runs Stryker on those files only.
 - **The test reviewer** (`.claude/agents/test-reviewer.md`) runs
   `npm run test:mutation:task -- <task files>`. Every surviving mutant in changed lines is a gap
   (back to the tester), an equivalent mutant (with a justification) or message/log text. Security
@@ -277,9 +288,9 @@ A test written by the code's author, after the code, reproduces the author's ass
   task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only when triggered by hand
   (`workflow_dispatch`). The run fails below the `thresholds.break` threshold (75%, baseline 77%).
   Never lower the threshold to let a change through.
-- **Critical-file gate** (`npm run test:mutation:gate`, `mutation-gate.json`): in files on the `critical` list
-  (auth, organizations, users, the gate) every surviving mutant must be killed or have an `allowed` entry
-  with a justification: an equivalent mutant, message/log only, or a deliberate config constant. A human adds
+- **Critical-file gate** (`npm run test:mutation:gate`, `mutation-gate.json`, plus `mutation-gate.project.json` in a project):
+  in files on the `critical` list (auth, organizations, users, the gate) every surviving mutant must be killed or have an
+  `allowed` entry with a justification: an equivalent mutant, message/log only, or a deliberate config constant. A human adds
   and approves entries in a PR; an agent only proposes them. A stale entry (mutant already killed) also stops the gate.
   The integration report is merged with the unit one: a mutant killed in either counts as killed. Mutation exceptions go in `mutate`
   in `stryker.config.json`, not in a `// Stryker disable` comment.
