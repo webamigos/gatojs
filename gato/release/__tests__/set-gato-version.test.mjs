@@ -231,16 +231,80 @@ describe("setKitVersion", () => {
   });
 });
 
-describe("CLI set-kit-version.mjs", () => {
+const gatoJson = `{
+  "version": "0.59.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "gatoFormat": 13,
+  "gatoOnly": ["gato/**", "kit/**"],
+  "modules": {
+    "core": { "version": "0.59.0" }
+  }
+}
+`;
+
+const gatoJsonAt060 = `{
+  "version": "0.60.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "gatoFormat": 13,
+  "gatoOnly": ["gato/**", "kit/**"],
+  "modules": {
+    "core": { "version": "0.59.0" }
+  }
+}
+`;
+
+const stubJson = `{
+  "version": "0.59.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "kitFormat": 13,
+  "kitOnly": [
+    "**"
+  ],
+  "placeholderFiles": []
+}
+`;
+
+const stubJsonAt060 = `{
+  "version": "0.60.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "kitFormat": 13,
+  "kitOnly": [
+    "**"
+  ],
+  "placeholderFiles": []
+}
+`;
+
+const stubWithoutVersion = `{
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "kitFormat": 13
+}
+`;
+
+describe("set-gato-version.mjs on a repository", () => {
   let tempDir;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "set-kit-version-"));
+    tempDir = mkdtempSync(join(tmpdir(), "set-gato-version-"));
+    mkdirSync(join(tempDir, "gato"));
+    mkdirSync(join(tempDir, "kit"));
   });
 
   afterEach(() => {
     rmSync(tempDir, { recursive: true, force: true });
   });
+
+  function writeFiles(gatoText, stubText) {
+    writeFileSync(join(tempDir, "gato", "gato.json"), gatoText);
+    writeFileSync(join(tempDir, "kit", "kit.json"), stubText);
+  }
+
+  function readFiles() {
+    return {
+      gato: readFileSync(join(tempDir, "gato", "gato.json"), "utf8"),
+      stub: readFileSync(join(tempDir, "kit", "kit.json"), "utf8"),
+    };
+  }
 
   function runCli(args) {
     return spawnSync(process.execPath, [scriptPath, ...args], {
@@ -249,78 +313,94 @@ describe("CLI set-kit-version.mjs", () => {
     });
   }
 
-  function writeDefaultKitJson(text) {
-    mkdirSync(join(tempDir, "kit"));
-    const path = join(tempDir, "kit", "kit.json");
-    writeFileSync(path, text);
-    return path;
+  async function loadSetGatoVersion() {
+    const module = await import(scriptPath);
+    return module.setGatoVersion;
   }
 
-  it("bez ścieżki nadpisuje kit/kit.json względem katalogu roboczego i kończy się kodem 0", () => {
-    const path = writeDefaultKitJson(kitJson);
-    const result = runCli(["0.2.0"]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(path, "utf8"), kitJsonAt020);
+  it("setGatoVersion writes the version into gato/gato.json and kit/kit.json and leaves every other byte", async () => {
+    const setGatoVersion = await loadSetGatoVersion();
+    writeFiles(gatoJson, stubJson);
+    setGatoVersion("0.60.0", tempDir);
+    assert.deepEqual(readFiles(), { gato: gatoJsonAt060, stub: stubJsonAt060 });
   });
 
-  it("z bezwzględną ścieżką nadpisuje wskazany plik, a nie domyślny", () => {
-    const defaultPath = writeDefaultKitJson(kitJson);
-    const customPath = join(tempDir, "other.json");
-    writeFileSync(customPath, kitJson);
-    const result = runCli(["0.2.0", customPath]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(customPath, "utf8"), kitJsonAt020);
-    assert.equal(readFileSync(defaultPath, "utf8"), kitJson);
+  it("setGatoVersion rejects a kit/kit.json without a version, names that file and writes neither file", async () => {
+    const setGatoVersion = await loadSetGatoVersion();
+    writeFiles(gatoJson, stubWithoutVersion);
+    assert.throws(() => setGatoVersion("0.60.0", tempDir), {
+      name: "Error",
+      message: "kit/kit.json has no top-level version string",
+    });
+    assert.deepEqual(readFiles(), { gato: gatoJson, stub: stubWithoutVersion });
   });
 
-  it("ze ścieżką względną rozwiązuje ją względem katalogu roboczego", () => {
-    const defaultPath = writeDefaultKitJson(kitJson);
-    mkdirSync(join(tempDir, "custom"));
-    const customPath = join(tempDir, "custom", "kit.json");
-    writeFileSync(customPath, kitJson);
-    const result = runCli(["0.2.0", "custom/kit.json"]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(customPath, "utf8"), kitJsonAt020);
-    assert.equal(readFileSync(defaultPath, "utf8"), kitJson);
+  it("setGatoVersion rejects a gato/gato.json without a version, names that file and writes neither file", async () => {
+    const setGatoVersion = await loadSetGatoVersion();
+    const gatoWithoutVersion = '{\n  "gatoFormat": 13\n}\n';
+    writeFiles(gatoWithoutVersion, stubJson);
+    assert.throws(() => setGatoVersion("0.60.0", tempDir), {
+      name: "Error",
+      message: "gato/gato.json has no top-level version string",
+    });
+    assert.deepEqual(readFiles(), { gato: gatoWithoutVersion, stub: stubJson });
   });
 
-  it("bez argumentu wersji kończy się kodem różnym od 0 i nie zmienia pliku", () => {
-    const path = writeDefaultKitJson(kitJson);
+  it("setGatoVersion rejects an invalid version and writes neither file", async () => {
+    const setGatoVersion = await loadSetGatoVersion();
+    writeFiles(gatoJson, stubJson);
+    assert.throws(() => setGatoVersion("v0.60.0", tempDir), {
+      name: "Error",
+      message: 'Invalid version: "v0.60.0"',
+    });
+    assert.deepEqual(readFiles(), { gato: gatoJson, stub: stubJson });
+  });
+
+  it("the CLI writes both files relative to the working directory and exits 0", () => {
+    writeFiles(gatoJson, stubJson);
+    const result = runCli(["0.60.0"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readFiles(), { gato: gatoJsonAt060, stub: stubJsonAt060 });
+  });
+
+  it("the CLI exits 1 naming kit/kit.json when the stub has no version and changes neither file", () => {
+    writeFiles(gatoJson, stubWithoutVersion);
+    const result = runCli(["0.60.0"]);
+    assert.deepEqual(
+      { status: result.status, stderr: result.stderr },
+      { status: 1, stderr: "kit/kit.json has no top-level version string\n" },
+    );
+    assert.deepEqual(readFiles(), { gato: gatoJson, stub: stubWithoutVersion });
+  });
+
+  it("the CLI exits 1 with Invalid version for a v-prefixed version and changes neither file", () => {
+    writeFiles(gatoJson, stubJson);
+    const result = runCli(["v0.60.0"]);
+    assert.deepEqual(
+      { status: result.status, stderr: result.stderr },
+      { status: 1, stderr: 'Invalid version: "v0.60.0"\n' },
+    );
+    assert.deepEqual(readFiles(), { gato: gatoJson, stub: stubJson });
+  });
+
+  it("the CLI without a version argument exits 1 and changes neither file", () => {
+    writeFiles(gatoJson, stubJson);
     const result = runCli([]);
-    assert.notEqual(result.status, 0);
+    assert.deepEqual(
+      { status: result.status, stderr: result.stderr },
+      { status: 1, stderr: "Invalid version: undefined\n" },
+    );
+    assert.deepEqual(readFiles(), { gato: gatoJson, stub: stubJson });
+  });
+
+  it("the CLI exits 1 when kit/kit.json is missing and leaves gato/gato.json unchanged", () => {
+    writeFileSync(join(tempDir, "gato", "gato.json"), gatoJson);
+    const result = runCli(["0.60.0"]);
+    assert.equal(result.status, 1);
     assert.notEqual(result.stderr.trim(), "");
-    assert.equal(readFileSync(path, "utf8"), kitJson);
-  });
-
-  it("z wersją z prefiksem v kończy się kodem różnym od 0, wypisuje Invalid version na stderr i nie zmienia pliku", () => {
-    const path = writeDefaultKitJson(kitJson);
-    const result = runCli(["v0.2.0"]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Invalid version/);
-    assert.equal(readFileSync(path, "utf8"), kitJson);
-  });
-
-  it("z niepoprawną wersją i jawną ścieżką nie zmienia wskazanego pliku", () => {
-    const customPath = join(tempDir, "other.json");
-    writeFileSync(customPath, kitJson);
-    const result = runCli(["0.2", customPath]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Invalid version/);
-    assert.equal(readFileSync(customPath, "utf8"), kitJson);
-  });
-
-  it("dla pliku bez wersji najwyższego poziomu kończy się kodem różnym od 0 i nie zmienia pliku", () => {
-    const original = '{\n  "nested": {\n    "version": "0.1.0"\n  }\n}\n';
-    const path = writeDefaultKitJson(original);
-    const result = runCli(["0.2.0"]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /no top-level version/);
-    assert.equal(readFileSync(path, "utf8"), original);
-  });
-
-  it("gdy plik nie istnieje, kończy się kodem różnym od 0", () => {
-    const result = runCli(["0.2.0"]);
-    assert.notEqual(result.status, 0);
-    assert.notEqual(result.stderr.trim(), "");
+    assert.equal(
+      readFileSync(join(tempDir, "gato", "gato.json"), "utf8"),
+      gatoJson,
+    );
   });
 });
