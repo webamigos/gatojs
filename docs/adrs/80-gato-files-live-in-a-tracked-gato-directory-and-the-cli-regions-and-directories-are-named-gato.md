@@ -56,7 +56,7 @@ they create a project from, so a rename without a plan would make them build bro
 
 ## Enforcement
 
-- The compatibility-stub test in `packages/gato-cli/src/kit/__tests__/repository-stubs.test.ts`: the stubs match
+- The compatibility-stub test in `packages/gato-cli/src/source/__tests__/repository-stubs.test.ts`: the stubs match
   `gato/gato.json` and `gato/modules/*.json`.
 - The legacy-name check (task T7) over `git ls-files` with an allowlist and a reason per entry (spec 11.3).
 - The `.gitignore` test for the five `.gato/` lines; `src/__tests__/architecture/region-markers-use-the-gato-token.test.ts`.

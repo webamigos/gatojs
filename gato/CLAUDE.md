@@ -70,7 +70,7 @@
 - Zmieniasz pliki modułu: podbij jego `version` w manifeście (`gato/modules/<x>.json`).
 - Zmieniasz kontrakt, który czyta CLI (schemat `.gato/state.json` albo manifestu, regiony `gato:*`, układ plików generowanych,
   słownik hashy jak `managed`/`seed`): podbij `gatoFormat` w `gato/gato.json` i dopisz nową wartość do `SUPPORTED_GATO_FORMATS`
-  w `packages/gato-cli/src/kit/kit-format.ts` ([ADR-59](../docs/adrs/59-gato-files-are-protected-and-ejected-with-a-reason.md)).
+  w `packages/gato-cli/src/source/format.ts` ([ADR-59](../docs/adrs/59-gato-files-are-protected-and-ejected-with-a-reason.md)).
   Projekt bez pola to format 1. Wypełnienie listy (`seedFiles`, `managedFiles`) nie zmienia formatu.
 - Plik, który projekt dostaje raz i potem zmienia jak własny (`README.md`, `src/theme.css`), to wpis w `seedFiles`
   w `gato/gato.json` (hash `"seed"`: `gato update`, `doctor --files` i hook `protect-gato-files.mjs` go pomijają), nigdy wyjątek
