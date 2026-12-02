@@ -26,6 +26,6 @@ export function gatoCreateCommand(input: {
   if (input.cliSource !== null) {
     args.push(`--cli-source=${input.cliSource}`);
   }
-  args.push(`--kit=${input.kitDir}`);
+  args.push(`--source=${input.kitDir}`);
   return { command: input.nodePath, args };
 }

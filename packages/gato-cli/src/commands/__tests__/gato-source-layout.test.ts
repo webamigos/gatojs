@@ -174,7 +174,7 @@ describe("create from a gato/ checkout", () => {
       json.gatoFormat = 14;
     });
     await expect(messageOf(create(opts()))).resolves.toBe(
-      "This project uses kit format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });
@@ -263,7 +263,7 @@ describe("resolveKitSource with a local gato/ checkout", () => {
         }),
       ),
     ).resolves.toBe(
-      `Kit in ${source} has version 2.0.0, the project uses 1.9.0`,
+      `GatoJS checkout in ${source} has version 2.0.0, the project uses 1.9.0`,
     );
   });
 });
@@ -317,7 +317,7 @@ describe("cloneKitVersion of a gato/ tag", () => {
         }),
       ),
     ).resolves.toBe(
-      `Kit in ${join(tmp, "target")} has version 2.0.1, expected 2.0.0`,
+      `GatoJS checkout in ${join(tmp, "target")} has version 2.0.1, expected 2.0.0`,
     );
   });
 });
@@ -389,7 +389,7 @@ describe("updateFromSource with a bundle from a gato/ checkout", () => {
     expect(await run(bundleDir)).toEqual({ exitCode: 0 });
     const clone = runner.mock.calls.find(([name]) => name === "git");
     const clonePath = clone?.[1][clone[1].length - 1] as string;
-    expect(clonePath).toMatch(/\/wa-update-[^/]+\/target$/);
+    expect(clonePath).toMatch(/\/gato-update-[^/]+\/target$/);
     expect(runner.mock.calls.filter(([name]) => name === "node")).toEqual([
       [
         "node",
@@ -397,9 +397,9 @@ describe("updateFromSource with a bundle from a gato/ checkout", () => {
           join(clonePath, ".gato/bin/gato.mjs"),
           "update",
           "0.2.0",
-          "--from-kit",
+          "--from-source",
           clonePath,
-          "--kit",
+          "--source",
           kitDir,
           "--no-install",
         ],

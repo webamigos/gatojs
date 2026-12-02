@@ -20,17 +20,17 @@ const shared = {
 };
 
 const outputs = [
-  { name: "wa", outfile: "../../.gato/bin/gato.mjs" },
-  { name: "gato", outfile: "dist/gato.mjs" },
+  { distribution: "bundle", outfile: "../../.gato/bin/gato.mjs" },
+  { distribution: "npm", outfile: "dist/gato.mjs" },
 ];
 
 await Promise.all(
-  outputs.map(({ name, outfile }) =>
+  outputs.map(({ distribution, outfile }) =>
     build({
       ...shared,
       outfile,
       define: {
-        __CLI_NAME__: JSON.stringify(name),
+        __CLI_DISTRIBUTION__: JSON.stringify(distribution),
         __CLI_VERSION__: JSON.stringify(version),
       },
     }),

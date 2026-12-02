@@ -247,7 +247,7 @@ export async function addFromSource(options: {
   tmpRoot: string;
 }): Promise<{ added: string[] }> {
   const state = await readKitState(options.projectDir);
-  const tmpDir = await mkdtemp(join(options.tmpRoot, "wa-add-"));
+  const tmpDir = await mkdtemp(join(options.tmpRoot, "gato-add-"));
   try {
     const kitDir = await resolveKitSource({
       kitFlag: options.kitFlag,

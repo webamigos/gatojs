@@ -25,7 +25,7 @@ export function list(options: ListOptions): void {
     log(`  ${name} ${entry.version}`);
   }
   if (available === null) {
-    log(`Available: could not fetch the kit (${availableError})`);
+    log(`Available: could not fetch GatoJS (${availableError})`);
   } else {
     const rest = available
       .filter(

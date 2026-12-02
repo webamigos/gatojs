@@ -54,7 +54,7 @@ beforeAll(async () => {
       ].join("\n"),
     },
     define: {
-      __CLI_NAME__: JSON.stringify("gato"),
+      __CLI_DISTRIBUTION__: JSON.stringify("npm"),
       __CLI_VERSION__: JSON.stringify("0.0.0-test"),
     },
     logLevel: "silent",
@@ -72,7 +72,7 @@ afterAll(async () => {
 });
 
 describe("the bundled CLI on a gato/ checkout", () => {
-  it.each([[["state", "sync"]], [["kit", "sync"]]])(
+  it.each([[["state", "sync"]]])(
     "%j exits 0 and writes the compatibility stubs",
     async (argv) => {
       const outcome = await cli(argv);
@@ -96,6 +96,31 @@ describe("the bundled CLI on a gato/ checkout", () => {
         stdout: "No changes\n",
         stderr: "",
       });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "kit sync exits 1 as an unknown command and writes nothing",
+    async () => {
+      const outcome = await cli(["kit", "sync"]);
+      expect(outcome.code).toBe(1);
+      expect(outcome.stdout).toBe("");
+      expect(outcome.stderr.startsWith("Unknown command: kit\n\n")).toBe(true);
+      await expect(readFile(join(dir, "kit/kit.json"), "utf8")).rejects.toThrow(
+        /ENOENT/,
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "help lists state sync and not kit sync",
+    async () => {
+      const outcome = await cli(["help"]);
+      expect(outcome.code).toBe(0);
+      expect(outcome.stdout).toContain("  gato state sync\n");
+      expect(outcome.stdout).not.toContain("kit sync");
     },
     TIMEOUT,
   );

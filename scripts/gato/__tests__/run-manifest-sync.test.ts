@@ -293,7 +293,7 @@ describe("runManifestSync", () => {
 
       expect(first.changed).toBe(true);
       expect(readRepoFile("gato/modules/uploads.json")).toBe(UPLOADS_SYNCED);
-      expect(calls).toEqual([["generate"], ["kit", "sync"]]);
+      expect(calls).toEqual([["generate"], ["state", "sync"]]);
       expect(contentAtGenerate).toEqual([UPLOADS_SYNCED]);
       expect(first.result.bumps).toEqual([
         {

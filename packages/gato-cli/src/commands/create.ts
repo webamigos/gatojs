@@ -290,7 +290,7 @@ function nextSteps(input: {
 
 function assertKitDir(kitDir: string): void {
   if (!existsSync(kitDir)) {
-    throw new Error(`--kit: ${kitDir} does not exist`);
+    throw new Error(`--source: ${kitDir} does not exist`);
   }
   if (
     !existsSync(join(kitDir, "gato/gato.json")) &&

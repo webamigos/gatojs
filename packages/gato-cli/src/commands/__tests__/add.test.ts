@@ -671,7 +671,7 @@ describe("addFromSource", () => {
     });
   }
 
-  it("lokalne --kit dodaje moduł i nie zostawia katalogu tymczasowego", async () => {
+  it("lokalne --source dodaje moduł i nie zostawia katalogu tymczasowego", async () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,
@@ -732,7 +732,7 @@ describe("addFromSource", () => {
       "https://example.com/org/wa-kit.git",
     ]);
     expect(cloneArgs[10]?.startsWith(`${tmpRoot}/`)).toBe(true);
-    expect(cloneArgs[10]?.endsWith("/wa-kit")).toBe(true);
+    expect(cloneArgs[10]?.endsWith("/gato")).toBe(true);
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
@@ -771,11 +771,11 @@ describe("addFromSource", () => {
         log,
         tmpRoot,
       }),
-    ).rejects.toThrow("Check access (gh auth status) or pass --kit <path>");
+    ).rejects.toThrow("Check access (gh auth status) or pass --source <path>");
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("WA_KIT_SOURCE jest używane, gdy nie podano --kit", async () => {
+  it("GATO_SOURCE jest używane, gdy nie podano --source", async () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,

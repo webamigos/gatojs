@@ -43,7 +43,7 @@ function assertRemovable(state: KitState, module: string): void {
   }
   if (module in state.projectModules) {
     throw new Error(
-      `Module ${module} belongs to the project; remove only handles kit modules. Delete its files and its projectModules entry by hand`,
+      `Module ${module} belongs to the project; remove only handles GatoJS modules. Delete its files and its projectModules entry by hand`,
     );
   }
   if (!(module in state.modules)) {

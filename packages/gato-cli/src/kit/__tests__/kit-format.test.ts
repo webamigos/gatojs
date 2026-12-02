@@ -11,7 +11,7 @@ import {
 } from "../kit-format.js";
 
 const unsupported = (format: number) =>
-  `This project uses kit format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
+  `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
   it("a project state and a target source must be format 13", () => {

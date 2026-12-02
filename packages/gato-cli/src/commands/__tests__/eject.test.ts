@@ -869,7 +869,7 @@ describe("undoEjectFromSource", () => {
           log,
         }),
       ).rejects.toThrow(
-        `Kit in ${otherKit} has version 0.2.0, the project uses 0.1.0`,
+        `GatoJS checkout in ${otherKit} has version 0.2.0, the project uses 0.1.0`,
       );
       expect(await readFile(join(dir, AUTH_MODULE), "utf8")).toBe(
         "export default {};\n",

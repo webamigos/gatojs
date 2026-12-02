@@ -40,7 +40,7 @@ export async function mergeFile(input: {
     return { binary: true };
   }
   const sides = prepareSides(input.path, input);
-  const dir = await mkdtemp(join(tmpdir(), "wa-merge-"));
+  const dir = await mkdtemp(join(tmpdir(), "gato-merge-"));
   try {
     const oursFile = join(dir, "ours");
     const baseFile = join(dir, "base");

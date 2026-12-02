@@ -40,7 +40,7 @@ async function cloneKit(input: {
     );
   } catch (error) {
     throw new Error(
-      `Could not fetch GatoJS v${input.version} from ${input.source}. Check access (gh auth status) or pass --kit <path>`,
+      `Could not fetch GatoJS v${input.version} from ${input.source}. Check access (gh auth status) or pass --source <path>`,
       { cause: error },
     );
   }
@@ -58,7 +58,7 @@ export async function cloneKitVersion(input: {
   const config = await readSourceKitConfig(target);
   if (config.version !== input.version) {
     throw new Error(
-      `Kit in ${target} has version ${config.version}, expected ${input.version}`,
+      `GatoJS checkout in ${target} has version ${config.version}, expected ${input.version}`,
     );
   }
   return target;
@@ -74,7 +74,7 @@ export function kitSourceLocation(input: {
     source.startsWith("-") ||
     (!isRemote(source) && looksLikeTransport(source))
   ) {
-    throw new Error(`Invalid kit source: ${source}`);
+    throw new Error(`Invalid GatoJS source: ${source}`);
   }
   return isRemote(source) ? source : resolve(source);
 }
@@ -95,13 +95,13 @@ export async function resolveKitSource(input: {
       version: state.kitVersion,
       runner: input.runner,
       tmpDir: input.tmpDir,
-      name: "wa-kit",
+      name: "gato",
     });
   }
   const config = await readSourceKitConfig(source);
   if (config.version !== state.kitVersion) {
     throw new Error(
-      `Kit in ${source} has version ${config.version}, the project uses ${state.kitVersion}`,
+      `GatoJS checkout in ${source} has version ${config.version}, the project uses ${state.kitVersion}`,
     );
   }
   return source;

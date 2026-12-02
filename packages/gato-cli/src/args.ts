@@ -98,7 +98,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     yes: { type: "boolean", default: false },
     "no-install": { type: "boolean", default: false },
     "no-git": { type: "boolean", default: false },
-    kit: { type: "string" },
+    source: { type: "string" },
     "cli-source": { type: "string" },
   });
   const [target] = positionals;
@@ -119,7 +119,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     setup: values.setup,
     install: !values["no-install"],
     git: !values["no-git"],
-    kit: optionalValue(values.kit, "--kit"),
+    kit: optionalValue(values.source, "--source"),
     cliSource: optionalValue(values["cli-source"], "--cli-source"),
   };
 }
@@ -128,7 +128,7 @@ export type AddArgs = { module: string; kit: string | null; install: boolean };
 
 export function parseAddArgs(argv: string[]): AddArgs {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" },
+    source: { type: "string" },
     "no-install": { type: "boolean", default: false },
   });
   const [module] = positionals;
@@ -138,7 +138,7 @@ export function parseAddArgs(argv: string[]): AddArgs {
   assertMaxPositionals(positionals, 1);
   return {
     module,
-    kit: optionalValue(values.kit, "--kit"),
+    kit: optionalValue(values.source, "--source"),
     install: !values["no-install"],
   };
 }
@@ -162,10 +162,10 @@ export type ListArgs = { kit: string | null };
 
 export function parseListArgs(argv: string[]): ListArgs {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" },
+    source: { type: "string" },
   });
   assertMaxPositionals(positionals, 0);
-  return { kit: optionalValue(values.kit, "--kit") };
+  return { kit: optionalValue(values.source, "--source") };
 }
 
 export type UpdateArgs = {
@@ -178,20 +178,20 @@ export type UpdateArgs = {
 
 export function parseUpdateArgs(argv: string[]): UpdateArgs {
   const { values, positionals } = parseOptions(argv, {
-    kit: { type: "string" },
-    "from-kit": { type: "string" },
+    source: { type: "string" },
+    "from-source": { type: "string" },
     "dry-run": { type: "boolean", default: false },
     "no-install": { type: "boolean", default: false },
   });
   const [version] = positionals;
   if (version === undefined) {
-    throw new Error("Specify the kit version");
+    throw new Error("Specify the GatoJS version");
   }
   assertMaxPositionals(positionals, 1);
   return {
     version: parseVersion(version),
-    kit: optionalValue(values.kit, "--kit"),
-    fromKit: optionalValue(values["from-kit"], "--from-kit"),
+    kit: optionalValue(values.source, "--source"),
+    fromKit: optionalValue(values["from-source"], "--from-source"),
     dryRun: values["dry-run"],
     install: !values["no-install"],
   };
@@ -206,7 +206,7 @@ export function parseDoctorArgs(argv: string[]): DoctorArgs {
   assertMaxPositionals(positionals, 0);
   if (!values.files) {
     throw new Error(
-      "Only wa doctor --files is implemented; run it with --files",
+      "Only gato doctor --files is implemented; run it with --files",
     );
   }
   return { files: true };
@@ -223,7 +223,7 @@ export function parseEjectArgs(argv: string[]): EjectArgs {
   const { values, positionals } = parseOptions(argv, {
     reason: { type: "string" },
     undo: { type: "boolean", default: false },
-    kit: { type: "string" },
+    source: { type: "string" },
   });
   const [file] = positionals;
   if (file === undefined) {
@@ -233,8 +233,8 @@ export function parseEjectArgs(argv: string[]): EjectArgs {
   if (values.undo && values.reason !== undefined) {
     throw new Error("--undo takes no --reason");
   }
-  if (!values.undo && values.kit !== undefined) {
-    throw new Error("--kit is only used with --undo");
+  if (!values.undo && values.source !== undefined) {
+    throw new Error("--source is only used with --undo");
   }
   const reason = values.reason?.trim() ?? "";
   if (!values.undo && reason === "") {
@@ -244,6 +244,6 @@ export function parseEjectArgs(argv: string[]): EjectArgs {
     file,
     reason: values.undo ? null : reason,
     undo: values.undo,
-    kit: optionalValue(values.kit, "--kit"),
+    kit: optionalValue(values.source, "--source"),
   };
 }

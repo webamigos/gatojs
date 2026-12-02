@@ -174,7 +174,7 @@ describe("list", () => {
       "Installed:",
       "  core 0.1.0",
       "  demo 1.0.0",
-      "Available: could not fetch the kit (brak sieci)",
+      "Available: could not fetch GatoJS (brak sieci)",
     ]);
   });
 
@@ -222,7 +222,7 @@ describe("list", () => {
     ).toEqual([
       "Installed:",
       "  core 0.1.0",
-      "Available: could not fetch the kit (brak sieci)",
+      "Available: could not fetch GatoJS (brak sieci)",
       "Project modules:",
       "  notes — Notatki",
     ]);

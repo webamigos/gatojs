@@ -350,7 +350,7 @@ describe("remove", () => {
       remove(removeOptions(dir, "notes", { force: true })),
     ).rejects.toMatchObject({
       message:
-        "Module notes belongs to the project; remove only handles kit modules. Delete its files and its projectModules entry by hand",
+        "Module notes belongs to the project; remove only handles GatoJS modules. Delete its files and its projectModules entry by hand",
     });
     expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
     expect(runner).not.toHaveBeenCalled();

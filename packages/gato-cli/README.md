@@ -13,7 +13,7 @@ npm install -g gato-cli       # or install it, then just `gato`
 Reach for `npx` for a one-off `create`. A global install goes stale without saying so; upgrade it
 yourself (`npm install -g gato-cli@latest`).
 
-`gato create` reads the kit from a local clone of the public `webamigos/gatojs` repository, passed with `--kit`;
+`gato create` reads the kit from a local clone of the public `webamigos/gatojs` repository, passed with `--source`;
 `create-gato-app` downloads one for you. `add`, `list` and `update` clone the kit themselves (see `gato help`).
 
 ## The package is `gato-cli`; the command is `gato`
@@ -29,13 +29,13 @@ anything.)
 ## Commands
 
 ```
-gato create <dir> [options]   assemble a new project from a kit checkout (--kit is required)
+gato create <dir> [options]   assemble a new project from a GatoJS checkout (--source is required)
 gato add <module>             copy a kit module into the project, add its npm deps, regenerate
 gato remove <module>          remove a module's files and unused deps, regenerate
 gato list                     installed modules, modules available in the kit, project modules
 gato update <version>         move core and kit modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and wa:* regions from .wa/kit.json
-gato kit sync                 refresh .wa/kit.json from kit/ (only inside the kit repository)
+gato state sync               refresh .gato/state.json from gato/ (only inside the GatoJS repository)
 gato help                     also --help, -h
 gato version                  also --version, -v
 ```
@@ -46,13 +46,13 @@ An unknown command, or no command, prints the usage to stderr and exits with cod
 
 ```bash
 git clone https://github.com/webamigos/gatojs.git ~/gatojs
-gato create ./my-app --kit ~/gatojs
-gato create ./my-app --kit ~/gatojs --yes --modules audit-logs,api-keys --no-install
+gato create ./my-app --source ~/gatojs
+gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-install
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--kit <path>` | Local GatoJS checkout the project is assembled from. Required for `gato`. |
+| `--source <path>` | Local GatoJS checkout the project is assembled from. Required for `gato`. |
 | `--modules a,b` | Kit modules to install. `--modules ""` (and `--yes` without this option) means core only. |
 | `--locales pl,en` | App languages; `pl` and `en` are allowed, `pl` is required (default `pl,en`). |
 | `--title <text>` | Display name (default: from the directory name). |
@@ -64,7 +64,7 @@ gato create ./my-app --kit ~/gatojs --yes --modules audit-logs,api-keys --no-ins
 | `--cli-source <tarball>` | Write `"gato-cli": "file:<absolute path>"` instead of `"^<version>"` into the project's `devDependencies` (CI: test a packed CLI). The file must exist. |
 
 `gato create` adds `"gato-cli": "^<its own version>"` to the project's `devDependencies`, so
-`npx gato` in the project runs a matching CLI. `npm run wa -- create` leaves `devDependencies` as they
+`npx gato` in the project runs a matching CLI. `npm run gato -- create` leaves `devDependencies` as they
 are unless `--cli-source` is given.
 
 `create` copies the files git tracks in the checkout, so the checkout must be a git repository. Without
@@ -87,7 +87,7 @@ gato generate
 After `add` and `remove` the database schema changes: create and commit a migration. `add` does not
 touch `.env`; copy the module's new variables from the `wa:modules` region of `.env.example`.
 
-`gato update <version> [--kit <source>] [--dry-run] [--no-install]` needs a clean git tree (except
+`gato update <version> [--source <source>] [--dry-run] [--no-install]` needs a clean git tree (except
 with `--dry-run`, which only prints the plan). Conflicts leave markers and exit with code 1; details in
 [kit/README.md](../README.md).
 
@@ -95,9 +95,8 @@ with `--dry-run`, which only prints the plan). Conflicts leave markers and exit 
 
 In this order:
 
-1. `--kit <source>`;
-2. the `GATO_KIT_SOURCE` environment variable (the older name `WA_KIT_SOURCE` still works; an empty value
-   counts as unset);
+1. `--source <source>`;
+2. the `GATO_SOURCE` environment variable (an empty value counts as unset);
 3. `kitRepo` from `.wa/kit.json`, cloned at the tag `v<kitVersion>` with `git clone --depth 1`.
 
 `update` clones its source at two tags, `v<kitVersion>` (the base of the merge) and `v<version>`, so its
@@ -106,12 +105,12 @@ source must be a git repository with both tags.
 A source is a local path or a `https://`, `ssh://`, `file://` or `git@` URL. A local checkout must have
 the same kit version as the project (`kit/kit.json` vs `kitVersion` in `.wa/kit.json`).
 
-## `gato` and `npm run wa`
+## `gato` and `npm run gato`
 
 Projects created from the kit also carry the same CLI as a committed bundle, `.wa/bin/wa.mjs`, run as
-`npm run wa -- <command>`. Both are built from the same source in one build; they differ only in the
-name they print. Inside the kit checkout, `npm run wa -- create <dir>` uses that checkout without
-`--kit`.
+`npm run gato -- <command>`. Both are built from the same source in one build; they differ only in the
+name they print. Inside the kit checkout, `npm run gato -- create <dir>` uses that checkout without
+`--source`.
 
 ## Node
 
