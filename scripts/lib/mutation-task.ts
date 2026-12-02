@@ -52,6 +52,7 @@ export function taskStrykerConfig(
     reportDir: string;
   },
 ): StrykerConfig {
+  const relatedConfigPath = `${options.reportDir}/vitest.related.config.ts`;
   const baseVitest = (base.vitest ?? {}) as Record<string, unknown>;
   return {
     ...base,
@@ -60,9 +61,13 @@ export function taskStrykerConfig(
     checkers: options.checkers,
     mutate: options.mutate,
     concurrency: options.concurrency,
+    ignorePatterns: [
+      ...((base.ignorePatterns ?? []) as string[]),
+      `!/${relatedConfigPath}`,
+    ],
     vitest: {
       ...baseVitest,
-      configFile: `${options.reportDir}/vitest.related.config.ts`,
+      configFile: relatedConfigPath,
       related: false,
     },
     jsonReporter: { fileName: `${options.reportDir}/mutation.json` },
