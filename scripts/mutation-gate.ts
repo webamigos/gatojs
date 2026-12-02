@@ -17,6 +17,7 @@ const PROJECT_CONFIG = "mutation-gate.project.json";
 const DEFAULT_REPORTS = [
   "reports/mutation/mutation.json",
   "reports/mutation-integration/mutation.json",
+  "reports/mutation-task/mutation.json",
 ];
 
 const isRepository = existsSync("gato/gato.json");
