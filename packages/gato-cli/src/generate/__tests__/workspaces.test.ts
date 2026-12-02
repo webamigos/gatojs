@@ -351,11 +351,14 @@ describe("generate: wa:workspaces region in the Dockerfile", () => {
     expect(changed).not.toContain("Dockerfile");
   });
 
-  it("rejects a Dockerfile without markers when a package exists", async () => {
+  it("rejects a Dockerfile without markers when a package exists, naming the gato:workspaces markers", async () => {
     const dir = await makeProject(DOCKERFILE_WITHOUT_MARKERS);
     await addPackage(dir, "env");
 
-    await expect(generate(dir)).rejects.toThrow("wa:workspaces");
+    await expect(generate(dir)).rejects.toHaveProperty(
+      "message",
+      "Dockerfile: missing region gato:workspaces; add lines with the markers gato:workspaces:start and gato:workspaces:end",
+    );
     expect(await readDockerfile(dir)).toBe(DOCKERFILE_WITHOUT_MARKERS);
   });
 
