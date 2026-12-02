@@ -56,7 +56,7 @@ let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 const runner = vi.fn<Runner>(async () => {});
 
 beforeEach(async () => {
-  kitDir = await makeKitRepo("kit");
+  kitDir = await makeKitRepo("source");
   log = vi.fn<(line: string) => void>();
   failures.halfWritePath = null;
   failures.removePath = null;
@@ -147,7 +147,7 @@ describe("add: awaria usuwania pliku modułu przy sprzątaniu", () => {
   async function addWithMissingKitFile(
     removeError: Error,
   ): Promise<{ dir: string; error: unknown }> {
-    const kitCopy = await makeKitRepo("kit");
+    const kitCopy = await makeKitRepo("source");
     await rm(join(kitCopy, "src/features/demo/module.ts"));
     const dir = await createProject("app", []);
     failures.removePath = join(dir, "src/features/demo/module.ts");

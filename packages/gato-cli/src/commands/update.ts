@@ -14,8 +14,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { UpdateArgs } from "../args.js";
 import { fileHash } from "../assemble/hash.js";
-import { readSourceKitConfig } from "../kit/kit-config.js";
-import { assertSupportedKitFormat } from "../kit/kit-format.js";
+import { readSourceConfig } from "../source/config.js";
+import { assertSupportedGatoFormat } from "../source/format.js";
 import {
   assertStateNotIgnored,
   legacyTargetMessage,
@@ -26,7 +26,7 @@ import {
   STATE_BACKUP_PATH,
   undoMigrationLine,
 } from "../migrate/apply.js";
-import { cloneKitVersion, kitSourceLocation } from "../kit/source.js";
+import { cloneSourceVersion, sourceLocation } from "../source/fetch.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
 import { generate } from "../generate/index.js";
@@ -34,15 +34,15 @@ import { REGION_FILES } from "../generate/targets.js";
 import {
   GATO_STATE_PATH,
   LEGACY_STATE_PATH,
-  writeKitState,
-} from "../manifest/kit-state.js";
-import type { KitState } from "../manifest/schema.js";
+  writeState,
+} from "../manifest/state.js";
+import type { GatoState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, UpdatePlan } from "../update/plan.js";
 import { planReport, successHints } from "../update/report.js";
-import { readKitSnapshot } from "../update/snapshot.js";
-import type { KitFile, KitSnapshot } from "../update/snapshot.js";
+import { readSourceSnapshot } from "../update/snapshot.js";
+import type { KitFile, SourceSnapshot } from "../update/snapshot.js";
 import { compareVersions } from "../update/version.js";
 import { missingDirectories } from "./add.js";
 import { insideProject, lstatIfExists, removeEmptyParents } from "./remove.js";
@@ -110,8 +110,8 @@ export async function assertCleanTree(projectDir: string): Promise<void> {
 }
 
 function assertRequirementsInstalled(
-  state: KitState,
-  target: KitSnapshot,
+  state: GatoState,
+  target: SourceSnapshot,
 ): void {
   for (const manifest of target.manifests) {
     const missing = manifest.requires
@@ -236,10 +236,10 @@ async function rollbackUpdate(input: {
 }
 
 function nextState(
-  state: KitState,
-  target: KitSnapshot,
+  state: GatoState,
+  target: SourceSnapshot,
   undecided: Set<string>,
-): KitState {
+): GatoState {
   const paths = [...target.files.keys()];
   const modules = Object.fromEntries(
     target.manifests.map((manifest) => {
@@ -266,7 +266,7 @@ function nextState(
   return {
     ...state,
     kitVersion: target.version,
-    kitFormat: target.config.kitFormat,
+    kitFormat: target.config.gatoFormat,
     modules,
   };
 }
@@ -275,7 +275,7 @@ async function writeUpdate(input: {
   projectDir: string;
   writes: Write[];
   afterState: Write[];
-  state: KitState;
+  state: GatoState;
   migrating: boolean;
   log: (line: string) => void;
 }): Promise<{ createdFiles: string[]; createdDirectories: string[] }> {
@@ -300,7 +300,7 @@ async function writeUpdate(input: {
     for (const write of input.writes) {
       await applyWrite(projectDir, write);
     }
-    await writeKitState(projectDir, input.state);
+    await writeState(projectDir, input.state);
     if (input.migrating) {
       await assertStateNotIgnored(projectDir);
     }
@@ -330,8 +330,8 @@ async function writeUpdate(input: {
   return { createdFiles, createdDirectories };
 }
 
-function inGatoLayout(base: KitSnapshot): KitSnapshot {
-  if (base.config.kitFormat >= FIRST_GATO_FORMAT) {
+function inGatoLayout(base: SourceSnapshot): SourceSnapshot {
+  if (base.config.gatoFormat >= FIRST_GATO_FORMAT) {
     return base;
   }
   const files = new Map(
@@ -346,7 +346,7 @@ function inGatoLayout(base: KitSnapshot): KitSnapshot {
 function withOverlayMerges(
   plan: UpdatePlan,
   overlay: Map<string, Buffer>,
-  target: KitSnapshot,
+  target: SourceSnapshot,
 ): UpdatePlan {
   const planned = new Set(plan.files.map((file) => file.path));
   const merges = [...overlay]
@@ -366,11 +366,11 @@ function withOverlayMerges(
   };
 }
 
-function assertTargetFormat(target: KitSnapshot): void {
-  if (target.config.kitFormat < FIRST_GATO_FORMAT) {
+function assertTargetFormat(target: SourceSnapshot): void {
+  if (target.config.gatoFormat < FIRST_GATO_FORMAT) {
     throw new Error(legacyTargetMessage(target.version));
   }
-  assertSupportedKitFormat(target.config.kitFormat);
+  assertSupportedGatoFormat(target.config.gatoFormat);
 }
 
 async function fileWrite(
@@ -455,9 +455,9 @@ export async function update(
   };
   const modules = Object.keys(state.modules);
   const base = inGatoLayout(
-    await readKitSnapshot(options.baseKitDir, modules, names),
+    await readSourceSnapshot(options.baseKitDir, modules, names),
   );
-  const target = await readKitSnapshot(options.targetKitDir, modules, names);
+  const target = await readSourceSnapshot(options.targetKitDir, modules, names);
   if (target.version !== version) {
     throw new Error(
       `Target GatoJS checkout has version ${target.version}, expected ${version}`,
@@ -588,7 +588,7 @@ async function bundleKitVersion(bundleKitDir: string): Promise<string | null> {
   ) {
     return null;
   }
-  return (await readSourceKitConfig(bundleKitDir)).version;
+  return (await readSourceConfig(bundleKitDir)).version;
 }
 
 async function delegateToTarget(input: {
@@ -651,7 +651,7 @@ export async function updateFromSource(options: {
   if (!args.dryRun) {
     await assertCleanTree(projectDir);
   }
-  const source = kitSourceLocation({
+  const source = sourceLocation({
     kitFlag: args.kit,
     envSource: options.envSource,
     state,
@@ -666,7 +666,7 @@ export async function updateFromSource(options: {
   const tmpDir = await mkdtemp(join(options.tmpRoot, "gato-update-"));
   try {
     const clone = (version: string, name: string) =>
-      cloneKitVersion({ source, version, runner, tmpDir, name });
+      cloneSourceVersion({ source, version, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
       return await delegateToTarget({
         projectDir,

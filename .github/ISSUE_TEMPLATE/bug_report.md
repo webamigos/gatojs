@@ -16,7 +16,7 @@ labels: needs-triage
 
 ## Environment
 
-- Kit version (`kitVersion` in `.wa/kit.json`) or commit:
+- GatoJS version (`gatoVersion` in `.gato/state.json`) or commit:
 - Installed modules:
 - Node.js version:
 - `MULTI_ORG` / `AUTH_PUBLIC_SIGNUP`:

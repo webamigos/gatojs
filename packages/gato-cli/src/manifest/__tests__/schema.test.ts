@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kitStateSchema, moduleManifestSchema } from "../schema.js";
+import { stateSchema, moduleManifestSchema } from "../schema.js";
 
 describe("moduleManifestSchema", () => {
   it("odrzuca manifest bez name", () => {
@@ -214,11 +214,11 @@ describe("moduleManifestSchema: self-host fields", () => {
   });
 });
 
-describe("kitStateSchema", () => {
+describe("stateSchema", () => {
   const base = { kitVersion: "0.0.0", modules: {} };
 
   it("uzupelnia domyslne kitRepo, project i locales", () => {
-    expect(kitStateSchema.parse(base)).toEqual({
+    expect(stateSchema.parse(base)).toEqual({
       kitVersion: "0.0.0",
       kitRepo: "https://github.com/webamigos/wa-kit.git",
       project: { name: "WA App", slug: "wa-app" },
@@ -233,50 +233,44 @@ describe("kitStateSchema", () => {
   it.each([[["pl"]], [["pl", "en"]], [["en", "pl"]]])(
     "locales %j sa poprawne",
     (locales) => {
-      expect(kitStateSchema.safeParse({ ...base, locales }).success).toBe(true);
+      expect(stateSchema.safeParse({ ...base, locales }).success).toBe(true);
     },
   );
 
   it.each([[["en"]], [[]], [["pl", "de"]], [["pl", "pl"]], [["de"]]])(
     "locales %j konczy sie bledem walidacji",
     (locales) => {
-      expect(kitStateSchema.safeParse({ ...base, locales }).success).toBe(
-        false,
-      );
+      expect(stateSchema.safeParse({ ...base, locales }).success).toBe(false);
     },
   );
 
   it("project wymaga name i slug", () => {
     expect(
-      kitStateSchema.safeParse({ ...base, project: { name: "X" } }).success,
+      stateSchema.safeParse({ ...base, project: { name: "X" } }).success,
     ).toBe(false);
     expect(
-      kitStateSchema.safeParse({ ...base, project: { slug: "x" } }).success,
+      stateSchema.safeParse({ ...base, project: { slug: "x" } }).success,
     ).toBe(false);
   });
 
   it("kitRepo musi byc napisem", () => {
-    expect(kitStateSchema.safeParse({ ...base, kitRepo: 5 }).success).toBe(
-      false,
-    );
+    expect(stateSchema.safeParse({ ...base, kitRepo: 5 }).success).toBe(false);
   });
 
   it("keeps an explicit kitFormat 2", () => {
-    expect(kitStateSchema.parse({ ...base, kitFormat: 2 }).kitFormat).toBe(2);
+    expect(stateSchema.parse({ ...base, kitFormat: 2 }).kitFormat).toBe(2);
   });
 
   it.each([[0], [-1], [1.5], ["1"]])(
     "kitFormat %j is rejected",
     (kitFormat) => {
-      expect(kitStateSchema.safeParse({ ...base, kitFormat }).success).toBe(
-        false,
-      );
+      expect(stateSchema.safeParse({ ...base, kitFormat }).success).toBe(false);
     },
   );
 
   it("keeps an ejected entry with its reason and date", () => {
     expect(
-      kitStateSchema.parse({
+      stateSchema.parse({
         ...base,
         ejected: {
           "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
@@ -289,7 +283,7 @@ describe("kitStateSchema", () => {
 
   it("trims the reason of an ejected entry", () => {
     expect(
-      kitStateSchema.parse({
+      stateSchema.parse({
         ...base,
         ejected: {
           "src/a.ts": { reason: "  custom login  ", ejectedAt: "2026-11-23" },
@@ -302,7 +296,7 @@ describe("kitStateSchema", () => {
 
   it("rejects an ejected entry with a blank reason", () => {
     expect(
-      kitStateSchema.safeParse({
+      stateSchema.safeParse({
         ...base,
         ejected: { x: { reason: "  ", ejectedAt: "2026-11-23" } },
       }).success,
@@ -311,7 +305,7 @@ describe("kitStateSchema", () => {
 
   it("rejects an ejected entry with an empty reason", () => {
     expect(
-      kitStateSchema.safeParse({
+      stateSchema.safeParse({
         ...base,
         ejected: { x: { reason: "", ejectedAt: "2026-11-23" } },
       }).success,
@@ -320,7 +314,7 @@ describe("kitStateSchema", () => {
 
   it("rejects an ejected entry without ejectedAt", () => {
     expect(
-      kitStateSchema.safeParse({
+      stateSchema.safeParse({
         ...base,
         ejected: { x: { reason: "custom login" } },
       }).success,
@@ -329,7 +323,7 @@ describe("kitStateSchema", () => {
 
   it("rejects an ejected entry without a reason", () => {
     expect(
-      kitStateSchema.safeParse({
+      stateSchema.safeParse({
         ...base,
         ejected: { x: { ejectedAt: "2026-11-23" } },
       }).success,

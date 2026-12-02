@@ -11,10 +11,10 @@ import {
 import {
   assemblableFiles,
   globToRegExp,
-  listKitFiles,
+  listSourceFiles,
   matchFiles,
 } from "../files.js";
-import { readKitConfig } from "../kit-config.js";
+import { readSourceConfig } from "../config.js";
 
 afterEach(removeTempDirs);
 
@@ -127,10 +127,10 @@ describe("matchFiles", () => {
   });
 });
 
-describe("listKitFiles", () => {
+describe("listSourceFiles", () => {
   it("zwraca śledzone pliki posortowane", async () => {
     const dir = await makeKitRepo("ownership-broken");
-    expect(await listKitFiles(dir)).toEqual([
+    expect(await listSourceFiles(dir)).toEqual([
       "docs/readme.md",
       "kit/kit.json",
       "kit/modules/core.json",
@@ -146,21 +146,21 @@ describe("listKitFiles", () => {
   it("plik nieśledzony nie trafia na listę", async () => {
     const dir = await makeKitRepo("ownership-broken");
     await writeFile(join(dir, "untracked.ts"), "export {};\n");
-    expect(await listKitFiles(dir)).not.toContain("untracked.ts");
+    expect(await listSourceFiles(dir)).not.toContain("untracked.ts");
   });
 
   it("katalog bez .git zgłasza, że nie jest repozytorium git", async () => {
     const dir = await makeTempDir();
-    await expect(listKitFiles(dir)).rejects.toThrow(
+    await expect(listSourceFiles(dir)).rejects.toThrow(
       new Error(`${dir} is not a git repository`),
     );
   });
 });
 
 describe("assemblableFiles", () => {
-  it("pomija pliki kitOnly i generatedFiles", async () => {
+  it("pomija pliki gatoOnly i generatedFiles", async () => {
     const dir = await makeKitRepo("ownership-broken");
-    const config = await readKitConfig(dir);
+    const config = await readSourceConfig(dir);
     expect(await assemblableFiles(dir, config)).toEqual([
       "orphan.ts",
       "other/compose.yml",
@@ -169,15 +169,15 @@ describe("assemblableFiles", () => {
     ]);
   });
 
-  it("pomija docs/readme.md z kitOnly", async () => {
+  it("pomija docs/readme.md z gatoOnly", async () => {
     const dir = await makeKitRepo("ownership-broken");
-    const config = await readKitConfig(dir);
+    const config = await readSourceConfig(dir);
     expect(await assemblableFiles(dir, config)).not.toContain("docs/readme.md");
   });
 
   it("pomija src/modules.generated.ts z generatedFiles", async () => {
     const dir = await makeKitRepo("ownership-broken");
-    const config = await readKitConfig(dir);
+    const config = await readSourceConfig(dir);
     expect(await assemblableFiles(dir, config)).not.toContain(
       "src/modules.generated.ts",
     );

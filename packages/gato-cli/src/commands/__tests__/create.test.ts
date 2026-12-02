@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generate } from "../../generate/index.js";
-import { readKitState } from "../../manifest/kit-state.js";
+import { readState } from "../../manifest/state.js";
 import type { Prompter, SelectChoice } from "../../process/prompter.js";
 import { readlinePrompter } from "../../process/prompter.js";
 import type { Runner } from "../../process/runner.js";
@@ -105,7 +105,7 @@ async function read(dir: string, path: string): Promise<string> {
 }
 
 beforeEach(async () => {
-  kit = await makeKitRepo("kit");
+  kit = await makeKitRepo("source");
   tmp = await makeTempDir();
   logs = [];
   runner = vi.fn<Runner>(async () => {});
@@ -142,7 +142,7 @@ describe("create: składanie projektu", () => {
     expect(await read(dir, ".env.example")).toContain(
       "DEMO_TOKEN=acme-shop_demo_",
     );
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules)).toEqual(["core", "demo"]);
     expect(state.modules["demo"]?.files["src/features/demo/module.ts"]).toMatch(
       /^[0-9a-f]{64}$/,
@@ -170,7 +170,7 @@ describe("create: składanie projektu", () => {
     await create(
       opts({ target: dir, modules: ["demo"], locales: ["pl"], yes: true }),
     );
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(state.kitVersion).toBe("0.1.0");
     expect(state.kitRepo).toBe("https://github.com/webamigos/wa-kit.git");
     expect(state.project).toEqual({ name: "Acme Shop", slug: "acme-shop" });
@@ -183,7 +183,7 @@ describe("create: składanie projektu", () => {
   it("bez języków w opcjach z --yes przyjmuje pl i en", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    expect((await readKitState(dir)).locales).toEqual(["pl", "en"]);
+    expect((await readState(dir)).locales).toEqual(["pl", "en"]);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toContain(
       'export const locales = ["pl", "en"] as const;',
     );
@@ -200,7 +200,7 @@ describe("create: składanie projektu", () => {
   it("zapisuje hashe plików modułów: zwykłe sha256, placeholdery, regiony i managed", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, modules: ["demo"], yes: true }));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(state.modules["demo"]?.files["src/features/demo/module.ts"]).toBe(
       "78ab707c1774809aed2547ae01451c9707017083c23b6383f6199d0d4c22863b",
     );
@@ -218,7 +218,7 @@ describe("create: składanie projektu", () => {
   it("w files modułów są tylko pliki modułu, bez kit-only i generowanych", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, modules: ["demo"], yes: true }));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules["core"]?.files ?? {}).sort()).toEqual([
       ".env.example",
       ".gato/bin/gato.mjs",
@@ -263,7 +263,7 @@ describe("create: składanie projektu", () => {
     expect(await read(dir, "src/shared/config/project.ts")).toContain(
       '"Sklep Acme"',
     );
-    expect((await readKitState(dir)).project).toEqual({
+    expect((await readState(dir)).project).toEqual({
       name: "Sklep Acme",
       slug: "acme-shop",
     });
@@ -295,7 +295,7 @@ describe("create: składanie projektu", () => {
   it("z --yes i modules null składa tylko core", async () => {
     const dir = join(tmp, "core-only");
     await create(opts({ target: dir, modules: null, yes: true }));
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("nieznany moduł kończy się błędem i nie zostawia katalogu", async () => {
@@ -449,7 +449,7 @@ describe("create: package-lock.json", () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
     expect(
-      (await readKitState(dir)).modules["core"]?.files["package-lock.json"],
+      (await readState(dir)).modules["core"]?.files["package-lock.json"],
     ).toBe("managed");
   });
 
@@ -726,7 +726,7 @@ describe("create: kitFormat and seed files", () => {
       "gatoRepo",
       "gatoFormat",
     ]);
-    expect((await readKitState(dir)).kitFormat).toBe(13);
+    expect((await readState(dir)).kitFormat).toBe(13);
   });
 
   it("writes an empty ejected map into .gato/state.json of a new project", async () => {
@@ -782,7 +782,7 @@ describe("create: kitFormat and seed files", () => {
     });
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    const coreFiles = (await readKitState(dir)).modules["core"]?.files ?? {};
+    const coreFiles = (await readState(dir)).modules["core"]?.files ?? {};
     expect(coreFiles["src/i18n/config.ts"]).toBe("seed");
     expect(coreFiles["src/features/auth/module.ts"]).toMatch(/^[0-9a-f]{64}$/);
     expect(await read(dir, "src/i18n/config.ts")).toBe(
@@ -796,9 +796,9 @@ describe("create: kitFormat and seed files", () => {
     });
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    expect(
-      (await readKitState(dir)).modules["core"]?.files["package.json"],
-    ).toBe("managed");
+    expect((await readState(dir)).modules["core"]?.files["package.json"]).toBe(
+      "managed",
+    );
   });
 });
 
@@ -996,7 +996,7 @@ describe("create: pytania", () => {
       [["demo"], ["pl"]],
     );
     await create(opts({ target: dir, modules: null, install: true, prompter }));
-    const state = await readKitState(dir);
+    const state = await readState(dir);
     expect(Object.keys(state.modules)).toEqual(["core", "demo"]);
     expect(state.locales).toEqual(["pl"]);
     expect(state.project.name).toBe("Acme");
@@ -1042,7 +1042,7 @@ describe("create: pytania", () => {
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter([], [], [["needs-demo"]]);
     await create(opts({ target: dir, modules: null, prompter }));
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual([
+    expect(Object.keys((await readState(dir)).modules)).toEqual([
       "core",
       "demo",
       "needs-demo",
@@ -1053,7 +1053,7 @@ describe("create: pytania", () => {
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter([], [], [[]]);
     await create(opts({ target: dir, modules: null, prompter }));
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("kit bez modułów poza core nie pyta o moduły i składa projekt z samym core", async () => {
@@ -1071,21 +1071,21 @@ describe("create: pytania", () => {
     expect(selections.map((selection) => selection.question)).toEqual([
       "Languages",
     ]);
-    expect(Object.keys((await readKitState(dir)).modules)).toEqual(["core"]);
+    expect(Object.keys((await readState(dir)).modules)).toEqual(["core"]);
   });
 
   it("wybór samego pl zapisuje języki [pl]", async () => {
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter([], [], [[], ["pl"]]);
     await create(opts({ target: dir, modules: null, prompter }));
-    expect((await readKitState(dir)).locales).toEqual(["pl"]);
+    expect((await readState(dir)).locales).toEqual(["pl"]);
   });
 
   it("wybór pl i en zapisuje języki [pl, en]", async () => {
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter([], [], [[], ["pl", "en"]]);
     await create(opts({ target: dir, modules: null, prompter }));
-    expect((await readKitState(dir)).locales).toEqual(["pl", "en"]);
+    expect((await readState(dir)).locales).toEqual(["pl", "en"]);
   });
 
   it("odpowiedź z emailem trafia do .env", async () => {

@@ -5,18 +5,20 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { REGION_FILES } from "../generate/targets.js";
 import {
-  assertSupportedKitFormat,
+  assertSupportedGatoFormat,
   SUPPORTED_BASE_FORMATS,
-  SUPPORTED_KIT_FORMATS,
-} from "../kit/kit-format.js";
-import {
-  parseStateFile,
-  validateProjectModules,
-} from "../manifest/kit-state.js";
-import type { KitState } from "../manifest/schema.js";
+  SUPPORTED_GATO_FORMATS,
+} from "../source/format.js";
+import { parseStateFile, validateProjectModules } from "../manifest/state.js";
+import type { GatoState } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
-import { findLegacyMentions } from "./leftovers.js";
+import {
+  findLegacyMentions,
+  hasConflictMarker,
+  isGatoOwned,
+} from "./leftovers.js";
+import type { OwnershipState } from "./leftovers.js";
 import type { ProjectFile } from "./leftovers.js";
 import { asRecord } from "./package-json.js";
 import { migrateRegionMarkers } from "./regions.js";
@@ -42,7 +44,7 @@ export const STATE_BACKUP_PATH = ".gato/state.json.bak";
 export const FIRST_GATO_VERSION = "0.60.0";
 
 export interface ProjectState {
-  state: KitState;
+  state: GatoState;
   legacyPresent: boolean;
   backupCurrent: boolean;
   steps: string[];
@@ -106,7 +108,7 @@ function fromMigrated({
   gatoRepo,
   gatoFormat,
   ...rest
-}: MigratedState): KitState {
+}: MigratedState): GatoState {
   return {
     kitVersion: gatoVersion,
     kitRepo: gatoRepo,
@@ -115,9 +117,9 @@ function fromMigrated({
   };
 }
 
-function parseCurrent(raw: string, supported: readonly number[]): KitState {
+function parseCurrent(raw: string, supported: readonly number[]): GatoState {
   const state = parseStateFile(raw);
-  assertSupportedKitFormat(state.kitFormat, supported);
+  assertSupportedGatoFormat(state.kitFormat, supported);
   return state;
 }
 
@@ -125,7 +127,7 @@ function contentOf(side: StateFileSide): string {
   return side.content as string;
 }
 
-function migratedLegacy(legacy: StateFileSide): KitState {
+function migratedLegacy(legacy: StateFileSide): GatoState {
   return fromMigrated(migrateLegacyState(contentOf(legacy), LEGACY_STATE_PATH));
 }
 
@@ -147,7 +149,7 @@ export async function readProjectState(
   let result: ProjectState;
   if (resolution === "use-current") {
     result = {
-      state: parseCurrent(contentOf(current), SUPPORTED_KIT_FORMATS),
+      state: parseCurrent(contentOf(current), SUPPORTED_GATO_FORMATS),
       legacyPresent: false,
       backupCurrent: false,
       steps: [],
@@ -302,7 +304,13 @@ export async function assertStateNotIgnored(projectDir: string): Promise<void> {
   );
 }
 
+async function readOwnershipState(projectDir: string): Promise<OwnershipState> {
+  const raw = await readOptionalText(join(projectDir, STATE_PATH));
+  return raw === null ? {} : (JSON.parse(raw) as OwnershipState);
+}
+
 export async function leftoverLines(projectDir: string): Promise<string[]> {
+  const state = await readOwnershipState(projectDir);
   const { stdout } = await execFileAsync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -312,7 +320,11 @@ export async function leftoverLines(projectDir: string): Promise<string[]> {
   for (const path of new Set(stdout.split("\0"))) {
     const content =
       path === "" ? null : await readOptionalText(join(projectDir, path));
-    if (content !== null && !content.includes("\0")) {
+    if (
+      content !== null &&
+      !content.includes("\0") &&
+      (hasConflictMarker(content) || !isGatoOwned(state, path))
+    ) {
       files.push({ path, content });
     }
   }

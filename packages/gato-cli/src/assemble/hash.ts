@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { KitConfig } from "../kit/kit-config.js";
+import type { SourceConfig } from "../source/config.js";
 import { REGION_FILES } from "../generate/targets.js";
 
 const REGION_START = /(wa|gato):([^:\s]+):start/;
@@ -44,7 +44,7 @@ export function contentHash(file: string, content: Buffer): string {
 export function fileHash(
   file: string,
   content: Buffer,
-  config: Pick<KitConfig, "managedFiles" | "seedFiles">,
+  config: Pick<SourceConfig, "managedFiles" | "seedFiles">,
 ): string {
   if (config.managedFiles.includes(file)) {
     return "managed";

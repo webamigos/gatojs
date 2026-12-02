@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fileHash } from "../../assemble/hash.js";
 import { REGION_FILES } from "../../generate/targets.js";
 import { planUpdate } from "../plan.js";
-import type { KitFile, KitSnapshot } from "../snapshot.js";
+import type { KitFile, SourceSnapshot } from "../snapshot.js";
 
 type FileSpec = string | Buffer | { content: string | Buffer; mode: number };
 
@@ -17,14 +17,14 @@ function snapshot(
   version: string,
   files: Record<string, FileSpec>,
   seedFiles: string[] = [],
-): KitSnapshot {
+): SourceSnapshot {
   return {
     version,
     config: {
       version,
       repo: "webamigos/wa-kit",
-      kitFormat: 2,
-      kitOnly: [],
+      gatoFormat: 2,
+      gatoOnly: [],
       placeholders: { projectName: "", projectSlug: "", projectSnake: "" },
       placeholderFiles: [],
       generatedFiles: [],

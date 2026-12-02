@@ -1,4 +1,4 @@
-import { globToRegExp } from "../kit/files.js";
+import { globToRegExp } from "../source/files.js";
 import type { ProjectNames } from "./project-names.js";
 
 type LockEntry = { resolved?: unknown } & Record<string, unknown>;

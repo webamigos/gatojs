@@ -2,9 +2,9 @@ import { compareCodePoint, compareModuleNames } from "../compare.js";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { assertSupportedKitFormat } from "../kit/kit-format.js";
-import { kitStateSchema } from "./schema.js";
-import type { KitState, ModuleManifest } from "./schema.js";
+import { assertSupportedGatoFormat } from "../source/format.js";
+import { stateSchema } from "./schema.js";
+import type { GatoState, ModuleManifest } from "./schema.js";
 
 export const GATO_STATE_PATH = ".gato/state.json";
 export const LEGACY_STATE_PATH = ".wa/kit.json";
@@ -35,11 +35,11 @@ function fromGatoKeys(raw: unknown): unknown {
   };
 }
 
-export function parseStateFile(raw: string): KitState {
-  return kitStateSchema.parse(fromGatoKeys(JSON.parse(raw)));
+export function parseStateFile(raw: string): GatoState {
+  return stateSchema.parse(fromGatoKeys(JSON.parse(raw)));
 }
 
-export async function readKitState(projectDir: string): Promise<KitState> {
+export async function readState(projectDir: string): Promise<GatoState> {
   let raw: string;
   try {
     raw = await readFile(join(projectDir, GATO_STATE_PATH), "utf8");
@@ -55,14 +55,14 @@ export async function readKitState(projectDir: string): Promise<KitState> {
     throw error;
   }
   const state = parseStateFile(raw);
-  assertSupportedKitFormat(state.kitFormat);
+  assertSupportedGatoFormat(state.kitFormat);
   validateProjectModules(state);
   return state;
 }
 
 const RESERVED_MODULE_KEY = "app";
 
-export function validateProjectModules(state: KitState): void {
+export function validateProjectModules(state: GatoState): void {
   for (const [key, { manifest }] of Object.entries(state.projectModules)) {
     if (key === RESERVED_MODULE_KEY) {
       throw new Error(
@@ -96,9 +96,9 @@ export function validateProjectModules(state: KitState): void {
   }
 }
 
-export async function writeKitState(
+export async function writeState(
   projectDir: string,
-  state: KitState,
+  state: GatoState,
 ): Promise<void> {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b)),
@@ -132,18 +132,18 @@ export async function writeKitState(
   );
 }
 
-export function installedModules(state: KitState): ModuleManifest[] {
+export function installedModules(state: GatoState): ModuleManifest[] {
   return Object.entries(state.modules)
     .sort(([a], [b]) => compareModuleNames(a, b))
     .map(([, entry]) => entry.manifest);
 }
 
-export function projectModuleManifests(state: KitState): ModuleManifest[] {
+export function projectModuleManifests(state: GatoState): ModuleManifest[] {
   return Object.entries(state.projectModules)
     .sort(([a], [b]) => compareCodePoint(a, b))
     .map(([, entry]) => entry.manifest);
 }
 
-export function registeredModules(state: KitState): ModuleManifest[] {
+export function registeredModules(state: GatoState): ModuleManifest[] {
   return [...installedModules(state), ...projectModuleManifests(state)];
 }

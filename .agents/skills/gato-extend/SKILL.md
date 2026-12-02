@@ -5,7 +5,7 @@ description: Change how GatoJS behaves in a project without editing Gato files -
 
 # Extending GatoJS without editing Gato files
 
-A Gato file has a content hash in `modules.*.files` of `.wa/kit.json`; every `npm run gato -- update` replaces it, so an edit there is lost or conflicts with a security fix. Change behaviour from project files through the keys in `EXTENSION_POINTS.md`: it is generated from each module's `src/features/<x>/extension-points.json`, checked against the code by `src/__tests__/architecture/extension-points-exist.test.ts`, and lists every key with its module, label and one line of description. A missing extension point is a GatoJS bug, not a reason to edit the file.
+A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every `npm run gato -- update` replaces it, so an edit there is lost or conflicts with a security fix. Change behaviour from project files through the keys in `EXTENSION_POINTS.md`: it is generated from each module's `src/features/<x>/extension-points.json`, checked against the code by `src/__tests__/architecture/extension-points-exist.test.ts`, and lists every key with its module, label and one line of description. A missing extension point is a GatoJS bug, not a reason to edit the file.
 
 ## 1. Pick the point
 
@@ -28,7 +28,7 @@ src/gato.config.ts is a project file (create it with `defineGatoConfig` from `sr
 
 ## 2. Rules
 
-- Use only keys listed in `EXTENSION_POINTS.md`. A `stable` key changes only with a `kitFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release, so cover your use of it with a test.
+- Use only keys listed in `EXTENSION_POINTS.md`. A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release, so cover your use of it with a test.
 - Name everything you add after your module: contribution, override, hook and subscriber ids, your events, commands and permissions are `<your-module>.<name>`.
 - A wrong key fails loudly: `npm run typecheck` rejects it in `defineGatoConfig`, importing the registry throws, and the architecture tests name it. Fix the key; never silence the check.
 - Your module's own points (its nav ids, slots, handles, events, commands, permissions) go into `src/features/<x>/extension-points.json` with `stability` and a one-line `description`; then `npm run gato -- generate`. Never edit `EXTENSION_POINTS.md` or `src/extension-points.generated.ts` by hand.
@@ -42,4 +42,4 @@ src/gato.config.ts is a project file (create it with `defineGatoConfig` from `sr
 3. With their agreement: `npm run gato -- eject <file> --reason "<what the project needs and why no point fits>"`, then make the smallest change. `npm run gato -- doctor --files` lists ejected and modified Gato files.
 4. Draft an issue for `webamigos/gatojs`, titled `Extension point: <what>`: the behaviour the project needs, the ejected file and lines, the kind (slot, handle, event, command hook, config) and the key you would expect (`<module>.<name>`). Show the draft; file it only when the user says so.
 
-Generated files (`src/modules.generated.ts`, `src/modules.client.generated.ts`, `src/extension-points.generated.ts`, `EXTENSION_POINTS.md`) and `wa:*` regions are never edited or ejected: change the manifest or the module files and run `npm run gato -- generate`.
+Generated files (`src/modules.generated.ts`, `src/modules.client.generated.ts`, `src/extension-points.generated.ts`, `EXTENSION_POINTS.md`) and `gato:*` regions are never edited or ejected: change the manifest or the module files and run `npm run gato -- generate`.

@@ -4,18 +4,18 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  assertSupportedKitFormat,
+  assertSupportedGatoFormat,
   SUPPORTED_BASE_FORMATS,
-  SUPPORTED_KIT_FORMATS,
+  SUPPORTED_GATO_FORMATS,
   SUPPORTED_LEGACY_STATE_FORMATS,
-} from "../kit-format.js";
+} from "../format.js";
 
 const unsupported = (format: number) =>
   `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
   it("a project state and a target source must be format 13", () => {
-    expect(SUPPORTED_KIT_FORMATS).toEqual([13]);
+    expect(SUPPORTED_GATO_FORMATS).toEqual([13]);
   });
 
   it("a base source of update may be any format from 1 to 13", () => {
@@ -52,25 +52,25 @@ describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
   });
 });
 
-describe("assertSupportedKitFormat", () => {
+describe("assertSupportedGatoFormat", () => {
   it("accepts format 13 of the gato layout", () => {
-    expect(() => assertSupportedKitFormat(13)).not.toThrow();
+    expect(() => assertSupportedGatoFormat(13)).not.toThrow();
   });
 
   it.each([1, 2, 11, 12])("rejects format %i of the .wa/ layout", (format) => {
-    expect(() => assertSupportedKitFormat(format)).toThrow(
+    expect(() => assertSupportedGatoFormat(format)).toThrow(
       new Error(unsupported(format)),
     );
   });
 
   it("rejects format 14, the first one after the supported range", () => {
-    expect(() => assertSupportedKitFormat(14)).toThrow(
+    expect(() => assertSupportedGatoFormat(14)).toThrow(
       new Error(unsupported(14)),
     );
   });
 
   it("rejects format 0", () => {
-    expect(() => assertSupportedKitFormat(0)).toThrow(
+    expect(() => assertSupportedGatoFormat(0)).toThrow(
       new Error(unsupported(0)),
     );
   });
@@ -78,7 +78,7 @@ describe("assertSupportedKitFormat", () => {
   test.prop([fc.integer({ min: -1000, max: 1000 }).filter((n) => n !== 13)])(
     "rejects every format other than 13 and names it",
     (format) => {
-      expect(() => assertSupportedKitFormat(format)).toThrow(
+      expect(() => assertSupportedGatoFormat(format)).toThrow(
         new Error(unsupported(format)),
       );
     },
