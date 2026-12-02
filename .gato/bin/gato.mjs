@@ -23049,6 +23049,24 @@ function findLegacyMentions(files) {
   );
   return [...paths].sort(compareCodePoint);
 }
+var PROJECT_OWNED_HASHES = /* @__PURE__ */ new Set(["managed", "seed"]);
+var BUNDLE_PREFIX = ".gato/bin/";
+function isGatoOwned(state, path2) {
+  if (path2.startsWith(BUNDLE_PREFIX)) {
+    return true;
+  }
+  if (Object.hasOwn(state.ejected ?? {}, path2)) {
+    return false;
+  }
+  return Object.values(state.modules ?? {}).some((module) => {
+    const hash2 = module?.files && Object.hasOwn(module.files, path2) ? module.files[path2] : void 0;
+    return hash2 !== void 0 && !PROJECT_OWNED_HASHES.has(String(hash2));
+  });
+}
+var CONFLICT_MARKER = /^<{7}( |$)/m;
+function hasConflictMarker(content) {
+  return CONFLICT_MARKER.test(content);
+}
 
 // src/migrate/resolve-state.ts
 import { isDeepStrictEqual } from "node:util";
@@ -23413,7 +23431,12 @@ async function assertStateNotIgnored(projectDir) {
     `${STATE_PATH} is ignored by ${await checkIgnore(projectDir, "-v")}; remove that rule so git tracks the GatoJS state`
   );
 }
+async function readOwnershipState(projectDir) {
+  const raw = await readOptionalText(join12(projectDir, STATE_PATH));
+  return raw === null ? {} : JSON.parse(raw);
+}
 async function leftoverLines(projectDir) {
+  const state = await readOwnershipState(projectDir);
   const { stdout } = await execFileAsync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -23422,7 +23445,7 @@ async function leftoverLines(projectDir) {
   const files = [];
   for (const path2 of new Set(stdout.split("\0"))) {
     const content = path2 === "" ? null : await readOptionalText(join12(projectDir, path2));
-    if (content !== null && !content.includes("\0")) {
+    if (content !== null && !content.includes("\0") && (hasConflictMarker(content) || !isGatoOwned(state, path2))) {
       files.push({ path: path2, content });
     }
   }

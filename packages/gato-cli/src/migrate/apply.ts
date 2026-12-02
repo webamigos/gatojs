@@ -13,7 +13,12 @@ import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
-import { findLegacyMentions } from "./leftovers.js";
+import {
+  findLegacyMentions,
+  hasConflictMarker,
+  isGatoOwned,
+} from "./leftovers.js";
+import type { OwnershipState } from "./leftovers.js";
 import type { ProjectFile } from "./leftovers.js";
 import { asRecord } from "./package-json.js";
 import { migrateRegionMarkers } from "./regions.js";
@@ -299,7 +304,13 @@ export async function assertStateNotIgnored(projectDir: string): Promise<void> {
   );
 }
 
+async function readOwnershipState(projectDir: string): Promise<OwnershipState> {
+  const raw = await readOptionalText(join(projectDir, STATE_PATH));
+  return raw === null ? {} : (JSON.parse(raw) as OwnershipState);
+}
+
 export async function leftoverLines(projectDir: string): Promise<string[]> {
+  const state = await readOwnershipState(projectDir);
   const { stdout } = await execFileAsync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -309,7 +320,11 @@ export async function leftoverLines(projectDir: string): Promise<string[]> {
   for (const path of new Set(stdout.split("\0"))) {
     const content =
       path === "" ? null : await readOptionalText(join(projectDir, path));
-    if (content !== null && !content.includes("\0")) {
+    if (
+      content !== null &&
+      !content.includes("\0") &&
+      (hasConflictMarker(content) || !isGatoOwned(state, path))
+    ) {
       files.push({ path, content });
     }
   }

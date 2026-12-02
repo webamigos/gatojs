@@ -426,3 +426,96 @@ jobs:
 
       - name: Storage integration test
         run: npx vitest run --config vitest.integration.config.ts src/features/uploads/services/__tests__/storage.integration.test.ts
+
+  # Published CLIs against this tree: the compatibility stubs stop them before they write anything (spec 11.3).
+  # The versions are pinned on purpose; the job stays until 1.0.
+  old-clis-stop:
+    name: Old CLIs stop on the gato layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: gato-cli 0.20.0 create stops on kit format 13
+        run: bash scripts/gato/ci/old-clis.sh gato-cli-0.20.0
+
+      - name: create-gato-app 0.3.19 stops on kit format 13
+        run: bash scripts/gato/ci/old-clis.sh create-gato-app-0.3.19
+
+      - name: create-gato-app 0.1.2 leaves no project
+        run: bash scripts/gato/ci/old-clis.sh create-gato-app-0.1.2
+
+      - name: Build a 0.59 project and a local source tagged with the next version
+        run: bash scripts/gato/ci/old-clis.sh prepare-old-project
+
+      - name: The 0.59 project's own CLI stops on the next version
+        run: bash scripts/gato/ci/old-clis.sh old-project-update
+
+  # The checked-out CLI moves a 0.59 project to the .gato/ layout, and the project still assembles (spec 11.3).
+  migrate-0-59:
+    name: Migrate a 0.59 project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies (root and workspaces)
+        run: npm ci
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build a 0.59 project and a local source tagged with the next version
+        run: bash scripts/gato/ci/old-clis.sh prepare-old-project
+
+      - name: Update to the next version moves the project to the .gato/ layout
+        run: bash scripts/gato/ci/migrate-0-59.sh migrate
+
+      - name: Commit the migration and the hand edit of README.md
+        run: |
+          bash scripts/gato/ci/migrate-0-59.sh commit
+          bash scripts/gato/ci/migrate-0-59.sh edit-readme-by-hand
+
+      - name: Install the project with the checked-out gato-cli
+        run: bash scripts/gato/ci/migrate-0-59.sh install
+
+      - name: Generated files are up to date
+        working-directory: ${{ runner.temp }}/old
+        run: npm run gato -- generate && git diff --exit-code
+
+      - name: Doctor finds no changed GatoJS files
+        run: bash scripts/gato/ci/migrate-0-59.sh doctor
+
+      - name: Typecheck
+        working-directory: ${{ runner.temp }}/old
+        run: npm run typecheck
+
+      - name: Test
+        working-directory: ${{ runner.temp }}/old
+        run: npm test
+
+      - name: Build
+        working-directory: ${{ runner.temp }}/old
+        run: npm run build
+
+      - name: A second update reports the project is already on the next version
+        run: bash scripts/gato/ci/migrate-0-59.sh update-again
