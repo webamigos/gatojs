@@ -4,7 +4,6 @@
     "src/manifest/",
     "src/assemble/",
     "src/commands/",
-    "src/kit/",
     "src/update/",
     "src/migrate/",
     "src/source/"
@@ -53,21 +52,21 @@
       "reason": "message only: rejecting duplicates is tested; the message text is not a contract"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "ObjectLiteral",
       "original": "{\n      maxBuffer: 64 * 1024 * 1024,\n    }",
       "replacement": "{}",
       "reason": "deliberate configuration constant: buffer for large repositories; the fixture fits in the default"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "ConditionalExpression",
       "original": "(error as { code?: unknown }).code === GIT_FATAL_EXIT_CODE",
       "replacement": "true",
       "reason": "message only: another git error (e.g. missing binary) gets the not-a-repository message instead of the original; behaviour (rejection) is unchanged"
     },
     {
-      "file": "src/kit/files.ts",
+      "file": "src/source/files.ts",
       "mutator": "MethodExpression",
       "original": "stdout.split(\"\\0\").filter(Boolean).sort(compareCodePoint)",
       "replacement": "stdout.split(\"\\0\").filter(Boolean)",
@@ -186,14 +185,7 @@
       "reason": "equivalent: on an error other than ENOENT, the write of .wa/kit.json or of the stub that follows throws the same error; at most the place of the error changes (moved from kit-sync.ts)"
     },
     {
-      "file": "src/kit/kit-config.ts",
-      "mutator": "StringLiteral",
-      "original": "\"utf8\"",
-      "replacement": "\"\"",
-      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string (lines 30 and 58)"
-    },
-    {
-      "file": "src/manifest/kit-state.ts",
+      "file": "src/manifest/state.ts",
       "mutator": "StringLiteral",
       "original": "\"utf8\"",
       "replacement": "\"\"",
@@ -214,7 +206,7 @@
       "reason": "equivalent: undefined hasGatoConfig is falsy and undefined layout defaults to \"wa\""
     },
     {
-      "file": "src/manifest/kit-state.ts",
+      "file": "src/manifest/state.ts",
       "mutator": "ConditionalExpression",
       "original": "typeof raw !== \"object\"",
       "replacement": "false",
@@ -286,15 +278,15 @@
     {
       "file": "src/commands/update.ts",
       "mutator": "ConditionalExpression",
-      "original": "base.config.kitFormat >= FIRST_GATO_FORMAT",
+      "original": "base.config.gatoFormat >= FIRST_GATO_FORMAT",
       "replacement": "false",
       "reason": "equivalent: migrateBaseFile is idempotent on gato-layout content"
     },
     {
       "file": "src/commands/update.ts",
       "mutator": "EqualityOperator",
-      "original": "base.config.kitFormat >= FIRST_GATO_FORMAT",
-      "replacement": "base.config.kitFormat > FIRST_GATO_FORMAT",
+      "original": "base.config.gatoFormat >= FIRST_GATO_FORMAT",
+      "replacement": "base.config.gatoFormat > FIRST_GATO_FORMAT",
       "reason": "equivalent: migrateBaseFile is idempotent on gato-layout content"
     },
     {
