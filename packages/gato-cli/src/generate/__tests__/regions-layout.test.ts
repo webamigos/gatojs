@@ -26,18 +26,18 @@ describe("replaceRegion with gato: markers", () => {
     );
   });
 
-  it("still fills a wa: region with wa: markers", () => {
-    expect(
+  it("stops on a file with only wa: markers as a malformed gato: region", () => {
+    expect(() =>
       replaceRegion(
         "a\n# wa:modules:start\n# wa:modules:end\nb\n",
         ".env.example",
         "modules",
         "X=1",
       ),
-    ).toBe("a\n# wa:modules:start\nX=1\n# wa:modules:end\nb\n");
+    ).toThrow(new Error(".env.example: malformed region gato:modules"));
   });
 
-  it("stops on a wa: start with a gato: end", () => {
+  it("stops on a wa: start with a gato: end as a malformed gato: region", () => {
     expect(() =>
       replaceRegion(
         "a\n# wa:modules:start\n# gato:modules:end\nb\n",
@@ -45,12 +45,10 @@ describe("replaceRegion with gato: markers", () => {
         "modules",
         "X=1",
       ),
-    ).toThrow(
-      new Error("region modules in .env.example mixes wa: and gato: markers"),
-    );
+    ).toThrow(new Error(".env.example: malformed region gato:modules"));
   });
 
-  it("stops on a gato: start with a wa: end", () => {
+  it("stops on a gato: start with a wa: end as a malformed gato: region", () => {
     expect(() =>
       replaceRegion(
         "a\n# gato:modules:start\n# wa:modules:end\nb\n",
@@ -58,24 +56,7 @@ describe("replaceRegion with gato: markers", () => {
         "modules",
         "X=1",
       ),
-    ).toThrow(
-      new Error("region modules in .env.example mixes wa: and gato: markers"),
-    );
-  });
-
-  it("stops on a file with a full wa: pair and a full gato: pair for one region", () => {
-    expect(() =>
-      replaceRegion(
-        "# wa:services:start\n# wa:services:end\n# gato:services:start\n# gato:services:end\n",
-        "docker-compose.yml",
-        "services",
-        "",
-      ),
-    ).toThrow(
-      new Error(
-        "region services in docker-compose.yml mixes wa: and gato: markers",
-      ),
-    );
+    ).toThrow(new Error(".env.example: malformed region gato:modules"));
   });
 
   it("fills a gato: region when another region of the file uses wa: markers", () => {

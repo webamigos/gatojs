@@ -1,0 +1,105 @@
+{
+  "kitVersion": "1.0.0",
+  "kitRepo": "https://github.com/webamigos/wa-kit.git",
+  "kitFormat": 12,
+  "project": {
+    "name": "Acme",
+    "slug": "acme"
+  },
+  "locales": ["pl", "en"],
+  "modules": {
+    "core": {
+      "version": "0.2.0",
+      "manifest": {
+        "name": "core",
+        "version": "0.2.0",
+        "description": "Rdzen fixture",
+        "requires": [],
+        "files": [
+          "src/features/auth/**",
+          "src/shared/**",
+          "src/i18n/config.ts",
+          "prisma/schema/**",
+          "package.json",
+          "package-lock.json",
+          ".env.example",
+          "docker-compose.yml",
+          ".wa/bin/**",
+          "docs/**",
+          "src/modules.generated.ts",
+          ".claude/settings.json"
+        ],
+        "dependencies": {
+          "zod": "^4.3.6"
+        },
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {
+        ".claude/settings.json": "b65b07993a1c94fcdae2c557191d0aa0094bdbd99bf753f0cd02112304e7ba2e",
+        ".env.example": "dffd9f9234b726f8802e7a4923ee872a9de92d9c9de80c8011fc45b3730d39ec",
+        ".wa/bin/wa.mjs": "5f72074ef30644cf5b82295c73c7780c6a163f4977de3dc18a84d4d15fb5bbbd",
+        "docker-compose.yml": "fea41d5cf1c78fef51d47958e4454fb04de913664db80c3090c94d1ee6cf0bd5",
+        "package-lock.json": "managed",
+        "package.json": "managed",
+        "prisma/schema/auth.prisma": "5bfbae683a9441f1879ea72e68a5829551d489acc370e9089831ab37b1c9b3a2",
+        "prisma/schema/organizations.prisma": "3cbdb3ad5f50d88a6205fce7ab14eaa566dc727e8284147f3ce3a4b2e25202a9",
+        "src/features/auth/module.ts": "987a0dd4a1602837161d3c51504f4d7beb686550b0fbf6a519c1153fac4609c5",
+        "src/i18n/config.ts": "e1b3cf560f2b408a698254fa38f110d74eb7cefe0957807321f5c66dce800a23",
+        "src/shared/config/project.ts": "ae9343828f439c5c1c41b6d87c3ad65b9538d2e6e87de1730e28f98978c9b55e"
+      }
+    },
+    "demo": {
+      "version": "0.3.0",
+      "manifest": {
+        "name": "demo",
+        "version": "0.3.0",
+        "description": "Demo fixture",
+        "requires": [],
+        "files": ["src/features/demo/**"],
+        "dependencies": {
+          "left-pad": "^1.3.0"
+        },
+        "devDependencies": {},
+        "env": [
+          {
+            "name": "DEMO_TOKEN",
+            "example": "{{projectSlug}}_demo_"
+          },
+          {
+            "name": "DEMO_SECRET",
+            "example": "demo-secret-example",
+            "generate": "secret-64"
+          }
+        ],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "demos Demo[]"
+          }
+        ],
+        "compose": "src/features/demo/compose.yml",
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {
+        "src/features/demo/compose.yml": "9dfb6d8fb2cbf2c91e9843d591b5bf54b2d8a7035a084f5487da7f1b65a4b83e",
+        "src/features/demo/env.ts": "8d83adf8578377d6075bfdbc6c320fa72636589360d026a89aef109f6b705833",
+        "src/features/demo/i18n/pl.json": "196efc43f33f027f600e5848c17d4ca0cff853f39ab071f1d96520f97c471644",
+        "src/features/demo/module.ts": "78ab707c1774809aed2547ae01451c9707017083c23b6383f6199d0d4c22863b"
+      }
+    }
+  },
+  "projectModules": {},
+  "ejected": {}
+}

@@ -1,0 +1,14 @@
+{
+  "name": "wa-app",
+  "version": "9.9.9",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "gato": "node .gato/bin/gato.mjs",
+    "postinstall": "node .gato/bin/gato.mjs skills link"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {}
+}
