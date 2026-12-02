@@ -780,3 +780,131 @@ test("the CLI ignores a legacy .wa/kit.json and allows edits when .gato/state.js
     assertAllowedSilently(runInProject(project, ".gato/bin/gato.mjs"));
     assertAllowedSilently(runInProject(project, "src/modules.generated.ts"));
   }));
+
+const STATE_ASK_MESSAGE =
+  ".gato/state.json is written by the CLI (gato add, remove, update, eject, generate). Edit it by hand only for projectModules or ejected reasons.";
+
+const assertAskedAboutState = (result) => {
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr.toString(), "");
+  assert.deepEqual(JSON.parse(result.stdout.toString()), {
+    systemMessage: STATE_ASK_MESSAGE,
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+      permissionDecisionReason: STATE_ASK_MESSAGE,
+      additionalContext: STATE_ASK_MESSAGE,
+    },
+  });
+};
+
+for (const toolName of ["Edit", "Write"]) {
+  test(`the CLI asks before changing .gato/state.json with ${toolName} given an absolute path`, () =>
+    withProject(state, ({ project }) => {
+      assertAskedAboutState(
+        runInProject(project, ".gato/state.json", toolName),
+      );
+    }));
+
+  test(`the CLI asks before changing .gato/state.json with ${toolName} given a path relative to the project`, () =>
+    withProject(state, ({ project }) => {
+      assertAskedAboutState(
+        runHook({
+          sessionDir: project,
+          cwd: project,
+          filePath: ".gato/state.json",
+          toolName,
+        }),
+      );
+    }));
+}
+
+test("the CLI asks about .gato/state.json even when the state records it with a Gato hash", () =>
+  withProject(
+    {
+      modules: {
+        core: {
+          files: { ...state.modules.core.files, ".gato/state.json": HASH_A },
+        },
+      },
+    },
+    ({ project }) => {
+      assertAskedAboutState(runInProject(project, ".gato/state.json"));
+    },
+  ));
+
+test("the CLI asks about .gato/state.json reached through a symlinked project directory", () =>
+  withProject(state, ({ root, project }) => {
+    const link = join(root, "project-link");
+    symlinkSync(project, link, "junction");
+    assertAskedAboutState(
+      runHook({
+        sessionDir: link,
+        cwd: link,
+        filePath: join(link, ".gato/state.json"),
+      }),
+    );
+  }));
+
+test("the CLI still blocks the bundled CLI under .gato while it asks about the state file", () =>
+  withProject(state, ({ project }) => {
+    assertBlocked(
+      runInProject(project, ".gato/bin/gato.mjs"),
+      '.gato/bin/gato.mjs is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject .gato/bin/gato.mjs --reason "<why>"',
+    );
+  }));
+
+for (const toolName of ["Edit", "Write"]) {
+  test(`the CLI allows changing .gato/phase with ${toolName} silently`, () =>
+    withProject(state, ({ project }) => {
+      writeFile(project, ".gato/phase", "implement\n");
+      assertAllowedSilently(runInProject(project, ".gato/phase", toolName));
+    }));
+}
+
+test("the CLI allows an edit of .wa/kit.json silently in a project migrated to .gato/state.json", () =>
+  withProject(state, ({ project }) => {
+    writeFile(project, ".wa/kit.json", JSON.stringify(state, null, 2));
+    assertAllowedSilently(runInProject(project, ".wa/kit.json"));
+    assertAllowedSilently(runInProject(project, ".wa/kit.json", "Write"));
+  }));
+
+for (const relativePath of [
+  "x.gato/state.json",
+  "foo/.gato/state.json",
+  "packages/app/.gato/state.json",
+  "state.json",
+  ".gato/state.json.bak",
+  ".gato/state.jsonc",
+  ".gato/old-state.json",
+]) {
+  test(`the CLI does not ask about ${relativePath}, which only resembles the state path`, () =>
+    withProject(state, ({ project }) => {
+      writeFile(project, relativePath, "{}\n");
+      assertAllowedSilently(runInProject(project, relativePath));
+    }));
+}
+
+test("the CLI does not ask about a .gato/state.json outside the project root", () =>
+  withProject(state, ({ root, project }) => {
+    writeFile(root, "foo/.gato/state.json", "{}\n");
+    assertAllowedSilently(
+      runHook({
+        sessionDir: project,
+        cwd: project,
+        filePath: join(root, "foo/.gato/state.json"),
+      }),
+    );
+  }));
+
+test("the CLI does not ask about a .gato/state.json in a sibling directory that shares the project prefix", () =>
+  withProject(state, ({ root, project }) => {
+    writeFile(root, "project2/.gato/state.json", "{}\n");
+    assertAllowedSilently(
+      runHook({
+        sessionDir: project,
+        cwd: project,
+        filePath: join(root, "project2/.gato/state.json"),
+      }),
+    );
+  }));
