@@ -127,6 +127,42 @@ describe("mutation-task script", () => {
   );
 
   it(
+    "overrides include in every project of the base vitest config",
+    () => {
+      write(
+        "vitest.config.ts",
+        'export default { test: { projects: [{ test: { name: "app", include: ["src/**/*.test.ts"] } }, { test: { name: "node", include: ["scripts/**/*.test.ts"], environment: "node" } }] } };\n',
+      );
+      write(
+        "scripts/lib/x.ts",
+        "export const a = 1;\nexport const b = 22;\nexport const c = 3;\n",
+      );
+      expect(run("scripts/lib/x.ts", "--dry-print").status).toBe(0);
+      write(
+        "print-related.ts",
+        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
+      );
+      const loaded = spawnSync(tsx, ["print-related.ts"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      const test = JSON.parse(loaded.stdout);
+      expect(test.include).toEqual(["scripts/lib/__tests__/x.test.ts"]);
+      expect(test.projects).toEqual([
+        { test: { name: "app", include: ["scripts/lib/__tests__/x.test.ts"] } },
+        {
+          test: {
+            name: "node",
+            include: ["scripts/lib/__tests__/x.test.ts"],
+            environment: "node",
+          },
+        },
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "mutates the whole file with --all-lines and keeps the typescript checker with --checkers typescript",
     () => {
       write(

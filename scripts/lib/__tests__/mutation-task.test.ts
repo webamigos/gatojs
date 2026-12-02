@@ -50,6 +50,20 @@ describe("parseDiffRanges", () => {
     ]);
   });
 
+  it("reads a multi-digit new start and count", () => {
+    const diff = diffOf("src/a.ts", "@@ -120,3 +125,12 @@", "+a");
+    expect(parseDiffRanges(diff).get("src/a.ts")).toEqual([
+      { start: 125, end: 136 },
+    ]);
+  });
+
+  it("produces a range for a hunk replacing one line with several", () => {
+    const diff = diffOf("src/a.ts", "@@ -4,2 +4,3 @@", "+a");
+    expect(parseDiffRanges(diff).get("src/a.ts")).toEqual([
+      { start: 4, end: 6 },
+    ]);
+  });
+
   it("produces no range for a pure deletion", () => {
     const diff = diffOf("src/a.ts", "@@ -5,2 +4,0 @@", "-a", "-b");
     expect(parseDiffRanges(diff).get("src/a.ts") ?? []).toEqual([]);
