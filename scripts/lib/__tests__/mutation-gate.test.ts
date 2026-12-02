@@ -1314,4 +1314,78 @@ describe("checkMutationGate stale entries on a run scoped to lines", () => {
       ),
     ).toEqual({ violations: [], stale: [] });
   });
+  it("does not mark an entry stale when its original is gone and the file has no mutants", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: "const a = 1;\nreturn a < 0;\nreturn b;",
+            mutants: [],
+          },
+        }),
+        config({ allowed: [allowed()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
+  });
+
+  it("marks an entry stale when its original occurs on two lines and a non-matching mutant covers only one", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: "const a = 1;\nreturn a > 0;\nreturn a > 0;",
+          mutants: [conditionAtLine2({ status: "Killed" })],
+        },
+      }),
+      config({ allowed: [allowed()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+    expect(result.stale[0]).toContain("a > 0");
+  });
+
+  it("does not mark an entry stale when the only mutant is on a line before the entry's line", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: "const a = 1;\nreturn a > 0;\nreturn b;",
+            mutants: [
+              mutant({
+                mutatorName: "BooleanLiteral",
+                replacement: "false",
+                status: "Killed",
+                start: [1, 11],
+                end: [1, 12],
+              }),
+            ],
+          },
+        }),
+        config({ allowed: [allowed()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
+  });
+
+  it("marks an entry stale when a non-matching mutant spans several lines across the entry's line", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: "const a = 1;\nreturn a > 0;\nreturn b;",
+          mutants: [
+            mutant({
+              mutatorName: "BlockStatement",
+              replacement: "{}",
+              status: "Killed",
+              start: [1, 1],
+              end: [3, 10],
+            }),
+          ],
+        },
+      }),
+      config({ allowed: [allowed()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+  });
 });
