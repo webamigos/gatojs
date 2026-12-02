@@ -141,10 +141,58 @@ describe("findMissingCitedPaths", () => {
   it("sprawdza pliki z katalogu głównego", () => {
     expect(
       findMissingCitedPaths(
-        "`CLAUDE.md`, `.env.example` i `mutation-gate.json`",
+        "`CLAUDE.md`, `.env.example` i `vitest.integration.config.ts`",
         nothingExists,
       ),
-    ).toEqual(["CLAUDE.md", ".env.example", "mutation-gate.json"]);
+    ).toEqual(["CLAUDE.md", ".env.example", "vitest.integration.config.ts"]);
+  });
+
+  it("skips mutation-gate.json, which exists only in the GatoJS repository", () => {
+    expect(
+      findMissingCitedPaths(
+        "`mutation-gate.json` and [g](mutation-gate.json) next to `nope.md`",
+        nothingExists,
+      ),
+    ).toEqual(["nope.md"]);
+  });
+
+  it("pomija kandydatów z <, * i {", () => {
+    expect(
+      findMissingCitedPaths(
+        "`src/features/<x>/module.ts`, `src/**/*.test.ts`, `src/a.{ts,tsx}`, `scripts/*`",
+        nothingExists,
+      ),
+    ).toEqual([]);
+  });
+
+  it("sprawdza ścieżkę katalogu z końcowym ukośnikiem", () => {
+    expect(findMissingCitedPaths("`src/nope/`", nothingExists)).toEqual([
+      "src/nope/",
+    ]);
+  });
+
+  it("sprawdza pliki z katalogu głównego", () => {
+    expect(
+      findMissingCitedPaths(
+        "`CLAUDE.md`, `.env.example` i `vitest.integration.config.ts`",
+        nothingExists,
+      ),
+    ).toEqual(["CLAUDE.md", ".env.example", "vitest.integration.config.ts"]);
+  });
+
+  it("skips mutation-gate.json, which exists only in the GatoJS repository", () => {
+    expect(
+      findMissingCitedPaths(
+        "`mutation-gate.json` and [g](mutation-gate.json) next to `nope.md`",
+        nothingExists,
+      ),
+    ).toEqual(["nope.md"]);
+  });
+
+  it("still checks a path that only starts with mutation-gate.json", () => {
+    expect(
+      findMissingCitedPaths("`mutation-gate.json.bak`", nothingExists),
+    ).toEqual([]);
   });
 
   it("istniejące ścieżki nie są naruszeniem", () => {
@@ -274,9 +322,9 @@ describe("checkCitedPaths", () => {
     expect(checkCitedPaths(root)).toEqual(["AGENTS.md: nope.md"]);
   });
 
-  it("still reports an absent mutation-gate.json next to the companion files", () => {
+  it("does not report mutation-gate.json cited in AGENTS.md when it is absent", () => {
     write("AGENTS.md", "`mutation-gate.project.json` and `mutation-gate.json`");
-    expect(checkCitedPaths(root)).toEqual(["AGENTS.md: mutation-gate.json"]);
+    expect(checkCitedPaths(root)).toEqual([]);
   });
 
   it("nie czyta README.md", () => {
@@ -290,3 +338,26 @@ describe("instrukcje agentów w repo", () => {
     expect(checkCitedPaths(repoRoot)).toEqual([]);
   });
 });
+
+describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
+  "mutation-gate.json ownership in the repository",
+  () => {
+    const readJson = (relative: string) =>
+      JSON.parse(fs.readFileSync(path.join(repoRoot, relative), "utf8")) as {
+        files?: string[];
+        gatoOnly?: string[];
+      };
+
+    it("is not a core file, so it does not ship into projects", () => {
+      expect(readJson("gato/modules/core.json").files).not.toContain(
+        "mutation-gate.json",
+      );
+    });
+
+    it("is listed in gatoOnly", () => {
+      expect(readJson("gato/gato.json").gatoOnly).toContain(
+        "mutation-gate.json",
+      );
+    });
+  },
+);

@@ -400,14 +400,13 @@ describe("checkMutationGate", () => {
     expect(result.stale[0]).toContain("a > 0");
   });
 
-  it("wpis dla pliku z raportu bez żadnych mutantów jest nieaktualny", () => {
-    const result = checkMutationGate(
-      report({ [CRITICAL_FILE]: { source: SOURCE, mutants: [] } }),
-      config({ allowed: [allowed()] }),
-    );
-
-    expect(result.violations).toEqual([]);
-    expect(result.stale).toHaveLength(1);
+  it("wpis dla pliku z raportu bez żadnych mutantów nie jest nieaktualny, bo jego linia nie była mutowana", () => {
+    expect(
+      checkMutationGate(
+        report({ [CRITICAL_FILE]: { source: SOURCE, mutants: [] } }),
+        config({ allowed: [allowed()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
   });
 
   it("wpis dla pliku nieobecnego w raporcie nie jest ani naruszeniem, ani nieaktualny", () => {
@@ -1215,5 +1214,104 @@ describe("parseGateConfig", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe("GateConfigError");
     expect(error.message).toBe("Invalid x.json: bad");
+  });
+});
+
+describe("checkMutationGate stale entries on a run scoped to lines", () => {
+  const THREE_LINES_SOURCE = "const a = 1;\nreturn a > 0;\nreturn b;";
+
+  function lineThreeMutant(fields: Partial<MutantFields> = {}) {
+    return mutant({
+      mutatorName: "BooleanLiteral",
+      replacement: "false",
+      start: [3, 8],
+      end: [3, 9],
+      ...fields,
+    });
+  }
+
+  it("does not mark an entry stale when the report mutated only another line of its file", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: THREE_LINES_SOURCE,
+            mutants: [lineThreeMutant({ status: "Killed" })],
+          },
+        }),
+        config({ allowed: [allowed()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
+  });
+
+  it("marks an entry stale when a killed mutant matches it on its own line", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: THREE_LINES_SOURCE,
+          mutants: [conditionAtLine2({ status: "Killed" })],
+        },
+      }),
+      config({ allowed: [allowed()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+    expect(result.stale[0]).toContain("a > 0");
+  });
+
+  it("marks an entry stale when its line was mutated but no mutant matches it", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: THREE_LINES_SOURCE,
+          mutants: [
+            conditionAtLine2({
+              mutatorName: "EqualityOperator",
+              replacement: "a >= 0",
+              status: "Killed",
+            }),
+          ],
+        },
+      }),
+      config({ allowed: [allowed()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+    expect(result.stale[0]).toContain("ConditionalExpression");
+  });
+
+  it("marks an entry stale when its original no longer occurs in a file that has mutants", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: "const a = 1;\nreturn a < 0;\nreturn b;",
+          mutants: [lineThreeMutant({ status: "Killed" })],
+        },
+      }),
+      config({ allowed: [allowed()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+    expect(result.stale[0]).toContain("a > 0");
+  });
+
+  it("keeps an entry used by a surviving mutant off the stale list", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: THREE_LINES_SOURCE,
+            mutants: [
+              conditionAtLine2(),
+              lineThreeMutant({ status: "Killed" }),
+            ],
+          },
+        }),
+        config({ allowed: [allowed()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
   });
 });
