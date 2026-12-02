@@ -40,7 +40,6 @@
     "docker-compose.selfhost.yml",
     "e2e/**",
     "eslint.config.mjs",
-    "mutation-gate.json",
     "next.config.ts",
     "package-lock.json",
     "package.json",

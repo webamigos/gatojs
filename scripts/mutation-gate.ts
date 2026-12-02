@@ -9,6 +9,7 @@ import {
   type GateConfig,
   type MutationReport,
 } from "./lib/mutation-gate";
+import { readTaskMode } from "./lib/read-task-mode";
 
 const GATO_CONFIG = "mutation-gate.json";
 const PROJECT_CONFIG = "mutation-gate.project.json";
@@ -18,22 +19,8 @@ const DEFAULT_REPORTS = [
   "reports/mutation-integration/mutation.json",
 ];
 
-const requested = process.argv.slice(2);
-const reportPaths =
-  requested.length > 0
-    ? requested
-    : DEFAULT_REPORTS.filter((path) => existsSync(path));
-
-if (reportPaths.length === 0) {
-  console.error("No mutation report. Run npm run test:mutation first.");
-  process.exit(1);
-}
-
-const report = mergeReports(
-  reportPaths.map(
-    (path) => JSON.parse(readFileSync(path, "utf8")) as MutationReport,
-  ),
-);
+const isRepository = existsSync("gato/gato.json");
+const taskMode = readTaskMode(process.cwd());
 
 function readGateConfig(path: string): GateConfig {
   return parseGateConfig(readFileSync(path, "utf8"), path);
@@ -41,10 +28,18 @@ function readGateConfig(path: string): GateConfig {
 
 function loadConfig(): GateConfig {
   try {
-    return mergeGateConfigs(
-      readGateConfig(GATO_CONFIG),
-      existsSync(PROJECT_CONFIG) ? readGateConfig(PROJECT_CONFIG) : undefined,
-    );
+    const projectConfig = existsSync(PROJECT_CONFIG)
+      ? readGateConfig(PROJECT_CONFIG)
+      : undefined;
+    if (isRepository) {
+      return mergeGateConfigs(readGateConfig(GATO_CONFIG), projectConfig);
+    }
+    if (existsSync(GATO_CONFIG)) {
+      console.error(
+        "mutation-gate.json is the GatoJS repository's list and is ignored in a project; put your own list in mutation-gate.project.json",
+      );
+    }
+    return mergeGateConfigs({ critical: [], allowed: [] }, projectConfig);
   } catch (error) {
     if (error instanceof GateConfigError) {
       console.error(error.message);
@@ -55,6 +50,37 @@ function loadConfig(): GateConfig {
 }
 
 const config = loadConfig();
+
+if (!isRepository && config.critical.length === 0) {
+  console.log(
+    `Mutation gate: no critical files in ${PROJECT_CONFIG} (task mode: ${taskMode}); nothing to check.`,
+  );
+  process.exit(0);
+}
+
+const requested = process.argv.slice(2);
+const reportPaths =
+  requested.length > 0
+    ? requested
+    : DEFAULT_REPORTS.filter((path) => existsSync(path));
+
+if (reportPaths.length === 0) {
+  if (!isRepository && taskMode === "light") {
+    console.log(
+      `Mutation gate: no mutation report (task mode: light); run npm run test:mutation:task -- <files> to check ${config.critical.join(", ")}.`,
+    );
+    process.exit(0);
+  }
+  console.error("No mutation report. Run npm run test:mutation first.");
+  process.exit(1);
+}
+
+const report = mergeReports(
+  reportPaths.map(
+    (path) => JSON.parse(readFileSync(path, "utf8")) as MutationReport,
+  ),
+);
+
 const { violations, stale } = checkMutationGate(report, config);
 
 for (const violation of violations) {

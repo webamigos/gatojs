@@ -32,6 +32,7 @@ const PATTERN_MARKERS = /[<*{]/;
 const OPTIONAL_COMPANION_FILES = new Set([
   "AGENTS.project.md",
   "mutation-gate.project.json",
+  "mutation-gate.json",
 ]);
 
 const CITING_FILES = ["AGENTS.md", "CLAUDE.md"];

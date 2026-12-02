@@ -181,6 +181,26 @@ function covers(
   );
 }
 
+function isStale(
+  entry: AllowedMutant,
+  { source, mutants }: MutationReport["files"][string],
+): boolean {
+  const entryLines = source
+    .split("\n")
+    .map((text, index) => ({ text, line: index + 1 }))
+    .filter(({ text }) => text.includes(entry.original))
+    .map(({ line }) => line);
+  if (entryLines.length === 0) {
+    return mutants.length > 0;
+  }
+  return mutants.some((mutant) =>
+    entryLines.some(
+      (line) =>
+        mutant.location.start.line <= line && line <= mutant.location.end.line,
+    ),
+  );
+}
+
 export function checkMutationGate(
   report: MutationReport,
   config: GateConfig,
@@ -212,7 +232,12 @@ export function checkMutationGate(
   }
 
   const stale = config.allowed
-    .filter((entry) => entry.file in report.files && !usedEntries.has(entry))
+    .filter(
+      (entry) =>
+        entry.file in report.files &&
+        !usedEntries.has(entry) &&
+        isStale(entry, report.files[entry.file]),
+    )
     .map(describeAllowed);
 
   return { violations, stale };
