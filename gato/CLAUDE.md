@@ -1,10 +1,10 @@
-# kit/CLAUDE.md
+# gato/CLAUDE.md
 
-Zasady dla plików tylko kitu (`kit/`, pakiety narzędzi `packages/gato-cli` i `packages/create-gato-app`). Nie trafiają do projektów (`.dockerignore`, własny workflow).
+`gato/` to katalog tego repozytorium (pliki tylko GatoJS); `.gato/` to katalog projektu (stan i bundel). Zasady dla plików tylko GatoJS (`gato/`, pakiety narzędzi `packages/gato-cli` i `packages/create-gato-app`). Nie trafiają do projektów (`.dockerignore`, własny workflow).
 
-## Bramka kitu
+## Bramka GatoJS
 
-- `npm run verify --prefix packages/gato-cli` (lint → typecheck → testy → build bundla); w CI job `cli` w `.github/workflows/kit.yml`.
+- `npm run verify --prefix packages/gato-cli` (lint → typecheck → testy → build bundla); w CI job `cli` w `.github/workflows/gatojs.yml`.
 - Instalacja: `npm ci` w korzeniu (CLI to workspace, wspólny `package-lock.json`); nowe zależności CLI:
   `npx -y npm@11.21.1 install <pakiet> --workspace gato-cli`.
 - Mutacje CLI: `npm run test:mutation:task --prefix packages/gato-cli -- <pliki>` i `npm run test:mutation:gate --prefix packages/gato-cli`;
@@ -12,11 +12,11 @@ Zasady dla plików tylko kitu (`kit/`, pakiety narzędzi `packages/gato-cli` i `
 
 ## Bundel CLI
 
-- Po każdej zmianie w `packages/gato-cli/src` uruchom `npm run build --prefix packages/gato-cli` i zacommituj `.wa/bin/wa.mjs` razem ze zmianą.
-- Projekt uruchamia CLI jako `npm run wa -- <komenda>` (`node .wa/bin/wa.mjs`), bez budowania.
-- CI sprawdza `git diff --exit-code -- .wa/bin/wa.mjs`: nieaktualny bundel zatrzymuje job.
+- Po każdej zmianie w `packages/gato-cli/src` uruchom `npm run build --prefix packages/gato-cli` i zacommituj `.gato/bin/gato.mjs` razem ze zmianą.
+- Projekt uruchamia CLI jako `npm run gato -- <komenda>` (`node .gato/bin/gato.mjs`), bez budowania.
+- CI sprawdza `git diff --exit-code -- .gato/bin/gato.mjs`: nieaktualny bundel zatrzymuje job.
 - Ten sam build tworzy `packages/gato-cli/dist/gato.mjs` (pakiet npm `gato-cli`, komenda `gato`; nie commitujemy go). Bundle różnią się
-  tylko nazwą komendy; wersja z `packages/gato-cli/package.json` jest wbudowana w oba. Job `cli-package` w `kit.yml` pakuje CLI
+  tylko nazwą komendy; wersja z `packages/gato-cli/package.json` jest wbudowana w oba. Job `cli-package` w `gatojs.yml` pakuje CLI
   (`npm pack`) i uruchamia `gato` z tarballa. Publikacja: `packages/gato-cli/README.md` („Publishing”).
 
 ## create-gato-app
@@ -67,43 +67,43 @@ Zasady dla plików tylko kitu (`kit/`, pakiety narzędzi `packages/gato-cli` i `
 
 ## Moduły i manifest
 
-- Zmieniasz pliki modułu: podbij jego `version` w manifeście (`kit/modules/<x>.json`).
-- Zmieniasz kontrakt, który czyta CLI (schemat `.wa/kit.json` albo manifestu, regiony `wa:*`, układ plików generowanych,
-  słownik hashy jak `managed`/`seed`): podbij `kitFormat` w `kit/kit.json` i dopisz nową wartość do `SUPPORTED_KIT_FORMATS`
+- Zmieniasz pliki modułu: podbij jego `version` w manifeście (`gato/modules/<x>.json`).
+- Zmieniasz kontrakt, który czyta CLI (schemat `.gato/state.json` albo manifestu, regiony `gato:*`, układ plików generowanych,
+  słownik hashy jak `managed`/`seed`): podbij `gatoFormat` w `gato/gato.json` i dopisz nową wartość do `SUPPORTED_GATO_FORMATS`
   w `packages/gato-cli/src/kit/kit-format.ts` ([ADR-59](../docs/adrs/59-gato-files-are-protected-and-ejected-with-a-reason.md)).
   Projekt bez pola to format 1. Wypełnienie listy (`seedFiles`, `managedFiles`) nie zmienia formatu.
 - Plik, który projekt dostaje raz i potem zmienia jak własny (`README.md`, `src/theme.css`), to wpis w `seedFiles`
-  w `kit/kit.json` (hash `"seed"`: `wa update`, `doctor --files` i hook `protect-gato-files.mjs` go pomijają), nigdy wyjątek
+  w `gato/gato.json` (hash `"seed"`: `gato update`, `doctor --files` i hook `protect-gato-files.mjs` go pomijają), nigdy wyjątek
   w ochronie plików. Plik nadal potrzebuje właściciela w `files` modułu.
-- Moduł kitu nie zmienia plików rdzenia w swoich commitach. Zmianę rdzenia, której moduł wymaga (szew w `src/shared/`,
+- Moduł GatoJS nie zmienia plików rdzenia w swoich commitach. Zmianę rdzenia, której moduł wymaga (szew w `src/shared/`,
   `src/test/integration/setup-env.ts`, `e2e/env.ts`, `mutation-gate.json`, `stryker.integration.config.json`), rób
-  osobnym commitem z podbiciem `version` w `kit/modules/core.json`; projekt dostaje ją z rdzeniem także bez modułu.
-- `kit/modules/*.json` opisują moduły (pliki, schemat, env); `kit/kit.json` opisuje stan kitu. Oba są źródłem dla generatora i projektów.
+  osobnym commitem z podbiciem `version` w `gato/modules/core.json`; projekt dostaje ją z rdzeniem także bez modułu.
+- `gato/modules/*.json` opisują moduły (pliki, schemat, env); `gato/gato.json` opisuje stan GatoJS. Oba są źródłem dla generatora i projektów.
 
 ## Dependabot PRs
 
 - Dependabot updates `package.json` and `package-lock.json` only, but the module manifests pin the same versions, so the
-  ownership check (`dependencyMismatch`) and the `kit sync` diff stay red until the manifests follow.
-- Fix on the PR branch: `npm ci && npx tsx scripts/kit/sync-manifest-deps.ts`, then
+  ownership check (`dependencyMismatch`) and the `state sync` diff stay red until the manifests follow.
+- Fix on the PR branch: `npm ci && npx tsx scripts/gato/sync-manifest-deps.ts`, then
   `git commit -am "chore(kit): sync manifests with the dependency bumps"` and push. The script copies every root version
   into the owning manifest (same section), bumps each changed module's `version` by a patch once, then runs
-  `wa generate` and `wa kit sync`. A second run changes nothing.
+  `gato generate` and `gato state sync`. A second run changes nothing.
 - The bump is decided against `git merge-base origin/main HEAD` (`--base <ref>` for another base): a module whose
   `version` already differs from the merge base is not bumped again. A workspace package a module owns
   (`packages/env/**`, `packages/observability/**` in core) bumps its owner when its dependency pins changed; the script
   never edits workspace `package.json` files and warns when one still pins the old version.
-- CI: job `dependabot-manifests` in `kit.yml` runs `--check` on PRs opened by `dependabot[bot]` and prints the exact
+- CI: job `dependabot-manifests` in `gatojs.yml` runs `--check` on PRs opened by `dependabot[bot]` and prints the exact
   command. It is read-only on purpose: no write-back, no secret, `npm ci --ignore-scripts`.
-- The script lives in `scripts/kit/` (kit-only, `kitOnly` in `kit/kit.json`) and has no root `npm run` entry, because the
+- The script lives in `scripts/gato/` (GatoJS-only, `gatoOnly` in `gato/gato.json`) and has no root `npm run` entry, because the
   root `package.json` is copied into projects.
 
 ## Składanie i wydanie
 
-- Job `assemble` w `.github/workflows/kit.yml` składa projekt z kitu (`wa create`) dla każdej kombinacji modułów z macierzy `combo` i uruchamia w nim `verify`, testy integracyjne oraz `docker build`. Nowy moduł kitu dopisz do macierzy.
+- Job `assemble` w `.github/workflows/gatojs.yml` składa projekt z GatoJS (`gato create`) dla każdej kombinacji modułów z macierzy `combo` i uruchamia w nim `verify`, testy integracyjne oraz `docker build`. Nowy moduł kitu dopisz do macierzy.
 - Workflow `.github/workflows/docker-platforms.yml` buduje obraz z `Dockerfile` natywnie na amd64 (`ubuntu-latest`) i arm64 (`ubuntu-24.04-arm`) i uruchamia w nim `prisma --version`, bo silniki Prismy są per architektura. Zmiana `Dockerfile`, `.dockerignore` albo zależności go uruchamia.
 - Egress check ([ADR-66](../docs/adrs/66-the-app-calls-only-configured-endpoints-and-the-build-fetches-only-packages.md)):
-  paczka `kit/egress-check/` (nie workspace; `npm ci --prefix kit/egress-check`, testy `npm test --prefix kit/egress-check`,
-  typy `npm run typecheck --prefix kit/egress-check`). Lokalnie: `npm run check --prefix kit/egress-check -- --storage local`
+  paczka `gato/egress-check/` (nie workspace; `npm ci --prefix gato/egress-check`, testy `npm test --prefix gato/egress-check`,
+  typy `npm run typecheck --prefix gato/egress-check`). Lokalnie: `npm run check --prefix gato/egress-check -- --storage local`
   (albo `s3`); buduje obraz z checkoutu, uruchamia `docker-compose.selfhost.yml` w sieci `internal: true` we własnym
   projekcie Compose z katalogu tymczasowego i kończy się kodem 1, gdy któryś kontener próbował wyjść z sieci. `--keep`
   zostawia stos, `--image`/`--tools-image` używają gotowych obrazów. CI: `.github/workflows/egress-check.yml` na PR-ach,
@@ -111,23 +111,23 @@ Zasady dla plików tylko kitu (`kit/`, pakiety narzędzi `packages/gato-cli` i `
   `packages/env/**`, `package-lock.json` albo sam check, oraz ręcznie (`workflow_dispatch`); dwie nogi: `local` i `s3`.
 - Fixture modułu projektu (`packages/gato-cli/src/__tests__/fixtures/project-module/`) jest używane przez `assemble`; zmiana kontraktu `projectModules` wymaga jego aktualizacji.
 - Fixture `invoices` (`packages/gato-cli/src/__tests__/fixtures/invoices-module/`, manifest w `manifest.json`) to test kontraktu punktów rozszerzeń: `assemble` dla kombinacji `uploads` i `all` kopiuje go do projektu, uruchamia `generate`, migrację, `doctor --files` (bez zmienionych plików Gato), testy jednostkowe i integracyjne fixture'u oraz `build`. Zmiana albo usunięcie klucza `stable`, którego używa (`dashboard.sections`, `uploads.delete`, `organizations.member-removed`, `dashboard.home`), wymaga aktualizacji fixture'u w tym samym PR.
-- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `kit/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy każdym pushu na `main`: `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `kit/kit.json`, uruchamia `kit sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
+- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy każdym pushu na `main`: `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `kit sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
 - Po wydaniu `release.yml` wywołuje `.github/workflows/docker-publish.yml` (`workflow_call`) z wydaną wersją i publikuje obraz `ghcr.io/webamigos/gatojs` (`X.Y.Z`, `X.Y`, `latest`); sam tag `v<wersja>` niczego nie uruchamia, bo wskazuje commit `[skip ci]` ([ADR-67](../docs/adrs/67-projects-publish-their-own-multi-arch-image.md)).
-- `version` w `kit/kit.json` (i `kitVersion` w `.wa/kit.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `kit/modules/*.json` podbijasz ręcznie, potem `npm run wa -- kit sync`.
-- Paczka `kit/release/`: `npm ci --prefix kit/release`, testy `npm test --prefix kit/release` (job `release-scripts` w `kit.yml`). Nie dodawaj semantic-release do root `package.json`: trafiłby do projektów.
-- Opis dla użytkowników CLI: `kit/README.md`.
+- `version` w `gato/gato.json` (i `gatoVersion` w `.gato/state.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `gato/modules/*.json` podbijasz ręcznie, potem `npm run gato -- state sync`.
+- Paczka `gato/release/`: `npm ci --prefix gato/release`, testy `npm test --prefix gato/release` (job `release-scripts` w `gatojs.yml`). Nie dodawaj semantic-release do root `package.json`: trafiłby do projektów.
+- Opis dla użytkowników CLI: `gato/README.md`.
 
 ## Agent skills
 
 ### Layout
 
 Skills shipped to projects live in `.agents/skills/<name>/SKILL.md` (owned by `core`, read natively by Codex and Cursor).
-`.claude/skills/<name>` is a git-ignored link created by `npm run wa -- skills link`, `generate` and `postinstall`
+`.claude/skills/<name>` is a git-ignored link created by `npm run gato -- skills link`, `generate` and `postinstall`
 ([ADR-72](../docs/adrs/72-project-skills-live-in-agents-skills-and-claude-gets-links.md)). Edit skills only in `.agents/skills/`.
 
 ### Issue tracker
 
-Issues live in GitHub Issues of `webamigos/wa-kit` (`gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues of `webamigos/gatojs` (`gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -142,3 +142,8 @@ Single-context: `GLOSSARY.md` at the root (created lazily), decisions as ADR fil
 - A new decision is an ADR file in `docs/adrs/NN-<decision-as-a-title>.md`, in English, from `docs/adrs/TEMPLATE.md`, with the next free number. Format and numbering: `docs/adrs/README.md`.
 - Before nontrivial work, skim the titles in `docs/lessons.md` for the area you touch and read the matching lessons.
 - After a nontrivial correction or a non-obvious gotcha, add or extend a lesson in `docs/lessons/` and its line in `docs/lessons.md` (format in that file).
+
+## Stuby zgodności
+
+- `kit/kit.json`, `kit/modules/*.json` i `.wa/bin/wa.mjs` to stuby dla starych CLI (do 1.0, ADR-80): stary CLI czyta te ścieżki z repozytorium źródłowego i bez nich zbudowałby zepsuty projekt. Są w `gatoOnly`, nie trafiają do projektów; test zgodności pilnuje, żeby zgadzały się z `gato/gato.json` i `gato/modules/*.json`.
+- Stary npmowy `gato kit sync` zapisuje nieśledzony `.wa/kit.json`; usuń go. `gato update` migruje projekt z `.wa/` do `.gato/` jednorazowo.

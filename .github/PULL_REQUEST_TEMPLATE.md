@@ -13,7 +13,7 @@
 - [ ] Tests added or updated; a bug fix has a test that fails without the fix
 - [ ] Queries and commands on organization data go through `getOrgContext()` / `requireModuleAccess()` and filter by `organizationId`; commands call `assertServiceModeConfirmed`
 - [ ] No edits to generated files or `gato:*` regions (`npm run gato -- generate` run instead)
-- [ ] Changed kit files: owning module `version` bumped in `kit/modules/<module>.json` and `npm run gato -- kit sync` run
+- [ ] Changed GatoJS files: owning module `version` bumped in `gato/modules/<module>.json` and `npm run gato -- state sync` run
 - [ ] User-facing text added to both `pl` and `en` messages
 - [ ] Prisma schema change: migration notes for projects included
 - [ ] A decision worth recording has an ADR in `docs/adrs/`; a non-obvious gotcha has a lesson in `docs/lessons/` and a line in `docs/lessons.md`

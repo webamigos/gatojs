@@ -75,7 +75,7 @@ The TLS examples and the upgrade path have not been run (not verified).
 | `minio`, `minio-init` | from the `uploads` module | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `uploads`. |
 
 There is no mail relay in the stack (see [Mail](#mail)). Modules add their services and variables through the regions
-`# wa:services:start/end` and `# wa:modules:start/end`, which `npm run wa -- generate` fills from the manifests.
+`# gato:services:start/end` and `# gato:modules:start/end`, which `npm run gato -- generate` fills from the manifests.
 
 ## Requirements
 
@@ -115,7 +115,7 @@ Fill every empty value. One command per secret:
 | `ENCRYPTION_MASTER_KEY` (`encryption`) | `openssl rand -hex 32` | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup. |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`uploads`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password. |
 
-The `generate` field of a variable in `.wa/kit.json` (`modules.<name>.manifest.env`) names its kind: `secret-32` and
+The `generate` field of a variable in `.gato/state.json` (`modules.<name>.manifest.env`) names its kind: `secret-32` and
 `secret-64` are random strings of that many bytes, `hex-32` is 32 bytes written as 64 hex characters.
 
 Then set:
@@ -207,7 +207,7 @@ What it changes:
 
 `npm run admin:create` is not a seed and works in every environment. The test suites check it too: the e2e database
 reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
-`npm run wa -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
+`npm run gato -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
 
 ## Files (`uploads`)
 
@@ -432,7 +432,7 @@ Run it in the same shell as the restore, or define `dc` and `WITH_MINIO` again f
 
 1. Back up ([Back up](#back-up)). This is the set a failed upgrade restores.
 2. Move the project to the new GatoJS version in a development checkout, not on the server:
-   `npm run wa -- update <version>`, resolve conflicts, create the migrations the new schema needs
+   `npm run gato -- update <version>`, resolve conflicts, create the migrations the new schema needs
    (`npx prisma migrate dev --name <name>`), run `npm run verify`, commit.
 3. Compare the variables: a new line in `.env.selfhost.example` goes into `.env.selfhost` before the start.
 
@@ -701,7 +701,7 @@ against Kubernetes 1.31; an install on a live cluster has not been run (not veri
 The egress check runs this stack on a Docker network with no way out and fails if any container tries to leave it.
 The rule it enforces is [ADR-66](adrs/66-the-app-calls-only-configured-endpoints-and-the-build-fetches-only-packages.md):
 at runtime the app connects only to what you configured (database, mail relay, S3 endpoint, OpenTelemetry). It lives
-in the GatoJS repository (`kit/egress-check`, not copied into projects) and runs in CI on pull requests that touch the
+in the GatoJS repository (`gato/egress-check`, not copied into projects) and runs in CI on pull requests that touch the
 `Dockerfile`, this Compose file, `.env.selfhost.example`, the mailer, uploads, `packages/env` or the lockfile
 (`.github/workflows/egress-check.yml`, legs `local` and `s3`).
 
@@ -734,13 +734,13 @@ locally).
 
 ### Run it on your own host
 
-From a checkout of the GatoJS repository (or a project into which you copied `kit/egress-check`), with Docker and
+From a checkout of the GatoJS repository (or a project into which you copied `gato/egress-check`), with Docker and
 Node.js 22:
 
 ```bash
-npm ci --prefix kit/egress-check
-npm run check --prefix kit/egress-check -- --storage local
-npm run check --prefix kit/egress-check -- --storage s3
+npm ci --prefix gato/egress-check
+npm run check --prefix gato/egress-check -- --storage local
+npm run check --prefix gato/egress-check -- --storage s3
 ```
 
 `--keep` leaves the stack, images and temporary directory for inspection (the run prints the Compose project name);
@@ -770,4 +770,4 @@ covers only what ran.
 
 The check covers runtime only: building the image still downloads npm packages and base images (decision 8.4 of the
 self-hosting spec). It sees only what the scenario and the containers' start do; a feature with its own outbound path
-needs a step in `kit/egress-check/src/scenario.ts`.
+needs a step in `gato/egress-check/src/scenario.ts`.

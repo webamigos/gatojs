@@ -445,6 +445,9 @@ The migration does not write ahead of the update. It produces **planned writes**
 4. `writeUpdate` applies overlay writes and plan writes in one pass (a plan write wins on the same path), writes
    `.gato/state.json` and removes `.wa/kit.json`. The rollback (`rollbackUpdate`, `update.ts:179`) remembers and
    restores every touched path, including `.wa/kit.json`, and removes `.gato/state.json` when it did not exist.
+   Before planning, `update` also converts the old-format **base** snapshot (the files of the base tag: markers, scripts,
+   `.gitignore`) with the same steps, so the three-way merge compares like with like. Kit files migrated by a step that
+   have no planner entry are reported as `merged` (T4).
 5. `--dry-run` prints the migration steps first ("migrate: move .wa/kit.json to .gato/state.json", …), then the plan,
    and writes nothing.
 
@@ -492,6 +495,7 @@ Files that the three-way merge updates without a step: `.claude/settings.json`, 
 | present, tracked in `HEAD` | present, untracked | the legacy file wins; the untracked one is moved to `.gato/state.json.bak` (8.2) and then replaced. This is the leftover of an undone migration: `git restore . && git clean -fd` restores `.wa/kit.json` and `.gitignore`, and `git clean` keeps the then-ignored `.gato/state.json` |
 | present, untracked | present, tracked | the new file wins; `.wa/kit.json` is removed |
 | both tracked and different | | stop: `Both .wa/kit.json and .gato/state.json exist and differ; keep the right one, commit, and run update again` |
+| both untracked and different | | stop with an error: neither file is in `HEAD`, so there is no history to tell which one is the project's; the CLI names both paths and asks to keep one, commit it and run `update` again (T1 behaviour) |
 | absent | absent | `No .gato/state.json …` (7.2) |
 
 `update` needs git (`assertCleanTree`), so "tracked" is always answerable (`git ls-files --error-unmatch`).
