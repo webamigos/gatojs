@@ -10,7 +10,7 @@ import {
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
-import { cloneKitVersion } from "../../kit/source.js";
+import { cloneSourceVersion } from "../../source/fetch.js";
 import { spawnRunner } from "../../process/runner.js";
 import type { Runner } from "../../process/runner.js";
 import { update } from "../update.js";
@@ -92,7 +92,7 @@ function cleanupWarnings(): string[] {
 }
 
 async function cloneTag(kitDir: string, version: string): Promise<string> {
-  return cloneKitVersion({
+  return cloneSourceVersion({
     source: kitDir,
     version,
     runner: spawnRunner,

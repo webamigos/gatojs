@@ -25,12 +25,12 @@ import { projectNames } from "../assemble/project-names.js";
 import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { generate } from "../generate/index.js";
-import { assemblableFiles } from "../kit/files.js";
-import { readSourceKitConfig } from "../kit/kit-config.js";
+import { assemblableFiles } from "../source/files.js";
+import { readSourceConfig } from "../source/config.js";
 import { readSourceManifests } from "../source/config.js";
-import type { KitConfig } from "../kit/kit-config.js";
-import { assertSupportedKitFormat } from "../kit/kit-format.js";
-import { writeKitState } from "../manifest/kit-state.js";
+import type { SourceConfig } from "../source/config.js";
+import { assertSupportedGatoFormat } from "../source/format.js";
+import { writeState } from "../manifest/state.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 import type { Prompter, SelectChoice } from "../process/prompter.js";
 import type { Runner } from "../process/runner.js";
@@ -136,7 +136,7 @@ async function discardAssembly(dir: string, existed: boolean): Promise<void> {
 async function assemble(input: {
   options: CreateOptions;
   projectDir: string;
-  config: KitConfig;
+  config: SourceConfig;
   manifests: ModuleManifest[];
   names: ProjectNames;
   locales: Locale[];
@@ -173,14 +173,14 @@ async function assemble(input: {
   await writeFile(
     packageLockPath,
     projectPackageLock(await readFile(packageLockPath, "utf8"), {
-      kitOnly: config.kitOnly,
+      kitOnly: config.gatoOnly,
       names,
     }),
   );
-  await writeKitState(projectDir, {
+  await writeState(projectDir, {
     kitVersion: config.version,
     kitRepo: config.repo,
-    kitFormat: config.kitFormat,
+    kitFormat: config.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales,
     modules,
@@ -313,8 +313,8 @@ export async function create(
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
   assertKitDir(options.kitDir);
-  const config = await readSourceKitConfig(options.kitDir);
-  assertSupportedKitFormat(config.kitFormat);
+  const config = await readSourceConfig(options.kitDir);
+  assertSupportedGatoFormat(config.gatoFormat);
   const available = await readSourceManifests(options.kitDir);
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;

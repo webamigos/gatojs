@@ -16,15 +16,11 @@ import {
 } from "../assemble/package-json.js";
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { generate } from "../generate/index.js";
-import { assemblableFiles } from "../kit/files.js";
-import { readSourceKitConfig } from "../kit/kit-config.js";
+import { assemblableFiles } from "../source/files.js";
+import { readSourceConfig } from "../source/config.js";
 import { readSourceManifests } from "../source/config.js";
-import { resolveKitSource } from "../kit/source.js";
-import {
-  GATO_STATE_PATH,
-  readKitState,
-  writeKitState,
-} from "../manifest/kit-state.js";
+import { resolveSource } from "../source/fetch.js";
+import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import type { Runner } from "../process/runner.js";
 
 export type AddOptions = {
@@ -132,7 +128,7 @@ async function rollbackAdd(input: {
 
 export async function add(options: AddOptions): Promise<{ added: string[] }> {
   const { projectDir, module, kitDir, runner, log } = options;
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   if (module in state.modules) {
     throw new Error(`Module ${module} is already installed`);
   }
@@ -141,7 +137,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
       `Module ${module} is a project module; rename it or remove its projectModules entry`,
     );
   }
-  const config = await readSourceKitConfig(kitDir);
+  const config = await readSourceConfig(kitDir);
   const manifests = await readSourceManifests(kitDir);
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules),
@@ -203,7 +199,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
       packageJson = addDependencies(packageJson, manifest);
     }
     await writeFile(packageJsonPath, packageJson);
-    await writeKitState(projectDir, { ...state, modules });
+    await writeState(projectDir, { ...state, modules });
   } catch (error) {
     await rollbackAdd({
       projectDir,
@@ -246,10 +242,10 @@ export async function addFromSource(options: {
   log: (line: string) => void;
   tmpRoot: string;
 }): Promise<{ added: string[] }> {
-  const state = await readKitState(options.projectDir);
+  const state = await readState(options.projectDir);
   const tmpDir = await mkdtemp(join(options.tmpRoot, "gato-add-"));
   try {
-    const kitDir = await resolveKitSource({
+    const kitDir = await resolveSource({
       kitFlag: options.kitFlag,
       envSource: options.envSource,
       state,

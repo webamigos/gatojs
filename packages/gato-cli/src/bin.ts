@@ -26,8 +26,8 @@ import { list } from "./commands/list.js";
 import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
 import { readSourceManifests } from "./source/config.js";
-import { resolveKitSource } from "./kit/source.js";
-import { GATO_STATE_PATH, readKitState } from "./manifest/kit-state.js";
+import { resolveSource } from "./source/fetch.js";
+import { GATO_STATE_PATH, readState } from "./manifest/state.js";
 import {
   cliDependency,
   commandPrefix,
@@ -47,14 +47,14 @@ const identity: CliIdentity = {
 
 async function listCommand(kit: string | null): Promise<void> {
   const projectDir = process.cwd();
-  const state = await readKitState(projectDir);
+  const state = await readState(projectDir);
   const tmpDir = await mkdtemp(join(tmpdir(), "gato-list-"));
   try {
     let available: Awaited<ReturnType<typeof readSourceManifests>> | null =
       null;
     let availableError: string | null = null;
     try {
-      const kitDir = await resolveKitSource({
+      const kitDir = await resolveSource({
         kitFlag: kit,
         envSource: kitSourceFromEnv(process.env),
         state,

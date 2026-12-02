@@ -5,15 +5,12 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { REGION_FILES } from "../generate/targets.js";
 import {
-  assertSupportedKitFormat,
+  assertSupportedGatoFormat,
   SUPPORTED_BASE_FORMATS,
-  SUPPORTED_KIT_FORMATS,
-} from "../kit/kit-format.js";
-import {
-  parseStateFile,
-  validateProjectModules,
-} from "../manifest/kit-state.js";
-import type { KitState } from "../manifest/schema.js";
+  SUPPORTED_GATO_FORMATS,
+} from "../source/format.js";
+import { parseStateFile, validateProjectModules } from "../manifest/state.js";
+import type { GatoState } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
 import { findLegacyMentions } from "./leftovers.js";
@@ -42,7 +39,7 @@ export const STATE_BACKUP_PATH = ".gato/state.json.bak";
 export const FIRST_GATO_VERSION = "0.60.0";
 
 export interface ProjectState {
-  state: KitState;
+  state: GatoState;
   legacyPresent: boolean;
   backupCurrent: boolean;
   steps: string[];
@@ -106,7 +103,7 @@ function fromMigrated({
   gatoRepo,
   gatoFormat,
   ...rest
-}: MigratedState): KitState {
+}: MigratedState): GatoState {
   return {
     kitVersion: gatoVersion,
     kitRepo: gatoRepo,
@@ -115,9 +112,9 @@ function fromMigrated({
   };
 }
 
-function parseCurrent(raw: string, supported: readonly number[]): KitState {
+function parseCurrent(raw: string, supported: readonly number[]): GatoState {
   const state = parseStateFile(raw);
-  assertSupportedKitFormat(state.kitFormat, supported);
+  assertSupportedGatoFormat(state.kitFormat, supported);
   return state;
 }
 
@@ -125,7 +122,7 @@ function contentOf(side: StateFileSide): string {
   return side.content as string;
 }
 
-function migratedLegacy(legacy: StateFileSide): KitState {
+function migratedLegacy(legacy: StateFileSide): GatoState {
   return fromMigrated(migrateLegacyState(contentOf(legacy), LEGACY_STATE_PATH));
 }
 
@@ -147,7 +144,7 @@ export async function readProjectState(
   let result: ProjectState;
   if (resolution === "use-current") {
     result = {
-      state: parseCurrent(contentOf(current), SUPPORTED_KIT_FORMATS),
+      state: parseCurrent(contentOf(current), SUPPORTED_GATO_FORMATS),
       legacyPresent: false,
       backupCurrent: false,
       steps: [],

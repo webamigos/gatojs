@@ -1,6 +1,6 @@
 import { contentHash } from "../assemble/hash.js";
 import { compareCodePoint } from "../compare.js";
-import type { KitState } from "../manifest/schema.js";
+import type { GatoState } from "../manifest/schema.js";
 
 export type EjectedFile = { path: string; reason: string; unchanged: boolean };
 
@@ -13,7 +13,7 @@ export type GatoFilesReport = {
 
 const UNHASHED = new Set(["managed", "seed"]);
 
-export function recordedHashes(state: KitState): Map<string, string> {
+export function recordedHashes(state: GatoState): Map<string, string> {
   return new Map(
     Object.values(state.modules).flatMap((entry) =>
       Object.entries(entry.files),
@@ -21,14 +21,14 @@ export function recordedHashes(state: KitState): Map<string, string> {
   );
 }
 
-export function gatoFileHashes(state: KitState): Map<string, string> {
+export function gatoFileHashes(state: GatoState): Map<string, string> {
   return new Map(
     [...recordedHashes(state)].filter(([, hash]) => !UNHASHED.has(hash)),
   );
 }
 
 export async function checkGatoFiles(input: {
-  state: KitState;
+  state: GatoState;
   readProject: (path: string) => Promise<Buffer | null>;
 }): Promise<GatoFilesReport> {
   const { state } = input;

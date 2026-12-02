@@ -1,7 +1,7 @@
 import { contentHash } from "../assemble/hash.js";
 import { compareCodePoint } from "../compare.js";
 import { mergeFile } from "./merge.js";
-import type { KitFile, KitSnapshot } from "./snapshot.js";
+import type { KitFile, SourceSnapshot } from "./snapshot.js";
 
 export type PlanAction =
   "updated" | "merged" | "added" | "removed" | "conflict" | "needs decision";
@@ -17,8 +17,8 @@ export type PlannedFile = {
 export type UpdatePlan = { files: PlannedFile[]; mismatchedBase: string[] };
 
 type PlanInput = {
-  base: KitSnapshot;
-  target: KitSnapshot;
+  base: SourceSnapshot;
+  target: SourceSnapshot;
   recordedHashes: Record<string, string>;
   readProject: (path: string) => Promise<Buffer | null>;
 };

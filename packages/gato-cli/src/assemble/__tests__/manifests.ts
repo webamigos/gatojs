@@ -1,4 +1,4 @@
-import type { KitConfig } from "../../kit/kit-config.js";
+import type { SourceConfig } from "../../source/config.js";
 import type { ModuleManifest } from "../../manifest/schema.js";
 
 export function manifestOf(
@@ -25,11 +25,11 @@ export function manifestOf(
   };
 }
 
-export const testConfig: KitConfig = {
+export const testConfig: SourceConfig = {
   version: "0.1.0",
   repo: "https://github.com/webamigos/wa-kit.git",
-  kitFormat: 2,
-  kitOnly: ["kit/**"],
+  gatoFormat: 2,
+  gatoOnly: ["kit/**"],
   placeholders: {
     projectName: "WA App",
     projectSlug: "wa-app",

@@ -50,7 +50,10 @@ export function withGeneratedSecrets(
   let text = envText;
   for (const { name, kind } of variables) {
     const line = new RegExp(`^${name}=.*$`, "m");
-    text = text.replace(line, () => `${name}=${generateSecret(kind, randomBytes)}`);
+    text = text.replace(
+      line,
+      () => `${name}=${generateSecret(kind, randomBytes)}`,
+    );
   }
   return text;
 }

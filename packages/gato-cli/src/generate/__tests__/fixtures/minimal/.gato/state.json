@@ -8,10 +8,7 @@
         "name": "core",
         "version": "1.0.0",
         "description": "core",
-        "files": [
-          "src/features/auth/**",
-          "src/features/missing/**"
-        ],
+        "files": ["src/features/auth/**", "src/features/missing/**"],
         "env": [
           {
             "name": "DATABASE_URL",
@@ -27,9 +24,7 @@
         "name": "demo",
         "version": "1.0.0",
         "description": "demo",
-        "files": [
-          "src/features/demo/**"
-        ],
+        "files": ["src/features/demo/**"],
         "env": [
           {
             "name": "DEMO_TOKEN",

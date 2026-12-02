@@ -1,8 +1,8 @@
 import { compareCodePoint, compareModuleNames } from "../compare.js";
-import type { KitState, ModuleManifest } from "../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 
 export type ListOptions = {
-  state: KitState;
+  state: GatoState;
   available: ModuleManifest[] | null;
   availableError: string | null;
   log: (line: string) => void;
