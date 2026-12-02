@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 import type { GatoState } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { readSourceConfig } from "./config.js";
+import type { SourceConfig } from "./config.js";
 
 const REMOTE_PREFIXES = ["https://", "ssh://", "file://", "git@"];
 
@@ -47,13 +48,17 @@ async function cloneKit(input: {
   return target;
 }
 
-export async function cloneSourceVersion(input: {
+type CloneInput = {
   source: string;
   version: string;
   runner: Runner;
   tmpDir: string;
   name: string;
-}): Promise<string> {
+};
+
+export async function cloneSourceCheckout(
+  input: CloneInput,
+): Promise<{ dir: string; config: SourceConfig }> {
   const target = await cloneKit(input);
   const config = await readSourceConfig(target);
   if (config.version !== input.version) {
@@ -61,7 +66,11 @@ export async function cloneSourceVersion(input: {
       `GatoJS checkout in ${target} has version ${config.version}, expected ${input.version}`,
     );
   }
-  return target;
+  return { dir: target, config };
+}
+
+export async function cloneSourceVersion(input: CloneInput): Promise<string> {
+  return (await cloneSourceCheckout(input)).dir;
 }
 
 export function sourceLocation(input: {
