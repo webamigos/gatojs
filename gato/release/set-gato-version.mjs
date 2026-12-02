@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SEMVER =
@@ -11,12 +11,12 @@ function assertValidVersion(version) {
   }
 }
 
-function assertTopLevelVersion(kitJsonText) {
-  const parsed = JSON.parse(kitJsonText);
+function assertTopLevelVersion(jsonText, label = "kit.json") {
+  const parsed = JSON.parse(jsonText);
   const isObject =
     parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
   if (!isObject || typeof parsed.version !== "string") {
-    throw new Error("kit.json has no top-level version string");
+    throw new Error(`${label} has no top-level version string`);
   }
 }
 
@@ -65,20 +65,40 @@ function topLevelVersionValueRange(kitJsonText) {
   throw new Error("kit.json has no top-level version string");
 }
 
+function replaceTopLevelVersion(jsonText, version) {
+  const [start, end] = topLevelVersionValueRange(jsonText);
+  return `${jsonText.slice(0, start)}"${version}"${jsonText.slice(end)}`;
+}
+
 export function setKitVersion(kitJsonText, version) {
   assertValidVersion(version);
   assertTopLevelVersion(kitJsonText);
-  const [start, end] = topLevelVersionValueRange(kitJsonText);
-  return `${kitJsonText.slice(0, start)}"${version}"${kitJsonText.slice(end)}`;
+  return replaceTopLevelVersion(kitJsonText, version);
 }
 
-function main([version, path = "kit/kit.json"]) {
-  const file = resolve(process.cwd(), path);
-  const updated = setKitVersion(readFileSync(file, "utf8"), version);
-  writeFileSync(file, updated);
+const VERSIONED_FILES = ["gato/gato.json", "kit/kit.json"];
+
+export function setGatoVersion(version, rootDir = process.cwd()) {
+  assertValidVersion(version);
+  const files = VERSIONED_FILES.map((relativePath) => {
+    const path = join(rootDir, relativePath);
+    const text = readFileSync(path, "utf8");
+    assertTopLevelVersion(text, relativePath);
+    return { path, text };
+  });
+  for (const { path, text } of files) {
+    writeFileSync(path, replaceTopLevelVersion(text, version));
+  }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function main([version]) {
+  setGatoVersion(version, process.cwd());
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   try {
     main(process.argv.slice(2));
   } catch (error) {
