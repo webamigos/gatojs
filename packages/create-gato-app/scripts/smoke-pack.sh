@@ -158,9 +158,9 @@ registry_app="$work_dir/registry-app"
   fail "a project without --cli-source should depend on gato-cli ^$gato_version"
 kit_only_lock_entries=$(node -e '
   const lock = require(process.argv[1]);
-  const kitOnly = Object.keys(lock.packages).filter((key) => /(^|\/)(gato-cli|create-gato-app)$/.test(key) || /^packages\/(gato-cli|create-gato-app)\//.test(key));
-  if (lock.name !== "registry-app") kitOnly.push(`name ${lock.name}`);
-  console.log(kitOnly.join(" "));
+  const repositoryOnly = Object.keys(lock.packages).filter((key) => /(^|\/)(gato-cli|create-gato-app)$/.test(key) || /^packages\/(gato-cli|create-gato-app)\//.test(key));
+  if (lock.name !== "registry-app") repositoryOnly.push(`name ${lock.name}`);
+  console.log(repositoryOnly.join(" "));
 ' "$registry_app/package-lock.json")
 [ -z "$kit_only_lock_entries" ] ||
   fail "the project lockfile keeps kit-only entries: $kit_only_lock_entries"
