@@ -104,7 +104,7 @@ async function readAuth(): Promise<string> {
 }
 
 describe("updateFromSource — bundel projektu", () => {
-  it("klonuje v0.2.0 do katalogu wa-update-* i przekazuje pracę bundlowi klonu z --from-kit i --kit, w katalogu projektu", async () => {
+  it("klonuje v0.2.0 do katalogu gato-update-* i przekazuje pracę bundlowi klonu z --from-source i --source, w katalogu projektu", async () => {
     const result = await run({ install: true });
     expect(result).toEqual({ exitCode: 0 });
     expect(runner).toHaveBeenCalledTimes(2);
@@ -121,17 +121,17 @@ describe("updateFromSource — bundel projektu", () => {
       kitDir,
     ]);
     const clonePath = clonePathOf(clone as Parameters<Runner>);
-    expect(clonePath.startsWith(`${tmpRoot}/wa-update-`)).toBe(true);
-    expect(clonePath).toMatch(/\/wa-update-[^/]+\/target$/);
+    expect(clonePath.startsWith(`${tmpRoot}/gato-update-`)).toBe(true);
+    expect(clonePath).toMatch(/\/gato-update-[^/]+\/target$/);
     expect(node).toEqual([
       "node",
       [
         join(clonePath, ".gato/bin/gato.mjs"),
         "update",
         "0.2.0",
-        "--from-kit",
+        "--from-source",
         clonePath,
-        "--kit",
+        "--source",
         kitDir,
       ],
       dir,
@@ -149,9 +149,9 @@ describe("updateFromSource — bundel projektu", () => {
           join(clonePath, ".gato/bin/gato.mjs"),
           "update",
           "0.2.0",
-          "--from-kit",
+          "--from-source",
           clonePath,
-          "--kit",
+          "--source",
           kitDir,
           "--dry-run",
           "--no-install",
@@ -169,9 +169,9 @@ describe("updateFromSource — bundel projektu", () => {
       join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
-      "--from-kit",
+      "--from-source",
       clonePath,
-      "--kit",
+      "--source",
       kitDir,
       "--dry-run",
     ]);
@@ -185,15 +185,15 @@ describe("updateFromSource — bundel projektu", () => {
       join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
-      "--from-kit",
+      "--from-source",
       clonePath,
-      "--kit",
+      "--source",
       kitDir,
       "--no-install",
     ]);
   });
 
-  it("bez --kit źródłem jest WA_KIT_SOURCE i to ono trafia do --kit procesu potomnego", async () => {
+  it("bez --source źródłem jest GATO_SOURCE i to ono trafia do --source procesu potomnego", async () => {
     await run({ kit: null, install: true }, { envSource: kitDir });
     const [clone] = callsOf("git");
     expect(clone?.[1][7]).toBe(kitDir);
@@ -202,14 +202,14 @@ describe("updateFromSource — bundel projektu", () => {
       join(clonePath, ".gato/bin/gato.mjs"),
       "update",
       "0.2.0",
-      "--from-kit",
+      "--from-source",
       clonePath,
-      "--kit",
+      "--source",
       kitDir,
     ]);
   });
 
-  it("katalog wa-update-* znika po udanej delegacji, a projekt zostaje bez zmian", async () => {
+  it("katalog gato-update-* znika po udanej delegacji, a projekt zostaje bez zmian", async () => {
     const before = await snapshotDir(dir, IGNORE);
     await run();
     expect(await readdir(tmpRoot)).toEqual([]);
@@ -251,7 +251,7 @@ describe("updateFromSource — bundel projektu", () => {
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("bundleKitDir z katalogiem kit/ bez gato/gato.json jest bundlem projektu i deleguje do node z --from-kit", async () => {
+  it("bundleKitDir z katalogiem kit/ bez gato/gato.json jest bundlem projektu i deleguje do node z --from-source", async () => {
     const bundleDir = await makeTempDir("wa-kit-bundle-");
     await mkdir(join(bundleDir, "kit"));
     await writeFile(join(bundleDir, "kit", "README.md"), "inny plik\n");
@@ -259,7 +259,7 @@ describe("updateFromSource — bundel projektu", () => {
     expect(result).toEqual({ exitCode: 0 });
     const nodeCalls = callsOf("node");
     expect(nodeCalls).toHaveLength(1);
-    expect(nodeCalls[0]?.[1]).toContain("--from-kit");
+    expect(nodeCalls[0]?.[1]).toContain("--from-source");
   });
 });
 
@@ -323,14 +323,14 @@ describe("updateFromSource — bundel z klonu kitu", () => {
     expect(clones).toHaveLength(2);
     expect(clones).toEqual(
       expect.arrayContaining([
-        ["v0.1.0", expect.stringMatching(/\/wa-update-[^/]+\/base$/)],
-        ["v0.2.0", expect.stringMatching(/\/wa-update-[^/]+\/target$/)],
+        ["v0.1.0", expect.stringMatching(/\/gato-update-[^/]+\/base$/)],
+        ["v0.2.0", expect.stringMatching(/\/gato-update-[^/]+\/target$/)],
       ]),
     );
   });
 });
 
-describe("updateFromSource — --from-kit", () => {
+describe("updateFromSource — --from-source", () => {
   it("z prawdziwym klonem 0.2.0 aktualizuje pliki w procesie, bez node, i sprząta katalog tymczasowy", async () => {
     const fromKit = await cloneTag("0.2.0");
     const result = await run({ fromKit }, { bundleKitDir: fromKit });
@@ -344,7 +344,7 @@ describe("updateFromSource — --from-kit", () => {
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("klon wskazany przez --from-kit w innej wersji niż docelowa kończy się błędem bez zmian w projekcie", async () => {
+  it("klon wskazany przez --from-source w innej wersji niż docelowa kończy się błędem bez zmian w projekcie", async () => {
     const fromKit = await cloneTag("0.1.0");
     const before = await snapshotDir(dir, IGNORE);
     await expect(run({ fromKit }, { bundleKitDir: fromKit })).rejects.toThrow(
@@ -355,7 +355,7 @@ describe("updateFromSource — --from-kit", () => {
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("--from-kit z klonem 0.2.0 i bundlem z wa-kit 0.1.0: wersji bundla nie sprawdza, aktualizuje w procesie bez node", async () => {
+  it("--from-source z klonem 0.2.0 i bundlem z wa-kit 0.1.0: wersji bundla nie sprawdza, aktualizuje w procesie bez node", async () => {
     const fromKit = await cloneTag("0.2.0");
     const bundleKit = await cloneTag("0.1.0");
     const result = await run({ fromKit }, { bundleKitDir: bundleKit });
@@ -365,7 +365,7 @@ describe("updateFromSource — --from-kit", () => {
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("--from-kit z --dry-run nie zmienia projektu i nie woła node", async () => {
+  it("--from-source z --dry-run nie zmienia projektu i nie woła node", async () => {
     const fromKit = await cloneTag("0.2.0");
     const before = await snapshotDir(dir, IGNORE);
     const result = await run(

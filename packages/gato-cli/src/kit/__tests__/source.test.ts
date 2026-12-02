@@ -71,11 +71,11 @@ describe("resolveKitSource", () => {
         tmpDir,
       }),
     ).rejects.toThrow(
-      `Kit in ${kitDir} has version 0.1.0, the project uses 9.9.9`,
+      `GatoJS checkout in ${kitDir} has version 0.1.0, the project uses 9.9.9`,
     );
   });
 
-  it("niezgodna wersja lokalnego kitu z WA_KIT_SOURCE też kończy się błędem", async () => {
+  it("niezgodna wersja lokalnego kitu z GATO_SOURCE też kończy się błędem", async () => {
     const kitDir = await makeKitRepo("kit");
     await expect(
       resolveKitSource({
@@ -101,7 +101,7 @@ describe("resolveKitSource", () => {
     ).rejects.toThrow("has version 0.1.0, the project uses 9.9.9");
   });
 
-  it("kitFlag ma pierwszeństwo przed WA_KIT_SOURCE i state.kitRepo", async () => {
+  it("kitFlag ma pierwszeństwo przed GATO_SOURCE i state.kitRepo", async () => {
     const flagKit = await makeKitRepo("kit");
     const envKit = await makeKitRepo("kit");
     const repoKit = await makeKitRepo("kit");
@@ -115,7 +115,7 @@ describe("resolveKitSource", () => {
     expect(source).toBe(flagKit);
   });
 
-  it("WA_KIT_SOURCE ma pierwszeństwo przed state.kitRepo, gdy brak kitFlag", async () => {
+  it("GATO_SOURCE ma pierwszeństwo przed state.kitRepo, gdy brak kitFlag", async () => {
     const envKit = await makeKitRepo("kit");
     const repoKit = await makeKitRepo("kit");
     const source = await resolveKitSource({
@@ -128,7 +128,7 @@ describe("resolveKitSource", () => {
     expect(source).toBe(envKit);
   });
 
-  it("state.kitRepo jest użyte, gdy brak kitFlag i WA_KIT_SOURCE", async () => {
+  it("state.kitRepo jest użyte, gdy brak kitFlag i GATO_SOURCE", async () => {
     const repoKit = await makeKitRepo("kit");
     const source = await resolveKitSource({
       kitFlag: null,
@@ -148,7 +148,7 @@ describe("resolveKitSource", () => {
       runner,
       tmpDir,
     });
-    expect(source).toBe(join(tmpDir, "wa-kit"));
+    expect(source).toBe(join(tmpDir, "gato"));
     expect(runner).toHaveBeenCalledTimes(1);
     expect(runner).toHaveBeenCalledWith(
       "git",
@@ -163,7 +163,7 @@ describe("resolveKitSource", () => {
         "--quiet",
         "--",
         "https://example.com/org/wa-kit.git",
-        join(tmpDir, "wa-kit"),
+        join(tmpDir, "gato"),
       ],
       expect.any(String),
     );
@@ -177,7 +177,7 @@ describe("resolveKitSource", () => {
       runner,
       tmpDir,
     });
-    expect(source).toBe(join(tmpDir, "wa-kit"));
+    expect(source).toBe(join(tmpDir, "gato"));
     expect(runner).toHaveBeenCalledWith(
       "git",
       [
@@ -191,7 +191,7 @@ describe("resolveKitSource", () => {
         "--quiet",
         "--",
         "git@github.com:webamigos/wa-kit.git",
-        join(tmpDir, "wa-kit"),
+        join(tmpDir, "gato"),
       ],
       expect.any(String),
     );
@@ -218,7 +218,7 @@ describe("resolveKitSource", () => {
           runner,
           tmpDir,
         }),
-      ).rejects.toThrow(`Invalid kit source: ${value}`);
+      ).rejects.toThrow(`Invalid GatoJS source: ${value}`);
       expect(runner).not.toHaveBeenCalled();
     },
   );
@@ -249,7 +249,7 @@ describe("resolveKitSource", () => {
           runner,
           tmpDir,
         }),
-      ).rejects.toThrow(`Invalid kit source: ${value}`);
+      ).rejects.toThrow(`Invalid GatoJS source: ${value}`);
       expect(runner).not.toHaveBeenCalled();
     },
   );
@@ -269,7 +269,7 @@ describe("resolveKitSource", () => {
         runner,
         tmpDir,
       });
-      expect(source).toBe(join(tmpDir, "wa-kit"));
+      expect(source).toBe(join(tmpDir, "gato"));
       expect(runner).toHaveBeenCalledTimes(1);
       expect(runner).toHaveBeenCalledWith(
         "git",
@@ -284,7 +284,7 @@ describe("resolveKitSource", () => {
           "--quiet",
           "--",
           url,
-          join(tmpDir, "wa-kit"),
+          join(tmpDir, "gato"),
         ],
         expect.any(String),
       );
@@ -326,7 +326,7 @@ describe("resolveKitSource", () => {
         tmpDir,
       }),
     ).rejects.toThrow(
-      "Could not fetch GatoJS v0.1.0 from https://example.com/org/wa-kit.git. Check access (gh auth status) or pass --kit <path>",
+      "Could not fetch GatoJS v0.1.0 from https://example.com/org/wa-kit.git. Check access (gh auth status) or pass --source <path>",
     );
   });
 
@@ -347,7 +347,7 @@ describe("resolveKitSource", () => {
     expect((error as Error).cause).toBe(failure);
   });
 
-  it("nieistniejące repo przez prawdziwy git kończy się podpowiedzią gh auth status i --kit", async () => {
+  it("nieistniejące repo przez prawdziwy git kończy się podpowiedzią gh auth status i --source", async () => {
     await expect(
       resolveKitSource({
         kitFlag: "file:///nie/istnieje.git",
@@ -357,7 +357,7 @@ describe("resolveKitSource", () => {
         tmpDir,
       }),
     ).rejects.toThrow(
-      "Could not fetch GatoJS v0.1.0 from file:///nie/istnieje.git. Check access (gh auth status) or pass --kit <path>",
+      "Could not fetch GatoJS v0.1.0 from file:///nie/istnieje.git. Check access (gh auth status) or pass --source <path>",
     );
   });
 });
@@ -434,7 +434,7 @@ describe("cloneKitVersion", () => {
         name: "brak",
       }),
     ).rejects.toThrow(
-      `Could not fetch GatoJS v9.9.9 from ${repo}. Check access (gh auth status) or pass --kit <path>`,
+      `Could not fetch GatoJS v9.9.9 from ${repo}. Check access (gh auth status) or pass --source <path>`,
     );
   });
 
@@ -450,7 +450,7 @@ describe("cloneKitVersion", () => {
         name: "zly",
       }),
     ).rejects.toThrow(
-      `Kit in ${join(tmpDir, "zly")} has version 0.2.0, expected 0.3.0`,
+      `GatoJS checkout in ${join(tmpDir, "zly")} has version 0.2.0, expected 0.3.0`,
     );
   });
 
@@ -557,7 +557,7 @@ describe("cloneKitVersion", () => {
 
 describe("kitSourceLocation", () => {
   it.each(["-x", "ext::sh", "ext::sh -c touch% /tmp/x"])(
-    "flaga --kit=%s jest odrzucona jako nieprawidłowe źródło",
+    "flaga --source=%s jest odrzucona jako nieprawidłowe źródło",
     (value) => {
       expect(() =>
         kitSourceLocation({
@@ -565,17 +565,17 @@ describe("kitSourceLocation", () => {
           envSource: undefined,
           state: baseState,
         }),
-      ).toThrow(`Invalid kit source: ${value}`);
+      ).toThrow(`Invalid GatoJS source: ${value}`);
     },
   );
 
-  it("WA_KIT_SOURCE zaczynające się od myślnika jest odrzucone", () => {
+  it("GATO_SOURCE zaczynające się od myślnika jest odrzucone", () => {
     expect(() =>
       kitSourceLocation({ kitFlag: null, envSource: "-x", state: baseState }),
-    ).toThrow("Invalid kit source: -x");
+    ).toThrow("Invalid GatoJS source: -x");
   });
 
-  it("bez flagi i WA_KIT_SOURCE zwraca state.kitRepo", () => {
+  it("bez flagi i GATO_SOURCE zwraca state.kitRepo", () => {
     expect(
       kitSourceLocation({
         kitFlag: null,
@@ -585,7 +585,7 @@ describe("kitSourceLocation", () => {
     ).toBe("https://github.com/webamigos/wa-kit.git");
   });
 
-  it("flaga ma pierwszeństwo przed WA_KIT_SOURCE", () => {
+  it("flaga ma pierwszeństwo przed GATO_SOURCE", () => {
     expect(
       kitSourceLocation({
         kitFlag: "git@github.com:flaga/wa-kit.git",
@@ -595,7 +595,7 @@ describe("kitSourceLocation", () => {
     ).toBe("git@github.com:flaga/wa-kit.git");
   });
 
-  it("WA_KIT_SOURCE ma pierwszeństwo przed state.kitRepo", () => {
+  it("GATO_SOURCE ma pierwszeństwo przed state.kitRepo", () => {
     expect(
       kitSourceLocation({
         kitFlag: null,

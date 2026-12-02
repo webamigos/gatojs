@@ -10,20 +10,22 @@ import {
   usage,
 } from "../cli.js";
 
-const gato = { name: "gato", version: "1.2.3" } as const;
-const wa = { name: "wa", version: "1.2.3" } as const;
+const npm = { distribution: "npm", version: "1.2.3" } as const;
+const bundle = { distribution: "bundle", version: "1.2.3" } as const;
 
 function linesOf(text: string): string[] {
   return text.split("\n");
 }
 
 describe("usage", () => {
-  it("first line names the gato command", () => {
-    expect(linesOf(usage("gato"))[0]).toBe("Usage: gato <command> [options]");
+  it("first line of the npm distribution names the gato command", () => {
+    expect(linesOf(usage("npm"))[0]).toBe("Usage: gato <command> [options]");
   });
 
-  it("first line names the wa command", () => {
-    expect(linesOf(usage("wa"))[0]).toBe("Usage: wa <command> [options]");
+  it("first line of the bundle distribution names npm run gato --", () => {
+    expect(linesOf(usage("bundle"))[0]).toBe(
+      "Usage: npm run gato -- <command> [options]",
+    );
   });
 
   it.each([
@@ -32,92 +34,115 @@ describe("usage", () => {
     "  gato remove <module>",
     "  gato list",
     "  gato generate",
-    "  gato kit sync",
+    "  gato state sync",
     "  gato skills link",
     "  gato help",
     "  gato version",
-  ])("gato usage lists a line starting with %s", (prefix) => {
-    expect(linesOf(usage("gato")).some((line) => line.startsWith(prefix))).toBe(
+    "  gato doctor --files",
+    "  gato eject <file> --reason",
+    "  gato eject --undo <file>",
+  ])("npm usage lists a line starting with %s", (prefix) => {
+    expect(linesOf(usage("npm")).some((line) => line.startsWith(prefix))).toBe(
       true,
     );
   });
 
   it.each([
-    "  wa create <dir>",
-    "  wa add <module>",
-    "  wa remove <module>",
-    "  wa list",
-    "  wa generate",
-    "  wa kit sync",
-    "  wa skills link",
-    "  wa help",
-    "  wa version",
-  ])("wa usage lists a line starting with %s", (prefix) => {
-    expect(linesOf(usage("wa")).some((line) => line.startsWith(prefix))).toBe(
-      true,
-    );
+    "  npm run gato -- create <dir>",
+    "  npm run gato -- add <module>",
+    "  npm run gato -- remove <module>",
+    "  npm run gato -- list",
+    "  npm run gato -- generate",
+    "  npm run gato -- state sync",
+    "  npm run gato -- skills link",
+    "  npm run gato -- help",
+    "  npm run gato -- version",
+    "  npm run gato -- doctor --files",
+    "  npm run gato -- eject <file> --reason",
+    "  npm run gato -- eject --undo <file>",
+  ])("bundle usage lists a line starting with %s", (prefix) => {
+    expect(
+      linesOf(usage("bundle")).some((line) => line.startsWith(prefix)),
+    ).toBe(true);
   });
 
-  it("gato usage has no command line for wa", () => {
+  it("npm usage has no command line with the npm run prefix", () => {
     expect(
-      linesOf(usage("gato")).filter((line) => line.startsWith("  wa ")),
+      linesOf(usage("npm")).filter((line) => line.startsWith("  npm run")),
     ).toEqual([]);
   });
 
-  it("wa usage has no command line for gato", () => {
+  it("bundle usage has no bare gato command line", () => {
     expect(
-      linesOf(usage("wa")).filter((line) => line.startsWith("  gato ")),
+      linesOf(usage("bundle")).filter((line) => line.startsWith("  gato ")),
     ).toEqual([]);
   });
 
-  it.each(["gato", "wa"] as const)(
-    "%s usage mentions GATO_KIT_SOURCE and WA_KIT_SOURCE",
-    (name) => {
-      expect(usage(name)).toContain("GATO_KIT_SOURCE");
-      expect(usage(name)).toContain("WA_KIT_SOURCE");
+  it.each(["npm", "bundle"] as const)(
+    "%s usage lists state sync and no kit sync",
+    (distribution) => {
+      const lines = linesOf(usage(distribution));
+      expect(lines.filter((line) => line.endsWith("state sync"))).toHaveLength(
+        1,
+      );
+      expect(lines.filter((line) => line.includes("kit sync"))).toEqual([]);
     },
   );
-});
 
-describe("usage of skills link", () => {
+  it.each(["npm", "bundle"] as const)(
+    "%s usage documents --source and GATO_SOURCE only",
+    (distribution) => {
+      const text = usage(distribution);
+      expect(text).toContain("[--source <path|url>]");
+      expect(text).toContain("GATO_SOURCE");
+      expect(text).not.toContain("--kit");
+      expect(text).not.toContain("KIT_SOURCE");
+      expect(text).not.toContain("WA_");
+      expect(text).not.toContain("kitRepo");
+      expect(text).not.toContain(".wa/");
+    },
+  );
+
+  it("create usage documents --source <path>", () => {
+    expect(usage("npm")).toContain(
+      "[--no-git] [--source <path>] [--cli-source <tarball>]",
+    );
+  });
+
   it.each([
-    ["gato", "  gato skills link"],
-    ["wa", "  wa skills link"],
-  ] as const)("%s usage has the exact line %j", (name, line) => {
-    expect(linesOf(usage(name))).toContain(line);
+    ["npm", "  gato skills link"],
+    ["bundle", "  npm run gato -- skills link"],
+  ] as const)("%s usage has the exact line %j", (distribution, line) => {
+    expect(linesOf(usage(distribution))).toContain(line);
   });
 });
 
 describe("runMetaCommand", () => {
   it("empty argv prints usage to stderr and exits 1", () => {
-    const outcome = runMetaCommand([], gato);
-    expect(outcome).toEqual({
-      exitCode: 1,
-      stdout: null,
-      stderr: usage("gato"),
-    });
+    const outcome = runMetaCommand([], npm);
+    expect(outcome?.exitCode).toBe(1);
+    expect(outcome?.stdout).toBeNull();
+    expect(outcome?.stderr).toBe(usage("npm"));
     expect(outcome?.stderr?.startsWith("Usage: gato <command> [options]")).toBe(
       true,
     );
   });
 
-  it("empty argv for wa prints wa usage", () => {
-    const outcome = runMetaCommand([], wa);
+  it("empty argv for the bundle prints the npm run usage", () => {
+    const outcome = runMetaCommand([], bundle);
     expect(outcome?.exitCode).toBe(1);
-    expect(outcome?.stderr?.startsWith("Usage: wa <command> [options]")).toBe(
-      true,
-    );
+    expect(
+      outcome?.stderr?.startsWith("Usage: npm run gato -- <command> [options]"),
+    ).toBe(true);
   });
 
   it.each([["help"], ["--help"], ["-h"]])(
-    "%s prints gato usage to stdout and exits 0",
+    "%s prints npm usage to stdout and exits 0",
     (arg) => {
-      const outcome = runMetaCommand([arg], gato);
-      expect(outcome).toEqual({
-        exitCode: 0,
-        stdout: usage("gato"),
-        stderr: null,
-      });
+      const outcome = runMetaCommand([arg], npm);
+      expect(outcome?.exitCode).toBe(0);
+      expect(outcome?.stderr).toBeNull();
+      expect(outcome?.stdout).toBe(usage("npm"));
       expect(
         outcome?.stdout?.startsWith("Usage: gato <command> [options]"),
       ).toBe(true);
@@ -125,21 +150,22 @@ describe("runMetaCommand", () => {
   );
 
   it.each([["help"], ["--help"], ["-h"]])(
-    "%s for wa prints wa usage to stdout",
+    "%s for the bundle prints bundle usage to stdout",
     (arg) => {
-      const outcome = runMetaCommand([arg], wa);
-      expect(outcome?.exitCode).toBe(0);
-      expect(outcome?.stderr).toBeNull();
-      expect(outcome?.stdout?.startsWith("Usage: wa <command> [options]")).toBe(
-        true,
-      );
+      const outcome = runMetaCommand([arg], bundle);
+      expect(outcome?.stdout).toBe(usage("bundle"));
+      expect(
+        outcome?.stdout?.startsWith(
+          "Usage: npm run gato -- <command> [options]",
+        ),
+      ).toBe(true);
     },
   );
 
   it.each([["version"], ["--version"], ["-v"]])(
     "%s prints the identity version and exits 0",
     (arg) => {
-      expect(runMetaCommand([arg], gato)).toEqual({
+      expect(runMetaCommand([arg], npm)).toEqual({
         exitCode: 0,
         stdout: "1.2.3",
         stderr: null,
@@ -150,11 +176,9 @@ describe("runMetaCommand", () => {
   it.each([["version"], ["--version"], ["-v"]])(
     "%s prints another identity version verbatim",
     (arg) => {
-      expect(runMetaCommand([arg], { name: "wa", version: "0.1.0" })).toEqual({
-        exitCode: 0,
-        stdout: "0.1.0",
-        stderr: null,
-      });
+      expect(
+        runMetaCommand([arg], { distribution: "bundle", version: "0.1.0" }),
+      ).toEqual({ exitCode: 0, stdout: "0.1.0", stderr: null });
     },
   );
 
@@ -165,24 +189,22 @@ describe("runMetaCommand", () => {
     [["list"]],
     [["update", "1.0.0"]],
     [["generate"]],
-    [["kit", "sync"]],
+    [["state", "sync"]],
     [["skills", "link"]],
     [["doctor", "--files"]],
     [["doctor"]],
     [["eject", "src/a.ts", "--reason", "x"]],
     [["eject", "--undo", "src/a.ts"]],
   ])("known command %j is left to the caller", (argv) => {
-    expect(runMetaCommand(argv, gato)).toBeNull();
-    expect(runMetaCommand(argv, wa)).toBeNull();
+    expect(runMetaCommand(argv, npm)).toBeNull();
+    expect(runMetaCommand(argv, bundle)).toBeNull();
   });
 
   it("unknown command prints error and usage to stderr and exits 1", () => {
-    const outcome = runMetaCommand(["nope"], gato);
-    expect(outcome).toEqual({
-      exitCode: 1,
-      stdout: null,
-      stderr: "Unknown command: nope\n\n" + usage("gato"),
-    });
+    const outcome = runMetaCommand(["nope"], npm);
+    expect(outcome?.exitCode).toBe(1);
+    expect(outcome?.stdout).toBeNull();
+    expect(outcome?.stderr).toBe("Unknown command: nope\n\n" + usage("npm"));
     expect(
       outcome?.stderr?.startsWith(
         "Unknown command: nope\n\nUsage: gato <command> [options]",
@@ -190,35 +212,39 @@ describe("runMetaCommand", () => {
     ).toBe(true);
   });
 
-  it("unknown command for wa appends wa usage", () => {
-    const outcome = runMetaCommand(["nope"], wa);
+  it("unknown command for the bundle appends bundle usage", () => {
+    const outcome = runMetaCommand(["nope"], bundle);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
     expect(
       outcome?.stderr?.startsWith(
-        "Unknown command: nope\n\nUsage: wa <command> [options]",
+        "Unknown command: nope\n\nUsage: npm run gato -- <command> [options]",
       ),
     ).toBe(true);
   });
 
-  it("kit without a subcommand is unknown", () => {
-    const outcome = runMetaCommand(["kit"], gato);
+  it.each([
+    [["kit", "sync"], "kit sync"],
+    [["kit"], "kit"],
+    [["kit", "nope"], "kit"],
+    [["kit", "link", "extra"], "kit"],
+  ])("kit command %j is rejected as unknown", (argv) => {
+    const outcome = runMetaCommand(argv, npm);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
     expect(outcome?.stderr?.startsWith("Unknown command: kit\n\n")).toBe(true);
   });
 
-  it("kit with an unknown subcommand is unknown", () => {
-    const outcome = runMetaCommand(["kit", "nope"], gato);
-    expect(outcome?.exitCode).toBe(1);
-    expect(outcome?.stdout).toBeNull();
-    expect(outcome?.stderr?.startsWith("Unknown command: kit nope\n\n")).toBe(
-      true,
-    );
+  it("kit sync is unknown for the bundle too", () => {
+    expect(
+      runMetaCommand(["kit", "sync"], bundle)?.stderr?.startsWith(
+        "Unknown command: kit\n\n",
+      ),
+    ).toBe(true);
   });
 
   it("skills without a subcommand is unknown", () => {
-    const outcome = runMetaCommand(["skills"], gato);
+    const outcome = runMetaCommand(["skills"], npm);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
     expect(outcome?.stderr?.startsWith("Unknown command: skills\n\n")).toBe(
@@ -227,176 +253,193 @@ describe("runMetaCommand", () => {
   });
 
   it("skills with an unknown subcommand is unknown", () => {
-    const outcome = runMetaCommand(["skills", "nope"], gato);
+    const outcome = runMetaCommand(["skills", "nope"], npm);
     expect(outcome).toEqual({
       exitCode: 1,
       stdout: null,
-      stderr: "Unknown command: skills nope\n\n" + usage("gato"),
+      stderr: "Unknown command: skills nope\n\n" + usage("npm"),
     });
   });
 
   it("unknown skills subcommand message names skills and the subcommand, not extra arguments", () => {
-    const outcome = runMetaCommand(["skills", "nope", "extra"], wa);
+    const outcome = runMetaCommand(["skills", "nope", "extra"], bundle);
     expect(outcome?.exitCode).toBe(1);
     expect(
       outcome?.stderr?.startsWith("Unknown command: skills nope\n\n"),
     ).toBe(true);
   });
 
-  it("sync is not a skills subcommand and link is not a kit subcommand", () => {
-    expect(runMetaCommand(["skills", "sync"], gato)?.exitCode).toBe(1);
-    expect(runMetaCommand(["kit", "link"], gato)?.exitCode).toBe(1);
+  it("sync is not a skills subcommand and link is not a state subcommand", () => {
+    expect(runMetaCommand(["skills", "sync"], npm)?.exitCode).toBe(1);
+    expect(runMetaCommand(["state", "link"], npm)?.exitCode).toBe(1);
   });
 
   it("unknown command message names only the command word, not extra arguments", () => {
-    const outcome = runMetaCommand(["nope", "extra"], gato);
+    const outcome = runMetaCommand(["nope", "extra"], npm);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
     expect(outcome?.stderr?.startsWith("Unknown command: nope\n\n")).toBe(true);
   });
 
-  it("unknown kit subcommand message names kit and the subcommand, not extra arguments", () => {
-    const outcome = runMetaCommand(["kit", "nope", "extra"], gato);
-    expect(outcome?.exitCode).toBe(1);
-    expect(outcome?.stdout).toBeNull();
-    expect(outcome?.stderr?.startsWith("Unknown command: kit nope\n\n")).toBe(
-      true,
-    );
+  it("state without a subcommand is unknown", () => {
+    expect(runMetaCommand(["state"], npm)).toEqual({
+      exitCode: 1,
+      stdout: null,
+      stderr: "Unknown command: state\n\n" + usage("npm"),
+    });
   });
 
-  it("help flag after an unknown command does not turn it into help", () => {
-    const outcome = runMetaCommand(["nope", "--help"], gato);
+  it("state with another subcommand is unknown and names both words", () => {
+    expect(runMetaCommand(["state", "link", "extra"], npm)).toEqual({
+      exitCode: 1,
+      stdout: null,
+      stderr: "Unknown command: state link\n\n" + usage("npm"),
+    });
+  });
+
+  it("an unknown first word wins over help later in argv", () => {
+    const outcome = runMetaCommand(["nope", "--help"], npm);
     expect(outcome?.exitCode).toBe(1);
-    expect(outcome?.stdout).toBeNull();
     expect(outcome?.stderr?.startsWith("Unknown command: nope")).toBe(true);
   });
 
   it("help as the first argument wins over a following unknown word", () => {
-    expect(runMetaCommand(["--help", "nope"], gato)).toEqual({
+    expect(runMetaCommand(["--help", "nope"], npm)).toEqual({
       exitCode: 0,
-      stdout: usage("gato"),
+      stdout: usage("npm"),
       stderr: null,
     });
   });
 });
 
 describe("kitSourceFromEnv", () => {
-  it("GATO_KIT_SOURCE wins over WA_KIT_SOURCE", () => {
+  it("GATO_SOURCE is used", () => {
+    expect(kitSourceFromEnv({ GATO_SOURCE: "/a" })).toBe("/a");
+  });
+
+  it.each([
+    [{ GATO_KIT_SOURCE: "/a" }],
+    [{ WA_KIT_SOURCE: "/b" }],
+    [{ GATO_KIT_SOURCE: "/a", WA_KIT_SOURCE: "/b" }],
+    [{ GATO_KIT_SOURCE: "/a", GATO_SOURCE: "" }],
+    [{ WA_KIT_SOURCE: "/b", GATO_SOURCE: "" }],
+    [{ KIT_SOURCE: "/x" }],
+  ])("%j gives undefined because only GATO_SOURCE is read", (env) => {
+    expect(kitSourceFromEnv(env)).toBeUndefined();
+  });
+
+  it("GATO_SOURCE wins over the old variables", () => {
     expect(
-      kitSourceFromEnv({ GATO_KIT_SOURCE: "/a", WA_KIT_SOURCE: "/b" }),
-    ).toBe("/a");
-  });
-
-  it("WA_KIT_SOURCE alone is used", () => {
-    expect(kitSourceFromEnv({ WA_KIT_SOURCE: "/b" })).toBe("/b");
-  });
-
-  it("GATO_KIT_SOURCE alone is used", () => {
-    expect(kitSourceFromEnv({ GATO_KIT_SOURCE: "/a" })).toBe("/a");
-  });
-
-  it("empty GATO_KIT_SOURCE falls back to WA_KIT_SOURCE", () => {
-    expect(kitSourceFromEnv({ GATO_KIT_SOURCE: "", WA_KIT_SOURCE: "/b" })).toBe(
-      "/b",
-    );
+      kitSourceFromEnv({
+        GATO_SOURCE: "/new",
+        GATO_KIT_SOURCE: "/a",
+        WA_KIT_SOURCE: "/b",
+      }),
+    ).toBe("/new");
   });
 
   it("no variables give undefined", () => {
     expect(kitSourceFromEnv({})).toBeUndefined();
   });
 
-  it("both empty give undefined, not an empty string", () => {
-    expect(
-      kitSourceFromEnv({ GATO_KIT_SOURCE: "", WA_KIT_SOURCE: "" }),
-    ).toBeUndefined();
-  });
-
-  it("unrelated keys are ignored", () => {
-    expect(kitSourceFromEnv({ KIT_SOURCE: "/x" })).toBeUndefined();
+  it("an empty GATO_SOURCE gives undefined, not an empty string", () => {
+    expect(kitSourceFromEnv({ GATO_SOURCE: "" })).toBeUndefined();
   });
 
   test.prop([
     fc.string({ minLength: 1 }),
     fc.option(fc.string(), { nil: undefined }),
+    fc.option(fc.string(), { nil: undefined }),
   ])(
-    "a non-empty GATO_KIT_SOURCE is always returned verbatim",
-    (gatoSource, waSource) => {
+    "a non-empty GATO_SOURCE is always returned verbatim",
+    (source, oldGato, oldWa) => {
       expect(
         kitSourceFromEnv({
-          GATO_KIT_SOURCE: gatoSource,
-          WA_KIT_SOURCE: waSource,
+          GATO_SOURCE: source,
+          GATO_KIT_SOURCE: oldGato,
+          WA_KIT_SOURCE: oldWa,
         }),
-      ).toBe(gatoSource);
+      ).toBe(source);
     },
   );
 
   test.prop([
     fc.constantFrom<string | undefined>("", undefined),
     fc.string({ minLength: 1 }),
+    fc.string({ minLength: 1 }),
   ])(
-    "an empty or missing GATO_KIT_SOURCE yields a non-empty WA_KIT_SOURCE",
-    (gatoSource, waSource) => {
+    "without GATO_SOURCE the old variables never yield a value",
+    (source, oldGato, oldWa) => {
       expect(
         kitSourceFromEnv({
-          GATO_KIT_SOURCE: gatoSource,
-          WA_KIT_SOURCE: waSource,
+          GATO_SOURCE: source,
+          GATO_KIT_SOURCE: oldGato,
+          WA_KIT_SOURCE: oldWa,
         }),
-      ).toBe(waSource);
+      ).toBeUndefined();
     },
   );
 });
 
 describe("createKitDir", () => {
-  it("absolute --kit is used for gato", () => {
+  it("absolute --source is used for the npm distribution", () => {
     expect(
       createKitDir({
-        kitFlag: "/tmp/kit",
-        name: "gato",
-        bundleDir: "/x/.wa/bin",
+        kitFlag: "/tmp/src",
+        distribution: "npm",
+        bundleDir: "/x/.gato/bin",
       }),
-    ).toBe("/tmp/kit");
+    ).toBe("/tmp/src");
   });
 
-  it("absolute --kit wins over the bundle location for wa", () => {
+  it("absolute --source wins over the bundle location", () => {
     expect(
       createKitDir({
-        kitFlag: "/tmp/kit",
-        name: "wa",
-        bundleDir: "/x/.wa/bin",
+        kitFlag: "/tmp/src",
+        distribution: "bundle",
+        bundleDir: "/x/.gato/bin",
       }),
-    ).toBe("/tmp/kit");
+    ).toBe("/tmp/src");
   });
 
-  it.each(["gato", "wa"] as const)(
-    "relative --kit is resolved against the working directory for %s",
-    (name) => {
+  it.each(["npm", "bundle"] as const)(
+    "relative --source is resolved against the working directory for %s",
+    (distribution) => {
       expect(
-        createKitDir({ kitFlag: "some/kit", name, bundleDir: "/x/.wa/bin" }),
-      ).toBe(join(process.cwd(), "some/kit"));
+        createKitDir({
+          kitFlag: "some/src",
+          distribution,
+          bundleDir: "/x/.gato/bin",
+        }),
+      ).toBe(join(process.cwd(), "some/src"));
     },
   );
 
-  it("without --kit wa uses the checkout two levels above the bundle", () => {
+  it("without --source the bundle uses the checkout two levels above it", () => {
     expect(
-      createKitDir({ kitFlag: null, name: "wa", bundleDir: "/repo/.wa/bin" }),
+      createKitDir({
+        kitFlag: null,
+        distribution: "bundle",
+        bundleDir: "/repo/.gato/bin",
+      }),
     ).toBe("/repo");
   });
 
-  it.each(["/repo/.wa/bin", "/usr/lib/node_modules/gato-cli/dist"])(
-    "without --kit gato refuses to guess from bundle dir %s",
+  it.each(["/repo/.gato/bin", "/usr/lib/node_modules/gato-cli/dist"])(
+    "without --source the npm distribution refuses to guess from bundle dir %s",
     (bundleDir) => {
       expect(() =>
-        createKitDir({ kitFlag: null, name: "gato", bundleDir }),
-      ).toThrow(/^gato create needs --kit <path to a GatoJS checkout>$/);
+        createKitDir({ kitFlag: null, distribution: "npm", bundleDir }),
+      ).toThrow(/^gato create needs --source <path to a GatoJS checkout>$/);
     },
   );
 });
 
 describe("cliDependency", () => {
-  it("gato without a source depends on the caret of its own version", () => {
+  it("npm without a source depends on the caret of its own version", () => {
     expect(
       cliDependency({
-        name: "gato",
+        distribution: "npm",
         version: "0.2.0",
         cliSource: null,
         cwd: "/w",
@@ -404,10 +447,10 @@ describe("cliDependency", () => {
     ).toBe("^0.2.0");
   });
 
-  it("gato uses its own version, not a fixed one", () => {
+  it("npm uses its own version, not a fixed one", () => {
     expect(
       cliDependency({
-        name: "gato",
+        distribution: "npm",
         version: "1.10.3",
         cliSource: null,
         cwd: "/w",
@@ -418,7 +461,7 @@ describe("cliDependency", () => {
   it("a relative source is resolved against cwd and prefixed with file:", () => {
     expect(
       cliDependency({
-        name: "gato",
+        distribution: "npm",
         version: "0.2.0",
         cliSource: "pack/gato-cli-0.2.0.tgz",
         cwd: "/w",
@@ -429,7 +472,7 @@ describe("cliDependency", () => {
   it("a relative source with .. is normalised against cwd", () => {
     expect(
       cliDependency({
-        name: "gato",
+        distribution: "npm",
         version: "0.2.0",
         cliSource: "../pack/x.tgz",
         cwd: "/w/app",
@@ -440,7 +483,7 @@ describe("cliDependency", () => {
   it("an absolute source is kept and prefixed with file:", () => {
     expect(
       cliDependency({
-        name: "gato",
+        distribution: "npm",
         version: "0.2.0",
         cliSource: "/abs/x.tgz",
         cwd: "/w",
@@ -448,10 +491,10 @@ describe("cliDependency", () => {
     ).toBe("file:/abs/x.tgz");
   });
 
-  it("wa without a source adds no dependency", () => {
+  it("bundle without a source adds no dependency", () => {
     expect(
       cliDependency({
-        name: "wa",
+        distribution: "bundle",
         version: "0.2.0",
         cliSource: null,
         cwd: "/w",
@@ -459,10 +502,10 @@ describe("cliDependency", () => {
     ).toBeNull();
   });
 
-  it("wa with a source depends on the resolved file", () => {
+  it("bundle with a source depends on the resolved file", () => {
     expect(
       cliDependency({
-        name: "wa",
+        distribution: "bundle",
         version: "0.2.0",
         cliSource: "x.tgz",
         cwd: "/w",
@@ -470,10 +513,10 @@ describe("cliDependency", () => {
     ).toBe("file:/w/x.tgz");
   });
 
-  it("wa with an absolute source depends on that file", () => {
+  it("bundle with an absolute source depends on that file", () => {
     expect(
       cliDependency({
-        name: "wa",
+        distribution: "bundle",
         version: "0.2.0",
         cliSource: "/t/gato-cli-0.2.0.tgz",
         cwd: "/w",
@@ -484,70 +527,30 @@ describe("cliDependency", () => {
   const segment = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,7}$/);
 
   test.prop([
-    fc.constantFrom("gato" as const, "wa" as const),
+    fc.constantFrom("npm" as const, "bundle" as const),
     fc.array(segment, { minLength: 1, maxLength: 4 }),
-  ])("any absolute normalised source becomes file:<source>", (name, parts) => {
-    const source = `/${parts.join("/")}.tgz`;
-    expect(
-      cliDependency({ name, version: "0.2.0", cliSource: source, cwd: "/w" }),
-    ).toBe(`file:${source}`);
-  });
-});
-
-describe("doctor and eject in usage", () => {
-  it.each([
-    ["gato", "  gato doctor --files"],
-    ["gato", "  gato eject <file> --reason"],
-    ["gato", "  gato eject --undo <file>"],
-    ["wa", "  wa doctor --files"],
-    ["wa", "  wa eject --undo <file>"],
-    ["wa", "  wa eject <file> --reason"],
-  ] as const)("%s usage lists a line starting with %s", (name, prefix) => {
-    expect(linesOf(usage(name)).some((line) => line.startsWith(prefix))).toBe(
-      true,
-    );
-  });
+  ])(
+    "any absolute normalised source becomes file:<source>",
+    (distribution, parts) => {
+      const source = `/${parts.join("/")}.tgz`;
+      expect(
+        cliDependency({
+          distribution,
+          version: "0.2.0",
+          cliSource: source,
+          cwd: "/w",
+        }),
+      ).toBe(`file:${source}`);
+    },
+  );
 });
 
 describe("commandPrefix", () => {
-  it("gato runs its commands as gato", () => {
-    expect(commandPrefix("gato")).toBe("gato");
+  it("the npm distribution runs its commands as gato", () => {
+    expect(commandPrefix("npm")).toBe("gato");
   });
 
-  it("wa runs its commands through npm run gato --", () => {
-    expect(commandPrefix("wa")).toBe("npm run gato --");
-  });
-});
-
-describe("state sync", () => {
-  it.each(["gato", "wa"] as const)(
-    "%s usage has the exact line for state sync",
-    (name) => {
-      expect(linesOf(usage(name))).toContain(`  ${name} state sync`);
-    },
-  );
-
-  it.each([[["state", "sync"]], [["kit", "sync"]]])(
-    "%j is a known command left to the caller",
-    (argv) => {
-      expect(runMetaCommand(argv, gato)).toBeNull();
-      expect(runMetaCommand(argv, wa)).toBeNull();
-    },
-  );
-
-  it("state without a subcommand is unknown", () => {
-    expect(runMetaCommand(["state"], gato)).toEqual({
-      exitCode: 1,
-      stdout: null,
-      stderr: "Unknown command: state\n\n" + usage("gato"),
-    });
-  });
-
-  it("state with another subcommand is unknown and names both words", () => {
-    expect(runMetaCommand(["state", "link", "extra"], gato)).toEqual({
-      exitCode: 1,
-      stdout: null,
-      stderr: "Unknown command: state link\n\n" + usage("gato"),
-    });
+  it("the bundle distribution runs its commands through npm run gato --", () => {
+    expect(commandPrefix("bundle")).toBe("npm run gato --");
   });
 });

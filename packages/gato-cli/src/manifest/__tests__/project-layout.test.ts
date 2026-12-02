@@ -106,7 +106,7 @@ describe("readKitState reads only .gato/state.json", () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 12 });
     await expect(readKitState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses kit format 12; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 12; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 
@@ -114,7 +114,7 @@ describe("readKitState reads only .gato/state.json", () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 1 });
     await expect(readKitState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses kit format 1; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 1; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 });
@@ -149,7 +149,7 @@ describe("readKitState in the gato layout", () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 14 });
     await expect(readKitState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses kit format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 14; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 

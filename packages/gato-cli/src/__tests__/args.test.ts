@@ -92,7 +92,7 @@ describe("parseCreateArgs", () => {
     expect(parseCreateArgs(["acme", "--setup"]).setup).toBe(true);
   });
 
-  it("czyta --title, --admin-email, --yes i --kit", () => {
+  it("czyta --title, --admin-email, --yes i --source", () => {
     expect(
       parseCreateArgs([
         "acme",
@@ -101,7 +101,7 @@ describe("parseCreateArgs", () => {
         "--admin-email",
         "a@x.pl",
         "--yes",
-        "--kit",
+        "--source",
         "/opt/wa-kit",
       ]),
     ).toMatchObject({
@@ -164,9 +164,9 @@ describe("parseCreateArgs --cli-source", () => {
     );
   });
 
-  it("--cli-source does not change --kit", () => {
+  it("--cli-source does not change --source", () => {
     expect(
-      parseCreateArgs(["app", "--kit", "/k", "--cli-source", "/t/x.tgz"]),
+      parseCreateArgs(["app", "--source", "/k", "--cli-source", "/t/x.tgz"]),
     ).toMatchObject({ kit: "/k", cliSource: "/t/x.tgz" });
   });
 
@@ -191,8 +191,8 @@ describe("parseAddArgs", () => {
     });
   });
 
-  it("czyta --no-install i --kit", () => {
-    expect(parseAddArgs(["demo", "--no-install", "--kit", "x"])).toEqual({
+  it("czyta --no-install i --source", () => {
+    expect(parseAddArgs(["demo", "--no-install", "--source", "x"])).toEqual({
       module: "demo",
       kit: "x",
       install: false,
@@ -237,15 +237,15 @@ describe("parseUpdateArgs", () => {
     });
   });
 
-  it("czyta --kit, --dry-run, --no-install i --from-kit", () => {
+  it("czyta --source, --dry-run, --no-install i --from-source", () => {
     expect(
       parseUpdateArgs([
         "0.2.0",
-        "--kit",
+        "--source",
         "/k",
         "--dry-run",
         "--no-install",
-        "--from-kit",
+        "--from-source",
         "/c",
       ]),
     ).toEqual({
@@ -272,7 +272,7 @@ describe("parseUpdateArgs", () => {
   });
 
   it("opcje przed wersją są czytane tak samo", () => {
-    expect(parseUpdateArgs(["--kit=/k", "1.10.3-rc.1"])).toEqual({
+    expect(parseUpdateArgs(["--source=/k", "1.10.3-rc.1"])).toEqual({
       version: "1.10.3-rc.1",
       kit: "/k",
       fromKit: null,
@@ -281,10 +281,10 @@ describe("parseUpdateArgs", () => {
     });
   });
 
-  it("brak wersji zgłasza Specify the kit version", () => {
-    expect(() => parseUpdateArgs([])).toThrow("Specify the kit version");
+  it("brak wersji zgłasza Specify the GatoJS version", () => {
+    expect(() => parseUpdateArgs([])).toThrow("Specify the GatoJS version");
     expect(() => parseUpdateArgs(["--dry-run"])).toThrow(
-      "Specify the kit version",
+      "Specify the GatoJS version",
     );
   });
 
@@ -295,11 +295,11 @@ describe("parseUpdateArgs", () => {
   });
 
   it.each([
-    [["0.2.0", "--kit="], "Option --kit needs a value"],
-    [["0.2.0", "--kit", ""], "Option --kit needs a value"],
-    [["0.2.0", "--kit"], "Option --kit needs a value"],
-    [["0.2.0", "--from-kit="], "Option --from-kit needs a value"],
-    [["0.2.0", "--from-kit"], "Option --from-kit needs a value"],
+    [["0.2.0", "--source="], "Option --source needs a value"],
+    [["0.2.0", "--source", ""], "Option --source needs a value"],
+    [["0.2.0", "--source"], "Option --source needs a value"],
+    [["0.2.0", "--from-source="], "Option --from-source needs a value"],
+    [["0.2.0", "--from-source"], "Option --from-source needs a value"],
   ])("%j zgłasza %s", (argv, message) => {
     expect(messageOf(() => parseUpdateArgs(argv))).toBe(message);
   });
@@ -331,8 +331,8 @@ describe("parseListArgs", () => {
     expect(parseListArgs([])).toEqual({ kit: null });
   });
 
-  it("--kit x przekazuje źródło kitu", () => {
-    expect(parseListArgs(["--kit", "x"])).toEqual({ kit: "x" });
+  it("--source x przekazuje źródło kitu", () => {
+    expect(parseListArgs(["--source", "x"])).toEqual({ kit: "x" });
   });
 
   it("argument pozycyjny jest odrzucany z komunikatem Nieoczekiwany argument", () => {
@@ -419,8 +419,8 @@ describe("błędy opcji po polsku", () => {
   });
 
   it("opcja z wartością bez wartości", () => {
-    expect(messageOf(() => parseAddArgs(["auth", "--kit"]))).toBe(
-      "Option --kit needs a value",
+    expect(messageOf(() => parseAddArgs(["auth", "--source"]))).toBe(
+      "Option --source needs a value",
     );
     expect(messageOf(() => parseCreateArgs(["acme", "--title"]))).toBe(
       "Option --title needs a value",
@@ -429,8 +429,8 @@ describe("błędy opcji po polsku", () => {
 
   it("opcja z wartością, po której stoi inna opcja", () => {
     expect(
-      messageOf(() => parseAddArgs(["auth", "--kit", "--no-install"])),
-    ).toBe("Option --kit needs a value");
+      messageOf(() => parseAddArgs(["auth", "--source", "--no-install"])),
+    ).toBe("Option --source needs a value");
   });
 
   it("flaga z wartością", () => {
@@ -442,8 +442,8 @@ describe("błędy opcji po polsku", () => {
   it.each([
     () => parseAddArgs(["auth", "--foo"]),
     () => parseAddArgs(["auth", "-x"]),
-    () => parseAddArgs(["auth", "--kit"]),
-    () => parseAddArgs(["auth", "--kit", "--no-install"]),
+    () => parseAddArgs(["auth", "--source"]),
+    () => parseAddArgs(["auth", "--source", "--no-install"]),
     () => parseRemoveArgs(["auth", "--force=1"]),
     () => parseListArgs(["--foo"]),
     () => parseCreateArgs(["acme", "--title"]),
@@ -457,31 +457,34 @@ describe("błędy opcji po polsku", () => {
   });
 });
 
-describe("pusta wartość --kit", () => {
+describe("pusta wartość --source", () => {
   it.each([
-    ["add --kit=", () => parseAddArgs(["demo", "--kit="])],
+    ["add --source=", () => parseAddArgs(["demo", "--source="])],
     [
-      "add --kit z pustym argumentem",
-      () => parseAddArgs(["demo", "--kit", ""]),
+      "add --source z pustym argumentem",
+      () => parseAddArgs(["demo", "--source", ""]),
     ],
-    ["list --kit=", () => parseListArgs(["--kit="])],
-    ["list --kit z pustym argumentem", () => parseListArgs(["--kit", ""])],
-    ["create --kit=", () => parseCreateArgs(["acme", "--kit="])],
+    ["list --source=", () => parseListArgs(["--source="])],
     [
-      "create --kit z pustym argumentem",
-      () => parseCreateArgs(["acme", "--kit", ""]),
+      "list --source z pustym argumentem",
+      () => parseListArgs(["--source", ""]),
     ],
-  ])("%s zgłasza Option --kit needs a value", (_nazwa, run) => {
-    expect(messageOf(run)).toBe("Option --kit needs a value");
+    ["create --source=", () => parseCreateArgs(["acme", "--source="])],
+    [
+      "create --source z pustym argumentem",
+      () => parseCreateArgs(["acme", "--source", ""]),
+    ],
+  ])("%s zgłasza Option --source needs a value", (_nazwa, run) => {
+    expect(messageOf(run)).toBe("Option --source needs a value");
   });
 
-  it("niepusty --kit jest przekazywany w add, list i create", () => {
-    expect(parseAddArgs(["demo", "--kit", "x"]).kit).toBe("x");
-    expect(parseListArgs(["--kit=x"]).kit).toBe("x");
-    expect(parseCreateArgs(["acme", "--kit", "x"]).kit).toBe("x");
+  it("niepusty --source jest przekazywany w add, list i create", () => {
+    expect(parseAddArgs(["demo", "--source", "x"]).kit).toBe("x");
+    expect(parseListArgs(["--source=x"]).kit).toBe("x");
+    expect(parseCreateArgs(["acme", "--source", "x"]).kit).toBe("x");
   });
 
-  it("brak --kit daje null w add, list i create", () => {
+  it("brak --source daje null w add, list i create", () => {
     expect(parseAddArgs(["demo"]).kit).toBeNull();
     expect(parseListArgs([]).kit).toBeNull();
     expect(parseCreateArgs(["acme"]).kit).toBeNull();
@@ -526,11 +529,11 @@ describe("rozróżnianie opcji z wartością i flag w komunikatach", () => {
   });
 
   it("opcja string bez wartości wymaga wartości w create i list", () => {
-    expect(messageOf(() => parseCreateArgs(["acme", "--kit"]))).toBe(
-      "Option --kit needs a value",
+    expect(messageOf(() => parseCreateArgs(["acme", "--source"]))).toBe(
+      "Option --source needs a value",
     );
-    expect(messageOf(() => parseListArgs(["--kit"]))).toBe(
-      "Option --kit needs a value",
+    expect(messageOf(() => parseListArgs(["--source"]))).toBe(
+      "Option --source needs a value",
     );
     expect(messageOf(() => parseCreateArgs(["acme", "--admin-email"]))).toBe(
       "Option --admin-email needs a value",
@@ -539,8 +542,8 @@ describe("rozróżnianie opcji z wartością i flag w komunikatach", () => {
 
   it("opcja string zakończona flagą wymaga wartości", () => {
     expect(
-      messageOf(() => parseAddArgs(["auth", "--kit", "--no-install"])),
-    ).toBe("Option --kit needs a value");
+      messageOf(() => parseAddArgs(["auth", "--source", "--no-install"])),
+    ).toBe("Option --source needs a value");
   });
 });
 
@@ -551,7 +554,7 @@ describe("parseDoctorArgs", () => {
 
   it("without --files reports that only wa doctor --files is implemented", () => {
     expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Only wa doctor --files is implemented; run it with --files",
+      "Only gato doctor --files is implemented; run it with --files",
     );
   });
 
@@ -608,8 +611,8 @@ describe("parseEjectArgs", () => {
     });
   });
 
-  it("--undo with --kit passes the kit source", () => {
-    expect(parseEjectArgs(["--undo", "src/a.ts", "--kit", "/k"])).toEqual({
+  it("--undo with --source passes the kit source", () => {
+    expect(parseEjectArgs(["--undo", "src/a.ts", "--source", "/k"])).toEqual({
       file: "src/a.ts",
       reason: null,
       undo: true,
@@ -632,15 +635,43 @@ describe("parseEjectArgs", () => {
     ],
     [["--undo", "src/a.ts", "--reason", "x"], "--undo takes no --reason"],
     [
-      ["src/a.ts", "--reason", "x", "--kit", "/k"],
-      "--kit is only used with --undo",
+      ["src/a.ts", "--reason", "x", "--source", "/k"],
+      "--source is only used with --undo",
     ],
     [["src/a.ts", "b", "--reason", "x"], "Unexpected argument: b"],
     [["--undo", "src/a.ts", "b"], "Unexpected argument: b"],
     [["src/a.ts", "--reason", "x", "--force"], "Unknown option: --force"],
     [["--undo=1", "src/a.ts"], "Option --undo takes no value"],
-    [["--undo", "src/a.ts", "--kit="], "Option --kit needs a value"],
+    [["--undo", "src/a.ts", "--source="], "Option --source needs a value"],
   ])("%j reports %s", (argv, message) => {
     expect(messageOf(() => parseEjectArgs(argv))).toBe(message);
+  });
+});
+
+describe("the retired kit flags", () => {
+  it.each([
+    ["update --kit", () => parseUpdateArgs(["1.0.0", "--kit", "x"]), "--kit"],
+    ["update --kit=", () => parseUpdateArgs(["1.0.0", "--kit=x"]), "--kit"],
+    [
+      "update --from-kit",
+      () => parseUpdateArgs(["1.0.0", "--from-kit", "x"]),
+      "--from-kit",
+    ],
+    ["add --kit", () => parseAddArgs(["demo", "--kit", "x"]), "--kit"],
+    ["list --kit", () => parseListArgs(["--kit", "x"]), "--kit"],
+    ["create --kit", () => parseCreateArgs(["acme", "--kit", "x"]), "--kit"],
+    [
+      "eject --undo --kit",
+      () => parseEjectArgs(["--undo", "src/a.ts", "--kit", "/k"]),
+      "--kit",
+    ],
+  ])("%s is rejected as an unknown option", (_name, run, option) => {
+    expect(messageOf(run)).toBe(`Unknown option: ${option}`);
+  });
+
+  it("update accepts --from-source and --source together", () => {
+    expect(
+      parseUpdateArgs(["2.0.0", "--from-source", "/t", "--source", "/s"]),
+    ).toMatchObject({ version: "2.0.0", kit: "/s", fromKit: "/t" });
   });
 });

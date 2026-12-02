@@ -516,7 +516,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     const before = await snapshotDir(setup.dir, IGNORE);
 
     await expect(run(setup, { version: "0.3.0" })).rejects.toThrow(
-      "Target kit has version 0.2.0, expected 0.3.0",
+      "Target GatoJS checkout has version 0.2.0, expected 0.3.0",
     );
 
     expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
@@ -1557,7 +1557,7 @@ describe("update: kitFormat, ejected and seed files", () => {
 
     await expect(run(setup)).rejects.toMatchObject({
       message:
-        "This project uses kit format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     });
 
     expect(await snapshotTree(setup.dir)).toEqual(before);

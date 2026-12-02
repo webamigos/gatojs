@@ -471,7 +471,7 @@ describe("8.4: which state file wins", () => {
     const before = await snapshotDir(dir, SNAPSHOT_IGNORE);
     await expect(runUpdate(dir)).rejects.toHaveProperty(
       "message",
-      "This project uses kit format 12; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 12; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(await snapshotDir(dir, SNAPSHOT_IGNORE)).toEqual(before);
   });

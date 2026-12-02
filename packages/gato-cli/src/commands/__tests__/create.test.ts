@@ -314,11 +314,11 @@ describe("create: składanie projektu", () => {
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });
 
-  it("a kitDir that does not exist is rejected with the --kit path", async () => {
+  it("a kitDir that does not exist is rejected with the --source path", async () => {
     const missingKit = join(tmp, "no-such-kit");
     await expect(
       messageOf(create(opts({ kitDir: missingKit, yes: true }))),
-    ).resolves.toBe(`--kit: ${missingKit} does not exist`);
+    ).resolves.toBe(`--source: ${missingKit} does not exist`);
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });
 
@@ -745,7 +745,7 @@ describe("create: kitFormat and seed files", () => {
     await expect(
       messageOf(create(opts({ target: dir, yes: true, install: true }))),
     ).resolves.toBe(
-      "This project uses kit format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(existsSync(dir)).toBe(false);
     expect(runner).not.toHaveBeenCalled();
@@ -756,7 +756,7 @@ describe("create: kitFormat and seed files", () => {
     const dir = join(tmp, "acme-shop");
     await mkdir(dir);
     await expect(create(opts({ target: dir, yes: true }))).rejects.toThrow(
-      "This project uses kit format 99; update gato-cli",
+      "This project uses GatoJS format 99; update gato-cli",
     );
     expect(await readdir(dir)).toEqual([]);
   });
@@ -768,7 +768,7 @@ describe("create: kitFormat and seed files", () => {
     await expect(
       messageOf(create(opts({ target: dir, modules: null, prompter }))),
     ).resolves.toBe(
-      "This project uses kit format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(prompter.ask).not.toHaveBeenCalled();
     expect(prompter.select).not.toHaveBeenCalled();
