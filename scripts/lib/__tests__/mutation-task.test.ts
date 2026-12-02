@@ -194,6 +194,17 @@ describe("taskStrykerConfig", () => {
     ).toEqual(["typescript"]);
   });
 
+  it("re-includes the generated vitest config after the ignored patterns", () => {
+    const { ignorePatterns } = taskStrykerConfig(base, options) as {
+      ignorePatterns: string[];
+    };
+    expect(ignorePatterns).toEqual([
+      "volumes",
+      "reports",
+      "!/reports/mutation-task/vitest.related.config.ts",
+    ]);
+  });
+
   it("does not mutate the base config object", () => {
     const snapshot = JSON.stringify(base);
     taskStrykerConfig(base, options);

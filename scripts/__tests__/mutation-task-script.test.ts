@@ -114,6 +114,19 @@ describe("mutation-task script", () => {
   );
 
   it(
+    "keeps the generated vitest config out of the ignored patterns",
+    () => {
+      const config = JSON.parse(run("scripts/lib/x.ts", "--dry-print").stdout);
+      expect(config.ignorePatterns).toEqual([
+        "reports",
+        "node_modules",
+        "!/reports/mutation-task/vitest.related.config.ts",
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "mutates the whole file with --all-lines and keeps the typescript checker with --checkers typescript",
     () => {
       write(
