@@ -1,28 +1,11 @@
-export const REGION_PREFIXES = ["wa", "gato"] as const;
-
-export type RegionPrefix = (typeof REGION_PREFIXES)[number];
-
-function hasMarker(lines: string[], prefix: RegionPrefix, marker: string) {
-  return lines.some(
-    (line) =>
-      line.includes(`${prefix}:${marker}:start`) ||
-      line.includes(`${prefix}:${marker}:end`),
-  );
-}
-
-export function regionPrefix(
-  content: string,
-  file: string,
-  marker: string,
-): RegionPrefix | null {
-  const lines = content.split(/\r?\n/);
-  const used = REGION_PREFIXES.filter((prefix) =>
-    hasMarker(lines, prefix, marker),
-  );
-  if (used.length > 1) {
-    throw new Error(`region ${marker} in ${file} mixes wa: and gato: markers`);
-  }
-  return used[0] ?? null;
+export function hasRegion(content: string, marker: string): boolean {
+  return content
+    .split(/\r?\n/)
+    .some(
+      (line) =>
+        line.includes(`gato:${marker}:start`) ||
+        line.includes(`gato:${marker}:end`),
+    );
 }
 
 export function replaceRegion(
@@ -31,8 +14,7 @@ export function replaceRegion(
   marker: string,
   body: string,
 ): string {
-  const prefix = regionPrefix(content, file, marker) ?? "wa";
-  const region = `${prefix}:${marker}`;
+  const region = `gato:${marker}`;
   const startToken = `${region}:start`;
   const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";

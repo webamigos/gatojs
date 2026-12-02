@@ -21,7 +21,7 @@ import { readSourceKitConfig } from "../kit/kit-config.js";
 import { readSourceManifests } from "../source/config.js";
 import { resolveKitSource } from "../kit/source.js";
 import {
-  kitStatePath,
+  GATO_STATE_PATH,
   readKitState,
   writeKitState,
 } from "../manifest/kit-state.js";
@@ -115,12 +115,9 @@ async function rollbackAdd(input: {
         restoreFile(join(projectDir, PACKAGE_JSON), input.originalPackageJson),
     },
     {
-      path: kitStatePath(projectDir),
+      path: GATO_STATE_PATH,
       run: () =>
-        restoreFile(
-          join(projectDir, kitStatePath(projectDir)),
-          input.originalKitState,
-        ),
+        restoreFile(join(projectDir, GATO_STATE_PATH), input.originalKitState),
     },
   ];
   for (const step of steps) {
@@ -178,7 +175,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
   const packageJsonPath = join(projectDir, PACKAGE_JSON);
   const originalPackageJson = await readFile(packageJsonPath, "utf8");
   const originalKitState = await readFile(
-    join(projectDir, kitStatePath(projectDir)),
+    join(projectDir, GATO_STATE_PATH),
     "utf8",
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);

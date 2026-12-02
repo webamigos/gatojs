@@ -4,7 +4,7 @@ import { GENERATED_FILES, generate } from "../generate/index.js";
 import { REGION_FILES } from "../generate/targets.js";
 import { resolveKitSource } from "../kit/source.js";
 import {
-  kitStatePath,
+  GATO_STATE_PATH,
   readKitState,
   writeKitState,
 } from "../manifest/kit-state.js";
@@ -26,7 +26,7 @@ async function gatoFilePath(
   const path = relative(resolve(projectDir), absolute).split(sep).join("/");
   if (GENERATED_FILES.includes(path)) {
     throw new Error(
-      `${path} is generated; change the manifest or module files and run npm run wa -- generate`,
+      `${path} is generated; change the manifest or module files and run npm run gato -- generate`,
     );
   }
   const hash = recordedHashes(state).get(path);
@@ -59,7 +59,7 @@ export async function eject(options: {
   const existing = state.ejected[path];
   if (existing !== undefined) {
     throw new Error(
-      `${path} is already ejected ("${existing.reason}"); edit its reason in .wa/kit.json`,
+      `${path} is already ejected ("${existing.reason}"); edit its reason in .gato/state.json`,
     );
   }
   const reason = options.reason.trim();
@@ -103,7 +103,7 @@ export async function undoEject(options: {
   const absolute = await insideProject(projectDir, path);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join(projectDir, kitStatePath(projectDir)),
+    join(projectDir, GATO_STATE_PATH),
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry]) => entry !== path),

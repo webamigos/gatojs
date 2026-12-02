@@ -2,12 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  GATO_STATE_PATH,
   parseStateFile,
-  projectLayout,
-  stateFilePath,
   writeKitState,
 } from "../manifest/kit-state.js";
-import type { ProjectLayout } from "../manifest/kit-state.js";
 import type { KitState, ModuleManifest } from "../manifest/schema.js";
 import { readSourceConfig, readSourceManifests } from "../source/config.js";
 import type { SourceConfig } from "../source/config.js";
@@ -29,12 +27,11 @@ async function readOptional(path: string): Promise<string | null> {
 
 function readExistingOwnState(
   raw: string | null,
-  layout: ProjectLayout,
 ): Pick<KitState, "projectModules" | "ejected"> {
   if (raw === null) {
     return { projectModules: {}, ejected: {} };
   }
-  const { projectModules, ejected } = parseStateFile(raw, layout);
+  const { projectModules, ejected } = parseStateFile(raw);
   return { projectModules, ejected };
 }
 
@@ -43,32 +40,27 @@ async function writeProjectState(
   config: SourceConfig,
   manifests: ModuleManifest[],
 ): Promise<boolean> {
-  const layout = projectLayout(dir);
-  const path = join(dir, stateFilePath(layout));
+  const path = join(dir, GATO_STATE_PATH);
   const before = await readOptional(path);
-  const { projectModules, ejected } = readExistingOwnState(before, layout);
-  await writeKitState(
-    dir,
-    {
-      kitVersion: config.version,
-      kitRepo: config.repo,
-      kitFormat: config.gatoFormat,
-      project: {
-        name: config.placeholders.projectName,
-        slug: config.placeholders.projectSlug,
-      },
-      locales: ["pl", "en"],
-      modules: Object.fromEntries(
-        manifests.map((manifest) => [
-          manifest.name,
-          { version: manifest.version, manifest, files: {} },
-        ]),
-      ),
-      projectModules,
-      ejected,
+  const { projectModules, ejected } = readExistingOwnState(before);
+  await writeKitState(dir, {
+    kitVersion: config.version,
+    kitRepo: config.repo,
+    kitFormat: config.gatoFormat,
+    project: {
+      name: config.placeholders.projectName,
+      slug: config.placeholders.projectSlug,
     },
-    layout,
-  );
+    locales: ["pl", "en"],
+    modules: Object.fromEntries(
+      manifests.map((manifest) => [
+        manifest.name,
+        { version: manifest.version, manifest, files: {} },
+      ]),
+    ),
+    projectModules,
+    ejected,
+  });
   return before !== (await readOptional(path));
 }
 
