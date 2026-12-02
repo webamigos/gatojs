@@ -531,7 +531,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--modules=",
       "--locales=pl,en",
       "--title=My App",
-      `--kit=${h.kitDir}`,
+      `--source=${h.kitDir}`,
     ]);
     expect(create.stdio).toBe("pipe");
     for (const name of [GIT_INIT, NPM_INSTALL, GIT_ADD, COMMIT]) {
@@ -616,7 +616,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
     await expect(
       run(["my-app", "--kit", "../kit", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(callNamed(h, GATO_CREATE).args.at(-1)).toBe(`--kit=${h.kitDir}`);
+    expect(callNamed(h, GATO_CREATE).args.at(-1)).toBe(`--source=${h.kitDir}`);
   });
 
   it("--cli-source i --admin-email trafiają do gato create", async () => {
@@ -649,7 +649,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--title=My App",
       "--admin-email=a@b.co",
       "--cli-source=/t/gato-cli.tgz",
-      `--kit=${h.kitDir}`,
+      `--source=${h.kitDir}`,
     ]);
   });
 });
@@ -1043,7 +1043,7 @@ describe("run: pytania interaktywne", () => {
       "--modules=uploads",
       "--locales=pl",
       "--title=Sklep",
-      `--kit=${h.kitDir}`,
+      `--source=${h.kitDir}`,
     ]);
     expect(h.calls.some((call) => call.command === "docker")).toBe(false);
     expect(await projectEnv(h)).toContain("STORAGE_PROVIDER=local");
@@ -1327,7 +1327,7 @@ describe("run: pobieranie kitu", () => {
       "git",
       "git",
     ]);
-    expect(callNamed(h, GATO_CREATE).args.at(-1)).toBe(`--kit=${tmp}/kit`);
+    expect(callNamed(h, GATO_CREATE).args.at(-1)).toBe(`--source=${tmp}/kit`);
     expect(h.removed).toEqual([tmp]);
     expect(h.events.indexOf("remove")).toBeGreaterThan(
       h.events.indexOf(`spawn ${GATO_CREATE}`),
