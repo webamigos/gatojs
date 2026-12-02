@@ -21,8 +21,8 @@ const CI_YML = [
   "      - name: Install dependencies",
   "        run: npm ci",
   "",
-  "      # wa:ci-integration:start",
-  "      # wa:ci-integration:end",
+  "      # gato:ci-integration:start",
+  "      # gato:ci-integration:end",
   "",
   "      - name: Integration tests",
   "        run: npm run test:integration",
@@ -62,8 +62,13 @@ async function makeProject(
   );
   await put(
     dir,
-    ".wa/kit.json",
-    JSON.stringify({ kitVersion: "0.0.0", locales: ["pl"], modules: entries }),
+    ".gato/state.json",
+    JSON.stringify({
+      gatoVersion: "0.0.0",
+      gatoFormat: 13,
+      locales: ["pl"],
+      modules: entries,
+    }),
   );
   for (const name of Object.keys(modules)) {
     await put(dir, `src/features/${name}/module.ts`, "export default {};");
@@ -113,12 +118,12 @@ describe("generate: region ci-integration", () => {
         "      - name: Install dependencies",
         "        run: npm ci",
         "",
-        "      # wa:ci-integration:start",
+        "      # gato:ci-integration:start",
         "      - name: Start storage",
         "        run: docker compose up -d minio",
         "      - name: Wait for storage",
         "        run: ./wait.sh",
-        "      # wa:ci-integration:end",
+        "      # gato:ci-integration:end",
         "",
         "      - name: Integration tests",
         "        run: npm run test:integration",
@@ -146,7 +151,7 @@ describe("generate: region ci-integration", () => {
     await put(dir, "ci/beta.yml", "- run: beta\n");
     await generate(dir);
     expect(await readCi(dir)).toContain(
-      "      # wa:ci-integration:start\n      - run: alpha\n\n      - run: beta\n      # wa:ci-integration:end\n",
+      "      # gato:ci-integration:start\n      - run: alpha\n\n      - run: beta\n      # gato:ci-integration:end\n",
     );
   });
 
@@ -155,7 +160,7 @@ describe("generate: region ci-integration", () => {
     await put(dir, "ci/alpha.yml", "- run: a\n\n- run: b\n");
     await generate(dir);
     expect(await readCi(dir)).toContain(
-      "      - run: a\n\n      - run: b\n      # wa:ci-integration:end",
+      "      - run: a\n\n      - run: b\n      # gato:ci-integration:end",
     );
   });
 
@@ -190,7 +195,7 @@ const CI_YML_ONLY_START = [
   "jobs:",
   "  integration:",
   "    steps:",
-  "      # wa:ci-integration:start",
+  "      # gato:ci-integration:start",
   "      - name: Integration tests",
   "        run: npm run test:integration",
   "",
@@ -202,7 +207,7 @@ const CI_YML_ONLY_END = [
   "    steps:",
   "      - name: Integration tests",
   "        run: npm run test:integration",
-  "      # wa:ci-integration:end",
+  "      # gato:ci-integration:end",
   "",
 ].join("\n");
 
@@ -251,7 +256,7 @@ describe("generate: plik bez markerów regionu", () => {
     const snap = await snapshotDir(dir);
 
     await expect(generate(dir)).rejects.toThrow(
-      ".github/workflows/ci.yml: missing region wa:ci-integration; add lines with the markers wa:ci-integration:start and wa:ci-integration:end",
+      ".github/workflows/ci.yml: missing region gato:ci-integration; add lines with the markers gato:ci-integration:start and gato:ci-integration:end",
     );
     expect(await snapshotDir(dir)).toEqual(snap);
   });
@@ -261,7 +266,7 @@ describe("generate: plik bez markerów regionu", () => {
     const snap = await snapshotDir(dir);
 
     await expect(generate(dir)).rejects.toThrow(
-      ".github/workflows/ci.yml: malformed region wa:ci-integration",
+      ".github/workflows/ci.yml: malformed region gato:ci-integration",
     );
     expect(await snapshotDir(dir)).toEqual(snap);
   });
@@ -270,7 +275,7 @@ describe("generate: plik bez markerów regionu", () => {
     const dir = await makeProject({ alpha: {} }, CI_YML_ONLY_END);
 
     await expect(generate(dir)).rejects.toThrow(
-      ".github/workflows/ci.yml: malformed region wa:ci-integration",
+      ".github/workflows/ci.yml: malformed region gato:ci-integration",
     );
     expect(await readCi(dir)).toBe(CI_YML_ONLY_END);
   });
@@ -283,7 +288,7 @@ describe("generate: plik bez markerów regionu", () => {
     await put(dir, "ci/steps.yml", "- run: storage\n");
 
     await expect(generate(dir)).rejects.toThrow(
-      ".github/workflows/ci.yml: malformed region wa:ci-integration",
+      ".github/workflows/ci.yml: malformed region gato:ci-integration",
     );
     expect(await readCi(dir)).toBe(CI_YML_ONLY_START);
   });
@@ -308,7 +313,7 @@ describe("generate: plik bez markerów regionu", () => {
     const snap = await snapshotDir(dir);
 
     await expect(generate(dir)).rejects.toThrow(
-      ".env.example: missing region wa:modules; add lines with the markers wa:modules:start and wa:modules:end",
+      ".env.example: missing region gato:modules; add lines with the markers gato:modules:start and gato:modules:end",
     );
     expect(await snapshotDir(dir)).toEqual(snap);
   });
@@ -321,8 +326,8 @@ const MUTATION_YML = [
   "      - name: Install dependencies",
   "        run: npm ci",
   "",
-  "      # wa:ci-integration:start",
-  "      # wa:ci-integration:end",
+  "      # gato:ci-integration:start",
+  "      # gato:ci-integration:end",
   "",
   "      - name: Stryker (integration)",
   "        run: npm run test:mutation:integration",
@@ -354,7 +359,7 @@ async function makeUploadsProject(mutationYml: string | null): Promise<string> {
       env: [{ name: "S3_BUCKET", example: "uploads" }],
     },
   });
-  await put(dir, ".env.example", "# wa:modules:start\n# wa:modules:end\n");
+  await put(dir, ".env.example", "# gato:modules:start\n# gato:modules:end\n");
   await put(
     dir,
     "ci/uploads.integration-steps.yml",
@@ -386,12 +391,12 @@ describe("generate: region ci-integration w mutation.yml", () => {
         "      - name: Install dependencies",
         "        run: npm ci",
         "",
-        "      # wa:ci-integration:start",
+        "      # gato:ci-integration:start",
         "      - name: Start MinIO",
         "        run: docker compose up -d minio",
         "      - name: Create bucket",
         "        run: ./create-bucket.sh",
-        "      # wa:ci-integration:end",
+        "      # gato:ci-integration:end",
         "",
         "      - name: Stryker (integration)",
         "        run: npm run test:mutation:integration",
@@ -406,7 +411,7 @@ describe("generate: region ci-integration w mutation.yml", () => {
     await generate(dir);
 
     const region =
-      "      # wa:ci-integration:start\n      - name: Start MinIO\n        run: docker compose up -d minio\n      - name: Create bucket\n        run: ./create-bucket.sh\n      # wa:ci-integration:end\n";
+      "      # gato:ci-integration:start\n      - name: Start MinIO\n        run: docker compose up -d minio\n      - name: Create bucket\n        run: ./create-bucket.sh\n      # gato:ci-integration:end\n";
     expect(await readMutation(dir)).toContain(region);
     expect(await readCi(dir)).toContain(region);
   });
@@ -444,7 +449,7 @@ describe("generate: region ci-integration w mutation.yml", () => {
     const snap = await snapshotDir(dir);
 
     await expect(generate(dir)).rejects.toThrow(
-      ".github/workflows/mutation.yml: missing region wa:ci-integration; add lines with the markers wa:ci-integration:start and wa:ci-integration:end",
+      ".github/workflows/mutation.yml: missing region gato:ci-integration; add lines with the markers gato:ci-integration:start and gato:ci-integration:end",
     );
     expect(await snapshotDir(dir)).toEqual(snap);
   });

@@ -1,5 +1,5 @@
 model Organization {
   id String @id
-  // wa:relations:start
-  // wa:relations:end
+  // gato:relations:start
+  // gato:relations:end
 }

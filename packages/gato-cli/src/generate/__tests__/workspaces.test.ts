@@ -24,8 +24,8 @@ const DOCKERFILE = [
   "WORKDIR /app",
   "",
   "COPY package.json package-lock.json ./",
-  "# wa:workspaces:start",
-  "# wa:workspaces:end",
+  "# gato:workspaces:start",
+  "# gato:workspaces:end",
   "RUN npm ci --ignore-scripts",
   "",
   "FROM base AS builder",
@@ -59,9 +59,10 @@ async function makeProject(dockerfile: string | null): Promise<string> {
   const dir = await emptyDir();
   await put(
     dir,
-    ".wa/kit.json",
+    ".gato/state.json",
     JSON.stringify({
-      kitVersion: "0.0.0",
+      gatoVersion: "0.0.0",
+      gatoFormat: 13,
       locales: ["pl"],
       modules: {
         alpha: {
@@ -256,8 +257,8 @@ describe("Dockerfile workspaces region target", () => {
     const empty = Buffer.from(DOCKERFILE);
     const filled = Buffer.from(
       DOCKERFILE.replace(
-        "# wa:workspaces:start\n",
-        "# wa:workspaces:start\nCOPY packages/env/package.json ./packages/env/package.json\n",
+        "# gato:workspaces:start\n",
+        "# gato:workspaces:start\nCOPY packages/env/package.json ./packages/env/package.json\n",
       ),
     );
 
@@ -295,10 +296,10 @@ describe("generate: wa:workspaces region in the Dockerfile", () => {
         "WORKDIR /app",
         "",
         "COPY package.json package-lock.json ./",
-        "# wa:workspaces:start",
+        "# gato:workspaces:start",
         "COPY packages/env/package.json ./packages/env/package.json",
         "COPY packages/observability/package.json ./packages/observability/package.json",
-        "# wa:workspaces:end",
+        "# gato:workspaces:end",
         "RUN npm ci --ignore-scripts",
         "",
         "FROM base AS builder",
@@ -374,8 +375,8 @@ const WORKER_DOCKERFILE = [
   "FROM node:22-alpine AS deps",
   "WORKDIR /app",
   "COPY package.json package-lock.json ./",
-  "# wa:workspaces:start",
-  "# wa:workspaces:end",
+  "# gato:workspaces:start",
+  "# gato:workspaces:end",
   "RUN npm ci --ignore-scripts",
   "",
 ].join("\n");
@@ -389,8 +390,8 @@ async function readWorkerDockerfile(dir: string): Promise<string> {
 function regionLines(content: string): string[] {
   const lines = content.split("\n");
   return lines.slice(
-    lines.indexOf("# wa:workspaces:start") + 1,
-    lines.indexOf("# wa:workspaces:end"),
+    lines.indexOf("# gato:workspaces:start") + 1,
+    lines.indexOf("# gato:workspaces:end"),
   );
 }
 
@@ -403,8 +404,8 @@ describe("docker/worker.Dockerfile workspaces region target", () => {
     const empty = Buffer.from(WORKER_DOCKERFILE);
     const filled = Buffer.from(
       WORKER_DOCKERFILE.replace(
-        "# wa:workspaces:start\n",
-        "# wa:workspaces:start\nCOPY packages/env/package.json ./packages/env/package.json\n",
+        "# gato:workspaces:start\n",
+        "# gato:workspaces:start\nCOPY packages/env/package.json ./packages/env/package.json\n",
       ),
     );
 
@@ -428,10 +429,10 @@ describe("generate: wa:workspaces region in docker/worker.Dockerfile", () => {
         "FROM node:22-alpine AS deps",
         "WORKDIR /app",
         "COPY package.json package-lock.json ./",
-        "# wa:workspaces:start",
+        "# gato:workspaces:start",
         "COPY packages/env/package.json ./packages/env/package.json",
         "COPY packages/observability/package.json ./packages/observability/package.json",
-        "# wa:workspaces:end",
+        "# gato:workspaces:end",
         "RUN npm ci --ignore-scripts",
         "",
       ].join("\n"),

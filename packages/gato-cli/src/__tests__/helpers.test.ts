@@ -34,7 +34,8 @@ describe("fikstura dwóch wersji kitu", () => {
     ]);
     expect(oldConfig).not.toBe("export const v2 = true;\n");
     expect(
-      JSON.parse(await readFile(join(tagged, "kit/kit.json"), "utf8")).version,
+      JSON.parse(await readFile(join(tagged, "gato/gato.json"), "utf8"))
+        .version,
     ).toBe("0.2.0");
     const { stdout: status } = await run("git", [
       "-C",
@@ -58,9 +59,9 @@ describe("fikstura dwóch wersji kitu", () => {
     ]);
     expect(status).toBe("");
     const state = JSON.parse(
-      await readFile(join(project, ".wa/kit.json"), "utf8"),
+      await readFile(join(project, ".gato/state.json"), "utf8"),
     );
-    expect(state.kitVersion).toBe("0.1.0");
+    expect(state.gatoVersion).toBe("0.1.0");
     expect(Object.keys(state.modules).sort()).toEqual(["core", "demo"]);
   });
 });

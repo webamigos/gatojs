@@ -47,32 +47,23 @@ async function read(dir: string, path: string): Promise<string> {
   return readFile(join(dir, path), "utf8");
 }
 
-async function toGatoLayout(dir: string): Promise<void> {
-  const legacy = JSON.parse(await read(dir, ".wa/kit.json")) as {
+async function toLegacyLayout(dir: string): Promise<void> {
+  const current = JSON.parse(await read(dir, ".gato/state.json")) as {
     modules: unknown;
   };
-  await mkdir(join(dir, ".gato"), { recursive: true });
+  await mkdir(join(dir, ".wa"), { recursive: true });
   await writeFile(
-    join(dir, ".gato/state.json"),
+    join(dir, ".wa/kit.json"),
     `${JSON.stringify(
-      {
-        gatoVersion: "0.0.0",
-        gatoRepo: "https://github.com/webamigos/gatojs.git",
-        gatoFormat: 13,
-        project: { name: "WA App", slug: "wa-app" },
-        locales: ["pl", "en"],
-        modules: legacy.modules,
-        projectModules: {},
-        ejected: {},
-      },
+      { kitVersion: "0.0.0", kitFormat: 12, modules: current.modules },
       null,
       2,
     )}\n`,
   );
-  await rm(join(dir, ".wa"), { recursive: true });
+  await rm(join(dir, ".gato"), { recursive: true });
   for (const file of REGION_FILES) {
     const content = await read(dir, file);
-    await writeFile(join(dir, file), content.replaceAll("wa:", "gato:"));
+    await writeFile(join(dir, file), content.replaceAll("gato:", "wa:"));
   }
 }
 
@@ -83,6 +74,7 @@ function firstLine(content: string): string {
 describe("generate on a project in the .wa/ layout", () => {
   it("stops with the migrate message and changes no file", async () => {
     const dir = await copyMinimal();
+    await toLegacyLayout(dir);
     const before = await snapshotDir(dir, []);
     await expect(generate(dir)).rejects.toHaveProperty(
       "message",
@@ -95,7 +87,6 @@ describe("generate on a project in the .wa/ layout", () => {
 describe("generate in the gato layout", () => {
   it("heads every generated file with npm run gato -- generate", async () => {
     const dir = await copyMinimal();
-    await toGatoLayout(dir);
     await generate(dir);
     for (const file of GENERATED_TS) {
       expect([file, firstLine(await read(dir, file))]).toEqual([
@@ -110,7 +101,6 @@ describe("generate in the gato layout", () => {
 
   it("fills the gato: regions", async () => {
     const dir = await copyMinimal();
-    await toGatoLayout(dir);
     await generate(dir);
     expect(await read(dir, "docker-compose.yml")).toBe(
       'services:\n  # gato:services:start\n  demo:\n    image: demo:latest\n    ports:\n      - "9000:9000"\n  # gato:services:end\n',
@@ -127,14 +117,12 @@ describe("generate in the gato layout", () => {
 
   it("writes no .wa/kit.json", async () => {
     const dir = await copyMinimal();
-    await toGatoLayout(dir);
     await generate(dir);
     expect(existsSync(join(dir, ".wa/kit.json"))).toBe(false);
   });
 
   it("changes nothing on a second run", async () => {
     const dir = await copyMinimal();
-    await toGatoLayout(dir);
     await generate(dir);
     const before = await snapshotDir(dir, []);
     expect((await generate(dir)).changed).toEqual([]);
@@ -143,7 +131,7 @@ describe("generate in the gato layout", () => {
 });
 
 describe("generate on a region with mixed markers", () => {
-  it("stops with the mixed-markers message and changes no file", async () => {
+  it("stops with the malformed gato: region message and changes no file", async () => {
     const dir = await copyMinimal();
     await writeFile(
       join(dir, ".env.example"),
@@ -152,7 +140,7 @@ describe("generate on a region with mixed markers", () => {
     const before = await snapshotDir(dir, []);
     await expect(generate(dir)).rejects.toHaveProperty(
       "message",
-      "region modules in .env.example mixes wa: and gato: markers",
+      ".env.example: malformed region gato:modules",
     );
     expect(await snapshotDir(dir, [])).toEqual(before);
   });

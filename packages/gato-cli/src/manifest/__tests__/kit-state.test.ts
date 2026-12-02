@@ -26,7 +26,7 @@ function stateWith(names: string[], projectNames: string[] = []): KitState {
   return {
     kitVersion: "0.0.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 1,
+    kitFormat: 13,
     project: { name: "WA App", slug: "wa-app" },
     locales: ["pl", "en"],
     modules: Object.fromEntries(
@@ -90,30 +90,39 @@ const DEMO_ENTRY = {
 };
 
 async function writeRawState(raw: Record<string, unknown>): Promise<void> {
-  await mkdir(join(tmp, ".wa"), { recursive: true });
+  await mkdir(join(tmp, ".gato"), { recursive: true });
   await writeFile(
-    join(tmp, ".wa/kit.json"),
-    JSON.stringify({ kitVersion: "0.0.0", ...raw }),
+    join(tmp, ".gato/state.json"),
+    JSON.stringify({
+      gatoVersion: "0.0.0",
+      gatoFormat: 13,
+      ...Object.fromEntries(
+        Object.entries(raw).map(([key, value]) => [
+          key === "kitFormat" ? "gatoFormat" : key,
+          value,
+        ]),
+      ),
+    }),
   );
 }
 
 describe("kit state", () => {
   it("readKitState zgłasza brak pliku z nazwą katalogu", async () => {
     await expect(readKitState(tmp)).rejects.toThrow(
-      `No .wa/kit.json in ${tmp}`,
+      `No .gato/state.json in ${tmp}`,
     );
   });
 
   it("writeKitState + readKitState round-trip, moduły posortowane", async () => {
     await writeKitState(tmp, stateWith(["uploads", "core", "api-keys"]));
-    const raw = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(Object.keys(JSON.parse(raw).modules)).toEqual([
       "api-keys",
       "core",
       "uploads",
     ]);
     expect(raw.endsWith("\n")).toBe(true);
-    expect(raw).toContain('\n  "kitVersion"');
+    expect(raw).toContain('\n  "gatoVersion"');
     expect(
       installedModules(await readKitState(tmp)).map((m) => m.name),
     ).toEqual(["core", "api-keys", "uploads"]);
@@ -123,22 +132,22 @@ describe("kit state", () => {
     await writeKitState(tmp, stateWith(["core"]));
     const { writeFile } = await import("node:fs/promises");
     await writeFile(
-      join(tmp, ".wa/kit.json"),
-      JSON.stringify({ kitVersion: 1 }),
+      join(tmp, ".gato/state.json"),
+      JSON.stringify({ gatoVersion: 1 }),
     );
     await expect(readKitState(tmp)).rejects.toThrow();
   });
 
   it("stary kit.json bez nowych pol dostaje wartosci domyslne", async () => {
-    await mkdir(join(tmp, ".wa"), { recursive: true });
+    await mkdir(join(tmp, ".gato"), { recursive: true });
     await writeFile(
-      join(tmp, ".wa/kit.json"),
-      JSON.stringify({ kitVersion: "0.0.0", modules: {} }),
+      join(tmp, ".gato/state.json"),
+      JSON.stringify({ gatoVersion: "0.0.0", gatoFormat: 13, modules: {} }),
     );
     expect(await readKitState(tmp)).toEqual({
       kitVersion: "0.0.0",
       kitRepo: "https://github.com/webamigos/wa-kit.git",
-      kitFormat: 1,
+      kitFormat: 13,
       project: { name: "WA App", slug: "wa-app" },
       locales: ["pl", "en"],
       modules: {},
@@ -147,19 +156,19 @@ describe("kit state", () => {
     });
   });
 
-  it("writeKitState zapisuje klucze w kolejnosci kitVersion, kitRepo, kitFormat, project, locales, modules, projectModules, ejected", async () => {
+  it("writeKitState zapisuje klucze w kolejnosci gatoVersion, gatoRepo, gatoFormat, project, locales, modules, projectModules, ejected", async () => {
     await writeKitState(tmp, {
       kitVersion: "1.2.3",
       kitRepo: "https://example.com/kit.git",
-      kitFormat: 2,
+      kitFormat: 13,
       project: { name: "Moj", slug: "moj" },
       locales: ["pl"],
       modules: {},
       projectModules: {},
       ejected: {},
     });
-    expect(await readFile(join(tmp, ".wa/kit.json"), "utf8")).toBe(
-      '{\n  "kitVersion": "1.2.3",\n  "kitRepo": "https://example.com/kit.git",\n  "kitFormat": 2,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
+    expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(
+      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
     );
   });
 
@@ -170,12 +179,12 @@ describe("kit state", () => {
       modules: {},
       locales: ["pl"],
       project: { name: "Moj", slug: "moj" },
-      kitFormat: 2,
+      kitFormat: 13,
       kitRepo: "https://example.com/kit.git",
       kitVersion: "1.2.3",
     });
-    expect(await readFile(join(tmp, ".wa/kit.json"), "utf8")).toBe(
-      '{\n  "kitVersion": "1.2.3",\n  "kitRepo": "https://example.com/kit.git",\n  "kitFormat": 2,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
+    expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(
+      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
     );
   });
 
@@ -189,17 +198,17 @@ describe("kit state", () => {
   });
 
   it("readKitState nie maskuje bledu innego niz brak pliku", async () => {
-    await mkdir(join(tmp, ".wa/kit.json"), { recursive: true });
+    await mkdir(join(tmp, ".gato/state.json"), { recursive: true });
     const error = await readKitState(tmp).then(
       () => null,
       (e: Error) => e,
     );
     expect(error?.message).toContain("EISDIR");
-    expect(error?.message).not.toContain("No .wa/kit.json");
+    expect(error?.message).not.toContain("No .gato/state.json");
   });
   it("writeKitState sortuje moduly projektu: zeta, alfa -> alfa, zeta", async () => {
     await writeKitState(tmp, stateWith([], ["zeta", "alfa"]));
-    const raw = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(Object.keys(JSON.parse(raw).projectModules)).toEqual([
       "alfa",
       "zeta",
@@ -421,21 +430,21 @@ describe("kit state: the reserved project module key app", () => {
 });
 
 describe("kit state: kitFormat and ejected", () => {
-  it("readKitState of a file without kitFormat and ejected gives format 1 and no ejected files", async () => {
+  it("readKitState of a file without ejected gives no ejected files", async () => {
     await writeRawState({ modules: {} });
     const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(1);
+    expect(state.kitFormat).toBe(13);
     expect(state.ejected).toEqual({});
   });
 
-  it("readKitState keeps kitFormat 2 and an ejected entry", async () => {
+  it("readKitState keeps kitFormat 13 and an ejected entry", async () => {
     await writeRawState({
-      kitFormat: 2,
+      kitFormat: 13,
       modules: {},
       ejected: { "src/a.ts": LOGIN_EJECTED },
     });
     const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(2);
+    expect(state.kitFormat).toBe(13);
     expect(state.ejected).toEqual({
       "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
     });
@@ -446,54 +455,6 @@ describe("kit state: kitFormat and ejected", () => {
     await expect(readKitState(tmp)).rejects.toMatchObject({
       message: UNSUPPORTED_FORMAT_99,
     });
-  });
-
-  it("readKitState keeps kitFormat 4", async () => {
-    await writeRawState({ kitFormat: 4, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(4);
-  });
-
-  it("readKitState keeps kitFormat 6", async () => {
-    await writeRawState({ kitFormat: 6, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(6);
-  });
-
-  it("readKitState keeps kitFormat 7", async () => {
-    await writeRawState({ kitFormat: 7, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(7);
-  });
-
-  it("readKitState keeps kitFormat 8", async () => {
-    await writeRawState({ kitFormat: 8, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(8);
-  });
-
-  it("readKitState keeps kitFormat 9", async () => {
-    await writeRawState({ kitFormat: 9, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(9);
-  });
-
-  it("readKitState keeps kitFormat 10", async () => {
-    await writeRawState({ kitFormat: 10, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(10);
-  });
-
-  it("readKitState keeps kitFormat 11", async () => {
-    await writeRawState({ kitFormat: 11, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(11);
-  });
-
-  it("readKitState keeps kitFormat 12", async () => {
-    await writeRawState({ kitFormat: 12, modules: {} });
-    const state = await readKitState(tmp);
-    expect(state.kitFormat).toBe(12);
   });
 
   it("readKitState keeps kitFormat 13", async () => {
@@ -518,17 +479,17 @@ describe("kit state: kitFormat and ejected", () => {
     await expect(readKitState(tmp)).rejects.toThrow();
   });
 
-  it("writeKitState writes the keys in the order kitVersion, kitRepo, kitFormat, project, locales, modules, projectModules, ejected", async () => {
+  it("writeKitState writes the keys in the order gatoVersion, gatoRepo, gatoFormat, project, locales, modules, projectModules, ejected", async () => {
     await writeKitState(tmp, {
       ...stateWith(["core"], ["notes"]),
-      kitFormat: 2,
+      kitFormat: 13,
       ejected: { "src/a.ts": LOGIN_EJECTED },
     });
-    const raw = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(Object.keys(JSON.parse(raw))).toEqual([
-      "kitVersion",
-      "kitRepo",
-      "kitFormat",
+      "gatoVersion",
+      "gatoRepo",
+      "gatoFormat",
       "project",
       "locales",
       "modules",
@@ -536,7 +497,7 @@ describe("kit state: kitFormat and ejected", () => {
       "ejected",
     ]);
     expect(raw).toContain(
-      '\n  "kitRepo": "https://github.com/webamigos/wa-kit.git",\n  "kitFormat": 2,\n  "project": {',
+      '\n  "gatoRepo": "https://github.com/webamigos/wa-kit.git",\n  "gatoFormat": 13,\n  "project": {',
     );
   });
 
@@ -545,7 +506,7 @@ describe("kit state: kitFormat and ejected", () => {
       ...stateWith([]),
       ejected: { "src/b.ts": BUTTON_EJECTED, "src/a.ts": LOGIN_EJECTED },
     });
-    const raw = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(Object.keys(JSON.parse(raw).ejected)).toEqual([
       "src/a.ts",
       "src/b.ts",
@@ -559,7 +520,7 @@ describe("kit state: kitFormat and ejected", () => {
       ...stateWith([]),
       ejected: { "src/a.ts": LOGIN_EJECTED, "src/Z.ts": BUTTON_EJECTED },
     });
-    const raw = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(tmp, ".gato/state.json"), "utf8");
     expect(Object.keys(JSON.parse(raw).ejected)).toEqual([
       "src/Z.ts",
       "src/a.ts",
@@ -572,7 +533,7 @@ describe("kit state: kitFormat and ejected", () => {
       ejected: { "src/a.ts": LOGIN_EJECTED },
     });
     expect(
-      (await readFile(join(tmp, ".wa/kit.json"), "utf8")).endsWith(
+      (await readFile(join(tmp, ".gato/state.json"), "utf8")).endsWith(
         '  "projectModules": {},\n  "ejected": {\n    "src/a.ts": {\n      "reason": "custom login",\n      "ejectedAt": "2026-11-23"\n    }\n  }\n}\n',
       ),
     ).toBe(true);
@@ -581,24 +542,16 @@ describe("kit state: kitFormat and ejected", () => {
   it("an ejected entry survives readKitState and writeKitState byte for byte", async () => {
     await writeKitState(tmp, {
       ...stateWith(["core"]),
-      kitFormat: 2,
+      kitFormat: 13,
       ejected: { "src/b.ts": BUTTON_EJECTED, "src/a.ts": LOGIN_EJECTED },
     });
-    const first = await readFile(join(tmp, ".wa/kit.json"), "utf8");
+    const first = await readFile(join(tmp, ".gato/state.json"), "utf8");
     const state = await readKitState(tmp);
     expect(state.ejected).toEqual({
       "src/a.ts": { reason: "custom login", ejectedAt: "2026-11-23" },
       "src/b.ts": { reason: "brand button", ejectedAt: "2026-11-24" },
     });
     await writeKitState(tmp, state);
-    expect(await readFile(join(tmp, ".wa/kit.json"), "utf8")).toBe(first);
-  });
-
-  it("writeKitState keeps kitFormat 1 of an old project", async () => {
-    await writeRawState({ modules: {} });
-    await writeKitState(tmp, await readKitState(tmp));
-    expect(
-      JSON.parse(await readFile(join(tmp, ".wa/kit.json"), "utf8")).kitFormat,
-    ).toBe(1);
+    expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(first);
   });
 });

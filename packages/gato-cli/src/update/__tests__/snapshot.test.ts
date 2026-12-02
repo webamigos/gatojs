@@ -48,7 +48,7 @@ describe("readKitSnapshot", () => {
 
     expect([...snapshot.files.keys()].sort()).toEqual([
       ".env.example",
-      ".wa/bin/wa.mjs",
+      ".gato/bin/gato.mjs",
       "docker-compose.yml",
       "package.json",
       "prisma/schema/auth.prisma",
@@ -68,7 +68,7 @@ describe("readKitSnapshot", () => {
 
     expect(snapshot.files.has("src/modules.generated.ts")).toBe(false);
     expect(snapshot.files.has("docs/readme.md")).toBe(false);
-    expect(snapshot.files.has("kit/kit.json")).toBe(false);
+    expect(snapshot.files.has("gato/gato.json")).toBe(false);
     expect(snapshot.files.has("package-lock.json")).toBe(false);
   });
 
@@ -170,13 +170,13 @@ describe("readKitSnapshot", () => {
   });
 
   it("mode pliku wykonywalnego to 0o755, a zwykłego 0o644", async () => {
-    await chmod(join(kit, ".wa/bin/wa.mjs"), 0o755);
+    await chmod(join(kit, ".gato/bin/gato.mjs"), 0o755);
     await chmod(join(kit, "src/i18n/config.ts"), 0o644);
     await run("git", ["-C", kit, "add", "-A"]);
 
     const snapshot = await readKitSnapshot(kit, ["core", "demo"], names);
 
-    expect(snapshot.files.get(".wa/bin/wa.mjs")?.mode).toBe(0o755);
+    expect(snapshot.files.get(".gato/bin/gato.mjs")?.mode).toBe(0o755);
     expect(snapshot.files.get("src/i18n/config.ts")?.mode).toBe(0o644);
   });
 

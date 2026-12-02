@@ -108,7 +108,7 @@ describe("doctorFilesReport", () => {
       0,
     );
     expect(text(result.lines)).toContain(
-      "remove it from ejected in .wa/kit.json",
+      "remove it from ejected in .gato/state.json",
     );
     expect(text(result.lines)).toContain("EXTENSION_POINTS.md (when present)");
   });
@@ -137,25 +137,25 @@ describe("doctorFilesReport", () => {
     );
   });
 
-  it("uses the npm run wa -- prefix in next steps for the wa command", () => {
+  it("uses the npm run gato -- prefix in next steps for the wa command", () => {
     const output = text(
       doctorFilesReport(report({ modified: ["src/a.ts"] }), {
         mode: "warn",
-        cli: "npm run wa --",
+        cli: "npm run gato --",
       }).lines,
     );
-    expect(output).toContain("npm run wa -- eject --undo src/a.ts");
-    expect(output).toContain('npm run wa -- eject src/a.ts --reason "<why>"');
+    expect(output).toContain("npm run gato -- eject --undo src/a.ts");
+    expect(output).toContain('npm run gato -- eject src/a.ts --reason "<why>"');
     expect(output).not.toContain("gato eject");
   });
 
   it("prints the revert hint with git checkout HEAD for the wa command", () => {
     const lines = doctorFilesReport(report({ modified: ["src/x.ts"] }), {
       mode: "warn",
-      cli: "npm run wa --",
+      cli: "npm run gato --",
     }).lines;
     expect(lines).toContain(
-      "    revert: npm run wa -- eject --undo src/x.ts (or git checkout HEAD -- src/x.ts)",
+      "    revert: npm run gato -- eject --undo src/x.ts (or git checkout HEAD -- src/x.ts)",
     );
     expect(text(lines)).not.toContain("git checkout -- src/x.ts");
   });
@@ -339,7 +339,7 @@ describe("doctorFilesReport", () => {
       "    revert: gato eject --undo src/d.ts (or git checkout HEAD -- src/d.ts)",
       '    keep the change: gato eject src/d.ts --reason "<why>"',
       "  ejected   src/e.ts (unchanged): custom login",
-      "  stale     src/s.ts: no longer a GatoJS file; remove it from ejected in .wa/kit.json",
+      "  stale     src/s.ts: no longer a GatoJS file; remove it from ejected in .gato/state.json",
       "Before changing a GatoJS file, look for an extension point in EXTENSION_POINTS.md (when present).",
       "This is a warning for now; a later GatoJS release makes verify fail on these files.",
     ]);
@@ -385,7 +385,7 @@ function stateWith(ejected: KitState["ejected"] = {}): KitState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 2,
+    kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
     modules: {
@@ -531,8 +531,8 @@ describe("doctorFiles", () => {
     const dir = await makeTempDir();
     await writeKitState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
-    await doctorFiles({ projectDir: dir, cli: "npm run wa --", log });
-    expect(logged()).toContain("npm run wa -- eject --undo src/a.ts");
+    await doctorFiles({ projectDir: dir, cli: "npm run gato --", log });
+    expect(logged()).toContain("npm run gato -- eject --undo src/a.ts");
   });
 
   it("rejects instead of reporting deleted when a Gato path cannot be read", async () => {
@@ -578,7 +578,7 @@ describe("doctorFiles", () => {
     expect(line).toContain("(unchanged)");
   });
 
-  it("rejects a directory without .wa/kit.json", async () => {
+  it("rejects a directory without .gato/state.json", async () => {
     const dir = await makeTempDir();
     await expect(
       doctorFiles({ projectDir: dir, cli: "gato", log }),

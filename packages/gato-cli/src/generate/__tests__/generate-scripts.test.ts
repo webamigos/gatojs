@@ -54,9 +54,10 @@ async function makeProject(options: {
   );
   await put(
     dir,
-    ".wa/kit.json",
+    ".gato/state.json",
     JSON.stringify({
-      kitVersion: "0.0.0",
+      gatoVersion: "0.0.0",
+      gatoFormat: 13,
       locales: ["pl"],
       modules,
       projectModules,

@@ -84,7 +84,7 @@ describe("add", () => {
     );
   });
 
-  it("add demo zapisuje wersję modułu w .wa/kit.json", async () => {
+  it("add demo zapisuje wersję modułu w .gato/state.json", async () => {
     const dir = await createProject("my-app", []);
     await add({
       projectDir: dir,
@@ -316,7 +316,7 @@ describe("add", () => {
       "export default 1;\n",
     );
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     await expect(
       add({
         projectDir: dir,
@@ -330,7 +330,9 @@ describe("add", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(runner).not.toHaveBeenCalled();
   });
 
@@ -341,7 +343,7 @@ describe("add", () => {
       await mkdir(join(dir, "src/features/demo"), { recursive: true });
       await symlink("nowhere", join(dir, "src/features/demo/module.ts"));
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       await expect(
         add({
           projectDir: dir,
@@ -360,7 +362,7 @@ describe("add", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(runner).not.toHaveBeenCalled();
@@ -402,7 +404,7 @@ describe("add", () => {
       const dir = await createProject("app", []);
       await mkdir(join(dir, "src/features/demo"), { recursive: true });
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       await chmod(join(dir, "src/features/demo"), 0o000);
       try {
         await expect(
@@ -421,7 +423,7 @@ describe("add", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(log).not.toHaveBeenCalled();
@@ -493,7 +495,7 @@ describe("add", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("npm install pada: komunikat Uruchom: npm install, a .wa/kit.json zawiera demo", async () => {
+  it("npm install pada: komunikat Uruchom: npm install, a .gato/state.json zawiera demo", async () => {
     const dir = await createProject("app", []);
     runner.mockRejectedValueOnce(new Error("x"));
     await expect(
@@ -528,7 +530,7 @@ describe("add", () => {
     expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
   });
 
-  it("katalog bez .wa/kit.json nie jest projektem wa-kit", async () => {
+  it("katalog bez .gato/state.json nie jest projektem wa-kit", async () => {
     const dir = await makeTempDir();
     await expect(
       add({
@@ -539,7 +541,7 @@ describe("add", () => {
         runner,
         log,
       }),
-    ).rejects.toThrow("No .wa/kit.json");
+    ).rejects.toThrow("No .gato/state.json");
   });
 });
 
@@ -550,7 +552,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
       join(kitCopy, "src/features/demo/module.ts"),
       "export const prefix = 'wa_app';\n",
     );
-    const kitJsonPath = join(kitCopy, "kit/kit.json");
+    const kitJsonPath = join(kitCopy, "gato/gato.json");
     const kitJson = JSON.parse(await readFile(kitJsonPath, "utf8"));
     kitJson.placeholderFiles.push("src/features/demo/module.ts");
     await writeFile(kitJsonPath, JSON.stringify(kitJson, null, 2));
@@ -572,7 +574,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   it("kolizje są wypisane alfabetycznie, także gdy zależność alpha wymaga zeta", async () => {
     const kitCopy = await makeKitRepo("kit");
     await writeFile(
-      join(kitCopy, "kit/modules/alpha.json"),
+      join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
         name: "alpha",
         version: "1.0.0",
@@ -582,7 +584,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
       }),
     );
     await writeFile(
-      join(kitCopy, "kit/modules/zeta.json"),
+      join(kitCopy, "gato/modules/zeta.json"),
       JSON.stringify({
         name: "zeta",
         version: "1.0.0",
@@ -613,7 +615,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
   it("kolizje są posortowane po ścieżce, gdy kolejność modułów daje ścieżki nieposortowane", async () => {
     const kitCopy = await makeKitRepo("kit");
     await writeFile(
-      join(kitCopy, "kit/modules/alpha.json"),
+      join(kitCopy, "gato/modules/alpha.json"),
       JSON.stringify({
         name: "alpha",
         version: "1.0.0",
@@ -623,7 +625,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
       }),
     );
     await writeFile(
-      join(kitCopy, "kit/modules/beta.json"),
+      join(kitCopy, "gato/modules/beta.json"),
       JSON.stringify({
         name: "beta",
         version: "1.0.0",
@@ -817,7 +819,7 @@ async function addModuleToKit(
 ): Promise<void> {
   const name = manifest["name"] as string;
   await writeFile(
-    join(kitCopy, `kit/modules/${name}.json`),
+    join(kitCopy, `gato/modules/${name}.json`),
     JSON.stringify({
       version: "1.0.0",
       description: name,
@@ -1053,7 +1055,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
   ): Promise<void> {
     const snapshot = await snapshotDir(dir, IGNORE);
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     const featuresBefore = await readdir(join(dir, "src/features"));
     const error = await add({
       projectDir: dir,
@@ -1071,7 +1073,9 @@ describe("add: sprzątanie po błędzie I/O", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(await readdir(join(dir, "src/features"))).toEqual(featuresBefore);
     expect(runner).not.toHaveBeenCalled();
     expect(cleanupWarnings()).toEqual([]);
@@ -1134,13 +1138,13 @@ describe("add: sprzątanie po błędzie I/O", () => {
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "błąd w zapisie .wa/kit.json przywraca package.json i usuwa pliki modułu, rzucając oryginalny błąd",
+    "błąd w zapisie .gato/state.json przywraca package.json i usuwa pliki modułu, rzucając oryginalny błąd",
     async () => {
       const dir = await createProject("app", []);
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       const snapshot = await snapshotDir(dir, IGNORE);
-      await chmod(join(dir, ".wa/kit.json"), 0o444);
+      await chmod(join(dir, ".gato/state.json"), 0o444);
       let error: unknown = null;
       try {
         await add({
@@ -1154,13 +1158,13 @@ describe("add: sprzątanie po błędzie I/O", () => {
           error = caught;
         });
       } finally {
-        await chmod(join(dir, ".wa/kit.json"), 0o644);
+        await chmod(join(dir, ".gato/state.json"), 0o644);
       }
       expect(error).toMatchObject({ code: "EACCES" });
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
@@ -1175,7 +1179,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
     async () => {
       const dir = await createProject("app", []);
       const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-      const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+      const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
       const snapshot = await snapshotDir(dir, IGNORE);
       await chmod(join(dir, "package.json"), 0o444);
       let error: unknown = null;
@@ -1197,7 +1201,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
       expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
         packageBefore,
       );
-      expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(
+      expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
         stateBefore,
       );
       expect(await snapshotDir(dir, IGNORE)).toEqual(snapshot);
@@ -1213,7 +1217,7 @@ describe("add: plik w miejscu katalogu modułu", () => {
     const dir = await createProject("app", []);
     await writeProjectFile(dir, "src/features/demo/i18n", "to jest plik\n");
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     const error = await add({
       projectDir: dir,
       module: "demo",
@@ -1233,7 +1237,9 @@ describe("add: plik w miejscu katalogu modułu", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     expect(runner).not.toHaveBeenCalled();
     expect(cleanupWarnings()).toEqual([]);
   });
@@ -1243,7 +1249,7 @@ const EJECTED_BLOCK =
   '  "ejected": {\n    "src/a.ts": {\n      "reason": "custom login",\n      "ejectedAt": "2026-11-23"\n    }\n  }\n}\n';
 
 async function ejectLoginFile(dir: string): Promise<void> {
-  const path = join(dir, ".wa/kit.json");
+  const path = join(dir, ".gato/state.json");
   const json = JSON.parse(await readFile(path, "utf8")) as Record<
     string,
     unknown
@@ -1266,12 +1272,12 @@ describe("add: ejected files", () => {
       runner,
       log,
     });
-    const raw = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const raw = await readFile(join(dir, ".gato/state.json"), "utf8");
     expect(raw.endsWith(EJECTED_BLOCK)).toBe(true);
     expect(Object.keys(JSON.parse(raw).modules)).toEqual(["core", "demo"]);
   });
 
-  it("keeps kitFormat 2 of the project after add demo", async () => {
+  it("keeps gatoFormat 13 of the project after add demo", async () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
@@ -1282,8 +1288,9 @@ describe("add: ejected files", () => {
       log,
     });
     expect(
-      JSON.parse(await readFile(join(dir, ".wa/kit.json"), "utf8")).kitFormat,
-    ).toBe(2);
+      JSON.parse(await readFile(join(dir, ".gato/state.json"), "utf8"))
+        .gatoFormat,
+    ).toBe(13);
   });
 });
 

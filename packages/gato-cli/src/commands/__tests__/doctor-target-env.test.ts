@@ -204,7 +204,7 @@ function state(): KitState {
   return {
     kitVersion: "0.1.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
-    kitFormat: 2,
+    kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
     modules: {

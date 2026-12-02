@@ -29,17 +29,6 @@ const GATO_STATE_KEYS = [
   "ejected",
 ];
 
-const LEGACY_STATE_KEYS = [
-  "kitVersion",
-  "kitRepo",
-  "kitFormat",
-  "project",
-  "locales",
-  "modules",
-  "projectModules",
-  "ejected",
-];
-
 const BUNDLE = ".gato/bin/gato.mjs";
 
 let source: string;
@@ -107,7 +96,7 @@ function inProject(path: string): string {
   return join(tmp, "acme-shop", path);
 }
 
-describe("create chooses the project layout from the source's core manifest", () => {
+describe("create always writes the .gato/ layout", () => {
   it("writes .gato/state.json with gatoVersion first when core lists .gato/bin/gato.mjs", async () => {
     await addBundleFile();
     await listInManifest("core");
@@ -129,29 +118,29 @@ describe("create chooses the project layout from the source's core manifest", ()
     expect(await readFile(inProject(BUNDLE), "utf8")).toBe("export {};\n");
   });
 
-  it("writes .wa/kit.json as today when core does not list .gato/bin/gato.mjs", async () => {
+  it("writes .gato/state.json when core does not list .gato/bin/gato.mjs", async () => {
     await create(opts());
-    const state = await readProjectJson(".wa/kit.json");
-    expect(Object.keys(state)).toEqual(LEGACY_STATE_KEYS);
-    expect(state.kitVersion).toBe("2.0.0");
-    expect(existsSync(inProject(".gato/state.json"))).toBe(false);
+    const state = await readProjectJson(".gato/state.json");
+    expect(Object.keys(state)).toEqual(GATO_STATE_KEYS);
+    expect(state.gatoVersion).toBe("2.0.0");
+    expect(existsSync(inProject(".wa/kit.json"))).toBe(false);
   });
 
-  it("writes .wa/kit.json when only another module lists .gato/bin/gato.mjs", async () => {
+  it("writes .gato/state.json when only another module lists .gato/bin/gato.mjs", async () => {
     await addBundleFile();
     await listInManifest("audit-logs");
     await stage();
     await create(opts({ modules: ["audit-logs"] }));
-    expect(existsSync(inProject(".wa/kit.json"))).toBe(true);
-    expect(existsSync(inProject(".gato/state.json"))).toBe(false);
+    expect(existsSync(inProject(".gato/state.json"))).toBe(true);
+    expect(existsSync(inProject(".wa/kit.json"))).toBe(false);
   });
 
-  it("writes .wa/kit.json when the source has .gato/bin/gato.mjs but core does not list it", async () => {
+  it("writes .gato/state.json when the source has .gato/bin/gato.mjs but core does not list it", async () => {
     await addBundleFile();
     await stage();
     await create(opts());
-    expect(existsSync(inProject(".wa/kit.json"))).toBe(true);
-    expect(existsSync(inProject(".gato/state.json"))).toBe(false);
+    expect(existsSync(inProject(".gato/state.json"))).toBe(true);
+    expect(existsSync(inProject(".wa/kit.json"))).toBe(false);
   });
 
   it("assembles a gato layout project from a source whose region files carry gato: markers", async () => {

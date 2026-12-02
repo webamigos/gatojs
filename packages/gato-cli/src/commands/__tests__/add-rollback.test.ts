@@ -56,7 +56,7 @@ describe("add: obcy plik w katalogu utworzonym przez add", () => {
   it("rzuca oryginalny błąd, usuwa plik modułu, zostawia obcy plik i loguje oba katalogi", async () => {
     const dir = await createProject("app", []);
     const packageBefore = await readFile(join(dir, "package.json"), "utf8");
-    const stateBefore = await readFile(join(dir, ".wa/kit.json"), "utf8");
+    const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     failure.armed = true;
     await expect(
       add({
@@ -82,7 +82,9 @@ describe("add: obcy plik w katalogu utworzonym przez add", () => {
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
       packageBefore,
     );
-    expect(await readFile(join(dir, ".wa/kit.json"), "utf8")).toBe(stateBefore);
+    expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(
+      stateBefore,
+    );
     const snapshot = await snapshotDir(dir, IGNORE);
     expect(
       Object.keys(snapshot).filter((path) =>

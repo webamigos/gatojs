@@ -59,7 +59,7 @@ async function putOwnGatoState(): Promise<void> {
   );
 }
 
-describe("stateSync writes the checkout's own state where projectLayout finds it", () => {
+describe("stateSync writes the checkout's own state to .gato/state.json", () => {
   it("rewrites .gato/state.json with the gato keys from gato/gato.json", async () => {
     await putOwnGatoState();
     expect(await stateSync(dir)).toEqual({ changed: true });
@@ -96,10 +96,10 @@ describe("stateSync writes the checkout's own state where projectLayout finds it
     expect(await readFile(join(dir, ".gato/state.json"), "utf8")).toBe(before);
   });
 
-  it("writes .wa/kit.json and no .gato/state.json when the checkout has neither", async () => {
+  it("writes .gato/state.json and no .wa/kit.json when the checkout has neither", async () => {
     await rm(join(dir, ".gato"), { recursive: true, force: true });
     await stateSync(dir);
-    expect((await readJson(".wa/kit.json")).kitVersion).toBe("2.0.0");
-    expect(existsSync(join(dir, ".gato/state.json"))).toBe(false);
+    expect((await readJson(".gato/state.json")).gatoVersion).toBe("2.0.0");
+    expect(existsSync(join(dir, ".wa/kit.json"))).toBe(false);
   });
 });
