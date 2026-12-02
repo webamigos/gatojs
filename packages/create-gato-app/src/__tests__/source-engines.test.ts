@@ -2,7 +2,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { nodeRangesFromPackageJson, readKitPackageJson } from "../kit-engines.js";
+import {
+  nodeRangesFromPackageJson,
+  readKitPackageJson,
+} from "../source-engines.js";
 
 const createdDirs: string[] = [];
 
@@ -21,7 +24,9 @@ async function tempDir(): Promise<string> {
 
 describe("nodeRangesFromPackageJson", () => {
   it("engines.node kitu daje sparsowane zakresy bez ostrzeżenia", () => {
-    expect(nodeRangesFromPackageJson({ engines: { node: "^22.12.0 || ^24.0.0" } })).toEqual({
+    expect(
+      nodeRangesFromPackageJson({ engines: { node: "^22.12.0 || ^24.0.0" } }),
+    ).toEqual({
       ranges: [
         { from: "22.12.0", belowMajor: 23 },
         { from: "24.0.0", belowMajor: 25 },

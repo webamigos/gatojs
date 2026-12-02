@@ -87,6 +87,21 @@ describe("gatoCreateCommand", () => {
     expect(args).not.toContain("-Acme");
   });
 
+  it("passes the checkout as --source= and never as --kit=", () => {
+    const { args } = gatoCreateCommand({
+      nodePath: "/n",
+      gatoBin: "/g.mjs",
+      kitDir: "/k",
+      projectDir: "/w/app",
+      answers: { modules: [], locales: ["pl"], title: "App", adminEmail: null },
+      cliSource: null,
+    });
+    expect(args.filter((arg) => arg.startsWith("--source="))).toEqual([
+      "--source=/k",
+    ]);
+    expect(args.some((arg) => arg.startsWith("--kit"))).toBe(false);
+  });
+
   it("nigdy nie uruchamia wa.mjs kitu", () => {
     const { args } = gatoCreateCommand({
       nodePath: "/n",

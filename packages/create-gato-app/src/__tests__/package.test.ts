@@ -49,6 +49,12 @@ describe("create-gato-app pins gato-cli", () => {
   });
 });
 
+describe("create-gato-app version", () => {
+  it("is 0.4.0", async () => {
+    expect((await creator()).version).toBe("0.4.0");
+  });
+});
+
 describe("create-gato-app packaging", () => {
   it("publishes dist without tests and NOTICE", async () => {
     expect((await creator()).files).toEqual([

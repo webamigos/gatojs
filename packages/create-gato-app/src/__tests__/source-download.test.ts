@@ -2,7 +2,11 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { downloadKit, type Spawn, type SpawnResult } from "../kit-download.js";
+import {
+  downloadKit,
+  type Spawn,
+  type SpawnResult,
+} from "../source-download.js";
 import { bytesResponse, fakeFetch, statusResponse } from "./fake-http.js";
 
 const TARBALL =
