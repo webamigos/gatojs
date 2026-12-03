@@ -1,5 +1,7 @@
 export {
   DEFAULT_TIMEZONE,
+  endOfDayInTimeZone,
+  isCalendarDay,
   formatDateTime,
   isIanaTimeZone,
   resolveTimezone,

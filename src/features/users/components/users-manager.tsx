@@ -10,6 +10,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "@/i18n/routing";
 import { clientModuleSlots } from "@/modules.client.generated";
+import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { PageHeader } from "@/shared/components/page-header";
 import { authClient } from "@/shared/lib/auth/client";
 import type { OrgRole, UserRole } from "@/shared/lib/auth/roles";
@@ -45,6 +46,7 @@ export function UsersManager({
   const translateAny = useTranslations();
   const router = useRouter();
   const dateLocale = DATE_FNS_LOCALES[useLocale()] ?? pl;
+  const timeZone = useTimezone();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const viewer = useMemo(
     () => ({
@@ -101,11 +103,13 @@ export function UsersManager({
       pendingId,
       handleImpersonate,
       contributed,
+      timeZone,
     );
   }, [
     t,
     translateAny,
     dateLocale,
+    timeZone,
     viewer,
     currentUserId,
     currentUserRole,
