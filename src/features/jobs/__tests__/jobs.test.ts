@@ -52,12 +52,36 @@ describe("jobs module declarations", () => {
     });
   });
 
-  it("declares only the prune and purge-organization jobs and the prune schedule", () => {
-    expect(Object.keys(jobs)).toEqual([
+  it("declares the prune, purge-organization and organization-schedules-tick jobs and their schedules", () => {
+    expect(Object.keys(jobs).sort()).toEqual([
+      "jobs.organization-schedules-tick",
       "jobs.outbox-prune",
       "jobs.purge-organization",
     ]);
-    expect(Object.keys(schedules)).toEqual(["jobs.outbox-prune-daily"]);
+    expect(Object.keys(schedules).sort()).toEqual([
+      "jobs.organization-schedules-tick-minutely",
+      "jobs.outbox-prune-daily",
+    ]);
+  });
+
+  it("declares jobs.organization-schedules-tick as a system job with an empty payload", () => {
+    expect(jobs["jobs.organization-schedules-tick"]).toMatchObject({
+      scope: "system",
+    });
+    expect(
+      jobs["jobs.organization-schedules-tick"].payload.safeParse({}),
+    ).toEqual({ success: true, data: {} });
+  });
+
+  it("schedules jobs.organization-schedules-tick every minute in UTC, enabled by default", () => {
+    expect(
+      schedules["jobs.organization-schedules-tick-minutely"],
+    ).toStrictEqual({
+      job: "jobs.organization-schedules-tick",
+      cron: "* * * * *",
+      timezone: "UTC",
+      enabledByDefault: true,
+    });
   });
 
   it("declares jobs.purge-organization as a system job", () => {

@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requires": [],
   "files": [
@@ -13,6 +13,7 @@
   ],
   "dependencies": {
     "bullmq": "6.7.10",
+    "cron-parser": "5.10.6",
     "ioredis": "6.1.0"
   },
   "scripts": {
@@ -58,7 +59,11 @@
     { "name": "JOBS_DASHBOARD_READ_ONLY", "example": "true", "required": false }
   ],
   "schemaRelations": [
-    { "model": "Organization", "field": "jobOutbox JobOutbox[]" }
+    { "model": "Organization", "field": "jobOutbox JobOutbox[]" },
+    {
+      "model": "Organization",
+      "field": "jobOrganizationSlots JobOrganizationSlot[]"
+    }
   ],
   "compose": "docker/jobs.compose.yml",
   "selfhostCompose": "docker/jobs.selfhost.compose.yml",

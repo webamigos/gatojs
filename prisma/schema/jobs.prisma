@@ -18,3 +18,15 @@ model JobOutbox {
   @@index([organizationId, createdAt])
   @@map("job_outbox")
 }
+
+model JobOrganizationSlot {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id")
+  scheduleId     String   @map("schedule_id")
+  lastSlotAt     DateTime @map("last_slot_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, scheduleId])
+  @@map("job_organization_slots")
+}

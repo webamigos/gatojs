@@ -17,6 +17,7 @@ model Organization {
   auditLogs AuditLog[]
   dataKey OrganizationDataKey?
   jobOutbox JobOutbox[]
+  jobOrganizationSlots JobOrganizationSlot[]
   uploads Upload[]
   // gato:relations:end
 
