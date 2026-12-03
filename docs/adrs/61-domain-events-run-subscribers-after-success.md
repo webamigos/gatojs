@@ -55,3 +55,11 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 
 - Spec `docs/specs/2026-11-22-extensibility-design.md` §5.5, decision 7A.
 - Plan `docs/plans/2026-11-23-extensibility.md`, Tasks 9 and 10 and their contracts.
+
+## Amendment (jobs, 2026-12-03)
+
+- Plain subscribers are unchanged: delivery stays in-process and best effort, and a failure is logged, never rethrown.
+- A queued subscriber, `{ id, queued: { job, payload(event), jobKey?(event) } }`, inserts a job outbox row instead of running code. The row carries the event's organization, actor and service mode, and the job gets the retries of the jobs module. The default `jobKey` hashes the event name, the subscriber id and the canonical JSON of the job payload, so delivering the same event twice leaves one row.
+- The insert happens after the operation's transaction, when the event is emitted: a crash between the commit and the insert loses the row. A command that needs atomicity enqueues the job itself with `tx`.
+- A failed insert (no job runtime, a payload the job rejects, a database error) goes through the same "Event subscriber failed" log as any subscriber.
+- The job registry rejects a queued subscriber on an unknown job, on a system job, in a module that does not require `jobs`, and on `organizations.deleted`.
