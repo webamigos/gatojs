@@ -532,6 +532,7 @@ describe("domyślny jobKey: kanoniczny zapis payloadu", () => {
     [{ value: 1 }, { value: "1" }],
     [{ value: null }, { value: 0 }],
     [{ value: null }, {}],
+    [{ value: null }, { value: {} }],
     [{ list: [1, 2] }, { list: [12] }],
     [{ list: [1, 2] }, { list: [2, 1] }],
     [{ list: [[1], [2]] }, { list: [[1, 2]] }],
