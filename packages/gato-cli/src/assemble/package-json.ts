@@ -209,3 +209,31 @@ export function removeModuleScripts(
   parsed.scripts = next;
   return serialize(parsed);
 }
+
+export function stripUninstalledModuleScripts(
+  packageJson: string,
+  installed: ModuleManifest[],
+  catalog: ModuleManifest[],
+): string {
+  const parsed = JSON.parse(packageJson) as PackageJson;
+  const existing = parsed.scripts as Scripts | undefined;
+  if (!existing) {
+    return packageJson;
+  }
+  const installedNames = new Set(
+    installed.flatMap((manifest) => Object.keys(manifest.scripts)),
+  );
+  const catalogNames = new Set(
+    catalog.flatMap((manifest) => Object.keys(manifest.scripts)),
+  );
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([name]) => installedNames.has(name) || !catalogNames.has(name),
+    ),
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
