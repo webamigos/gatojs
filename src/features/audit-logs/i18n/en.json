@@ -29,6 +29,8 @@
   "detail-after": "After",
   "badge-service-mode": "Service mode",
   "badge-api": "API",
+  "badge-system": "System",
+  "action-audit-log-pruned": "Old audit log entries deleted",
   "source-system": "System",
   "description": "History of changes in the organization."
 }

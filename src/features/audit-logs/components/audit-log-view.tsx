@@ -259,6 +259,9 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
             {row.original.channel === "API" && (
               <Badge variant="info">{t("badge-api")}</Badge>
             )}
+            {row.original.channel === "SYSTEM" && (
+              <Badge variant="secondary">{t("badge-system")}</Badge>
+            )}
             {row.original.serviceMode && (
               <Badge variant="warning">{t("badge-service-mode")}</Badge>
             )}

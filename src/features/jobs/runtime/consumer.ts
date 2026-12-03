@@ -12,6 +12,7 @@ import {
 } from "@/shared/lib/jobs";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
+import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { DomainError } from "@/shared/utils/error-handling";
 import type { RedisConnection } from "./connection";
@@ -102,8 +103,10 @@ export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
       signal: control.signal,
     });
     try {
-      await runUntilAborted(control.signal, () =>
-        run.registered.definition.run(run.payload, ctx),
+      await runInJobScope(() =>
+        runUntilAborted(control.signal, () =>
+          run.registered.definition.run(run.payload, ctx),
+        ),
       );
     } finally {
       control.dispose();

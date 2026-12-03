@@ -1,6 +1,7 @@
 enum AuditChannel {
   WEB
   API
+  SYSTEM
 }
 
 model AuditLog {

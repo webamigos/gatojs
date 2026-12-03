@@ -29,6 +29,8 @@
   "detail-after": "Po",
   "badge-service-mode": "Tryb serwisowy",
   "badge-api": "API",
+  "badge-system": "System",
+  "action-audit-log-pruned": "Usunięto stare wpisy dziennika audytu",
   "source-system": "System",
   "description": "Historia zmian w organizacji."
 }

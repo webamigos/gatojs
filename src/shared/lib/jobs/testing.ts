@@ -7,6 +7,7 @@ import type {
   JobEnqueueResult,
   JobScope,
 } from "./define-jobs";
+import { runInJobScope } from "./job-scope";
 import { createJobEnqueuer, type EnqueueJob } from "./enqueue";
 import { parseEnvelope, type JobEnvelope } from "./envelope";
 import type { JobRegistry, RegisteredJob } from "./registry";
@@ -33,6 +34,7 @@ export interface MemoryJobRuntime extends JobRuntime {
 interface PendingJob {
   entry: JobOutboxEntry;
   outboxId: string;
+  enqueuedAt: Date;
 }
 
 interface ParsedJob {
@@ -44,6 +46,7 @@ interface ParsedJob {
 interface AttemptSettings {
   jobId: string;
   timezone: string;
+  enqueuedAt: Date;
   maxAttempts: number;
   enqueueJob: EnqueueJob;
 }
@@ -81,6 +84,7 @@ function attemptContext(
     actorUserId: envelope.actorUserId,
     serviceMode: envelope.serviceMode,
     timezone: settings.timezone,
+    enqueuedAt: settings.enqueuedAt,
     jobId: settings.jobId,
     attempt,
     maxAttempts: settings.maxAttempts,
@@ -96,9 +100,10 @@ async function runHandler(
   parsed: ParsedJob,
   ctx: JobContext<JobScope>,
 ): Promise<void> {
-  const run = async () => {
-    await parsed.job.definition.run(parsed.payload, ctx);
-  };
+  const run = () =>
+    runInJobScope(async () => {
+      await parsed.job.definition.run(parsed.payload, ctx);
+    });
   const { organizationId } = parsed.envelope;
   if (organizationId === null) {
     await run();
@@ -153,7 +158,7 @@ export function createMemoryJobRuntime(options: {
       outboxIdsByKeyHash.set(entry.keyHash, outboxId);
     }
     entries.push(entry);
-    pending.push({ entry, outboxId });
+    pending.push({ entry, outboxId, enqueuedAt: new Date() });
     return { outboxId, duplicate: false };
   }
 
@@ -166,6 +171,7 @@ export function createMemoryJobRuntime(options: {
   async function runPending({
     entry,
     outboxId,
+    enqueuedAt,
   }: PendingJob): Promise<MemoryJobRun> {
     const jobId = entry.keyHash ?? outboxId;
     let parsed: ParsedJob;
@@ -178,6 +184,7 @@ export function createMemoryJobRuntime(options: {
     const outcome = await runAttempts(parsed, {
       jobId,
       timezone,
+      enqueuedAt,
       maxAttempts,
       enqueueJob,
     });
@@ -201,6 +208,7 @@ export function createTestJobContext(
     actorUserId?: string | null;
     serviceMode?: boolean;
     timezone?: string;
+    enqueuedAt?: Date;
   } = {},
 ): JobContext<JobScope> & {
   readonly enqueued: readonly {
@@ -221,6 +229,7 @@ export function createTestJobContext(
     actorUserId: options.actorUserId ?? null,
     serviceMode: options.serviceMode ?? false,
     timezone: options.timezone ?? DEFAULT_TIMEZONE,
+    enqueuedAt: options.enqueuedAt ?? new Date(),
     jobId: "test-job",
     attempt: 1,
     maxAttempts: 1,

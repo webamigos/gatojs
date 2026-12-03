@@ -12,6 +12,7 @@ export interface ContextJob {
   name: string;
   attemptsMade: number;
   opts: { attempts?: number };
+  timestamp?: number;
   updateProgress(progress: { stage: string }): Promise<unknown>;
 }
 
@@ -121,6 +122,7 @@ export function createJobContext(input: JobContextInput): JobContext<JobScope> {
     actorUserId,
     serviceMode,
     timezone: input.timezone,
+    enqueuedAt: new Date(job.timestamp ?? Date.now()),
     jobId: job.id ?? "",
     attempt,
     maxAttempts: job.opts.attempts ?? DEFAULT_MAX_ATTEMPTS,
