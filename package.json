@@ -31,7 +31,13 @@
     "admin:create": "tsx scripts/admin-create.ts",
     "task:mode": "tsx scripts/task-mode.ts",
     "setup:organizations": "tsx scripts/setup-organizations.ts",
-    "test:e2e": "npm run build && rm -rf .next/standalone/.next/static && cp -R .next/static .next/standalone/.next/static && playwright test"
+    "test:e2e": "npm run build && rm -rf .next/standalone/.next/static && cp -R .next/static .next/standalone/.next/static && playwright test",
+    "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
+    "worker:build": "tsx src/features/jobs/worker/build.ts",
+    "worker:start": "node .worker/worker.mjs",
+    "worker:check": "node --env-file-if-exists=.env .worker/worker.mjs --check",
+    "jobs:purge": "tsx src/features/jobs/worker/purge-cli.ts",
+    "verify:modules": "npm run worker:build && npm run worker:check"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1174.0",

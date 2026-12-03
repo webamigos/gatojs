@@ -1,0 +1,260 @@
+import "./pool-env";
+import { checkEnv, envWarnings, formatEnvReport } from "@gatojs/env";
+import { Queue, type JobsOptions } from "bullmq";
+import { Client } from "pg";
+import {
+  gatoConfig,
+  modules,
+  moduleEnvSchemas,
+  moduleJobs,
+  moduleSchedules,
+} from "@/server-registry.generated";
+import { env } from "@/env";
+import {
+  createJobRegistry,
+  enqueueJob,
+  type EffectiveSchedule,
+  type JobRegistry,
+  type RegisteredJob,
+} from "@/shared/lib/jobs";
+import { logger } from "@/shared/lib/logger";
+import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";
+import { prisma } from "@/shared/lib/prisma";
+import { readJobsEnv } from "../env";
+import { createOutboxRelay, type QueueAdder } from "../outbox/relay";
+import { listenForOutbox } from "../outbox/listen";
+import {
+  consumerConnection,
+  producerConnection,
+  redisClient,
+} from "../runtime/connection";
+import {
+  createJobProcessor,
+  createJobWorkers,
+  organizationExists,
+  type JobWorker,
+} from "../runtime/consumer";
+import {
+  createFailedReporter,
+  FAILED_REPORT_SHUTDOWN_WAIT_MS,
+  startFailedSweep,
+} from "../runtime/failed-report";
+import { queueNameFor } from "../runtime/queue-names";
+import { checkEvictionPolicy } from "../runtime/redis-health";
+import { closeClient } from "../runtime/worker-client";
+import { startHeartbeat, type Heartbeat } from "./heartbeat";
+import { startWorkerHttp, type WorkerHttpServer } from "./http";
+import { createShutdown, installShutdownHandlers } from "./shutdown";
+import {
+  checkWorker,
+  startWorker,
+  type CheckWorkerDeps,
+  type StartWorkerDeps,
+} from "./start";
+import { startTelemetry, type WorkerTelemetry } from "./telemetry";
+
+const WORKER_TIMEZONE = "UTC";
+
+interface LoadedRegistry {
+  registry: JobRegistry;
+  jobs: RegisteredJob[];
+  schedules: readonly EffectiveSchedule[];
+}
+
+function loadRegistry(): LoadedRegistry {
+  const jobEntries = enabledModuleEntries(moduleJobs, gatoConfig);
+  const scheduleEntries = enabledModuleEntries(moduleSchedules, gatoConfig);
+  const registry = createJobRegistry({
+    jobs: jobEntries,
+    schedules: scheduleEntries,
+    config: gatoConfig,
+  });
+  const enabledModules = enabledModuleEntries(
+    modules.map((moduleDef) => ({ module: moduleDef.key, value: null })),
+    gatoConfig,
+  ).map((entry) => entry.module);
+  return {
+    registry,
+    schedules: registry.effectiveSchedules(enabledModules),
+    jobs: jobEntries.flatMap((entry) =>
+      Object.entries(entry.value).map(([name, definition]) => ({
+        name,
+        module: entry.module,
+        definition,
+      })),
+    ),
+  };
+}
+
+function verifyEnv(): void {
+  const result = checkEnv(process.env, moduleEnvSchemas);
+  if (!result.ok) {
+    throw new Error(formatEnvReport(result.issues));
+  }
+  for (const warning of envWarnings(result.env)) {
+    logger.warn(warning);
+  }
+}
+
+function checkDeps(): CheckWorkerDeps & { loaded(): LoadedRegistry } {
+  let loaded: LoadedRegistry | undefined;
+  return {
+    verifyEnv,
+    loadJobs: () => {
+      loaded = loadRegistry();
+      return loaded.jobs;
+    },
+    loaded: () => {
+      if (loaded === undefined) {
+        throw new Error("the job registry is not loaded yet");
+      }
+      return loaded;
+    },
+  };
+}
+
+function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
+  const base = checkDeps();
+  const jobsEnv = readJobsEnv();
+  const consumer = consumerConnection(jobsEnv);
+  const producer = producerConnection(jobsEnv);
+  const prefix = jobsEnv.JOBS_PREFIX;
+  const reporter = createFailedReporter();
+  const queues = new Map<string, Queue>();
+  const clients: ReturnType<typeof redisClient>[] = [];
+  let jobWorkers: JobWorker[] = [];
+  let http: WorkerHttpServer | undefined;
+  let heartbeat: Heartbeat | undefined;
+  let relay: { close(): Promise<void> } | undefined;
+  let failedSweep: { stop(): void } | undefined;
+
+  function queueFor(job: string): Queue {
+    const name = queueNameFor(job);
+    const known = queues.get(name);
+    if (known !== undefined) {
+      return known;
+    }
+    const client = redisClient(producer);
+    clients.push(client);
+    const queue = new Queue(name, { connection: client, prefix });
+    queues.set(name, queue);
+    return queue;
+  }
+
+  const queueAdder: QueueAdder = {
+    add: (job, envelope, options) =>
+      queueFor(job).add(job, envelope, options as JobsOptions),
+  };
+
+  const shutdown = createShutdown(
+    {
+      markUnhealthy: () => http?.markUnhealthy(),
+      stopRelay: async () => {
+        failedSweep?.stop();
+        await relay?.close();
+      },
+      get workers() {
+        return jobWorkers;
+      },
+      waitForFailedReports: () =>
+        reporter.waitForInFlight(FAILED_REPORT_SHUTDOWN_WAIT_MS),
+      closeQueues: async () => {
+        await heartbeat?.stop();
+        await Promise.all([...queues.values()].map((queue) => queue.close()));
+        await Promise.all(clients.map((client) => closeClient(client)));
+      },
+      disconnectPrisma: () => prisma.$disconnect(),
+      closeHttp: async () => {
+        await http?.close();
+      },
+      flushTelemetry: () => telemetry.flush(),
+      exit: (code) => process.exit(code),
+    },
+    { timeoutMs: jobsEnv.JOBS_SHUTDOWN_TIMEOUT_MS, log: logger },
+  );
+
+  return {
+    ...base,
+    poolMax: jobsEnv.JOBS_DB_POOL_MAX,
+    defaultConcurrency: jobsEnv.JOBS_CONCURRENCY,
+    log: logger,
+    checkEviction: async () => {
+      const client = redisClient(consumer);
+      try {
+        await checkEvictionPolicy(client, logger);
+      } finally {
+        await closeClient(client);
+      }
+    },
+    createWorkers: async ({ jobs, concurrency }) => {
+      jobWorkers = await createJobWorkers({
+        jobs,
+        processor: createJobProcessor({
+          registry: base.loaded().registry,
+          organizationExists,
+          enqueueJob,
+          timezone: WORKER_TIMEZONE,
+          log: logger,
+        }),
+        connection: consumer,
+        prefix,
+        concurrency,
+        reporter,
+        log: logger,
+      });
+      return jobWorkers;
+    },
+    reconcileSchedules: async () => {
+      const client = redisClient(consumer);
+      try {
+        const { reconcileSchedules } = await import("../runtime/schedules");
+        await reconcileSchedules({
+          connection: client,
+          prefix,
+          schedules: [...base.loaded().schedules],
+        });
+      } finally {
+        await closeClient(client);
+      }
+    },
+    startRelay: async () => {
+      const { jobs } = base.loaded();
+      const outbox = createOutboxRelay({ queue: queueAdder, jobs });
+      relay = await listenForOutbox({
+        createClient: () => new Client({ connectionString: env.DATABASE_URL }),
+        onWake: () => outbox.dispatchBatch(),
+      });
+      failedSweep = startFailedSweep(
+        reporter,
+        jobs.map((job) => queueFor(job.name)),
+      );
+    },
+    installShutdownHandlers: () => installShutdownHandlers(shutdown),
+    startHttp: async () => {
+      http = await startWorkerHttp({ port: jobsEnv.JOBS_WORKER_PORT });
+      logger.info("worker http server listening", { port: http.port });
+    },
+    startHeartbeat: async () => {
+      const client = redisClient(producer);
+      clients.push(client);
+      heartbeat = await startHeartbeat({ client, prefix, log: logger });
+    },
+  };
+}
+
+async function main(argv: readonly string[]): Promise<void> {
+  if (argv.includes("--check")) {
+    await checkWorker(checkDeps());
+    logger.info("worker check passed");
+    process.exit(0);
+  }
+  const telemetry = await startTelemetry();
+  await startWorker(startDeps(telemetry));
+}
+
+main(process.argv.slice(2)).catch((error: unknown) => {
+  process.stderr.write(
+    `${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  process.exit(1);
+});

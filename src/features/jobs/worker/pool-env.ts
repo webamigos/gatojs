@@ -1,0 +1,4 @@
+const DEFAULT_WORKER_POOL_MAX = "5";
+
+process.env.DATABASE_POOL_MAX =
+  process.env.JOBS_DB_POOL_MAX?.trim() || DEFAULT_WORKER_POOL_MAX;
