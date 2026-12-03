@@ -2,10 +2,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { modules } from "@/modules.data.generated";
 import {
   gatoConfig,
   moduleJobs,
   moduleSchedules,
+  moduleSubscribers,
 } from "@/server-registry.generated";
 import { createJobRegistry } from "../registry";
 
@@ -29,6 +31,18 @@ describe("job declarations of the generated server registry", () => {
       createJobRegistry({
         jobs: moduleJobs,
         schedules: moduleSchedules,
+        config: gatoConfig,
+      }),
+    ).not.toThrow();
+  });
+
+  it("build a job registry with the real subscribers and modules without an error", () => {
+    expect(() =>
+      createJobRegistry({
+        jobs: moduleJobs,
+        schedules: moduleSchedules,
+        subscribers: moduleSubscribers,
+        modules,
         config: gatoConfig,
       }),
     ).not.toThrow();
