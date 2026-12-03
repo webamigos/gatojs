@@ -4,6 +4,11 @@ import {
   type GatoConfig,
   type ModuleEntry,
 } from "@/shared/lib/modules/gato-config";
+import {
+  isQueuedSubscriber,
+  type LooseSubscriberMap,
+  type QueuedSubscriber,
+} from "@/shared/lib/events/define-events";
 import { DEFAULT_TIMEZONE, isIanaTimeZone } from "@/shared/lib/timezone";
 import { isFiveFieldCron, splitCronFields } from "./cron";
 import type {
@@ -19,6 +24,8 @@ import { isSensitiveKey } from "./sensitive-keys";
 export interface JobRegistryInput {
   jobs: readonly ModuleEntry<JobMap>[];
   schedules: readonly ModuleEntry<ScheduleMap>[];
+  subscribers?: readonly ModuleEntry<LooseSubscriberMap>[];
+  modules?: readonly { key: string; requires?: readonly string[] }[];
   config?: GatoConfig;
 }
 
@@ -298,10 +305,54 @@ function scheduleProblems(
   return problems.map((problem) => line(schedule.id, problem));
 }
 
+interface RegisteredQueuedSubscriber {
+  module: string;
+  event: string;
+  subscriber: QueuedSubscriber;
+}
+
+function registeredQueuedSubscribers(
+  input: JobRegistryInput,
+): RegisteredQueuedSubscriber[] {
+  return (input.subscribers ?? []).flatMap((entry) =>
+    Object.entries(entry.value).flatMap(([event, value]) =>
+      [value ?? []]
+        .flat()
+        .filter(isQueuedSubscriber)
+        .map((subscriber) => ({ module: entry.module, event, subscriber })),
+    ),
+  );
+}
+
+function queuedSubscriberProblems(
+  { module, event, subscriber }: RegisteredQueuedSubscriber,
+  jobsByName: ReadonlyMap<string, RegisteredJob>,
+  modules: JobRegistryInput["modules"],
+): string[] {
+  const job = jobsByName.get(subscriber.queued.job);
+  const problems = [
+    ...(job === undefined ? [`unknown job ${subscriber.queued.job}`] : []),
+    ...(job !== undefined && job.definition.scope !== "organization"
+      ? ["a queued subscriber needs an organization job"]
+      : []),
+    ...(modules !== undefined &&
+    modules.find(({ key }) => key === module)?.requires?.includes("jobs") !==
+      true
+      ? [`module ${module} must require jobs`]
+      : []),
+    ...(event === "organizations.deleted"
+      ? ["organizations.deleted cannot have a queued subscriber"]
+      : []),
+  ];
+  return problems.map((problem) => line(subscriber.id, problem));
+}
+
 function registryProblems(
   jobs: readonly RegisteredJob[],
   schedules: readonly RegisteredSchedule[],
   overrides: Overrides,
+  queued: readonly RegisteredQueuedSubscriber[],
+  modules: JobRegistryInput["modules"],
 ): string[] {
   const jobsByName = new Map(jobs.map((job) => [job.name, job]));
   const problems = [
@@ -320,6 +371,9 @@ function registryProblems(
         overrides.get(schedule.id),
         jobsByName.get(schedule.definition.job),
       ),
+    ),
+    ...queued.flatMap((entry) =>
+      queuedSubscriberProblems(entry, jobsByName, modules),
     ),
   ];
   return [...new Set(problems)].sort();
@@ -385,7 +439,13 @@ export function createJobRegistry(input: JobRegistryInput): JobRegistry {
   const schedules = registeredSchedules(input);
   const configured = configuredOverrides(input.config);
   const overrides = ownedOverrides(schedules, configured);
-  const problems = registryProblems(jobs, schedules, overrides);
+  const problems = registryProblems(
+    jobs,
+    schedules,
+    overrides,
+    registeredQueuedSubscribers(input),
+    input.modules,
+  );
   if (problems.length > 0) {
     throw new JobRegistryError(problems);
   }

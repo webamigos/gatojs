@@ -29,9 +29,21 @@ export interface EventSubscriber<E extends DomainEvent = DomainEvent> {
   run(event: E): Promise<void> | void;
 }
 
+export interface QueuedSubscriber<E extends DomainEvent = DomainEvent> {
+  id: string;
+  queued: {
+    job: string;
+    payload(event: E): Record<string, unknown>;
+    jobKey?(event: E): string;
+  };
+}
+
+export type AnySubscriber<E extends DomainEvent = DomainEvent> =
+  EventSubscriber<E> | QueuedSubscriber<E>;
+
 export type LooseSubscriberMap = Record<
   string,
-  EventSubscriber | readonly EventSubscriber[] | undefined
+  AnySubscriber | readonly AnySubscriber[] | undefined
 >;
 
 type UnionToIntersection<U> = (
@@ -56,11 +68,17 @@ export type EventOf<N extends EventName> = DomainEvent<
 
 export type SubscriberMap = {
   [N in EventName]?:
-    EventSubscriber<EventOf<N>> | readonly EventSubscriber<EventOf<N>>[];
+    AnySubscriber<EventOf<N>> | readonly AnySubscriber<EventOf<N>>[];
 };
 
 export class EventError extends Error {
   name = "EventError";
+}
+
+export function isQueuedSubscriber(
+  subscriber: AnySubscriber,
+): subscriber is QueuedSubscriber {
+  return "queued" in subscriber;
 }
 
 export function defineEvents<const M extends EventMap>(map: M): M {

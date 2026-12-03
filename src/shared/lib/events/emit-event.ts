@@ -1,4 +1,5 @@
 import { moduleEvents, moduleSubscribers } from "@/server-registry.generated";
+import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { coreEvents } from "./core-events";
 import type { EventName, EventOrigin, EventPayload } from "./define-events";
 import { createEventBus, type EventBus } from "./event-bus";
@@ -12,6 +13,7 @@ function bus(): EventBus {
     core: coreEvents,
     events: moduleEvents,
     subscribers: moduleSubscribers,
+    enqueueJob: (...args) => enqueueJob(...args),
   });
   return registryBus;
 }

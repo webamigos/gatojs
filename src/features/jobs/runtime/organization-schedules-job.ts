@@ -7,10 +7,17 @@ export async function tickOrganizationSchedules(now: Date): Promise<void> {
   // WHY: the server registry imports jobs.ts, so it is loaded lazily to keep the import cycle out.
   const registryModule = await import("@/server-registry.generated");
   const { enqueueJob } = await import("@/shared/lib/jobs/enqueue-job");
-  const { gatoConfig, modules, moduleJobs, moduleSchedules } = registryModule;
+  const {
+    gatoConfig,
+    modules,
+    moduleJobs,
+    moduleSchedules,
+    moduleSubscribers,
+  } = registryModule;
   const registry = createJobRegistry({
     jobs: enabledModuleEntries(moduleJobs, gatoConfig),
     schedules: enabledModuleEntries(moduleSchedules, gatoConfig),
+    subscribers: moduleSubscribers,
     config: gatoConfig,
   });
   const enabledModules = enabledModuleEntries(

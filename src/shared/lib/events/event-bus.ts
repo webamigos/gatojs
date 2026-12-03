@@ -1,20 +1,27 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
+import { jobOrigin } from "@/shared/lib/jobs/origin";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import {
   EventError,
+  isQueuedSubscriber,
+  type AnySubscriber,
+  type DomainEvent,
   type EventMap,
   type EventOrigin,
   type EventSchema,
-  type EventSubscriber,
   type LooseSubscriberMap,
+  type QueuedSubscriber,
 } from "./define-events";
 
 export interface EventBusInput {
   core: EventMap;
   events: readonly ModuleEntry<EventMap>[];
   subscribers: readonly ModuleEntry<LooseSubscriberMap>[];
+  enqueueJob?: EnqueueJob;
 }
 
 export interface EventBus {
@@ -32,25 +39,25 @@ const MAX_EVENT_DEPTH = 8;
 interface RegisteredSubscriber {
   module: string;
   event: string;
-  subscriber: EventSubscriber;
+  subscriber: AnySubscriber;
 }
 
 function isSubscriberList(
-  value: EventSubscriber | readonly EventSubscriber[],
-): value is readonly EventSubscriber[] {
+  value: AnySubscriber | readonly AnySubscriber[],
+): value is readonly AnySubscriber[] {
   return Array.isArray(value);
 }
 
 function subscriberList(
   value: LooseSubscriberMap[string],
-): readonly EventSubscriber[] {
+): readonly AnySubscriber[] {
   if (value === undefined) {
     return [];
   }
   return isSubscriberList(value) ? value : [value];
 }
 
-function byId(left: EventSubscriber, right: EventSubscriber): number {
+function byId(left: AnySubscriber, right: AnySubscriber): number {
   return left.id < right.id ? -1 : 1;
 }
 
@@ -159,12 +166,57 @@ function registryProblems(
 
 function subscribersByEvent(
   registered: readonly RegisteredSubscriber[],
-): Map<string, EventSubscriber[]> {
-  const byEvent = new Map<string, EventSubscriber[]>();
+): Map<string, AnySubscriber[]> {
+  const byEvent = new Map<string, AnySubscriber[]>();
   for (const { event, subscriber } of registered) {
     byEvent.set(event, [...(byEvent.get(event) ?? []), subscriber]);
   }
   return byEvent;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value)
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(
+        ([key, nested]) => `${JSON.stringify(key)}:${canonicalJson(nested)}`,
+      );
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function defaultJobKey(
+  event: DomainEvent,
+  subscriber: QueuedSubscriber,
+  payload: unknown,
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([event.name, subscriber.id, canonicalJson(payload)]),
+      "utf8",
+    )
+    .digest("hex");
+}
+
+async function deliverQueued(
+  enqueueJob: EnqueueJob | undefined,
+  subscriber: QueuedSubscriber,
+  event: DomainEvent,
+): Promise<void> {
+  if (enqueueJob === undefined) {
+    throw new EventError(
+      `no job enqueuer for queued subscriber ${subscriber.id}`,
+    );
+  }
+  const { job, payload, jobKey } = subscriber.queued;
+  const jobPayload = payload(event);
+  await enqueueJob(jobOrigin(event), job, jobPayload, {
+    jobKey: jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload),
+  });
 }
 
 export function createEventBus(input: EventBusInput): EventBus {
@@ -209,7 +261,11 @@ export function createEventBus(input: EventBusInput): EventBus {
       }
       for (const subscriber of subscribers.get(name) ?? []) {
         try {
-          await depthStorage.run(depth + 1, () => subscriber.run(event));
+          await depthStorage.run(depth + 1, () =>
+            isQueuedSubscriber(subscriber)
+              ? deliverQueued(input.enqueueJob, subscriber, event)
+              : subscriber.run(event),
+          );
         } catch (error) {
           logger.error("Event subscriber failed", {
             event: name,

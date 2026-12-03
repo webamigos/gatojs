@@ -4,6 +4,7 @@ export {
   defineEvents,
   defineSubscribers,
   eventOrigin,
+  isQueuedSubscriber,
   type DomainEvent,
   type EventMap,
   type EventName,
@@ -11,6 +12,7 @@ export {
   type EventOrigin,
   type EventPayload,
   type EventSubscriber,
+  type QueuedSubscriber,
   type SubscriberMap,
 } from "./define-events";
 export { emitEvent } from "./emit-event";
