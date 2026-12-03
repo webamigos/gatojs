@@ -28,7 +28,10 @@ describe.skipIf(!redisUrl)("jobs:purge loads .env", () => {
 
   function runPurge(dotenv: string) {
     writeFileSync(path.join(projectDir, ".env"), dotenv);
-    const env: Record<string, string | undefined> = { ...process.env };
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      TSX_TSCONFIG_PATH: path.join(root, "tsconfig.json"),
+    };
     for (const name of ["NODE_ENV", "TARGET_ENV", "REDIS_URL", "JOBS_PREFIX"]) {
       delete env[name];
     }
