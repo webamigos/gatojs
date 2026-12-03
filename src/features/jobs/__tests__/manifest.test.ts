@@ -46,10 +46,10 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.3.0 with no required modules", () => {
+  it("is the jobs module 0.4.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.3.0",
+      version: "0.4.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],
@@ -152,15 +152,40 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     ]);
   });
 
-  it("leaves compose, CI steps, scripts and verify unset until their files exist", () => {
-    const { compose, selfhostCompose, ciSteps, scripts, verify } = manifest();
+  it("leaves compose and CI steps unset until their files exist", () => {
+    const { compose, selfhostCompose, ciSteps } = manifest();
 
-    expect([
-      compose ?? null,
-      selfhostCompose ?? null,
-      ciSteps ?? null,
-      scripts ?? null,
-      verify ?? null,
-    ]).toEqual([null, null, null, null, null]);
+    expect([compose ?? null, selfhostCompose ?? null, ciSteps ?? null]).toEqual(
+      [null, null, null],
+    );
+  });
+
+  it("declares the worker and purge scripts", () => {
+    expect(manifest().scripts).toStrictEqual({
+      "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
+      "worker:build": "tsx src/features/jobs/worker/build.ts",
+      "worker:start": "node .worker/worker.mjs",
+      "worker:check":
+        "node --env-file-if-exists=.env .worker/worker.mjs --check",
+      "jobs:purge": "tsx src/features/jobs/worker/purge-cli.ts",
+    });
+  });
+
+  it("verifies the module by building and checking the worker bundle", () => {
+    expect(manifest().verify).toBe(
+      "npm run worker:build && npm run worker:check",
+    );
+  });
+});
+
+describe(".gitignore", () => {
+  it("ignores the worker bundle directory", () => {
+    const lines = readFileSync(path.join(repoRoot, ".gitignore"), "utf8")
+      .split("\n")
+      .map((line) => line.trim());
+
+    expect(
+      lines.some((line) => line === ".worker/" || line === "/.worker/"),
+    ).toBe(true);
   });
 });
