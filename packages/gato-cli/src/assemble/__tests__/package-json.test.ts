@@ -8,6 +8,7 @@ import {
   projectPackageJson,
   removeDependencies,
   removeModuleScripts,
+  stripUninstalledModuleScripts,
   withCliDependency,
 } from "../package-json.js";
 import { manifestOf } from "./manifests.js";
@@ -967,4 +968,88 @@ describe("removeModuleScripts: package.json without scripts", () => {
     expect(out).toEqual({ name: "p" });
     expect("scripts" in out).toBe(false);
   });
+});
+
+describe("stripUninstalledModuleScripts", () => {
+  const catalog = [
+    manifestOf("core"),
+    manifestOf("demo", {
+      scripts: { "demo:run": "tsx demo.ts", "demo:check": "tsx check.ts" },
+    }),
+    manifestOf("other", { scripts: { "demo:run": "tsx demo.ts" } }),
+  ];
+  const withScripts = (scripts: Record<string, string>) =>
+    `${JSON.stringify({ name: "acme", scripts }, null, 2)}\n`;
+
+  it("drops scripts declared only by modules that are not installed", () => {
+    const out = stripUninstalledModuleScripts(
+      withScripts({
+        dev: "next dev",
+        "demo:run": "tsx demo.ts",
+        "demo:check": "tsx check.ts",
+      }),
+      [catalog[0]],
+      catalog,
+    );
+    expect(out).toBe(withScripts({ dev: "next dev" }));
+  });
+
+  it("keeps scripts that no module declares", () => {
+    const input = withScripts({ dev: "next dev", "keep:me": "echo keep" });
+    expect(stripUninstalledModuleScripts(input, [catalog[0]], catalog)).toBe(
+      input,
+    );
+  });
+
+  it("keeps the scripts of installed modules", () => {
+    const input = withScripts({
+      dev: "next dev",
+      "demo:run": "tsx demo.ts",
+      "demo:check": "tsx check.ts",
+    });
+    expect(
+      stripUninstalledModuleScripts(input, [catalog[0], catalog[1]], catalog),
+    ).toBe(input);
+  });
+
+  it("keeps a script declared by an installed module and by an uninstalled one", () => {
+    const out = stripUninstalledModuleScripts(
+      withScripts({ "demo:run": "tsx demo.ts", "demo:check": "tsx check.ts" }),
+      [catalog[0], catalog[2]],
+      catalog,
+    );
+    expect(out).toBe(withScripts({ "demo:run": "tsx demo.ts" }));
+  });
+
+  it("leaves a package.json without scripts byte-identical", () => {
+    const input = `${JSON.stringify({ name: "acme" }, null, 2)}\n`;
+    expect(stripUninstalledModuleScripts(input, [catalog[0]], catalog)).toBe(
+      input,
+    );
+  });
+
+  test.prop([fc.array(fc.stringMatching(/^[a-z]{1,6}:[a-z]{1,6}$/))])(
+    "stripping twice equals stripping once and never drops undeclared scripts",
+    (extraNames) => {
+      const scripts: Record<string, string> = {
+        "demo:run": "tsx demo.ts",
+        "demo:check": "tsx check.ts",
+      };
+      for (const name of extraNames) {
+        if (name !== "demo:run" && name !== "demo:check") {
+          scripts[`x-${name}`] = "echo x";
+        }
+      }
+      const once = stripUninstalledModuleScripts(
+        withScripts(scripts),
+        [catalog[0]],
+        catalog,
+      );
+      const twice = stripUninstalledModuleScripts(once, [catalog[0]], catalog);
+      const kept = Object.keys(JSON.parse(once).scripts);
+      expect(twice).toBe(once);
+      expect(kept.filter((name) => name.startsWith("demo:"))).toEqual([]);
+      expect(kept.length).toBe(Object.keys(scripts).length - 2);
+    },
+  );
 });
