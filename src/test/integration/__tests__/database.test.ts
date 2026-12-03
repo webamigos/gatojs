@@ -1,10 +1,17 @@
 // @vitest-environment node
+import { execFileSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
 import { resetDatabase } from "../database";
 
+vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
+
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { $executeRawUnsafe: vi.fn(async () => 0) },
+}));
+
+vi.mock("@/shared/config/project", () => ({
+  project: { slug: "fixture-app" },
 }));
 
 const TEST_DATABASE = "postgresql://u:p@localhost:5432/app_test";
@@ -89,5 +96,27 @@ describe("resetDatabase: TARGET_ENV guard", () => {
       ),
     );
     expect(truncations()).toBe(0);
+  });
+});
+
+describe("resetDatabase: job queues", () => {
+  it("purges the fixture-app_test job prefix once per module load and never forces", async () => {
+    vi.resetModules();
+    vi.mocked(execFileSync).mockClear();
+    vi.stubEnv("TARGET_ENV", "test");
+    const fresh = await import("../database");
+
+    await fresh.resetDatabase();
+    await fresh.resetDatabase();
+
+    expect(vi.mocked(execFileSync).mock.calls).toEqual([
+      [
+        "npm",
+        ["run", "--if-present", "jobs:purge", "--", "--yes"],
+        expect.objectContaining({
+          env: expect.objectContaining({ JOBS_PREFIX: "fixture-app_test" }),
+        }),
+      ],
+    ]);
   });
 });

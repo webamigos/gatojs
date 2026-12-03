@@ -9,6 +9,13 @@ function commandEnv(env: Record<string, string>): NodeJS.ProcessEnv {
   return { ...process.env, ...env };
 }
 
+function purgeJobQueues(env: Record<string, string>): void {
+  execFileSync("npm", ["run", "--if-present", "jobs:purge", "--", "--yes"], {
+    stdio: "inherit",
+    env: commandEnv(env),
+  });
+}
+
 function run(args: string[], env: Record<string, string>): void {
   execFileSync("npx", args, { stdio: "inherit", env: commandEnv(env) });
 }
@@ -27,6 +34,7 @@ export default async function globalSetup(): Promise<void> {
       : ["prisma", "db", "push", "--force-reset"],
     env,
   );
+  purgeJobQueues(env);
   run(
     [
       "tsx",

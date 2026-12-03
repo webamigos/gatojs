@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolveTargetEnv } from "@gatojs/env";
+import { project } from "@/shared/config/project";
 import { prisma } from "@/shared/lib/prisma";
 import { assertIntegrationTargetEnv, assertTestDatabase } from "./database-url";
 
@@ -13,12 +15,26 @@ const TABLES = [
   "users",
 ];
 
+let jobQueuesPurged = false;
+
+function purgeJobQueues(): void {
+  if (jobQueuesPurged) {
+    return;
+  }
+  execFileSync("npm", ["run", "--if-present", "jobs:purge", "--", "--yes"], {
+    stdio: "inherit",
+    env: { ...process.env, JOBS_PREFIX: `${project.slug}_test` },
+  });
+  jobQueuesPurged = true;
+}
+
 export async function resetDatabase(): Promise<void> {
   assertTestDatabase(process.env.DATABASE_URL ?? "");
   assertIntegrationTargetEnv(resolveTargetEnv(process.env));
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY CASCADE`,
   );
+  purgeJobQueues();
 }
 
 export async function createUser(input: {

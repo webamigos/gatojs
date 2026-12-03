@@ -80,7 +80,7 @@ describe("e2e globalSetup: database reset guard", () => {
 
     const [reset] = commandsRun();
     expect(reset?.slice(0, 3)).toEqual(["npx", "prisma", expect.any(String)]);
-    expect(commandsRun()).toHaveLength(2);
+    expect(commandsRun()).toHaveLength(3);
   });
 
   it("resets with the real appEnv, which starts the servers with TARGET_ENV=e2e", async () => {
@@ -88,10 +88,27 @@ describe("e2e globalSetup: database reset guard", () => {
 
     await globalSetup();
 
-    expect(commandsRun()).toHaveLength(2);
+    expect(commandsRun()).toHaveLength(3);
     const [, , options] = vi.mocked(execFileSync).mock.calls[0] ?? [];
     expect(options).toMatchObject({
       env: { TARGET_ENV: "e2e", DATABASE_URL: E2E_DATABASE },
     });
+  });
+});
+
+describe("e2e globalSetup: job queues", () => {
+  it("purges the job queues right after the database reset and never forces", async () => {
+    appEnvOverride.values = { DATABASE_URL: E2E_DATABASE };
+
+    await globalSetup();
+
+    expect(commandsRun()[1]).toEqual([
+      "npm",
+      "run",
+      "--if-present",
+      "jobs:purge",
+      "--",
+      "--yes",
+    ]);
   });
 });

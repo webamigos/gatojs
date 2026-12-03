@@ -14,6 +14,7 @@ import type { Locale } from "../args.js";
 import { copyFiles } from "../assemble/copy.js";
 import {
   projectPackageJson,
+  stripUninstalledModuleScripts,
   withCliDependency,
 } from "../assemble/package-json.js";
 import { projectPackageLock } from "../assemble/package-lock.js";
@@ -138,10 +139,12 @@ async function assemble(input: {
   projectDir: string;
   config: SourceConfig;
   manifests: ModuleManifest[];
+  catalog: ModuleManifest[];
   names: ProjectNames;
   locales: Locale[];
 }): Promise<void> {
-  const { options, projectDir, config, manifests, names, locales } = input;
+  const { options, projectDir, config, manifests, catalog, names, locales } =
+    input;
   const available = await assemblableFiles(options.kitDir, config);
   const modules: Record<
     string,
@@ -161,10 +164,14 @@ async function assemble(input: {
   await writeFile(
     packageJsonPath,
     withCliDependency(
-      projectPackageJson(
-        await readFile(packageJsonPath, "utf8"),
+      stripUninstalledModuleScripts(
+        projectPackageJson(
+          await readFile(packageJsonPath, "utf8"),
+          manifests,
+          names,
+        ),
         manifests,
-        names,
+        catalog,
       ),
       options.cliDependency ?? null,
     ),
@@ -331,6 +338,7 @@ export async function create(
       projectDir,
       config,
       manifests: resolved,
+      catalog: available,
       names: finalNames,
       locales: answers.locales,
     });

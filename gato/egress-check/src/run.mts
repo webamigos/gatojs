@@ -260,6 +260,7 @@ function environmentValues(storage: Storage): Record<string, string> {
     APP_URL,
     BETTER_AUTH_SECRET: randomBase64(32),
     POSTGRES_PASSWORD: randomHex(24),
+    REDIS_PASSWORD: randomHex(24),
     MAIL_PROVIDER: "smtp",
     SMTP_HOST: "relay",
     SMTP_PORT: "1025",
