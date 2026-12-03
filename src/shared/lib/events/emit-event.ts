@@ -13,7 +13,7 @@ function bus(): EventBus {
     core: coreEvents,
     events: moduleEvents,
     subscribers: moduleSubscribers,
-    enqueueJob: (...args) => enqueueJob(...args),
+    enqueueJob,
   });
   return registryBus;
 }

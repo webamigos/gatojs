@@ -174,19 +174,19 @@ function subscribersByEvent(
   return byEvent;
 }
 
-function canonicalJson(value: unknown): string {
+function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(",")}]`;
+    return value.map(canonical);
   }
   if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value)
-      .sort(([left], [right]) => (left < right ? -1 : 1))
-      .map(
-        ([key, nested]) => `${JSON.stringify(key)}:${canonicalJson(nested)}`,
-      );
-    return `{${entries.join(",")}}`;
+    const record: Record<string, unknown> = { ...value };
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonical(record[key])]),
+    );
   }
-  return JSON.stringify(value) ?? "null";
+  return value;
 }
 
 function defaultJobKey(
@@ -195,10 +195,7 @@ function defaultJobKey(
   payload: unknown,
 ): string {
   return createHash("sha256")
-    .update(
-      JSON.stringify([event.name, subscriber.id, canonicalJson(payload)]),
-      "utf8",
-    )
+    .update(JSON.stringify([event.name, subscriber.id, canonical(payload)]))
     .digest("hex");
 }
 
