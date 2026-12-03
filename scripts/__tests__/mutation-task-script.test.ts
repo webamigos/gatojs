@@ -127,7 +127,7 @@ describe("mutation-task script", () => {
   );
 
   it(
-    "overrides include in every project of the base vitest config",
+    "gives each project only the related tests matching its own include and drops projects with none",
     () => {
       write(
         "vitest.config.ts",
@@ -149,12 +149,60 @@ describe("mutation-task script", () => {
       const test = JSON.parse(loaded.stdout);
       expect(test.include).toEqual(["scripts/lib/__tests__/x.test.ts"]);
       expect(test.projects).toEqual([
-        { test: { name: "app", include: ["scripts/lib/__tests__/x.test.ts"] } },
         {
           test: {
             name: "node",
             include: ["scripts/lib/__tests__/x.test.ts"],
             environment: "node",
+          },
+        },
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps component tests out of the node project and node tests out of the jsdom project",
+    () => {
+      write(
+        "vitest.config.ts",
+        'export default { test: { projects: [{ test: { name: "ui", environment: "jsdom", include: ["scripts/**/*.test.tsx"] } }, { test: { name: "node", environment: "node", include: ["scripts/**/*.test.ts"] } }] } };\n',
+      );
+      write(
+        "scripts/lib/__tests__/x.component.test.tsx",
+        'import { expect, it } from "vitest";\nimport { a } from "../x";\nit("c", () => expect(a).toBe(1));\n',
+      );
+      write(
+        "scripts/lib/x.ts",
+        "export const a = 1;\nexport const b = 22;\nexport const c = 3;\n",
+      );
+      expect(run("scripts/lib/x.ts", "--dry-print").status).toBe(0);
+      write(
+        "print-related.ts",
+        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
+      );
+      const loaded = spawnSync(tsx, ["print-related.ts"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      const test = JSON.parse(loaded.stdout);
+      expect(test.include).toEqual([
+        "scripts/lib/__tests__/x.component.test.tsx",
+        "scripts/lib/__tests__/x.test.ts",
+      ]);
+      expect(test.projects).toEqual([
+        {
+          test: {
+            name: "ui",
+            environment: "jsdom",
+            include: ["scripts/lib/__tests__/x.component.test.tsx"],
+          },
+        },
+        {
+          test: {
+            name: "node",
+            environment: "node",
+            include: ["scripts/lib/__tests__/x.test.ts"],
           },
         },
       ]);

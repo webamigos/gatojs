@@ -3,6 +3,7 @@ import { consumerConnection, redisClient } from "../runtime/connection";
 import { readJobsEnv } from "../env";
 
 const SCAN_COUNT = 500;
+const CONNECT_TIMEOUT_MS = 3000;
 
 export interface PurgeClient {
   scan(
@@ -70,6 +71,11 @@ function refusal(options: PurgeCliOptions): string | undefined {
   return undefined;
 }
 
+function redisAddress(redisUrl: string): string {
+  const { hostname, port } = new URL(redisUrl);
+  return `${hostname}:${port === "" ? "6379" : port}`;
+}
+
 export async function runPurgeCli(options: PurgeCliOptions): Promise<number> {
   const refused = refusal(options);
   if (refused !== undefined) {
@@ -77,8 +83,25 @@ export async function runPurgeCli(options: PurgeCliOptions): Promise<number> {
     return 1;
   }
   const env = readJobsEnv(options.env);
-  const client = redisClient(consumerConnection(env));
+  const connection = consumerConnection(env);
+  const client = redisClient({
+    ...connection,
+    options: {
+      ...connection.options,
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      retryStrategy: () => null,
+    },
+  });
+  client.on("error", () => undefined);
   try {
+    try {
+      await client.connect();
+    } catch {
+      options.io.error(
+        `jobs:purge could not connect to Redis at ${redisAddress(env.REDIS_URL)}`,
+      );
+      return 1;
+    }
     const deleted = await purgeJobKeys({ client, prefix: env.JOBS_PREFIX });
     options.io.info(
       `jobs:purge deleted ${deleted} keys under ${env.JOBS_PREFIX}:`,
