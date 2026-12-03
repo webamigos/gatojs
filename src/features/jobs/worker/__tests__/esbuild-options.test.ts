@@ -120,9 +120,9 @@ describe("the worker resolve plugin", () => {
     expect(
       inputs.filter(
         (input) =>
-          input.startsWith("node_modules/next/") ||
-          input.startsWith("node_modules/next-intl/") ||
-          input.startsWith("node_modules/server-only/") ||
+          /(^|\/)node_modules\/next\//.test(input) ||
+          /(^|\/)node_modules\/next-intl\//.test(input) ||
+          /(^|\/)node_modules\/server-only\//.test(input) ||
           input === "src/i18n/routing.ts",
       ),
     ).toStrictEqual([]);
@@ -160,7 +160,7 @@ describe("the worker resolve plugin", () => {
 
     expect(
       Object.keys(metafile.inputs).some((input) =>
-        input.startsWith("node_modules/zod/"),
+        /(^|\/)node_modules\/zod\//.test(input),
       ),
     ).toBe(true);
     expect(
@@ -196,7 +196,7 @@ describe("the worker resolve plugin", () => {
 
     expect(
       Object.keys(metafile.inputs).some((input) =>
-        input.startsWith("node_modules/next/"),
+        /(^|\/)node_modules\/next\//.test(input),
       ),
     ).toBe(true);
   });
