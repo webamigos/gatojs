@@ -54,9 +54,6 @@ async function purgeDeletedOrganizations(
     return;
   }
   const idsInStorage = await listOrganizationIdsInStorage();
-  if (idsInStorage.length === 0) {
-    return;
-  }
   const existing = await prisma.organization.findMany({
     where: { id: { in: idsInStorage } },
     select: { id: true },

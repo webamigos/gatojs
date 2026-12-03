@@ -18,14 +18,12 @@ async function findOrphanKeys(
     const candidates = page.items
       .filter((item) => item.lastModified < cutoff)
       .map((item) => item.key);
-    if (candidates.length > 0) {
-      const rows = await prisma.upload.findMany({
-        where: { organizationId, key: { in: candidates } },
-        select: { key: true },
-      });
-      const referenced = new Set(rows.map((row) => row.key));
-      orphans.push(...candidates.filter((key) => !referenced.has(key)));
-    }
+    const rows = await prisma.upload.findMany({
+      where: { organizationId, key: { in: candidates } },
+      select: { key: true },
+    });
+    const referenced = new Set(rows.map((row) => row.key));
+    orphans.push(...candidates.filter((key) => !referenced.has(key)));
     cursor = page.cursor;
   } while (cursor !== undefined);
   return orphans;

@@ -60,13 +60,9 @@ async function resolveListingDirectory(
 ): Promise<{ realRoot: string; directory: string } | null> {
   assertValidPrefix(prefix);
   const directoryKey = directoryPartOf(prefix);
-  const lexical = path.resolve(root, directoryKey);
-  if (!isPathInside(root, lexical)) {
-    throw new InvalidStorageKeyError();
-  }
   try {
     const realRoot = await realpath(root);
-    const directory = await realpath(lexical);
+    const directory = await realpath(path.resolve(root, directoryKey));
     const info = await stat(directory);
     if (!info.isDirectory() || !isPathInside(realRoot, directory)) {
       return null;
