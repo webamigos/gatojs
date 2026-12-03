@@ -14,7 +14,7 @@ import type { JobRuntime } from "@/shared/lib/jobs/runtime";
 import { createMemoryJobRuntime } from "@/shared/lib/jobs/testing";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import { coreEvents } from "../core-events";
-import { isQueuedSubscriber } from "../define-events";
+import { EventError, isQueuedSubscriber } from "../define-events";
 import { createEventBus } from "../event-bus";
 
 const ORIGIN = { organizationId: "org-a", actorUserId: "u7" };
@@ -30,6 +30,7 @@ const UPLOAD_EVENTS = [
     value: {
       "uploads.deleted": z.object({ uploadId: z.string() }),
       "uploads.moved": z.object({ uploadId: z.string(), flip: z.boolean() }),
+      "uploads.probed": z.object({ data: z.any() }),
     },
   },
 ];
@@ -106,7 +107,13 @@ beforeEach(() => {
 
 describe("isQueuedSubscriber", () => {
   it("rozpoznaje subskrybenta z queued", () => {
-    expect(isQueuedSubscriber(queued("invoices.cleanup-upload"))).toBe(true);
+    expect(
+      isQueuedSubscriber(
+        queued("invoices.cleanup-upload") as unknown as Parameters<
+          typeof isQueuedSubscriber
+        >[0],
+      ),
+    ).toBe(true);
   });
 
   it("odrzuca subskrybenta z run", () => {
@@ -483,5 +490,91 @@ describe("subskrybent queued: kolejność i błędy", () => {
     expect(log).toEqual(["b"]);
     expect(enqueueJob).toHaveBeenCalledTimes(2);
     expect(mockLogger.error).toHaveBeenCalledTimes(2);
+  });
+});
+
+async function probeKeys(first: unknown, second: unknown) {
+  const enqueueJob = spyEnqueue();
+  const bus = createEventBus({
+    core: coreEvents,
+    events: UPLOAD_EVENTS as unknown as Parameters<
+      typeof createEventBus
+    >[0]["events"],
+    subscribers: [
+      {
+        module: "invoices",
+        value: {
+          "uploads.probed": {
+            id: "invoices.probe",
+            queued: {
+              job: "invoices.cleanup",
+              payload: (event: { payload: { data: unknown } }) =>
+                event.payload.data,
+            },
+          },
+        },
+      },
+    ] as unknown as Parameters<typeof createEventBus>[0]["subscribers"],
+    enqueueJob,
+  });
+  await bus.emit(ORIGIN, "uploads.probed", { data: first });
+  await bus.emit(ORIGIN, "uploads.probed", { data: second });
+  const [one, two] = enqueueJob.mock.calls.map(
+    ([, , , options]) => options?.jobKey,
+  );
+  return { one, two };
+}
+
+describe("domyślny jobKey: kanoniczny zapis payloadu", () => {
+  it.each([
+    [{ count: 1 }, { count: 2 }],
+    [{ flag: true }, { flag: false }],
+    [{ value: 1 }, { value: "1" }],
+    [{ value: null }, { value: 0 }],
+    [{ list: [1, 2] }, { list: [12] }],
+    [{ list: [1, 2] }, { list: [2, 1] }],
+    [{ list: [[1], [2]] }, { list: [[1, 2]] }],
+    [{ list: ["a,b"] }, { list: ["a", "b"] }],
+    [{ list: [1, 2] }, { list: { "0": 1, "1": 2 } }],
+    [{ nested: { a: 1 } }, { nested: { a: 2 } }],
+    [{ a: { b: 1 }, c: 2 }, { a: { b: 1, c: 2 } }],
+  ])("payloady %j i %j dają różne klucze", async (first, second) => {
+    const { one, two } = await probeKeys(first, second);
+
+    expect(one).not.toBe(two);
+  });
+
+  it.each([
+    [{ list: [1, 2] }, { list: [1, 2] }],
+    [
+      { a: 1, b: 2 },
+      { b: 2, a: 1 },
+    ],
+    [{ list: [{ x: 1, y: 2 }] }, { list: [{ y: 2, x: 1 }] }],
+    [{ outer: { a: 1, b: [true] } }, { outer: { b: [true], a: 1 } }],
+    [{ value: null }, { value: null }],
+    [{ value: undefined }, { value: null }],
+  ])("payloady %j i %j dają ten sam klucz", async (first, second) => {
+    const { one, two } = await probeKeys(first, second);
+
+    expect(one).toEqual(expect.stringMatching(/^[0-9a-f]{64}$/));
+    expect(one).toBe(two);
+  });
+});
+
+describe("subskrybent queued bez enqueueJob", () => {
+  it("loguje EventError z identyfikatorem subskrybenta", async () => {
+    const bus = oneEvent(queued("invoices.cleanup-upload"));
+
+    await bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" });
+
+    const [, context] = mockLogger.error.mock.calls[0] as [
+      string,
+      { error: Error },
+    ];
+    expect(context.error).toBeInstanceOf(EventError);
+    expect(context.error.message).toBe(
+      "no job enqueuer for queued subscriber invoices.cleanup-upload",
+    );
   });
 });

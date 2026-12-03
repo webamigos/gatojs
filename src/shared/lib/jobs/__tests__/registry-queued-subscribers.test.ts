@@ -292,6 +292,22 @@ describe("createJobRegistry: subskrybenci queued", () => {
     ).toEqual(["- invoices.cleanup-upload: module invoices must require jobs"]);
   });
 
+  it("wpis undefined dla zdarzenia nie zgłasza problemów", () => {
+    expect(() =>
+      createJobRegistry(
+        input(
+          subscribersOf("invoices", {
+            "uploads.deleted": undefined,
+            "uploads.moved": {
+              id: "invoices.cleanup-moved",
+              ...queued("invoices.cleanup"),
+            },
+          }),
+        ),
+      ),
+    ).not.toThrow();
+  });
+
   it("rejestr bez subskrybentów działa jak dotychczas", () => {
     expect(() =>
       createJobRegistry({ jobs: [INVOICE_JOBS], schedules: [] }),
