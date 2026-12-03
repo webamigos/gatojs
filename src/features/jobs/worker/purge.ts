@@ -1,3 +1,4 @@
+import { resolveTargetEnv } from "@gatojs/env";
 import { consumerConnection, redisClient } from "../runtime/connection";
 import { readJobsEnv } from "../env";
 
@@ -52,14 +53,18 @@ export async function purgeJobKeys(options: {
   return deleted;
 }
 
+function signalsProduction(env: PurgeCliOptions["env"]): boolean {
+  return (
+    resolveTargetEnv(env) === "production" ||
+    resolveTargetEnv({ NODE_ENV: env.NODE_ENV }) === "production"
+  );
+}
+
 function refusal(options: PurgeCliOptions): string | undefined {
   if (!options.argv.includes("--yes")) {
     return "jobs:purge deletes every job key; pass --yes to confirm";
   }
-  if (
-    options.env.NODE_ENV === "production" &&
-    !options.argv.includes("--force")
-  ) {
+  if (signalsProduction(options.env) && !options.argv.includes("--force")) {
     return "jobs:purge refuses to run with NODE_ENV=production; pass --force as well";
   }
   return undefined;
