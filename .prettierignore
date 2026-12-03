@@ -19,3 +19,4 @@ reports
 deploy/helm/*/templates
 kit/kit.json
 kit/modules/*.json
+.worker

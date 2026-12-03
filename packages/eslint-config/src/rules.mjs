@@ -14,6 +14,7 @@ export const ignores = [
   "**/blob-report/**",
   "**/playwright/.cache/**",
   "**/.stryker-tmp/**",
+  "**/.worker/**",
   "**/reports/**",
 ];
 

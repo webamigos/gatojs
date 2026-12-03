@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requires": [],
   "files": ["prisma/schema/jobs.prisma", "src/features/jobs/**"],
@@ -8,6 +8,14 @@
     "bullmq": "6.7.10",
     "ioredis": "6.1.0"
   },
+  "scripts": {
+    "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
+    "worker:build": "tsx src/features/jobs/worker/build.ts",
+    "worker:start": "node .worker/worker.mjs",
+    "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
+    "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts"
+  },
+  "verify": "npm run worker:build && npm run worker:check",
   "devDependencies": {
     "esbuild": "0.28.2"
   },
