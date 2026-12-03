@@ -46,20 +46,24 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.4.0 with no required modules", () => {
+  it("is the jobs module 0.5.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.4.0",
+      version: "0.5.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],
     });
   });
 
-  it("owns only the schema and the feature directory, both of which exist", () => {
+  it("owns the schema, the feature directory, the worker image and the Compose and CI files", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/jobs.prisma",
       "src/features/jobs/**",
+      "docker/worker.Dockerfile",
+      "docker/jobs.compose.yml",
+      "docker/jobs.selfhost.compose.yml",
+      "ci/jobs.integration-steps.yml",
     ]);
   });
 
@@ -152,12 +156,14 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     ]);
   });
 
-  it("leaves compose and CI steps unset until their files exist", () => {
+  it("points compose, selfhost compose and CI steps at the module's own files", () => {
     const { compose, selfhostCompose, ciSteps } = manifest();
 
-    expect([compose ?? null, selfhostCompose ?? null, ciSteps ?? null]).toEqual(
-      [null, null, null],
-    );
+    expect([compose, selfhostCompose, ciSteps]).toEqual([
+      "docker/jobs.compose.yml",
+      "docker/jobs.selfhost.compose.yml",
+      "ci/jobs.integration-steps.yml",
+    ]);
   });
 
   it("declares the worker and purge scripts", () => {
