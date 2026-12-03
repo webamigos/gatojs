@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { statSync } from "node:fs";
+import { rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { build, context, type BuildResult, type Plugin } from "esbuild";
 import { checkWorkerMetafile, formatBundleViolations } from "./bundle-check";
@@ -32,6 +32,7 @@ async function buildOnce(root: string): Promise<number> {
   const message = violationsOf(result, root);
   if (message !== undefined) {
     reportViolations(message);
+    rmSync(outfile, { force: true });
     return 1;
   }
   const megabytes = statSync(outfile).size / BYTES_PER_MEGABYTE;

@@ -13,7 +13,7 @@
     "worker:build": "tsx src/features/jobs/worker/build.ts",
     "worker:start": "node .worker/worker.mjs",
     "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
-    "jobs:purge": "tsx src/features/jobs/worker/purge-cli.ts"
+    "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts"
   },
   "verify": "npm run worker:build && npm run worker:check",
   "devDependencies": {

@@ -31,6 +31,7 @@ export interface StartWorkerDeps extends CheckWorkerDeps {
   installShutdownHandlers(workers: readonly StartedWorker[]): void;
   startHttp(): Promise<void>;
   startHeartbeat?(): Promise<void>;
+  isShuttingDown?(): boolean;
 }
 
 function requestedConcurrency(
@@ -75,8 +76,14 @@ export async function startWorker(deps: StartWorkerDeps): Promise<void> {
   await deps.reconcileSchedules();
   await deps.startRelay();
   deps.installShutdownHandlers(workers);
+  if (deps.isShuttingDown?.()) {
+    return;
+  }
   await deps.startHttp();
   await deps.startHeartbeat?.();
+  if (deps.isShuttingDown?.()) {
+    return;
+  }
   for (const worker of workers) {
     worker.run();
   }

@@ -127,6 +127,7 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
   let heartbeat: Heartbeat | undefined;
   let relay: { close(): Promise<void> } | undefined;
   let failedSweep: { stop(): void } | undefined;
+  let shuttingDown = false;
 
   function queueFor(job: string): Queue {
     const name = queueNameFor(job);
@@ -159,9 +160,12 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
       waitForFailedReports: () =>
         reporter.waitForInFlight(FAILED_REPORT_SHUTDOWN_WAIT_MS),
       closeQueues: async () => {
-        await heartbeat?.stop();
-        await Promise.all([...queues.values()].map((queue) => queue.close()));
-        await Promise.all(clients.map((client) => closeClient(client)));
+        try {
+          await heartbeat?.stop();
+        } finally {
+          await Promise.all([...queues.values()].map((queue) => queue.close()));
+          await Promise.all(clients.map((client) => closeClient(client)));
+        }
       },
       disconnectPrisma: () => prisma.$disconnect(),
       closeHttp: async () => {
@@ -229,7 +233,12 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
         jobs.map((job) => queueFor(job.name)),
       );
     },
-    installShutdownHandlers: () => installShutdownHandlers(shutdown),
+    installShutdownHandlers: () =>
+      installShutdownHandlers((signal) => {
+        shuttingDown = true;
+        return shutdown(signal);
+      }),
+    isShuttingDown: () => shuttingDown,
     startHttp: async () => {
       http = await startWorkerHttp({ port: jobsEnv.JOBS_WORKER_PORT });
       logger.info("worker http server listening", { port: http.port });
