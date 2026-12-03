@@ -3,10 +3,27 @@ export interface StoredObject {
   contentType: string | undefined;
 }
 
+export interface StoredObjectInfo {
+  key: string;
+  lastModified: Date;
+}
+
+export interface ObjectPage {
+  items: StoredObjectInfo[];
+  cursor?: string;
+}
+
+export interface PrefixPage {
+  prefixes: string[];
+  cursor?: string;
+}
+
 export interface ObjectStorage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
   delete(key: string): Promise<void>;
+  list(prefix: string, cursor?: string): Promise<ObjectPage>;
+  listPrefixes(prefix: string, cursor?: string): Promise<PrefixPage>;
 }
 
 export type LocalStorageEnv = {

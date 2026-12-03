@@ -26,16 +26,25 @@ vi.mock("../../storage", () => ({
   deleteObject: (key: string) => storage.current!.deleteObject(key),
 }));
 vi.mock("@/shared/lib/prisma", () => {
-  const rows = (args?: { where?: { id?: { in: string[] } } }) => {
+  type Args = {
+    where?: { id?: { in: string[] } };
+    orderBy?: { createdAt?: string };
+  };
+  const rows = (args?: Args) => {
     const ids = args?.where?.id?.in;
-    return [...organizations]
-      .filter((row) => ids === undefined || ids.includes(row.id))
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const matching = organizations.filter(
+      (row) => ids === undefined || ids.includes(row.id),
+    );
+    return args?.orderBy?.createdAt === "asc"
+      ? [...matching].sort(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+        )
+      : matching;
   };
   return {
     prisma: {
       organization: {
-        findMany: async (args?: { where?: { id?: { in: string[] } } }) => {
+        findMany: async (args?: Args) => {
           events.push(args?.where === undefined ? "findAll" : "findExisting");
           return rows(args).map((row) => ({ id: row.id }));
         },
@@ -288,13 +297,44 @@ describe("dispatchOrphanCleanup purge of deleted organizations", () => {
     expect(existenceRead).toBeGreaterThan(lastListing);
   });
 
-  it("logs an info entry when something was purged", async () => {
+  it("logs the purged organization and object counts", async () => {
     addOrganization(ALIVE);
     seedObject(GONE);
+    seedObject(GONE, "b.txt");
+    seedObject(GONE_TWO);
 
     await dispatch();
 
-    expect(logger.info).toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith(expect.any(String), {
+      organizations: 2,
+      objects: 3,
+    });
+  });
+
+  it("logs nothing when there is nothing to purge", async () => {
+    addOrganization(ALIVE);
+    seedObject(ALIVE);
+
+    await dispatch();
+
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it("purges no prefix when the signal aborts after the jobs were enqueued", async () => {
+    addOrganization(ALIVE);
+    seedObject(GONE);
+    seedObject(GONE_TWO);
+    const controller = new AbortController();
+    enqueueJob.mockImplementationOnce(async () => {
+      controller.abort();
+      return { outboxId: "outbox-1", duplicate: false };
+    });
+    const ctx = { ...createTestJobContext(), signal: controller.signal };
+
+    await expect(dispatchOrphanCleanup(settings, ctx)).rejects.toThrow();
+
+    expect(fake.deletedKeys).toEqual([]);
   });
 });
 

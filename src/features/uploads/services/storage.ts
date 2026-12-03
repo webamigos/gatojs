@@ -1,6 +1,8 @@
 import { env, type CoreEnv } from "@/env";
 import type {
+  ObjectPage,
   ObjectStorage,
+  PrefixPage,
   StorageEnv,
   StoredObject,
 } from "../contracts/storage.types";
@@ -38,4 +40,18 @@ export async function getObject(key: string): Promise<StoredObject | null> {
 
 export async function deleteObject(key: string): Promise<void> {
   await storage().delete(key);
+}
+
+export async function listObjects(
+  prefix: string,
+  cursor?: string,
+): Promise<ObjectPage> {
+  return storage().list(prefix, cursor);
+}
+
+export async function listObjectPrefixes(
+  prefix: string,
+  cursor?: string,
+): Promise<PrefixPage> {
+  return storage().listPrefixes(prefix, cursor);
 }

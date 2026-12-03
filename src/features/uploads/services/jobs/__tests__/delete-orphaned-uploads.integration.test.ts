@@ -1,14 +1,13 @@
 // @vitest-environment node
-import { mkdtempSync } from "node:fs";
 import { rm, utimes } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { storageRoot, listObjectsSpy } = vi.hoisted(() => ({
-  storageRoot: mkdtempSync(`${tmpdir()}/gato-orphans-`),
-  listObjectsSpy: vi.fn(),
-}));
+const { storageRoot } = await vi.hoisted(async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  return { storageRoot: mkdtempSync(`${tmpdir()}/gato-orphans-`) };
+});
 
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();
@@ -18,16 +17,6 @@ vi.mock("@/env", async (importOriginal) => {
       ...original.env,
       STORAGE_PROVIDER: "local",
       STORAGE_LOCAL_PATH: storageRoot,
-    },
-  };
-});
-vi.mock("../../storage", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../storage")>();
-  return {
-    ...original,
-    listObjects: (prefix: string, cursor?: string) => {
-      listObjectsSpy(prefix, cursor);
-      return original.listObjects(prefix, cursor);
     },
   };
 });
@@ -86,7 +75,6 @@ function runFor(organizationId: string, maxObjectsPerRun = 100) {
 
 beforeEach(async () => {
   await resetDatabase();
-  listObjectsSpy.mockReset();
   await rm(storageRoot, { recursive: true, force: true });
   orgA = await createOrganization({
     name: "Org A",
@@ -122,9 +110,10 @@ describe("deleteOrphanedUploads with Postgres and local storage", () => {
     expect(await exists(`${prefix}/boundary.txt`)).toBe(true);
   });
 
-  it("leaves every object of another organization untouched and lists only its own prefix", async () => {
+  it("leaves every object of another organization and of a longer sibling id untouched", async () => {
     await putAt(`orgs/${orgA.id}/orphan.txt`, OLD);
     await putAt(`orgs/${orgA.id}/young.txt`, YOUNG);
+    await putAt(`orgs/${orgA.id}x/orphan.txt`, OLD);
     await putAt(`orgs/${orgB.id}/orphan.txt`, OLD);
     await putAt(`orgs/${orgB.id}/young.txt`, YOUNG);
 
@@ -132,13 +121,9 @@ describe("deleteOrphanedUploads with Postgres and local storage", () => {
 
     expect(await exists(`orgs/${orgA.id}/orphan.txt`)).toBe(false);
     expect(await exists(`orgs/${orgA.id}/young.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}x/orphan.txt`)).toBe(true);
     expect(await exists(`orgs/${orgB.id}/orphan.txt`)).toBe(true);
     expect(await exists(`orgs/${orgB.id}/young.txt`)).toBe(true);
-    expect(listObjectsSpy).toHaveBeenCalled();
-    const prefixes = new Set(
-      listObjectsSpy.mock.calls.map((call: unknown[]) => call[0]),
-    );
-    expect([...prefixes]).toEqual([`orgs/${orgA.id}/`]);
   });
 
   it("deletes an old object of the organization whose key has a row only in another organization", async () => {

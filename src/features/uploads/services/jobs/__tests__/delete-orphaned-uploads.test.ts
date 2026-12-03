@@ -253,12 +253,17 @@ describe("deleteOrphanedUploads circuit breaker", () => {
 });
 
 describe("deleteOrphanedUploads logging", () => {
-  it("logs an info entry when objects were deleted", async () => {
+  it("logs the organization and the number of deleted objects", async () => {
     fake.seed(`orgs/${ORG}/1.txt`, OLD);
+    fake.seed(`orgs/${ORG}/2.txt`, OLD);
 
     await run();
 
     expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith(expect.any(String), {
+      organizationId: "org-a",
+      deleted: 2,
+    });
   });
 
   it("logs no info entry when nothing was deleted", async () => {
@@ -267,5 +272,26 @@ describe("deleteOrphanedUploads logging", () => {
     await run();
 
     expect(logger.info).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteOrphanedUploads cancellation", () => {
+  it("deletes nothing and rejects when the signal is already aborted", async () => {
+    fake.seed(`orgs/${ORG}/1.txt`, OLD);
+    const controller = new AbortController();
+    controller.abort();
+    const ctx = {
+      ...createTestJobContext({
+        organizationId: ORG,
+        enqueuedAt: ENQUEUED_AT,
+      }),
+      signal: controller.signal,
+    };
+
+    await expect(
+      deleteOrphanedUploads({ graceHours: 24, maxObjectsPerRun: 100 }, ctx),
+    ).rejects.toThrow();
+
+    expect(fake.keys()).toEqual([`orgs/${ORG}/1.txt`]);
   });
 });

@@ -1,13 +1,15 @@
 // @vitest-environment node
-import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { storageRoot, enqueueJob } = vi.hoisted(() => ({
-  storageRoot: mkdtempSync(`${tmpdir()}/gato-orphans-dispatch-`),
-  enqueueJob: vi.fn(),
-}));
+const { storageRoot, enqueueJob } = await vi.hoisted(async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  return {
+    storageRoot: mkdtempSync(`${tmpdir()}/gato-orphans-dispatch-`),
+    enqueueJob: vi.fn(),
+  };
+});
 
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();

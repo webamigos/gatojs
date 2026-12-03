@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  chmod,
   mkdir,
   mkdtemp,
   rm,
@@ -14,6 +15,8 @@ import { createLocalStorage, InvalidStorageKeyError } from "../local-storage";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
+const runsAsRoot = process.getuid?.() === 0;
+
 let root: string;
 let outside: string;
 
@@ -23,6 +26,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  await chmod(path.join(root, "orgs/a"), 0o755).catch(() => undefined);
   await rm(root, { recursive: true, force: true });
   await rm(outside, { recursive: true, force: true });
 });
@@ -165,6 +169,121 @@ describe("local storage list", () => {
 
     expect(keys).toEqual([]);
   });
+});
+
+describe("local storage list prefix semantics and paging edges", () => {
+  it("treats a prefix without a trailing slash as a plain string prefix", async () => {
+    const storage = createLocalStorage(root);
+    await storage.put("orgs/a/1.txt", bytes("1"), "text/plain");
+    await storage.put("orgs/ab/2.txt", bytes("2"), "text/plain");
+    await storage.put("orgs/b/3.txt", bytes("3"), "text/plain");
+
+    const page = await storage.list("orgs/a");
+
+    expect(page.items.map((item) => item.key)).toEqual([
+      "orgs/a/1.txt",
+      "orgs/ab/2.txt",
+    ]);
+  });
+
+  it("treats a listPrefixes prefix without a trailing slash as a plain string prefix", async () => {
+    const storage = createLocalStorage(root);
+    await storage.put("orgs/a/1.txt", bytes("1"), "text/plain");
+    await storage.put("orgs/ab/2.txt", bytes("2"), "text/plain");
+    await storage.put("orgs/b/3.txt", bytes("3"), "text/plain");
+
+    const page = await storage.listPrefixes("orgs/a");
+
+    expect(page.prefixes).toEqual(["orgs/a/", "orgs/ab/"]);
+  });
+
+  it("returns exactly 1000 objects as one page without a cursor property", async () => {
+    const storage = createLocalStorage(root);
+    const directory = path.join(root, "orgs/a");
+    await mkdir(directory, { recursive: true });
+    await Promise.all(
+      Array.from({ length: 1000 }, (_, index) =>
+        writeFile(
+          path.join(directory, `${String(index).padStart(4, "0")}.txt`),
+          "x",
+        ),
+      ),
+    );
+
+    const page = await storage.list("orgs/a/");
+
+    expect(page.items).toHaveLength(1000);
+    expect(page).not.toHaveProperty("cursor");
+  });
+
+  it("returns the last page of 1001 objects without a cursor property", async () => {
+    const storage = createLocalStorage(root);
+    const directory = path.join(root, "orgs/a");
+    await mkdir(directory, { recursive: true });
+    await Promise.all(
+      Array.from({ length: 1001 }, (_, index) =>
+        writeFile(
+          path.join(directory, `${String(index).padStart(4, "0")}.txt`),
+          "x",
+        ),
+      ),
+    );
+
+    const first = await storage.list("orgs/a/");
+    const second = await storage.list("orgs/a/", first.cursor);
+
+    expect(second.items).toHaveLength(1);
+    expect(second).not.toHaveProperty("cursor");
+  });
+
+  it("returns exactly 1000 prefixes as one page without a cursor property", async () => {
+    const storage = createLocalStorage(root);
+    await Promise.all(
+      Array.from({ length: 1000 }, (_, index) =>
+        mkdir(path.join(root, "orgs", `o${String(index).padStart(4, "0")}`), {
+          recursive: true,
+        }),
+      ),
+    );
+
+    const page = await storage.listPrefixes("orgs/");
+
+    expect(page.prefixes).toHaveLength(1000);
+    expect(page).not.toHaveProperty("cursor");
+  });
+
+  it("returns the last prefix page without a cursor property", async () => {
+    const storage = createLocalStorage(root);
+    await Promise.all(
+      Array.from({ length: 1001 }, (_, index) =>
+        mkdir(path.join(root, "orgs", `o${String(index).padStart(4, "0")}`), {
+          recursive: true,
+        }),
+      ),
+    );
+
+    const first = await storage.listPrefixes("orgs/");
+    const second = await storage.listPrefixes("orgs/", first.cursor);
+
+    expect(second.prefixes).toEqual(["orgs/o1000/"]);
+    expect(second).not.toHaveProperty("cursor");
+  });
+
+  it.skipIf(runsAsRoot)(
+    "rethrows errors other than a missing directory",
+    async () => {
+      const storage = createLocalStorage(root);
+      await storage.put("orgs/a/sub/1.txt", bytes("1"), "text/plain");
+      await chmod(path.join(root, "orgs/a"), 0o000);
+
+      await expect(storage.list("orgs/a/sub/")).rejects.toMatchObject({
+        code: "EACCES",
+      });
+      await expect(storage.listPrefixes("orgs/a/sub/")).rejects.toMatchObject({
+        code: "EACCES",
+      });
+    },
+  );
 });
 
 describe("local storage listPrefixes", () => {

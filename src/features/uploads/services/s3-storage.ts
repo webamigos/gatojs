@@ -1,11 +1,14 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import type { ObjectStorage, S3StorageEnv } from "../contracts/storage.types";
+
+const LIST_PAGE_SIZE = 1000;
 
 export function createS3Storage(config: S3StorageEnv): ObjectStorage {
   let cachedClient: S3Client | undefined;
@@ -63,6 +66,52 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
       await client().send(
         new DeleteObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
       );
+    },
+    async list(prefix, cursor) {
+      const result = await client().send(
+        new ListObjectsV2Command({
+          Bucket: config.S3_BUCKET,
+          Prefix: prefix,
+          ContinuationToken: cursor,
+          MaxKeys: LIST_PAGE_SIZE,
+        }),
+      );
+      const items = (result.Contents ?? []).flatMap((entry) =>
+        entry.Key === undefined
+          ? []
+          : [
+              {
+                key: entry.Key,
+                lastModified: entry.LastModified ?? new Date(0),
+              },
+            ],
+      );
+      return {
+        items,
+        ...(result.NextContinuationToken === undefined
+          ? {}
+          : { cursor: result.NextContinuationToken }),
+      };
+    },
+    async listPrefixes(prefix, cursor) {
+      const result = await client().send(
+        new ListObjectsV2Command({
+          Bucket: config.S3_BUCKET,
+          Prefix: prefix,
+          Delimiter: "/",
+          ContinuationToken: cursor,
+          MaxKeys: LIST_PAGE_SIZE,
+        }),
+      );
+      const prefixes = (result.CommonPrefixes ?? []).flatMap((entry) =>
+        entry.Prefix === undefined ? [] : [entry.Prefix],
+      );
+      return {
+        prefixes,
+        ...(result.NextContinuationToken === undefined
+          ? {}
+          : { cursor: result.NextContinuationToken }),
+      };
     },
   };
 }

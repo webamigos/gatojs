@@ -455,10 +455,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.7.1",
+      "version": "0.8.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.7.1",
+        "version": "0.8.0",
         "description": "Organization files on disk or in S3 storage",
         "requires": [],
         "files": [
