@@ -82,6 +82,32 @@ describe.skipIf(!redisUrl)("reconcileSchedules (Redis)", () => {
     ]);
   });
 
+  it("registers no BullMQ scheduler for an organization-timezone schedule", async () => {
+    const changes = await reconcileSchedules({
+      connection: client,
+      prefix,
+      schedules: [
+        schedule({}),
+        schedule({
+          id: "invoices.daily-summary",
+          module: "invoices",
+          job: "invoices.summarize",
+          scope: "organization",
+          cron: "0 8 * * 1-5",
+          timezone: "organization",
+        }),
+      ],
+    });
+
+    expect(changes.upsert).toEqual(["audit-logs.prune-daily"]);
+    expect(await schedulerIds(client, prefix, "invoices.summarize")).toEqual(
+      [],
+    );
+    expect(await schedulerIds(client, prefix, "audit-logs.prune")).toEqual([
+      "audit-logs.prune-daily",
+    ]);
+  });
+
   it("removes a schedule that an override disabled at the next boot", async () => {
     await reconcileSchedules({
       connection: client,
