@@ -10,12 +10,7 @@ vi.mock("@/server-registry.generated", async () => {
   const { z } = await import("zod");
   return {
     gatoConfig: {},
-    moduleEvents: [
-      {
-        module: "uploads",
-        value: { "uploads.deleted": z.object({ uploadId: z.string() }) },
-      },
-    ],
+    moduleEvents: [],
     moduleSchedules: [],
     jobRuntimes: [{ enqueue }],
     moduleJobs: [
@@ -24,7 +19,7 @@ vi.mock("@/server-registry.generated", async () => {
         value: {
           "invoices.cleanup": {
             scope: "organization",
-            payload: z.object({ uploadId: z.string() }),
+            payload: z.object({ invitationId: z.string() }),
             run: () => undefined,
           },
         },
@@ -34,12 +29,12 @@ vi.mock("@/server-registry.generated", async () => {
       {
         module: "invoices",
         value: {
-          "uploads.deleted": {
+          "users.invited": {
             id: "invoices.cleanup-upload",
             queued: {
               job: "invoices.cleanup",
-              payload: (event: { payload: { uploadId: string } }) => ({
-                uploadId: event.payload.uploadId,
+              payload: (event: { payload: { invitationId: string } }) => ({
+                invitationId: event.payload.invitationId,
               }),
             },
           },
@@ -60,8 +55,8 @@ describe("emitEvent z subskrybentem queued", () => {
   it("zapisuje wpis outboxa joba z organizacją, aktorem i payloadem zdarzenia", async () => {
     await emitEvent(
       { organizationId: "org-a", actorUserId: "u1", serviceMode: true },
-      "uploads.deleted",
-      { uploadId: "up1" },
+      "users.invited",
+      { invitationId: "i1", email: "a@b.c", role: "member" },
     );
 
     expect(enqueue).toHaveBeenCalledTimes(1);
@@ -72,7 +67,7 @@ describe("emitEvent z subskrybentem queued", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: true,
-        payload: { uploadId: "up1" },
+        payload: { invitationId: "i1" },
       },
     });
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -84,8 +79,8 @@ describe("emitEvent z subskrybentem queued", () => {
     await expect(
       emitEvent(
         { organizationId: "org-a", actorUserId: "u1" },
-        "uploads.deleted",
-        { uploadId: "up1" },
+        "users.invited",
+        { invitationId: "i1", email: "a@b.c", role: "member" },
       ),
     ).resolves.toBeUndefined();
 
