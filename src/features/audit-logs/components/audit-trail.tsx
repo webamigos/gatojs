@@ -1,5 +1,6 @@
-import { format } from "date-fns";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getOrgContext } from "@/shared/lib/auth/org-context";
+import { formatDateTime } from "@/shared/lib/timezone";
 import { modules } from "@/modules.generated";
 import { findAuditActionLabel } from "./audit-action-labels";
 import { getEntityAuditTrailQuery } from "../services/queries/audit-trail-query";
@@ -14,6 +15,8 @@ export async function AuditTrail({ entityType, entityId }: AuditTrailProps) {
   if (rows === null) {
     return null;
   }
+  const { timezone } = await getOrgContext();
+  const locale = await getLocale();
   const t = await getTranslations("audit-logs");
   const root = await getTranslations();
 
@@ -31,7 +34,7 @@ export async function AuditTrail({ entityType, entityId }: AuditTrailProps) {
       {rows.map((row) => (
         <li key={row.id} className="flex flex-wrap gap-x-3 py-2">
           <time dateTime={row.createdAt.toISOString()}>
-            {format(row.createdAt, "yyyy-MM-dd HH:mm")}
+            {formatDateTime(row.createdAt, { timeZone: timezone, locale })}
           </time>
           <span>{actionLabel(row.action)}</span>
           <span className="text-muted-foreground">

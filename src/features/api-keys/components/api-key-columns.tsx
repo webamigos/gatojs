@@ -1,5 +1,4 @@
-import { format } from "date-fns";
-import type { Locale as DateFnsLocale } from "date-fns";
+import { formatDateTime } from "@/shared/lib/timezone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ColumnDef } from "@/components/ui/data-table";
@@ -26,7 +25,8 @@ const STATUS_VARIANT = {
 interface ApiKeyColumnsOptions {
   t: (key: string) => string;
   scopeLabel: (scope: string) => string;
-  dateLocale: DateFnsLocale;
+  locale: string;
+  timeZone: string;
   now: Date;
   pending: boolean;
   onRevoke: (key: ApiKeyRow) => void;
@@ -36,7 +36,8 @@ interface ApiKeyColumnsOptions {
 export function buildApiKeyColumns({
   t,
   scopeLabel,
-  dateLocale,
+  locale,
+  timeZone,
   now,
   pending,
   onRevoke,
@@ -79,9 +80,7 @@ export function buildApiKeyColumns({
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
           {row.original.lastUsedAt
-            ? format(row.original.lastUsedAt, "d MMM yyyy, HH:mm", {
-                locale: dateLocale,
-              })
+            ? formatDateTime(row.original.lastUsedAt, { timeZone, locale })
             : t("never-used")}
         </span>
       ),

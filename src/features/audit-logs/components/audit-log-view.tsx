@@ -1,9 +1,6 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { format } from "date-fns";
-import { pl, enUS } from "date-fns/locale";
-import type { Locale as DateFnsLocale } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import type { SortingState } from "@tanstack/react-table";
@@ -24,6 +21,8 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { useRouter } from "@/i18n/routing";
+import { useTimezone } from "@/shared/components/timezone/timezone-provider";
+import { formatDateTime } from "@/shared/lib/timezone";
 import { clientModules } from "@/modules.client.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -37,7 +36,6 @@ import {
 } from "../contracts/audit-log.types";
 import { findAuditActionLabel } from "./audit-action-labels";
 
-const DATE_FNS_LOCALES: Record<string, DateFnsLocale> = { pl, en: enUS };
 const ALL = "all";
 
 interface AuditLogViewProps {
@@ -105,9 +103,11 @@ function useIsMounted(): boolean {
 function CreatedAtCell({
   createdAt,
   locale,
+  timeZone,
 }: {
   createdAt: Date;
-  locale: DateFnsLocale;
+  locale: string;
+  timeZone: string;
 }) {
   const isMounted = useIsMounted();
   return (
@@ -115,7 +115,13 @@ function CreatedAtCell({
       dateTime={createdAt.toISOString()}
       className="whitespace-nowrap text-xs text-muted-foreground"
     >
-      {isMounted ? format(createdAt, "d MMM yyyy HH:mm:ss", { locale }) : null}
+      {isMounted
+        ? formatDateTime(createdAt, {
+            timeZone,
+            locale,
+            style: "dateTimeWithSeconds",
+          })
+        : null}
     </time>
   );
 }
@@ -196,7 +202,8 @@ function ChangeDetails({ row }: { row: AuditLogRow }) {
 export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
-  const dateLocale = DATE_FNS_LOCALES[useLocale()] ?? pl;
+  const locale = useLocale();
+  const timeZone = useTimezone();
   const { searchParams, update, setFilter, clear } = useUrlParams();
 
   const root = useTranslations();
@@ -236,7 +243,8 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
         cell: ({ row }) => (
           <CreatedAtCell
             createdAt={row.original.createdAt}
-            locale={dateLocale}
+            locale={locale}
+            timeZone={timeZone}
           />
         ),
       },
@@ -287,7 +295,7 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
         ),
       },
     ],
-    [t, dateLocale, actionLabel],
+    [t, locale, timeZone, actionLabel],
   );
 
   const isFiltered = Boolean(
