@@ -36,6 +36,7 @@ vi.mock("sonner", () => ({
   toast: { success: mockToastSuccess, error: mockToastError },
 }));
 
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { ApiKeysManager } from "../api-keys-manager";
 
@@ -714,7 +715,7 @@ describe("ApiKeysManager", () => {
   });
 
   describe("format daty ostatniego użycia zależy od języka", () => {
-    const USED_AT = new Date(2026, 2, 15, 10, 30);
+    const USED_AT = new Date("2026-03-15T10:30:00Z");
 
     function renderInLocale(locale: string, localeMessages: object) {
       return render(
@@ -724,29 +725,31 @@ describe("ApiKeysManager", () => {
             organizationId="org-7"
             organizationName="Acme Sp. z o.o."
           >
-            <ApiKeysManager keys={[makeKey({ lastUsedAt: USED_AT })]} />
+            <TimezoneProvider timezone="Europe/Warsaw">
+              <ApiKeysManager keys={[makeKey({ lastUsedAt: USED_AT })]} />
+            </TimezoneProvider>
           </ServiceModeProvider>
         </NextIntlClientProvider>,
       );
     }
 
-    it("w języku en pokazuje angielski skrót miesiąca", () => {
+    it("w języku en pokazuje format angielski w strefie organizacji", () => {
       renderInLocale("en", { ...coreMessagesEn, "api-keys": apiKeysEn });
 
-      expect(screen.getByText("15 Mar 2026, 10:30")).toBeInTheDocument();
-      expect(screen.queryByText("15 mar 2026, 10:30")).not.toBeInTheDocument();
+      expect(screen.getByText("3/15/26, 11:30 AM")).toBeInTheDocument();
+      expect(screen.queryByText("15.03.2026, 11:30")).not.toBeInTheDocument();
     });
 
-    it("w języku pl pokazuje polski skrót miesiąca", () => {
+    it("w języku pl pokazuje format polski w strefie organizacji", () => {
       renderInLocale("pl", messages);
 
-      expect(screen.getByText("15 mar 2026, 10:30")).toBeInTheDocument();
+      expect(screen.getByText("15.03.2026, 11:30")).toBeInTheDocument();
     });
 
-    it("w języku bez locale date-fns wraca do polskiego formatu", () => {
+    it("inny język używa własnego formatu Intl w strefie organizacji", () => {
       renderInLocale("de", { ...coreMessagesEn, "api-keys": apiKeysEn });
 
-      expect(screen.getByText("15 mar 2026, 10:30")).toBeInTheDocument();
+      expect(screen.getByText("15.03.26, 11:30")).toBeInTheDocument();
     });
   });
 });

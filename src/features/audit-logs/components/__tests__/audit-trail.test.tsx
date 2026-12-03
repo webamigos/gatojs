@@ -11,7 +11,10 @@ const messages = {
   warehouse: { auditActions: { deliveryReceived: "Przyjęcie dostawy" } },
 };
 
-const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
+const { queryMock, mockGetOrgContext } = vi.hoisted(() => ({
+  queryMock: vi.fn(),
+  mockGetOrgContext: vi.fn(),
+}));
 
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(async (namespace: string) =>
@@ -48,6 +51,15 @@ vi.mock("@/modules.generated", () => ({
 }));
 vi.mock("../../services/queries/audit-trail-query", () => ({
   getEntityAuditTrailQuery: queryMock,
+}));
+vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
+  getOrgContext: () => mockGetOrgContext(),
+}));
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
 }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -87,6 +99,14 @@ async function renderTrail() {
 
 beforeEach(() => {
   queryMock.mockReset();
+  mockGetOrgContext.mockResolvedValue({
+    userId: "u1",
+    organizationId: "org-1",
+    orgRole: "owner",
+    userRole: "user",
+    serviceMode: false,
+    timezone: "Europe/Warsaw",
+  });
 });
 
 describe("AuditTrail", () => {

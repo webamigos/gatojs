@@ -41,6 +41,11 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
   getOrgContext: () => mockGetOrgContext(),
 }));
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
