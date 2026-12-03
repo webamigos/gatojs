@@ -430,3 +430,24 @@ describe("pruneAuditLogs failures", () => {
     expect(deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("pruneAuditLogs guards", () => {
+  it("does not call deleteMany when the first batch selects no rows", async () => {
+    await pruneAuditLogs(365, context());
+
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects a system job context without touching the database", async () => {
+    const systemContext = createTestJobContext({ enqueuedAt: ENQUEUED_AT });
+
+    await expect(pruneAuditLogs(365, systemContext)).rejects.toThrow(
+      "audit-logs.prune needs an organization job context",
+    );
+
+    expect(findMany).not.toHaveBeenCalled();
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(trackAudit).not.toHaveBeenCalled();
+  });
+});
