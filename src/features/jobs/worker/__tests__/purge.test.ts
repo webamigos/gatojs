@@ -71,3 +71,34 @@ describe("runPurgeCli guards", () => {
     expect(errors.join("\n")).toContain("--force");
   });
 });
+
+describe("runPurgeCli with Redis unreachable", () => {
+  it("exits 1 within seconds and names Redis host and port without the password", async () => {
+    const { io, errors } = silentIo();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    process.on("uncaughtException", onUnhandled);
+
+    const code = await runPurgeCli({
+      argv: ["--yes"],
+      env: {
+        REDIS_URL: "redis://:s3cr3tpw@127.0.0.1:1/15",
+        JOBS_PREFIX: "t9a_unit_test",
+        NODE_ENV: "development",
+      },
+      io,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    process.off("unhandledRejection", onUnhandled);
+    process.off("uncaughtException", onUnhandled);
+
+    expect(code).toBe(1);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(
+      "jobs:purge could not connect to Redis at 127.0.0.1:1",
+    );
+    expect(errors[0]).not.toContain("s3cr3tpw");
+    expect(unhandled).toEqual([]);
+  }, 10_000);
+});
