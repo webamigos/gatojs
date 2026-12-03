@@ -160,4 +160,16 @@ describe("createApiKeyCommand expiry day", () => {
 
     expect(createdExpiresAt()).toBeNull();
   });
+
+  it("a key with neither expiresInDays nor expiresOn is created and never expires", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      name: "Integracja CRM",
+      scopes: ["organization:read"],
+    });
+
+    expect(result.success).toBe(true);
+    expect(createdExpiresAt()).toBeNull();
+  });
 });
