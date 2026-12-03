@@ -13,6 +13,7 @@ jobs:
   create-gato-app:
     name: create-gato-app (verify)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +34,7 @@ jobs:
   smoke:
     name: Packed tarballs (${{ matrix.combo.name }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +66,7 @@ jobs:
   node-range:
     name: create-gato-app refuses an unsupported Node
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
