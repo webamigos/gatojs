@@ -233,46 +233,53 @@ describe("latestDueSlot for a schedule that never ran", () => {
   });
 });
 
-describe("latestDueSlot across daylight saving time in Europe/Warsaw", () => {
-  it("fires no 02:30 slot on 2026-03-29 and resumes the next day", () => {
-    expect(
-      slotsFiredEveryMinute(
+// WHY: these tests tick every minute across two days (~2,800 calls); a loaded CI runner
+// passes the default 5 s, locally they take about 1.5 s each.
+describe(
+  "latestDueSlot across daylight saving time in Europe/Warsaw",
+  { timeout: 30_000 },
+  () => {
+    it("fires no 02:30 slot on 2026-03-29 and resumes the next day", () => {
+      expect(
+        slotsFiredEveryMinute(
+          "30 2 * * *",
+          "Europe/Warsaw",
+          "2026-03-28T01:30:00.000Z",
+          "2026-03-28T01:31:00.000Z",
+          "2026-03-30T00:30:00.000Z",
+        ),
+      ).toEqual(["2026-03-30T00:30:00.000Z"]);
+    });
+
+    it("fires exactly one 02:30 slot on 2026-10-25", () => {
+      const fired = slotsFiredEveryMinute(
         "30 2 * * *",
         "Europe/Warsaw",
-        "2026-03-28T01:30:00.000Z",
-        "2026-03-28T01:31:00.000Z",
-        "2026-03-30T00:30:00.000Z",
-      ),
-    ).toEqual(["2026-03-30T00:30:00.000Z"]);
-  });
+        "2026-10-24T00:30:00.000Z",
+        "2026-10-24T00:31:00.000Z",
+        "2026-10-26T01:29:00.000Z",
+      );
 
-  it("fires exactly one 02:30 slot on 2026-10-25", () => {
-    const fired = slotsFiredEveryMinute(
-      "30 2 * * *",
-      "Europe/Warsaw",
-      "2026-10-24T00:30:00.000Z",
-      "2026-10-24T00:31:00.000Z",
-      "2026-10-26T01:29:00.000Z",
-    );
-
-    expect(fired).toHaveLength(1);
-    expect(["2026-10-25T00:30:00.000Z", "2026-10-25T01:30:00.000Z"]).toContain(
-      fired[0],
-    );
-  });
-
-  it("fires the 02:30 slot again on the day after the autumn change", () => {
-    expect(
-      slotsFiredEveryMinute(
-        "30 2 * * *",
-        "Europe/Warsaw",
+      expect(fired).toHaveLength(1);
+      expect([
         "2026-10-25T00:30:00.000Z",
-        "2026-10-25T00:31:00.000Z",
-        "2026-10-26T01:30:00.000Z",
-      ),
-    ).toEqual(["2026-10-26T01:30:00.000Z"]);
-  });
-});
+        "2026-10-25T01:30:00.000Z",
+      ]).toContain(fired[0]);
+    });
+
+    it("fires the 02:30 slot again on the day after the autumn change", () => {
+      expect(
+        slotsFiredEveryMinute(
+          "30 2 * * *",
+          "Europe/Warsaw",
+          "2026-10-25T00:30:00.000Z",
+          "2026-10-25T00:31:00.000Z",
+          "2026-10-26T01:30:00.000Z",
+        ),
+      ).toEqual(["2026-10-26T01:30:00.000Z"]);
+    });
+  },
+);
 
 describe("latestDueSlot invariants", () => {
   const BASE = Date.parse("2026-11-30T00:00:00.000Z");
