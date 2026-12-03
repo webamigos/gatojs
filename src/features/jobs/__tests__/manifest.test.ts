@@ -46,10 +46,10 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.5.1 with no required modules", () => {
+  it("is the jobs module 0.6.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.5.1",
+      version: "0.6.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],
@@ -67,9 +67,10 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     ]);
   });
 
-  it("pins bullmq 6.7.10 and ioredis 6.1.0 exactly", () => {
+  it("pins bullmq 6.7.10, ioredis 6.1.0 and cron-parser 5.10.6 exactly", () => {
     expect(manifest().dependencies).toEqual({
       bullmq: "6.7.10",
+      "cron-parser": "5.10.6",
       ioredis: "6.1.0",
     });
   });
@@ -150,9 +151,13 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     });
   });
 
-  it("relates JobOutbox rows to their organization", () => {
+  it("relates JobOutbox and JobOrganizationSlot rows to their organization", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "jobOutbox JobOutbox[]" },
+      {
+        model: "Organization",
+        field: "jobOrganizationSlots JobOrganizationSlot[]",
+      },
     ]);
   });
 
