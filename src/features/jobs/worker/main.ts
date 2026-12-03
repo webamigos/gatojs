@@ -8,6 +8,7 @@ import {
   moduleEnvSchemas,
   moduleJobs,
   moduleSchedules,
+  moduleSubscribers,
 } from "@/server-registry.generated";
 import { env } from "@/env";
 import {
@@ -67,6 +68,7 @@ function loadRegistry(): LoadedRegistry {
   const registry = createJobRegistry({
     jobs: jobEntries,
     schedules: scheduleEntries,
+    subscribers: moduleSubscribers,
     config: gatoConfig,
   });
   const enabledModules = enabledModuleEntries(
