@@ -1,0 +1,291 @@
+import {
+  spawn,
+  spawnSync,
+  type ChildProcess,
+  type SpawnSyncReturns,
+} from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { Queue } from "bullmq";
+import { Redis } from "ioredis";
+import { Client } from "pg";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+import { prisma } from "@/shared/lib/prisma";
+import { resetDatabase } from "@/test/integration/database";
+
+const root = process.cwd();
+const TSX = path.join(root, "node_modules", ".bin", "tsx");
+const BUILD = path.join(root, "src/features/jobs/worker/build.ts");
+const BUNDLE = path.join(root, ".worker", "worker.mjs");
+
+const PRUNE = "jobs.outbox-prune";
+const OUTBOX_CHANNEL = "gato_job_outbox";
+const WAIT = { timeout: 20_000, interval: 100 };
+
+const redisUrl = process.env.INTEGRATION_REDIS_URL;
+const databaseUrl = process.env.DATABASE_URL ?? "";
+
+interface WorkerHandle {
+  child: ChildProcess;
+  port: number;
+  output(): string;
+  exited: Promise<number | null>;
+}
+
+let build: SpawnSyncReturns<string>;
+let prefix: string;
+let redis: Redis;
+let lockClient: Client | undefined;
+let workers: WorkerHandle[];
+let queue: Queue;
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function startBundle(): Promise<WorkerHandle> {
+  const port = await freePort();
+  const child = spawn(process.execPath, [BUNDLE], {
+    cwd: os.tmpdir(),
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      REDIS_URL: redisUrl,
+      JOBS_PREFIX: prefix,
+      JOBS_WORKER_PORT: String(port),
+      JOBS_SHUTDOWN_TIMEOUT_MS: "20000",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let collected = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    collected += chunk.toString();
+  });
+  child.stderr?.on("data", (chunk: Buffer) => {
+    collected += chunk.toString();
+  });
+  const exited = new Promise<number | null>((resolve) => {
+    child.once("exit", (code) => resolve(code));
+  });
+  const handle = { child, port, output: () => collected, exited };
+  workers.push(handle);
+  await expect
+    .poll(async () => (await healthStatus(port)) ?? collected, WAIT)
+    .toBe(200);
+  return handle;
+}
+
+async function healthStatus(port: number): Promise<number | undefined> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/health`);
+    return response.status;
+  } catch {
+    return undefined;
+  }
+}
+
+function heartbeatKeyOf(worker: WorkerHandle): string {
+  return `${prefix}:workers:${os.hostname()}-${worker.child.pid}`;
+}
+
+async function insertStaleDispatchedRow(): Promise<string> {
+  const id = randomUUID();
+  await prisma.$executeRaw`
+    INSERT INTO job_outbox (id, job, envelope, dispatched_at, available_at, created_at)
+    VALUES (${id}::uuid, ${"jobs.unknown-stale"}, '{}'::jsonb,
+            now() - interval '30 days', now() - interval '30 days', now() - interval '30 days')`;
+  return id;
+}
+
+async function staleRowExists(id: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<
+    Array<{ n: number }>
+  >`SELECT count(*)::int AS n FROM job_outbox WHERE id = ${id}::uuid`;
+  return rows[0]?.n === 1;
+}
+
+async function holdLockOn(id: string): Promise<void> {
+  lockClient = new Client({ connectionString: databaseUrl });
+  await lockClient.connect();
+  await lockClient.query("BEGIN");
+  await lockClient.query("SELECT id FROM job_outbox WHERE id = $1 FOR UPDATE", [
+    id,
+  ]);
+}
+
+async function releaseLock(): Promise<void> {
+  await lockClient?.query("ROLLBACK");
+  await lockClient?.end();
+  lockClient = undefined;
+}
+
+async function enqueuePrune(): Promise<string> {
+  const id = randomUUID();
+  const envelope = JSON.stringify({
+    v: 1,
+    organizationId: null,
+    actorUserId: null,
+    serviceMode: false,
+    cause: null,
+    trace: null,
+    failedReportedAt: null,
+    payload: {},
+  });
+  await prisma.$executeRaw`
+    INSERT INTO job_outbox (id, job, envelope)
+    VALUES (${id}::uuid, ${PRUNE}, ${envelope}::jsonb)`;
+  await prisma.$executeRawUnsafe(`NOTIFY ${OUTBOX_CHANNEL}`);
+  return id;
+}
+
+async function dispatched(id: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<
+    Array<{ done: boolean }>
+  >`SELECT dispatched_at IS NOT NULL AS done FROM job_outbox WHERE id = ${id}::uuid`;
+  return rows[0]?.done === true;
+}
+
+async function counts(): Promise<{ active: number; waiting: number }> {
+  const { active, waiting } = await queue.getJobCounts("active", "waiting");
+  return { active: active ?? 0, waiting: waiting ?? 0 };
+}
+
+async function deleteKeysUnderPrefix(): Promise<void> {
+  const keys = await redis.keys(`${prefix}:*`);
+  if (keys.length > 0) {
+    await redis.del(...keys);
+  }
+}
+
+beforeAll(() => {
+  build = spawnSync(TSX, [BUILD], {
+    cwd: root,
+    env: process.env,
+    encoding: "utf8",
+    timeout: 240_000,
+  });
+}, 250_000);
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe.skipIf(!redisUrl)("worker bundle as a child process", () => {
+  beforeEach(async () => {
+    expect(build.status).toBe(0);
+    await resetDatabase();
+    prefix = `t9b_bundle_${randomUUID().slice(0, 8)}_test`;
+    expect(prefix.endsWith("_test")).toBe(true);
+    workers = [];
+    redis = new Redis(redisUrl ?? "", { maxRetriesPerRequest: null });
+    queue = new Queue(PRUNE, { connection: redis, prefix });
+  });
+
+  afterEach(async () => {
+    await releaseLock().catch(() => undefined);
+    for (const worker of workers) {
+      worker.child.kill("SIGKILL");
+    }
+    await Promise.all(workers.map((worker) => worker.exited));
+    await queue.close();
+    await deleteKeysUnderPrefix();
+    await redis.quit();
+  });
+
+  it("completes an enqueued job end to end and marks the outbox row dispatched", async () => {
+    const stale = await insertStaleDispatchedRow();
+    await startBundle();
+
+    const outboxId = await enqueuePrune();
+
+    await expect.poll(() => staleRowExists(stale), WAIT).toBe(false);
+    expect(await dispatched(outboxId)).toBe(true);
+    await expect.poll(counts, WAIT).toStrictEqual({ active: 0, waiting: 0 });
+  });
+
+  it("answers /health 200 while running and writes a heartbeat key with a TTL of 1 to 30 s", async () => {
+    const worker = await startBundle();
+
+    const status = await healthStatus(worker.port);
+    const ttl = await redis.ttl(heartbeatKeyOf(worker));
+    const keys = await redis.keys(`${prefix}:workers:*`);
+
+    expect(status).toBe(200);
+    expect(ttl).toBeGreaterThanOrEqual(1);
+    expect(ttl).toBeLessThanOrEqual(30);
+    expect(keys).toStrictEqual([heartbeatKeyOf(worker)]);
+  });
+
+  it("exits 0 on SIGTERM when idle and removes its heartbeat key", async () => {
+    const worker = await startBundle();
+
+    worker.child.kill("SIGTERM");
+    const code = await worker.exited;
+
+    expect({ code, output: worker.output() }).toMatchObject({ code: 0 });
+    expect(await redis.exists(heartbeatKeyOf(worker))).toBe(0);
+    expect(await healthStatus(worker.port)).toBeUndefined();
+  });
+
+  it("waits for an in-flight job on SIGTERM, reports 503 while draining, then exits 0 with the job completed", async () => {
+    const stale = await insertStaleDispatchedRow();
+    await holdLockOn(stale);
+    const worker = await startBundle();
+    await enqueuePrune();
+    await expect.poll(counts, WAIT).toStrictEqual({ active: 1, waiting: 0 });
+
+    worker.child.kill("SIGTERM");
+    await expect.poll(() => healthStatus(worker.port), WAIT).toBe(503);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const exitedWhileInFlight = worker.child.exitCode !== null;
+    const staleWhileInFlight = await staleRowExists(stale);
+    await releaseLock();
+    const code = await worker.exited;
+
+    expect(exitedWhileInFlight).toBe(false);
+    expect(staleWhileInFlight).toBe(true);
+    expect({ code, output: worker.output() }).toMatchObject({ code: 0 });
+    expect(await staleRowExists(stale)).toBe(false);
+    expect(await counts()).toStrictEqual({ active: 0, waiting: 0 });
+  });
+
+  it("runs a globalConcurrency 1 job once at a time across two worker processes", async () => {
+    const stale = await insertStaleDispatchedRow();
+    await holdLockOn(stale);
+    const first = await startBundle();
+    const second = await startBundle();
+    await enqueuePrune();
+    await enqueuePrune();
+    await expect.poll(counts, WAIT).toStrictEqual({ active: 1, waiting: 1 });
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const whileBlocked = await counts();
+    const heartbeats = await redis.keys(`${prefix}:workers:*`);
+    await releaseLock();
+
+    expect(whileBlocked).toStrictEqual({ active: 1, waiting: 1 });
+    expect(heartbeats.sort()).toStrictEqual(
+      [heartbeatKeyOf(first), heartbeatKeyOf(second)].sort(),
+    );
+    await expect.poll(counts, WAIT).toStrictEqual({ active: 0, waiting: 0 });
+    expect(await staleRowExists(stale)).toBe(false);
+  });
+});
