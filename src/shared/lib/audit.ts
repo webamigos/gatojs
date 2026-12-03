@@ -1,8 +1,9 @@
 import { auditSinks } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import { logger } from "@/shared/lib/logger";
 
-export type AuditChannel = "WEB" | "API";
+export type AuditChannel = "WEB" | "API" | "SYSTEM";
 
 export interface AuditEvent {
   organizationId: string;
@@ -33,9 +34,11 @@ export async function trackAudit(
   event: AuditEvent,
   sinks: readonly AuditSink[] = auditSinks,
 ): Promise<void> {
+  const channel = event.channel ?? (isInJobScope() ? "SYSTEM" : undefined);
+  const delivered = channel === undefined ? event : { ...event, channel };
   for (const sink of sinks) {
     try {
-      await sink(event);
+      await sink(delivered);
     } catch (error) {
       logger.error("trackAudit failed", { action: event.action, error });
     }

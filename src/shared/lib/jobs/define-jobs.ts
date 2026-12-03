@@ -40,6 +40,7 @@ interface BaseJobContext {
   readonly actorUserId: string | null;
   readonly serviceMode: boolean;
   readonly timezone: string;
+  readonly enqueuedAt: Date;
   readonly jobId: string;
   readonly attempt: number;
   readonly maxAttempts: number;
