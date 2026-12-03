@@ -162,8 +162,10 @@ jobs:
             modules: "encryption"
           - name: legal
             modules: "legal"
+          - name: jobs
+            modules: "jobs"
           - name: all
-            modules: "audit-logs,api-keys,uploads,encryption,legal"
+            modules: "audit-logs,api-keys,uploads,encryption,legal,jobs"
     services:
       postgres:
         image: postgres:16
@@ -177,6 +179,15 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
@@ -219,6 +230,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         env:
           POSTGRES_PASSWORD: assemble
+          REDIS_PASSWORD: assemble
         run: |
           cp .env.selfhost.example .env.selfhost
           docker compose -f docker-compose.selfhost.yml --env-file .env.selfhost --profile tools --profile s3 config --quiet
@@ -267,6 +279,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         env:
           INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_app_test
+          INTEGRATION_REDIS_URL: redis://localhost:6379/15
           INTEGRATION_S3_ENDPOINT: http://localhost:9000
           INTEGRATION_S3_BUCKET: matrix-app-uploads
         run: npm run test:integration
@@ -277,6 +290,7 @@ jobs:
         run: docker build .
 
       - name: Project module is registered without editing core tests
+        if: matrix.combo.name == 'core' || matrix.combo.name == 'all'
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
           cp -R "$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures/project-module/." .
@@ -316,6 +330,7 @@ jobs:
           FIXTURE: ${{ github.workspace }}/packages/gato-cli/src/__tests__/fixtures/invoices-module
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
           INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_app_test
+          INTEGRATION_REDIS_URL: redis://localhost:6379/15
           INTEGRATION_S3_ENDPOINT: http://localhost:9000
           INTEGRATION_S3_BUCKET: matrix-app-uploads
         run: |
