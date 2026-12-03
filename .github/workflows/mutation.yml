@@ -59,6 +59,18 @@ jobs:
         run: npm run test:mutation
 
       # gato:ci-integration:start
+      - name: Start Redis
+        run: |
+          docker run -d --name redis -p 6379:6379 \
+            redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
+            redis-server --maxmemory-policy noeviction --appendonly yes
+          for _ in $(seq 1 30); do
+            docker exec redis redis-cli ping | grep -q PONG && exit 0
+            sleep 1
+          done
+          echo "Redis did not become healthy" >&2
+          exit 1
+
       - name: Start MinIO
         run: |
           docker run -d --name minio -p 9000:9000 \
