@@ -4,6 +4,7 @@ import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
+import { endOfDayInTimeZone } from "@/shared/lib/timezone";
 import type { OperationResult } from "@/shared/types/common";
 import { DomainError } from "@/shared/utils/error-handling";
 import {
@@ -29,6 +30,20 @@ async function findOrganizationKey(id: string, organizationId: string) {
   return key;
 }
 
+function resolveExpiresAt(
+  parsed: { expiresInDays?: number | null; expiresOn?: string },
+  timeZone: string,
+  now: Date,
+): Date | null {
+  if (parsed.expiresOn !== undefined) {
+    return endOfDayInTimeZone(parsed.expiresOn, timeZone);
+  }
+  if (parsed.expiresInDays === undefined || parsed.expiresInDays === null) {
+    return null;
+  }
+  return new Date(now.getTime() + parsed.expiresInDays * DAY_MS);
+}
+
 const createApiKey = defineCommand({
   key: "api-keys.create",
   module: MODULE_KEY,
@@ -42,10 +57,7 @@ const createApiKey = defineCommand({
     emit,
   ): Promise<OperationResult<{ id: string; plaintext: string }>> => {
     const now = new Date();
-    const expiresAt =
-      parsed.expiresInDays === null
-        ? null
-        : new Date(now.getTime() + parsed.expiresInDays * DAY_MS);
+    const expiresAt = resolveExpiresAt(parsed, context.timezone, now);
     const { plaintext, displayPrefix } = generateApiKey();
     const created = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${context.organizationId}))`;

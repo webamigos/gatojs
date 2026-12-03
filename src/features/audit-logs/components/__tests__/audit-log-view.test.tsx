@@ -49,6 +49,7 @@ vi.mock("@/modules.client.generated", () => ({
   ],
 }));
 
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { AuditLogView } from "../audit-log-view";
 
 const messages = { ...coreMessages, "audit-logs": auditLogsPl };
@@ -300,7 +301,7 @@ describe.each([
 
 describe("AuditLogView: kolumna daty", () => {
   const CREATED_AT_ISO = "2026-10-29T10:00:00.000Z";
-  const FORMATTED_IN_WARSAW = "29 paź 2026 11:00:00";
+  const FORMATTED_IN_WARSAW = "29.10.2026, 11:00:00";
 
   beforeAll(() => {
     vi.stubEnv("TZ", "Europe/Warsaw");
@@ -313,17 +314,19 @@ describe("AuditLogView: kolumna daty", () => {
   function oneRowTree() {
     return (
       <NextIntlClientProvider locale="pl" messages={messages}>
-        <AuditLogView
-          result={{
-            items: [makeRow({ createdAt: new Date(CREATED_AT_ISO) })],
-            totalItems: 1,
-            totalPages: 1,
-            currentPage: 1,
-            pageSize: 25,
-          }}
-          filters={FILTERS}
-          actors={[]}
-        />
+        <TimezoneProvider timezone="Europe/Warsaw">
+          <AuditLogView
+            result={{
+              items: [makeRow({ createdAt: new Date(CREATED_AT_ISO) })],
+              totalItems: 1,
+              totalPages: 1,
+              currentPage: 1,
+              pageSize: 25,
+            }}
+            filters={FILTERS}
+            actors={[]}
+          />
+        </TimezoneProvider>
       </NextIntlClientProvider>
     );
   }
@@ -344,11 +347,11 @@ describe("AuditLogView: kolumna daty", () => {
       .textContent;
 
     expect(text).not.toContain(FORMATTED_IN_WARSAW);
-    expect(text).not.toContain("29 paź 2026");
+    expect(text).not.toContain("29.10.2026");
     expect(text).not.toContain("11:00");
   });
 
-  it("po zamontowaniu w przeglądarce pokazuje czas lokalny w elemencie time", () => {
+  it("po zamontowaniu w przeglądarce pokazuje czas w strefie organizacji w elemencie time", () => {
     render(oneRowTree());
 
     const formatted = screen.getByText(FORMATTED_IN_WARSAW);

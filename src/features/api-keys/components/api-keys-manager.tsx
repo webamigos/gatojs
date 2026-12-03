@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { pl, enUS } from "date-fns/locale";
-import type { Locale as DateFnsLocale } from "date-fns";
 import { Copy, KeyRound, Loader2, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -23,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRouter } from "@/i18n/routing";
 import { clientModules } from "@/modules.client.generated";
 import { PageHeader } from "@/shared/components/page-header";
+import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { OperationResult } from "@/shared/types/common";
@@ -35,7 +34,6 @@ import {
 import { findApiScopeLabel } from "./api-scope-labels";
 import { buildApiKeyColumns } from "./api-key-columns";
 
-const DATE_FNS_LOCALES: Record<string, DateFnsLocale> = { pl, en: enUS };
 const registry: readonly ModuleDef[] = clientModules;
 
 type ExpiryDays = 30 | 90 | 365 | null;
@@ -71,6 +69,7 @@ export function ApiKeysManager({ keys }: { keys: ApiKeyRow[] }) {
   const t = useTranslations("api-keys");
   const root = useTranslations();
   const locale = useLocale();
+  const timeZone = useTimezone();
   const { run, dialog } = useServiceModeAction();
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -158,7 +157,8 @@ export function ApiKeysManager({ keys }: { keys: ApiKeyRow[] }) {
   const columns = buildApiKeyColumns({
     t,
     scopeLabel,
-    dateLocale: DATE_FNS_LOCALES[locale] ?? pl,
+    locale,
+    timeZone,
     now,
     pending: busy,
     onRevoke: handleRevoke,

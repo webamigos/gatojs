@@ -1,10 +1,10 @@
-import { format } from "date-fns";
 import type { Locale as DateFnsLocale } from "date-fns";
 import { UserCog } from "lucide-react";
 import type { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type ColumnDef } from "@/components/ui/data-table";
+import { DEFAULT_TIMEZONE, formatDateTime } from "@/shared/lib/timezone";
 import { ClientSlot } from "@/shared/components/client-slot";
 import { canImpersonate } from "@/shared/lib/auth/impersonation-policy";
 import {
@@ -42,6 +42,7 @@ export function buildUserAccountColumns(
   pendingId: string | null,
   onImpersonate: (userId: string) => void,
   contributedColumns: readonly ColumnDef<UserAccountListItem>[],
+  timeZone: string = DEFAULT_TIMEZONE,
 ): ColumnDef<UserAccountListItem>[] {
   return [
     {
@@ -77,8 +78,10 @@ export function buildUserAccountColumns(
       meta: { label: t("col-created") },
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {format(new Date(row.original.createdAt), "d MMM yyyy", {
-            locale: dateLocale,
+          {formatDateTime(new Date(row.original.createdAt), {
+            timeZone,
+            locale: dateLocale.code ?? "pl",
+            style: "date",
           })}
         </span>
       ),
