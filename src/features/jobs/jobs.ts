@@ -3,6 +3,7 @@ import { defineJobs, defineSchedules } from "@/shared/lib/jobs";
 import { readJobsEnv } from "./env";
 import { pruneDispatchedOutbox } from "./outbox/prune";
 import { consumerConnection } from "./runtime/connection";
+import { tickOrganizationSchedules } from "./runtime/organization-schedules-job";
 import { purgeOrganizationJobs } from "./runtime/purge-organization";
 
 export const jobs = defineJobs({
@@ -26,12 +27,25 @@ export const jobs = defineJobs({
       });
     },
   },
+  "jobs.organization-schedules-tick": {
+    scope: "system",
+    payload: z.object({}),
+    attempts: 1,
+    globalConcurrency: 1,
+    run: () => tickOrganizationSchedules(new Date()),
+  },
 });
 
 export const schedules = defineSchedules({
   "jobs.outbox-prune-daily": {
     job: "jobs.outbox-prune",
     cron: "15 4 * * *",
+    enabledByDefault: true,
+  },
+  "jobs.organization-schedules-tick-minutely": {
+    job: "jobs.organization-schedules-tick",
+    cron: "* * * * *",
+    timezone: "UTC",
     enabledByDefault: true,
   },
 });

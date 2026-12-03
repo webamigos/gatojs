@@ -19,6 +19,7 @@ export interface ReconcileSchedulesOptions {
 }
 
 const DEFAULT_TIMEZONE = "UTC";
+const ORGANIZATION_TIMEZONE = "organization";
 const SCAN_PAGE_SIZE = 200;
 const REPEAT_KEY_SUFFIX = ":repeat";
 const SCHEDULE_REASON = "jobs.schedule";
@@ -103,12 +104,15 @@ export async function reconcileSchedules(
   const queues = new Map<string, Queue>();
   try {
     const existing = await existingSchedulers(queues, connection, prefix);
+    const repeatable = schedules.filter(
+      (schedule) => schedule.timezone !== ORGANIZATION_TIMEZONE,
+    );
     const changes = planScheduleChanges(
       [...existing.values()].flat(),
-      schedules.map((schedule) => schedule.id),
+      repeatable.map((schedule) => schedule.id),
     );
 
-    for (const schedule of schedules) {
+    for (const schedule of repeatable) {
       const queue = openQueue(
         queues,
         connection,
