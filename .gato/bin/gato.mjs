@@ -918,6 +918,29 @@ function removeModuleScripts(packageJson, removed, remaining) {
   parsed.scripts = next;
   return serialize(parsed);
 }
+function stripUninstalledModuleScripts(packageJson, installed, catalog) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return packageJson;
+  }
+  const installedNames = new Set(
+    installed.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const catalogNames = new Set(
+    catalog.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([name]) => installedNames.has(name) || !catalogNames.has(name)
+    )
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
 
 // src/source/files.ts
 import { execFile } from "node:child_process";
@@ -22330,7 +22353,7 @@ async function discardAssembly(dir, existed) {
   }
 }
 async function assemble(input2) {
-  const { options, projectDir, config: config2, manifests, names, locales } = input2;
+  const { options, projectDir, config: config2, manifests, catalog, names, locales } = input2;
   const available = await assemblableFiles(options.kitDir, config2);
   const modules = {};
   for (const manifest of manifests) {
@@ -22347,10 +22370,14 @@ async function assemble(input2) {
   await writeFile5(
     packageJsonPath,
     withCliDependency(
-      projectPackageJson(
-        await readFile8(packageJsonPath, "utf8"),
+      stripUninstalledModuleScripts(
+        projectPackageJson(
+          await readFile8(packageJsonPath, "utf8"),
+          manifests,
+          names
+        ),
         manifests,
-        names
+        catalog
       ),
       options.cliDependency ?? null
     )
@@ -22485,6 +22512,7 @@ async function create(options) {
       projectDir,
       config: config2,
       manifests: resolved,
+      catalog: available,
       names: finalNames,
       locales: answers.locales
     });
@@ -26465,7 +26493,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.21.0"
+  version: "0.21.1"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
