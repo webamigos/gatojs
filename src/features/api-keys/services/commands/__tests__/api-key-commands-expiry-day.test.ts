@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const NOW = new Date("2026-03-01T12:00:00.000Z");
+const KEY_ID = "0b7f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4";
+
+const { PEPPER, mockPrisma, mockGetOrgContext, mockTrackAudit } = vi.hoisted(
+  () => {
+    process.env.TZ = "Asia/Tokyo";
+    const PEPPER = "unit-test-pepper-".padEnd(48, "x");
+    process.env.API_KEY_PEPPER = PEPPER;
+    return {
+      PEPPER,
+      mockPrisma: {
+        apiKey: { count: vi.fn(), create: vi.fn() },
+        $transaction: vi.fn(),
+        $executeRaw: vi.fn(),
+      },
+      mockGetOrgContext: vi.fn(),
+      mockTrackAudit: vi.fn(),
+    };
+  },
+);
+
+vi.mock("@/env", () => ({
+  env: { MULTI_ORG: false, API_KEY_PEPPER: PEPPER },
+}));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
+  getOrgContext: () => mockGetOrgContext(),
+}));
+vi.mock("@/shared/lib/audit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/audit")>()),
+  trackAudit: (event: unknown) => mockTrackAudit(event),
+}));
+vi.mock("@/shared/lib/logger", () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "WA App", slug: "wa-app" },
+}));
+vi.mock("@/server-registry.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server-registry.generated")>()),
+  moduleCommandHooks: [],
+}));
+
+import { createApiKeyCommand } from "../api-key-commands";
+
+function contextIn(timezone: string) {
+  return {
+    userId: "user-1",
+    organizationId: "org-1",
+    orgRole: "owner",
+    userRole: "user",
+    serviceMode: false,
+    timezone,
+  };
+}
+
+const validInput = {
+  name: "Integracja CRM",
+  scopes: ["organization:read"],
+  expiresInDays: null,
+};
+
+function createdExpiresAt(): unknown {
+  const call = mockPrisma.apiKey.create.mock.calls[0]?.[0] as {
+    data: { expiresAt: unknown };
+  };
+  return call.data.expiresAt;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+    typeof callback === "function" ? callback(mockPrisma) : callback,
+  );
+  mockPrisma.$executeRaw.mockResolvedValue(0);
+  mockPrisma.apiKey.count.mockResolvedValue(0);
+  mockPrisma.apiKey.create.mockResolvedValue({ id: KEY_ID });
+  mockTrackAudit.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("createApiKeyCommand expiry day", () => {
+  it("a day chosen as 2026-12-01 in Europe/Warsaw expires at 2026-12-01T23:00:00.000Z", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2026-12-01",
+    });
+
+    expect(result.success).toBe(true);
+    expect(createdExpiresAt()).toEqual(new Date("2026-12-01T23:00:00.000Z"));
+  });
+
+  it("the same day chosen in America/New_York expires at 2026-12-02T05:00:00.000Z", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("America/New_York"));
+
+    await createApiKeyCommand({ ...validInput, expiresOn: "2026-12-01" });
+
+    expect(createdExpiresAt()).toEqual(new Date("2026-12-02T05:00:00.000Z"));
+  });
+
+  it("an organization on UTC gets the day end at 2026-12-02T00:00:00.000Z, not the server zone", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("UTC"));
+
+    await createApiKeyCommand({ ...validInput, expiresOn: "2026-12-01" });
+
+    expect(createdExpiresAt()).toEqual(new Date("2026-12-02T00:00:00.000Z"));
+  });
+
+  it("rejects an impossible calendar day without writing", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2026-02-30",
+    });
+
+    expect(result.success).toBe(false);
+    expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed day string without writing", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "01.12.2026",
+    });
+
+    expect(result.success).toBe(false);
+    expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it("without a chosen day and with no preset the key never expires", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    await createApiKeyCommand(validInput);
+
+    expect(createdExpiresAt()).toBeNull();
+  });
+});

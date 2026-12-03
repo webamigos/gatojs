@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { usersMessages } from "./messages";
+
+vi.hoisted(() => {
+  process.env.TZ = "Asia/Tokyo";
+});
+
+vi.mock("@/modules.client.generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules.client.generated")>()),
+  clientModuleSlots: [],
+}));
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("@/shared/lib/auth/client", () => ({
+  authClient: { admin: { impersonateUser: vi.fn() } },
+}));
+vi.mock("../../services/commands/impersonation-commands", () => ({
+  logImpersonationStartCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/invite-user-command", () => ({
+  inviteUserCommand: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
+import { UsersManager } from "../users-manager";
+
+const USER: UserAccountListItem = {
+  id: "user-1",
+  name: "Jan Kowalski",
+  email: "jan@firma.pl",
+  role: "user",
+  emailVerified: true,
+  createdAt: new Date("2026-03-29T01:30:00Z"),
+};
+
+function renderIn(timezone: string) {
+  return render(
+    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+      <TimezoneProvider timezone={timezone}>
+        <UsersManager
+          users={[USER]}
+          currentUserId="admin-1"
+          currentUserRole="superadmin"
+          adminImpersonation={false}
+          organizationId="org-1"
+          currentOrgRole="member"
+          multiOrg={false}
+        />
+      </TimezoneProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("UsersManager dates in organization time", () => {
+  it("renders created 2026-03-29T01:30:00Z as 29.03.2026 for Europe/Warsaw", () => {
+    renderIn("Europe/Warsaw");
+
+    expect(screen.getByText("29.03.2026")).toBeInTheDocument();
+  });
+
+  it("renders created 2026-03-29T01:30:00Z as 28.03.2026 (previous day) for America/New_York", () => {
+    renderIn("America/New_York");
+
+    expect(screen.getByText("28.03.2026")).toBeInTheDocument();
+    expect(screen.queryByText("29.03.2026")).toBeNull();
+  });
+});
