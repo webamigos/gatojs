@@ -1,3 +1,4 @@
+import { WorkerUnavailableError } from "@/shared/lib/jobs/worker-unavailable-error";
 import { logger } from "@/shared/lib/logger";
 import { ModuleDisabledError } from "@/shared/lib/modules/module-disabled-error";
 import type { OperationResult } from "@/shared/types/common";
@@ -21,6 +22,9 @@ export function handleCommandError(
   defaultMessage: string,
 ): OperationResult<never> {
   if (isNextRedirect(error)) {
+    throw error;
+  }
+  if (error instanceof WorkerUnavailableError) {
     throw error;
   }
   if (error instanceof DomainError) {
