@@ -1,9 +1,16 @@
 {
   "name": "jobs",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requires": [],
-  "files": ["prisma/schema/jobs.prisma", "src/features/jobs/**"],
+  "files": [
+    "prisma/schema/jobs.prisma",
+    "src/features/jobs/**",
+    "docker/worker.Dockerfile",
+    "docker/jobs.compose.yml",
+    "docker/jobs.selfhost.compose.yml",
+    "ci/jobs.integration-steps.yml"
+  ],
   "dependencies": {
     "bullmq": "6.7.10",
     "ioredis": "6.1.0"
@@ -53,5 +60,8 @@
   "schemaRelations": [
     { "model": "Organization", "field": "jobOutbox JobOutbox[]" }
   ],
+  "compose": "docker/jobs.compose.yml",
+  "selfhostCompose": "docker/jobs.selfhost.compose.yml",
+  "ciSteps": "ci/jobs.integration-steps.yml",
   "workspaces": []
 }
