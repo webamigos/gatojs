@@ -10,6 +10,10 @@ vi.mock("@/shared/lib/prisma", () => ({
   prisma: { $executeRawUnsafe: vi.fn(async () => 0) },
 }));
 
+vi.mock("@/shared/config/project", () => ({
+  project: { slug: "fixture-app" },
+}));
+
 const TEST_DATABASE = "postgresql://u:p@localhost:5432/app_test";
 
 function truncations(): number {
@@ -96,7 +100,7 @@ describe("resetDatabase: TARGET_ENV guard", () => {
 });
 
 describe("resetDatabase: job queues", () => {
-  it("purges the wa-app_test job prefix once per module load and never forces", async () => {
+  it("purges the fixture-app_test job prefix once per module load and never forces", async () => {
     vi.resetModules();
     vi.mocked(execFileSync).mockClear();
     vi.stubEnv("TARGET_ENV", "test");
@@ -110,7 +114,7 @@ describe("resetDatabase: job queues", () => {
         "npm",
         ["run", "--if-present", "jobs:purge", "--", "--yes"],
         expect.objectContaining({
-          env: expect.objectContaining({ JOBS_PREFIX: "wa-app_test" }),
+          env: expect.objectContaining({ JOBS_PREFIX: "fixture-app_test" }),
         }),
       ],
     ]);

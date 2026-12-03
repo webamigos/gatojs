@@ -67,7 +67,7 @@ jobs:
       - name: Worker bundle starts its boot check
         run: |
           docker run --rm \
-            -e DATABASE_URL=postgresql://postgres:postgres@db:5432/app \
+            -e DATABASE_URL=postgresql://app@db:5432/app \
             -e REDIS_URL=redis://redis:6379 \
             -e BETTER_AUTH_SECRET=platform-check-secret-platform-check-secret \
             -e APP_URL=http://localhost:3000 \

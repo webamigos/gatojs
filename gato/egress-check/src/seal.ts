@@ -18,6 +18,7 @@ export const NETWORK = "sealed";
 export const RELAY_IMAGE = "axllent/mailpit:v1.34.0";
 
 const APP_SERVICES = ["app", "migrate"];
+const JOBS_SERVICES = ["redis", "worker"];
 const TOOLS_SERVICE = "tools";
 const MIGRATE_SERVICE = "migrate";
 const REMOVED_KEYS = ["build", "ports", "network_mode"];
@@ -108,6 +109,9 @@ export function sealCompose(
   const copy = structuredClone(compose);
   const services: Record<string, Record<string, unknown>> = {};
   for (const [name, service] of Object.entries(copy.services)) {
+    if (JOBS_SERVICES.includes(name)) {
+      continue;
+    }
     const sealed = sealService(service, options);
     const image = imageFor(name, options);
     if (image !== undefined) {
