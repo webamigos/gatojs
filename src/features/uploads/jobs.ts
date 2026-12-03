@@ -1,7 +1,5 @@
 import { z } from "zod";
 import { defineJobs, defineSchedules } from "@/shared/lib/jobs";
-import { deleteOrphanedUploads } from "./services/jobs/delete-orphaned-uploads";
-import { dispatchOrphanCleanup } from "./services/jobs/dispatch-orphan-cleanup";
 
 const orphanSettings = z.object({
   graceHours: z.number().int().min(1).max(8760),
@@ -15,20 +13,30 @@ const orphanPayload = z.object({
   maxObjectsPerRun: z.number().int().min(1),
 });
 
+// WHY: handlers load lazily; a static import makes the registry import storage,
+// which imports @/env, which re-exports the registry (cycle), and pulls in the S3 SDK.
 export const jobs = defineJobs({
   "uploads.orphans": {
     scope: "organization",
     payload: orphanPayload,
     attempts: 3,
     globalConcurrency: 1,
-    run: (payload, ctx) => deleteOrphanedUploads(payload, ctx),
+    run: async (payload, ctx) => {
+      const { deleteOrphanedUploads } =
+        await import("./services/jobs/delete-orphaned-uploads");
+      return deleteOrphanedUploads(payload, ctx);
+    },
   },
   "uploads.orphans-dispatch": {
     scope: "system",
     payload: orphanSettings,
     attempts: 3,
     globalConcurrency: 1,
-    run: (payload, ctx) => dispatchOrphanCleanup(payload, ctx),
+    run: async (payload, ctx) => {
+      const { dispatchOrphanCleanup } =
+        await import("./services/jobs/dispatch-orphan-cleanup");
+      return dispatchOrphanCleanup(payload, ctx);
+    },
   },
 });
 
