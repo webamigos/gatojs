@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { purgeJobKeys, runPurgeCli } from "../purge";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 const MANY_KEYS = 250;
+const PAGED_KEYS = 1200;
 const TSX = path.join(process.cwd(), "node_modules", ".bin", "tsx");
 const PURGE_CLI = path.join(
   process.cwd(),
@@ -165,4 +166,79 @@ describe.skipIf(!redisUrl)("jobs:purge (Redis)", () => {
     expect(result.status).toBe(1);
     expect((await keysUnder(prefix)).length).toBeGreaterThan(MANY_KEYS);
   }, 70_000);
+
+  it("purgeJobKeys returns the number of keys it deleted across several SCAN pages", async () => {
+    const pagedPrefix = `${prefix}_paged`;
+    const pipeline = client.pipeline();
+    for (let index = 0; index < PAGED_KEYS; index += 1) {
+      pipeline.set(`${pagedPrefix}:k:${index}`, "1");
+    }
+    await pipeline.exec();
+
+    const deleted = await purgeJobKeys({ client, prefix: pagedPrefix });
+
+    expect(deleted).toBe(1200);
+    expect(await keysUnder(pagedPrefix)).toStrictEqual([]);
+  });
+
+  it("purgeJobKeys returns 0 when nothing lives under the prefix", async () => {
+    expect(await purgeJobKeys({ client, prefix: `${prefix}_empty` })).toBe(0);
+  });
+
+  it("runPurgeCli refuses TARGET_ENV=production in development without --force", async () => {
+    const before = await keysUnder(prefix);
+    const errors: string[] = [];
+
+    const code = await runPurgeCli({
+      argv: ["--yes"],
+      env: { ...env("development"), TARGET_ENV: "production" },
+      io: { info: () => undefined, error: (message) => errors.push(message) },
+    });
+
+    expect(code).toBe(1);
+    expect(errors).toStrictEqual([
+      "jobs:purge refuses to run with NODE_ENV=production; pass --force as well",
+    ]);
+    expect(await keysUnder(prefix)).toStrictEqual(before);
+  });
+
+  it("runPurgeCli refuses NODE_ENV=production with TARGET_ENV=staging without --force", async () => {
+    const before = await keysUnder(prefix);
+
+    const code = await runPurgeCli({
+      argv: ["--yes"],
+      env: { ...env("production"), TARGET_ENV: "staging" },
+      io: silentIo(),
+    });
+
+    expect(code).toBe(1);
+    expect(await keysUnder(prefix)).toStrictEqual(before);
+  });
+
+  it("runPurgeCli reports how many keys it deleted and disconnects its client", async () => {
+    const countedPrefix = `${prefix}_counted`;
+    await client.mset(
+      `${countedPrefix}:a`,
+      "1",
+      `${countedPrefix}:b`,
+      "1",
+      `${countedPrefix}:c`,
+      "1",
+    );
+    const disconnect = vi.spyOn(Redis.prototype, "disconnect");
+    const messages: string[] = [];
+
+    const code = await runPurgeCli({
+      argv: ["--yes"],
+      env: { ...env("development"), JOBS_PREFIX: countedPrefix },
+      io: { info: (message) => messages.push(message), error: () => undefined },
+    });
+
+    expect(code).toBe(0);
+    expect(messages).toStrictEqual([
+      `jobs:purge deleted 3 keys under ${countedPrefix}:`,
+    ]);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    disconnect.mockRestore();
+  });
 });

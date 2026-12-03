@@ -317,3 +317,175 @@ describe("formatBundleViolations", () => {
     expect(lines.at(-1)).toBe(RULE);
   });
 });
+
+describe("checkWorkerMetafile reports exact violations", () => {
+  const FIXTURE_UI = "src/features/fixture/ui.ts";
+
+  it.each([
+    ["React", REACT, "React", "react"],
+    [
+      "Next",
+      pkg("next/link", "node_modules/next/dist/client/link.js"),
+      "Next",
+      "next/link",
+    ],
+    ["bare next", pkg("next", "node_modules/next/index.js"), "Next", "next"],
+    [
+      "next-intl",
+      pkg("next-intl", "node_modules/next-intl/dist/index.js"),
+      "next-intl",
+      "next-intl",
+    ],
+    [
+      "react-dom/client",
+      pkg("react-dom/client", "node_modules/react-dom/client.js"),
+      "react-dom/client",
+      "react-dom/client",
+    ],
+    [
+      "an edge with a relative original that resolves into next",
+      pkg("./x", "node_modules/next/dist/x.js"),
+      "Next",
+      "./x",
+    ],
+    [
+      "@react-email/renderer",
+      pkg(
+        "@react-email/renderer",
+        "node_modules/@react-email/renderer/index.js",
+      ),
+      "React",
+      "@react-email/renderer",
+    ],
+  ])("%s imported by a subscriber", (_name, edge, what, label) => {
+    expect(checkWorkerMetafile(metafile(throughFixture([edge])))).toStrictEqual(
+      [{ moduleFile: SUBSCRIBERS, what, chain: [label] }],
+    );
+  });
+
+  it.each([
+    ["preact", pkg("preact", "node_modules/preact/dist/preact.js")],
+    ["react-domain", pkg("react-domain", "node_modules/react-domain/index.js")],
+    ["next-auth", pkg("next-auth", "node_modules/next-auth/index.js")],
+    [
+      "@react-email/render",
+      pkg(
+        "@react-email/render",
+        "node_modules/@react-email/render/dist/index.js",
+      ),
+    ],
+  ])("%s imported by a subscriber is allowed", (_name, edge) => {
+    expect(checkWorkerMetafile(metafile(throughFixture([edge])))).toStrictEqual(
+      [],
+    );
+  });
+
+  it('a "use client" file reached from a subscriber', () => {
+    const graph = metafile(throughFixture([FIXTURE_UI]));
+
+    expect(
+      checkWorkerMetafile(graph, { useClientFiles: new Set([FIXTURE_UI]) }),
+    ).toStrictEqual([
+      {
+        moduleFile: SUBSCRIBERS,
+        what: 'a "use client" file',
+        chain: [FIXTURE_UI],
+      },
+    ]);
+  });
+
+  it("a .tsx file outside src/app/emails/", () => {
+    const tsx = "src/features/fixture/badge.tsx";
+
+    expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
+      {
+        moduleFile: SUBSCRIBERS,
+        what: "a .tsx file outside src/app/emails/",
+        chain: [tsx],
+      },
+    ]);
+  });
+
+  it("a .jsx file outside src/app/emails/", () => {
+    const jsx = "src/features/fixture/badge.jsx";
+
+    expect(checkWorkerMetafile(metafile(throughFixture([jsx])))).toStrictEqual([
+      {
+        moduleFile: SUBSCRIBERS,
+        what: "a .jsx file outside src/app/emails/",
+        chain: [jsx],
+      },
+    ]);
+  });
+
+  it("a .tsx file under a directory that only starts like src/app/emails/", () => {
+    const tsx = "src/app/emailsx/mail.tsx";
+
+    expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
+      {
+        moduleFile: SUBSCRIBERS,
+        what: "a .tsx file outside src/app/emails/",
+        chain: [tsx],
+      },
+    ]);
+  });
+
+  it("does not treat x.tsx.ts as a tsx file", () => {
+    expect(
+      checkWorkerMetafile(
+        metafile(throughFixture(["src/features/fixture/x.tsx.ts"])),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("ignores a useClientFiles entry that is not in the graph", () => {
+    const graph = metafile(throughFixture([FIXTURE_UI]));
+
+    expect(
+      checkWorkerMetafile(graph, {
+        useClientFiles: new Set(["src/features/fixture/elsewhere.ts"]),
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it("reports the shortest chain when a node is reachable two ways", () => {
+    const target = "src/features/fixture/target.ts";
+    const detour = "src/features/fixture/detour.ts";
+    const graph = metafile({
+      ...throughFixture([detour, target]),
+      [detour]: [target],
+    });
+
+    expect(
+      checkWorkerMetafile(graph, { useClientFiles: new Set([target]) }),
+    ).toStrictEqual([
+      { moduleFile: SUBSCRIBERS, what: 'a "use client" file', chain: [target] },
+    ]);
+  });
+
+  it("collapses identical violations into one entry", () => {
+    expect(
+      checkWorkerMetafile(metafile(throughFixture([REACT, REACT]))),
+    ).toStrictEqual([
+      { moduleFile: SUBSCRIBERS, what: "React", chain: ["react"] },
+    ]);
+  });
+
+  it("returns no violations when the build has no entry point", () => {
+    const graph = metafile(throughFixture([REACT]));
+    for (const output of Object.values(graph.outputs)) {
+      delete output.entryPoint;
+    }
+
+    expect(checkWorkerMetafile(graph)).toStrictEqual([]);
+  });
+
+  it("ignores React imported by a file the entry never reaches", () => {
+    const graph = metafile({
+      ...throughFixture([]),
+      "src/features/fixture/orphan.ts": [REACT],
+    });
+
+    expect(checkWorkerMetafile(graph)).toStrictEqual([]);
+  });
+});

@@ -71,4 +71,41 @@ describe("worker HTTP server", () => {
 
     await expect(fetch(address)).rejects.toThrow();
   });
+
+  it("answers POST /health with 404", async () => {
+    const target = await start();
+
+    const response = await fetch(url(target, "/health"), { method: "POST" });
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("not found");
+  });
+
+  it("answers 503 unhealthy as text/plain after markUnhealthy()", async () => {
+    const target = await start();
+    target.markUnhealthy();
+
+    const response = await fetch(url(target, "/health"));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(await response.text()).toBe("unhealthy");
+  });
+
+  it("answers 200 ok as text/plain while healthy", async () => {
+    const target = await start();
+
+    const response = await fetch(url(target, "/health"));
+
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(await response.text()).toBe("ok");
+  });
+
+  it("rejects when the port is already taken", async () => {
+    const first = await start();
+
+    await expect(
+      startWorkerHttp({ port: first.port, host: "127.0.0.1" }),
+    ).rejects.toMatchObject({ code: "EADDRINUSE" });
+  });
 });

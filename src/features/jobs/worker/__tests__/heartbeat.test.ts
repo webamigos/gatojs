@@ -132,4 +132,36 @@ describe("startHeartbeat", () => {
     expect(redis.writes).toHaveLength(2);
     await heartbeat.stop();
   });
+
+  it("logs a warning when a tick fails to write and keeps running", async () => {
+    const warn = vi.fn();
+    let attempts = 0;
+    const client: HeartbeatClient = {
+      async set() {
+        attempts += 1;
+        if (attempts === 2) {
+          throw new Error("redis down");
+        }
+        return "OK";
+      },
+      async del() {
+        return 1;
+      },
+    };
+    const heartbeat = await startHeartbeat({
+      client,
+      prefix: "app",
+      host: "h",
+      pid: 1,
+      log: { debug() {}, info() {}, warn, error() {} },
+    });
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("jobs worker heartbeat write failed", {
+      err: expect.objectContaining({ message: "redis down" }),
+    });
+    await heartbeat.stop();
+  });
 });

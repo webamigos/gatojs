@@ -145,7 +145,7 @@ describe("the worker resolve plugin", () => {
 
     expect(
       Object.keys(metafile.inputs).some((input) =>
-        input.startsWith("packages/env/src/"),
+        /(^|\/)env\/src\/[^/]+\.ts$/.test(input),
       ),
     ).toBe(true);
     expect(
@@ -189,5 +189,21 @@ describe("the worker resolve plugin", () => {
         "node:fs",
       ]),
     );
+  });
+
+  it("bundles next/link when it is not stubbed", async () => {
+    const metafile = await bundleSource('import "next/link";');
+
+    expect(
+      Object.keys(metafile.inputs).some((input) =>
+        input.startsWith("node_modules/next/"),
+      ),
+    ).toBe(true);
+  });
+
+  it("injects a createRequire banner into the ESM output", () => {
+    const options = workerBuildOptions({ root, outfile });
+
+    expect(options.banner?.js).toContain("createRequire");
   });
 });
