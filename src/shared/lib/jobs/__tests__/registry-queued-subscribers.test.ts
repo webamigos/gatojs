@@ -247,6 +247,51 @@ describe("createJobRegistry: subskrybenci queued", () => {
     ).not.toThrow();
   });
 
+  it("bez modules reguła requires jest pomijana, a pozostałe reguły działają", () => {
+    expect(() =>
+      createJobRegistry({
+        jobs: [INVOICE_JOBS],
+        schedules: [],
+        subscribers: subscribersOf("invoices", {
+          "uploads.deleted": {
+            id: "invoices.cleanup-upload",
+            ...queued("invoices.cleanup"),
+          },
+        }),
+      }),
+    ).not.toThrow();
+    expect(
+      problemsOf({
+        jobs: [INVOICE_JOBS],
+        schedules: [],
+        subscribers: subscribersOf("invoices", {
+          "uploads.deleted": {
+            id: "invoices.prune-on-delete",
+            ...queued("invoices.prune"),
+          },
+        }),
+      }),
+    ).toEqual([
+      "- invoices.prune-on-delete: a queued subscriber needs an organization job",
+    ]);
+  });
+
+  it("moduł subskrybenta nieobecny w modules zgłasza błąd requires", () => {
+    expect(
+      problemsOf(
+        input(
+          subscribersOf("invoices", {
+            "uploads.deleted": {
+              id: "invoices.cleanup-upload",
+              ...queued("invoices.cleanup"),
+            },
+          }),
+          [{ key: "other", requires: ["jobs"] }],
+        ),
+      ),
+    ).toEqual(["- invoices.cleanup-upload: module invoices must require jobs"]);
+  });
+
   it("rejestr bez subskrybentów działa jak dotychczas", () => {
     expect(() =>
       createJobRegistry({ jobs: [INVOICE_JOBS], schedules: [] }),
