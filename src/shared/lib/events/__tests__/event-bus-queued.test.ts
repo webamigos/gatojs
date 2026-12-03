@@ -531,6 +531,7 @@ describe("domyślny jobKey: kanoniczny zapis payloadu", () => {
     [{ flag: true }, { flag: false }],
     [{ value: 1 }, { value: "1" }],
     [{ value: null }, { value: 0 }],
+    [{ value: null }, {}],
     [{ list: [1, 2] }, { list: [12] }],
     [{ list: [1, 2] }, { list: [2, 1] }],
     [{ list: [[1], [2]] }, { list: [[1, 2]] }],
@@ -553,7 +554,7 @@ describe("domyślny jobKey: kanoniczny zapis payloadu", () => {
     [{ list: [{ x: 1, y: 2 }] }, { list: [{ y: 2, x: 1 }] }],
     [{ outer: { a: 1, b: [true] } }, { outer: { b: [true], a: 1 } }],
     [{ value: null }, { value: null }],
-    [{ value: undefined }, { value: null }],
+    [{ value: undefined }, {}],
   ])("payloady %j i %j dają ten sam klucz", async (first, second) => {
     const { one, two } = await probeKeys(first, second);
 
