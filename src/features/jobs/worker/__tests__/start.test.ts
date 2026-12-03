@@ -288,4 +288,35 @@ describe("checkWorker", () => {
       "unknown schedule x.y",
     );
   });
+
+  it("neither starts http nor runs workers when a shutdown signal arrives right after the handlers are installed", async () => {
+    let shuttingDown = false;
+    const { deps, calls } = harness({
+      installShutdownHandlers: () => {
+        calls.push("installShutdownHandlers");
+        shuttingDown = true;
+      },
+      isShuttingDown: () => shuttingDown,
+    } as Partial<StartWorkerDeps>);
+
+    await startWorker(deps);
+
+    expect(calls).not.toContain("startHttp");
+    expect(calls.filter((call) => call.startsWith("run:"))).toStrictEqual([]);
+  });
+
+  it("does not run workers when a shutdown signal arrives while http is starting", async () => {
+    let shuttingDown = false;
+    const { deps, calls } = harness({
+      startHttp: async () => {
+        calls.push("startHttp");
+        shuttingDown = true;
+      },
+      isShuttingDown: () => shuttingDown,
+    } as Partial<StartWorkerDeps>);
+
+    await startWorker(deps);
+
+    expect(calls.filter((call) => call.startsWith("run:"))).toStrictEqual([]);
+  });
 });

@@ -167,7 +167,8 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
       "worker:start": "node .worker/worker.mjs",
       "worker:check":
         "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
-      "jobs:purge": "tsx src/features/jobs/worker/purge-cli.ts",
+      "jobs:purge":
+        "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts",
     });
   });
 
