@@ -24,6 +24,10 @@ import type { ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
 import { lstatIfExists, remove } from "../remove.js";
 
+// WHY: tests spawn git or build projects through subprocesses; on a loaded runner that passes the default 5 s,
+// so this file raises its own limit instead of the global one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 let runner: ReturnType<typeof vi.fn<Runner>>;
 let log: ReturnType<typeof vi.fn<(line: string) => void>>;
 
