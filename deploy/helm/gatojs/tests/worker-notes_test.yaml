@@ -1,0 +1,62 @@
+suite: worker notes
+templates:
+  - NOTES.txt
+tests:
+  - it: prints nothing about workers when the worker is disabled
+    set:
+      existingSecret: app-env
+    asserts:
+      - notMatchRegex:
+          path: raw
+          pattern: (?i)worker
+      - matchRegex:
+          path: raw
+          pattern: is installed as RELEASE-NAME
+
+  - it: prints worker log access but no port-forward without the dashboard
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - matchRegex:
+          path: raw
+          pattern: (?i)worker
+      - matchRegex:
+          path: raw
+          pattern: kubectl logs
+      - notMatchRegex:
+          path: raw
+          pattern: svc/RELEASE-NAME-wa-app-worker
+
+  - it: prints the dashboard port-forward and the no-Ingress statement when both flags are set
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.dashboard.enabled: true
+    asserts:
+      - matchRegex:
+          path: raw
+          pattern: kubectl port-forward -n NAMESPACE svc/RELEASE-NAME-wa-app-worker 3100:3100
+      - matchRegex:
+          path: raw
+          pattern: (?i)never exposed by an Ingress
+
+  - it: uses worker.port in the port-forward command
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.dashboard.enabled: true
+      worker.port: 3200
+    asserts:
+      - matchRegex:
+          path: raw
+          pattern: svc/RELEASE-NAME-wa-app-worker 3100:3200
+
+  - it: prints nothing about the dashboard when only the dashboard flag is set
+    set:
+      existingSecret: app-env
+      worker.dashboard.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: raw
+          pattern: (?i)worker

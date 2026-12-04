@@ -1,0 +1,298 @@
+suite: worker deployment
+templates:
+  - worker-deployment.yaml
+  - worker-service.yaml
+  - pvc.yaml
+tests:
+  - it: renders no worker Deployment or Service by default
+    set:
+      existingSecret: app-env
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: worker-deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: worker-service.yaml
+
+  - it: renders no worker object when the worker is disabled explicitly
+    set:
+      existingSecret: app-env
+      worker.enabled: false
+      worker.dashboard.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: worker-deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: worker-service.yaml
+
+  - it: renders one worker Deployment named after the release and the chart
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: worker-deployment.yaml
+      - isKind:
+          of: Deployment
+        template: worker-deployment.yaml
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-wa-app-worker
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 35
+        template: worker-deployment.yaml
+
+  - it: takes the replica count from worker.replicaCount
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+        template: worker-deployment.yaml
+
+  - it: runs a container named worker from the worker image of the appVersion
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: worker
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: wa-app-worker:0.1.0
+        template: worker-deployment.yaml
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+        template: worker-deployment.yaml
+
+  - it: exposes port 3100 named http
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].name
+          value: http
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3100
+        template: worker-deployment.yaml
+
+  - it: probes readiness on /health at the http port
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /health
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.port
+          value: http
+        template: worker-deployment.yaml
+
+  - it: probes liveness on /health at the http port
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.port
+          value: http
+        template: worker-deployment.yaml
+
+  - it: passes JOBS_WORKER_PORT, the web env map and the secret to the worker
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: JOBS_WORKER_PORT
+            value: "3100"
+        template: worker-deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TARGET_ENV
+            value: production
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: app-env
+        template: worker-deployment.yaml
+
+  - it: passes custom non-secret env such as JOBS_ variables to the worker
+    set:
+      existingSecret: crm-secrets
+      env.JOBS_DASHBOARD_READ_ONLY: "true"
+      worker.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: JOBS_DASHBOARD_READ_ONLY
+            value: "true"
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: crm-secrets
+        template: worker-deployment.yaml
+
+  - it: takes the port and JOBS_WORKER_PORT from worker.port
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.port: 3200
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3200
+        template: worker-deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: JOBS_WORKER_PORT
+            value: "3200"
+        template: worker-deployment.yaml
+
+  - it: runs as non-root without privilege escalation and drops all capabilities
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value:
+            - ALL
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        template: worker-deployment.yaml
+
+  - it: mounts no volumes even with local storage
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      storage.provider: local
+    asserts:
+      - notExists:
+          path: spec.template.spec.volumes
+        template: worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+        template: worker-deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: pvc.yaml
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-wa-app-uploads
+        template: pvc.yaml
+
+  - it: labels the pods and the selector with the worker component
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: worker
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: worker
+        template: worker-deployment.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: worker
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+        template: worker-deployment.yaml
+
+  - it: overrides the image repository and tag
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.image.repository: ghcr.io/acme/app-worker
+      worker.image.tag: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/acme/app-worker:1.2.3
+        template: worker-deployment.yaml
+
+  - it: suffixes the app image repository with -worker and follows image.tag
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      image.repository: ghcr.io/acme/app
+      image.tag: 9.9.9
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/acme/app-worker:9.9.9
+        template: worker-deployment.yaml
+
+  - it: uses wa-app-worker with the image.tag when no worker tag is set
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      image.tag: 9.9.9
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: wa-app-worker:9.9.9
+        template: worker-deployment.yaml
+
+  - it: fails without existingSecret when the worker is enabled
+    set:
+      worker.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "set existingSecret: a Secret with DATABASE_URL, BETTER_AUTH_SECRET and the mail and storage secrets"
+        template: worker-deployment.yaml
+
+  - it: renders no worker Service when the dashboard is disabled
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      worker.dashboard.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: worker-service.yaml

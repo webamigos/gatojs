@@ -107,3 +107,32 @@ tests:
           path: metadata.annotations["cert-manager.io/cluster-issuer"]
           value: le
         template: ingress.yaml
+
+  - it: never renders an Ingress for the worker and routes the web Service only
+    set:
+      existingSecret: app-env
+      fullnameOverride: demo
+      worker.enabled: true
+      worker.dashboard.enabled: true
+      ingress.enabled: true
+      ingress.host: app.example.com
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingress.yaml
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+        template: ingress.yaml
+      - lengthEqual:
+          path: spec.rules[0].http.paths
+          count: 1
+        template: ingress.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: demo
+        template: ingress.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.number
+          value: 3000
+        template: ingress.yaml
