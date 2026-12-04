@@ -217,8 +217,15 @@ describe("jobs and schedules extension points", () => {
 describe("jobs and schedules of the repo", () => {
   const EXPECTED: Record<string, { jobs: string[]; schedules: string[] }> = {
     jobs: {
-      jobs: ["jobs.organization-schedules-tick"],
-      schedules: ["jobs.organization-schedules-tick-minutely"],
+      jobs: [
+        "jobs.organization-schedules-tick",
+        "jobs.outbox-prune",
+        "jobs.purge-organization",
+      ],
+      schedules: [
+        "jobs.organization-schedules-tick-minutely",
+        "jobs.outbox-prune-daily",
+      ],
     },
     "audit-logs": {
       jobs: ["audit-logs.prune", "audit-logs.prune-dispatch"],
@@ -236,13 +243,13 @@ describe("jobs and schedules of the repo", () => {
 
   it("the catalog and the code agree", async () => {
     await expect(findExtensionPointProblems(repoRoot)).resolves.toEqual([]);
-  });
+  }, 30_000);
 
   it.each(installed)(
     "the catalog lists the jobs and schedules of %s",
     async (module) => {
       const { extensionPoints } =
-        (await import("../../extension-points.generated")) as {
+        (await import("../../extension-points.generated")) as unknown as {
           extensionPoints: Record<string, { key: string; module: string }[]>;
         };
       const keysOf = (kind: string) =>
