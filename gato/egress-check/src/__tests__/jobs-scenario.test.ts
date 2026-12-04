@@ -362,4 +362,62 @@ describe("runJobsScenario", () => {
     );
     await assert.rejects(runJobsScenario(options), /worker alert present/);
   });
+  it("ignores the alert text when it only appears inside a script payload", async () => {
+    const payload =
+      '<script>self.__next_f.push([1,"{\\"noWorker\\":\\"No worker is running: jobs are queued but nothing processes them\\"}"])</script>';
+    const html = `<html><body>${payload}${table([row(TICK, [0, 0, 0, 0, 2])])}</body></html>`;
+    const { options, sleeps } = harness([healthy], [pageOf(html)]);
+    await runJobsScenario(options);
+    assert.deepStrictEqual(sleeps, []);
+  });
+
+  it("treats an alert block with nested markup and leading attributes as the worker alert", async () => {
+    const html = `<html><body><div class="x" role="alert"><p>${ALERT}: jobs are queued but nothing processes them</p></div>${table([row(TICK, [0, 0, 0, 0, 2])])}</body></html>`;
+    const { options } = harness([healthy], [pageOf(html)]);
+    await assert.rejects(runJobsScenario(options), /worker alert present/);
+  });
+
+  it("keeps polling past a script payload with the alert text while an alert block shows, then resolves", async () => {
+    const payload = `<script>{"noWorker":"${ALERT}"}</script>`;
+    const alerting = `<html><body>${payload}<div class="x" role="alert"><p>${ALERT}</p></div>${table([row(TICK, [0, 0, 0, 0, 2])])}</body></html>`;
+    const clear = `<html><body>${payload}${table([row(TICK, [0, 0, 0, 0, 2])])}</body></html>`;
+    const { options, sleeps } = harness(
+      [healthy],
+      [pageOf(alerting), pageOf(clear)],
+    );
+    await runJobsScenario(options);
+    assert.deepStrictEqual(sleeps, [5000]);
+  });
+
+  it("does not count another alert as the worker alert and lists it in the timeout error", async () => {
+    const html = `<html><body><div role="alert"><p>Redis is unreachable</p></div>${table([row(TICK, [0, 0, 0, 0, 0])])}</body></html>`;
+    const { options } = harness([healthy], [pageOf(html)]);
+    await assert.rejects(runJobsScenario(options), (error: Error) => {
+      assert.equal(
+        error.message,
+        "jobs.organization-schedules-tick did not complete within 150 s, last observed: completed 0 | alerts: Redis is unreachable",
+      );
+      return true;
+    });
+  });
+
+  it("passes with another alert shown when the tick completed and no worker alert exists", async () => {
+    const html = `<html><body><div role="alert"><p>Redis is unreachable</p></div>${table([row(TICK, [0, 0, 0, 0, 1])])}</body></html>`;
+    const { options } = harness([healthy], [pageOf(html)]);
+    await runJobsScenario(options);
+  });
+
+  it("lists every alert block joined by a semicolon in the timeout error", async () => {
+    const html = `<html><body><div role="alert">First problem</div><section role="alert"><b>Second</b> problem</section>${table([row(TICK, [0, 0, 0, 0, 0])])}</body></html>`;
+    const { options } = harness([healthy], [pageOf(html)]);
+    await assert.rejects(runJobsScenario(options), (error: Error) => {
+      assert.ok(
+        error.message.endsWith(
+          "completed 0 | alerts: First problem ; Second problem",
+        ),
+        error.message,
+      );
+      return true;
+    });
+  });
 });
