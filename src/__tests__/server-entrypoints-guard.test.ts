@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -1502,6 +1502,14 @@ describe("runCommand as a session guard and a service-mode confirmation", () => 
   });
 });
 
+function isOfMissingFeature(entry: string): boolean {
+  const feature = /^src\/features\/([^/]+)\//.exec(entry)?.[1];
+  return (
+    feature !== undefined &&
+    !existsSync(join(process.cwd(), "src/features", feature))
+  );
+}
+
 describe("punkty wejścia serwera w src", () => {
   const files = listSourceFiles(SRC)
     .map((path) => ({
@@ -1618,8 +1626,9 @@ describe("punkty wejścia serwera w src", () => {
         .filter(([, fn]) => fn.exported)
         .map(([name]) => `${path}#${name}`);
     });
-    expect(exported).toEqual(
-      expect.arrayContaining([...UNGUARDED_ALLOWED.keys()]),
+    const installedEntries = [...UNGUARDED_ALLOWED.keys()].filter(
+      (entry) => !isOfMissingFeature(entry),
     );
+    expect(exported).toEqual(expect.arrayContaining(installedEntries));
   });
 });
