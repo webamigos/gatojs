@@ -27,6 +27,7 @@ export const extensionPoints = {
     { key: "api-keys.list", module: "api-keys", stability: "stable", description: "API keys link in the sidebar" },
     { key: "audit-logs.list", module: "audit-logs", stability: "stable", description: "Audit log link in the sidebar" },
     { key: "dashboard.home", module: "dashboard", stability: "stable", description: "Dashboard link in the sidebar" },
+    { key: "jobs.admin", module: "jobs", stability: "experimental", description: "Jobs admin page link in the sidebar, visible to global admins only" },
     { key: "organizations.settings", module: "organizations", stability: "stable", description: "Organization settings link in the sidebar" },
     { key: "users.list", module: "users", stability: "stable", description: "Users link in the sidebar (Members when MULTI_ORG is on)" },
   ],
@@ -65,6 +66,8 @@ export const extensionPoints = {
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
     { key: "api-keys.delete", module: "api-keys", stability: "stable", description: "Delete an API key of the organization" },
     { key: "api-keys.revoke", module: "api-keys", stability: "stable", description: "Revoke an API key of the organization" },
+    { key: "jobs.retry", module: "jobs", stability: "experimental", description: "Retry a failed job from the admin page; global admins only, audited" },
+    { key: "jobs.run-now", module: "jobs", stability: "experimental", description: "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited" },
     { key: "organizations.update-timezone", module: "organizations", stability: "stable", description: "Change the organization timezone (null = the app default); emits organizations.timezone-changed" },
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
     { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
@@ -93,11 +96,11 @@ export const extensionPoints = {
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "encryption" | "jobs" | "legal" | "organizations" | "uploads" | "users";
-export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "organizations.settings" | "users.list";
+export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "jobs.outbox-prune" | "jobs.purge-organization";
 export type ScheduleId = "jobs.outbox-prune-daily";

@@ -1,11 +1,12 @@
 {
   "name": "jobs",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requires": [],
   "files": [
     "prisma/schema/jobs.prisma",
     "src/features/jobs/**",
+    "src/app/[locale]/(app)/admin/jobs/**",
     "docker/worker.Dockerfile",
     "docker/jobs.compose.yml",
     "docker/jobs.selfhost.compose.yml",

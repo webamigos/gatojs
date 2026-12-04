@@ -31,6 +31,7 @@ Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`.
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
+| `jobs.admin` | jobs | experimental | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |
 
@@ -89,6 +90,8 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `jobs.retry` | jobs | experimental | Retry a failed job from the admin page; global admins only, audited |
+| `jobs.run-now` | jobs | experimental | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role |

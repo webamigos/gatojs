@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.56.0",
+      "version": "0.56.1",
       "manifest": {
         "name": "core",
-        "version": "0.56.0",
+        "version": "0.56.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -324,15 +324,16 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.6.0",
+      "version": "0.7.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
+          "src/app/[locale]/(app)/admin/jobs/**",
           "docker/worker.Dockerfile",
           "docker/jobs.compose.yml",
           "docker/jobs.selfhost.compose.yml",
