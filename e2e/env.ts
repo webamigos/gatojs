@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { project } from "../src/shared/config/project";
 import { localServicePorts } from "../src/test/service-ports";
 
 const {
@@ -16,6 +17,12 @@ export const E2E_PORTS = {
 export const E2E_DATABASE_URL =
   process.env.DATABASE_URL ??
   `postgresql://postgres:postgres@localhost:${dbPort}/wa_app_e2e`;
+
+export const E2E_REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
+
+export const E2E_JOBS_PREFIX = process.env.JOBS_PREFIX ?? project.slug;
+
+export const E2E_WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? 3100);
 
 export const MAILPIT_URL =
   process.env.MAILPIT_URL ?? `http://localhost:${mailpitUiPort}`;
@@ -53,7 +60,8 @@ export function appEnv(options: {
     STORAGE_PROVIDER: "local",
     STORAGE_LOCAL_PATH:
       process.env.E2E_UPLOADS_DIR ?? join(tmpdir(), "wa-app-e2e-uploads"),
-    REDIS_URL: "redis://localhost:6379",
+    REDIS_URL: E2E_REDIS_URL,
+    JOBS_PREFIX: E2E_JOBS_PREFIX,
     LOG_LEVEL: "warn",
     TARGET_ENV: "e2e",
   };

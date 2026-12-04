@@ -1,10 +1,21 @@
 import { defineConfig, devices } from "@playwright/test";
-import { appEnv, baseUrlFor, E2E_PORTS } from "./e2e/env";
+import { existsSync } from "node:fs";
+import { appEnv, baseUrlFor, E2E_PORTS, E2E_WORKER_PORT } from "./e2e/env";
 
 const servers = [
   { port: E2E_PORTS.core, multiOrg: false, publicSignup: false },
   { port: E2E_PORTS.multiOrg, multiOrg: true, publicSignup: true },
 ];
+
+const jobsInstalled = existsSync("src/features/jobs");
+
+const workerServer = {
+  command: "npm run worker:build && node .worker/worker.mjs",
+  url: `http://localhost:${E2E_WORKER_PORT}/health`,
+  env: { ...appEnv(servers[0]), JOBS_WORKER_PORT: String(E2E_WORKER_PORT) },
+  reuseExistingServer: false,
+  timeout: 180_000,
+};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -22,7 +33,11 @@ export default defineConfig({
   projects: [
     {
       name: "core-auth",
-      testMatch: ["**/core-auth.spec.ts", "**/production-bypass.spec.ts"],
+      testMatch: [
+        "**/core-auth.spec.ts",
+        "**/production-bypass.spec.ts",
+        "**/jobs-admin.spec.ts",
+      ],
       use: { baseURL: baseUrlFor(E2E_PORTS.core) },
     },
     {
@@ -31,11 +46,14 @@ export default defineConfig({
       use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
     },
   ],
-  webServer: servers.map((server) => ({
-    command: "node .next/standalone/server.js",
-    url: `${baseUrlFor(server.port)}/sign-in`,
-    env: appEnv(server),
-    reuseExistingServer: false,
-    timeout: 120_000,
-  })),
+  webServer: [
+    ...servers.map((server) => ({
+      command: "node .next/standalone/server.js",
+      url: `${baseUrlFor(server.port)}/sign-in`,
+      env: appEnv(server),
+      reuseExistingServer: false,
+      timeout: 120_000,
+    })),
+    ...(jobsInstalled ? [workerServer] : []),
+  ],
 });
