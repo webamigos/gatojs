@@ -314,6 +314,17 @@ async function ensureImage(reference: string): Promise<void> {
   }
 }
 
+export function workerBuildArgs(reference: string, repo: string): string[] {
+  return [
+    "build",
+    "-f",
+    path.join(repo, "docker", "worker.Dockerfile"),
+    "-t",
+    reference,
+    repo,
+  ];
+}
+
 async function prepareWorkerImage(
   options: Options,
   images: Images,
@@ -324,14 +335,7 @@ async function prepareWorkerImage(
     return;
   }
   console.log("building the worker image");
-  await mustRun("docker", [
-    "build",
-    "-f",
-    "docker/worker.Dockerfile",
-    "-t",
-    images.worker,
-    REPO,
-  ]);
+  await mustRun("docker", workerBuildArgs(images.worker, REPO));
   built.push(images.worker);
 }
 
