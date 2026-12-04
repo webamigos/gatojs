@@ -114,6 +114,33 @@ describe("acceptInvitationCommand", () => {
       },
     );
 
+    it("returns the generic failure, logs once and never accepts when the session lookup rejects", async () => {
+      const failure = new Error("session store down");
+      mockGetSession.mockRejectedValue(failure);
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(ACCEPT_FAILED);
+      expect(mockAcceptInvitation).not.toHaveBeenCalled();
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "[ORG] Failed to read the session for an invitation",
+        { err: failure },
+      );
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
+    it("writes no error log when there is simply no signed-in user", async () => {
+      mockGetSession.mockResolvedValue(null);
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(SIGN_IN_REQUIRED);
+      expect(mockLogger.error).not.toHaveBeenCalled();
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
     it("reads the session with the request headers", async () => {
       await acceptInvitationCommand({ invitationId: "inv-1" });
 

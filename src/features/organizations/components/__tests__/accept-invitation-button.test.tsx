@@ -190,4 +190,35 @@ describe("AcceptInvitationButton", () => {
       "accept-submit",
     );
   });
+
+  it("shows the fallback error, does not navigate and re-enables the button when the command call rejects", async () => {
+    mockCommand.mockRejectedValueOnce(new Error("network down"));
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent?.trim()).toBe("accept-failed");
+    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+  });
+
+  it("clears the fallback alert and navigates once after a successful retry following a rejected call", async () => {
+    mockCommand
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce(SUCCESS);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(mockPush).toHaveBeenCalledWith("/dashboard");
+    expect(mockCommand).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
