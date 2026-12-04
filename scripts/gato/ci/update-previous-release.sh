@@ -65,7 +65,7 @@ verify() {
   (
     cd "$OLD_PROJECT"
     npm run gato -- generate
-    git diff --exit-code
+    test -z "$(git status --porcelain)" || { git status --porcelain >&2; fail "generate changed the project: see the files above"; }
     npm run gato -- doctor --files
     npm run typecheck
   )
