@@ -44,6 +44,7 @@ import { queueNameFor } from "../runtime/queue-names";
 import { checkEvictionPolicy } from "../runtime/redis-health";
 import { closeClient } from "../runtime/worker-client";
 import { startHeartbeat, type Heartbeat } from "./heartbeat";
+import { dashboardOptionsFrom } from "./dashboard/options";
 import { startWorkerHttp, type WorkerHttpServer } from "./http";
 import { createShutdown, installShutdownHandlers } from "./shutdown";
 import {
@@ -242,7 +243,17 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
       }),
     isShuttingDown: () => shuttingDown,
     startHttp: async () => {
-      http = await startWorkerHttp({ port: jobsEnv.JOBS_WORKER_PORT });
+      const dashboard = dashboardOptionsFrom(jobsEnv, () =>
+        base.loaded().jobs.map((job) => queueFor(job.name)),
+      );
+      http = await startWorkerHttp({
+        port: jobsEnv.JOBS_WORKER_PORT,
+        dashboard,
+      });
+      logger.info("worker dashboard", {
+        enabled: dashboard !== undefined,
+        readOnly: dashboard?.readOnly ?? null,
+      });
       logger.info("worker http server listening", { port: http.port });
     },
     startHeartbeat: async () => {
