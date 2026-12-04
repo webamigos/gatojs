@@ -315,3 +315,20 @@ describe("runNowCommand invalid input", () => {
     },
   );
 });
+
+describe("runNowCommand refusal results", () => {
+  it.each([
+    ["jobs.fixture-off", "The schedule is disabled"],
+    ["jobs.fixture-config-off", "The schedule is disabled"],
+    ["jobs.nothing-here", "Unknown job"],
+    ["jobs.fixture-org-daily", "Unknown job"],
+  ])(
+    "returns the refusal message for %s after the audit write finished",
+    async (scheduleId, message) => {
+      const result = await runNowCommand({ scheduleId });
+
+      expect(result).toEqual({ success: false, error: message });
+      expect(auditState.settled).toBe(1);
+    },
+  );
+});

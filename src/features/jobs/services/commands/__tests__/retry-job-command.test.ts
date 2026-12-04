@@ -10,6 +10,7 @@ const {
   auditState,
 } = vi.hoisted(() => {
   process.env.REDIS_URL = "redis://localhost:6379";
+  process.env.JOBS_PREFIX = "retry_unit_prefix";
   return {
     mockTrackAudit: vi.fn(),
     mockGetAdminUserOrNull: vi.fn(),
@@ -318,4 +319,37 @@ describe("retryJobCommand invalid input", () => {
       expect(mockRetryFailedJob).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("retryJobCommand refusal results", () => {
+  it.each([
+    ["not-found", "The job no longer exists"],
+    ["not-failed", "The job is no longer failed"],
+  ])(
+    "returns the %s refusal message after the audit write finished",
+    async (code, message) => {
+      mockRetryFailedJob.mockResolvedValue({ status: "refused", code });
+
+      const result = await retryJobCommand(INPUT);
+
+      expect(result).toEqual({ success: false, error: message });
+      expect(auditState.settled).toBe(1);
+    },
+  );
+
+  it("returns the unknown-job refusal message after the audit write finished", async () => {
+    const result = await retryJobCommand({ job: "ghost.job", jobId: "42" });
+
+    expect(result).toEqual({ success: false, error: "Unknown job" });
+    expect(auditState.settled).toBe(1);
+  });
+
+  it("builds the queue options from the jobs env", async () => {
+    await retryJobCommand(INPUT);
+
+    expect(mockRetryFailedJob.mock.calls[0]?.[0]).toMatchObject({
+      connection: { url: "redis://localhost:6379" },
+      prefix: "retry_unit_prefix",
+    });
+  });
 });
