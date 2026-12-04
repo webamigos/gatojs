@@ -759,8 +759,8 @@ Seams:
 3. `unseenSeverity`: a failed command after `lastSeenSeq` is `"error"`; only a slow query is `"hint"`; both is `"error"`; entries at or before `lastSeenSeq` give `null`.
 4. `groupByRequest` keeps first-seen order of requests and puts `requestId: null` entries in their own group.
 5. Stream client with fakes: the first connection POSTs the session and opens the stream with `since=0`; a `reset` event with a new epoch clears the store and later entries (ids `e2:1`, `e2:2`) are appended; after the stream errors the client polls `entries?since=<lastSeq>` and appends the result; a `401` from polling triggers one `POST session`; closing the console (unmount) closes the source and clears the timers.
-7. Cursor: server entries with seqs 1 and 2 give `snapshot().lastSeq` `2`; two browser records appended by `window-sink` (seqs `-1`, `-2`) leave it `2`; a server entry with seq 3 makes it `3`; a poll `entries?since=2` after the browser records still returns seq 3, and `clear()` keeps `lastSeq`.
 6. `window-sink`: a `slot` record in the browser appears in the store with the redacted data; `devtoolsProbe.isActive()` is `true` while the console is mounted and `false` after unmount.
+7. Cursor: server entries with seqs 1 and 2 give `snapshot().lastSeq` `2`; two browser records appended by `window-sink` (seqs `-1`, `-2`) leave it `2`; a server entry with seq 3 makes it `3`; a poll `entries?since=2` after the browser records still returns seq 3, and `clear()` keeps `lastSeq`.
 
 ### Security rules
 
