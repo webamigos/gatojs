@@ -569,6 +569,23 @@ gets no tables.
 - `TARGET_ENV` per Railway environment: `staging` in a staging environment; production can keep the image's
   `production` ([Environment](#environment-target_env)).
 
+### Jobs worker (`jobs`)
+
+A project with the `jobs` module runs the worker as a second service in the same Railway project.
+
+1. Add a Redis service to the project (Railway's Redis template).
+2. Create a second service from the same repository. Set the Dockerfile path to `docker/worker.Dockerfile`, or deploy
+   the published `ghcr.io/<owner>/<repo>-worker` image ([Published images](#published-images)). The publish workflow
+   builds that image only when `docker/worker.Dockerfile` exists.
+3. Give it the same variables as the web service (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `TARGET_ENV`, module secrets;
+   reference the web service's variables rather than copying them), plus `REDIS_URL` as a reference to the Redis service
+   (`${{Redis.REDIS_URL}}`) and any `JOBS_*` settings you changed.
+4. Do not generate a public domain for the worker and do not attach a volume: it is stateless and reachable only on
+   Railway's private network.
+5. Health check path `/health`; the worker listens on `JOBS_WORKER_PORT` (default `3100`).
+6. The dashboard (`JOBS_DASHBOARD_USER` and `JOBS_DASHBOARD_PASSWORD`) stays on the private network. Open it through
+   `railway connect` or a private-network tunnel; never add a public domain to the worker service.
+
 ### First administrator
 
 From a checkout of the project, with the Railway CLI linked to the service. `railway run` runs the script on your
