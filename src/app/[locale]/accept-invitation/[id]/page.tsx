@@ -1,15 +1,13 @@
 import { headers } from "next/headers";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link, redirect } from "@/i18n/routing";
-import { logger } from "@/shared/lib/logger";
+import { Link } from "@/i18n/routing";
+import { AcceptInvitationButton } from "@/features/organizations/components/accept-invitation-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button-variants";
 
 interface AcceptInvitationPageProps {
   params: Promise<{ locale: string; id: string }>;
 }
-
-const APP_HOME_PATH = "/dashboard";
 
 export default async function AcceptInvitationPage({
   params,
@@ -33,7 +31,15 @@ export default async function AcceptInvitationPage({
               {t("accept-description")}
             </p>
             <div className="flex gap-2">
-              <Link href="/sign-in" className={buttonVariants()}>
+              <Link
+                href={{
+                  pathname: "/sign-in",
+                  query: {
+                    next: "/accept-invitation/" + encodeURIComponent(id),
+                  },
+                }}
+                className={buttonVariants()}
+              >
                 {t("accept-sign-in")}
               </Link>
               <Link
@@ -49,45 +55,17 @@ export default async function AcceptInvitationPage({
     );
   }
 
-  let organizationId: string | null = null;
-  try {
-    const result = await auth.api.acceptInvitation({
-      headers: requestHeaders,
-      body: { invitationId: id },
-    });
-    organizationId = result?.invitation.organizationId ?? null;
-  } catch (error) {
-    logger.error("[ORG] Failed to accept invitation", { id, err: error });
-  }
-
-  if (organizationId) {
-    try {
-      await auth.api.setActiveOrganization({
-        headers: requestHeaders,
-        body: { organizationId },
-      });
-    } catch (error) {
-      logger.error("[ORG] Failed to set active organization", {
-        organizationId,
-        err: error,
-      });
-    }
-    redirect({ href: APP_HOME_PATH, locale });
-  }
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>{t("accept-error-title")}</CardTitle>
+          <CardTitle>{t("accept-title")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {t("accept-error-generic")}
+            {t("accept-confirm-description")}
           </p>
-          <Link href={APP_HOME_PATH} className="text-sm text-primary underline">
-            {t("accept-back-to-app")}
-          </Link>
+          <AcceptInvitationButton invitationId={id} />
         </CardContent>
       </Card>
     </div>

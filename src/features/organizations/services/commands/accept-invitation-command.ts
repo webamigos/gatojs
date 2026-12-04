@@ -1,0 +1,61 @@
+"use server";
+
+// WHY: the invitee may have no active organization and better-auth owns every write, so getOrgContext() and service mode do not apply.
+
+import { headers } from "next/headers";
+import { logger } from "@/shared/lib/logger";
+import type { OperationResult } from "@/shared/types/common";
+import { acceptInvitationSchema } from "../../contracts/organization-invitation.schemas";
+
+const INVALID_INVITATION = "Nieprawidłowe zaproszenie";
+const SIGN_IN_REQUIRED = "Zaloguj się, aby przyjąć zaproszenie";
+const ACCEPT_FAILED = "Nie udało się przyjąć zaproszenia";
+
+export async function acceptInvitationCommand(
+  input: unknown,
+): Promise<OperationResult<{ organizationId: string }>> {
+  const parsed = acceptInvitationSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: INVALID_INVITATION };
+  }
+  const { invitationId } = parsed.data;
+  const { auth } = await import("@/shared/lib/auth");
+  const requestHeaders = await headers();
+
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session?.user) {
+    return { success: false, error: SIGN_IN_REQUIRED };
+  }
+
+  let organizationId: string;
+  try {
+    const accepted = await auth.api.acceptInvitation({
+      headers: requestHeaders,
+      body: { invitationId },
+    });
+    if (!accepted) {
+      return { success: false, error: ACCEPT_FAILED };
+    }
+    organizationId = accepted.invitation.organizationId;
+  } catch (error) {
+    logger.warn("[ORG] Failed to accept invitation", {
+      invitationId,
+      err: error,
+    });
+    return { success: false, error: ACCEPT_FAILED };
+  }
+
+  try {
+    await auth.api.setActiveOrganization({
+      headers: requestHeaders,
+      body: { organizationId },
+    });
+  } catch (error) {
+    logger.error("[ORG] Failed to set active organization", {
+      organizationId,
+      err: error,
+    });
+  }
+
+  return { success: true, data: { organizationId } };
+}
