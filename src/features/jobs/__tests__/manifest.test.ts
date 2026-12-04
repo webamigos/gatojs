@@ -154,7 +154,7 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
       JOBS_CONCURRENCY: "5",
       JOBS_SHUTDOWN_TIMEOUT_MS: "25000",
       JOBS_WORKER_PORT: "3100",
-      JOBS_DB_POOL_MAX: "5",
+      JOBS_DB_POOL_MAX: "10",
       JOBS_MAX_ENVELOPE_BYTES: "65536",
       JOBS_DASHBOARD_USER: "",
       JOBS_DASHBOARD_PASSWORD: "",
@@ -186,7 +186,7 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     expect(manifest().scripts).toStrictEqual({
       "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
       "worker:build": "tsx src/features/jobs/worker/build.ts",
-      "worker:start": "node .worker/worker.mjs",
+      "worker:start": "node --env-file-if-exists=.env .worker/worker.mjs",
       "worker:check":
         "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
       "jobs:purge":
