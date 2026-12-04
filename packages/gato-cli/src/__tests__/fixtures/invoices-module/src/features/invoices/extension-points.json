@@ -18,5 +18,21 @@
       "stability": "experimental",
       "description": "Issue a draft invoice of the organization"
     }
+  },
+  "jobs": {
+    "invoices.daily-summary": {
+      "stability": "experimental",
+      "description": "Logs a daily summary for one organization"
+    },
+    "invoices.recalculate": {
+      "stability": "experimental",
+      "description": "Recalculates one invoice of an organization"
+    }
+  },
+  "schedules": {
+    "invoices.daily-summary-8am": {
+      "stability": "experimental",
+      "description": "Runs invoices.daily-summary every day at 08:00 in the organization time zone, enabled by default"
+    }
   }
 }
