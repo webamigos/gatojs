@@ -97,6 +97,26 @@ describe("basic auth guard: header parsing", () => {
     });
   });
 
+  it.each([
+    ["the scheme text after another word", "Token basic "],
+    ["a prefix glued to the scheme", "xBasic "],
+    ["a leading space", " Basic "],
+  ])(
+    "rejects a valid payload with %s and counts it as a failure",
+    (_label, scheme) => {
+      const header = `${scheme}${Buffer.from(`admin:${PASSWORD}`).toString("base64")}`;
+
+      expect(guard.check(header, ADDRESS)).toStrictEqual({
+        status: "unauthorized",
+      });
+      fail(ADDRESS, 9);
+      expect(guard.check(GOOD, ADDRESS)).toStrictEqual({
+        status: "locked",
+        retryAfterSeconds: 60,
+      });
+    },
+  );
+
   it("rejects an empty header", () => {
     expect(guard.check("", ADDRESS)).toStrictEqual({ status: "unauthorized" });
   });

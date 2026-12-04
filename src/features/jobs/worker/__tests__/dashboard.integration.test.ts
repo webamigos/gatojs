@@ -121,6 +121,22 @@ describe.skipIf(!redisUrl)("worker dashboard over HTTP on real Redis", () => {
       expect(response.headers.get("content-type")).toMatch(/^text\/html/);
     });
 
+    it("embeds the /admin/queues base path and serves a static asset under it", async () => {
+      const target = await start([queueIn(ALPHA)], true);
+
+      const page = await request(target, "/admin/queues", GOOD);
+      const html = await page.text();
+      const assetPath = /<script defer src="(static\/[^"]+\.js)"/.exec(
+        html,
+      )?.[1];
+      const asset = await request(target, `/admin/queues/${assetPath}`, GOOD);
+
+      expect(html).toContain('<base href="/admin/queues/" />');
+      expect(assetPath).toBeDefined();
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get("content-type")).toMatch(/javascript/);
+    });
+
     it("serves the dashboard for many authorized requests", async () => {
       const target = await start([queueIn(ALPHA)], true);
 
