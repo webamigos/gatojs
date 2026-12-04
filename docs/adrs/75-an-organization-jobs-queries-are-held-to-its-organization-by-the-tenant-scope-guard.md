@@ -16,8 +16,8 @@ a cached value) reads or writes across tenants and the guard stays silent.
 ## Decision
 
 - **The organization lives in the envelope only.** The payload schema cannot declare `organizationId`, and the origin
-  comes from an `OrgContext`, from an event, or from a dispatcher's explicit fan-out (`ctx.enqueue(name, payload,
-{ organizationId, jobKey })` in a system job, which checks that the organization exists).
+  comes from an `OrgContext`, from an event, or from a dispatcher's explicit fan-out (a system job reads the organization ids
+  and calls `enqueueJob` with an organization origin for each).
 - **The consumer runs an organization job's handler inside `runInOrganizationScope(organizationId, fn)`**
   (`src/shared/lib/tenant-scope/organization-scope.ts`), an `AsyncLocalStorage` scope shared through `globalThis` like the
   bypass store, because the production server bundles the module into several chunks. A scope cannot be switched to
