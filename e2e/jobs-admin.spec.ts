@@ -1,8 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { Queue } from "bullmq";
-import { project } from "../src/shared/config/project";
+import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
 import { signInThroughApi } from "./helpers";
 
@@ -10,9 +8,8 @@ const sourceRoot = path.resolve(process.cwd(), "src/features");
 const jobsInstalled = existsSync(path.join(sourceRoot, "jobs"));
 const auditLogsInstalled = existsSync(path.join(sourceRoot, "audit-logs"));
 
-const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
-const JOBS_PREFIX = process.env.JOBS_PREFIX ?? project.slug;
 const COMPLETION_TIMEOUT_MS = 30_000;
+const COMPLETED_COLUMN_INDEX = 5;
 
 const ORPHANS = {
   scheduleId: "uploads.orphans-daily",
@@ -23,17 +20,16 @@ const PRUNE = {
   job: "jobs.outbox-prune",
 };
 
-async function completedCount(job: string): Promise<number> {
-  const queue = new Queue(job, {
-    connection: { url: REDIS_URL },
-    prefix: JOBS_PREFIX,
-  });
-  try {
-    const counts = await queue.getJobCounts("completed");
-    return counts.completed ?? 0;
-  } finally {
-    await queue.close();
-  }
+async function completedCount(page: Page, job: string): Promise<number> {
+  const text = await page
+    .getByRole("table")
+    .first()
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: job, exact: true }) })
+    .getByRole("cell")
+    .nth(COMPLETED_COLUMN_INDEX)
+    .textContent();
+  return Number(text);
 }
 
 test.describe("jobs admin page: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
@@ -53,7 +49,7 @@ test.describe("jobs admin page: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () =
     const orphansListed =
       (await page.getByText(ORPHANS.scheduleId).count()) > 0;
     const target = orphansListed ? ORPHANS : PRUNE;
-    const before = await completedCount(target.job);
+    const before = await completedCount(page, target.job);
 
     await page
       .getByRole("row")
@@ -62,7 +58,7 @@ test.describe("jobs admin page: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () =
       .click();
 
     await expect
-      .poll(() => completedCount(target.job), {
+      .poll(() => completedCount(page, target.job), {
         timeout: COMPLETION_TIMEOUT_MS,
       })
       .toBeGreaterThanOrEqual(before + 1);
@@ -73,10 +69,9 @@ test.describe("jobs admin page: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () =
         page
           .getByRole("table")
           .getByRole("row")
-          .filter({
-            hasText: /job\.triggered|triggered/i,
-          }),
-      ).not.toHaveCount(0);
+          .filter({ hasText: "Schedule run manually" })
+          .filter({ hasText: target.scheduleId }),
+      ).toHaveCount(1);
     }
   });
 });
