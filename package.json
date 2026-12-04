@@ -34,7 +34,7 @@
     "test:e2e": "npm run build && rm -rf .next/standalone/.next/static && cp -R .next/static .next/standalone/.next/static && playwright test",
     "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
     "worker:build": "tsx src/features/jobs/worker/build.ts",
-    "worker:start": "node .worker/worker.mjs",
+    "worker:start": "node --env-file-if-exists=.env .worker/worker.mjs",
     "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
     "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts",
     "verify:modules": "npm run worker:build && npm run worker:check"
