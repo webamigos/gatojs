@@ -21,12 +21,16 @@ export function AcceptInvitationButton({
   function onAccept() {
     setError(null);
     startTransition(async () => {
-      const result = await acceptInvitationCommand({ invitationId });
-      if (!result.success) {
-        setError(result.error ?? null);
-        return;
+      try {
+        const result = await acceptInvitationCommand({ invitationId });
+        if (!result.success) {
+          setError(result.error ?? t("accept-failed"));
+          return;
+        }
+        router.push("/dashboard");
+      } catch {
+        setError(t("accept-failed"));
       }
-      router.push("/dashboard");
     });
   }
 

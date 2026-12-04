@@ -19,11 +19,21 @@ export async function acceptInvitationCommand(
     return { success: false, error: INVALID_INVITATION };
   }
   const { invitationId } = parsed.data;
-  const { auth } = await import("@/shared/lib/auth");
-  const requestHeaders = await headers();
-
-  const session = await auth.api.getSession({ headers: requestHeaders });
-  if (!session?.user) {
+  let auth: typeof import("@/shared/lib/auth").auth;
+  let requestHeaders: Headers;
+  let signedIn: boolean;
+  try {
+    ({ auth } = await import("@/shared/lib/auth"));
+    requestHeaders = await headers();
+    const session = await auth.api.getSession({ headers: requestHeaders });
+    signedIn = Boolean(session?.user);
+  } catch (error) {
+    logger.error("[ORG] Failed to read the session for an invitation", {
+      err: error,
+    });
+    return { success: false, error: ACCEPT_FAILED };
+  }
+  if (!signedIn) {
     return { success: false, error: SIGN_IN_REQUIRED };
   }
 

@@ -34,6 +34,7 @@
   "accept-confirm-description": "You are signed in as the invited person. Confirm to join the organization.",
   "accept-submit": "Accept invitation",
   "accept-submitting": "Accepting...",
+  "accept-failed": "Could not accept the invitation. Try again.",
   "no-organization-title": "No organization",
   "no-organization-description": "Your account does not belong to any organization. Ask an administrator for an invitation.",
   "no-organization-multi-org-description": "Your account does not belong to any organization. Create your own or ask for an invitation.",
