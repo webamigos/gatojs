@@ -482,3 +482,52 @@ describe("JobsAdminView actions", () => {
     });
   });
 });
+
+describe("JobsAdminView rejected actions", () => {
+  it.each([
+    ["Retry", "Retry", () => mockRetryJobCommand],
+    ["Run now", "Run now", () => mockRunNowCommand],
+  ])(
+    "shows the failure message, skips the refresh and re-enables the button when %s rejects",
+    async (_label, buttonName, command) => {
+      command().mockRejectedValue(new Error("network down"));
+      renderView(overviewWith());
+      const button = screen.getByRole("button", { name: buttonName });
+
+      await userEvent.click(button);
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "The action failed. Try again.",
+        ),
+      );
+      expect(router.refresh).not.toHaveBeenCalled();
+      await waitFor(() => expect(button).toBeEnabled());
+    },
+  );
+
+  it("replaces the failure message when a later action succeeds", async () => {
+    mockRetryJobCommand
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ success: true, data: {} });
+    renderView(overviewWith());
+    const retry = screen.getByRole("button", { name: "Retry" });
+
+    await userEvent.click(retry);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "The action failed. Try again.",
+      ),
+    );
+    await waitFor(() => expect(retry).toBeEnabled());
+    await userEvent.click(retry);
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Job queued for retry",
+      ),
+    );
+    expect(screen.queryByText("The action failed. Try again.")).toBeNull();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+});
