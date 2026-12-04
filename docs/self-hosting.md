@@ -580,10 +580,12 @@ A project with the `jobs` module runs the worker as a second service in the same
 3. Give it the same variables as the web service (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `TARGET_ENV`, module secrets;
    reference the web service's variables rather than copying them), plus `REDIS_URL` as a reference to the Redis service
    (`${{Redis.REDIS_URL}}`) and any `JOBS_*` settings you changed.
-4. Do not generate a public domain for the worker and do not attach a volume: it is stateless and reachable only on
+4. With `STORAGE_PROVIDER=s3` the worker needs the same `S3_*` variables as the web service, because the uploads orphan
+   cleanup runs there. A local volume cannot be shared with the worker, so use `s3` when the `uploads` module is on.
+5. Do not generate a public domain for the worker and do not attach a volume: it is stateless and reachable only on
    Railway's private network.
-5. Health check path `/health`; the worker listens on `JOBS_WORKER_PORT` (default `3100`).
-6. The dashboard (`JOBS_DASHBOARD_USER` and `JOBS_DASHBOARD_PASSWORD`) stays on the private network. Open it through
+6. Health check path `/health`; the worker listens on `JOBS_WORKER_PORT` (default `3100`).
+7. The dashboard (`JOBS_DASHBOARD_USER` and `JOBS_DASHBOARD_PASSWORD`) stays on the private network. Open it through
    `railway connect` or a private-network tunnel; never add a public domain to the worker service.
 
 ### First administrator

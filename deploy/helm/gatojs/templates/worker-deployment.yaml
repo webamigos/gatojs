@@ -1,5 +1,6 @@
 {{- if .Values.worker.enabled }}
 {{- $secretName := include "gato.secretName" . }}
+{{- $localStorage := include "gato.localStorage" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -46,6 +47,10 @@ spec:
             {{- end }}
             - name: JOBS_WORKER_PORT
               value: {{ .Values.worker.port | toString | quote }}
+            {{- if ne $localStorage "true" }}
+            - name: STORAGE_PROVIDER
+              value: {{ .Values.storage.provider | quote }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /health
