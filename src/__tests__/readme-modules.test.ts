@@ -13,8 +13,8 @@ function lineContaining(fragment: string): string {
 describe("README module notes", () => {
   it.each([
     "docker compose --profile s3 up -d",
-    "npm run worker:build",
-    "npm run worker:start",
+    "`worker:build`",
+    "`worker:start`",
     "npm run gato -- doctor --jobs",
     "/admin/jobs",
     "https://docs.gatojs.com/modules/jobs",
@@ -27,12 +27,16 @@ describe("README module notes", () => {
   });
 
   it("writes the jobs line conditionally", () => {
-    expect(lineContaining("npm run worker:start")).toContain("jeśli");
+    expect(lineContaining("`worker:start`")).toContain("jeśli");
   });
 
   it("explains that migrate deploy only applies existing migrations", () => {
     expect(readme).toContain("prisma migrate deploy");
     expect(readme).toContain("No pending migrations");
+  });
+
+  it("never uses the npm run form for worker scripts", () => {
+    expect(readme).not.toMatch(/npm run worker:/);
   });
 
   it("never mentions the old wa-worker image name", () => {
