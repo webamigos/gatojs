@@ -15,6 +15,7 @@ tests:
   - it: renders one ClusterIP Service on port 3100 targeting http with the dashboard
     set:
       existingSecret: app-env
+      fullnameOverride: crm
       worker.enabled: true
       worker.dashboard.enabled: true
     asserts:
@@ -26,7 +27,7 @@ tests:
         template: worker-service.yaml
       - equal:
           path: metadata.name
-          value: RELEASE-NAME-wa-app-worker
+          value: crm-worker
         template: worker-service.yaml
       - equal:
           path: spec.type

@@ -59,6 +59,7 @@ tests:
       existingSecret: app-env
       worker.enabled: true
       worker.dashboard.enabled: true
+      nameOverride: crm
     asserts:
       - notExists:
           path: spec.selector["app.kubernetes.io/component"]
@@ -66,6 +67,6 @@ tests:
       - equal:
           path: spec.selector
           value:
-            app.kubernetes.io/name: wa-app
+            app.kubernetes.io/name: crm
             app.kubernetes.io/instance: prod
         template: service.yaml
