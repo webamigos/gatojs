@@ -21,6 +21,22 @@ const UNGUARDED_ALLOWED = new Map([
     "src/features/organizations/services/queries/default-organization-query.ts#getDefaultActiveOrganizationId",
     "called by the session.create.before hook with the userId of the session being created",
   ],
+  [
+    "src/features/jobs/services/queries/failed-reason.ts#truncateFailedReason",
+    "pure function with no I/O, called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/worker-presence.ts#summarizeWorkers",
+    "pure function with no I/O, called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/worker-presence.ts#readWorkerHeartbeats",
+    "Redis read called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/outbox-stats.ts#readOutboxStats",
+    "platform-wide outbox read called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
 ]);
 
 type FunctionLike =

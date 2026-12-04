@@ -50,6 +50,7 @@ vi.mock("../../../runtime/admin-queue", () => ({
   listFailedJobs: (...args: unknown[]) => mockListFailedJobs(...args),
   retryFailedJob: vi.fn(),
 }));
+vi.mock("@/shared/lib/jobs/enqueue-job", () => ({ enqueueJob: vi.fn() }));
 vi.mock(
   "@/server-registry.generated",
   async () =>

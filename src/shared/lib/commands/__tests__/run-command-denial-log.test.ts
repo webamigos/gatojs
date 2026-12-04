@@ -73,7 +73,14 @@ function sessionFor(id: string, role: string) {
   return { user: { id, role }, session: { id: "session-1" } };
 }
 
+let builtCommand: ReturnType<typeof buildAdminCommand> | undefined;
+
 function adminCommand() {
+  builtCommand ??= buildAdminCommand();
+  return builtCommand;
+}
+
+function buildAdminCommand() {
   return defineCommand({
     key: "probe.admin",
     module: "probe",
@@ -93,6 +100,7 @@ function warningsCarryingUserId(): unknown[] {
 
 beforeEach(async () => {
   vi.resetModules();
+  builtCommand = undefined;
   ({ defineCommand } = await import("../define-command"));
   ({ runCommand } = await import("../run-command"));
   mockGetSession.mockReset();

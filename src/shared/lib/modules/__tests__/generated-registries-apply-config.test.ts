@@ -68,6 +68,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "dashboard",
         "organizations",
         "users",
+        "jobs",
         "legal",
         "uploads",
       ];
