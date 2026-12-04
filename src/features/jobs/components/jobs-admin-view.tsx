@@ -322,6 +322,8 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
       }
       setMessage(result.success ? successMessage : (result.error ?? ""));
       router.refresh();
+    } catch {
+      setMessage(t("message-failed"));
     } finally {
       setBusy(false);
     }

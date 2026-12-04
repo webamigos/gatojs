@@ -42,5 +42,6 @@
   "worker-last-beat": "ostatni sygnał {time}",
   "none": "brak",
   "message-retried": "Zadanie zakolejkowano do ponowienia",
-  "message-triggered": "Harmonogram dodano do kolejki"
+  "message-triggered": "Harmonogram dodano do kolejki",
+  "message-failed": "Akcja nie powiodła się. Spróbuj ponownie."
 }

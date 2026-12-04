@@ -42,5 +42,6 @@
   "worker-last-beat": "last beat {time}",
   "none": "none",
   "message-retried": "Job queued for retry",
-  "message-triggered": "Schedule enqueued"
+  "message-triggered": "Schedule enqueued",
+  "message-failed": "The action failed. Try again."
 }
