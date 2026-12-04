@@ -193,6 +193,31 @@ describe("update-previous-release.sh", () => {
   });
 });
 
+describe("update-previous-release.sh generation check", () => {
+  function verifyFunctionText(): string {
+    const match = /^verify\(\) \{\n[\s\S]*?\n\}\n/m.exec(readScript());
+    return match ? match[0] : "";
+  }
+
+  it("checks the working tree with git status --porcelain and not git diff --exit-code", () => {
+    const script = readScript();
+
+    expect(script).toContain("git status --porcelain");
+    expect(script).not.toContain("git diff --exit-code");
+  });
+
+  it("runs generate, then git status --porcelain, then doctor --files in verify", () => {
+    const body = verifyFunctionText();
+    const generate = body.indexOf("gato -- generate");
+    const status = body.indexOf("git status --porcelain");
+    const doctor = body.indexOf("doctor --files");
+
+    expect(generate).toBeGreaterThanOrEqual(0);
+    expect(status).toBeGreaterThan(generate);
+    expect(doctor).toBeGreaterThan(status);
+  });
+});
+
 describe("lib.sh", () => {
   const libText = existsSync(libPath) ? readFileSync(libPath, "utf8") : "";
   const functionNames = [
