@@ -268,21 +268,24 @@ function alertTexts(html: string): string[] {
     .filter((text) => text !== "");
 }
 
-function alertsSuffix(html: string): string {
-  const texts = alertTexts(html);
+function alertsSuffix(texts: readonly string[]): string {
   return texts.length === 0 ? "" : ` | alerts: ${texts.join(" ; ")}`;
 }
 
-function describeJobsPage(html: string): string {
-  if (html.includes(WORKER_ALERT_TEXT)) {
+function hasWorkerAlert(alerts: readonly string[]): boolean {
+  return alerts.some((text) => text.includes(WORKER_ALERT_TEXT));
+}
+
+function describeJobsPage(html: string, alerts: readonly string[]): string {
+  if (hasWorkerAlert(alerts)) {
     return "worker alert present";
   }
   const completed = completedCount(html, TICK_JOB);
   return completed === undefined ? "not found" : `completed ${completed}`;
 }
 
-function jobsPageIsReady(html: string): boolean {
-  if (html.includes(WORKER_ALERT_TEXT)) {
+function jobsPageIsReady(html: string, alerts: readonly string[]): boolean {
+  if (hasWorkerAlert(alerts)) {
     return false;
   }
   return (completedCount(html, TICK_JOB) ?? 0) >= 1;
@@ -305,11 +308,12 @@ async function waitForTickCompleted(
     });
     expectStatus("admin jobs page", response, 200);
     const html = bodyText(response);
-    if (jobsPageIsReady(html)) {
+    const alerts = alertTexts(html);
+    if (jobsPageIsReady(html, alerts)) {
       return;
     }
-    lastObserved = describeJobsPage(html);
-    lastAlerts = alertsSuffix(html);
+    lastObserved = describeJobsPage(html, alerts);
+    lastAlerts = alertsSuffix(alerts);
     await wait(JOBS_PAGE_POLL_MS);
   }
   throw new Error(
