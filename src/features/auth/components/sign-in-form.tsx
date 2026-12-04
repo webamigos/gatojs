@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
 import { authClient } from "@/shared/lib/auth/client";
+import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -19,7 +20,11 @@ import {
 } from "@/components/ui/card";
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
 
-export function SignInForm() {
+interface SignInFormProps {
+  next?: string;
+}
+
+export function SignInForm({ next }: SignInFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
@@ -41,7 +46,7 @@ export function SignInForm() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(safeNextPath(next));
     } catch {
       toast.error(te("connection"));
     }
