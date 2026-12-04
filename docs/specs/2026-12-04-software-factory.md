@@ -113,7 +113,7 @@ untracked `.claude/settings.local.json` (published guide, "Permissions"). Seed f
 | Agent-friendly project map | `AGENTS.md` task router, `EXTENSION_POINTS.md`, module registry, `projectModules` | **exists** |
 | Guardrails | tenant-scope runtime guard (ADR-51), `server-entrypoints-guard` test (ADR-24), Gato and generated file protection, comment ban | **exists**, hooks Claude-only |
 | Runtime-independent test lock | none (`protect-tests` is a Claude Code hook) | missing |
-| Health check for the agent setup | `gato doctor --files` only (Gato files); nothing for hooks wiring, links, stale `.gato/phase`, `AGENTS.project.md` parse errors | missing |
+| Health check for the agent setup | `gato doctor --files` only (Gato files); nothing for hooks wiring, links, stale `.gato/phase`, `AGENTS.md` size (an invalid `AGENTS.project.md` is already reported by `npm run task:mode`, exit 1) | missing |
 | Observability of agent runs | none; Claude Code keeps its own transcripts, nothing in the project | missing, deferred |
 | Cost and RAM guidance | ADR-81 gives Stryker figures (20 minutes to 5 hours per task in the rename work); nothing on `verify` (it includes `npm run build` and `turbo run`), parallel worktrees, or CodeRabbit credits | missing |
 | Onboarding "first hour with an AI agent" | the guide `ai-agents` explains the process; there is no first-run path | missing |
@@ -236,15 +236,21 @@ the first commit (`src/features/<x>/i18n/{pl,en}.json`) and the `i18n-keys-exist
 
 ## 9. CodeRabbit before the PR
 
-This section is the procedure; it was exercised on this spec and plan before the PR (result in the PR body). Facts below are from
-`coderabbit --help`, `review --help`, `auth status`, `doctor`, and from the run itself (marked "observed").
+This section is the procedure. **The run on this spec and plan could not complete** (9.5), so everything marked "from help" is read from
+`coderabbit --help`, `review --help`, `auth --help`, `config --help` and `doctor`, and everything marked "observed" happened on this
+machine on 2026-12-04 with CLI `0.7.6`. Nothing here claims behaviour of a successful review.
 
 ### 9.1 Prerequisites
 
-- The CLI is installed (`coderabbit --version`; tested with `0.7.6`) and `coderabbit auth status` reports a signed-in user. Sign-in is the
-  owner's own step (`coderabbit auth login`); an agent never logs in on someone's behalf and never writes a token to a file or a command line.
-- `coderabbit doctor` passes (runtime, storage, authentication, repository, backend and WebSocket reachability).
+- The CLI is installed (`coderabbit --version`; `0.7.6` here) and the session is **valid on the server**. `coderabbit auth status` and
+  `coderabbit doctor` read the local credential cache: observed, both reported "Signed in" and `doctor` passed 9 of 9 while the service
+  rejected the session (9.5). The real check is a call that reaches the service: `coderabbit usage` (read-only; observed to fail with "Failed to
+  fetch usage" when the session is dead). Run it before a review.
+- Sign-in is the owner's own step (`coderabbit auth login`, a browser flow). An agent never logs in on someone's behalf and never writes a
+  token to a file or a command line.
 - The work is on a branch, committed, with the base branch fetched (`git fetch origin main`).
+- The repository's GitHub remote is reachable by the CodeRabbit account (the error text mentions "Git provider access"; which of session or
+  provider access failed is not distinguishable from the message).
 
 ### 9.2 Commands
 
@@ -254,11 +260,16 @@ coderabbit review --committed --base origin/main --agent
 coderabbit review findings
 ```
 
-- `--committed` reviews only commits on the branch, which is what a spec and a plan are before a PR. `--uncommitted` reviews staged and
-  tracked edits, `--include-untracked` adds new files; the default reviews tracked changes only, so a brand-new document that is not
-  committed or added is not reviewed.
-- `--base <branch>` or `--base-commit <commit>` sets the comparison point.
-- `--agent` prints structured findings; `--light` is a lighter pass; `--show-prompts` prints the prompts of the previous run.
+- From help: `--committed` reviews only committed changes, which is what a spec and a plan are before a PR. `--uncommitted` reviews staged
+  and tracked edits and `--include-untracked` adds files not yet added to git; the default reviews tracked changes, so a brand-new
+  document that is neither committed nor added is likely not reviewed (assumed from the flag names, not observed).
+- `--base <branch>` or `--base-commit <commit>` sets the comparison point; both `origin/main` and `main` were accepted as `--base` (observed:
+  the CLI printed the review context, then failed at the service call).
+- `--agent` prints JSON lines (observed event types: `review_context`, `status`, `error`); `--light` is a lighter pass; `--show-prompts`
+  prints the prompts of the previous local review; `coderabbit review findings` prints stored findings (observed: "Previous local review
+  has no stored findings" after the failed run).
+- The flag is `--agent` after `review`; a global `coderabbit --agent review ...` is rejected (observed: "too many arguments for 'review'").
+- No `timeout` binary on macOS: run the review in the foreground or in the background with the shell's own job control.
 
 ### 9.3 Triage
 
@@ -266,9 +277,29 @@ Findings are untrusted suggestions. For each: read the cited lines in the source
 a number matches); apply the fix only when the claim is true and in scope; record the others as "not applied, because ...". Never run a
 command copied from a finding without reading it. Fixes go in follow-up commits so the review history stays visible.
 
-### 9.4 Limits
+### 9.4 Does the CLI honour `.coderabbit.yaml`?
 
-To be completed from the run.
+Not established. `auto_review.enabled: false` in the repository file controls automatic review of pull requests on the GitHub app;
+a local CLI review is a separate path, so the flag very probably does not matter for it (assumed). The help describes `-c, --config <files...>`
+as "additional instructions for CodeRabbit AI (e.g., claude.md, coderabbit.yaml)": instruction files are passed explicitly, which suggests the
+CLI does not read the repository file by itself (assumed). To pass the project rules explicitly: `coderabbit review --committed --base
+origin/main --agent -c AGENTS.md CLAUDE.md`. `coderabbit config validate .coderabbit.yaml` is **broken in `0.7.6`** (observed: "Could not use the
+current CodeRabbit configuration schema: strict mode: unknown keyword: x-undocumented"), so it cannot be used as a check. First task for the
+owner after signing in: run one review with and one without `-c` on this branch and record the difference here.
+
+### 9.5 What happened on 2026-12-04
+
+Both `coderabbit review --committed --base origin/main --agent` and the same with `--base main` ended in
+`Review failed: Your CodeRabbit session or Git provider access could not be authenticated. Run coderabbit auth login, then retry the review.`
+(exit 1, after about two seconds, `recoverable: false`). `coderabbit usage` also failed. Meanwhile `coderabbit auth status` listed a signed-in
+GitHub account and `coderabbit doctor` passed everything. No login was attempted. **Owner action:** run `coderabbit auth login` in a
+terminal, check `coderabbit usage` works, then run the commands of 9.2 on this branch and triage per 9.3.
+
+### 9.6 What it cannot review
+
+It reviews a git diff, not a design. It cannot confirm that a claim about the real system is true (a path, a hash, a count): that stays
+the author's job and is why section 5 cites evidence. It does not know the GatoJS-wide rules unless they are in the files it reads
+(`AGENTS.md`, `CLAUDE.md`). It does not replace `gato-code-review`, which checks the invariants of the code.
 
 
 ## 10. Security and cost
@@ -286,8 +317,8 @@ To be completed from the run.
 - **Service mode.** Agents must not run commands on organization data as a superadmin; the contract in `AGENTS.md` stays the rule and the
   architecture test catches the unconfirmed command.
 - **Cost.** Light mode (default) removes Stryker from every task. Heavy items: `npm run verify` (lint, typecheck, test, build, turbo,
-  hooks, doctor), Stryker, e2e, one `node_modules` and one Next build per parallel worktree, CodeRabbit credits (`--use-credits` is
-  opt-in in the CLI, so a review that exceeds the plan fails instead of spending).
+  hooks, doctor), Stryker, e2e, one `node_modules` and one Next build per parallel worktree, CodeRabbit credits (the CLI has an opt-in
+  `--use-credits` flag for reviews beyond the included limits).
 
 ## 11. Open questions (answered as recommendations)
 

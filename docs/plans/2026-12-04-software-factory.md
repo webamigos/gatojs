@@ -30,10 +30,11 @@ No task adds a command on organization data, a `"use server"` file or Prisma acc
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
-| 1 (parallel) | T1, T3, T5 | T1 text fixes; T3 and T5 are CLI changes in different files (`commands/create.ts`; `doctor/`, `commands/doctor.ts`, `cli.ts`) |
-| 2 (parallel) | T2, T4 | both edit `gato-task`: T2 step 1, T4 step 5; merge T2 first, T4 rebases |
-| 3 | T6 | needs T1 (same `gato-code-review`) and T2 (`gato-ship` calls `gato-plan` and `gato-task`) and T4 (`gato-ship` runs `task:guard`) |
-| 4 | T7 | docs and measurements; needs all |
+| 1 (parallel) | T1, T3 | T1 text fixes; T3 is a CLI change |
+| 2 (parallel) | T2, T5 | T5 is a CLI change and must follow T3: both rebuild the committed bundle `.gato/bin/gato.mjs`, so parallel CLI tasks conflict |
+| 3 | T4 | edits `gato-task` step 5; needs T2 merged (T2 edits step 1 of the same file) |
+| 4 | T6 | needs T1 (same `gato-code-review`), T2 (`gato-ship` calls `gato-plan`, `gato-task`) and T4 (`gato-ship` runs `task:guard`) |
+| 5 | T7 | docs and measurements; needs all |
 
 ## Versions
 
@@ -206,34 +207,32 @@ Docs follow-up: T7 (the lock section of the guide: "the hook prevents, `task:gua
 
 ## T5. `gato doctor --agents`
 
-**Branch:** `feat/factory-doctor-agents` · **Depends on:** none · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core`
+**Branch:** `feat/factory-doctor-agents` · **Depends on:** T3 (bundle) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core`
 patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line).
 
 Seams:
 
 - `packages/gato-cli/src/doctor/agents.ts` (pure): `agentsReport(input: AgentsDoctorInput): { exitCode: 0 | 1; lines: string[] }` with
-  `AgentsDoctorInput = { phase: string | null; settings: unknown | null; skillDirs: string[]; skillLinks: string[]; agentsProject: string | null; agentsMdBytes: number | null }`.
+  `AgentsDoctorInput = { phase: string | null; settings: unknown | null; skillDirs: string[]; skillLinks: string[]; agentsMdBytes: number | null }`.
   Checks: (1) a `.gato/phase` that exists prints `phase file present: <content>; remove it when no implementer is running` (warning, exit 0);
   (2) `.claude/settings.json` missing, or without the three hook commands (`block-comments`, `protect-tests`, `protect-gato-files`) under
   `PreToolUse`, is a problem (exit 1); (3) each directory in `.agents/skills` without a link in `.claude/skills` is a warning that names
-  `npm run gato -- skills link`; (4) `AGENTS.project.md` naming two task modes, or an unknown one, is a problem (reuse `parseTaskModeLine`
-  and its `TaskModeError`, imported, not copied; the CLI is bundled, so the import path is checked in the task); (5) `AGENTS.md` over 31,744
-  bytes is a problem.
+  `npm run gato -- skills link`; (4) `AGENTS.md` over 31,744 bytes is a problem. An invalid `AGENTS.project.md` is **not** checked here: `npm run task:mode`
+  already exits 1 with the reason (`TaskModeError`), and the CLI bundle must not import from `scripts/`; the doctor output ends with the line
+  `Task mode: run npm run task:mode`.
 - `packages/gato-cli/src/commands/doctor.ts`, `cli.ts`: the flag `--agents`, usage line `doctor --files | --jobs | --agents`.
 - Reads files through `insideProject`, the helper `doctorFiles` already uses.
 
 ### Behaviors
 
-- Healthy fixture (settings with the three hooks, one skill with a link, `AGENTS.project.md` with `Task mode: light`, `AGENTS.md` 24,093 bytes,
-  no phase) -> exit 0, first line `Agent setup: no problems`.
+- Healthy fixture (settings with the three hooks, one skill with a link, `AGENTS.md` 24,093 bytes, no phase) -> exit 0, first line `Agent setup: no problems`.
 - `phase: "implement"` -> exit 0, a line `phase file present: implement`.
 - Settings missing -> exit 1, `.claude/settings.json is missing`.
 - Settings without `protect-tests` -> exit 1, names `protect-tests`.
 - Settings that is not valid JSON -> exit 1, `.claude/settings.json is not valid JSON`, no stack trace.
 - `skillDirs: ["gato-task"]`, `skillLinks: []` -> exit 0, `no Claude link for gato-task; run npm run gato -- skills link`.
-- `agentsProject: "Task mode: strict\nTask mode: light"` -> exit 1, `names more than one task mode`.
-- `agentsProject: "Task mode: turbo"` -> exit 1, names the unknown mode.
-- `agentsMdBytes: 31744` -> ok; `31745` -> exit 1.
+- Output of a healthy fixture ends with `Task mode: run npm run task:mode`.
+- `agentsMdBytes: 31744` -> ok; `31745` -> exit 1, `AGENTS.md is 31745 bytes; the limit is 31744`.
 - `gato doctor --files` output and exit code are unchanged (existing tests).
 - `gato doctor --agents --files` -> runs both, exit code is the maximum.
 
