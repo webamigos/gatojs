@@ -46,10 +46,10 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.8.1 with no required modules", () => {
+  it("is the jobs module 0.8.2 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.8.1",
+      version: "0.8.2",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],
