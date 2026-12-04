@@ -87,11 +87,19 @@ export const extensionPoints = {
     { key: "uploads.delete-others", module: "uploads", stability: "stable", description: "Delete files uploaded by other members (default: owner, admin)" },
   ],
   jobs: [
+    { key: "audit-logs.prune", module: "audit-logs", stability: "stable", description: "Deletes an organization's audit log entries older than the configured number of days" },
+    { key: "audit-logs.prune-dispatch", module: "audit-logs", stability: "stable", description: "Enqueues audit-logs.prune for each organization with the configured retention" },
+    { key: "jobs.organization-schedules-tick", module: "jobs", stability: "experimental", description: "Every minute, enqueues the organization schedules that are due; runs one at a time" },
     { key: "jobs.outbox-prune", module: "jobs", stability: "experimental", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
     { key: "jobs.purge-organization", module: "jobs", stability: "experimental", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
+    { key: "uploads.orphans", module: "uploads", stability: "stable", description: "Deletes an organization's orphaned files older than the grace period, up to a per-run limit" },
+    { key: "uploads.orphans-dispatch", module: "uploads", stability: "stable", description: "Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files" },
   ],
   schedules: [
+    { key: "audit-logs.prune-daily", module: "audit-logs", stability: "stable", description: "Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default" },
+    { key: "jobs.organization-schedules-tick-minutely", module: "jobs", stability: "experimental", description: "Runs jobs.organization-schedules-tick every minute in UTC, enabled by default" },
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "experimental", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
+    { key: "uploads.orphans-daily", module: "uploads", stability: "stable", description: "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default" },
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
@@ -102,5 +110,5 @@ export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
-export type JobName = "jobs.outbox-prune" | "jobs.purge-organization";
-export type ScheduleId = "jobs.outbox-prune-daily";
+export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
+export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";

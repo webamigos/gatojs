@@ -55,10 +55,10 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.6.0",
+      "version": "0.6.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.6.0",
+        "version": "0.6.1",
         "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
         "requires": [],
         "files": [
@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.57.0",
+      "version": "0.57.1",
       "manifest": {
         "name": "core",
-        "version": "0.57.0",
+        "version": "0.57.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -326,10 +326,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.8.0",
+      "version": "0.8.1",
       "manifest": {
         "name": "jobs",
-        "version": "0.8.0",
+        "version": "0.8.1",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
@@ -462,10 +462,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.8.0",
+      "version": "0.8.1",
       "manifest": {
         "name": "uploads",
-        "version": "0.8.0",
+        "version": "0.8.1",
         "description": "Organization files on disk or in S3 storage",
         "requires": [],
         "files": [

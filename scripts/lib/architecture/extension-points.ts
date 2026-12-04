@@ -13,7 +13,9 @@ type Kind =
   | "events"
   | "commands"
   | "authPaths"
-  | "permissions";
+  | "permissions"
+  | "jobs"
+  | "schedules";
 
 const KINDS: readonly Kind[] = [
   "modules",
@@ -24,6 +26,8 @@ const KINDS: readonly Kind[] = [
   "commands",
   "authPaths",
   "permissions",
+  "jobs",
+  "schedules",
 ];
 
 const NAMESPACED_KINDS: ReadonlySet<Kind> = new Set([
@@ -33,6 +37,8 @@ const NAMESPACED_KINDS: ReadonlySet<Kind> = new Set([
   "events",
   "commands",
   "permissions",
+  "jobs",
+  "schedules",
 ]);
 
 type CatalogRow = { key: string; module: string };
@@ -335,6 +341,24 @@ async function declaredEvents(root: string): Promise<Found[]> {
   return declared;
 }
 
+async function declaredJobDefinitions(
+  root: string,
+  exportName: "jobs" | "schedules",
+): Promise<Found[]> {
+  const declared: Found[] = [];
+  for (const { directory, file } of featureFiles(root, "jobs.ts")) {
+    const imported =
+      await importModule<Partial<Record<"jobs" | "schedules", object>>>(file);
+    declared.push(
+      ...Object.keys(imported[exportName] ?? {}).map((key) => ({
+        key,
+        file: featureRepoPath(directory, "jobs.ts"),
+      })),
+    );
+  }
+  return declared;
+}
+
 async function declaredAuthPaths(root: string): Promise<Found[]> {
   const imported = await importIfExists<{
     ORGANIZATION_EVENT_PATHS?: Iterable<string>;
@@ -363,6 +387,10 @@ function staleMessage(kind: Kind, { key, module }: CatalogRow): string {
       return `${key}: not in ORGANIZATION_EVENT_PATHS (expected in ${ORGANIZATION_EVENTS_FILE})`;
     case "permissions":
       return `${key}: no permission (expected in ${featureRepoPath(module, "module.ts")})`;
+    case "jobs":
+      return `${key}: no job (expected in ${featureRepoPath(module, "jobs.ts")})`;
+    case "schedules":
+      return `${key}: no schedule (expected in ${featureRepoPath(module, "jobs.ts")})`;
   }
 }
 
@@ -456,6 +484,8 @@ export async function findExtensionPointProblems(
     commands: sources.commands,
     authPaths: await declaredAuthPaths(root),
     permissions: modules.permissions,
+    jobs: await declaredJobDefinitions(root, "jobs"),
+    schedules: await declaredJobDefinitions(root, "schedules"),
   };
   const problems: Problem[] = [
     ...KINDS.flatMap((kind) =>

@@ -9,12 +9,20 @@
     "jobs.purge-organization": {
       "stability": "experimental",
       "description": "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish"
+    },
+    "jobs.organization-schedules-tick": {
+      "stability": "experimental",
+      "description": "Every minute, enqueues the organization schedules that are due; runs one at a time"
     }
   },
   "schedules": {
     "jobs.outbox-prune-daily": {
       "stability": "experimental",
       "description": "Runs jobs.outbox-prune every day at 04:15, enabled by default"
+    },
+    "jobs.organization-schedules-tick-minutely": {
+      "stability": "experimental",
+      "description": "Runs jobs.organization-schedules-tick every minute in UTC, enabled by default"
     }
   },
   "events": {
