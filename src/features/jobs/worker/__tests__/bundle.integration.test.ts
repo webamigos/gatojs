@@ -61,12 +61,22 @@ function freePort(): Promise<number> {
   });
 }
 
-async function startBundle(): Promise<WorkerHandle> {
+const DASHBOARD_PASSWORD = "correct-horse-battery-staple";
+const DASHBOARD_AUTHORIZATION = `Basic ${Buffer.from(`admin:${DASHBOARD_PASSWORD}`).toString("base64")}`;
+
+async function startBundle(
+  extraEnv: Record<string, string> = {},
+): Promise<WorkerHandle> {
   const port = await freePort();
+  const baseEnv: NodeJS.ProcessEnv = { ...process.env };
+  delete baseEnv.JOBS_DASHBOARD_USER;
+  delete baseEnv.JOBS_DASHBOARD_PASSWORD;
+  delete baseEnv.JOBS_DASHBOARD_READ_ONLY;
   const child = spawn(process.execPath, [BUNDLE], {
     cwd: os.tmpdir(),
     env: {
-      ...process.env,
+      ...baseEnv,
+      ...extraEnv,
       NODE_ENV: "test",
       REDIS_URL: redisUrl,
       JOBS_PREFIX: prefix,
@@ -287,5 +297,59 @@ describe.skipIf(!redisUrl)("worker bundle as a child process", () => {
     );
     await expect.poll(counts, WAIT).toStrictEqual({ active: 0, waiting: 0 });
     expect(await staleRowExists(stale)).toBe(false);
+  });
+
+  it("answers 404 for /admin/queues and 200 for /health when no dashboard credentials are set", async () => {
+    const worker = await startBundle();
+
+    const dashboard = await fetch(
+      `http://127.0.0.1:${worker.port}/admin/queues`,
+      { headers: { authorization: DASHBOARD_AUTHORIZATION } },
+    );
+
+    expect(dashboard.status).toBe(404);
+    expect(await healthStatus(worker.port)).toBe(200);
+  });
+
+  it("serves the dashboard behind Basic Auth with a reachable UI asset", async () => {
+    const worker = await startBundle({
+      JOBS_DASHBOARD_USER: "admin",
+      JOBS_DASHBOARD_PASSWORD: DASHBOARD_PASSWORD,
+    });
+    const base = `http://127.0.0.1:${worker.port}`;
+
+    const anonymous = await fetch(`${base}/admin/queues`);
+    const page = await fetch(`${base}/admin/queues`, {
+      headers: { authorization: DASHBOARD_AUTHORIZATION },
+    });
+    const html = await page.text();
+    const assetPath = /(?:src|href)="([^"]*\.(?:js|css))"/.exec(html)?.[1];
+    const asset = await fetch(
+      new URL(assetPath ?? "missing-asset", `${base}/admin/queues/`),
+      { headers: { authorization: DASHBOARD_AUTHORIZATION } },
+    );
+
+    expect(anonymous.status).toBe(401);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toMatch(/^text\/html/);
+    expect(assetPath).toBeDefined();
+    expect(asset.status).toBe(200);
+    expect(await healthStatus(worker.port)).toBe(200);
+  });
+
+  it("lists the job queues of the worker in the dashboard API", async () => {
+    const worker = await startBundle({
+      JOBS_DASHBOARD_USER: "admin",
+      JOBS_DASHBOARD_PASSWORD: DASHBOARD_PASSWORD,
+    });
+
+    const response = await fetch(
+      `http://127.0.0.1:${worker.port}/admin/queues/api/queues`,
+      { headers: { authorization: DASHBOARD_AUTHORIZATION } },
+    );
+    const body = (await response.json()) as { queues: Array<{ name: string }> };
+
+    expect(response.status).toBe(200);
+    expect(body.queues.map((entry) => entry.name)).toContain(PRUNE);
   });
 });
