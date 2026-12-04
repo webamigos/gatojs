@@ -22,5 +22,21 @@
       "stability": "experimental",
       "description": "An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often"
     }
+  },
+  "nav": {
+    "jobs.admin": {
+      "stability": "experimental",
+      "description": "Jobs admin page link in the sidebar, visible to global admins only"
+    }
+  },
+  "commands": {
+    "jobs.retry": {
+      "stability": "experimental",
+      "description": "Retry a failed job from the admin page; global admins only, audited"
+    },
+    "jobs.run-now": {
+      "stability": "experimental",
+      "description": "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited"
+    }
   }
 }
