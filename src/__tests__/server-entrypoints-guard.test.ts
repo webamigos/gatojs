@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -20,6 +20,22 @@ const UNGUARDED_ALLOWED = new Map([
   [
     "src/features/organizations/services/queries/default-organization-query.ts#getDefaultActiveOrganizationId",
     "called by the session.create.before hook with the userId of the session being created",
+  ],
+  [
+    "src/features/jobs/services/queries/failed-reason.ts#truncateFailedReason",
+    "pure function with no I/O, called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/worker-presence.ts#summarizeWorkers",
+    "pure function with no I/O, called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/worker-presence.ts#readWorkerHeartbeats",
+    "Redis read called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/jobs/services/queries/outbox-stats.ts#readOutboxStats",
+    "platform-wide outbox read called only from getJobsOverviewQuery after requireModuleAccess",
   ],
 ]);
 
@@ -1486,6 +1502,14 @@ describe("runCommand as a session guard and a service-mode confirmation", () => 
   });
 });
 
+function isOfMissingFeature(entry: string): boolean {
+  const feature = /^src\/features\/([^/]+)\//.exec(entry)?.[1];
+  return (
+    feature !== undefined &&
+    !existsSync(join(process.cwd(), "src/features", feature))
+  );
+}
+
 describe("punkty wejścia serwera w src", () => {
   const files = listSourceFiles(SRC)
     .map((path) => ({
@@ -1602,8 +1626,9 @@ describe("punkty wejścia serwera w src", () => {
         .filter(([, fn]) => fn.exported)
         .map(([name]) => `${path}#${name}`);
     });
-    expect(exported).toEqual(
-      expect.arrayContaining([...UNGUARDED_ALLOWED.keys()]),
+    const installedEntries = [...UNGUARDED_ALLOWED.keys()].filter(
+      (entry) => !isOfMissingFeature(entry),
     );
+    expect(exported).toEqual(expect.arrayContaining(installedEntries));
   });
 });

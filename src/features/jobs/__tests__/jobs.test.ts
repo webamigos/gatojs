@@ -107,11 +107,11 @@ describe("jobs module declarations", () => {
     ).toBe(false);
   });
 
-  it("is the module jobs without navigation or routes", () => {
+  it("is the module jobs with the admin navigation entry and route", () => {
     expect(jobsModule).toMatchObject({
       key: "jobs",
-      nav: [],
-      routePrefixes: [],
+      nav: [{ id: "jobs.admin", href: "/admin/jobs" }],
+      routePrefixes: ["/admin/jobs"],
     });
   });
 });
