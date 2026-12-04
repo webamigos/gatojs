@@ -274,3 +274,32 @@ describe("logConcurrencyPlan", () => {
     ]);
   });
 });
+
+describe("planWorkerConcurrency for the seven queues of the built-in jobs modules", () => {
+  const sevenJobs = {
+    a: 5,
+    b: 5,
+    c: 5,
+    d: 5,
+    e: 5,
+    f: 5,
+    g: 5,
+  };
+
+  it("fits the seven queues into the default pool of 10", () => {
+    const plan = planWorkerConcurrency({ poolMax: 10, jobs: sevenJobs });
+
+    expect(plan).toMatchObject({
+      budget: 8,
+      budgetBelowQueueCount: false,
+      clamped: true,
+      totalRequested: 35,
+    });
+  });
+
+  it("falls below the queue count with the former pool of 5", () => {
+    const plan = planWorkerConcurrency({ poolMax: 5, jobs: sevenJobs });
+
+    expect(plan.budgetBelowQueueCount).toBe(true);
+  });
+});

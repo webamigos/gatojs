@@ -48,31 +48,31 @@ committed `init` migration, each in a fresh clone with its own `COMPOSE_PROJECT_
 
 The TLS examples and the upgrade path have not been run (not verified).
 
-| Section | State |
-| --- | --- |
-| [Requirements](#requirements) | written |
-| [Install](#install) | written, verified 2026-11-25 |
-| [First administrator](#first-administrator) | written, verified 2026-11-25 |
-| [Mail](#mail) | written |
-| [Environment (`TARGET_ENV`)](#environment-target_env) | written |
-| [Files (`uploads`)](#files-uploads) | written, local volume and `s3` profile verified 2026-11-25 |
-| [TLS](#tls) | written, examples not run |
-| [Back up](#back-up) and [restore](#restore) | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
-| [Upgrade](#upgrade) | written |
-| [Published images](#published-images) | written, not run (the first publish happens on `main` after merge) |
-| [Railway](#railway) | written, not deployed |
-| [Kubernetes (Helm)](#kubernetes-helm) | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified |
-| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine) | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI |
+| Section                                                               | State                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Requirements](#requirements)                                         | written                                                                                                                                                                                             |
+| [Install](#install)                                                   | written, verified 2026-11-25                                                                                                                                                                        |
+| [First administrator](#first-administrator)                           | written, verified 2026-11-25                                                                                                                                                                        |
+| [Mail](#mail)                                                         | written                                                                                                                                                                                             |
+| [Environment (`TARGET_ENV`)](#environment-target_env)                 | written                                                                                                                                                                                             |
+| [Files (`uploads`)](#files-uploads)                                   | written, local volume and `s3` profile verified 2026-11-25                                                                                                                                          |
+| [TLS](#tls)                                                           | written, examples not run                                                                                                                                                                           |
+| [Back up](#back-up) and [restore](#restore)                           | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
+| [Upgrade](#upgrade)                                                   | written                                                                                                                                                                                             |
+| [Published images](#published-images)                                 | written, not run (the first publish happens on `main` after merge)                                                                                                                                  |
+| [Railway](#railway)                                                   | written, not deployed                                                                                                                                                                               |
+| [Kubernetes (Helm)](#kubernetes-helm)                                 | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified                                                                                           |
+| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine) | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI                                                                                                                           |
 
 ## What runs
 
-| Service | Image | What it does |
-| --- | --- | --- |
-| `db` | `postgres:16` | The database, in the named volume `postgres-data`. No published port. |
-| `migrate` | the app image (`build: .`, or a published one from `APP_IMAGE`) | `prisma migrate deploy` once per start, after `db` is healthy. |
-| `app` | the app image | The Next.js server on port 3000 inside, `${APP_PORT:-3000}` on the host. Starts after `migrate` exits 0. Healthcheck on `/api/healthcheck`. Files in the named volume `uploads`. |
-| `tools` | the `builder` stage | Profile `tools`, for one-off commands such as `npm run admin:create`. |
-| `minio`, `minio-init` | from the `uploads` module | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `uploads`. |
+| Service               | Image                                                           | What it does                                                                                                                                                                     |
+| --------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db`                  | `postgres:16`                                                   | The database, in the named volume `postgres-data`. No published port.                                                                                                            |
+| `migrate`             | the app image (`build: .`, or a published one from `APP_IMAGE`) | `prisma migrate deploy` once per start, after `db` is healthy.                                                                                                                   |
+| `app`                 | the app image                                                   | The Next.js server on port 3000 inside, `${APP_PORT:-3000}` on the host. Starts after `migrate` exits 0. Healthcheck on `/api/healthcheck`. Files in the named volume `uploads`. |
+| `tools`               | the `builder` stage                                             | Profile `tools`, for one-off commands such as `npm run admin:create`.                                                                                                            |
+| `minio`, `minio-init` | from the `uploads` module                                       | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `uploads`.                                                                                            |
 
 There is no mail relay in the stack (see [Mail](#mail)). Modules add their services and variables through the regions
 `# gato:services:start/end` and `# gato:modules:start/end`, which `npm run gato -- generate` fills from the manifests.
@@ -107,13 +107,13 @@ the repository, and in every backup.
 
 Fill every empty value. One command per secret:
 
-| Variable | Command | Note |
-| --- | --- | --- |
-| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` | Signs sessions. Changing it signs everyone out. |
-| `POSTGRES_PASSWORD` | `openssl rand -hex 24` | Read by PostgreSQL only when it creates the `postgres-data` volume; set it before the first start. Hex, so it needs no escaping in `DATABASE_URL`. |
-| `API_KEY_PEPPER` (`api-keys`) | `openssl rand -base64 32` | Manifest kind `secret-32`. Changing it invalidates every API key. |
-| `ENCRYPTION_MASTER_KEY` (`encryption`) | `openssl rand -hex 32` | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup. |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`uploads`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password. |
+| Variable                                                                                | Command                                        | Note                                                                                                                                               |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                                                                    | `openssl rand -base64 32`                      | Signs sessions. Changing it signs everyone out.                                                                                                    |
+| `POSTGRES_PASSWORD`                                                                     | `openssl rand -hex 24`                         | Read by PostgreSQL only when it creates the `postgres-data` volume; set it before the first start. Hex, so it needs no escaping in `DATABASE_URL`. |
+| `API_KEY_PEPPER` (`api-keys`)                                                           | `openssl rand -base64 32`                      | Manifest kind `secret-32`. Changing it invalidates every API key.                                                                                  |
+| `ENCRYPTION_MASTER_KEY` (`encryption`)                                                  | `openssl rand -hex 32`                         | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup.                                               |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`uploads`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password.                                                                                |
 
 The `generate` field of a variable in `.gato/state.json` (`modules.<name>.manifest.env`) names its kind: `secret-32` and
 `secret-64` are random strings of that many bytes, `hex-32` is 32 bytes written as 64 hex characters.
@@ -188,22 +188,22 @@ report listing the allowed ones. The definition is `packages/env/src/target-env.
 Unset or blank, it is derived from `NODE_ENV`: `development` → `local`, `test` → `test`, `production` → `production`.
 A deployment that forgets the variable therefore gets the strict production rules, never the relaxed ones.
 
-| Where | Value |
-| --- | --- |
-| The image (`Dockerfile`, runner stage) | `ENV TARGET_ENV=production`; a deployment overrides it |
-| Self-hosted stack (`.env.selfhost.example`) | `TARGET_ENV=production` |
-| Helm (`deploy/helm/gatojs/values.yaml`) | `env.TARGET_ENV: production`; a staging release sets `TARGET_ENV: staging` in its own values file |
-| Railway | a service variable set per environment: `staging` in the staging environment, `production` (or unset) in production |
-| Local development (`.env.example`) | `TARGET_ENV=local` |
+| Where                                       | Value                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| The image (`Dockerfile`, runner stage)      | `ENV TARGET_ENV=production`; a deployment overrides it                                                              |
+| Self-hosted stack (`.env.selfhost.example`) | `TARGET_ENV=production`                                                                                             |
+| Helm (`deploy/helm/gatojs/values.yaml`)     | `env.TARGET_ENV: production`; a staging release sets `TARGET_ENV: staging` in its own values file                   |
+| Railway                                     | a service variable set per environment: `staging` in the staging environment, `production` (or unset) in production |
+| Local development (`.env.example`)          | `TARGET_ENV=local`                                                                                                  |
 
 What it changes:
 
-| Behaviour | `production` | `staging` | `local`, `test`, `e2e`, `ci` |
-| --- | --- | --- | --- |
-| No mail provider ([Mail](#mail)) | the start stops | one startup warning, mail is only logged | mail is only logged |
-| `.env.example` value of `BETTER_AUTH_SECRET`, `API_KEY_PEPPER` (`api-keys`), `ENCRYPTION_MASTER_KEY` (`encryption`) | the start stops | the start stops | allowed |
-| OpenTelemetry `deployment.environment.name` | `production` | `staging` | the value |
-| Seeds (`assertSeedAllowed` in `src/shared/lib/seed/assert-seed-allowed.ts`) | refused | allowed | allowed |
+| Behaviour                                                                                                           | `production`    | `staging`                                | `local`, `test`, `e2e`, `ci` |
+| ------------------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------- | ---------------------------- |
+| No mail provider ([Mail](#mail))                                                                                    | the start stops | one startup warning, mail is only logged | mail is only logged          |
+| `.env.example` value of `BETTER_AUTH_SECRET`, `API_KEY_PEPPER` (`api-keys`), `ENCRYPTION_MASTER_KEY` (`encryption`) | the start stops | the start stops                          | allowed                      |
+| OpenTelemetry `deployment.environment.name`                                                                         | `production`    | `staging`                                | the value                    |
+| Seeds (`assertSeedAllowed` in `src/shared/lib/seed/assert-seed-allowed.ts`)                                         | refused         | allowed                                  | allowed                      |
 
 `npm run admin:create` is not a seed and works in every environment. The test suites check it too: the e2e database
 reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
@@ -223,6 +223,7 @@ reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, nex
   bucket exists. MinIO keeps its data in `./volumes/minio` next to the Compose file (a
   bind mount, because a module region cannot declare a named volume). Every later `dc` command needs `--profile s3`
   too, or it ignores the MinIO services.
+
 - **An external S3 store:** set `STORAGE_PROVIDER=s3`, the keys and `S3_ENDPOINT`, `S3_REGION`, `S3_FORCE_PATH_STYLE`
   from the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets) (AWS S3, Cloudflare R2, Scaleway, Backblaze B2, MinIO,
   RustFS). `S3_SESSION_TOKEN` takes temporary credentials.
@@ -269,12 +270,12 @@ server {
 
 A backup set is the database, the files and the environment, taken in the same window with `app` stopped:
 
-| Item | Where it lives |
-| --- | --- |
-| PostgreSQL | volume `<project>_postgres-data` |
-| Files | volume `<project>_uploads` (`local`), or the bucket (`s3`; MinIO: `./volumes/minio`) |
-| `.env.selfhost` | the checkout; holds `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD` and the module secrets (`ENCRYPTION_MASTER_KEY`, `API_KEY_PEPPER`) |
-| The project version | the commit of the checkout (`git rev-parse HEAD`) |
+| Item                | Where it lives                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL          | volume `<project>_postgres-data`                                                                                                 |
+| Files               | volume `<project>_uploads` (`local`), or the bucket (`s3`; MinIO: `./volumes/minio`)                                             |
+| `.env.selfhost`     | the checkout; holds `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD` and the module secrets (`ENCRYPTION_MASTER_KEY`, `API_KEY_PEPPER`) |
+| The project version | the commit of the checkout (`git rev-parse HEAD`)                                                                                |
 
 The scripts start with `set -eu`, which stops at the first failing command, and define `dc` as a shell function,
 because aliases do not work in scripts. Set `WITH_MINIO=yes` when the stack runs MinIO (the `s3` profile); `dc` then
@@ -458,12 +459,12 @@ pushes one multi-arch image to the GitHub Container Registry (GHCR) of the repos
 rollback run the same tested image instead of a build on each host. The decision is
 [ADR-67](adrs/67-projects-publish-their-own-multi-arch-image.md).
 
-| Event | Tags on `ghcr.io/<owner>/<repo>` |
-| --- | --- |
-| Push to `main` | `edge`, `sha-<short commit>` |
-| Push of a tag `v1.2.3` | `1.2.3`, `1.2`, `latest` |
-| "Run workflow" (`workflow_dispatch`) without a version | `edge` (on `main`), `sha-<short commit>` |
-| "Run workflow" or `workflow_call` with `version: 1.2.3` | `1.2.3`, `1.2`, `latest` |
+| Event                                                   | Tags on `ghcr.io/<owner>/<repo>`         |
+| ------------------------------------------------------- | ---------------------------------------- |
+| Push to `main`                                          | `edge`, `sha-<short commit>`             |
+| Push of a tag `v1.2.3`                                  | `1.2.3`, `1.2`, `latest`                 |
+| "Run workflow" (`workflow_dispatch`) without a version  | `edge` (on `main`), `sha-<short commit>` |
+| "Run workflow" or `workflow_call` with `version: 1.2.3` | `1.2.3`, `1.2`, `latest`                 |
 
 - The image name is the repository name in lower case (GHCR rejects upper case). Pull requests never publish.
 - The workflow uses `GITHUB_TOKEN` only. Each platform image carries SBOM and provenance attestations
@@ -528,13 +529,13 @@ migration log and on accounts.
 
 ### Service settings
 
-| Setting | Value |
-| --- | --- |
-| Pre-deploy command | `node_modules/.bin/prisma migrate deploy` |
-| Healthcheck path | `/api/healthcheck` |
-| Restart policy | On failure, at most 3 retries |
-| Start command | empty (the image runs `node server.js`) |
-| Config file path | empty; a path to `railway.json`/`railway.toml` can make Railway reject the deployment |
+| Setting            | Value                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| Pre-deploy command | `node_modules/.bin/prisma migrate deploy`                                             |
+| Healthcheck path   | `/api/healthcheck`                                                                    |
+| Restart policy     | On failure, at most 3 retries                                                         |
+| Start command      | empty (the image runs `node server.js`)                                               |
+| Config file path   | empty; a path to `railway.json`/`railway.toml` can make Railway reject the deployment |
 
 The pre-deploy command applies the committed migrations ([Requirements](#requirements)); without it the database
 gets no tables.

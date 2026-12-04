@@ -21,6 +21,7 @@
     ".github/workflows/release.yml",
     ".github/workflows/docker-platforms.yml",
     ".github/workflows/egress-check.yml",
+    "src/__tests__/readme-modules.test.ts",
     "src/__tests__/gatojs-workflow-matrix.test.ts",
     "prisma/migrations/.gitignore",
     "LICENSE",
@@ -53,9 +54,9 @@
     "src/test/integration/database-url.ts",
     "src/test/integration/__tests__/database-url.test.ts",
     "README.md",
+    "docker/jobs.selfhost.compose.yml",
     "docker/uploads.compose.yml",
     "docker/uploads.selfhost.compose.yml",
-    "docker/jobs.selfhost.compose.yml",
     "ci/uploads.integration-steps.yml",
     "deploy/helm/gatojs/Chart.yaml",
     "deploy/helm/gatojs/values.yaml"

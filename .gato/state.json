@@ -326,10 +326,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.8.2",
+      "version": "0.8.3",
       "manifest": {
         "name": "jobs",
-        "version": "0.8.2",
+        "version": "0.8.3",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
@@ -388,7 +388,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "5",
+            "example": "10",
             "required": false
           },
           {
@@ -429,7 +429,7 @@
         "scripts": {
           "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
           "worker:build": "tsx src/features/jobs/worker/build.ts",
-          "worker:start": "node .worker/worker.mjs",
+          "worker:start": "node --env-file-if-exists=.env .worker/worker.mjs",
           "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
           "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts"
         },
