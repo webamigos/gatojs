@@ -102,7 +102,7 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
 | `JOBS_PREFIX`              | the project slug | Key prefix in Redis (`[a-z0-9_-]+`); keeps apps that share one Redis apart. Heartbeats live under `<prefix>:workers:`.                          |
 | `JOBS_SHUTDOWN_TIMEOUT_MS` | `25000`          | How long the worker waits for jobs in flight on shutdown before aborting them. Keep it under the platform's grace period.                       |
 | `JOBS_WORKER_PORT`         | `3100`           | Port of `/health` and the dashboard.                                                                                                            |
-| `JOBS_DB_POOL_MAX`         | `5`              | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and logs the plan (a clamp at `warn`).                       |
+| `JOBS_DB_POOL_MAX`         | `10`             | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and logs the plan (a clamp at `warn`).                       |
 | `JOBS_MAX_ENVELOPE_BYTES`  | `65536`          | Largest job envelope (UTF-8 bytes of its JSON); a bigger one fails the enqueue with a `JobPayloadError`. Put big input in a table or `uploads`. |
 | `JOBS_DASHBOARD_USER`      | empty            | Dashboard Basic Auth user. Set together with the password or not at all.                                                                        |
 | `JOBS_DASHBOARD_PASSWORD`  | empty            | Dashboard password, at least 16 characters. Both empty: no dashboard.                                                                           |
@@ -123,6 +123,9 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
   the dashboard add a few more; the web app opens short-lived ones for the admin page. Estimate "number of jobs plus a
   handful" per worker replica and leave headroom under Redis' `maxclients`.
 - **Postgres connections.** The worker uses a pool of `JOBS_DB_POOL_MAX` plus one `LISTEN` connection outside the pool.
+  The concurrency budget is the pool minus 2 reserved connections: the default `10` gives a budget of 8, enough for the
+  7 queues of the built-in `audit-logs`, `jobs` and `uploads` modules; a pool of 5 (budget 3) is too small for them and
+  the worker logs `JOBS_DB_POOL_MAX is too small`.
   Keep web replicas × `DATABASE_POOL_MAX` + worker replicas × (`JOBS_DB_POOL_MAX` + 1) below `max_connections` minus a
   reserve.
 - **Shared instance.** Give every app on one Redis its own `JOBS_PREFIX`.
