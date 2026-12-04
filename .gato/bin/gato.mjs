@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname9, join as join17, resolve as resolve8 } from "node:path";
+import { dirname as dirname9, join as join19, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -406,15 +406,14 @@ function parseUpdateArgs(argv) {
 }
 function parseDoctorArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
-    files: { type: "boolean", default: false }
+    files: { type: "boolean", default: false },
+    jobs: { type: "boolean", default: false }
   });
   assertMaxPositionals(positionals, 0);
-  if (!values.files) {
-    throw new Error(
-      "Only gato doctor --files is implemented; run it with --files"
-    );
+  if (!values.files && !values.jobs) {
+    throw new Error("Run gato doctor with --files, --jobs or both");
   }
-  return { files: true };
+  return { files: values.files, jobs: values.jobs };
 }
 function parseEjectArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
@@ -22566,7 +22565,8 @@ ${steps.join("\n")}`,
 }
 
 // src/commands/doctor.ts
-import { readFile as readFile10 } from "node:fs/promises";
+import { readdir as readdir6, readFile as readFile10 } from "node:fs/promises";
+import { join as join13 } from "node:path";
 
 // src/doctor/files.ts
 var UNHASHED = /* @__PURE__ */ new Set(["managed", "seed"]);
@@ -22609,6 +22609,161 @@ async function checkGatoFiles(input2) {
   return report;
 }
 
+// src/doctor/jobs.ts
+var WORKER_STALE_AFTER_MS = 6e4;
+var INVALID_URL_PLACEHOLDER = "redis://<invalid url>";
+var COMMENTS_AND_STRINGS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g;
+var EXPORTED_SCHEDULES_CONST = /\bexport\s+const\s+schedules\b/;
+var EXPORTED_SCHEDULES_LIST = /\bexport\s*\{[^}]*\bschedules\b[^}]*\}/;
+var EXPORT_DEFAULT = /\bexport\s+default\b/;
+var SCHEDULES_PROPERTY = /\bschedules\s*:/;
+function declaresSchedules(source) {
+  const code = source.replace(COMMENTS_AND_STRINGS, " ");
+  return EXPORTED_SCHEDULES_CONST.test(code) || EXPORTED_SCHEDULES_LIST.test(code) || EXPORT_DEFAULT.test(code) && SCHEDULES_PROPERTY.test(code);
+}
+function redactRedisUrl(url2) {
+  try {
+    const parsed = new URL(url2);
+    if (parsed.host === "") {
+      return INVALID_URL_PLACEHOLDER;
+    }
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return INVALID_URL_PLACEHOLDER;
+  }
+}
+function isBlank(value) {
+  return value === void 0 || value.trim() === "";
+}
+function workerLines(input2) {
+  if (isBlank(input2.redisUrl)) {
+    return ["jobs: REDIS_URL is not set, skipped the worker check"];
+  }
+  const { redis } = input2;
+  if (redis.status === "skipped") {
+    return [];
+  }
+  if (redis.status === "unreachable") {
+    return [
+      `jobs: cannot reach Redis at ${redactRedisUrl(input2.redisUrl)}: ${redis.reason}`
+    ];
+  }
+  const live = redis.heartbeats.filter(
+    (heartbeat) => input2.now - heartbeat.lastBeatAt <= WORKER_STALE_AFTER_MS
+  ).length;
+  if (live === 0) {
+    return [
+      `jobs: no worker is running (no heartbeat under ${input2.prefix}:workers:*): jobs are queued but nothing processes them`
+    ];
+  }
+  return [`jobs: ${live} ${live === 1 ? "worker" : "workers"} running`];
+}
+function jobsDoctorLines(input2) {
+  if (!input2.jobsInstalled) {
+    return input2.scheduleFiles.map(
+      (file2) => `jobs: ${file2} declares schedules, but the jobs module is not installed (add it with gato add jobs)`
+    );
+  }
+  return workerLines(input2);
+}
+
+// src/doctor/jobs-probe.ts
+import { createRequire as createProjectRequire } from "node:module";
+import { join as join11 } from "node:path";
+import { pathToFileURL } from "node:url";
+var CONNECT_TIMEOUT_MS = 3e3;
+var SCAN_COUNT = 100;
+var MGET_CHUNK = 500;
+var MAX_REASON_LENGTH = 200;
+var MISSING_IOREDIS_REASON = "ioredis is not installed in the project";
+var DIGITS_ONLY = /^\d+$/;
+var MissingIoredisError = class extends Error {
+  name = "MissingIoredisError";
+  constructor() {
+    super(MISSING_IOREDIS_REASON);
+  }
+};
+async function loadRedisConstructor(projectDir) {
+  let resolved;
+  try {
+    resolved = createProjectRequire(join11(projectDir, "package.json")).resolve(
+      "ioredis"
+    );
+  } catch {
+    throw new MissingIoredisError();
+  }
+  const loaded = await import(pathToFileURL(resolved).href);
+  return loaded.Redis ?? loaded.default?.default ?? loaded.default;
+}
+async function createIoredisClient(projectDir, url2, password) {
+  const Redis = await loadRedisConstructor(projectDir);
+  const client = new Redis(url2, {
+    lazyConnect: true,
+    connectTimeout: CONNECT_TIMEOUT_MS,
+    maxRetriesPerRequest: 0,
+    retryStrategy: () => null,
+    ...password === void 0 ? {} : { password }
+  });
+  let connectionError;
+  client.on("error", (error62) => {
+    connectionError = error62;
+  });
+  try {
+    await client.connect();
+  } catch (error62) {
+    client.disconnect();
+    throw connectionError ?? error62;
+  }
+  return client;
+}
+async function scanKeys(client, pattern) {
+  const keys = /* @__PURE__ */ new Set();
+  let cursor = "0";
+  do {
+    const [next, page] = await client.scan(
+      cursor,
+      "MATCH",
+      pattern,
+      "COUNT",
+      SCAN_COUNT
+    );
+    page.forEach((key) => keys.add(key));
+    cursor = next;
+  } while (cursor !== "0");
+  return [...keys];
+}
+async function readValues(client, keys) {
+  const values = [];
+  for (let start = 0; start < keys.length; start += MGET_CHUNK) {
+    values.push(
+      ...await client.mget(...keys.slice(start, start + MGET_CHUNK))
+    );
+  }
+  return values;
+}
+function reasonOf(error62) {
+  const message = error62 instanceof Error ? error62.message || error62.code || error62.name : String(error62);
+  return message.slice(0, MAX_REASON_LENGTH);
+}
+async function probeJobsRedis(options) {
+  let client;
+  try {
+    client = await (options.createClient ?? ((url2, password) => createIoredisClient(options.projectDir, url2, password)))(options.redisUrl, options.password);
+    const keyPrefix = `${options.prefix}:workers:`;
+    const keys = await scanKeys(client, `${keyPrefix}*`);
+    const values = await readValues(client, keys);
+    const heartbeats = keys.flatMap((key, index) => {
+      const value = values[index];
+      return value !== null && value !== void 0 && DIGITS_ONLY.test(value) ? [{ id: key.slice(keyPrefix.length), lastBeatAt: Number(value) }] : [];
+    });
+    return { status: "ok", heartbeats };
+  } catch (error62) {
+    return { status: "unreachable", reason: reasonOf(error62) };
+  } finally {
+    client?.disconnect();
+  }
+}
+
 // src/doctor/mode.ts
 var FILE_PROTECTION_MODE = "block";
 
@@ -22623,7 +22778,7 @@ import {
   rmdir as rmdir3,
   writeFile as writeFile6
 } from "node:fs/promises";
-import { dirname as dirname6, join as join11, relative as relative2, resolve as resolve4, sep as sep2 } from "node:path";
+import { dirname as dirname6, join as join12, relative as relative2, resolve as resolve4, sep as sep2 } from "node:path";
 var HASH_CONFIG = { managedFiles: [], seedFiles: [] };
 var SEED = "seed";
 function assertRemovable(state, module) {
@@ -22662,7 +22817,7 @@ async function realpathOfDeepestAncestor(path2) {
   let current = path2;
   for (; ; ) {
     try {
-      return join11(await realpath(current), relative2(current, path2));
+      return join12(await realpath(current), relative2(current, path2));
     } catch (error62) {
       if (error62.code !== "ENOENT") {
         throw error62;
@@ -22670,7 +22825,7 @@ async function realpathOfDeepestAncestor(path2) {
       const linkTarget2 = await readLinkIfSymlink(current);
       if (linkTarget2 !== null) {
         return realpathOfDeepestAncestor(
-          join11(resolve4(dirname6(current), linkTarget2), relative2(current, path2))
+          join12(resolve4(dirname6(current), linkTarget2), relative2(current, path2))
         );
       }
       current = dirname6(current);
@@ -22772,7 +22927,7 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     ...Object.values(modules).map((remainingEntry) => remainingEntry.manifest),
     ...projectModuleManifests(state)
   ];
-  const packageJsonPath = join11(projectDir, "package.json");
+  const packageJsonPath = join12(projectDir, "package.json");
   const nextPackageJson = removeModuleScripts(
     removeDependencies(
       await readFile9(packageJsonPath, "utf8"),
@@ -22900,10 +23055,92 @@ async function doctorFiles(options) {
   lines.forEach((line) => options.log(line));
   return { exitCode };
 }
+var SCHEDULE_CONFIG_FILE = "src/gato.config.ts";
+var FEATURES_DIR = "src/features";
+var FEATURE_JOBS_FILE = "jobs.ts";
+function nonBlank(value) {
+  const trimmed = value?.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function unquote(value) {
+  const quoted = value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0]);
+  return quoted ? value.slice(1, -1) : value;
+}
+function dotenvValue(source, key) {
+  for (const rawLine of source.split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/^export\s+/, "");
+    const separator = line.indexOf("=");
+    if (!line.startsWith("#") && separator > 0) {
+      if (line.slice(0, separator).trim() === key) {
+        return nonBlank(unquote(line.slice(separator + 1).trim()));
+      }
+    }
+  }
+  return void 0;
+}
+async function readDirNames(path2) {
+  try {
+    return await readdir6(path2);
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return [];
+    }
+    throw error62;
+  }
+}
+async function scheduleFilesOf(projectDir) {
+  const features = await readDirNames(join13(projectDir, FEATURES_DIR));
+  const candidates = [
+    SCHEDULE_CONFIG_FILE,
+    ...features.map((name) => `${FEATURES_DIR}/${name}/${FEATURE_JOBS_FILE}`)
+  ];
+  const declaring = [];
+  for (const path2 of candidates) {
+    const source = await readIfExists4(join13(projectDir, path2));
+    if (source !== null && declaresSchedules(source.toString("utf8"))) {
+      declaring.push(path2);
+    }
+  }
+  return declaring.sort();
+}
+async function doctorJobs(options) {
+  const { projectDir } = options;
+  const env = options.env ?? process.env;
+  const now = options.now ?? Date.now();
+  const probe = options.probe ?? probeJobsRedis;
+  const state = await readState(projectDir);
+  const jobsInstalled = state.modules.jobs !== void 0;
+  const scheduleFiles = await scheduleFilesOf(projectDir);
+  const dotenv = await readIfExists4(join13(projectDir, ".env"));
+  const redisUrl = nonBlank(env.REDIS_URL) ?? (dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), "REDIS_URL"));
+  const prefix = nonBlank(env.JOBS_PREFIX) ?? state.project.slug;
+  let redis = { status: "skipped" };
+  if (jobsInstalled && redisUrl !== void 0) {
+    const password = nonBlank(env.REDIS_PASSWORD);
+    redis = await probe({
+      projectDir,
+      redisUrl,
+      prefix,
+      now,
+      ...password === void 0 ? {} : { password }
+    });
+  }
+  const lines = jobsDoctorLines({
+    jobsInstalled,
+    scheduleFiles,
+    redisUrl,
+    prefix,
+    redis,
+    now
+  });
+  const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines;
+  reported.forEach((line) => options.log(line));
+  return { exitCode: 0 };
+}
 
 // src/commands/eject.ts
 import { chmod as chmod4, mkdir as mkdir7, rm as rm6, writeFile as writeFile9 } from "node:fs/promises";
-import { dirname as dirname8, join as join15, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
+import { dirname as dirname8, join as join17, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
 
 // src/update/snapshot.ts
 var PACKAGE_JSON3 = "package.json";
@@ -22968,14 +23205,14 @@ import {
   stat as stat6,
   writeFile as writeFile8
 } from "node:fs/promises";
-import { dirname as dirname7, join as join14, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
+import { dirname as dirname7, join as join16, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
 import { promisify as promisify4 } from "node:util";
 
 // src/migrate/apply.ts
 import { execFile as execFile2 } from "node:child_process";
 import { existsSync as existsSync4 } from "node:fs";
 import { readFile as readFile11 } from "node:fs/promises";
-import { join as join12 } from "node:path";
+import { join as join14 } from "node:path";
 import { promisify as promisify2 } from "node:util";
 
 // src/migrate/package-json.ts
@@ -23277,9 +23514,9 @@ async function isTracked(projectDir, path2) {
 }
 async function readSides(projectDir) {
   const legacyContent = await readOptionalText(
-    join12(projectDir, LEGACY_STATE_PATH2)
+    join14(projectDir, LEGACY_STATE_PATH2)
   );
-  const currentContent = await readOptionalText(join12(projectDir, STATE_PATH));
+  const currentContent = await readOptionalText(join14(projectDir, STATE_PATH));
   const both = legacyContent !== null && currentContent !== null;
   return {
     legacy: {
@@ -23319,7 +23556,7 @@ function migratedLegacy(legacy) {
   return fromMigrated(migrateLegacyState(contentOf2(legacy), LEGACY_STATE_PATH2));
 }
 function assertNoBackup(projectDir) {
-  if (existsSync4(join12(projectDir, STATE_BACKUP_PATH))) {
+  if (existsSync4(join14(projectDir, STATE_BACKUP_PATH))) {
     throw new Error(
       `${STATE_BACKUP_PATH} already exists; move it out of the project and run update again`
     );
@@ -23410,7 +23647,7 @@ async function migrationOverlay(projectDir, cliVersion) {
     }
   };
   for (const path2 of new Set(REGION_FILES)) {
-    const content = await readOptionalText(join12(projectDir, path2));
+    const content = await readOptionalText(join14(projectDir, path2));
     if (content !== null) {
       change(
         path2,
@@ -23421,7 +23658,7 @@ async function migrationOverlay(projectDir, cliVersion) {
     }
   }
   let cliDependencyChanged = false;
-  const packageJson = await readOptionalText(join12(projectDir, PACKAGE_JSON4));
+  const packageJson = await readOptionalText(join14(projectDir, PACKAGE_JSON4));
   if (packageJson !== null) {
     const migrated = migratePackageJson(packageJson, cliVersion);
     if (migrated.content !== null) {
@@ -23430,7 +23667,7 @@ async function migrationOverlay(projectDir, cliVersion) {
     }
     cliDependencyChanged = migrated.cliDependencyChanged;
   }
-  const gitignore = await readOptionalText(join12(projectDir, GITIGNORE));
+  const gitignore = await readOptionalText(join14(projectDir, GITIGNORE));
   if (gitignore !== null) {
     change(
       GITIGNORE,
@@ -23463,7 +23700,7 @@ async function assertStateNotIgnored(projectDir) {
   );
 }
 async function readOwnershipState(projectDir) {
-  const raw = await readOptionalText(join12(projectDir, STATE_PATH));
+  const raw = await readOptionalText(join14(projectDir, STATE_PATH));
   return raw === null ? {} : JSON.parse(raw);
 }
 async function leftoverLines(projectDir, except = []) {
@@ -23475,7 +23712,7 @@ async function leftoverLines(projectDir, except = []) {
   );
   const files = [];
   for (const path2 of new Set(stdout.split("\0"))) {
-    const content = path2 === "" ? null : await readOptionalText(join12(projectDir, path2));
+    const content = path2 === "" ? null : await readOptionalText(join14(projectDir, path2));
     if (content !== null && !except.includes(path2) && !content.includes("\0") && (hasConflictMarker(content) || !isGatoOwned(state, path2))) {
       files.push({ path: path2, content });
     }
@@ -23498,7 +23735,7 @@ function legacyTargetMessage(version2) {
 import { execFile as execFile3 } from "node:child_process";
 import { mkdtemp as mkdtemp2, rm as rm4, writeFile as writeFile7 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join as join13 } from "node:path";
+import { join as join15 } from "node:path";
 import { promisify as promisify3 } from "node:util";
 var run2 = promisify3(execFile3);
 var MAX_CONFLICT_EXIT_CODE = 127;
@@ -23518,11 +23755,11 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join13(tmpdir(), "gato-merge-"));
+  const dir = await mkdtemp2(join15(tmpdir(), "gato-merge-"));
   try {
-    const oursFile = join13(dir, "ours");
-    const baseFile = join13(dir, "base");
-    const theirsFile = join13(dir, "theirs");
+    const oursFile = join15(dir, "ours");
+    const baseFile = join15(dir, "base");
+    const theirsFile = join15(dir, "theirs");
     await Promise.all([
       writeFile7(oursFile, sides.ours),
       writeFile7(baseFile, sides.base),
@@ -23827,7 +24064,7 @@ async function writableInsideProject(projectDir, file2) {
   const absolute = await insideProject(projectDir, file2);
   let current = projectDir;
   for (const segment of relative3(projectDir, absolute).split(sep3)) {
-    current = join14(current, segment);
+    current = join16(current, segment);
     if ((await lstatIfExists(current))?.isSymbolicLink()) {
       throw new Error(`Symbolic link on a write path: ${file2}`);
     }
@@ -23874,12 +24111,12 @@ async function rollbackUpdate(input2) {
     ...input2.writes.map(
       ({ file: file2, absolute }) => restoreStep(file2.path, absolute, originals)
     ),
-    restoreStep(GATO_STATE_PATH, join14(projectDir, GATO_STATE_PATH), originals),
+    restoreStep(GATO_STATE_PATH, join16(projectDir, GATO_STATE_PATH), originals),
     ...input2.createdDirectories.map((directory) => ({
       path: directory,
       run: async () => {
-        if (existsSync5(join14(projectDir, directory))) {
-          await rmdir4(join14(projectDir, directory));
+        if (existsSync5(join16(projectDir, directory))) {
+          await rmdir4(join16(projectDir, directory));
         }
       }
     }))
@@ -23924,7 +24161,7 @@ function nextState(state, target, undecided2) {
 async function writeUpdate(input2) {
   const { projectDir } = input2;
   const writes = [...input2.writes, ...input2.afterState];
-  const stateFile = join14(projectDir, GATO_STATE_PATH);
+  const stateFile = join16(projectDir, GATO_STATE_PATH);
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -24020,7 +24257,7 @@ async function migrationWrites(input2) {
         projectDir,
         STATE_BACKUP_PATH,
         "added",
-        await readFile12(join14(projectDir, GATO_STATE_PATH))
+        await readFile12(join16(projectDir, GATO_STATE_PATH))
       )
     );
   }
@@ -24182,7 +24419,7 @@ async function update(options) {
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync5(join14(bundleKitDir2, "gato", "gato.json")) && !existsSync5(join14(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync5(join16(bundleKitDir2, "gato", "gato.json")) && !existsSync5(join16(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceConfig(bundleKitDir2)).version;
@@ -24197,7 +24434,7 @@ async function delegateToTarget(input2) {
     await input2.runner(
       "node",
       [
-        join14(targetKitDir, ".gato/bin/gato.mjs"),
+        join16(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
         "--from-source",
@@ -24241,7 +24478,7 @@ async function updateFromSource(options) {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`
     );
   }
-  const tmpDir = await mkdtemp3(join14(options.tmpRoot, "gato-update-"));
+  const tmpDir = await mkdtemp3(join16(options.tmpRoot, "gato-update-"));
   try {
     const clone2 = (version2, name) => cloneSourceVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
@@ -24351,7 +24588,7 @@ async function undoEject(options) {
   const absolute = await insideProject(projectDir, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join15(projectDir, GATO_STATE_PATH)
+    join17(projectDir, GATO_STATE_PATH)
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -26244,8 +26481,8 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
 
 // src/commands/state-sync.ts
 import { existsSync as existsSync6 } from "node:fs";
-import { mkdir as mkdir8, readdir as readdir6, readFile as readFile13, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
-import { join as join16 } from "node:path";
+import { mkdir as mkdir8, readdir as readdir7, readFile as readFile13, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
+import { join as join18 } from "node:path";
 var GATO_CONFIG_PATH2 = "gato/gato.json";
 var STUB_CONFIG_PATH = "kit/kit.json";
 var STUB_MODULES_DIR = "kit/modules";
@@ -26267,7 +26504,7 @@ function readExistingOwnState(raw) {
   return { projectModules, ejected };
 }
 async function writeProjectState(dir, config2, manifests) {
-  const path2 = join16(dir, GATO_STATE_PATH);
+  const path2 = join18(dir, GATO_STATE_PATH);
   const before = await readOptional2(path2);
   const { projectModules, ejected } = readExistingOwnState(before);
   await writeState(dir, {
@@ -26322,22 +26559,22 @@ function stubManifest(manifest) {
   });
 }
 async function writeStubs(dir, config2, manifests) {
-  const modulesDir = join16(dir, STUB_MODULES_DIR);
+  const modulesDir = join18(dir, STUB_MODULES_DIR);
   await mkdir8(modulesDir, { recursive: true });
   const changes = [
-    await writeIfDifferent(join16(dir, STUB_CONFIG_PATH), stubConfig(config2))
+    await writeIfDifferent(join18(dir, STUB_CONFIG_PATH), stubConfig(config2))
   ];
   const wanted = new Set(manifests.map(({ name }) => `${name}.json`));
-  for (const fileName of await readdir6(modulesDir)) {
+  for (const fileName of await readdir7(modulesDir)) {
     if (fileName.endsWith(".json") && !wanted.has(fileName)) {
-      await rm7(join16(modulesDir, fileName));
+      await rm7(join18(modulesDir, fileName));
       changes.push(true);
     }
   }
   for (const manifest of manifests) {
     changes.push(
       await writeIfDifferent(
-        join16(modulesDir, `${manifest.name}.json`),
+        join18(modulesDir, `${manifest.name}.json`),
         stubManifest(manifest)
       )
     );
@@ -26348,7 +26585,7 @@ async function stateSync(dir) {
   const config2 = await readSourceConfig(dir);
   const manifests = await readSourceManifests(dir);
   const stateChanged = await writeProjectState(dir, config2, manifests);
-  if (!existsSync6(join16(dir, GATO_CONFIG_PATH2))) {
+  if (!existsSync6(join18(dir, GATO_CONFIG_PATH2))) {
     return { changed: stateChanged };
   }
   const stubsChanged = await writeStubs(dir, config2, manifests);
@@ -26420,7 +26657,7 @@ function usage(distribution) {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
-    `  ${name} doctor --files`,
+    `  ${name} doctor --files | --jobs`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--source <path|url>]`,
     `  ${name} state sync`,
@@ -26493,12 +26730,12 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.21.1"
+  version: "0.22.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join17(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join19(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -26531,7 +26768,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join17(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join19(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -26608,12 +26845,18 @@ async function main(argv) {
     return 0;
   }
   if (command === "doctor") {
-    parseDoctorArgs(argv.slice(1));
-    const { exitCode } = await doctorFiles({
-      projectDir: process.cwd(),
-      cli: commandPrefix(identity.distribution),
-      log: console.log
-    });
+    const doctorArgs = parseDoctorArgs(argv.slice(1));
+    let exitCode = 0;
+    if (doctorArgs.files) {
+      ({ exitCode } = await doctorFiles({
+        projectDir: process.cwd(),
+        cli: commandPrefix(identity.distribution),
+        log: console.log
+      }));
+    }
+    if (doctorArgs.jobs) {
+      await doctorJobs({ projectDir: process.cwd(), log: console.log });
+    }
     return exitCode;
   }
   if (command === "eject") {
