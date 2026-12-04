@@ -1,7 +1,7 @@
 # An AI software factory in generated projects
 
 Date: 2026-12-04, against `main` at `d4666692` (GatoJS `0.75.0`, `core` `0.59.1`). Drafted by an agent for Patryk.
-Status: **proposed; every answer in section 11 is a recommendation for the owner to confirm or change.**
+Status: **accepted; the owner took the recommendations of section 11 on 2026-12-04.**
 The plan is [`2026-12-04-software-factory.md`](../plans/2026-12-04-software-factory.md). The ADR number is assigned at merge (the next free one).
 
 ## 1. Owner brief
