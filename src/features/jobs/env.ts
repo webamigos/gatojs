@@ -90,7 +90,7 @@ const fields = z.object({
   JOBS_PREFIX: prefixField,
   JOBS_SHUTDOWN_TIMEOUT_MS: positiveInteger(25000),
   JOBS_WORKER_PORT: portNumber(3100),
-  JOBS_DB_POOL_MAX: positiveInteger(5),
+  JOBS_DB_POOL_MAX: positiveInteger(10),
   JOBS_DASHBOARD_USER: optionalText,
   JOBS_DASHBOARD_PASSWORD: dashboardPasswordField,
   JOBS_DASHBOARD_READ_ONLY: readOnlyField,

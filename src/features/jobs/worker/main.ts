@@ -53,6 +53,7 @@ import {
   type CheckWorkerDeps,
   type StartWorkerDeps,
 } from "./start";
+import { describeStartupError } from "./startup-error";
 import { startTelemetry, type WorkerTelemetry } from "./telemetry";
 
 const WORKER_TIMEZONE = "UTC";
@@ -275,8 +276,6 @@ async function main(argv: readonly string[]): Promise<void> {
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
-  process.stderr.write(
-    `${error instanceof Error ? error.message : String(error)}\n`,
-  );
+  process.stderr.write(`${describeStartupError(error)}\n`);
   process.exit(1);
 });
