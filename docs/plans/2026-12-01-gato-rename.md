@@ -24,6 +24,7 @@ tip of `feat/gato-rename`, opens a pull request into it, and merges back into it
   `source-*.ts`, workflows `gatojs.yml` and `gatojs-mutation.yml` (decision 17).
 - Compatibility stubs `kit/kit.json`, `kit/modules/*.json`, error-only `.wa/bin/wa.mjs`, the `old-clis-stop` and
   `migrate-0-59` CI jobs and the `.wa/` migration code stay until 1.0 (decision 18).
+  On 2026-12-04 the two CI jobs were replaced by `update-from-previous-release` (see `docs/plans/2026-12-04-ci-update-from-previous-release.md`).
 - `gatoFormat` 13 (the next free number: `kit/kit.json` and `.wa/kit.json` say 12 at `28c7921`). ADR-80.
 - Historical documents stay as written: `docs/plans/`, `docs/adrs/`, `docs/specs/`, `docs/lessons/`, `docs/notes/`,
   `docs/lessons.md` (decisions 5, 16). This plan is historical too once merged.
