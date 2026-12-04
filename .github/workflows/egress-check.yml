@@ -8,7 +8,11 @@ on:
       - docker-compose.selfhost.yml
       - .env.selfhost.example
       - src/shared/lib/mailer.ts
+      - docker/worker.Dockerfile
+      - docker/jobs.selfhost.compose.yml
       - "src/features/uploads/**"
+      - "src/features/jobs/**"
+      - "src/shared/lib/jobs/**"
       - "packages/env/**"
       - package-lock.json
       - "gato/egress-check/**"
@@ -76,3 +80,30 @@ jobs:
 
       - name: Run the stack on a network with no way out
         run: npm run check --prefix gato/egress-check -- --storage ${{ matrix.storage }}
+
+  sealed-stack-jobs:
+    name: Sealed stack (jobs)
+    needs: scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: gato/egress-check/package-lock.json
+
+      - name: Install
+        run: npm ci --prefix gato/egress-check
+
+      - name: Docker versions
+        run: |
+          docker version --format 'Engine {{.Server.Version}}'
+          docker compose version
+
+      - name: Run the stack with the jobs worker on a network with no way out
+        run: npm run check --prefix gato/egress-check -- --storage local --jobs
