@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.58.0",
+      "version": "0.58.1",
       "manifest": {
         "name": "core",
-        "version": "0.58.0",
+        "version": "0.58.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -163,6 +163,7 @@
           "src/__tests__/instrumentation.test.ts",
           "src/__tests__/next-config.test.ts",
           "src/__tests__/proxy-matcher.test.ts",
+          "src/__tests__/readme-modules.test.ts",
           "src/__tests__/server-entrypoints-guard.test.ts",
           "src/__tests__/theme-css.test.ts",
           "src/__tests__/vitest-setup.test.ts",
@@ -326,10 +327,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.8.1",
+      "version": "0.8.2",
       "manifest": {
         "name": "jobs",
-        "version": "0.8.1",
+        "version": "0.8.2",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
@@ -388,7 +389,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "5",
+            "example": "10",
             "required": false
           },
           {
@@ -429,7 +430,7 @@
         "scripts": {
           "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
           "worker:build": "tsx src/features/jobs/worker/build.ts",
-          "worker:start": "node .worker/worker.mjs",
+          "worker:start": "node --env-file-if-exists=.env .worker/worker.mjs",
           "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
           "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts"
         },
