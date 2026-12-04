@@ -1,7 +1,7 @@
 # User suspension and related admin account actions
 
 Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` module `0.58.0`). Drafted by an agent for Patryk.
-Status: **proposed; open questions answered as recommendations (section 11), none decided by the owner yet.**
+Status: **accepted; the owner took the recommendations of section 11 on 2026-12-04.**
 The plan is [`2026-12-04-user-suspension.md`](../plans/2026-12-04-user-suspension.md).
 
 ## 1. Owner brief (Patryk, 2026-12-04)
