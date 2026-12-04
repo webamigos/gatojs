@@ -181,6 +181,36 @@ describe("acceptInvitationCommand", () => {
       expect(mockSetActiveOrganization).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["null", null],
+      ["undefined", undefined],
+      ["an empty object", {}],
+      [
+        "an invitation without an organization id",
+        { invitation: { id: "inv-1" } },
+      ],
+      [
+        "an empty organization id",
+        { invitation: { id: "inv-1", organizationId: "" } },
+      ],
+    ])(
+      "fails with the generic message and never activates when accepting resolves with %s",
+      async (_label, accepted) => {
+        mockAcceptInvitation.mockResolvedValue(accepted);
+
+        const result = await acceptInvitationCommand({
+          invitationId: "inv-1",
+        });
+
+        expect(result).toEqual({
+          success: false,
+          error: "Nie udało się przyjąć zaproszenia",
+        });
+        expect(result.data).toBeUndefined();
+        expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+      },
+    );
+
     it("logs one warning carrying the invitation id when accepting rejects", async () => {
       mockAcceptInvitation.mockRejectedValue(new Error("INVITATION_EXPIRED"));
 

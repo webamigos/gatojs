@@ -142,4 +142,52 @@ describe("AcceptInvitationButton", () => {
     );
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it("hides the previous error while the retry is pending and keeps it hidden after a successful retry", async () => {
+    const retry = deferred<typeof SUCCESS>();
+    mockCommand
+      .mockResolvedValueOnce(FAILURE)
+      .mockReturnValueOnce(retry.promise);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await act(async () => {
+      retry.resolve(SUCCESS);
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the submitting label while pending and the submit label otherwise", async () => {
+    const pending = deferred<typeof SUCCESS>();
+    mockCommand.mockReturnValue(pending.promise);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    expect(screen.getByRole("button").textContent?.trim()).toBe(
+      "accept-submit",
+    );
+
+    await user.click(screen.getByRole("button"));
+    await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
+    expect(screen.getByRole("button").textContent?.trim()).toBe(
+      "accept-submitting",
+    );
+
+    await act(async () => {
+      pending.resolve(FAILURE as unknown as typeof SUCCESS);
+    });
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+    expect(screen.getByRole("button").textContent?.trim()).toBe(
+      "accept-submit",
+    );
+  });
 });
