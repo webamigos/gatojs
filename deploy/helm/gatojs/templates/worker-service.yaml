@@ -1,0 +1,17 @@
+{{- if and .Values.worker.enabled .Values.worker.dashboard.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gato.workerName" . }}
+  labels:
+    {{- include "gato.workerLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.worker.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "gato.workerSelectorLabels" . | nindent 4 }}
+{{- end }}
