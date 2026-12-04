@@ -38,17 +38,20 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/server-registry.generated")>();
   const fixture = await import("./overview-registry-fixture");
+  const ownEntries = <T extends { module: string }>(entries: readonly T[]) =>
+    entries.filter(({ module }) => module === "jobs");
   const mocked = {
     ...original,
-    moduleJobs: [...original.moduleJobs, fixture.fixtureJobsEntry],
+    moduleJobs: [...ownEntries(original.moduleJobs), fixture.fixtureJobsEntry],
     moduleSchedules: [
-      ...original.moduleSchedules,
+      ...ownEntries(original.moduleSchedules),
       fixture.fixtureSchedulesEntry,
     ],
+    moduleSubscribers: ownEntries(original.moduleSubscribers),
   };
   Object.defineProperty(mocked, "gatoConfig", {
     enumerable: true,
-    get: () => configState.override ?? original.gatoConfig,
+    get: () => configState.override ?? {},
   });
   return mocked;
 });
