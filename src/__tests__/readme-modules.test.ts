@@ -39,7 +39,7 @@ describe("README module notes", () => {
     expect(readme).not.toMatch(/npm run worker:/);
   });
 
-  it("never mentions the old gato-project-worker image name", () => {
-    expect(readme).not.toContain("gato-project-worker");
+  it("never mentions the old wa-worker image name", () => {
+    expect(readme).not.toContain("wa-worker");
   });
 });

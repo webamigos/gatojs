@@ -51,14 +51,12 @@ describe.skipIf(!hasJobsModule)("jobs self-host compose", () => {
     );
   });
 
-  it("keeps no hard-coded 3100 probe and no gato-project-worker image anywhere", () => {
+  it("keeps no hard-coded 3100 probe and no wa-worker image anywhere", () => {
     const texts = [MODULE_COMPOSE, GENERATED_COMPOSE].map((file) =>
       readFileSync(path.join(repoRoot, file), "utf8"),
     );
 
-    expect(texts.some((text) => text.includes("gato-project-worker"))).toBe(
-      false,
-    );
+    expect(texts.some((text) => text.includes("wa-worker"))).toBe(false);
     expect(texts.some((text) => text.includes("127.0.0.1:3100"))).toBe(false);
   });
 });
