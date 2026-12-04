@@ -1,0 +1,321 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const {
+  mockTrackAudit,
+  mockGetAdminUserOrNull,
+  mockGetOrgContext,
+  mockRetryFailedJob,
+  mockEnqueueJob,
+  auditState,
+} = vi.hoisted(() => {
+  process.env.REDIS_URL = "redis://localhost:6379";
+  return {
+    mockTrackAudit: vi.fn(),
+    mockGetAdminUserOrNull: vi.fn(),
+    mockGetOrgContext: vi.fn(),
+    mockRetryFailedJob: vi.fn(),
+    mockEnqueueJob: vi.fn(),
+    auditState: { settled: 0 },
+  };
+});
+
+vi.mock("@/shared/lib/logger", () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+}));
+vi.mock("@/shared/lib/audit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/audit")>()),
+  trackAudit: (event: unknown) => mockTrackAudit(event),
+}));
+vi.mock("@/shared/lib/auth/helpers", () => ({
+  getAdminUserOrNull: () => mockGetAdminUserOrNull(),
+}));
+vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
+  getOrgContext: () => mockGetOrgContext(),
+}));
+vi.mock("@/shared/lib/jobs/enqueue-job", () => ({
+  enqueueJob: (...args: unknown[]) => mockEnqueueJob(...args),
+}));
+vi.mock("../../../runtime/admin-queue", () => ({
+  retryFailedJob: (...args: unknown[]) => mockRetryFailedJob(...args),
+  queueCounts: vi.fn(),
+  listFailedJobs: vi.fn(),
+}));
+vi.mock(
+  "@/server-registry.generated",
+  async () => (await import("./registry-fixture")).fixtureRegistry,
+);
+
+import { retryJobCommand } from "../retry-job-command";
+
+const ADMIN_CONTEXT = {
+  userId: "admin-1",
+  organizationId: "org-1",
+  orgRole: "owner",
+  userRole: "admin",
+  serviceMode: false,
+  timezone: "UTC",
+};
+
+const INPUT = { job: "jobs.fixture-system", jobId: "42" };
+
+function nextRedirect(): Error {
+  return Object.assign(new Error("NEXT_REDIRECT"), {
+    digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+  });
+}
+
+function auditedEvents(): Array<Record<string, unknown>> {
+  return mockTrackAudit.mock.calls.map(
+    (call) => call[0] as Record<string, unknown>,
+  );
+}
+
+beforeEach(() => {
+  auditState.settled = 0;
+  mockTrackAudit.mockReset();
+  mockTrackAudit.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    auditState.settled += 1;
+  });
+  mockGetAdminUserOrNull.mockReset();
+  mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1", role: "admin" });
+  mockGetOrgContext.mockReset();
+  mockGetOrgContext.mockResolvedValue(ADMIN_CONTEXT);
+  mockRetryFailedJob.mockReset();
+  mockRetryFailedJob.mockResolvedValue({ status: "retried" });
+  mockEnqueueJob.mockReset();
+});
+
+describe("retryJobCommand as a global admin", () => {
+  it("retries a failed job and returns the job and job id", async () => {
+    const result = await retryJobCommand(INPUT);
+
+    expect(result).toEqual({
+      success: true,
+      data: { job: "jobs.fixture-system", jobId: "42" },
+    });
+  });
+
+  it("asks the queue to retry exactly the requested job once", async () => {
+    await retryJobCommand(INPUT);
+
+    expect(mockRetryFailedJob).toHaveBeenCalledTimes(1);
+    expect(mockRetryFailedJob.mock.calls[0]?.slice(1)).toEqual([
+      "jobs.fixture-system",
+      "42",
+    ]);
+  });
+
+  it("writes exactly one job.retried audit row in the admin's active organization", async () => {
+    await retryJobCommand(INPUT);
+
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.retried",
+        entityType: "job",
+        entityId: "42",
+        actorUserId: "admin-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: {
+          outcome: "succeeded",
+          job: "jobs.fixture-system",
+          jobId: "42",
+        },
+      },
+    ]);
+  });
+
+  it("finishes the audit write before returning", async () => {
+    await retryJobCommand(INPUT);
+
+    expect(auditState.settled).toBe(1);
+  });
+
+  it("files the row under the admin's active organization, whatever organization it is", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      organizationId: "org-77",
+    });
+
+    await retryJobCommand(INPUT);
+
+    expect(auditedEvents()[0]?.organizationId).toBe("org-77");
+  });
+
+  it("returns a failure and audits a refusal when the job is not failed", async () => {
+    mockRetryFailedJob.mockResolvedValue({
+      status: "refused",
+      code: "not-failed",
+    });
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result.success).toBe(false);
+    expect(typeof result.error).toBe("string");
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.retried",
+        entityType: "job",
+        entityId: "42",
+        actorUserId: "admin-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: { outcome: "refused", code: "not-failed" },
+      },
+    ]);
+  });
+
+  it("returns a failure and audits a refusal when the job does not exist", async () => {
+    mockRetryFailedJob.mockResolvedValue({
+      status: "refused",
+      code: "not-found",
+    });
+
+    const result = await retryJobCommand({ ...INPUT, jobId: "missing-7" });
+
+    expect(result.success).toBe(false);
+    expect(auditedEvents()).toHaveLength(1);
+    expect(auditedEvents()[0]).toMatchObject({
+      entityId: "missing-7",
+      newData: { outcome: "refused", code: "not-found" },
+    });
+  });
+
+  it("refuses an unregistered job name without touching the queue", async () => {
+    const result = await retryJobCommand({
+      job: "ghost.job",
+      jobId: "42",
+    });
+
+    expect(result.success).toBe(false);
+    expect(mockRetryFailedJob).not.toHaveBeenCalled();
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.retried",
+        entityType: "job",
+        entityId: "42",
+        actorUserId: "admin-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: { outcome: "refused", code: "unknown-job" },
+      },
+    ]);
+  });
+
+  it("audits every attempt: a repeated retry of the same job is refused and audited again", async () => {
+    mockRetryFailedJob
+      .mockResolvedValueOnce({ status: "retried" })
+      .mockResolvedValueOnce({ status: "refused", code: "not-failed" });
+
+    const first = await retryJobCommand(INPUT);
+    const second = await retryJobCommand(INPUT);
+
+    expect(first.success).toBe(true);
+    expect(second.success).toBe(false);
+    expect(auditedEvents().map((event) => event.newData)).toEqual([
+      { outcome: "succeeded", job: "jobs.fixture-system", jobId: "42" },
+      { outcome: "refused", code: "not-failed" },
+    ]);
+  });
+
+  it("does not record a success when the queue is unreachable", async () => {
+    mockRetryFailedJob.mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result.success).toBe(false);
+    expect(
+      auditedEvents().filter(
+        (event) =>
+          (event.newData as { outcome?: string } | undefined)?.outcome ===
+          "succeeded",
+      ),
+    ).toEqual([]);
+  });
+
+  it("files the row with serviceMode true for a superadmin in service mode who confirmed", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+
+    const result = await retryJobCommand(INPUT, {
+      serviceModeConfirmed: true,
+      organizationId: "org-1",
+    });
+
+    expect(result.success).toBe(true);
+    expect(auditedEvents()).toHaveLength(1);
+    expect(auditedEvents()[0]?.serviceMode).toBe(true);
+  });
+});
+
+describe("retryJobCommand denied callers", () => {
+  it.each([
+    ["a member", { orgRole: "member", userRole: "user" }],
+    [
+      "an organization owner without a global role",
+      { orgRole: "owner", userRole: "user" },
+    ],
+  ])("%s is refused with no audit row and no retry", async (_label, roles) => {
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userId: "member-1",
+      ...roles,
+    });
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result.success).toBe(false);
+    expect(typeof result.error).toBe("string");
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+    expect(mockRetryFailedJob).not.toHaveBeenCalled();
+  });
+
+  it("an unauthenticated caller is redirected, with no audit row and no retry", async () => {
+    mockGetAdminUserOrNull.mockRejectedValue(nextRedirect());
+
+    await expect(retryJobCommand(INPUT)).rejects.toMatchObject({
+      digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+    });
+
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+    expect(mockRetryFailedJob).not.toHaveBeenCalled();
+  });
+});
+
+describe("retryJobCommand invalid input", () => {
+  it.each([
+    ["an empty object", {}],
+    ["a missing job id", { job: "jobs.fixture-system" }],
+    ["an empty job name", { job: "", jobId: "42" }],
+    ["a non-object", "42"],
+    ["null", null],
+  ])(
+    "%s returns a failure with no audit row and no retry",
+    async (_label, input) => {
+      const result = await retryJobCommand(input);
+
+      expect(result.success).toBe(false);
+      expect(typeof result.error).toBe("string");
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+      expect(mockRetryFailedJob).not.toHaveBeenCalled();
+    },
+  );
+});
