@@ -88,8 +88,7 @@ implementer's choice.
   `useOverviewPolling(): void` calls `router.refresh()` on that cadence by `document.visibilityState`.
   The view renders: the "No worker is running" alert when `workers.noWorkerRunning`, the Redis-unreachable alert, counts per
   job, schedules with zone and next run (local and UTC), organization schedules, outbox stats, the failed list with a
-  Retry button per row and a Run now button per enabled schedule. Buttons call the commands directly (no service-mode
-  dialog: global-admin commands act on platform data, spec §9.2) and show the result message.
+  Retry button per row and a Run now button per enabled schedule. Buttons call the commands through `useServiceModeAction().run` (render its `dialog`) and show the result message.
 - E2E infra (implementer): `e2e/env.ts` reads `REDIS_URL`, `JOBS_PREFIX` from the environment (default unchanged),
   `playwright.config.ts` starts the worker (`npm run worker:build` once, then `node .worker/worker.mjs`) as an extra
   `webServer` **only when `src/features/jobs` exists**; `.github/workflows/e2e.yml` needs nothing but the worker build
@@ -167,8 +166,10 @@ without global admin.
     `retryFailedJob` not called, and exactly one `warn` log `{ userId: "<M>" }` (from `run-command.ts`, covered in
     `run-command.test.ts`); an unauthenticated caller → no row, no log with a user id.
 22. Invalid input (`{}`) → `{ success: false }` with the invalid-input message, no row.
-23. A superadmin in service mode calling either command → no confirmation dialog or error (no `assertServiceModeConfirmed`),
-    the row has `serviceMode: true`.
+23. A superadmin in service mode calling either command **with** the confirmation `{ serviceModeConfirmed: true, organizationId }`
+    → success and the row has `serviceMode: true`. `runCommand` (core) confirms service mode for every access type, so the
+    UI calls the commands through `useServiceModeAction().run` (the dialog shows only in service mode); this deviates from
+    spec §9.2 ("no dialog") and is flagged in the PR.
 24. Isolation (integration): rows from 17–20 exist only in the admin's active organization; the other organization's
     audit log is unchanged.
 
