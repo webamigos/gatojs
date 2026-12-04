@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requires": [],
   "files": [
@@ -13,8 +13,11 @@
     "ci/jobs.integration-steps.yml"
   ],
   "dependencies": {
+    "@bull-board/api": "9.14.0",
+    "@bull-board/express": "9.14.0",
     "bullmq": "6.7.10",
     "cron-parser": "5.10.6",
+    "express": "5.3.0",
     "ioredis": "6.1.0"
   },
   "scripts": {
@@ -26,6 +29,7 @@
   },
   "verify": "npm run worker:build && npm run worker:check",
   "devDependencies": {
+    "@types/express": "5.0.6",
     "esbuild": "0.28.2"
   },
   "env": [

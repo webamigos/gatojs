@@ -46,10 +46,10 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.7.0 with no required modules", () => {
+  it("is the jobs module 0.8.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.7.0",
+      version: "0.8.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],
@@ -68,16 +68,22 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
     ]);
   });
 
-  it("pins bullmq 6.7.10, ioredis 6.1.0 and cron-parser 5.10.6 exactly", () => {
+  it("pins bullmq, ioredis, cron-parser, express and bull-board exactly", () => {
     expect(manifest().dependencies).toEqual({
+      "@bull-board/api": "9.14.0",
+      "@bull-board/express": "9.14.0",
       bullmq: "6.7.10",
       "cron-parser": "5.10.6",
+      express: "5.3.0",
       ioredis: "6.1.0",
     });
   });
 
-  it("pins esbuild 0.28.2 exactly as a dev dependency", () => {
-    expect(manifest().devDependencies).toEqual({ esbuild: "0.28.2" });
+  it("pins esbuild 0.28.2 and @types/express 5.0.6 exactly as dev dependencies", () => {
+    expect(manifest().devDependencies).toEqual({
+      "@types/express": "5.0.6",
+      esbuild: "0.28.2",
+    });
   });
 
   it("uses no range operator in any pin", () => {
@@ -95,7 +101,11 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
 
     expect(dependencies.bullmq).toBe("6.7.10");
     expect(dependencies.ioredis).toBe("6.1.0");
+    expect(dependencies.express).toBe("5.3.0");
+    expect(dependencies["@bull-board/api"]).toBe("9.14.0");
+    expect(dependencies["@bull-board/express"]).toBe("9.14.0");
     expect(devDependencies.esbuild).toBe("0.28.2");
+    expect(devDependencies["@types/express"]).toBe("5.0.6");
     expect(manifest().dependencies.bullmq).toBe(dependencies.bullmq);
     expect(manifest().dependencies.ioredis).toBe(dependencies.ioredis);
     expect(manifest().devDependencies.esbuild).toBe(devDependencies.esbuild);
