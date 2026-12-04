@@ -188,9 +188,9 @@ Seams (all named exports, pure, no imports from Next or React):
 2. `redact("Bearer eyJhbGciOi.eyJzdWIi.sig")` is `"Bearer [REDACTED:JWT]"`; `redact("eyJa.eyJb")` (two segments) is unchanged.
 3. With `secretValues = new Map([["s3cr3t-value-123", "BETTER_AUTH_SECRET"]])`: `redact("s3cr3t-value-123", { secretValues })` is
    `"[REDACTED:BETTER_AUTH_SECRET]"`, also for a nested string; `"prefix s3cr3t-value-123"` (not equal) is unchanged.
-   `secretValuesFromEnv({ BETTER_AUTH_SECRET: "s3cr3t-value-123", DATABASE_URL: "postgres://u:p@h/db", APP_URL: "http://localhost:3000", API_KEY_PEPPER: "x" })`
+   `secretValuesFromEnv({ BETTER_AUTH_SECRET: "s3cr3t-value-123", DATABASE_URL: "postgres://u:p@localhost/db", APP_URL: "http://localhost:3000", API_KEY_PEPPER: "x" })`
    has exactly the first two keys (`APP_URL` is not sensitive, `x` is shorter than 8).
-4. `redact("postgres://app:pw@db:5432/x")` is `"postgres://[REDACTED]@db:5432/x"`; a URL without user info is unchanged.
+4. `redact("postgres://app:pw@localhost:5432/x")` is `"postgres://[REDACTED]@localhost:5432/x"`; a URL without user info is unchanged.
 5. An array of 60 numbers becomes its first 50 items plus `"[TRUNCATED 10]"`; 50 stay 50. A string of 2005 characters becomes its first 2000
    plus `"[TRUNCATED 5]"`. Nesting: `{ a: { b: { c: { d: { e: { f: { g: { h: 1 } } } } } } } }` becomes
    `{ a: { b: { c: { d: { e: { f: { g: "[MAX_DEPTH]" } } } } } } }`.
