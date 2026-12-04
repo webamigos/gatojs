@@ -33,10 +33,11 @@ export async function acceptInvitationCommand(
       headers: requestHeaders,
       body: { invitationId },
     });
-    if (!accepted) {
+    const acceptedOrganizationId = accepted?.invitation?.organizationId;
+    if (!acceptedOrganizationId) {
       return { success: false, error: ACCEPT_FAILED };
     }
-    organizationId = accepted.invitation.organizationId;
+    organizationId = acceptedOrganizationId;
   } catch (error) {
     logger.warn("[ORG] Failed to accept invitation", {
       invitationId,
