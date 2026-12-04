@@ -98,7 +98,7 @@ untracked `.claude/settings.local.json` (published guide, "Permissions"). Seed f
 | (c) "Part of the software factory already exists." | **True for execution, false for intake and release.** Exists: tests-first workflow, locks, gates, guardrails, project map. Missing: the rest of section 5.4. |
 | The published docs describe this. | **Wrong (stale).** `gatojs-docs` `guides/ai-agents.mdx` and `guides/testing.mdx` on `origin/main` do not mention light and strict modes or `npm run task:mode` (the ADR-81 docs task is still open). `AGENTS.md` and the skill do. |
 | Hooks make the test lock real. | **Wrong as a guarantee.** The matcher is `Edit\|Write`; `sed -i`, redirects, `cp` and other tools bypass it (stated in the published guide and in `gato-code-review` section 6). `test-reviewer` catches it by reading the diff, which is a convention. |
-| `.gato/phase` is safe to leave around. | **Wrong.** A leftover `implement` blocks test edits for every agent in that working copy, `test-writer` included. Nothing checks for it. |
+| `.gato/phase` is safe to leave around. | **Wrong.** A leftover `implement` makes the hook block test edits by Claude Code in that working copy, `test-writer` included (other agents follow the lock only by convention, so for them nothing blocks). Nothing checks for it. |
 
 ### 5.4 What a "factory" still lacks
 

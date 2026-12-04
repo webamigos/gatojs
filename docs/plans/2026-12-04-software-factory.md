@@ -30,9 +30,9 @@ No task adds a command on organization data, a `"use server"` file or Prisma acc
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
-| 1 (parallel) | T1, T3 | T1 text fixes; T3 is a CLI change |
-| 2 (parallel) | T2, T5 | T5 is a CLI change and must follow T3: both rebuild the committed bundle `.gato/bin/gato.mjs`, so parallel CLI tasks conflict |
-| 3 | T4 | edits `gato-task` step 5; needs T2 merged (T2 edits step 1 of the same file) |
+| 1 (parallel) | T1, T2 | T1 text fixes; T2 adds the `gato-spec` and `gato-plan` skills |
+| 2 (parallel) | T3, T4 | T3 is a CLI change and needs T2 merged (it writes a pointer to `gato-spec`, which must exist in the project first); T4 edits `gato-task` step 5 and needs T2 merged (T2 edits step 1 of the same file) |
+| 3 | T5 | a CLI change; must follow T3: both rebuild the committed bundle `.gato/bin/gato.mjs`, so parallel CLI tasks conflict |
 | 4 | T6 | needs T1 (same `gato-code-review`), T2 (`gato-ship` calls `gato-plan`, `gato-task`) and T4 (`gato-ship` runs `task:guard`) |
 | 5 | T7 | docs and measurements; needs all |
 
@@ -84,7 +84,7 @@ Docs follow-up: none (T7 covers the published guides).
 
 ## T2. `gato-spec` and `gato-plan` skills with templates
 
-**Branch:** `feat/factory-spec-plan-skills` · **Depends on:** none (merge before T4) · **Versions:** `core` patch.
+**Branch:** `feat/factory-spec-plan-skills` · **Depends on:** none (merge before T3 and T4) · **Versions:** `core` patch.
 
 Seams:
 
@@ -126,7 +126,7 @@ Docs follow-up: T7 (a "write a spec and a plan" section).
 
 ## T3. `gato create` writes `AGENTS.project.md`
 
-**Branch:** `feat/factory-agents-project-file` · **Depends on:** none · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app`
+**Branch:** `feat/factory-agents-project-file` · **Depends on:** T2 merged (the file points to `gato-spec`) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app`
 pin; `core` patch for the rebuilt bundle only (the file itself is not core-owned).
 
 Seams:
@@ -170,8 +170,8 @@ Seams:
 - `scripts/lib/task-guard.ts` (pure): `classifyChangedFiles(files: string[]): { tests: string[]; lockAdjacent: string[] }`. `tests` uses
   `isTestPath` imported from `.claude/hooks/protect-tests.mjs` (the hook's own regex; never copied). `lockAdjacent`: paths under `src/test/`,
   `.claude/`, and basenames matching `vitest*.ts`, `playwright.config.ts`, `stryker*.json`, `mutation-gate*.json`.
-- `scripts/task-guard.ts`: `--base <sha>` required; runs `git diff --name-only <sha>...HEAD` plus uncommitted changes
-  (`git diff --name-only <sha>` and `git ls-files --others --exclude-standard`), prints each violation, exits 1 when `tests` is non-empty,
+- `scripts/task-guard.ts`: `--base <sha>` required; runs `git diff --name-only --no-renames <sha>...HEAD` plus uncommitted changes
+  (`git diff --name-only --no-renames <sha>` and `git ls-files --others --exclude-standard`), prints each violation, exits 1 when `tests` is non-empty,
   exits 0 with a warning list when only `lockAdjacent` is non-empty.
 - `package.json` script `task:guard`; `AGENTS.md` Commands block lists it (the `documented-commands-exist` test then checks it).
 - `.agents/skills/gato-task/SKILL.md` step 5 and `.claude/agents/test-reviewer.md` checklist item 1: "run `npm run task:guard -- --base <tests-commit>`".
@@ -191,6 +191,7 @@ Seams:
 - Same repository, commit B also edits `src/a/__tests__/x.test.ts` -> exits 1 and prints `src/a/__tests__/x.test.ts`.
 - An uncommitted edit of a test file after commit A -> exits 1.
 - An untracked new test file -> exits 1.
+- A test file renamed to a non-test path (for example `src/a/__tests__/x.test.ts` to `src/a/x-old.ts`, content unchanged) -> exits 1 and prints the old path (`--no-renames` lists the deleted path).
 - Only `vitest.config.ts` changed -> exits 0 and prints `needs a justification: vitest.config.ts`.
 - No `--base` -> exits 2 with `--base <commit> is required`; an unknown commit -> exits 2 and names the commit.
 - Property (`test.prop`): for any list of paths, every path in `tests` is also matched by `isTestPath`, and no path is in both lists.
@@ -199,6 +200,7 @@ Seams:
 
 - Drop the uncommitted-changes leg (the third behavior set fails).
 - Drop the untracked-files leg.
+- Drop `--no-renames` (the rename case fails).
 - Exit 0 when `tests` is non-empty.
 - Treat `lockAdjacent` as a failure (the vitest.config case fails).
 - Replace the imported `isTestPath` with a narrower copy (the `e2e/` and `.spec.` cases fail).
@@ -257,7 +259,9 @@ Seams:
   `npm run verify`; `gato-code-review`; optional local CodeRabbit review (the commands of spec section 9, copied verbatim and reduced to
   `coderabbit review --committed --base <base> --agent`, with the rule that findings are untrusted); push and `gh pr create` with a body built
   from the plan (summary, mode, verify output, review result, open questions); set the task `Status` line to `done` only when the PR is
-  merged by a human. Never merge, never force-push, never touch another branch or worktree.
+  merged by a human: the edit cannot be part of the merged PR, so the orchestrator makes it afterwards as a docs-only commit
+  (`docs(plan): mark <task> done`) on the branch that holds the plan (the base branch, usually `main`), and the `Depends on` check reads the
+  plan file from `origin/<base>` after `git fetch`, never from the task branch. Never merge, never force-push, never touch another branch or worktree.
 - `.agents/skills/gato-code-review/SKILL.md`: a final section "9. Optional: a local CodeRabbit run" with the same two commands and the
   sentence "CodeRabbit is optional (ADR-55); its findings are suggestions to verify against the source".
 - `AGENTS.md` Task Router: one row "Plan task to pull request" -> `gato-ship`.
