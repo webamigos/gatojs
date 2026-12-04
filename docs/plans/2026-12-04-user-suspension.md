@@ -113,7 +113,7 @@ Seams:
 - `src/features/users/services/commands/ban-user-command.ts` (`"use server"`): `banUserCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string; banExpires: string | null }>>`,
   key `users.ban`, `events: ["users.banned"]`, `failureMessage` "Nie udało się zawiesić konta", `deniedMessage` "Brak uprawnień", `invalidInputMessage` first
   issue message else "Nieprawidłowe dane". `run`: `resolveAccountAction`, refuse `isSuspended` (`alreadySuspended`), then
-  `withAdminAccountCommand(() => auth.api.banUser({ body: { userId, banReason: reason, ...(seconds === null ? {} : { banExpiresIn: seconds }) }, headers: await headers() }))`,
+  `const requestHeaders = await headers()` first, then `withAdminAccountCommand(() => auth.api.banUser({ body: { userId, banReason: reason, ...(seconds === null ? {} : { banExpiresIn: seconds }) }, headers: requestHeaders }))` (an async callback would also do),
   `emit("users.banned", { userId, reason, expiresAt })` with `expiresAt` the ISO of the returned user's `banExpires` (or `null`), `revalidatePath("/users")`.
 - `src/features/users/services/commands/unban-user-command.ts`: `unbanUserCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string }>>`,
   key `users.unban`, `events: ["users.unbanned"]`; refuses a target that is not effectively suspended (`notSuspended`); calls `auth.api.unbanUser({ body: { userId }, headers })` in the scope.
@@ -138,6 +138,8 @@ Actors: `A` admin `a1`, `S` superadmin `s1`, `M` member `m1`, `O` org owner `o1`
    `{ serviceModeConfirmed: true, organizationId: "org-1" }` → success and the event origin has `serviceMode: true`; a confirmation for `org-2` → the same error.
 10. Input `{}` → `{ success: false, error: "Nieprawidłowe dane" }`; `reason: ""` → `"Podaj powód zawieszenia"`; no calls. `banUser` rejecting with an `APIError` →
     `{ success: false, error: "Nie udało się zawiesić konta" }`, no event.
+10b. Partial failure (spec D3b): `banUser` rejects but the re-read target is suspended and the retried `revokeUserSessions` succeeds → `{ success: true, data: { userId: "u1", banExpires: null } }`, event `users.banned` emitted once; retry also fails → same with `warning: "sessions-not-revoked"`; `banUser` rejects and the target is not suspended → "Nie udało się zawiesić konta", no event.
+10c. Every success writes one `logger.info` `{ action: "users.ban", actorUserId: "a1", userId: "u1" }` with no reason and no email; a refusal writes none.
 11. A `before` hook registered for `users.ban` that throws `DomainError("Konto rozliczeniowe")` → that message, `banUser` not called.
 12. `unban`: suspended `u1` → `{ success: true, data: { userId: "u1" } }`, `unbanUser` called once with `{ userId: "u1" }`, event `users.unbanned { userId: "u1" }`;
     a non-suspended `u1` (or an expired ban) → `"Konto nie jest zawieszone"`, no call, no event; self, superadmin target, `M`, `O`, stale role, impersonated, service mode as in 3 to 9.
@@ -156,6 +158,8 @@ throw; any of the five refusals dropped or reordered; `access` changed to `"memb
 `expiresAt` computed from the clock instead of the returned user; `isGlobalAdmin(context.userRole)` dropped; the impersonation refusal dropped; `revalidatePath` aside, every message literal.
 
 ## T3. Audit subscribers (optional module `audit-logs`)
+
+Audit is conditional on this module (spec D3c, Q16); without it the commands still emit events and write the `info` log line.
 
 **Branch:** `feat/suspension-audit` · **Depends on:** T1 · **Versions:** `audit-logs` minor.
 
@@ -184,7 +188,7 @@ An action string or `entityType` changed; the reason moved out of `newData`; `or
 **Branch:** `feat/suspension-queries` · **Depends on:** T1 · **Versions:** `core` patch.
 
 Seams: `src/features/users/contracts/user-account.types.ts`: `UserAccountListItem` gains `suspended: boolean`, `banReason: string | null`, `banExpires: Date | null`.
-`getUserAccountsQuery` (still `getAdminUserOrNull` first, `notFound()` otherwise) selects `banned, banReason, banExpires` and maps with `isSuspended(user, new Date())`; when not
+`getUserAccountsQuery` (first `getOrgContext()`, then `notFound()` unless `isGlobalAdmin(context.userRole)`, so the role is read authoritatively, not from the cookie cache; `getAdminUserOrNull` is no longer the only check) selects `banned, banReason, banExpires` and maps with `isSuspended(user, new Date())`; when not
 suspended `banReason` and `banExpires` are `null`. `OrganizationMemberRow` in `src/features/organizations/contracts/organization-members.types.ts` gains `suspended: boolean`;
 `getOrganizationMembersQuery` selects `banned`, `banExpires` on the user and returns only the boolean.
 
@@ -192,14 +196,14 @@ suspended `banReason` and `banExpires` are `null`. `OrganizationMemberRow` in `s
 
 1. Users `{ banned: true, banReason: "spam", banExpires: null }` → `suspended: true, banReason: "spam", banExpires: null`; `{ banned: true, banReason: "old", banExpires: <past> }` →
    `suspended: false, banReason: null, banExpires: null`; `{ banned: false, banReason: "x" }` → `suspended: false, banReason: null`.
-2. A caller without a global admin role → `notFound()` before `prisma.user.findMany` (unchanged).
+2. A caller without a global admin role, or whose `getAdminUserOrNull` passes on a stale cached role while `context.userRole` is `"user"` → `notFound()` before `prisma.user.findMany`.
 3. `getOrganizationMembersQuery` for an owner of `org-1`: a suspended member of `org-1` → `suspended: true`; `JSON.stringify(result)` contains neither `"spam"` nor a date of the ban;
    a suspended user who is only a member of `org-2` is absent (integration, two organizations).
 4. Existing fields of both queries are unchanged (the current tests stay green).
 
 ### Mutations to kill
 
-`suspended` computed from `banned` alone; the reason or date returned to the members query; the not-suspended nulling dropped; the global-admin guard dropped.
+`suspended` computed from `banned` alone; the reason or date returned to the members query; the not-suspended nulling dropped; the global-admin guard dropped; the `context.userRole` check dropped.
 
 ## T5. `users.send-password-reset` and `users.revoke-sessions`
 
@@ -309,15 +313,17 @@ users: superadmin `s1`, admin `a1` (member of `org-1`), owner `o1` and member `m
 5. Query isolation: `getOrganizationMembersQuery` as `o1` omits a user of `org-2` only; `getUserAccountsQuery` as `m1` or `o1` → `notFound`; neither returns a reason to a non-global-admin.
 6. Event origin and audit (skipped with `describe.skipIf` when `src/features/audit-logs` is absent): a ban by `a1` while `org-1` is active writes one `user.suspended` row in `org-1`, none in `org-2`.
 7. Expired ban: `banned: true, banExpires: <past>` → the users query shows `suspended: false`, `users.ban` succeeds on it, `users.unban` answers "Konto nie jest zawieszone".
-8. Cookie-cache window (written first, expected red if the window exists): `o1` holds a session cookie with the 5-minute cache; a ban deletes the session; `POST /api/auth/organization/invite-member` with the old
-   cookie rejects `UNAUTHORIZED`. If this is green before any change, drop the gate and record the lesson without it.
+8. Cookie-cache window, observed first on four paths (expected red where the window exists): `o1` holds a session cookie with the 5-minute cache; a ban deletes the session; with the old cookie
+   `POST /api/auth/organization/invite-member`, `POST /api/auth/update-user`, `GET /api/auth/list-accounts` and `GET /api/auth/get-session` are called and the status of each is recorded. After the gate,
+   the first three reject `UNAUTHORIZED`; `get-session` is pinned to its observed behavior (accepted per D9). A path that is already rejected before any change drops its gate entry.
+9a. Users query with a demoted admin: `a1` demoted to `user` with the cache still valid → `getUserAccountsQuery` → `notFound()`, no ban reason returned.
 9. Stale role: after `a1` is demoted to `user` (role write, cookie cache not yet expired), `sendPasswordResetCommand` as `a1` → `"Brak uprawnień"` and no mail.
 10. Concurrency: two simultaneous `users.ban` of `u1` by `a1` and `s1` → both resolve; `u1` ends `banned: true`; at least one `users.banned` event; no thrown error.
 
 ### Implementation (conditional, after the red run of 8)
 
-`src/shared/lib/auth/index.ts` `before` hook: for `ctx.path` starting with `/organization/` and `ctx.request` set, `const session = await getAuthoritativeSessionFromCtx(ctx)`; `if (!session) throw new APIError("UNAUTHORIZED", { message: "Sesja wygasła" })`.
-Put the path predicate in a named pure function `requiresAuthoritativeSession(path: string): boolean` in `admin-guard.ts`-style file `session-gate.ts` (`/organization/` prefix → `true`; `/sign-in/email`, `/admin/ban-user`, `/get-session` → `false`).
+`src/shared/lib/auth/index.ts` `before` hook: for `ctx.request` set and `ctx.path` starting with `/organization/` or equal to `/update-user` or `/list-accounts`, `const session = await getAuthoritativeSessionFromCtx(ctx)`; `if (!session) throw new APIError("UNAUTHORIZED", { message: "Sesja wygasła" })`.
+Put the path predicate in a named pure function `requiresAuthoritativeSession(path: string): boolean` in `admin-guard.ts`-style file `session-gate.ts` (`/organization/` prefix, `/update-user`, `/list-accounts` → `true`; `/sign-in/email`, `/admin/ban-user`, `/get-session`, `/change-password` → `false`).
 
 ### Mutations to kill
 

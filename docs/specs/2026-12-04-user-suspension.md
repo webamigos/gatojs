@@ -74,7 +74,7 @@ Goals:
 1. A global admin can suspend and restore a user account, with a mandatory reason and an optional preset duration, from
    the users page; the user is signed out at once and cannot sign in until restored or expired.
 2. Admin-triggered password reset (a mailed link) and "sign out everywhere", as commands.
-3. Every action goes through one audited, service-mode-confirmed, hookable, event-emitting command; the better-auth admin
+3. Every action goes through one service-mode-confirmed, hookable, event-emitting command that writes an `info` log line with ids only and, when the optional `audit-logs` module is installed, an audit row (via its subscribers; without that module there is no audit row, by design, Q16); the better-auth admin
    endpoints for these actions stop being a second, unaudited door.
 4. No new columns, no migration, no parallel flag.
 
@@ -145,7 +145,7 @@ its own `"use server"` file under `src/features/users/services/commands/`, retur
 
 | Key | Input | Result data | Events |
 | --- | --- | --- | --- |
-| `users.ban` | `{ userId, reason (1..500, trimmed), duration: "1d" \| "7d" \| "30d" \| "indefinite" = "indefinite" }` | `{ userId, banExpires: string \| null }` (ISO) | `users.banned` |
+| `users.ban` | `{ userId, reason (1..500, trimmed), duration: "1d" \| "7d" \| "30d" \| "indefinite" = "indefinite" }` | `{ userId, banExpires: string \| null }` (ISO), plus `warning?: "sessions-not-revoked"` (D3b) | `users.banned` |
 | `users.unban` | `{ userId }` | `{ userId }` | `users.unbanned` |
 | `users.send-password-reset` | `{ userId }` | `{ userId }` plus `warning?: "mail-failed"` | `users.password-reset-sent` |
 | `users.revoke-sessions` | `{ userId }` | `{ userId }` | `users.sessions-revoked` |
@@ -185,6 +185,17 @@ admins banning each other at the same instant; documented, with the recovery `UP
 | superadmin | yes | yes | yes, not self |
 | self, any role | no | no | no |
 | org owner / org admin / member | no: `Brak uprawnień`, no data | | |
+
+**D3b. Partial failure of `users.ban`.** In `banUser` the `updateUser` and the `deleteUserSessions` are two separate adapter calls, not
+one transaction (`plugins/admin/routes.mjs`), so the ban can persist and the session deletion fail. When `banUser` throws, the
+command re-reads the target: if it is not suspended, the result is the plain failure "Nie udało się zawiesić konta" with no event;
+if it is suspended, the command retries `revokeUserSessions` once (in the scope), emits `users.banned` for the persisted ban and
+returns `{ success: true, data, warning: "sessions-not-revoked" }` when the retry also failed (the toast names the remaining
+step: use "Sign out everywhere"). A later `users.ban` is refused as already suspended; the recovery is `users.revoke-sessions`,
+which is allowed for a suspended target and emits its own event.
+
+**D3c. Log line.** Every successful command writes `logger.info("[USERS] account action", { action, actorUserId, userId })`
+(ids only, no reason, no email), so installations without `audit-logs` still have an operational trace.
 
 **D6. Idempotence and races.** Ban and unban set states, so no compare-and-set. Two admins banning the same user: the second
 gets "Konto jest już zawieszone" or, in the race, overwrites reason and expiry harmlessly; at most two `users.banned`
@@ -228,10 +239,20 @@ event or audit row.
 - **Expiry.** The ban lapses when `banExpires` passes (D2); the row is cleaned at the user's next sign-in; no event, no audit
   row for the lapse (Q3).
 
-**D9. Cookie-cache gate (Q12).** The same `before` hook, for every path under `/organization/` that arrives over HTTP
-(`ctx.request` set), reads `getAuthoritativeSessionFromCtx(ctx)` and throws `UNAUTHORIZED` when it is `null`. Cost: one
-session read per organization endpoint call. It must throw: the later `sessionMiddleware` would otherwise re-read the cache.
-Task T8 starts with an integration test that proves the window exists; if it does not, the gate is dropped.
+**D9. Cookie-cache gate (Q12).** Verified in the better-auth source which endpoints read the cached session: `sessionMiddleware`
+(cache) serves `/get-session`, `/update-user`, `/list-accounts` and every `/organization/*` endpoint; `sensitiveSessionMiddleware`
+(authoritative) serves `/change-password`, `/change-email`, `/delete-user`, `/revoke-session(s)`, `/revoke-other-sessions`,
+`/link-social`; `/admin/*` is authoritative (`adminMiddleware`); `/list-sessions` and `/unlink-account` use
+`freshSessionMiddleware`. In this app the server side is authoritative where it matters: `getOrgContext()` passes
+`disableCookieCache: true` and the whole `(app)` layout calls it; `getCurrentUser`, `requireUser`, `getAdminUserOrNull`,
+`changePasswordCommand` and the account-name command read with the cache (`helpers.ts`). The gate therefore covers the HTTP
+paths that mutate or expose data through the cache: for `/organization/*`, `/update-user` and `/list-accounts` with `ctx.request`
+set, the `before` hook reads `getAuthoritativeSessionFromCtx(ctx)` and throws `UNAUTHORIZED` when it is `null` (it must throw:
+the later `sessionMiddleware` would re-read the cache). `/get-session` is **accepted**: it returns the stale user snapshot and
+grants no authority, and the page and command guards are authoritative; the 5-minute window for it is documented in the lesson.
+Server-side calls without `ctx.request` (the account-name command) are not gated: a suspended user could rename themselves within
+the window, which is harmless. Cost: one session read per gated call. Task T8 starts with integration tests on all four paths that
+observe which ones accept a revoked cached session; the gate is built only for the observed ones.
 
 ## 7. Contracts and pure seams
 
@@ -270,6 +291,8 @@ closes it for all callers; the admin's tool is `users.send-password-reset`. No c
 
 ## 8. UI
 
+- The ban fields are governed by a current role check: `getUserAccountsQuery` calls `getOrgContext()` (authoritative) first and
+  `notFound()` unless `context.userRole` is admin or superadmin, so a just-demoted admin never receives reasons.
 - `UserAccountListItem` gains `banned: boolean | null`, `banReason: string | null`, `banExpires: Date | null`; the query selects
   them; the column cell calls `isSuspended` with the request time. `getOrganizationMembersQuery` selects `banned` and
   `banExpires` and returns only `suspended: boolean` per member (never the reason or the date).
@@ -323,8 +346,8 @@ user id). In single-organization mode the global admins are the organization's a
 "never suspend the billing contact"); the four events; the existing `users.table.columns` and `users.table.row-actions`
 slots; component handle unchanged. `EXTENSION_POINTS.md` is generated.
 
-**Security review points:** (1) the direct admin endpoints (D7); (2) cookie-cache windows for `/organization/*` (D9) and for
-the role read of `getAdminUserOrNull` (D3.2); (3) impersonation actor attribution (D3.1); (4) a banned user's API keys (Q8);
+**Security review points:** (1) the direct admin endpoints (D7); (2) cookie-cache windows for `/organization/*`, `/update-user`, `/list-accounts` (D9, `/get-session` accepted) and for
+the role read of `getAdminUserOrNull` (D3.2, also governing the ban fields of the users query, section 8); (3) impersonation actor attribution (D3.1); (4) a banned user's API keys (Q8);
 (5) an audit row in the actor's organization carrying the reason, visible to that organization's owners (Q15); (6) enumeration:
 the ban is revealed only after a correct password; (7) the self-ban race (D4); (8) no tenant guard applies to `User`, so
 isolation comes from the guard order, not from a filter; the commands never take an organization from the input.
@@ -374,11 +397,15 @@ authoritative reads (`getOrgContext`, `/admin/*`) stop at once". Docs-site pages
 10. **Per-organization suspension?** Later (section 12).
 11. **May an admin suspend another admin?** A: yes (consistent with `set-role` and `remove-user`, reversible, D4 holds).
     B: only a superadmin. Recommend **A**.
-12. **Close the cookie-cache window on `/organization/*`?** Recommend **yes** (D9), proven first by a failing test.
+12. **Close the cookie-cache window?** Recommend **yes** for `/organization/*`, `/update-user`, `/list-accounts` (D9), each proven first by a
+    failing test; `/get-session` accepted.
 13. **Close the direct `/admin/*` endpoints for these four actions?** Recommend **yes** (D7); otherwise commands are optional
     decoration.
 14. **Command result language.** Keep Polish literals like `users.invite`, or move command messages to i18n. Recommend **keep**
     (a repository-wide change, not this feature).
+16. **Audit without the `audit-logs` module?** A: audit is conditional on the module plus an `info` log line with ids (D3c). B: a core
+    audit writer. C: the users module depends on `audit-logs`. Recommend **A**: it keeps the module-independence rule and the event is
+    the extension point.
 15. **Reason in the audit row in multi-org?** The row lands in the actor's organization, visible to its owners. A: keep the
     reason. B: omit it when `MULTI_ORG=true`. C: file the row nowhere but the users page. Recommend **A**, because the audit
     row's purpose is the reason, and revisit if a deployment hosts unrelated tenants with a shared admin.
