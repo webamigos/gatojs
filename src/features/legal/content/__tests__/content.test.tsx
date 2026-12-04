@@ -128,9 +128,9 @@ describe.runIf(inGatoRepo)("shipped legal content", () => {
     expect(files.length).toBeGreaterThanOrEqual(6);
     for (const file of files) {
       const source = readFileSync(file, "utf8");
-      expect(source, file).not.toContain("WA App");
-      expect(source, file).not.toContain("wa-app");
-      expect(source, file).not.toContain("wa_app");
+      expect(source, file).not.toContain("Gato Project");
+      expect(source, file).not.toContain("gato-project");
+      expect(source, file).not.toContain("gato_project");
     }
   });
 });

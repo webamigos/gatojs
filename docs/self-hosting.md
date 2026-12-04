@@ -404,7 +404,7 @@ fi
 - `POSTGRES_PASSWORD` comes from the saved `.env.selfhost`; a new `postgres-data` volume is initialised with it.
 - When the saved `.env.selfhost` pins `APP_IMAGE` ([Deploying a published image](#deploying-a-published-image-in-the-self-hosted-stack)),
   the script pulls that image before it stops `app` and starts with `--no-build`. `migrate` and `app` have both
-  `build: .` and `image: ${APP_IMAGE:-wa-app:local}`, so `--build` (or a `dc run` of a missing image) would build the
+  `build: .` and `image: ${APP_IMAGE:-gato-project:local}`, so `--build` (or a `dc run` of a missing image) would build the
   checkout and tag the result with the pinned name. Without `APP_IMAGE` the stack builds from the checkout as at install.
 - When the last start fails (`migrate` exits non-zero or `app` does not become healthy), the script stops `app` and
   exits 1, so a half-started app does not serve the restored data. Read `dc logs migrate app`; the data set aside stays
@@ -486,7 +486,7 @@ echo "$GHCR_TOKEN" | docker login ghcr.io -u <github user> --password-stdin
 
 ### Deploying a published image in the self-hosted stack
 
-`migrate` and `app` use `image: ${APP_IMAGE:-wa-app:local}`. Pin a version in `.env.selfhost` (the commented
+`migrate` and `app` use `image: ${APP_IMAGE:-gato-project:local}`. Pin a version in `.env.selfhost` (the commented
 `APP_IMAGE` line in `.env.selfhost.example`) and start without building:
 
 ```bash

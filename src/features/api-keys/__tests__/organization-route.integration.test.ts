@@ -19,8 +19,8 @@ import {
 
 const NOW = new Date("2026-10-29T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const KEY_A = "wa_app_live_keyForOrgA0001";
-const KEY_B = "wa_app_live_keyForOrgB0002";
+const KEY_A = "gato_project_live_keyForOrgA0001";
+const KEY_B = "gato_project_live_keyForOrgB0002";
 
 interface World {
   orgA: { id: string };
@@ -50,7 +50,7 @@ async function seedKey(
     data: {
       organizationId,
       name: `klucz-${counter}`,
-      displayPrefix: plaintext.slice(0, 18),
+      displayPrefix: plaintext.slice(0, 24),
       hashedKey: hash(plaintext),
       scopes: overrides.scopes ?? ["organization:read"],
       revokedAt: overrides.revokedAt ?? null,
@@ -147,7 +147,7 @@ describe("GET /api/v1/organization", () => {
 
   it("nieznany klucz zwraca 401 z { error: invalid }", async () => {
     await seedKey(world.orgA.id, KEY_A);
-    const response = await call("Bearer wa_app_live_nope");
+    const response = await call("Bearer gato_project_live_nope");
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "invalid" });
   });

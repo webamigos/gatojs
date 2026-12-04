@@ -29,7 +29,7 @@ function devTestDatabase(port: string) {
     password: "postgres",
     hostname: "localhost",
     port,
-    pathname: "/wa_app_test",
+    pathname: "/gato_project_test",
     search: "",
     hash: "",
   };
@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 describe("defaultIntegrationDatabaseUrl", () => {
-  it("builds the wa_app_test URL on the given port", () => {
+  it("builds the gato_project_test URL on the given port", () => {
     expect(urlParts(defaultIntegrationDatabaseUrl(5433))).toEqual(
       devTestDatabase("5433"),
     );
@@ -131,15 +131,15 @@ describe("assertTestDatabase", () => {
   it("returns the database name ending with _test", () => {
     expect(
       assertTestDatabase(
-        `postgresql://${DEV_CREDENTIALS}@localhost:5433/wa_app_test`,
+        `postgresql://${DEV_CREDENTIALS}@localhost:5433/gato_project_test`,
       ),
-    ).toBe("wa_app_test");
+    ).toBe("gato_project_test");
   });
 
   it("rejects a database whose name does not end with _test", () => {
     expect(() =>
       assertTestDatabase(
-        `postgresql://${DEV_CREDENTIALS}@localhost:5433/wa_app`,
+        `postgresql://${DEV_CREDENTIALS}@localhost:5433/gato_project`,
       ),
     ).toThrow(/_test/);
   });

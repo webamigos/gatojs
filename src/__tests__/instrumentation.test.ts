@@ -173,7 +173,7 @@ describe("register: walidacja env przy starcie", () => {
     );
     vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(32));
     vi.stubEnv("APP_URL", "http://localhost:3000");
-    vi.stubEnv("EMAIL_FROM", "WA App <noreply@example.com>");
+    vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
     vi.stubEnv("AUTH_PUBLIC_SIGNUP", "");
     vi.stubEnv("MULTI_ORG", "");
     vi.stubEnv("ADMIN_IMPERSONATION", "");

@@ -677,8 +677,8 @@ describe("planUpdate", () => {
 });
 
 describe("planUpdate: files recorded as seed", () => {
-  const README_BASE = "# WA App\n\nStart here.\n";
-  const README_KIT = "# WA App\n\nStart here, then read the docs.\n";
+  const README_BASE = "# Gato Project\n\nStart here.\n";
+  const README_KIT = "# Gato Project\n\nStart here, then read the docs.\n";
   const README_PROJECT = "# Acme\n\nOur own readme.\n";
   const UPDATED_A = {
     path: "src/a.ts",

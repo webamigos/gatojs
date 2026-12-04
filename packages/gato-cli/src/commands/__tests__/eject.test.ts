@@ -694,7 +694,7 @@ describe("undoEject with a hyphenated project slug", () => {
       await undoEject({ projectDir: dir, file: ".env.example", kitDir, log });
       const restored = await readFile(join(dir, ".env.example"), "utf8");
       expect(restored).toBe(MY_APP_ENV_EXAMPLE);
-      expect(restored).not.toContain("wa_app");
+      expect(restored).not.toContain("gato_project");
     },
     SLOW,
   );

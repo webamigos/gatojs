@@ -6,7 +6,7 @@ export const TEST_DATABASE_SUFFIX = "_test";
 const INTEGRATION_TARGET_ENVS: readonly TargetEnv[] = ["test", "ci"];
 
 export function defaultIntegrationDatabaseUrl(dbPort: number): string {
-  return `postgresql://postgres:postgres@localhost:${dbPort}/wa_app_test`;
+  return `postgresql://postgres:postgres@localhost:${dbPort}/gato_project_test`;
 }
 
 export function integrationDatabaseUrl(

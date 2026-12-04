@@ -4,7 +4,7 @@ fullnameOverride: ""
 replicaCount: 1
 
 image:
-  repository: wa-app
+  repository: gato-project
   # Empty: the appVersion from Chart.yaml.
   tag: ""
   pullPolicy: IfNotPresent
@@ -19,7 +19,7 @@ existingSecret: ""
 env:
   TARGET_ENV: production
   APP_URL: https://app.example.com
-  EMAIL_FROM: "WA App <noreply@example.com>"
+  EMAIL_FROM: "Gato Project <noreply@example.com>"
   MAIL_PROVIDER: smtp
   AUTH_PUBLIC_SIGNUP: "false"
   MULTI_ORG: "false"
