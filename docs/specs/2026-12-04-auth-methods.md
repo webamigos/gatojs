@@ -1,7 +1,7 @@
 # Sign-in methods and the sign-up gate: Google, magic link, email OTP, two-factor, passkeys
 
 Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` `0.58.0`). Drafted by an agent for Patryk.
-Status: **proposed; open questions answered as recommendations (section 12), none decided by the owner yet.**
+Status: **accepted; the owner took the recommendations of section 12 on 2026-12-04.**
 The plan is [`2026-12-04-auth-methods.md`](../plans/2026-12-04-auth-methods.md). Related: user suspension
 ([`2026-12-04-user-suspension.md`](2026-12-04-user-suspension.md), PR #218).
 
