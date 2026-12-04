@@ -165,9 +165,13 @@ async function download(
   }
 }
 
-export async function runScenario(options: ScenarioOptions): Promise<void> {
+async function signInAsAdmin(options: ScenarioOptions): Promise<string> {
   options.log("signing in as the admin");
-  const cookie = await signIn(options);
+  return signIn(options);
+}
+
+export async function runScenario(options: ScenarioOptions): Promise<void> {
+  const cookie = await signInAsAdmin(options);
   options.log(`inviting ${INVITEE_EMAIL}`);
   await invite(options, cookie);
   options.log("waiting for the invitation in the relay");
@@ -176,4 +180,128 @@ export async function runScenario(options: ScenarioOptions): Promise<void> {
   const id = await upload(options, cookie);
   options.log(`downloading upload ${id}`);
   await download(options, cookie, id);
+}
+
+export type JobsScenarioOptions = ScenarioOptions & {
+  workerUrl: string;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+};
+
+export const TICK_JOB = "jobs.organization-schedules-tick";
+export const WORKER_ALERT_TEXT = "No worker is running";
+
+const WORKER_HEALTH_TIMEOUT_MS = 30_000;
+const WORKER_HEALTH_RETRY_MS = 2_000;
+const JOBS_PAGE_TIMEOUT_MS = 150_000;
+const JOBS_PAGE_POLL_MS = 5_000;
+const COMPLETED_CELL_INDEX = 5;
+
+const FIRST_TABLE = /<table[\s\S]*?<\/table>/i;
+const TABLE_ROW = /<tr[\s>][\s\S]*?<\/tr>/gi;
+const TABLE_CELL = /<td[\s>][\s\S]*?<\/td>/gi;
+const MARKUP = /<[^>]*>/g;
+const WHOLE_NUMBER = /^\d+$/;
+
+function cellText(cell: string): string {
+  return cell.replace(MARKUP, "").trim();
+}
+
+export function completedCount(html: string, job: string): number | undefined {
+  const table = FIRST_TABLE.exec(html)?.[0];
+  if (table === undefined) {
+    return undefined;
+  }
+  for (const row of table.match(TABLE_ROW) ?? []) {
+    const cells = (row.match(TABLE_CELL) ?? []).map(cellText);
+    if (cells[0] !== job) {
+      continue;
+    }
+    const completed = cells[COMPLETED_CELL_INDEX];
+    if (completed === undefined || !WHOLE_NUMBER.test(completed)) {
+      return undefined;
+    }
+    return Number(completed);
+  }
+  return undefined;
+}
+
+async function waitForWorkerHealth(
+  options: JobsScenarioOptions,
+  wait: (ms: number) => Promise<void>,
+  now: () => number,
+): Promise<void> {
+  const url = `${options.workerUrl}/health`;
+  const deadline = now() + WORKER_HEALTH_TIMEOUT_MS;
+  let lastObserved = "no answer";
+  while (now() <= deadline) {
+    try {
+      const response = await options.http({ method: "GET", url });
+      const body = bodyText(response).trim();
+      if (response.status === 200 && body === "ok") {
+        return;
+      }
+      lastObserved = `${response.status} ${body.slice(0, BODY_EXCERPT_LENGTH)}`;
+    } catch (error) {
+      lastObserved = error instanceof Error ? error.message : String(error);
+    }
+    await wait(WORKER_HEALTH_RETRY_MS);
+  }
+  throw new Error(
+    `${url} did not return 200 ok within 30 s, last observed: ${lastObserved}`,
+  );
+}
+
+function describeJobsPage(html: string): string {
+  if (html.includes(WORKER_ALERT_TEXT)) {
+    return "worker alert present";
+  }
+  const completed = completedCount(html, TICK_JOB);
+  return completed === undefined ? "not found" : `completed ${completed}`;
+}
+
+function jobsPageIsReady(html: string): boolean {
+  if (html.includes(WORKER_ALERT_TEXT)) {
+    return false;
+  }
+  return (completedCount(html, TICK_JOB) ?? 0) >= 1;
+}
+
+async function waitForTickCompleted(
+  options: JobsScenarioOptions,
+  cookie: string,
+  wait: (ms: number) => Promise<void>,
+  now: () => number,
+): Promise<void> {
+  const deadline = now() + JOBS_PAGE_TIMEOUT_MS;
+  let lastObserved = "no answer";
+  while (now() <= deadline) {
+    const response = await options.http({
+      method: "GET",
+      url: `${options.appUrl}/en/admin/jobs`,
+      headers: { cookie },
+    });
+    expectStatus("admin jobs page", response, 200);
+    const html = bodyText(response);
+    if (jobsPageIsReady(html)) {
+      return;
+    }
+    lastObserved = describeJobsPage(html);
+    await wait(JOBS_PAGE_POLL_MS);
+  }
+  throw new Error(
+    `${TICK_JOB} did not complete within 150 s, last observed: ${lastObserved}`,
+  );
+}
+
+export async function runJobsScenario(
+  options: JobsScenarioOptions,
+): Promise<void> {
+  const wait = options.sleep ?? sleep;
+  const now = options.now ?? Date.now;
+  options.log(`waiting for ${options.workerUrl}/health`);
+  await waitForWorkerHealth(options, wait, now);
+  const cookie = await signInAsAdmin(options);
+  options.log(`waiting for ${TICK_JOB} to complete on the admin jobs page`);
+  await waitForTickCompleted(options, cookie, wait, now);
 }

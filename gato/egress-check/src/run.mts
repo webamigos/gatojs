@@ -14,7 +14,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { findEscapes, verdict } from "./capture.ts";
 import { fillEnv } from "./env-file.ts";
-import { runScenario, type HttpClient, type HttpRequest } from "./scenario.ts";
+import {
+  runJobsScenario,
+  runScenario,
+  type HttpClient,
+  type HttpRequest,
+} from "./scenario.ts";
 import { NETWORK, sealCompose, type ComposeFile } from "./seal.ts";
 
 const PACKAGE_DIR = path.resolve(
@@ -24,6 +29,7 @@ const PACKAGE_DIR = path.resolve(
 const REPO = path.resolve(PACKAGE_DIR, "..", "..");
 const APP_URL = "http://app:3000";
 const RELAY_URL = "http://relay:8025";
+const WORKER_URL = "http://worker:3100";
 const ADMIN_EMAIL = "egress-admin@example.com";
 const DEFAULT_SUBNET = "172.29.240.0/24";
 const RESOLVER_HOST = 53;
@@ -39,6 +45,8 @@ export type Options = {
   keep: boolean;
   image?: string;
   toolsImage?: string;
+  workerImage?: string;
+  jobs: boolean;
   project: string;
   subnet: string;
 };
@@ -59,6 +67,8 @@ export function parseArgs(argv: readonly string[]): Options {
   let keep = false;
   let image: string | undefined;
   let toolsImage: string | undefined;
+  let workerImage: string | undefined;
+  let jobs = false;
   let project: string | undefined;
   let subnet = DEFAULT_SUBNET;
   for (let index = 0; index < argv.length; index++) {
@@ -83,6 +93,12 @@ export function parseArgs(argv: readonly string[]): Options {
       case "--tools-image":
         toolsImage = value();
         break;
+      case "--worker-image":
+        workerImage = value();
+        break;
+      case "--jobs":
+        jobs = true;
+        break;
       case "--project":
         project = value();
         break;
@@ -98,7 +114,9 @@ export function parseArgs(argv: readonly string[]): Options {
     keep,
     image,
     toolsImage,
-    project: project ?? `gato-egress-${storage}`,
+    workerImage,
+    jobs,
+    project: project ?? `gato-egress-${storage}${jobs ? "-jobs" : ""}`,
     subnet,
   };
 }
@@ -129,8 +147,13 @@ export function resolverFor(subnet: string): string {
     .join(".");
 }
 
-export function bridgeFor(storage: Storage): string {
-  return `gato-egr-${storage}`;
+const JOBS_BRIDGES: Record<Storage, string> = {
+  local: "gato-egr-jobs",
+  s3: "gato-egr-s3j",
+};
+
+export function bridgeFor(storage: Storage, jobs = false): string {
+  return jobs ? JOBS_BRIDGES[storage] : `gato-egr-${storage}`;
 }
 
 type Result = { code: number; stdout: Buffer; stderr: Buffer };
@@ -279,7 +302,7 @@ function repositoryHasNoMigrations(): boolean {
   );
 }
 
-type Images = { app: string; tools: string; check: string };
+type Images = { app: string; tools: string; check: string; worker: string };
 
 async function ensureImage(reference: string): Promise<void> {
   const inspected = await execute("docker", ["image", "inspect", reference], {
@@ -291,6 +314,27 @@ async function ensureImage(reference: string): Promise<void> {
   }
 }
 
+async function prepareWorkerImage(
+  options: Options,
+  images: Images,
+  built: string[],
+): Promise<void> {
+  if (options.workerImage) {
+    await ensureImage(options.workerImage);
+    return;
+  }
+  console.log("building the worker image");
+  await mustRun("docker", [
+    "build",
+    "-f",
+    "docker/worker.Dockerfile",
+    "-t",
+    images.worker,
+    REPO,
+  ]);
+  built.push(images.worker);
+}
+
 async function prepareImages(
   options: Options,
   built: string[],
@@ -299,6 +343,7 @@ async function prepareImages(
     app: options.image ?? `${options.project}-app:local`,
     tools: options.toolsImage ?? `${options.project}-tools:local`,
     check: `${options.project}-check:local`,
+    worker: options.workerImage ?? `${options.project}-worker:local`,
   };
   console.log("building the check image");
   await mustRun("docker", ["build", "-t", images.check, PACKAGE_DIR]);
@@ -323,6 +368,9 @@ async function prepareImages(
     console.log("building the app image");
     await mustRun("docker", ["build", "-t", images.app, REPO]);
     built.push(images.app);
+  }
+  if (options.jobs) {
+    await prepareWorkerImage(options, images, built);
   }
   return images;
 }
@@ -350,8 +398,10 @@ function writeSealedProject(
     checkImage: images.check,
     subnet: options.subnet,
     resolver,
-    bridge: bridgeFor(options.storage),
+    bridge: bridgeFor(options.storage, options.jobs),
     pushSchema: repositoryHasNoMigrations(),
+    jobs: options.jobs,
+    workerImage: images.worker,
   });
   writeFileSync(
     path.join(workdir, "docker-compose.selfhost.yml"),
@@ -627,6 +677,7 @@ async function runPass(
   stack: Stack,
   images: Images,
   resolver: string,
+  options: Options,
 ): Promise<PassFailure | undefined> {
   let password: string;
   try {
@@ -636,14 +687,18 @@ async function runPass(
     return { stage: "stack", error };
   }
   try {
-    await runScenario({
+    const scenario = {
       http: curlClient(stack.network, resolver, images.check),
       appUrl: APP_URL,
       relayUrl: RELAY_URL,
       email: ADMIN_EMAIL,
       password,
-      log: (message) => console.log(`scenario: ${message}`),
-    });
+      log: (message: string) => console.log(`scenario: ${message}`),
+    };
+    await runScenario(scenario);
+    if (options.jobs) {
+      await runJobsScenario({ ...scenario, workerUrl: WORKER_URL });
+    }
     return undefined;
   } catch (error) {
     console.error(`scenario failed: ${errorMessage(error)}`);
@@ -703,6 +758,7 @@ async function runSealed(
   stack: Stack,
   images: Images,
   resolver: string,
+  options: Options,
 ): Promise<SealedRun> {
   console.log("creating the sealed stack");
   await stack.compose(["up", "--no-start"]);
@@ -717,7 +773,7 @@ async function runSealed(
     const routed = await canaryIsRouted(stack);
     const canary = await canaryAddress(stack);
     console.log(`canary ${canary}, default route: ${routed ? "yes" : "no"}`);
-    const failure = await runPass(stack, images, resolver);
+    const failure = await runPass(stack, images, resolver, options);
     await sleep(TRAILING_CAPTURE_MS);
     await sampler.sample();
     if (failure) {
@@ -826,7 +882,7 @@ async function main(): Promise<void> {
   try {
     const images = await prepareImages(options, built);
     writeSealedProject(workdir, options, images, resolver);
-    const run = await runSealed(stack, images, resolver);
+    const run = await runSealed(stack, images, resolver, options);
     process.exitCode = report(run, options, resolver);
   } catch (error) {
     console.error(`egress check failed: ${errorMessage(error)}`);
