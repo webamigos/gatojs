@@ -119,7 +119,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 vi.mock("@/modules.generated", () => ({
   modules: [{ key: "api-keys", apiScopes: [{ key: "organization:read" }] }],
@@ -231,7 +231,7 @@ function seedKeys(): void {
       id: KEY_ID,
       organizationId: "org-1",
       name: "Integracja CRM",
-      displayPrefix: "wa_app_live_aaaaaa",
+      displayPrefix: "gato_project_live_aaaaaa",
       hashedKey: "stored-hash-1",
       scopes: ["organization:read"],
       revokedAt: null,
@@ -240,7 +240,7 @@ function seedKeys(): void {
       id: OTHER_KEY_ID,
       organizationId: "org-1",
       name: "Drugi klucz",
-      displayPrefix: "wa_app_live_cccccc",
+      displayPrefix: "gato_project_live_cccccc",
       hashedKey: "stored-hash-3",
       scopes: ["organization:read"],
       revokedAt: null,
@@ -249,7 +249,7 @@ function seedKeys(): void {
       id: FOREIGN_KEY_ID,
       organizationId: "org-2",
       name: "Klucz B",
-      displayPrefix: "wa_app_live_bbbbbb",
+      displayPrefix: "gato_project_live_bbbbbb",
       hashedKey: "stored-hash-2",
       scopes: ["organization:read"],
       revokedAt: null,
@@ -387,7 +387,10 @@ describe("revokeApiKeyCommand with a hook swapping the id", () => {
       expect.objectContaining({
         action: "api_key.revoked",
         entityId: OTHER_KEY_ID,
-        oldData: { name: "Drugi klucz", displayPrefix: "wa_app_live_cccccc" },
+        oldData: {
+          name: "Drugi klucz",
+          displayPrefix: "gato_project_live_cccccc",
+        },
       }),
     );
     expect(emittedNames).toEqual(["api-keys.revoked"]);

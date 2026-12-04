@@ -216,7 +216,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
           set +e
-          git grep -nE "WA App|wa-app|wa_app" -- . ':!**/__tests__/**' ':!**/*.test.*' ':!package-lock.json' ':!.gato/bin/**'
+          git grep -nE "Gato Project|gato-project|gato_project" -- . ':!**/__tests__/**' ':!**/*.test.*' ':!package-lock.json' ':!.gato/bin/**'
           status=$?
           set -e
           if [ "$status" -eq 0 ]; then
@@ -389,7 +389,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: wa_app_test
+          POSTGRES_DB: gato_project_test
         ports:
           - 5432:5432
         options: >-
@@ -402,7 +402,7 @@ jobs:
       STORE_ARGS: ${{ matrix.store.args }}
       STORE_ENV: ${{ matrix.store.env }}
       STORE_HEALTH: ${{ matrix.store.health }}
-      INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/wa_app_test
+      INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gato_project_test
       INTEGRATION_S3_ENDPOINT: http://localhost:9000
       INTEGRATION_S3_BUCKET: preset-uploads
       INTEGRATION_S3_ACCESS_KEY_ID: ${{ matrix.store.access-key }}

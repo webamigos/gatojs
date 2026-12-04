@@ -49,7 +49,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server-registry.generated")>()),

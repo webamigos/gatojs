@@ -96,7 +96,7 @@ describe("readSourceSnapshot", () => {
   it("zostawia bajt w bajt plik spoza placeholderFiles, nawet z tekstem placeholdera", async () => {
     await writeFile(
       join(kit, "src/features/auth/module.ts"),
-      'export default { key: "auth", title: "WA App", slug: "wa-app", db: "wa_app" };\n',
+      'export default { key: "auth", title: "Gato Project", slug: "gato-project", db: "gato_project" };\n',
     );
     await run("git", ["-C", kit, "add", "-A"]);
 
@@ -104,7 +104,7 @@ describe("readSourceSnapshot", () => {
 
     expect(snapshot.files.get("src/features/auth/module.ts")?.content).toEqual(
       Buffer.from(
-        'export default { key: "auth", title: "WA App", slug: "wa-app", db: "wa_app" };\n',
+        'export default { key: "auth", title: "Gato Project", slug: "gato-project", db: "gato_project" };\n',
       ),
     );
     expect(snapshot.files.get("src/features/demo/env.ts")?.content).toEqual(

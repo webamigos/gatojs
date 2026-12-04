@@ -24,7 +24,7 @@ worker:
   build:
     context: .
     dockerfile: docker/worker.Dockerfile
-  image: ${WORKER_IMAGE:-wa-worker:local}
+  image: ${WORKER_IMAGE:-gato-project-worker:local}
   env_file: .env.selfhost
   environment: *app-environment
   depends_on:
@@ -36,7 +36,11 @@ worker:
     - uploads:/app/volumes/uploads
   stop_grace_period: 30s
   healthcheck:
-    test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3100/health"]
+    test:
+      [
+        "CMD-SHELL",
+        "wget -q -O /dev/null http://127.0.0.1:$${JOBS_WORKER_PORT:-3100}/health",
+      ]
     interval: 10s
     timeout: 5s
     start_period: 20s

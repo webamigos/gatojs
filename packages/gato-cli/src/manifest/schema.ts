@@ -50,6 +50,8 @@ export const stateSchema = z.object({
   kitFormat: z.number().int().positive().default(1),
   project: z
     .object({ name: z.string(), slug: z.string() })
+    // WHY: a state without `project` comes from a project assembled before the name was recorded;
+    // its files hold the old placeholder values, so updates must keep substituting them.
     .default({ name: "WA App", slug: "wa-app" }),
   locales: localesSchema.default(["pl", "en"]),
   modules: z.record(
