@@ -1,0 +1,403 @@
+# User suspension and related admin account actions
+
+Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` module `0.58.0`). Drafted by an agent for Patryk.
+Status: **proposed; open questions answered as recommendations (section 11), none decided by the owner yet.**
+The plan is [`2026-12-04-user-suspension.md`](../plans/2026-12-04-user-suspension.md).
+
+## 1. Owner brief (Patryk, 2026-12-04)
+
+Asked "are we missing password change and suspending users?". GatoJS has own-password change (account page),
+forgot/reset password, invitations, organization roles and member removal, impersonation, and server-side hooks that
+protect superadmins on admin endpoints, but no UI or command for suspending users even though the database has the ban
+columns, no admin-triggered password reset and no session list or revoke. Baseline direction: the native better-auth ban;
+commands `users.ban` and `users.unban` (`access: "global-admin"`, through `runCommand`, audit rows, service-mode
+confirmation), `users.send-password-reset`, `users.revoke-sessions`; a status badge and row actions on the users page;
+events `users.banned` / `users.unbanned`; setting someone else's password directly is rejected; per-organization suspension
+by an organization owner is a separate concept, listed as a non-goal.
+
+## 2. Sources read
+
+- Repository at `59ab9b7b`: `CLAUDE.md`, `AGENTS.md`, `EXTENSION_POINTS.md`, `docs/lessons.md`, ADR-61, ADR-62, ADR-70, ADR-71,
+  the jobs spec and plans (format only), `mutation-gate.json`;
+  `src/shared/lib/auth/{index,admin-access,admin-guard,impersonation-policy,roles,helpers,org-context,service-mode,events-plugin,org-role-guard-plugin,invite-signup-scope,welcome-set-password,client}.ts`,
+  `src/shared/lib/commands/{define-command,run-command}.ts`, `src/shared/lib/events/{core-events,define-events,emit-event}.ts`,
+  `src/shared/lib/audit.ts`, `src/shared/lib/mailer.ts`, `src/shared/utils/error-handling.ts`;
+  `src/features/users/**`, `src/features/auth/{components/sign-in-form.tsx,i18n}`, `src/features/account/**`,
+  `src/features/organizations/{components/organization-members.tsx,services/queries/organization-queries.ts}`,
+  `src/features/audit-logs/{module.ts,subscribers.ts,services/organization-audit-subscribers.ts,i18n}`,
+  `src/features/api-keys/services/authenticate-api-key.ts`, `src/app/[locale]/(app)/{layout.tsx,users/page.tsx}`,
+  `src/app/api/auth/[...all]/route.ts`, `prisma/schema/{auth,api-keys,audit-logs}.prisma`,
+  `src/__tests__/server-entrypoints-guard.test.ts`, `e2e/{jobs-admin.spec.ts,helpers.ts}`, `playwright.config.ts`.
+- better-auth `1.7.27` source (`package.json` says `^1.7.27`), read from an installed copy under `node_modules/better-auth/dist/`:
+  `plugins/admin/{admin,routes}.mjs`, `plugins/organization/call.mjs`, `api/routes/{session,sign-in,password}.mjs`,
+  `db/internal-adapter.mjs`, `utils/password.mjs`. Nothing here was run against a live server; claims marked
+  "inferred" are proven by the first integration test of plan task T8.
+- Prior art, ideas only: `ascend-app` and `justnails-app` (section 3).
+
+## 3. Prior art
+
+- **ascend-app** has its own `User.isActive`, toggled by `toggleUserActiveStatusCommand`
+  (`src/services/commands/users/user-commands.ts`); `prisma/schema.prisma` marks the column
+  `TODO: remove in future because it's not connected with better-auth`. Ideas kept: refuse self-deactivation in the server
+  command (the row menu is only a hint), write an audit row in the same transaction. Idea rejected: a toggle. It is a
+  read-modify-write that needed a compare-and-set claim against concurrent toggles; explicit `ban` and `unban` commands
+  are idempotent states and need none.
+- **justnails-app** carries `banned`, `banReason`, `banExpires` in `prisma/schema.prisma` only because the admin plugin
+  requires them; nothing uses them. Same lesson as ascend: a parallel flag drifts from better-auth, so build on its ban.
+- **better-auth admin plugin** (verified in the source above):
+  - `POST /admin/ban-user` body `{ userId, banReason?, banExpiresIn? }` (seconds). Requires the `user: ["ban"]` permission
+    (`routes.mjs`), refuses `userId` equal to the caller (`YOU_CANNOT_BAN_YOURSELF`), writes `banned: true`, `banReason`
+    (`banReason || defaultBanReason || "No reason"`, so an omitted reason becomes the literal English `No reason`),
+    `banExpires` (`banExpiresIn` seconds from now, or `null`; `0` also means no expiry), then calls `deleteUserSessions`
+    for the user. It does not check the target's role and does not check whether the target is already banned.
+  - `POST /admin/unban-user` sets `banned: false`, `banExpires: null`, `banReason: null`. No error when not banned.
+  - `POST /admin/revoke-user-sessions` (`session: ["revoke"]`) calls `deleteUserSessions`; `list-user-sessions` exists.
+  - Sign-in: the plugin's `databaseHooks.session.create.before` (`admin.mjs`) throws `APIError FORBIDDEN` with
+    `code: "BANNED_USER"` and the `bannedUserMessage` option (default English text) when `user.banned`; when
+    `banExpires` is in the past (`banExpires < now`) it clears `banned`, `banReason`, `banExpires` and lets the session be
+    created. So expiry is lazy: the row keeps `banned: true` until the next session creation, and nothing emits an event.
+    The hook runs for every `createSession`, including `/admin/impersonate-user` (`routes.mjs` calls
+    `internalAdapter.createSession`), so impersonating a banned user is refused with the same error (inferred; the
+    app's own `session-create-hooks.test.ts` shows `createSession` runs the database hooks).
+  - `signInEmail` (`api/routes/sign-in.mjs`) verifies the password before `createSession`, so a wrong password gets the
+    generic invalid-credentials error and the ban is revealed only to someone who knows the password.
+  - Admin endpoints use `adminMiddleware`, which reads the session with `getAuthoritativeSessionFromCtx`
+    (bypasses the cookie cache); the organization plugin's `orgSessionMiddleware` uses `sessionMiddleware`, which does
+    not (`plugins/organization/call.mjs`, `api/routes/session.mjs`).
+  - `emailAndPassword.revokeSessionsOnPasswordReset` exists (`utils/password.mjs`) and is not set in
+    `src/shared/lib/auth/index.ts`.
+
+## 4. Goals and non-goals
+
+Goals:
+
+1. A global admin can suspend and restore a user account, with a mandatory reason and an optional preset duration, from
+   the users page; the user is signed out at once and cannot sign in until restored or expired.
+2. Admin-triggered password reset (a mailed link) and "sign out everywhere", as commands.
+3. Every action goes through one audited, service-mode-confirmed, hookable, event-emitting command; the better-auth admin
+   endpoints for these actions stop being a second, unaudited door.
+4. No new columns, no migration, no parallel flag.
+
+Non-goals (v1):
+
+- **Per-organization suspension** by an organization owner (section 12 stub).
+- Setting another user's password (rejected, section 7.4), custom expiry dates, a session list UI, bulk actions,
+  suspension of organizations, an expiry job, revoking a banned user's API keys, self-service "sign out other devices".
+
+## 5. What exists today (facts)
+
+- `User` has `banned Boolean? @default(false)`, `banReason`, `banExpires` (`prisma/schema/auth.prisma`). Nothing in `src/`
+  reads them except tests that stub `banned: false` (`src/shared/lib/auth/__tests__/session-create-hooks.test.ts`).
+- `ADMIN_TARGET_PATHS` already lists `/admin/ban-user`, `/admin/unban-user`, `/admin/set-user-password`,
+  `/admin/revoke-user-sessions`, `/admin/list-user-sessions`; the `before` hook (`src/shared/lib/auth/index.ts`,
+  `admin-access.ts`, `admin-guard.ts`) forbids a non-superadmin actor from targeting a superadmin
+  ("Konto serwisowe może zmieniać tylko superadmin") and from granting `superadmin`, and forbids an unknown target.
+  The `admin` role has `ban`, `set-password` and session `list/revoke/delete` (`createAdminRoles`). `src/app/api/auth/[...all]/route.ts`
+  mounts all of it, so **today any admin can already call these endpoints from the browser** (`authClient.admin.banUser`,
+  `authClient.admin.setUserPassword`), with no audit row, no event and no service-mode confirmation.
+- Users page: `getUserAccountsQuery` (`src/features/users/services/queries/user-account-queries.ts`) lists every user of
+  every organization (`User` has no `organizationId`, the tenant guard does not apply) for a global admin only, selecting
+  `id, name, email, role, emailVerified, createdAt`. Impersonation is a client call to `authClient.admin.impersonateUser`,
+  not a command. In multi-org mode an organization owner or admin sees `OrganizationMembers`, the members of the active
+  organization, with `{ id, name, email }` per user (`organization-queries.ts`).
+- `users.invite` is the one command of the module: `defineCommand` with `access: "global-admin"`, `events:
+  ["users.invited", "organizations.member-added"]`, exported as `inviteUserCommand(input, confirmation?)` returning `runCommand(...)`
+  (`invite-user-command.ts`, ADR-62). Its audit row comes from the `audit-logs` subscriber `audit-logs.member-invited`
+  on `users.invited` (`organization-audit-subscribers.ts`), not from a `trackAudit` call in the command. Events are core
+  events in `src/shared/lib/events/core-events.ts`, origin `eventOrigin(context)` = the admin's active organization.
+- `runCommand` for `global-admin`: `getAdminUserOrNull()` (reads the session **with** the 5-minute cookie cache,
+  `helpers.ts`; `index.ts` sets `session.cookieCache.maxAge: 300`), then `getOrgContext()` (reads **without** the cache,
+  `org-context.ts`), then `assertServiceModeConfirmed`. A global admin with no organization membership fails with
+  `NoOrganizationError`; a superadmin outside any membership is in service mode and needs the confirmation.
+- `src/app/[locale]/(app)/layout.tsx` calls `getOrgContext()` for every page, so a revoked session stops rendering app pages
+  on the next navigation even with a valid cookie cache.
+- The sign-in form shows `t("error-sign-in")` ("Could not sign in") for any error (`sign-in-form.tsx`); it does not read
+  `error.code`. `authClient` has `adminClient()` (`client.ts`).
+- API keys are organization-owned and authenticate by hash only (`authenticate-api-key.ts`); `ApiKey.createdById` is
+  informational. Job envelopes carry `actorUserId` for attribution (`src/shared/lib/jobs/envelope.ts`); handlers do not
+  re-check the actor.
+- `changePasswordCommand` calls `auth.api.changePassword` with `revokeOtherSessions: false`; `createWelcomeSetPasswordUrl`
+  (`welcome-set-password.ts`) already builds a reset token and URL for an invited user; `sendPasswordResetEmail` returns
+  `{ error }` on failure (`mailer.ts`).
+- `src/features/users/services/` and `src/shared/lib/auth/` are in `mutation-gate.json` `critical`.
+
+## 6. Decisions
+
+Numbered; the open ones refer to section 11. Result messages follow the module's convention (Polish literals returned to
+the UI and shown in a toast, like `users.invite`); the English gloss is in brackets.
+
+### 6.1 Data model
+
+**D1.** No new columns, no migration. Suspension is `User.banned` + `banReason` + `banExpires`, written only through
+`auth.api.banUser` / `auth.api.unbanUser` called server-side with the request headers, so the plugin's own checks and
+session deletion stay the single implementation.
+
+**D2.** Effective status is computed, never read from `banned` alone: `isSuspended(user, now) = banned === true &&
+(banExpires === null || banExpires >= now)`. `>=` matches the plugin, which treats a ban as expired only when
+`banExpires < now`. A row with `banned: true` and a past `banExpires` is "active" everywhere (list, badge, commands),
+although the column is only cleaned at the user's next sign-in.
+
+### 6.2 Commands (module `users`, all `access: "global-admin"`, keys added to `module.ts` `commands`)
+
+Each is a module-level `defineCommand` constant plus one exported `(input: unknown, confirmation?: unknown)` function in
+its own `"use server"` file under `src/features/users/services/commands/`, returning `runCommand(...)`, like
+`inviteUserCommand`. Schemas live in `contracts/user-suspension.schemas.ts`.
+
+| Key | Input | Result data | Events |
+| --- | --- | --- | --- |
+| `users.ban` | `{ userId, reason (1..500, trimmed), duration: "1d" \| "7d" \| "30d" \| "indefinite" = "indefinite" }` | `{ userId, banExpires: string \| null }` (ISO) | `users.banned` |
+| `users.unban` | `{ userId }` | `{ userId }` | `users.unbanned` |
+| `users.send-password-reset` | `{ userId }` | `{ userId }` plus `warning?: "mail-failed"` | `users.password-reset-sent` |
+| `users.revoke-sessions` | `{ userId }` | `{ userId }` | `users.sessions-revoked` |
+
+`failureMessage` / `deniedMessage`: "Nie udało się zawiesić konta" / "Nie udało się odwiesić konta" / "Nie udało się wysłać
+linku do resetu hasła" / "Nie udało się unieważnić sesji"; denied "Brak uprawnień" (as `users.invite`). Invalid input uses
+the first schema issue message ("Podaj powód zawieszenia"; "Powód może mieć najwyżej 500 znaków"; else "Nieprawidłowe dane").
+Expiry is a preset, converted to `banExpiresIn` seconds in the command (86 400, 604 800, 2 592 000); `indefinite` omits the key.
+
+**D3. Shared refusals** (a pure `accountActionRefusal`, section 7.2, run first in `run`, in this order, each a failure
+result with no better-auth call, no event):
+
+1. the session is an impersonation session (`getImpersonatedByUserId()` non-null): "Zakończ podszywanie się, aby zarządzać
+   kontami" [end impersonation to manage accounts]. Reason: during impersonation `getOrgContext()` is the impersonated user,
+   so the audit actor would be wrong;
+2. `context.userRole` is not `admin` or `superadmin`: "Brak uprawnień". Reason: the `global-admin` guard reads the
+   cookie-cached role (section 5), `context` is authoritative, so a just-demoted admin is stopped here;
+3. target not found: "Nie znaleziono użytkownika";
+4. self: "Nie możesz wykonać tej akcji na własnym koncie";
+5. a non-superadmin actor and a superadmin target: "Konto serwisowe może zmieniać tylko superadmin" (the hook's text).
+
+Command-specific: `users.ban` of an effectively suspended target: "Konto jest już zawieszone"; `users.unban` of a target that
+is not effectively suspended: "Konto nie jest zawieszone" (D2 applies: an expired ban counts as not suspended).
+`users.send-password-reset` is allowed for a suspended target (the public forgot-password form already works for one,
+and the user still cannot sign in).
+
+**D4. Last admin.** No rule and no code. Ban and revoke refuse self (D3.4) and the actor is by construction an effective,
+non-suspended admin (it holds a live authoritative session), so at least one admin always remains. The one gap is two
+admins banning each other at the same instant; documented, with the recovery `UPDATE users SET banned = false` (or
+`auth.api.unbanUser` from a script), not guarded.
+
+**D5. Who may suspend whom.**
+
+| Actor \ target | user | admin | superadmin |
+| --- | --- | --- | --- |
+| admin | yes | yes (Q11) | no (hook text above) |
+| superadmin | yes | yes | yes, not self |
+| self, any role | no | no | no |
+| org owner / org admin / member | no: `Brak uprawnień`, no data | | |
+
+**D6. Idempotence and races.** Ban and unban set states, so no compare-and-set. Two admins banning the same user: the second
+gets "Konto jest już zawieszone" or, in the race, overwrites reason and expiry harmlessly; at most two `users.banned`
+events. Re-banning to change the reason or duration is done by `users.unban` then `users.ban`.
+
+**D7. Direct endpoints (Q13).** A new `AsyncLocalStorage` scope `withAdminAccountCommand(run)`
+(`src/shared/lib/auth/admin-command-scope.ts`, shared through a `globalThis` symbol exactly like `invite-signup-scope.ts`,
+for the same bundling reason) wraps the four `auth.api.*` calls. The existing `before` hook rejects
+`/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-sessions` and `/admin/set-user-password` when the scope is not
+open ("Ta akcja jest dostępna tylko w panelu użytkowników" [only available on the users page]), for every role including
+superadmin. `set-user-password` thus has no caller at all (section 7.4). `/admin/revoke-user-session` (one session),
+`/admin/list-user-sessions`, `set-role`, `remove-user`, `update-user` are untouched.
+
+**D8. Password reset (Q7).** `users.send-password-reset` does not use `auth.api.requestPasswordReset`: that endpoint
+mails through `runInBackgroundOrAwait`, so the command could not report a failed mail. It mirrors `users.invite`: a new
+`createPasswordResetUrl(userId)` next to `createWelcomeSetPasswordUrl` (same verification-value mechanics and
+`resetPasswordTokenExpiresIn`, `callbackURL` `/reset-password`), `sendPasswordResetEmail`, and `warning: "mail-failed"` when
+the delivery returned an error. The mail text is the existing one; the recipient address never appears in the result,
+event or audit row.
+
+### 6.3 What a suspended user experiences
+
+- **Sign-in.** better-auth answers `FORBIDDEN` with `code: "BANNED_USER"` after a correct password. The admin plugin gets
+  `bannedUserMessage` set to a neutral Polish sentence (API clients), and the sign-in form maps `error.code === "BANNED_USER"`
+  to `auth.error-suspended` (pl "Twoje konto jest zawieszone. Skontaktuj się z administratorem.", en "Your account is
+  suspended. Contact an administrator."). No reason and no date are shown (Q4). A wrong password still gives `error-sign-in`.
+- **Existing sessions.** `banUser` deletes every session row of the user, including impersonation sessions others hold for
+  them. Server pages and commands that call `getOrgContext()` (the whole `(app)` layout) fail at once and redirect to
+  sign-in. **Inferred window:** a stale session-data cookie stays valid to `getSession` with the cache for up to 5 minutes;
+  `/admin/*` endpoints are immune (`adminMiddleware` is authoritative) but `/organization/*` endpoints use the cached
+  `sessionMiddleware`, so a suspended owner could call, for up to 5 minutes, direct organization endpoints (invite, change
+  role, remove member). D9 closes it.
+- **Impersonation.** A suspended target cannot be impersonated (session-create hook, above). The "Sign in as" button is hidden
+  for suspended rows; an impersonation session already open on the user ends when the ban deletes it.
+- **API keys.** Unchanged and still valid: they are organization credentials identified by hash and carry no user check
+  (`authenticate-api-key.ts`). Documented, not changed (Q8).
+- **Invitations.** A suspended user cannot accept one (it needs a session). `users.invite` still refuses an existing email.
+- **Password reset.** Requesting and using a reset link still works for a suspended user; sign-in stays refused.
+- **Jobs.** A job enqueued earlier keeps its `actorUserId` and runs; the handlers use the organization, not the actor's
+  status. No change.
+- **Expiry.** The ban lapses when `banExpires` passes (D2); the row is cleaned at the user's next sign-in; no event, no audit
+  row for the lapse (Q3).
+
+**D9. Cookie-cache gate (Q12).** The same `before` hook, for every path under `/organization/` that arrives over HTTP
+(`ctx.request` set), reads `getAuthoritativeSessionFromCtx(ctx)` and throws `UNAUTHORIZED` when it is `null`. Cost: one
+session read per organization endpoint call. It must throw: the later `sessionMiddleware` would otherwise re-read the cache.
+Task T8 starts with an integration test that proves the window exists; if it does not, the gate is dropped.
+
+## 7. Contracts and pure seams
+
+### 7.1 Events (core, `src/shared/lib/events/core-events.ts`, plus `extension-points.json` rows, stability `stable`)
+
+| Event | Payload | Notes |
+| --- | --- | --- |
+| `users.banned` | `{ userId: string, reason: string, expiresAt: string \| null }` | origin: the admin's active organization |
+| `users.unbanned` | `{ userId: string }` | not emitted when a ban lapses |
+| `users.password-reset-sent` | `{ userId: string }` | not emitted when the mail failed |
+| `users.sessions-revoked` | `{ userId: string }` | |
+
+No email, name or IP in any payload. `reason` is admin-written free text (Q15).
+
+### 7.2 Pure helpers
+
+`src/shared/lib/auth/account-status.ts`: `isSuspended(user: { banned: boolean | null; banExpires: Date | null }, now: Date): boolean`.
+`src/shared/lib/auth/account-action-policy.ts`: `accountActionRefusal(input: { actorId; actorRole: UserRole; targetId; targetRole: UserRole }): "self" | "superadmin-target" | null`
+(same style as `canImpersonate`).
+
+### 7.3 Audit (module `audit-logs`, optional)
+
+Subscribers in `organization-audit-subscribers.ts` (ids `audit-logs.user-suspended`, `.user-unsuspended`,
+`.user-sessions-revoked`, `.user-password-reset-sent`) call `trackAudit` with `entityType: "user"`, `entityId` the target id,
+and the standard origin. Actions in `module.ts` `auditActions`: `user.suspended` (`newData: { reason, expiresAt }`),
+`user.unsuspended`, `user.sessions_revoked`, `user.password_reset_sent`; labels `action-user-suspended` etc. in
+`i18n/{pl,en}.json` ("User suspended" / "Konto zawieszone", "User restored" / "Konto odwieszone", "Sessions revoked" /
+"Sesje unieważnione", "Password reset link sent" / "Wysłano link do resetu hasła"). The row lands in the **admin's active
+organization**, like every event origin; the users module does not depend on `audit-logs` and its tests do not assume it.
+
+### 7.4 Setting another user's password
+
+Rejected: it makes the admin a holder of a credential, bypasses the user's mail ownership and leaves no record that the
+password is unknown to others. Today the `admin` role has `set-password` and the endpoint is reachable (section 5). D7
+closes it for all callers; the admin's tool is `users.send-password-reset`. No change to the role matrix is needed.
+
+## 8. UI
+
+- `UserAccountListItem` gains `banned: boolean | null`, `banReason: string | null`, `banExpires: Date | null`; the query selects
+  them; the column cell calls `isSuspended` with the request time. `getOrganizationMembersQuery` selects `banned` and
+  `banExpires` and returns only `suspended: boolean` per member (never the reason or the date).
+- **Users page** (global admins): column `col-status` (sortable) with a badge `Active` / `Suspended`; a suspended row's badge
+  carries a tooltip with "Suspended until {date}" or "Suspended until restored" and "Reason: {reason}", dates through
+  `formatDateTime` in the organization timezone like the "Created" column; a status filter (`All` / `Suspended`) above the
+  table, client-side. The existing icon buttons move into a per-row dropdown menu next to the impersonation button:
+  `action-suspend` or `action-unsuspend`, `action-send-reset`, `action-revoke-sessions`; the `users.table.row-actions` and
+  `users.table.columns` slots keep working unchanged.
+- **Dialogs.** Suspend: a `Dialog` with a required `Textarea` (label, character counter, `aria-describedby` help) and a
+  `Select` of durations; unsuspend, revoke and send-reset: an `AlertDialog` confirm. Every submit calls the command through
+  `useServiceModeAction().run(command, input)` and renders its `dialog`; a `null` result (cancelled) does nothing; the
+  returned `error` goes to a toast, success refreshes the router (as `invite-user-dialog.tsx`). The suspend dialog states
+  that the suspension applies in every organization.
+- **Organization members** (owners and admins in multi-org): a `Suspended` badge with the tooltip "This account is suspended by
+  an administrator", no actions, no reason, no date (Q5).
+- **Accessibility.** The badge has text, never colour alone; the menu trigger has an `aria-label`; dialogs trap and restore
+  focus (the shared components do); tooltips open on tap (`use-tap-to-open-tooltip`); errors are announced by the toast and
+  inline for the reason field.
+- **i18n keys** (`users` namespace unless noted; pl / en): `col-status` Status / Status; `status-active` Aktywne / Active;
+  `status-suspended` Zawieszone / Suspended; `status-suspended-until` "Zawieszone do {date}" / "Suspended until {date}";
+  `status-suspended-indefinitely` "Zawieszone do odwołania" / "Suspended until restored"; `status-reason` "Powód: {reason}" /
+  "Reason: {reason}"; `filter-status-all` Wszystkie / All; `filter-status-suspended` Zawieszone / Suspended; `action-menu`
+  "Akcje konta" / "Account actions"; `action-suspend` "Zawieś konto" / "Suspend account"; `action-unsuspend` "Przywróć dostęp" /
+  "Restore access"; `action-send-reset` "Wyślij link do resetu hasła" / "Send password reset link"; `action-revoke-sessions`
+  "Wyloguj ze wszystkich urządzeń" / "Sign out everywhere"; `dialog-suspend-title` "Zawieś konto: {name}" / "Suspend {name}";
+  `dialog-suspend-description` "Konto zostanie zawieszone we wszystkich organizacjach. Użytkownik zostanie wylogowany i nie
+  zaloguje się, dopóki dostęp nie zostanie przywrócony." / "The account is suspended in every organization. The user is
+  signed out and cannot sign in until access is restored."; `suspend-reason-label` Powód / Reason; `suspend-reason-help` "Widoczny
+  tylko dla administratorów." / "Visible to administrators only."; `suspend-duration-label` "Czas trwania" / "Duration";
+  `duration-1d` "24 godziny" / "24 hours"; `duration-7d` "7 dni" / "7 days"; `duration-30d` "30 dni" / "30 days";
+  `duration-indefinite` "Do odwołania" / "Until restored"; `suspend-submit` "Zawieś konto" / "Suspend account";
+  `confirm-unsuspend` "Przywrócić dostęp użytkownikowi {name}?" / "Restore access for {name}?"; `confirm-revoke`
+  "Wylogować {name} ze wszystkich urządzeń?" / "Sign {name} out everywhere?"; `confirm-send-reset` "Wysłać {name} link do resetu
+  hasła?" / "Send {name} a password reset link?"; `toast-suspended`, `toast-unsuspended`, `toast-reset-sent`,
+  `toast-reset-mail-failed`, `toast-sessions-revoked`, `toast-action-error` (pl / en, one sentence each);
+  `auth.error-suspended` (above); `organizations.member-suspended` Zawieszony / Suspended, `organizations.member-suspended-hint`
+  "To konto zostało zawieszone przez administratora" / "This account is suspended by an administrator".
+
+## 9. Multi-organization behavior
+
+A suspension is global: the user is refused everywhere and every membership stays as it is. Global admins see all users and the
+full status (reason and date). Owners and admins of an organization see only a badge on their own members (D5, section 8).
+Members and owners cannot call any of the commands (`run-command.ts` denies, `getAdminUserOrNull` logs a `warn` with the
+user id). In single-organization mode the global admins are the organization's admins, so the full UI applies.
+
+## 10. Extension points, security review, testing, rollout
+
+**Extension points** (`src/features/users/extension-points.json`): commands `users.ban`, `users.unban`,
+`users.send-password-reset`, `users.revoke-sessions` (a project can veto one with a `before` hook, ADR-62, for example
+"never suspend the billing contact"); the four events; the existing `users.table.columns` and `users.table.row-actions`
+slots; component handle unchanged. `EXTENSION_POINTS.md` is generated.
+
+**Security review points:** (1) the direct admin endpoints (D7); (2) cookie-cache windows for `/organization/*` (D9) and for
+the role read of `getAdminUserOrNull` (D3.2); (3) impersonation actor attribution (D3.1); (4) a banned user's API keys (Q8);
+(5) an audit row in the actor's organization carrying the reason, visible to that organization's owners (Q15); (6) enumeration:
+the ban is revealed only after a correct password; (7) the self-ban race (D4); (8) no tenant guard applies to `User`, so
+isolation comes from the guard order, not from a filter; the commands never take an organization from the input.
+
+**Tests** (details in the plan): unit for the helpers, schemas and commands (I/O mocked only); integration on real
+Postgres with two organizations (a member, an owner, an admin and a superadmin each calling every command; the queries
+leak no reason to an owner; audit row only in the actor's organization; impersonation; an API key still authenticates;
+cookie-cache window); e2e on the `core-auth` project (suspend, refused sign-in text, restore) with audit assertions guarded
+by `existsSync("src/features/audit-logs")`. Tests under `src/features/users` must not assume `audit-logs`, `jobs` or any
+optional module. Strict mode: `src/features/users/services/` and `src/shared/lib/auth/` are critical files, so every
+surviving mutant there is killed or proposed to a human for `mutation-gate.json`.
+
+**Rollout:** no migration. Existing `banned` rows (none are written today) become visible. Release note: "Admins can
+suspend and restore accounts, send password resets and sign users out; direct better-auth admin endpoints for these actions
+are now refused outside the users page". `core` minor bump, `audit-logs` minor bump (plan, Versions).
+
+**Docs and ADRs.** ADR numbers 77 and 79 are reserved by the MCP and dev-console specs and 78, 80, 81 are taken, so the next free
+number is **ADR-82** (take the next free one at merge): "Account suspension uses the native better-auth ban, and admin account
+actions are audited commands" (D1, D2, D3, D7, D8, D9). Amend ADR-62 (second list of `global-admin` commands) and ADR-61 (new
+core events). One lesson: "A ban deletes the sessions, but the 5-minute cookie cache keeps `getSession` answering; only
+authoritative reads (`getOrgContext`, `/admin/*`) stop at once". Docs-site pages (gatojs-docs, per the milestone PR flow): the
+`users` module page (suspension, password reset, sessions), the commands and events reference, the auth and roles concept
+(who may suspend whom), the multi-org page (a ban is global).
+
+## 11. Open questions (answered as recommendations)
+
+1. **Reason required or optional?** A: required 1..500. B: optional. Recommend **A**: with B better-auth stores the literal
+   `No reason`, and the audit row needs a reason.
+2. **Expiry in v1?** A: none. B: presets (24 h, 7 d, 30 d, until restored). C: free date. Recommend **B**: cheap with the native
+   `banExpiresIn`, no date-picker or timezone work.
+3. **Unban by expiry only or explicit too?** Recommend **both**; a lapse is lazy and silent (no event, no audit). A follow-up
+   `users.expire-bans` schedule on the jobs module could emit `users.unbanned` for lapsed rows.
+4. **Show the reason to the banned user?** A: reason and date on the sign-in error. B: generic text. Recommend **B**: the reason
+   is internal, the error is reached after only a password check, and the client gets only a code.
+5. **Owner visibility?** A: nothing. B: badge, no reason, no date. C: full. Recommend **B**.
+6. **`users.revoke-sessions` in v1?** Recommend **yes**: same plumbing, and it is the response to a stolen session without
+   suspending. A session list UI stays out.
+7. **Admin reset link or direct set?** Recommend the **link** (D8) and closing `/admin/set-user-password` (D7); the alternative,
+   keeping the endpoint, leaves admins able to set passwords with no audit.
+8. **A banned user's API keys?** A: leave. B: revoke keys with `createdById` equal to the user on ban. Recommend **A** in v1
+   (keys are organization credentials, `users` must not import `api-keys`), with a follow-up: an opt-in subscriber of
+   `users.banned` inside `api-keys`.
+9. **Self-service "sign out other devices" on the account page?** Recommend a **separate small follow-up** (an option on the
+   change-password form using `authClient.revokeOtherSessions`; `changePasswordCommand` passes `revokeOtherSessions: false` today).
+   Related, also out of scope: `emailAndPassword.revokeSessionsOnPasswordReset: true` would sign a user out everywhere after
+   any reset; recommend deciding it separately.
+10. **Per-organization suspension?** Later (section 12).
+11. **May an admin suspend another admin?** A: yes (consistent with `set-role` and `remove-user`, reversible, D4 holds).
+    B: only a superadmin. Recommend **A**.
+12. **Close the cookie-cache window on `/organization/*`?** Recommend **yes** (D9), proven first by a failing test.
+13. **Close the direct `/admin/*` endpoints for these four actions?** Recommend **yes** (D7); otherwise commands are optional
+    decoration.
+14. **Command result language.** Keep Polish literals like `users.invite`, or move command messages to i18n. Recommend **keep**
+    (a repository-wide change, not this feature).
+15. **Reason in the audit row in multi-org?** The row lands in the actor's organization, visible to its owners. A: keep the
+    reason. B: omit it when `MULTI_ORG=true`. C: file the row nowhere but the users page. Recommend **A**, because the audit
+    row's purpose is the reason, and revisit if a deployment hosts unrelated tenants with a shared admin.
+
+## 12. Later: per-organization suspension (spec stub, not planned)
+
+better-auth has no per-organization ban. A separate spec would add an `organization_member_status` concept (for example a
+`Member.suspendedAt`, `suspendedReason`, `suspendedById`, a migration), enforced in `getOrgContext()` (a suspended member throws
+as without membership), in the better-auth `member` read paths and in the organization queries; commands
+`organizations.suspend-member` / `organizations.restore-member` with `access: "member"` plus an owner-or-admin `permission`,
+events and audit in the owner's own organization, no effect on other organizations or on sign-in. It needs decisions on the
+service-mode superadmin (never suspended), on owners (an owner cannot be suspended by an admin), and on invitations. The users
+page of this spec stays global.
+
+## 13. Phased plan outline
+
+1. **P1 Contracts:** schemas, `isSuspended`, `accountActionRefusal`, events (T1).
+2. **P2 Commands:** ban, unban, command-only admin endpoints, then password reset and revoke (T2, T5); audit subscribers (T3).
+3. **P3 Read side and sign-in:** list and members queries, sign-in message (T4, T6).
+4. **P4 UI:** column, menu, dialogs, members badge (T7).
+5. **P5 Hardening:** isolation and security integration suite, cookie-cache gate (T8).
+6. **P6 End to end and docs:** Playwright, ADR-82, lesson, release note, docs-site list (T9, T10).
