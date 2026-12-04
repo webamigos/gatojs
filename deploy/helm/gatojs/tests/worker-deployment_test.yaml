@@ -296,3 +296,44 @@ tests:
       - hasDocuments:
           count: 0
         template: worker-service.yaml
+
+  - it: passes STORAGE_PROVIDER s3 to the worker for the orphan cleanup
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+      storage.provider: s3
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_PROVIDER
+            value: s3
+        template: worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.volumes
+        template: worker-deployment.yaml
+
+  - it: passes neither STORAGE_PROVIDER nor STORAGE_LOCAL_PATH to the worker with local storage
+    set:
+      existingSecret: app-env
+      worker.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_PROVIDER
+            value: local
+        template: worker-deployment.yaml
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_LOCAL_PATH
+            value: /app/volumes/uploads
+        template: worker-deployment.yaml
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 8
+        template: worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.volumes
+        template: worker-deployment.yaml
