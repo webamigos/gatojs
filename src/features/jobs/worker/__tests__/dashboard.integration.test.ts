@@ -203,20 +203,22 @@ describe.skipIf(!redisUrl)("worker dashboard over HTTP on real Redis", () => {
   });
 
   describe("retrying a failed job", () => {
-    it("is refused and leaves the job failed when the dashboard is read-only", async () => {
+    it("is refused with 405 read-only and leaves the job failed when the dashboard is read-only", async () => {
       const alpha = queueIn(ALPHA);
       await failedJobIn(alpha, "f-1");
       const target = await start([alpha], true);
 
       const response = await request(
         target,
-        `/admin/queues/api/queues/${ALPHA}/f-1/retry/failed`,
+        `/admin/queues/api/queues/${ALPHA}/f-1/retry`,
         GOOD,
         "PUT",
       );
 
-      expect(response.status).toBeGreaterThanOrEqual(400);
-      expect(response.status).toBeLessThan(500);
+      expect(response.status).toBe(405);
+      expect(await response.json()).toMatchObject({
+        error: { key: "ERRORS.QUEUE_READ_ONLY" },
+      });
       expect(await alpha.getJobState("f-1")).toBe("failed");
       expect(await alpha.getFailedCount()).toBe(1);
     });
@@ -228,7 +230,7 @@ describe.skipIf(!redisUrl)("worker dashboard over HTTP on real Redis", () => {
 
       const response = await request(
         target,
-        `/admin/queues/api/queues/${ALPHA}/f-1/retry/failed`,
+        `/admin/queues/api/queues/${ALPHA}/f-1/retry`,
         GOOD,
         "PUT",
       );
@@ -246,7 +248,7 @@ describe.skipIf(!redisUrl)("worker dashboard over HTTP on real Redis", () => {
 
       const response = await request(
         target,
-        `/admin/queues/api/queues/${ALPHA}/f-1/retry/failed`,
+        `/admin/queues/api/queues/${ALPHA}/f-1/retry`,
         undefined,
         "PUT",
       );

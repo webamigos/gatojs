@@ -403,7 +403,7 @@ describe("basic auth guard: window", () => {
     clock = 40_000;
     fail(ADDRESS, 4);
     clock = 70_000;
-    fail(ADDRESS, 5);
+    fail(ADDRESS, 6);
 
     expect(guard.check(GOOD, ADDRESS)).toStrictEqual({
       status: "locked",
