@@ -38,7 +38,7 @@ describe("usage", () => {
     "  gato skills link",
     "  gato help",
     "  gato version",
-    "  gato doctor --files",
+    "  gato doctor --files | --jobs",
     "  gato eject <file> --reason",
     "  gato eject --undo <file>",
   ])("npm usage lists a line starting with %s", (prefix) => {
@@ -57,7 +57,7 @@ describe("usage", () => {
     "  npm run gato -- skills link",
     "  npm run gato -- help",
     "  npm run gato -- version",
-    "  npm run gato -- doctor --files",
+    "  npm run gato -- doctor --files | --jobs",
     "  npm run gato -- eject <file> --reason",
     "  npm run gato -- eject --undo <file>",
   ])("bundle usage lists a line starting with %s", (prefix) => {

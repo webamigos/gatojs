@@ -1,6 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { checkGatoFiles } from "../doctor/files.js";
 import type { GatoFilesReport } from "../doctor/files.js";
+import { declaresSchedules, jobsDoctorLines } from "../doctor/jobs.js";
+import type { JobsDoctorInput } from "../doctor/jobs.js";
+import { probeJobsRedis } from "../doctor/jobs-probe.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
 import { readState } from "../manifest/state.js";
@@ -130,4 +134,113 @@ export async function doctorFiles(options: {
   options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
   return { exitCode };
+}
+
+type JobsProbe = typeof probeJobsRedis;
+// WHY: vitest's untyped vi.fn() is a callable-or-constructable union; tests pass it as the probe.
+type ConstructableProbe = new (...args: never[]) => unknown;
+
+const SCHEDULE_CONFIG_FILE = "src/gato.config.ts";
+const FEATURES_DIR = "src/features";
+const FEATURE_JOBS_FILE = "jobs.ts";
+
+function nonBlank(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+function unquote(value: string): string {
+  const quoted =
+    value.length >= 2 &&
+    (value[0] === '"' || value[0] === "'") &&
+    value.endsWith(value[0]);
+  return quoted ? value.slice(1, -1) : value;
+}
+
+function dotenvValue(source: string, key: string): string | undefined {
+  for (const rawLine of source.split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/^export\s+/, "");
+    const separator = line.indexOf("=");
+    if (!line.startsWith("#") && separator > 0) {
+      if (line.slice(0, separator).trim() === key) {
+        return nonBlank(unquote(line.slice(separator + 1).trim()));
+      }
+    }
+  }
+  return undefined;
+}
+
+async function readDirNames(path: string): Promise<string[]> {
+  try {
+    return await readdir(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function scheduleFilesOf(projectDir: string): Promise<string[]> {
+  const features = await readDirNames(join(projectDir, FEATURES_DIR));
+  const candidates = [
+    SCHEDULE_CONFIG_FILE,
+    ...features.map((name) => `${FEATURES_DIR}/${name}/${FEATURE_JOBS_FILE}`),
+  ];
+  const declaring: string[] = [];
+  for (const path of candidates) {
+    const source = await readIfExists(join(projectDir, path));
+    if (source !== null && declaresSchedules(source.toString("utf8"))) {
+      declaring.push(path);
+    }
+  }
+  return declaring.sort();
+}
+
+export async function doctorJobs(options: {
+  projectDir: string;
+  log: (line: string) => void;
+  env?: ProcessEnv;
+  now?: number;
+  probe?: JobsProbe | ConstructableProbe;
+}): Promise<{ exitCode: 0 }> {
+  const { projectDir } = options;
+  const env = options.env ?? process.env;
+  const now = options.now ?? Date.now();
+  const probe = (options.probe ?? probeJobsRedis) as JobsProbe;
+  const state = await readState(projectDir);
+  const jobsInstalled = state.modules.jobs !== undefined;
+  const scheduleFiles = await scheduleFilesOf(projectDir);
+  const dotenv = await readIfExists(join(projectDir, ".env"));
+  const redisUrl =
+    nonBlank(env.REDIS_URL) ??
+    (dotenv === null
+      ? undefined
+      : dotenvValue(dotenv.toString("utf8"), "REDIS_URL"));
+  const prefix = nonBlank(env.JOBS_PREFIX) ?? state.project.slug;
+  let redis: JobsDoctorInput["redis"] = { status: "skipped" };
+  if (jobsInstalled && redisUrl !== undefined) {
+    const password = nonBlank(env.REDIS_PASSWORD);
+    redis = await probe({
+      projectDir,
+      redisUrl,
+      prefix,
+      now,
+      ...(password === undefined ? {} : { password }),
+    });
+  }
+  const lines = jobsDoctorLines({
+    jobsInstalled,
+    scheduleFiles,
+    redisUrl,
+    prefix,
+    redis,
+    now,
+  });
+  const reported =
+    !jobsInstalled && scheduleFiles.length === 0
+      ? ["jobs: nothing to check"]
+      : lines;
+  reported.forEach((line) => options.log(line));
+  return { exitCode: 0 };
 }

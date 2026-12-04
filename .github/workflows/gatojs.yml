@@ -164,6 +164,8 @@ jobs:
             modules: "legal"
           - name: jobs
             modules: "jobs"
+          - name: jobs+audit-logs+uploads
+            modules: "jobs,audit-logs,uploads"
           - name: all
             modules: "audit-logs,api-keys,uploads,encryption,legal,jobs"
     services:
@@ -324,7 +326,7 @@ jobs:
           npm run build
 
       - name: Invoices project module uses the extension points without editing Gato files
-        if: matrix.combo.name == 'uploads' || matrix.combo.name == 'all'
+        if: matrix.combo.name == 'jobs+audit-logs+uploads' || matrix.combo.name == 'all'
         working-directory: ${{ runner.temp }}/matrix-app
         env:
           FIXTURE: ${{ github.workspace }}/packages/gato-cli/src/__tests__/fixtures/invoices-module

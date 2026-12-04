@@ -549,12 +549,12 @@ describe("rozróżnianie opcji z wartością i flag w komunikatach", () => {
 
 describe("parseDoctorArgs", () => {
   it("--files gives files true", () => {
-    expect(parseDoctorArgs(["--files"])).toEqual({ files: true });
+    expect(parseDoctorArgs(["--files"])).toEqual({ files: true, jobs: false });
   });
 
-  it("without --files reports that only wa doctor --files is implemented", () => {
+  it("without a flag reports that --files, --jobs or both is required", () => {
     expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Only gato doctor --files is implemented; run it with --files",
+      "Run gato doctor with --files, --jobs or both",
     );
   });
 

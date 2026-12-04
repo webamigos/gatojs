@@ -14,4 +14,11 @@ export const subscribers = defineSubscribers({
       });
     },
   },
+  "invoices.issued": {
+    id: "invoices.recalculate-issued",
+    queued: {
+      job: "invoices.recalculate",
+      payload: (event) => ({ invoiceId: event.payload.invoiceId }),
+    },
+  },
 });
