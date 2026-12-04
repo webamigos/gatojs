@@ -1,7 +1,7 @@
 # User suspension and related admin account actions
 
 Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` module `0.58.0`). Drafted by an agent for Patryk.
-Status: **accepted; the owner took the recommendations of section 11 on 2026-12-04.**
+Status: **accepted; the owner took the recommendations of section 11 on 2026-12-04.** Owner decision, same day, after acceptance: user-facing messages are translated in `pl` and `en` from the start (D10, Q14); it overrides the earlier "keep Polish literals" recommendation for this feature only.
 The plan is [`2026-12-04-user-suspension.md`](../plans/2026-12-04-user-suspension.md).
 
 ## 1. Owner brief (Patryk, 2026-12-04)
@@ -123,8 +123,7 @@ Non-goals (v1):
 
 ## 6. Decisions
 
-Numbered; the open ones refer to section 11. Result messages follow the module's convention (Polish literals returned to
-the UI and shown in a toast, like `users.invite`); the English gloss is in brackets.
+Numbered; the open ones refer to section 11. Result messages are keys of the `users` i18n namespace, translated on the server in the request locale (D10); the keys and their `pl` and `en` texts are in the table of section 6.4, and this section names the keys.
 
 ### 6.1 Data model
 
@@ -150,25 +149,22 @@ its own `"use server"` file under `src/features/users/services/commands/`, retur
 | `users.send-password-reset` | `{ userId }` | `{ userId }` plus `warning?: "mail-failed"` | `users.password-reset-sent` |
 | `users.revoke-sessions` | `{ userId }` | `{ userId }` | `users.sessions-revoked` |
 
-`failureMessage` / `deniedMessage`: "Nie udało się zawiesić konta" / "Nie udało się odwiesić konta" / "Nie udało się wysłać
-linku do resetu hasła" / "Nie udało się unieważnić sesji"; denied "Brak uprawnień" (as `users.invite`). Invalid input uses
-the first schema issue message ("Podaj powód zawieszenia"; "Powód może mieć najwyżej 500 znaków"; else "Nieprawidłowe dane").
+`failureMessage`: `error-ban-failed` / `error-unban-failed` / `error-send-reset-failed` / `error-revoke-failed`; `deniedMessage`: `error-denied`. Invalid input uses the first schema issue message, which is itself a key (`error-reason-required`, `error-reason-too-long`; else `error-invalid-input`). All are keys of the `users` namespace (texts: section 6.4).
 Expiry is a preset, converted to `banExpiresIn` seconds in the command (86 400, 604 800, 2 592 000); `indefinite` omits the key.
 
 **D3. Shared refusals** (a pure `accountActionRefusal`, section 7.2, run first in `run`, in this order, each a failure
 result with no better-auth call, no event):
 
-1. the session is an impersonation session (`getImpersonatedByUserId()` non-null): "Zakończ podszywanie się, aby zarządzać
-   kontami" [end impersonation to manage accounts]. Reason: during impersonation `getOrgContext()` is the impersonated user,
+1. the session is an impersonation session (`getImpersonatedByUserId()` non-null): `error-impersonating`. Reason: during impersonation `getOrgContext()` is the impersonated user,
    so the audit actor would be wrong;
-2. `context.userRole` is not `admin` or `superadmin`: "Brak uprawnień". Reason: the `global-admin` guard reads the
+2. `context.userRole` is not `admin` or `superadmin`: `error-denied`. Reason: the `global-admin` guard reads the
    cookie-cached role (section 5), `context` is authoritative, so a just-demoted admin is stopped here;
-3. target not found: "Nie znaleziono użytkownika";
-4. self: "Nie możesz wykonać tej akcji na własnym koncie";
-5. a non-superadmin actor and a superadmin target: "Konto serwisowe może zmieniać tylko superadmin" (the hook's text).
+3. target not found: `error-user-not-found`;
+4. self: `error-self`;
+5. a non-superadmin actor and a superadmin target: `error-superadmin-target` (the hook's refusal, translated for the commands).
 
-Command-specific: `users.ban` of an effectively suspended target: "Konto jest już zawieszone"; `users.unban` of a target that
-is not effectively suspended: "Konto nie jest zawieszone" (D2 applies: an expired ban counts as not suspended).
+Command-specific: `users.ban` of an effectively suspended target: `error-already-suspended`; `users.unban` of a target that
+is not effectively suspended: `error-not-suspended` (D2 applies: an expired ban counts as not suspended).
 `users.send-password-reset` is allowed for a suspended target (the public forgot-password form already works for one,
 and the user still cannot sign in).
 
@@ -184,7 +180,7 @@ admins banning each other at the same instant; documented, with the recovery `UP
 | admin | yes | yes (Q11) | no (hook text above) |
 | superadmin | yes | yes | yes, not self |
 | self, any role | no | no | no |
-| org owner / org admin / member | no: `Brak uprawnień`, no data | | |
+| org owner / org admin / member | no: `error-denied`, no data | | |
 
 **D3b. Atomic, attributable write (replaces calling `banUser`).** Verified in better-auth 1.7.27 (`plugins/admin/routes.mjs`,
 `db/internal-adapter.mjs`): `banUser` does `updateUser` then `deleteUserSessions` as two separate adapter calls, with no transaction
@@ -200,10 +196,8 @@ the caller did not perform, or after another admin's unban. The commands therefo
   sessions untouched.
 - `users.revoke-sessions`: `prisma.session.deleteMany({ where: { userId } })` (idempotent, no compare-and-set; the event says this call ran).
 - **Rule A (attribution):** `count === 1` means this call applied the change; only then are the event and the `info` log line emitted, after the
-  transaction committed. `count === 0` re-reads once only to pick the message: superadmin now (a role change raced) → "Konto serwisowe może
-  zmieniać tylko superadmin"; else `ban` → "Konto jest już zawieszone", `unban` → "Konto nie jest zawieszone"; no event, no log line.
-- **Rule B (no mixed state):** the session purge is in the transaction, so a failure rolls the ban back and the result is the plain failure
-  "Nie udało się zawiesić konta" with no event. There is no partial state and no retry path.
+  transaction committed. `count === 0` re-reads once only to pick the message: superadmin now (a role change raced) → `error-superadmin-target`; else `ban` → `error-already-suspended`, `unban` → `error-not-suspended`; no event, no log line.
+- **Rule B (no mixed state):** the session purge is in the transaction, so a failure rolls the ban back and the result is the plain failure `error-ban-failed` with no event. There is no partial state and no retry path.
 - **Rule C (no stale revoke):** an unban that commits first makes the ban's compare-and-set find `count === 0` (it re-applies only if the
   caller sends a new request), so no session created after an unban is deleted by a ban that lost the race. Events of concurrent commands
   have no ordering guarantee between each other; consumers read current state, not the event order.
@@ -214,21 +208,19 @@ the caller did not perform, or after another admin's unban. The commands therefo
   `accountActionRefusal`, D3.4/D3.5), `databaseHooks.user.update` and `session.delete` hooks of **projects' own plugins** (the core app
   registers none: `index.ts` has only `user.create` and `session.create`; a project plugin that listens to them would no longer see
   suspensions, covered by the events), and `refreshUserSessions` / secondary-storage session deletion (the core app has no
-  `secondaryStorage`; a project that configures one must not use these commands, so each command fails closed with
-  "Nie udało się zawiesić konta" and an `error` log when `auth.options.secondaryStorage` is set). `User` and `Session` have no
+  `secondaryStorage`; a project that configures one must not use these commands, so each command fails closed with its own failure key (`error-ban-failed` for `users.ban`) and an `error` log when `auth.options.secondaryStorage` is set). `User` and `Session` have no
   `organizationId`, so the tenant-scope guard does not apply to these writes (AGENTS.md), and the commands take no organization from input.
 
 **D3c. Log line.** Every successful command writes `logger.info("[USERS] account action", { action, actorUserId, userId })`
 (ids only, no reason, no email), so installations without `audit-logs` still have an operational trace.
 
 **D6. Idempotence and races.** Closed by D3b rules A to C, not by convention: two admins banning the same user, one succeeds (`count === 1`, one
-event) and the other gets "Konto jest już zawieszone"; a ban racing an unban resolves to whichever commits first, and the loser is refused
+event) and the other gets `error-already-suspended`; a ban racing an unban resolves to whichever commits first, and the loser is refused
 without side effects. Re-banning to change the reason or duration is done by `users.unban` then `users.ban`.
 
 **D7. Direct endpoints (Q13).** No command calls the plugin's endpoints any more (D3b), so no `AsyncLocalStorage` scope is needed. The
 existing `before` hook (`admin-access.ts`) rejects `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-sessions` and
-`/admin/set-user-password` unconditionally, for every role including superadmin ("Ta akcja jest dostępna tylko w panelu użytkowników"
-[only available on the users page]), through a new `CLOSED_ADMIN_PATHS` list checked before the superadmin early return. `set-user-password`
+`/admin/set-user-password` unconditionally, for every role including superadmin (the API-only text "Ta akcja jest dostępna tylko w panelu użytkowników" [only available on the users page], see D10), through a new `CLOSED_ADMIN_PATHS` list checked before the superadmin early return. `set-user-password`
 thus has no caller at all (section 7.4). `/admin/revoke-user-session` (one session), `/admin/list-user-sessions`, `set-role`, `remove-user`,
 `update-user` are untouched.
 
@@ -242,7 +234,7 @@ event or audit row.
 ### 6.3 What a suspended user experiences
 
 - **Sign-in.** better-auth answers `FORBIDDEN` with `code: "BANNED_USER"` after a correct password. The admin plugin gets
-  `bannedUserMessage` set to a neutral Polish sentence (API clients), and the sign-in form maps `error.code === "BANNED_USER"`
+  `bannedUserMessage` set to a neutral Polish sentence (API clients only, see D10), and the sign-in form maps `error.code === "BANNED_USER"`
   to `auth.error-suspended` (pl "Twoje konto jest zawieszone. Skontaktuj się z administratorem.", en "Your account is
   suspended. Contact an administrator."). No reason and no date are shown (Q4). A wrong password still gives `error-sign-in`.
 - **Existing sessions.** The ban command deletes every session row of the user in the same transaction, including impersonation sessions others hold for
@@ -276,6 +268,36 @@ grants no authority, and the page and command guards are authoritative; the 5-mi
 Server-side calls without `ctx.request` (the account-name command) are not gated: a suspended user could rename themselves within
 the window, which is harmless. Cost: one session read per gated call. Task T8 starts with integration tests on all four paths that
 observe which ones accept a revoked cached session; the gate is built only for the observed ones.
+
+### 6.4 Messages and locale
+
+**D10. Every user-facing string of this feature is translated in `pl` and `en` from the start** (owner decision, 2026-12-04; for this feature only, it overrides the repository convention of Polish literals in command results).
+
+- **Mechanism: the module translates the command result on the server, in the request locale (Q14 option B).** Verified in the code: `OperationResult` is `{ success, data?, error? }` with no code field, and the UI shows `result.error` as it is (`invite-user-dialog.tsx`: `toast.error(result.error ?? t("toast-invite-error"))`); `defineCommand` takes `failureMessage`, `deniedMessage` and `invalidInputMessage` as static strings (the last a synchronous function), and `runCommand` / `handleCommandError` return them unchanged (`run-command.ts`, `error-handling.ts`), so none of them can call `getTranslations`; `src/i18n/request.ts` loads each module's `i18n/{pl,en}.json` under the module key as the namespace, so `getTranslations("users")` resolves the keys below with no registration. Therefore every message the feature produces (`failureMessage`, `deniedMessage`, the Zod issue messages, the strings `run` returns) is a **key** of the `users` namespace (type `UsersMessageKey` in `contracts/user-suspension.messages.ts`), and each exported command function returns `translateUsersResult(await runCommand(command, input, confirmation))`. `translateUsersResult` (`services/commands/translate-users-result.ts`, a plain module, not `"use server"`) calls `getTranslations("users")` and replaces `error` with `t(error)` when it is a known key; any other text passes through unchanged (the core's service-mode confirmation message and a `before` hook's own `DomainError` text are not ours). If `getTranslations` rejects, the result is returned untouched and an `error` line is logged.
+- **Why not option A (a stable code and a UI translation):** it needs a `code` field on `OperationResult` and in `handleCommandError`, which are core files (a module does not edit them, so a GatoJS core change first), and every call site of every command would map codes. B is one module-local helper, keeps `result.error` a displayable string for existing callers, and stays compatible with a later core `code` field.
+- **How the locale reaches the action.** `src/proxy.ts` is the next-intl middleware (its matcher covers every path except `api`, `_next` and files), `getRequestConfig` reads `requestLocale`, and the core already calls `getLocale()` inside code that server actions run (`org-context.ts`, `helpers.ts`, `require-module-access.ts`). **Not verified at runtime:** that `getTranslations` inside a server action returns the locale of the page that submitted it; no existing server action or command calls it (its only callers today are pages and one server component). T2's integration test and the `/en/users` end-to-end case of T9 prove it first; fallback if it fails: the client sends its `useLocale()` value and the command calls `getTranslations({ locale, namespace: "users" })` after validating the value against `locales`.
+- **Forms and UI use the same keys.** The Zod messages of `banUserSchema` are keys and the suspend dialog renders `t(issue.message)` inline, so the dialog and the command show the same text. Badges, tooltips, dialogs, menu labels and toasts are `users` keys (section 8); the sign-in error is `auth.error-suspended` (6.3); audit labels are `audit-logs` keys (7.3).
+- **API-only texts are an explicit exception, for the owner to confirm:** the closed-endpoint refusal (D7), `bannedUserMessage` (6.3), the existing superadmin hook text and the cookie-gate `UNAUTHORIZED` message of D9 are better-auth API responses to direct callers. This app's UI never renders them (the sign-in form maps `error.code`), and `/api/auth/*` is outside the next-intl middleware, so there is no request locale there (inferred from the matcher, not run). They stay Polish, like their sibling hook messages. If the owner wants them translated, they become English text plus a stable `code`.
+- Log lines (`logger.*`) stay English and are not user-facing. Event payloads carry no message text.
+
+**Messages of the commands** (namespace `users`; test expectations are these literals, in both locales):
+
+| Key | pl | en |
+| --- | --- | --- |
+| `error-ban-failed` | Nie udało się zawiesić konta | Could not suspend the account |
+| `error-unban-failed` | Nie udało się odwiesić konta | Could not restore the account |
+| `error-send-reset-failed` | Nie udało się wysłać linku do resetu hasła | Could not send the password reset link |
+| `error-revoke-failed` | Nie udało się unieważnić sesji | Could not revoke the sessions |
+| `error-denied` | Brak uprawnień | You do not have permission |
+| `error-invalid-input` | Nieprawidłowe dane | Invalid data |
+| `error-reason-required` | Podaj powód zawieszenia | Enter a reason for the suspension |
+| `error-reason-too-long` | Powód może mieć najwyżej 500 znaków | The reason can have at most 500 characters |
+| `error-impersonating` | Zakończ podszywanie się, aby zarządzać kontami | End impersonation to manage accounts |
+| `error-user-not-found` | Nie znaleziono użytkownika | User not found |
+| `error-self` | Nie możesz wykonać tej akcji na własnym koncie | You cannot do this to your own account |
+| `error-superadmin-target` | Konto serwisowe może zmieniać tylko superadmin | Only a superadmin can change a service account |
+| `error-already-suspended` | Konto jest już zawieszone | The account is already suspended |
+| `error-not-suspended` | Konto nie jest zawieszone | The account is not suspended |
 
 ## 7. Contracts and pure seams
 
@@ -328,7 +350,7 @@ closes it for all callers; the admin's tool is `users.send-password-reset`. No c
 - **Dialogs.** Suspend: a `Dialog` with a required `Textarea` (label, character counter, `aria-describedby` help) and a
   `Select` of durations; unsuspend, revoke and send-reset: an `AlertDialog` confirm. Every submit calls the command through
   `useServiceModeAction().run(command, input)` and renders its `dialog`; a `null` result (cancelled) does nothing; the
-  returned `error` goes to a toast, success refreshes the router (as `invite-user-dialog.tsx`). The suspend dialog states
+  returned `error` (already translated by the command, D10) goes to a toast, success refreshes the router (as `invite-user-dialog.tsx`). The suspend dialog states
   that the suspension applies in every organization.
 - **Organization members** (owners and admins in multi-org): a `Suspended` badge with the tooltip "This account is suspended by
   an administrator", no actions, no reason, no date (Q5).
@@ -350,8 +372,7 @@ closes it for all callers; the admin's tool is `users.send-password-reset`. No c
   `duration-indefinite` "Do odwołania" / "Until restored"; `suspend-submit` "Zawieś konto" / "Suspend account";
   `confirm-unsuspend` "Przywrócić dostęp użytkownikowi {name}?" / "Restore access for {name}?"; `confirm-revoke`
   "Wylogować {name} ze wszystkich urządzeń?" / "Sign {name} out everywhere?"; `confirm-send-reset` "Wysłać {name} link do resetu
-  hasła?" / "Send {name} a password reset link?"; `toast-suspended`, `toast-unsuspended`, `toast-reset-sent`,
-  `toast-reset-mail-failed`, `toast-sessions-revoked`, `toast-action-error` (pl / en, one sentence each);
+  hasła?" / "Send {name} a password reset link?"; the buttons "Cancel" reuse `common.cancel`; `confirm-action` Potwierdź / Confirm; `toast-suspended` "Konto zostało zawieszone" / "The account was suspended"; `toast-unsuspended` "Dostęp został przywrócony" / "Access was restored"; `toast-reset-sent` "Link do resetu hasła został wysłany" / "The password reset link was sent"; `toast-reset-mail-failed` "Link został utworzony, ale nie udało się wysłać e-maila" / "The link was created, but the email could not be sent"; `toast-sessions-revoked` "Użytkownik został wylogowany ze wszystkich urządzeń" / "The user was signed out everywhere"; `toast-action-error` "Nie udało się wykonać akcji" / "The action failed" (shown only when a result carries no text); the fourteen `error-*` keys of section 6.4 (command results and the reason field's inline validation);
   `auth.error-suspended` (above); `organizations.member-suspended` Zawieszony / Suspended, `organizations.member-suspended-hint`
   "To konto zostało zawieszone przez administratora" / "This account is suspended by an administrator".
 
@@ -380,7 +401,7 @@ Postgres with two organizations (a member, an owner, an admin and a superadmin e
 leak no reason to an owner; audit row only in the actor's organization; impersonation; an API key still authenticates;
 cookie-cache window); e2e on the `core-auth` project (suspend, refused sign-in text, restore) with audit assertions guarded
 by `existsSync("src/features/audit-logs")`. Tests under `src/features/users` must not assume `audit-logs`, `jobs` or any
-optional module. Strict mode: `src/features/users/services/` and `src/shared/lib/auth/` are critical files, so every
+optional module. Message tests assert the `pl` and `en` literals of section 6.4 under both request locales, never a value computed from production code (D10). Strict mode: `src/features/users/services/` and `src/shared/lib/auth/` are critical files, so every
 surviving mutant there is killed or proposed to a human for `mutation-gate.json`.
 
 **Rollout:** no migration. Existing `banned` rows (none are written today) become visible. Release note: "Admins can
@@ -389,7 +410,7 @@ are now refused outside the users page". `core` minor bump, `audit-logs` minor b
 
 **Docs and ADRs.** ADR numbers 77 and 79 are reserved by the MCP and dev-console specs and 78, 80, 81 are taken, so the next free
 number is **ADR-82** (take the next free one at merge): "Account suspension uses the native better-auth ban, and admin account
-actions are audited commands" (D1, D2, D3, D7, D8, D9). Amend ADR-62 (second list of `global-admin` commands) and ADR-61 (new
+actions are audited commands" (D1, D2, D3, D7, D8, D9, D10). Amend ADR-62 (second list of `global-admin` commands) and ADR-61 (new
 core events). One lesson: "A ban deletes the sessions, but the 5-minute cookie cache keeps `getSession` answering; only
 authoritative reads (`getOrgContext`, `/admin/*`) stop at once". Docs-site pages (gatojs-docs, per the milestone PR flow): the
 `users` module page (suspension, password reset, sessions), the commands and events reference, the auth and roles concept
@@ -424,8 +445,7 @@ authoritative reads (`getOrgContext`, `/admin/*`) stop at once". Docs-site pages
     failing test; `/get-session` accepted.
 13. **Close the direct `/admin/*` endpoints for these four actions?** Recommend **yes** (D7); otherwise commands are optional
     decoration.
-14. **Command result language.** Keep Polish literals like `users.invite`, or move command messages to i18n. Recommend **keep**
-    (a repository-wide change, not this feature).
+14. **Command result language.** **Owner decision, 2026-12-04, replacing the earlier recommendation to keep Polish literals like `users.invite`:** user-facing messages of this feature are translated from the start, at least in `pl` and `en`. A: the command returns a stable code and the UI translates it (needs a `code` field on `OperationResult`, a core change). B: the module translates on the server with `getTranslations` in the request locale (D10). Decided: **B**, for this feature only; changing the other commands is a repository-wide change tracked separately (ClickUp 86bd8mrdy) and is not part of this work. Not verified at runtime: that a server action sees the locale of the page that called it (proved by T2 and T9, fallback in D10).
 15. **Reason in the audit row in multi-org?** The row lands in the actor's organization, visible to its owners. A: keep the
     reason. B: omit it when `MULTI_ORG=true`. C: file the row nowhere but the users page. Recommend **A**, because the audit
     row's purpose is the reason, and revisit if a deployment hosts unrelated tenants with a shared admin.
