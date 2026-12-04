@@ -26,7 +26,7 @@ const kitJson = `{
   "repo": "https://github.com/webamigos/wa-kit.git",
   "kitOnly": ["kit/**", "docs/**"],
   "placeholders": {
-    "projectName": "WA App"
+    "projectName": "Gato Project"
   },
   "managedFiles": ["package.json", "package-lock.json"]
 }
@@ -37,7 +37,7 @@ const kitJsonAt020 = `{
   "repo": "https://github.com/webamigos/wa-kit.git",
   "kitOnly": ["kit/**", "docs/**"],
   "placeholders": {
-    "projectName": "WA App"
+    "projectName": "Gato Project"
   },
   "managedFiles": ["package.json", "package-lock.json"]
 }

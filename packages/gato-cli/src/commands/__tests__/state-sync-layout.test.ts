@@ -26,7 +26,7 @@ const OWN_GATO_STATE = {
   gatoVersion: "1.9.0",
   gatoRepo: "https://github.com/webamigos/gatojs.git",
   gatoFormat: 13,
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
   locales: ["pl", "en"],
   modules: {},
   projectModules: {},

@@ -23,13 +23,13 @@ const ENV_LINK = { resolved: "packages/env", link: true };
 
 function kitLock(extraPackages: Record<string, unknown> = {}) {
   return {
-    name: "wa-app",
+    name: "gato-project",
     version: "9.9.9",
     lockfileVersion: 3,
     requires: true,
     packages: {
       "": {
-        name: "wa-app",
+        name: "gato-project",
         version: "9.9.9",
         workspaces: ["packages/*"],
         dependencies: { next: "^16.4.0" },
@@ -218,7 +218,7 @@ describe("projectPackageLock", () => {
   it("an empty kit lock only gets the slug as its name", () => {
     expect(
       projectPackageLock(
-        '{"name":"wa-app","lockfileVersion":3,"packages":{}}',
+        '{"name":"gato-project","lockfileVersion":3,"packages":{}}',
         {
           kitOnly: TOOL_KIT_ONLY,
           names,

@@ -15,4 +15,4 @@
     docker run --rm --network host \
       -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
       -e AWS_DEFAULT_REGION=us-east-1 \
-      amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb s3://wa-app-uploads
+      amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb s3://gato-project-uploads

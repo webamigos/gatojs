@@ -101,7 +101,7 @@ describe("AuthLayout", () => {
   it("without a logo renders no project name", async () => {
     await renderLayout();
 
-    expect(screen.queryByText("WA App")).toBeNull();
+    expect(screen.queryByText("Gato Project")).toBeNull();
   });
 
   it("with a logo renders the logo image with its alt and the children", async () => {

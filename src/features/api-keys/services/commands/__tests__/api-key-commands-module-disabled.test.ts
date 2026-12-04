@@ -22,7 +22,7 @@ const {
     findFirst: vi.fn(async () => ({
       id: "0b7f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4",
       name: "Integracja CRM",
-      displayPrefix: "wa_app_live_abcdef",
+      displayPrefix: "gato_project_live_abcdef",
       revokedAt: null,
     })),
     updateMany: vi.fn(async () => ({ count: 1 })),
@@ -71,7 +71,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server-registry.generated")>()),

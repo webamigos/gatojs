@@ -16,7 +16,7 @@ export const E2E_PORTS = {
 
 export const E2E_DATABASE_URL =
   process.env.DATABASE_URL ??
-  `postgresql://postgres:postgres@localhost:${dbPort}/wa_app_e2e`;
+  `postgresql://postgres:postgres@localhost:${dbPort}/gato_project_e2e`;
 
 export const E2E_REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
 
@@ -52,14 +52,14 @@ export function appEnv(options: {
     // WHY: production mode requires RESEND_API_KEY; SMTP_URL takes precedence, so this key is never used.
     RESEND_API_KEY: "re_e2e_unused",
     SMTP_URL: process.env.SMTP_URL ?? `smtp://localhost:${mailpitSmtpPort}`,
-    EMAIL_FROM: "WA App <noreply@test.pl>",
+    EMAIL_FROM: "Gato Project <noreply@test.pl>",
     AUTH_PUBLIC_SIGNUP: String(options.publicSignup),
     MULTI_ORG: String(options.multiOrg),
     API_KEY_PEPPER: "e2e-api-key-pepper-at-least-32-characters-long",
     ENCRYPTION_MASTER_KEY: "2e".repeat(32),
     STORAGE_PROVIDER: "local",
     STORAGE_LOCAL_PATH:
-      process.env.E2E_UPLOADS_DIR ?? join(tmpdir(), "wa-app-e2e-uploads"),
+      process.env.E2E_UPLOADS_DIR ?? join(tmpdir(), "gato-project-e2e-uploads"),
     REDIS_URL: E2E_REDIS_URL,
     JOBS_PREFIX: E2E_JOBS_PREFIX,
     LOG_LEVEL: "warn",

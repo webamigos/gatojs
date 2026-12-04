@@ -1,4 +1,4 @@
-# WA App
+# Gato Project
 
 Aplikacja Next.js zbudowana na **GatoJS**: logowanie i zaproszenia (better-auth), organizacje
 (`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.gato/state.json`.
@@ -27,7 +27,8 @@ npm run dev
    Zajęty port zmienisz przez `DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` (wtedy popraw też `DATABASE_URL` / `SMTP_URL` w `.env`).
    Na macOS kontener startuje także przy lokalnym Postgresie na `127.0.0.1:5432`, a `localhost:5432` trafia wtedy do lokalnego serwera;
    `npm create gato-app` sam przenosi zajęte porty i zapisuje je w `.env`.
-3. `npx prisma migrate dev --name init` — tworzy pierwszą migrację i schemat bazy.
+3. `npx prisma migrate dev --name init` — tworzy pierwszą migrację i schemat bazy. Projekt nie zawiera gotowych migracji: zacommituj katalog `prisma/migrations`,
+   bo `npx prisma migrate deploy` (Railway, usługa `migrate` w self-hostingu) tylko stosuje istniejące migracje i bez nich zgłasza "No pending migrations".
 4. `npm run admin:create -- --email <email>` — tworzy administratora i pierwszą organizację.
    Bez `--password` hasło jest generowane i wypisywane raz. Opcje: `--password`, `--name`, `--org-name`, `--yes`,
    `--role admin|superadmin` (domyślnie `admin`; `superadmin` to konto serwisowe Web Amigos). Skrypt nigdy nie obniża roli.
@@ -71,10 +72,10 @@ npm run gato -- generate   # odśwież pliki generowane przez gato
 - projekt `core-auth` — port `E2E_CORE_PORT` (3000), `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`;
 - projekt `multi-org` — port `E2E_MULTI_ORG_PORT` (3001), `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`.
 
-`globalSetup` **czyści bazę** wskazaną przez `DATABASE_URL` (domyślnie `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/wa_app_e2e`),
+`globalSetup` **czyści bazę** wskazaną przez `DATABASE_URL` (domyślnie `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/gato_project_e2e`),
 uruchamia `admin:create --yes` i czyści skrzynkę mailpit (`MAILPIT_URL`, domyślnie `http://localhost:8025`).
 Reset odbywa się tylko wtedy, gdy nazwa bazy kończy się na `_e2e` — inaczej `globalSetup` przerywa test.
-`docker compose up -d` uruchamia tylko serwer Postgres (i mailpit) — nie zakłada bazy `wa_app_e2e`.
+`docker compose up -d` uruchamia tylko serwer Postgres (i mailpit) — nie zakłada bazy `gato_project_e2e`.
 Tworzy ją Prisma (`prisma db push` / `prisma migrate reset`) przy pierwszym uruchomieniu `globalSetup`:
 
 ```bash
@@ -116,6 +117,9 @@ npm run gato -- remove <moduł> [--force]   # usuń moduł (--force: także plik
 - `add` i `list` pobierają GatoJS z repozytorium `webamigos/gatojs`, więc wymagają dostępu do niego (zalogowany `git`). Źródło można zmienić opcją `--source <url|ścieżka>` albo zmienną `GATO_SOURCE`: dozwolone są `https://`, `ssh://`, `file://`, `git@` i ścieżka lokalna.
 - `add` i `remove` domyślnie uruchamiają `npm install`; opcja `--no-install` to pomija.
 - Po `add` i `remove` zmienia się schemat bazy: utwórz i zacommituj migrację (`npx prisma migrate dev --name <nazwa>`).
+- Moduły z usługami wymagają osobnego profilu lub dodatkowego procesu:
+  - jeśli masz moduł `uploads` z magazynem S3, uruchom `docker compose --profile s3 up -d`;
+  - jeśli masz moduł `jobs`, worker działa jako osobny proces: zbuduj go skryptem `worker:build` i uruchom skryptem `worker:start` w drugim terminalu (oba skrypty są w `package.json` modułu); strona administratora to `/admin/jobs` (globalny admin), a `npm run gato -- doctor --jobs` sprawdza Redisa i workera. Szczegóły: https://docs.gatojs.com/modules/jobs
 - Moduły projektu (funkcje napisane w projekcie) są w `projectModules` w `.gato/state.json`; `remove` ich nie usuwa.
 
 ## GatoJS

@@ -1,14 +1,14 @@
 {
-  "version": "0.74.0",
+  "version": "0.74.1",
   "repo": "https://github.com/webamigos/gatojs.git",
   "kitFormat": 13,
   "kitOnly": [
     "**"
   ],
   "placeholders": {
-    "projectName": "WA App",
-    "projectSlug": "wa-app",
-    "projectSnake": "wa_app"
+    "projectName": "Gato Project",
+    "projectSlug": "gato-project",
+    "projectSnake": "gato_project"
   },
   "placeholderFiles": [],
   "generatedFiles": [],

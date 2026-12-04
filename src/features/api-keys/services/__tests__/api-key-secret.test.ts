@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fc, test } from "@fast-check/vitest";
 
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 
 import { apiKeyPrefix, generateApiKey, hashApiKey } from "../api-key-secret";
@@ -11,32 +11,32 @@ const PEPPER = "p".repeat(32);
 
 describe("apiKeyPrefix", () => {
   it("buduje prefiks ze sluga projektu z podkreśleniami", () => {
-    expect(apiKeyPrefix()).toBe("wa_app_live_");
+    expect(apiKeyPrefix()).toBe("gato_project_live_");
   });
 });
 
 describe("generateApiKey", () => {
   it("zwraca klucz z prefiksem i 43 znakami base64url (256 bitów)", () => {
-    const { plaintext } = generateApiKey("wa_app_live_");
-    expect(plaintext).toMatch(/^wa_app_live_[A-Za-z0-9_-]{43}$/);
+    const { plaintext } = generateApiKey("gato_project_live_");
+    expect(plaintext).toMatch(/^gato_project_live_[A-Za-z0-9_-]{43}$/);
   });
 
-  it("displayPrefix to prefiks i 6 znaków klucza (długość 18)", () => {
-    const { plaintext, displayPrefix } = generateApiKey("wa_app_live_");
-    expect(displayPrefix).toHaveLength(18);
-    expect(displayPrefix).toBe(plaintext.slice(0, 18));
+  it("displayPrefix to prefiks i 6 znaków klucza (długość 24)", () => {
+    const { plaintext, displayPrefix } = generateApiKey("gato_project_live_");
+    expect(displayPrefix).toHaveLength(24);
+    expect(displayPrefix).toBe(plaintext.slice(0, 24));
     expect(displayPrefix).not.toBe(plaintext);
   });
 
   it("dwa wywołania dają różne klucze", () => {
-    const first = generateApiKey("wa_app_live_");
-    const second = generateApiKey("wa_app_live_");
+    const first = generateApiKey("gato_project_live_");
+    const second = generateApiKey("gato_project_live_");
     expect(first.plaintext).not.toBe(second.plaintext);
   });
 
   it("bez argumentu używa prefiksu projektu", () => {
     expect(generateApiKey().plaintext).toMatch(
-      /^wa_app_live_[A-Za-z0-9_-]{43}$/,
+      /^gato_project_live_[A-Za-z0-9_-]{43}$/,
     );
   });
 

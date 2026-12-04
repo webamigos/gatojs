@@ -31,9 +31,9 @@ export const testConfig: SourceConfig = {
   gatoFormat: 2,
   gatoOnly: ["kit/**"],
   placeholders: {
-    projectName: "WA App",
-    projectSlug: "wa-app",
-    projectSnake: "wa_app",
+    projectName: "Gato Project",
+    projectSlug: "gato-project",
+    projectSnake: "gato_project",
   },
   placeholderFiles: [
     "src/shared/config/project.ts",

@@ -1517,7 +1517,7 @@ describe("update: moduły i placeholdery", () => {
     ).toBe(sha256(updated));
   });
 
-  it("projekt my-app, kit zmienił linię z wa_app w .env.example: nowa linia ma my_app", async () => {
+  it("projekt my-app, kit zmienił linię z gato_project w .env.example: nowa linia ma my_app", async () => {
     const setup = await prepare({
       name: "my-app",
       kit: async (kitDir) => {
@@ -1525,8 +1525,8 @@ describe("update: moduły i placeholdery", () => {
         await writeFile(
           path,
           (await readFile(path, "utf8")).replace(
-            "localhost:5432/wa_app",
-            "localhost:5433/wa_app",
+            "localhost:5432/gato_project",
+            "localhost:5433/gato_project",
           ),
         );
       },
