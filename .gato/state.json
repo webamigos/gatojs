@@ -160,6 +160,7 @@
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
           "src/__tests__/instrumentation.test.ts",
+          "src/__tests__/next-config.test.ts",
           "src/__tests__/proxy-matcher.test.ts",
           "src/__tests__/server-entrypoints-guard.test.ts",
           "src/__tests__/theme-css.test.ts",
