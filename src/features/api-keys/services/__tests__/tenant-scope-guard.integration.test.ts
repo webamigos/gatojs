@@ -13,7 +13,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
-const KEY_A = "wa_app_live_guardKeyOrgA0001";
+const KEY_A = "gato_project_live_guardKeyOrgA0001";
 
 interface World {
   alice: { id: string };
@@ -219,7 +219,7 @@ describe("guard organizacji na prawdziwej bazie", () => {
   it("authenticateApiKey z nieznanym kluczem zwraca invalid, a nie błąd guardu", async () => {
     const result = await authenticateApiKey(
       new Request("http://localhost/api/v1/organization", {
-        headers: { authorization: "Bearer wa_app_live_nieznany" },
+        headers: { authorization: "Bearer gato_project_live_nieznany" },
       }),
       "organization:read",
     );

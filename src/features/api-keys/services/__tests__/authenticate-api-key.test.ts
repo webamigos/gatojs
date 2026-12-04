@@ -23,9 +23,9 @@ vi.mock("../api-scopes", () => ({ knownApiScopes: mockKnownScopes }));
 
 import { authenticateApiKey } from "../authenticate-api-key";
 
-const KEY = "wa_app_live_abc123";
+const KEY = "gato_project_live_abc123";
 const KEY_HASH =
-  "f35e193f3a92e62ddc767713c067f2a64766db65da1b577ecf5f07f9e9d9754a";
+  "45c8684c6561ea0ddd046c3ce90864ad58f25213d789ee287b63a221eb2ee9cf";
 const NOW = new Date("2026-10-29T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YESTERDAY = new Date(NOW.getTime() - DAY_MS);
@@ -150,7 +150,7 @@ describe("authenticateApiKey: klucz", () => {
   it("nieznany klucz zwraca 401 invalid i nie aktualizuje lastUsedAt", async () => {
     await expect(
       authenticateApiKey(
-        requestWith("Bearer wa_app_live_unknown"),
+        requestWith("Bearer gato_project_live_unknown"),
         "organization:read",
       ),
     ).resolves.toEqual({ ok: false, status: 401, error: "invalid" });

@@ -53,13 +53,13 @@ function validCompose(): Compose {
       },
       migrate: {
         build: ".",
-        image: "wa-app:local",
+        image: "gato-project:local",
         depends_on: { db: { condition: "service_healthy" } },
         restart: "no",
       },
       app: {
         build: ".",
-        image: "wa-app:local",
+        image: "gato-project:local",
         depends_on: {
           migrate: { condition: "service_completed_successfully" },
         },
@@ -897,7 +897,7 @@ describe("checkSelfhostEnvExample", () => {
     "APP_URL=https://app.example.com",
     "BETTER_AUTH_SECRET=",
     "POSTGRES_PASSWORD=",
-    'EMAIL_FROM="WA App <noreply@example.com>"',
+    'EMAIL_FROM="Gato Project <noreply@example.com>"',
     "MAIL_PROVIDER=smtp",
     "# SMTP_HOST=",
     "# SMTP_PORT=587",
@@ -919,7 +919,7 @@ describe("checkSelfhostEnvExample", () => {
           "REDIS_URL=redis://redis:6379",
           "REDIS_PASSWORD=",
           "JOBS_CONCURRENCY=5",
-          "JOBS_PREFIX=wa-app",
+          "JOBS_PREFIX=gato-project",
           "JOBS_SHUTDOWN_TIMEOUT_MS=25000",
           "JOBS_WORKER_PORT=3100",
           "JOBS_DB_POOL_MAX=5",
@@ -938,7 +938,7 @@ describe("checkSelfhostEnvExample", () => {
           "S3_ACCESS_KEY_ID=",
           "S3_SECRET_ACCESS_KEY=",
           "S3_SESSION_TOKEN=",
-          "S3_BUCKET=wa-app-uploads",
+          "S3_BUCKET=gato-project-uploads",
           "S3_FORCE_PATH_STYLE=true",
         ]
       : []),

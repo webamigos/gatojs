@@ -30,9 +30,9 @@ describe.runIf(repositoryRoot !== null)(
         kitFormat: 13,
         kitOnly: ["**"],
         placeholders: {
-          projectName: "WA App",
-          projectSlug: "wa-app",
-          projectSnake: "wa_app",
+          projectName: "Gato Project",
+          projectSlug: "gato-project",
+          projectSnake: "gato_project",
         },
         placeholderFiles: [],
         generatedFiles: [],

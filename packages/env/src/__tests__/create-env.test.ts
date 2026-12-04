@@ -18,7 +18,7 @@ function stubValidCore(databaseUrl = FIRST_DATABASE_URL) {
   vi.stubEnv("DATABASE_URL", databaseUrl);
   vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(32));
   vi.stubEnv("APP_URL", "http://localhost:3000");
-  vi.stubEnv("EMAIL_FROM", "WA App <noreply@example.com>");
+  vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
   vi.stubEnv("MULTI_ORG", "true");
   vi.stubEnv("RESEND_API_KEY", undefined);
   vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);

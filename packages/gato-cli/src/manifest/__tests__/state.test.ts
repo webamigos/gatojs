@@ -27,7 +27,7 @@ function stateWith(names: string[], projectNames: string[] = []): GatoState {
     kitVersion: "0.0.0",
     kitRepo: "https://github.com/webamigos/wa-kit.git",
     kitFormat: 13,
-    project: { name: "WA App", slug: "wa-app" },
+    project: { name: "Gato Project", slug: "gato-project" },
     locales: ["pl", "en"],
     modules: Object.fromEntries(
       names.map((name) => [

@@ -1,10 +1,10 @@
 {
-  "gatoVersion": "0.74.0",
+  "gatoVersion": "0.74.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 13,
   "project": {
-    "name": "WA App",
-    "slug": "wa-app"
+    "name": "Gato Project",
+    "slug": "gato-project"
   },
   "locales": [
     "pl",
@@ -12,10 +12,10 @@
   ],
   "modules": {
     "api-keys": {
-      "version": "0.7.0",
+      "version": "0.7.1",
       "manifest": {
         "name": "api-keys",
-        "version": "0.7.0",
+        "version": "0.7.1",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
         "files": [
@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.58.0",
+      "version": "0.59.0",
       "manifest": {
         "name": "core",
-        "version": "0.58.0",
+        "version": "0.59.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -283,10 +283,10 @@
       "files": {}
     },
     "encryption": {
-      "version": "0.3.0",
+      "version": "0.3.1",
       "manifest": {
         "name": "encryption",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "description": "Per-organization envelope encryption (AES-256-GCM) with data keys wrapped by a master key",
         "requires": [],
         "files": [
@@ -326,10 +326,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.8.1",
+      "version": "0.8.3",
       "manifest": {
         "name": "jobs",
-        "version": "0.8.1",
+        "version": "0.8.3",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "files": [
@@ -388,7 +388,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "5",
+            "example": "10",
             "required": false
           },
           {
@@ -429,7 +429,7 @@
         "scripts": {
           "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",
           "worker:build": "tsx src/features/jobs/worker/build.ts",
-          "worker:start": "node .worker/worker.mjs",
+          "worker:start": "node --env-file-if-exists=.env .worker/worker.mjs",
           "worker:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env .worker/worker.mjs --check",
           "jobs:purge": "tsx --env-file-if-exists=.env src/features/jobs/worker/purge-cli.ts"
         },
@@ -438,10 +438,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "manifest": {
         "name": "legal",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "files": [
@@ -462,10 +462,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.8.1",
+      "version": "0.8.2",
       "manifest": {
         "name": "uploads",
-        "version": "0.8.1",
+        "version": "0.8.2",
         "description": "Organization files on disk or in S3 storage",
         "requires": [],
         "files": [

@@ -15,7 +15,7 @@ const validCore = {
   DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/wa",
   BETTER_AUTH_SECRET: "s".repeat(32),
   APP_URL: "http://localhost:3000",
-  EMAIL_FROM: "WA App <noreply@example.com>",
+  EMAIL_FROM: "Gato Project <noreply@example.com>",
 };
 
 const NO_PROVIDER_IN_PRODUCTION =

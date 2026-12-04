@@ -21,8 +21,9 @@ describe("copyFiles", () => {
     const kitDir = await makeTempDir();
     const projectDir = await makeTempDir();
     await seed(kitDir, {
-      "src/shared/config/project.ts": 'name: "WA App", slug: "wa-app"',
-      "src/deep/er/file.ts": '"WA App"',
+      "src/shared/config/project.ts":
+        'name: "Gato Project", slug: "gato-project"',
+      "src/deep/er/file.ts": '"Gato Project"',
     });
     const hashes = await copyFiles({
       kitDir,
@@ -36,12 +37,12 @@ describe("copyFiles", () => {
     ).toBe('name: "Acme Shop", slug: "acme-shop"');
     expect(
       await readFile(join(projectDir, "src/deep/er/file.ts"), "utf8"),
-    ).toBe('"WA App"');
+    ).toBe('"Gato Project"');
     expect(hashes).toEqual({
       "src/shared/config/project.ts":
         "8118df36616bbf62cc06d8fae78aa69d324a4859cf2d748b61da573f66c0430d",
       "src/deep/er/file.ts":
-        "3c2cba5edbdd26c5206bfbe86d3408841829fbd19396aa38249faa6283d4afdb",
+        "3ef47dd13844cee1be1d6ca23d83a0886d6631fa857e2350366e071120743458",
     });
   });
 
@@ -67,7 +68,7 @@ describe("copyFiles", () => {
   it("package.json dostaje hash managed i podmienione placeholdery", async () => {
     const kitDir = await makeTempDir();
     const projectDir = await makeTempDir();
-    await seed(kitDir, { "package.json": '{"name":"wa-app"}' });
+    await seed(kitDir, { "package.json": '{"name":"gato-project"}' });
     const hashes = await copyFiles({
       kitDir,
       projectDir,

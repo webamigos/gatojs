@@ -142,7 +142,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 vi.mock("@/modules.generated", () => ({
   modules: [{ key: "api-keys", apiScopes: [{ key: "organization:read" }] }],
@@ -199,7 +199,7 @@ function seedKeys(): void {
       id: KEY_ID,
       organizationId: "org-1",
       name: "Integracja CRM",
-      displayPrefix: "wa_app_live_abcdef",
+      displayPrefix: "gato_project_live_abcdef",
       hashedKey: "stored-hash-1",
       scopes: ["organization:read"],
       revokedAt: null,
@@ -208,7 +208,7 @@ function seedKeys(): void {
       id: FOREIGN_KEY_ID,
       organizationId: "org-2",
       name: "Klucz B",
-      displayPrefix: "wa_app_live_bbbbbb",
+      displayPrefix: "gato_project_live_bbbbbb",
       hashedKey: "stored-hash-2",
       scopes: ["organization:read"],
       revokedAt: null,
@@ -253,9 +253,9 @@ describe("api-keys events", () => {
       apiKeyId: NEW_KEY_ID,
       name: "Integracja CRM",
       scopes: ["organization:read"],
-      plaintext: "wa_app_live_secret",
+      plaintext: "gato_project_live_secret",
       hashedKey: "hash",
-      displayPrefix: "wa_app_live_secret",
+      displayPrefix: "gato_project_live_secret",
     });
 
     expect(parsed).toEqual({
@@ -294,7 +294,7 @@ describe("createApiKeyCommand events", () => {
     const result = await createApiKeyCommand(validInput);
 
     const plaintext = result.data?.plaintext ?? "";
-    expect(plaintext.startsWith("wa_app_live_")).toBe(true);
+    expect(plaintext.startsWith("gato_project_live_")).toBe(true);
     const hash = createHmac("sha256", PEPPER).update(plaintext).digest("hex");
     expect(createdHash()).toBe(hash);
     expect(emitCalls).toHaveLength(1);

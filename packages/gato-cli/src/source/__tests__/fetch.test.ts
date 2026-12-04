@@ -23,7 +23,7 @@ const baseState: GatoState = {
   kitVersion: "0.1.0",
   kitRepo: "https://github.com/webamigos/wa-kit.git",
   kitFormat: 13,
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
   locales: ["pl", "en"],
   modules: {},
   projectModules: {},

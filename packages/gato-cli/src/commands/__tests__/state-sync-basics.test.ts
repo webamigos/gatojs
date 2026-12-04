@@ -50,7 +50,10 @@ describe("stateSync", () => {
     ]);
     expect(state.gatoVersion).toBe("0.1.0");
     expect(state.gatoRepo).toBe("https://github.com/webamigos/wa-kit.git");
-    expect(state.project).toEqual({ name: "WA App", slug: "wa-app" });
+    expect(state.project).toEqual({
+      name: "Gato Project",
+      slug: "gato-project",
+    });
     expect(state.locales).toEqual(["pl", "en"]);
   });
 

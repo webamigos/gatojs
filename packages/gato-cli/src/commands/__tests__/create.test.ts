@@ -378,13 +378,13 @@ describe("create: składanie projektu", () => {
 
 describe("create: package-lock.json", () => {
   const TOOL_LOCK = {
-    name: "wa-app",
+    name: "gato-project",
     version: "9.9.9",
     lockfileVersion: 3,
     requires: true,
     packages: {
       "": {
-        name: "wa-app",
+        name: "gato-project",
         version: "9.9.9",
         workspaces: ["packages/*"],
         dependencies: { zod: "^4.3.6" },

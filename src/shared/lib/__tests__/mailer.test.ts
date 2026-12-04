@@ -14,7 +14,7 @@ const envMock = vi.hoisted(() => ({
   SMTP_USER: undefined as string | undefined,
   SMTP_PASS: undefined as string | undefined,
   SMTP_SECURE: false,
-  EMAIL_FROM: "WA App <noreply@example.com>",
+  EMAIL_FROM: "Gato Project <noreply@example.com>",
 }));
 
 vi.mock("resend", () => ({
@@ -97,7 +97,7 @@ describe("mailer", () => {
 
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
-        from: "WA App <noreply@example.com>",
+        from: "Gato Project <noreply@example.com>",
         to: ["a@example.com"],
         subject: "Zresetuj hasło",
       }),
@@ -132,7 +132,7 @@ describe("mailer", () => {
       ["smtp://127.0.0.1:1025"],
     ]);
     expect(sendMail).toHaveBeenCalledWith({
-      from: "WA App <noreply@example.com>",
+      from: "Gato Project <noreply@example.com>",
       to: "a@example.com",
       subject: "Zresetuj hasło",
       html: "<p>html</p>",
@@ -169,7 +169,7 @@ describe("mailer", () => {
       [{ host: "relay.internal", port: 587, secure: false }],
     ]);
     expect(sendMail).toHaveBeenCalledWith({
-      from: "WA App <noreply@example.com>",
+      from: "Gato Project <noreply@example.com>",
       to: "a@example.com",
       subject: "Zresetuj hasło",
       html: "<p>html</p>",
@@ -284,7 +284,7 @@ describe("mailer", () => {
     expect(createTransport).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
-        from: "WA App <noreply@example.com>",
+        from: "Gato Project <noreply@example.com>",
         to: ["a@example.com"],
       }),
     );

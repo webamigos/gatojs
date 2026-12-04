@@ -26,7 +26,7 @@ const DEFAULTS: JobsEnv = {
   JOBS_PREFIX: project.slug,
   JOBS_SHUTDOWN_TIMEOUT_MS: 25000,
   JOBS_WORKER_PORT: 3100,
-  JOBS_DB_POOL_MAX: 5,
+  JOBS_DB_POOL_MAX: 10,
   JOBS_DASHBOARD_USER: undefined,
   JOBS_DASHBOARD_PASSWORD: undefined,
   JOBS_DASHBOARD_READ_ONLY: true,
@@ -37,7 +37,7 @@ const validCore = {
   DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/wa",
   BETTER_AUTH_SECRET: "s".repeat(32),
   APP_URL: "http://localhost:3000",
-  EMAIL_FROM: "WA App <noreply@example.com>",
+  EMAIL_FROM: "Gato Project <noreply@example.com>",
 };
 
 function parse(input: Record<string, string | undefined>) {
