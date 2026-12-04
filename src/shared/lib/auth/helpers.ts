@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
+import { logger } from "@/shared/lib/logger";
 
 async function readSession() {
   const { auth } = await import("@/shared/lib/auth");
@@ -25,7 +26,11 @@ export async function requireUser() {
 
 export async function getAdminUserOrNull() {
   const user = await requireUser();
-  return isGlobalAdmin(user.role) ? user : null;
+  if (isGlobalAdmin(user.role)) {
+    return user;
+  }
+  logger.warn("global admin access refused", { userId: user.id });
+  return null;
 }
 
 export async function getImpersonatedByUserId(): Promise<string | null> {
