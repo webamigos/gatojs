@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const { mockCommand, mockPush } = vi.hoisted(() => ({
+  mockCommand: vi.fn(),
+  mockPush: vi.fn(),
+}));
+
+vi.mock("next-intl", () => ({
+  useTranslations: () => (key: string) => key,
+}));
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ push: mockPush, refresh: vi.fn() }),
+}));
+vi.mock(
+  "@/features/organizations/services/commands/accept-invitation-command",
+  () => ({ acceptInvitationCommand: mockCommand }),
+);
+
+import { AcceptInvitationButton } from "../accept-invitation-button";
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+const SUCCESS = { success: true, data: { organizationId: "org-1" } };
+const FAILURE = {
+  success: false,
+  error: "Nie udało się przyjąć zaproszenia",
+};
+
+describe("AcceptInvitationButton", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders one enabled button with the accept label and no alert", () => {
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    const button = screen.getByRole("button");
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent(/accept-submit/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mockCommand).not.toHaveBeenCalled();
+  });
+
+  it("calls the command once with the invitation id and navigates to /dashboard once", async () => {
+    mockCommand.mockResolvedValue(SUCCESS);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(mockPush).toHaveBeenCalledWith("/dashboard");
+    expect(mockCommand).toHaveBeenCalledTimes(1);
+    expect(mockCommand).toHaveBeenCalledWith({ invitationId: "inv-1" });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("passes the invitation id it was given", async () => {
+    mockCommand.mockResolvedValue(SUCCESS);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-77" />);
+
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledWith({ invitationId: "inv-77" });
+  });
+
+  it("is disabled while the command is pending and ignores further clicks", async () => {
+    const pending = deferred<typeof SUCCESS>();
+    mockCommand.mockReturnValue(pending.promise);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+    await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
+    await user.click(screen.getByRole("button"));
+    await user.dblClick(screen.getByRole("button"));
+
+    expect(mockCommand).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pending.resolve(SUCCESS);
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the error text with role alert and does not navigate after a failure", async () => {
+    mockCommand.mockResolvedValue(FAILURE);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nie udało się przyjąć zaproszenia");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("is enabled again after a failure and a retry calls the command again", async () => {
+    mockCommand.mockResolvedValueOnce(FAILURE).mockResolvedValueOnce(SUCCESS);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledTimes(2);
+    expect(mockPush).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("shows a different error text exactly as returned", async () => {
+    mockCommand.mockResolvedValue({
+      success: false,
+      error: "Zaloguj się, aby przyjąć zaproszenie",
+    });
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Zaloguj się, aby przyjąć zaproszenie",
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
