@@ -252,6 +252,27 @@ async function waitForWorkerHealth(
   );
 }
 
+const ALERT_BLOCK =
+  /<([a-z][a-z0-9]*)\b[^>]*\brole="alert"[^>]*>([\s\S]*?)<\/\1>/gi;
+const ALERT_TEXT_LENGTH = 200;
+
+function alertTexts(html: string): string[] {
+  return [...html.matchAll(ALERT_BLOCK)]
+    .map((match) =>
+      match[2]
+        .replace(MARKUP, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, ALERT_TEXT_LENGTH),
+    )
+    .filter((text) => text !== "");
+}
+
+function alertsSuffix(html: string): string {
+  const texts = alertTexts(html);
+  return texts.length === 0 ? "" : ` | alerts: ${texts.join(" ; ")}`;
+}
+
 function describeJobsPage(html: string): string {
   if (html.includes(WORKER_ALERT_TEXT)) {
     return "worker alert present";
@@ -275,6 +296,7 @@ async function waitForTickCompleted(
 ): Promise<void> {
   const deadline = now() + JOBS_PAGE_TIMEOUT_MS;
   let lastObserved = "no answer";
+  let lastAlerts = "";
   while (now() <= deadline) {
     const response = await options.http({
       method: "GET",
@@ -287,10 +309,11 @@ async function waitForTickCompleted(
       return;
     }
     lastObserved = describeJobsPage(html);
+    lastAlerts = alertsSuffix(html);
     await wait(JOBS_PAGE_POLL_MS);
   }
   throw new Error(
-    `${TICK_JOB} did not complete within 150 s, last observed: ${lastObserved}`,
+    `${TICK_JOB} did not complete within 150 s, last observed: ${lastObserved}${lastAlerts}`,
   );
 }
 

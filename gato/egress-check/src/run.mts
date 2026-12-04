@@ -677,6 +677,36 @@ async function startStack(stack: Stack): Promise<string> {
   return createAdmin(stack);
 }
 
+const DIAGNOSTIC_LOG_LINES = "80";
+const HEARTBEAT_SCAN =
+  "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning --scan --pattern '*workers*'";
+
+async function printJobsDiagnostics(stack: Stack): Promise<void> {
+  console.error("jobs diagnostics: logs of app, worker and redis");
+  await stack.tryCompose([
+    "logs",
+    "--no-color",
+    "--tail",
+    DIAGNOSTIC_LOG_LINES,
+    "app",
+    "worker",
+    "redis",
+  ]);
+  console.error("jobs diagnostics: heartbeat keys in redis");
+  await stack.tryCompose(["exec", "-T", "redis", "sh", "-c", HEARTBEAT_SCAN]);
+  for (const service of ["app", "worker"]) {
+    console.error(`jobs diagnostics: ${service} jobs settings`);
+    await stack.tryCompose([
+      "exec",
+      "-T",
+      service,
+      "sh",
+      "-c",
+      "echo JOBS_PREFIX=$JOBS_PREFIX REDIS_URL=$REDIS_URL",
+    ]);
+  }
+}
+
 async function runPass(
   stack: Stack,
   images: Images,
@@ -706,6 +736,9 @@ async function runPass(
     return undefined;
   } catch (error) {
     console.error(`scenario failed: ${errorMessage(error)}`);
+    if (options.jobs) {
+      await bestEffort("jobs diagnostics", () => printJobsDiagnostics(stack));
+    }
     return { stage: "scenario", error };
   }
 }
