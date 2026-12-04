@@ -1,6 +1,6 @@
 {
   "name": "legal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Public terms and privacy pages and an opt-in cookie consent banner",
   "requires": [],
   "files": ["src/features/legal/**", "src/app/[locale]/(legal)/**"],

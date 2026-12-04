@@ -9,7 +9,7 @@ describe("applyPlaceholders", () => {
     expect(
       applyPlaceholders(
         "src/shared/config/project.ts",
-        "WA App wa-app wa_app WA App",
+        "Gato Project gato-project gato_project Gato Project",
         testConfig,
         names,
       ),
@@ -20,7 +20,7 @@ describe("applyPlaceholders", () => {
     expect(
       applyPlaceholders(
         "README.md",
-        "wa-app/wa-app wa_app_wa_app",
+        "gato-project/gato-project gato_project_gato_project",
         testConfig,
         names,
       ),
@@ -29,14 +29,19 @@ describe("applyPlaceholders", () => {
 
   it("plik spoza placeholderFiles zostaje bez zmian", () => {
     expect(
-      applyPlaceholders("src/x.test.ts", '"WA App" wa-app', testConfig, names),
-    ).toBe('"WA App" wa-app');
+      applyPlaceholders(
+        "src/x.test.ts",
+        '"Gato Project" gato-project',
+        testConfig,
+        names,
+      ),
+    ).toBe('"Gato Project" gato-project');
   });
 
   it("dopasowanie sciezki jest dokladne a nie przez prefiks", () => {
     expect(
-      applyPlaceholders("README.md.bak", "WA App", testConfig, names),
-    ).toBe("WA App");
+      applyPlaceholders("README.md.bak", "Gato Project", testConfig, names),
+    ).toBe("Gato Project");
   });
 
   it("wartosci placeholderow pochodza z konfiguracji", () => {
@@ -51,10 +56,10 @@ describe("applyPlaceholders", () => {
     expect(
       applyPlaceholders(
         "README.md",
-        "Kit kit-slug kit_snake WA App",
+        "Kit kit-slug kit_snake Gato Project",
         config,
         names,
       ),
-    ).toBe("Acme Shop acme-shop acme_shop WA App");
+    ).toBe("Acme Shop acme-shop acme_shop Gato Project");
   });
 });

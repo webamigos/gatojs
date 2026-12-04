@@ -62,7 +62,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
-  project: { name: "WA App", slug: "wa-app" },
+  project: { name: "Gato Project", slug: "gato-project" },
 }));
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server-registry.generated")>()),
@@ -132,7 +132,7 @@ beforeEach(() => {
   mockPrisma.apiKey.findFirst.mockResolvedValue({
     id: KEY_ID,
     name: "Integracja CRM",
-    displayPrefix: "wa_app_live_abcdef",
+    displayPrefix: "gato_project_live_abcdef",
     scopes: ["organization:read"],
     revokedAt: null,
   });
@@ -161,12 +161,12 @@ describe("createApiKeyCommand", () => {
     expect(result.success).toBe(true);
     expect(result.data?.id).toBe(KEY_ID);
     const plaintext = result.data?.plaintext ?? "";
-    expect(plaintext.startsWith("wa_app_live_")).toBe(true);
+    expect(plaintext.startsWith("gato_project_live_")).toBe(true);
     const data = createdData();
     expect(data.hashedKey).toBe(
       createHmac("sha256", PEPPER).update(plaintext).digest("hex"),
     );
-    expect(data.displayPrefix).toBe(plaintext.slice(0, 18));
+    expect(data.displayPrefix).toBe(plaintext.slice(0, 24));
     expect(data.organizationId).toBe("org-1");
     expect(data.createdById).toBe("user-1");
     expect(data.name).toBe("Integracja CRM");
@@ -190,13 +190,13 @@ describe("createApiKeyCommand", () => {
       newData: {
         name: "Integracja CRM",
         scopes: ["organization:read"],
-        displayPrefix: plaintext.slice(0, 18),
+        displayPrefix: plaintext.slice(0, 24),
       },
     });
     expect(event.newData).toEqual({
       name: "Integracja CRM",
       scopes: ["organization:read"],
-      displayPrefix: plaintext.slice(0, 18),
+      displayPrefix: plaintext.slice(0, 24),
     });
     const serialized = JSON.stringify(event);
     expect(serialized).not.toContain(plaintext);
@@ -496,7 +496,7 @@ function installKeyTable(afterRead: () => void) {
       id: KEY_ID,
       organizationId: "org-1",
       name: "Integracja CRM",
-      displayPrefix: "wa_app_live_abcdef",
+      displayPrefix: "gato_project_live_abcdef",
       scopes: ["organization:read"],
       revokedAt: null,
     },
@@ -585,7 +585,10 @@ describe("deleteApiKeyCommand: zapis ograniczony do aktywnej organizacji", () =>
       action: "api_key.deleted",
       entityType: "api_key",
       entityId: KEY_ID,
-      oldData: { name: "Integracja CRM", displayPrefix: "wa_app_live_abcdef" },
+      oldData: {
+        name: "Integracja CRM",
+        displayPrefix: "gato_project_live_abcdef",
+      },
     });
   });
 

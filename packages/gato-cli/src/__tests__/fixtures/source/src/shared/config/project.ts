@@ -1,4 +1,4 @@
 export const project = {
-  name: "WA App",
-  slug: "wa-app",
+  name: "Gato Project",
+  slug: "gato-project",
 } as const;

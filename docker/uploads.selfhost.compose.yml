@@ -27,8 +27,8 @@ minio-init:
     - >-
       rm -f /tmp/bucket-ready;
       for _ in $$(seq 1 30); do
-      if aws --endpoint-url http://minio:9000 s3api head-bucket --bucket ${S3_BUCKET:-wa-app-uploads} 2>/dev/null
-      || aws --endpoint-url http://minio:9000 s3 mb s3://${S3_BUCKET:-wa-app-uploads} 2>/dev/null; then
+      if aws --endpoint-url http://minio:9000 s3api head-bucket --bucket ${S3_BUCKET:-gato-project-uploads} 2>/dev/null
+      || aws --endpoint-url http://minio:9000 s3 mb s3://${S3_BUCKET:-gato-project-uploads} 2>/dev/null; then
       touch /tmp/bucket-ready; trap 'exit 0' TERM; while :; do sleep 3600 & wait $$!; done;
       fi; sleep 2; done; echo "bucket creation failed" >&2; exit 1
   healthcheck:

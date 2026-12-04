@@ -197,7 +197,7 @@ describe("wizardEnvValues", () => {
 });
 
 const ENV_EXAMPLE = [
-  "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wa_app",
+  "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gato_project",
   "BETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars",
   "APP_URL=http://localhost:3000",
   "RESEND_API_KEY=",
@@ -208,9 +208,9 @@ const ENV_EXAMPLE = [
   "SMTP_USER=",
   "SMTP_PASS=",
   "SMTP_SECURE=",
-  'EMAIL_FROM="WA App <noreply@example.com>"',
+  'EMAIL_FROM="Gato Project <noreply@example.com>"',
   "AUTH_PUBLIC_SIGNUP=false",
-  "COMPOSE_PROJECT_NAME=wa-app-abc9ad",
+  "COMPOSE_PROJECT_NAME=gato-project-abc9ad",
   "",
 ].join("\n");
 
@@ -375,7 +375,7 @@ describe("setEnvValues with the mail answers on .env.example", () => {
   it("a relay with auth fills the split variables in place and appends nothing", () => {
     expect(setEnvValues(ENV_EXAMPLE, mailValues(RELAY_WITH_AUTH))).toBe(
       [
-        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wa_app",
+        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gato_project",
         "BETTER_AUTH_SECRET=change-me-to-a-random-string-of-at-least-32-chars",
         "APP_URL=http://localhost:3000",
         "RESEND_API_KEY=",
@@ -386,9 +386,9 @@ describe("setEnvValues with the mail answers on .env.example", () => {
         "SMTP_USER=app",
         "SMTP_PASS=pw",
         "SMTP_SECURE=",
-        'EMAIL_FROM="WA App <noreply@example.com>"',
+        'EMAIL_FROM="Gato Project <noreply@example.com>"',
         "AUTH_PUBLIC_SIGNUP=false",
-        "COMPOSE_PROJECT_NAME=wa-app-abc9ad",
+        "COMPOSE_PROJECT_NAME=gato-project-abc9ad",
         "",
       ].join("\n"),
     );

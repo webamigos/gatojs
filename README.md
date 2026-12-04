@@ -1,4 +1,4 @@
-# WA App
+# Gato Project
 
 Aplikacja Next.js zbudowana na **GatoJS**: logowanie i zaproszenia (better-auth), organizacje
 (`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.gato/state.json`.
@@ -72,10 +72,10 @@ npm run gato -- generate   # odśwież pliki generowane przez gato
 - projekt `core-auth` — port `E2E_CORE_PORT` (3000), `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`;
 - projekt `multi-org` — port `E2E_MULTI_ORG_PORT` (3001), `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`.
 
-`globalSetup` **czyści bazę** wskazaną przez `DATABASE_URL` (domyślnie `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/wa_app_e2e`),
+`globalSetup` **czyści bazę** wskazaną przez `DATABASE_URL` (domyślnie `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/gato_project_e2e`),
 uruchamia `admin:create --yes` i czyści skrzynkę mailpit (`MAILPIT_URL`, domyślnie `http://localhost:8025`).
 Reset odbywa się tylko wtedy, gdy nazwa bazy kończy się na `_e2e` — inaczej `globalSetup` przerywa test.
-`docker compose up -d` uruchamia tylko serwer Postgres (i mailpit) — nie zakłada bazy `wa_app_e2e`.
+`docker compose up -d` uruchamia tylko serwer Postgres (i mailpit) — nie zakłada bazy `gato_project_e2e`.
 Tworzy ją Prisma (`prisma db push` / `prisma migrate reset`) przy pierwszym uruchomieniu `globalSetup`:
 
 ```bash

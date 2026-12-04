@@ -4,21 +4,26 @@ import { assertE2eDatabase, databaseName } from "../database-guard";
 describe("databaseName", () => {
   it("czyta nazwę bazy z URL", () => {
     expect(
-      databaseName("postgresql://u:p@localhost:5439/wa_app_e2e?schema=public"),
-    ).toBe("wa_app_e2e");
+      databaseName(
+        "postgresql://u:p@localhost:5439/gato_project_e2e?schema=public",
+      ),
+    ).toBe("gato_project_e2e");
   });
 });
 
 describe("assertE2eDatabase", () => {
   it("przepuszcza bazę kończącą się na _e2e", () => {
     expect(() =>
-      assertE2eDatabase("postgresql://u:p@localhost:5432/wa_app_e2e", "e2e"),
+      assertE2eDatabase(
+        "postgresql://u:p@localhost:5432/gato_project_e2e",
+        "e2e",
+      ),
     ).not.toThrow();
   });
 
   it.each([
-    "postgresql://u:p@localhost:5432/wa_app",
-    "postgresql://u:p@localhost:5432/wa_app_e2e_backup",
+    "postgresql://u:p@localhost:5432/gato_project",
+    "postgresql://u:p@localhost:5432/gato_project_e2e_backup",
     "postgresql://u:p@localhost:5432/",
     "nie-url",
   ])("odrzuca %s", (url) => {
@@ -27,10 +32,10 @@ describe("assertE2eDatabase", () => {
 
   it("keeps the database name message when TARGET_ENV is e2e", () => {
     expect(() =>
-      assertE2eDatabase("postgresql://u:p@localhost:5432/wa_app", "e2e"),
+      assertE2eDatabase("postgresql://u:p@localhost:5432/gato_project", "e2e"),
     ).toThrow(
       new Error(
-        'E2E resets the database, so its name must end with _e2e (got: "wa_app")',
+        'E2E resets the database, so its name must end with _e2e (got: "gato_project")',
       ),
     );
   });

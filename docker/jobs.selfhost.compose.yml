@@ -24,7 +24,7 @@ worker:
   build:
     context: .
     dockerfile: docker/worker.Dockerfile
-  image: ${WORKER_IMAGE:-wa-app-worker:local}
+  image: ${WORKER_IMAGE:-gato-project-worker:local}
   env_file: .env.selfhost
   environment: *app-environment
   depends_on:

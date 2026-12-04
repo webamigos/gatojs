@@ -24,7 +24,7 @@ describe("queueNameFor", () => {
 describe("jobsPrefix", () => {
   it("is JOBS_PREFIX", () => {
     expect(jobsPrefix({ JOBS_PREFIX: "acme" })).toBe("acme");
-    expect(jobsPrefix({ JOBS_PREFIX: "wa-app" })).toBe("wa-app");
+    expect(jobsPrefix({ JOBS_PREFIX: "gato-project" })).toBe("gato-project");
   });
 
   test.prop([fc.stringMatching(/^[a-z0-9_-]{1,30}$/)])(

@@ -550,11 +550,11 @@ describe("add", () => {
 });
 
 describe("add na zmodyfikowanej kopii kitu", () => {
-  it("projectSnake z projektu my-app zastępuje wa_app w pliku modułu jako my_app", async () => {
+  it("projectSnake z projektu my-app zastępuje gato_project w pliku modułu jako my_app", async () => {
     const kitCopy = await makeKitRepo("source");
     await writeFile(
       join(kitCopy, "src/features/demo/module.ts"),
-      "export const prefix = 'wa_app';\n",
+      "export const prefix = 'gato_project';\n",
     );
     const kitJsonPath = join(kitCopy, "gato/gato.json");
     const kitJson = JSON.parse(await readFile(kitJsonPath, "utf8"));

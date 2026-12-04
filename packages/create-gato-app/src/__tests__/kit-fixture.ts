@@ -10,7 +10,7 @@ export const KIT_COMPOSE = `services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: wa_app
+      POSTGRES_DB: gato_project
     volumes:
       - ./volumes/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -55,8 +55,8 @@ export const KIT_COMPOSE = `services:
       - -c
       - >-
         for _ in $$(seq 1 30); do
-        aws --endpoint-url http://minio:9000 s3api head-bucket --bucket wa-app-uploads 2>/dev/null
-        || aws --endpoint-url http://minio:9000 s3 mb s3://wa-app-uploads 2>/dev/null
+        aws --endpoint-url http://minio:9000 s3api head-bucket --bucket gato-project-uploads 2>/dev/null
+        || aws --endpoint-url http://minio:9000 s3 mb s3://gato-project-uploads 2>/dev/null
         && exit 0; sleep 2; done; echo "bucket creation failed" >&2; exit 1
   # wa:services:end
 `;

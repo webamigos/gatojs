@@ -178,7 +178,7 @@ describe("checkEnvExample", () => {
           "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wa",
           `BETTER_AUTH_SECRET=${"s".repeat(32)}`,
           "APP_URL=http://localhost:3000",
-          "EMAIL_FROM=WA App <noreply@example.com>",
+          "EMAIL_FROM=Gato Project <noreply@example.com>",
           `ENCRYPTION_MASTER_KEY=${"ab".repeat(32)}`,
           "REDIS_URL=redis://localhost:6379",
           "",

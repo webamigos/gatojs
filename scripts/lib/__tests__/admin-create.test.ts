@@ -1198,6 +1198,6 @@ describe("adminCreate: organizations.member-added", () => {
 describe("slugifyOrgName", () => {
   it("zwraca ascii, małe litery i myślniki", () => {
     expect(slugifyOrgName("  Łódź & Co.  ")).toBe("lodz-co");
-    expect(slugifyOrgName("WA App")).toBe("wa-app");
+    expect(slugifyOrgName("Gato Project")).toBe("gato-project");
   });
 });
