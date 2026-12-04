@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.56.1",
+  "version": "0.57.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -62,6 +62,7 @@
     "vitest.integration.config.ts",
     "vitest.setup.ts",
     "src/__tests__/architecture/**",
+    "src/__tests__/docker-publish-worker.test.ts",
     "src/__tests__/env-example.test.ts",
     "src/__tests__/eslint-error-name.test.ts",
     "src/__tests__/eslint-shared-config.test.ts",

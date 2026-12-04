@@ -58,6 +58,15 @@ network with no route out (Ragen lesson `an-offline-claim-needs-a-sealed-run-not
 - A connection to the bridge's own address (the Docker host) is not reported; on Docker 26 and later nothing can reach
   it from an internal network anyway.
 
+## Amendment: jobs
+
+The `jobs` worker (`docker/worker.Dockerfile`) follows the same rule. It calls only the Redis configured in `REDIS_URL`
+and the database configured in `DATABASE_URL`; it fetches no URL on start and makes no telemetry or update check. The
+worker dashboard has no outbound calls: its assets are served from the image and it opens no connection beyond Redis
+and the database. A job handler that needs another endpoint reaches it only through a configured, documented variable,
+as any other feature does. The egress check gets a `jobs` leg in a follow-up change (Task 18b) that runs the worker
+and a job inside the sealed network and fails on any other destination.
+
 ## Enforcement
 
 - `src/__tests__/architecture/fonts-are-not-fetched-at-build.test.ts` (no `next/font/google`).

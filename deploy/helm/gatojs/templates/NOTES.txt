@@ -27,3 +27,15 @@ Create the first administrator from a checkout of the project against the same d
 Uploads live on the PersistentVolumeClaim {{ include "gato.uploadsClaimName" . }}, which Helm keeps after
 an uninstall. Local storage runs one replica; use storage.provider=s3 to scale out.
 {{- end }}
+{{- if .Values.worker.enabled }}
+
+The jobs worker runs as {{ include "gato.workerName" . }}. Read its logs:
+
+  kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "gato.workerName" . }}
+{{- if .Values.worker.dashboard.enabled }}
+
+The worker dashboard is never exposed by an Ingress. To open it:
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "gato.workerName" . }} 3100:{{ .Values.worker.port }}
+{{- end }}
+{{- end }}

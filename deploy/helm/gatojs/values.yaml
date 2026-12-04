@@ -78,3 +78,28 @@ securityContext:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# The jobs worker (docker/worker.Dockerfile): consumes the queues, serves /health and the optional dashboard.
+# It reads the same Secret and env map as the app; REDIS_URL and the JOBS_* variables come from there.
+worker:
+  enabled: false
+  replicaCount: 1
+  image:
+    # Empty: "<image.repository>-worker".
+    repository: ""
+    # Empty: image.tag, then the appVersion from Chart.yaml.
+    tag: ""
+  port: 3100
+  terminationGracePeriodSeconds: 35
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  dashboard:
+    # Creates a ClusterIP Service for the worker port. The chart never renders an Ingress for the worker.
+    enabled: false
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
