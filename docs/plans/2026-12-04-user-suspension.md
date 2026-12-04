@@ -35,7 +35,7 @@ the same way. The suspension itself is global; the confirmation is about the act
 | --- | --- | --- |
 | 1 | T1 | pure seams, schemas, events |
 | 2 (parallel) | T2, T3, T4, T6 | T2 commands, T3 audit-logs, T4 queries, T6 sign-in; each depends only on T1 |
-| 3 | T5, T8 | T5 needs T2 (scope, shared target lookup); T8 needs T2 and T5 |
+| 3 | T5, T8 | T5 needs T2 (shared target lookup, closed paths); T8 needs T2 and T5 |
 | 4 | T7 | needs T2, T4, T5 |
 | 5 | T9 | needs T7 |
 | 6 | T10 | docs, ADR-82; needs all |
@@ -91,44 +91,41 @@ Seams (all named exports):
 `>=` changed to `>`; a `null` `banExpires` treated as expired; `"self"` and `"superadmin-target"` order swapped; the superadmin-actor
 exemption dropped; the trim or the 500 limit moved (499/501); a duration second count changed; an event payload gaining a field.
 
-## T2. `users.ban`, `users.unban` and command-only admin endpoints
+## T2. `users.ban`, `users.unban` and closed admin endpoints
 
 **Branch:** `feat/suspension-ban-commands` · **Depends on:** T1 · **Versions:** `core` patch.
 
 Seams:
 
-- `src/shared/lib/auth/admin-command-scope.ts` (critical): `withAdminAccountCommand<T>(run: () => Promise<T>): Promise<T>`,
-  `isInAdminAccountCommand(): boolean`; one `AsyncLocalStorage` shared through `globalThis[Symbol.for("gatojs.auth.admin-account-command")]`
-  (copy the pattern and the `// WHY:` of `invite-signup-scope.ts`).
-- `src/shared/lib/auth/admin-access.ts`: `COMMAND_ONLY_ADMIN_PATHS: readonly string[]` = `/admin/ban-user`, `/admin/unban-user`,
-  `/admin/revoke-user-sessions`, `/admin/set-user-password`; `assertAdminActionAllowed` input gains `inAccountCommand: boolean`; a command-only
-  path with `inAccountCommand: false` throws `forbidden("Ta akcja jest dostępna tylko w panelu użytkowników")` **before** the superadmin
-  early return. `src/shared/lib/auth/index.ts` passes `inAccountCommand: isInAdminAccountCommand()` and sets
+- `src/shared/lib/auth/admin-access.ts`: `CLOSED_ADMIN_PATHS: readonly string[]` = `/admin/ban-user`, `/admin/unban-user`,
+  `/admin/revoke-user-sessions`, `/admin/set-user-password`; `assertAdminActionAllowed` throws
+  `forbidden("Ta akcja jest dostępna tylko w panelu użytkowników")` for these paths for every actor **before** the superadmin early return (no new
+  parameter, no `AsyncLocalStorage`). `src/shared/lib/auth/index.ts` sets
   `admin({ …, bannedUserMessage: "Konto jest zawieszone. Skontaktuj się z administratorem." })`.
 - `src/features/users/services/commands/resolve-account-action.ts` (plain module, not `"use server"`):
   `resolveAccountAction(input: { userId: string; context: CommandContext }): Promise<{ ok: false; error: string } | { ok: true; target: AccountActionTarget }>`,
   `AccountActionTarget = { id: string; email: string; role: UserRole; banned: boolean | null; banExpires: Date | null }`. Order (spec D3): impersonation
   session (`getImpersonatedByUserId()` non-null), `isGlobalAdmin(context.userRole)`, target lookup `prisma.user.findUnique` by id, `accountActionRefusal`
   mapped to `ACCOUNT_ACTION_MESSAGES`. Reused by T5.
+- `src/features/users/services/commands/account-write.ts` (plain module, Prisma I/O only): `applyBan(input: { userId: string; reason: string; banExpires: Date | null; now: Date; actorIsSuperadmin: boolean }): Promise<boolean>`,
+  `applyUnban(input: { userId: string; now: Date }): Promise<boolean>`, `purgeSessions(userId: string): Promise<void>`; `applyBan` is the `$transaction` of spec D3b (updateMany compare-and-set, then `session.deleteMany` only when `count === 1`) and returns whether this call applied it.
 - `src/features/users/services/commands/ban-user-command.ts` (`"use server"`): `banUserCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string; banExpires: string | null }>>`,
   key `users.ban`, `events: ["users.banned"]`, `failureMessage` "Nie udało się zawiesić konta", `deniedMessage` "Brak uprawnień", `invalidInputMessage` first
-  issue message else "Nieprawidłowe dane". `run`: `resolveAccountAction`, refuse `isSuspended` (`alreadySuspended`), then
-  `const requestHeaders = await headers()` first, then `withAdminAccountCommand(() => auth.api.banUser({ body: { userId, banReason: reason, ...(seconds === null ? {} : { banExpiresIn: seconds }) }, headers: requestHeaders }))` (an async callback would also do),
-  `emit("users.banned", { userId, reason, expiresAt })` with `expiresAt` the ISO of the returned user's `banExpires` (or `null`), `revalidatePath("/users")`.
+  issue message else "Nieprawidłowe dane". `run`: `resolveAccountAction`, refuse `isSuspended` (`alreadySuspended`, friendly pre-check), refuse when `auth.options.secondaryStorage` is set, then `applyBan`;
+  `false` → re-read for the message (D3b Rule A), no event; `true` → `emit("users.banned", { userId, reason, expiresAt })` with `expiresAt` the ISO of the computed `banExpires` (or `null`), the `info` log, `revalidatePath("/users")`.
 - `src/features/users/services/commands/unban-user-command.ts`: `unbanUserCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string }>>`,
-  key `users.unban`, `events: ["users.unbanned"]`; refuses a target that is not effectively suspended (`notSuspended`); calls `auth.api.unbanUser({ body: { userId }, headers })` in the scope.
+  key `users.unban`, `events: ["users.unbanned"]`; pre-check `notSuspended`; `applyUnban`, `false` → `notSuspended`, no event.
 - `src/features/users/module.ts`: `commands: ["users.invite", "users.ban", "users.unban"]`; `extension-points.json` command rows.
 
 ### Behaviors
 
 Actors: `A` admin `a1`, `S` superadmin `s1`, `M` member `m1`, `O` org owner `o1`; organization `org-1` active; target `u1` role user.
 
-1. `A` bans `u1` with `{ userId: "u1", reason: "chargeback abuse", duration: "7d" }` → `{ success: true, data: { userId: "u1", banExpires: "2026-12-11T10:00:00.000Z" } }`
-   (the mocked `banUser` returns that `banExpires`); `auth.api.banUser` called once with `body: { userId: "u1", banReason: "chargeback abuse", banExpiresIn: 604800 }`
-   and the request headers, inside the scope; one `users.banned` event `{ userId: "u1", reason: "chargeback abuse", expiresAt: "2026-12-11T10:00:00.000Z" }`
-   with origin `{ organizationId: "org-1", actorUserId: "a1", serviceMode: false }`.
-2. `duration: "indefinite"` → `body` has no `banExpiresIn` key; event `expiresAt: null`; result `banExpires: null`.
-3. Target `a1` (self) → `{ success: false, error: "Nie możesz wykonać tej akcji na własnym koncie" }`; no `banUser`, no event. Same for `S` on `s1`.
+1. `A` bans `u1` with `{ userId: "u1", reason: "chargeback abuse", duration: "7d" }` at `now = 2026-12-04T10:00:00.000Z` → `{ success: true, data: { userId: "u1", banExpires: "2026-12-11T10:00:00.000Z" } }`;
+   integration: the row is `{ banned: true, banReason: "chargeback abuse", banExpires: 2026-12-11T10:00:00.000Z }` and every `Session` of `u1` is gone, in one transaction; one `users.banned` event
+   `{ userId: "u1", reason: "chargeback abuse", expiresAt: "2026-12-11T10:00:00.000Z" }` with origin `{ organizationId: "org-1", actorUserId: "a1", serviceMode: false }`.
+2. `duration: "indefinite"` → row `banExpires: null`; event `expiresAt: null`; result `banExpires: null`.
+3. Target `a1` (self) → `{ success: false, error: "Nie możesz wykonać tej akcji na własnym koncie" }`; no write, no event. Same for `S` on `s1`.
 4. `A` → superadmin `s2` → `"Konto serwisowe może zmieniać tylko superadmin"`; `S` → `a2` (admin) and `S` → `s2` → success; `A` → `a2` (admin) → success.
 5. Unknown id → `"Nie znaleziono użytkownika"`. Target `{ banned: true, banExpires: null }` → `"Konto jest już zawieszone"`; `{ banned: true, banExpires: <past> }` → ban succeeds.
 6. `M` or `O` (no global admin role) → `{ success: false, error: "Brak uprawnień" }`, nothing called, one `warn` `{ userId }` from `getAdminUserOrNull`.
@@ -136,26 +133,31 @@ Actors: `A` admin `a1`, `S` superadmin `s1`, `M` member `m1`, `O` org owner `o1`
 8. Impersonated session (`getImpersonatedByUserId` → `"s1"`) → `"Zakończ podszywanie się, aby zarządzać kontami"`, nothing called.
 9. Service mode: `S` without membership in `org-1`, no confirmation → `"Potwierdź zmianę w trybie serwisowym"`, nothing called; with
    `{ serviceModeConfirmed: true, organizationId: "org-1" }` → success and the event origin has `serviceMode: true`; a confirmation for `org-2` → the same error.
-10. Input `{}` → `{ success: false, error: "Nieprawidłowe dane" }`; `reason: ""` → `"Podaj powód zawieszenia"`; no calls. `banUser` rejecting with an `APIError` →
+10. Input `{}` → `{ success: false, error: "Nieprawidłowe dane" }`; `reason: ""` → `"Podaj powód zawieszenia"`; no calls. The transaction rejecting (for example the session purge) →
     `{ success: false, error: "Nie udało się zawiesić konta" }`, no event.
-10b. Partial failure (spec D3b): `banUser` rejects but the re-read target is suspended and the retried `revokeUserSessions` succeeds → `{ success: true, data: { userId: "u1", banExpires: null } }`, event `users.banned` emitted once; retry also fails → same with `warning: "sessions-not-revoked"`; `banUser` rejects and the target is not suspended → "Nie udało się zawiesić konta", no event.
+10b. Atomicity (integration, a forced failure of `session.deleteMany`): `{ success: false, error: "Nie udało się zawiesić konta" }`, the user row is unchanged (`banned: false`), no event, no `info` log.
+10d. Concurrent ban (integration): `A` and `S` call `users.ban` on `u1` at once with different reasons → exactly one `{ success: true }` and one `{ success: false, error: "Konto jest już zawieszone" }`;
+    exactly one `users.banned` event, whose `actorUserId` and `reason` equal the winner's; the row holds the winner's reason; no event and no log line for the loser.
+10e. Ban vs unban (integration): `u1` suspended; `A` calls `users.unban` while `S` calls `users.ban` → whichever commits first wins: unban first (`banned: false`) then the ban applies and purges (`count === 1`),
+    or ban's compare-and-set finds `count === 0` against a still-suspended row and returns "Konto jest już zawieszone" with no purge and no event. A session created after the unban commit
+    survives a ban that lost; the number of `users.banned` events equals the number of `{ success: true }` ban results.
+10f. Role race: the target is promoted to superadmin between the pre-check and the write; a non-superadmin actor's `users.ban` → "Konto serwisowe może zmieniać tylko superadmin", row unchanged.
+10g. `auth.options.secondaryStorage` set (test double) → `{ success: false, error: "Nie udało się zawiesić konta" }`, no write, one `error` log.
 10c. Every success writes one `logger.info` `{ action: "users.ban", actorUserId: "a1", userId: "u1" }` with no reason and no email; a refusal writes none.
-11. A `before` hook registered for `users.ban` that throws `DomainError("Konto rozliczeniowe")` → that message, `banUser` not called.
-12. `unban`: suspended `u1` → `{ success: true, data: { userId: "u1" } }`, `unbanUser` called once with `{ userId: "u1" }`, event `users.unbanned { userId: "u1" }`;
+11. A `before` hook registered for `users.ban` that throws `DomainError("Konto rozliczeniowe")` → that message, no write.
+12. `unban`: suspended `u1` → `{ success: true, data: { userId: "u1" } }`, row `{ banned: false, banReason: null, banExpires: null }`, sessions untouched, event `users.unbanned { userId: "u1" }`;
     a non-suspended `u1` (or an expired ban) → `"Konto nie jest zawieszone"`, no call, no event; self, superadmin target, `M`, `O`, stale role, impersonated, service mode as in 3 to 9.
-13. Scope: `isInAdminAccountCommand()` is `false` outside, `true` inside `withAdminAccountCommand`, `false` again after it resolves or rejects; two concurrent scopes do not
-    see each other; a second module instance (as `invite-signup-scope-shared-store.test.ts`) shares one store.
-14. `assertAdminActionAllowed` with path `/admin/ban-user`, actor admin or superadmin, `inAccountCommand: false` → throws "Ta akcja jest dostępna tylko w panelu użytkowników"
-    for all four command-only paths; with `true` it follows the existing rules (admin → superadmin target still "Konto serwisowe może zmieniać tylko superadmin");
-    `/admin/set-role` and `/admin/impersonate-user` are unaffected by the flag.
-15. Integration with the real `auth`: `auth.api.banUser({ body, headers: adminHeaders })` called outside the scope rejects `FORBIDDEN`; the same through `POST /api/auth/admin/ban-user`;
+13. `assertAdminActionAllowed` with path `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-sessions` or `/admin/set-user-password`, any actor (user, admin, superadmin), any target → throws
+    "Ta akcja jest dostępna tylko w panelu użytkowników"; `/admin/set-role` and `/admin/impersonate-user` follow their existing rules.
+15. Integration with the real `auth`: `auth.api.banUser({ body, headers: adminHeaders })` rejects `FORBIDDEN`; the same through `POST /api/auth/admin/ban-user`;
     `auth.options.plugins` admin `bannedUserMessage` equals the literal above (the sign-in error text is T6).
 
 ### Mutations to kill
 
-A command-only path removed from `COMMAND_ONLY_ADMIN_PATHS`; the check moved after the superadmin early return; `inAccountCommand` hard-coded `true`; the scope not closed after a
-throw; any of the five refusals dropped or reordered; `access` changed to `"member"`; `banExpiresIn` sent as `0` instead of omitted; the event emitted before success or on refusal;
-`expiresAt` computed from the clock instead of the returned user; `isGlobalAdmin(context.userRole)` dropped; the impersonation refusal dropped; `revalidatePath` aside, every message literal.
+A path removed from `CLOSED_ADMIN_PATHS`; the closed check moved after the superadmin early return; the compare-and-set `where` weakened (the not-suspended or the suspended
+predicate, `lt` vs `lte`/`gte` vs `gt`); the session purge outside the transaction or run when `count === 0`; the event or log emitted when `count === 0` or before commit; the superadmin exclusion
+dropped; the secondary-storage refusal dropped; any of the five refusals dropped or reordered; `access` changed to `"member"`; `banExpires` computed with a wrong factor or from the wrong clock; `isGlobalAdmin(context.userRole)` dropped; the
+impersonation refusal dropped; every message literal.
 
 ## T3. Audit subscribers (optional module `audit-logs`)
 
@@ -217,7 +219,7 @@ Seams:
   key `users.send-password-reset`, `events: ["users.password-reset-sent"]`, failure "Nie udało się wysłać linku do resetu hasła". `run`: `resolveAccountAction`, `createPasswordResetUrl(target.id)`,
   `sendPasswordResetEmail({ to: target.email, resetUrl })`; an `{ error }` delivery → success with `warning: "mail-failed"` and no event.
 - `src/features/users/services/commands/revoke-user-sessions-command.ts`: `revokeUserSessionsCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string }>>`,
-  key `users.revoke-sessions`, `events: ["users.sessions-revoked"]`, failure "Nie udało się unieważnić sesji"; `auth.api.revokeUserSessions({ body: { userId }, headers })` inside `withAdminAccountCommand`.
+  key `users.revoke-sessions`, `events: ["users.sessions-revoked"]`, failure "Nie udało się unieważnić sesji"; `resolveAccountAction`, then `purgeSessions(userId)` (T2 `account-write.ts`), the same secondary-storage refusal as T2.
 - `module.ts` `commands` and `extension-points.json` rows for both.
 
 ### Behaviors
@@ -227,7 +229,7 @@ Seams:
 2. `A` sends a reset to `u1` (email `ann@example.com`) → `{ success: true, data: { userId: "u1" } }`; `sendPasswordResetEmail` called once with `{ to: "ann@example.com", resetUrl: <that URL> }`; one event
    `users.password-reset-sent { userId: "u1" }`; neither the result nor the event contains `ann@example.com`.
 3. Mail returns `{ error: "x" }` → `{ success: true, data: { userId: "u1" }, warning: "mail-failed" }`, no event. A suspended target is allowed.
-4. `revoke`: `A` → `u1` → `{ success: true, data: { userId: "u1" } }`, `revokeUserSessions` called once with `{ userId: "u1" }` inside the scope, event `users.sessions-revoked { userId: "u1" }`; a rejecting `revokeUserSessions` →
+4. `revoke`: `A` → `u1` → `{ success: true, data: { userId: "u1" } }`, `Session` rows of `u1` deleted and no other user's, event `users.sessions-revoked { userId: "u1" }`; a failing purge →
    "Nie udało się unieważnić sesji", no event.
 5. Both commands: refusals, stale role, impersonation, `M`/`O`, service mode and `before` hooks behave as T2 behaviors 3 to 11 (same literals).
 6. Integration: after `revoke` the target's `Session` rows are gone and a request with the old session token and `disableCookieCache: true` returns no session.
@@ -235,7 +237,7 @@ Seams:
 ### Mutations to kill
 
 The expiry or the callback URL changed; the token reused; mail sent to a different address; the `{ error }` branch treated as success without the warning; the event emitted on the warning path;
-the scope not opened for `revokeUserSessions`; any T2 refusal dropped.
+the purge filtered by the wrong user; any T2 refusal dropped.
 
 ## T6. Sign-in experience for a suspended user
 
@@ -250,7 +252,7 @@ Seams: `src/features/auth/components/sign-in-form.tsx`: when `result.error?.code
 2. `{ error: { code: "INVALID_EMAIL_OR_PASSWORD" } }` → `toast.error("Could not sign in")` (en) and the router is not called; a rejected promise → the `errors.connection` text.
 3. Success → `router.push("/dashboard")`.
 4. Both locale files have `error-suspended` and the key sets of `pl.json` and `en.json` stay identical (`src/__tests__/architecture/i18n-keys-exist-in-every-locale.test.ts`).
-5. Integration (real auth, Postgres): `u1` banned through `banUser`; `auth.api.signInEmail` with the right password rejects with status `FORBIDDEN`, `body.code` `"BANNED_USER"`; with a wrong password rejects with
+5. Integration (real auth, Postgres): `u1` banned through `users.ban`; `auth.api.signInEmail` with the right password rejects with status `FORBIDDEN`, `body.code` `"BANNED_USER"`; with a wrong password rejects with
    `INVALID_EMAIL_OR_PASSWORD` (the ban is not revealed); with `banExpires` one second in the past and the right password it succeeds and the row becomes `{ banned: false, banReason: null, banExpires: null }`.
 
 ### Mutations to kill
@@ -308,7 +310,7 @@ users: superadmin `s1`, admin `a1` (member of `org-1`), owner `o1` and member `m
 2. Ban then `u1`'s existing session token is gone; `getOrgContext()` for the old cookie redirects to sign-in; `u1` cannot create a session by sign-in (T6) nor through `auth.api.impersonateUser` as `s1`
    (rejects; no session row created for `u1`).
 3. API key: an `ApiKey` of `org-1` with `createdById: "u1"` still authenticates (`authenticateApiKey(request, scope)` → `{ ok: true }`) after the ban (documents Q8).
-4. Direct endpoints: `auth.api.banUser`, `unbanUser`, `revokeUserSessions`, `setUserPassword` with an admin's headers outside the scope reject `FORBIDDEN` "Ta akcja jest dostępna tylko w panelu użytkowników", also over
+4. Direct endpoints: `auth.api.banUser`, `unbanUser`, `revokeUserSessions`, `setUserPassword` with an admin's or superadmin's headers reject `FORBIDDEN` "Ta akcja jest dostępna tylko w panelu użytkowników", also over
    `POST /api/auth/admin/<path>`; `auth.api.setRole` and `auth.api.revokeUserSession` still work for `a1` on a user.
 5. Query isolation: `getOrganizationMembersQuery` as `o1` omits a user of `org-2` only; `getUserAccountsQuery` as `m1` or `o1` → `notFound`; neither returns a reason to a non-global-admin.
 6. Event origin and audit (skipped with `describe.skipIf` when `src/features/audit-logs` is absent): a ban by `a1` while `org-1` is active writes one `user.suspended` row in `org-1`, none in `org-2`.
@@ -318,7 +320,7 @@ users: superadmin `s1`, admin `a1` (member of `org-1`), owner `o1` and member `m
    the first three reject `UNAUTHORIZED`; `get-session` is pinned to its observed behavior (accepted per D9). A path that is already rejected before any change drops its gate entry.
 9a. Users query with a demoted admin: `a1` demoted to `user` with the cache still valid → `getUserAccountsQuery` → `notFound()`, no ban reason returned.
 9. Stale role: after `a1` is demoted to `user` (role write, cookie cache not yet expired), `sendPasswordResetCommand` as `a1` → `"Brak uprawnień"` and no mail.
-10. Concurrency: two simultaneous `users.ban` of `u1` by `a1` and `s1` → both resolve; `u1` ends `banned: true`; at least one `users.banned` event; no thrown error.
+10. Concurrency: the T2 behaviors 10d and 10e run here at integration level with 20 repetitions each (no flaky outcome: the invariant "events equal successes" always holds).
 
 ### Implementation (conditional, after the red run of 8)
 
@@ -353,7 +355,7 @@ Run locally on an isolated Compose project (a distinct project name and ports, s
 **Branch:** `docs/suspension` · **Depends on:** T1..T9 merged · **Versions:** none.
 
 - `docs/adrs/82-account-suspension-uses-the-native-better-auth-ban-and-admin-account-actions-are-audited-commands.md` (next free number at merge; 77 and 79 are reserved) from `docs/adrs/TEMPLATE.md`: decisions D1, D2, D3,
-  D7, D8, D9 with the final answers to Q1..Q15; row in `docs/adrs/README.md`; amendments to ADR-62 (the four `global-admin` commands and `COMMAND_ONLY_ADMIN_PATHS`) and ADR-61 (the four core events).
+  D3b, D7, D8, D9 with the final answers to Q1..Q17; row in `docs/adrs/README.md`; amendments to ADR-62 (the four `global-admin` commands and `CLOSED_ADMIN_PATHS`) and ADR-61 (the four core events).
 - Lesson `docs/lessons/a-ban-deletes-sessions-but-the-cookie-cache-keeps-get-session-answering.md` (front matter `areas: [architecture]`), one line under `### architecture` in `docs/lessons.md`.
 - `EXTENSION_POINTS.md` regenerated by `npm run gato -- generate` (no hand edit); `AGENTS.md` Task Router unchanged unless the owner asks (the budget test limits it).
 - Release note: the squash commits use `feat(users): ...` and `feat(audit-logs): ...`; the release workflow's changelog carries the wording of spec section 10.
@@ -368,6 +370,7 @@ Run locally on an isolated Compose project (a distinct project name and ports, s
 
 ## Decisions to flag in the PRs
 
+- The write path is Prisma with a compare-and-set, not the plugin API (spec D3b, Q17).
 - The direct better-auth admin endpoints for the four actions are closed for every caller (D7), which changes behavior for any project that calls them.
 - `users.send-password-reset` builds its own reset URL (D8) instead of `requestPasswordReset`, to report mail failure.
 - Command result messages stay Polish literals (Q14).

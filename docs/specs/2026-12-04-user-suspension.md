@@ -128,9 +128,9 @@ the UI and shown in a toast, like `users.invite`); the English gloss is in brack
 
 ### 6.1 Data model
 
-**D1.** No new columns, no migration. Suspension is `User.banned` + `banReason` + `banExpires`, written only through
-`auth.api.banUser` / `auth.api.unbanUser` called server-side with the request headers, so the plugin's own checks and
-session deletion stay the single implementation.
+**D1.** No new columns, no migration. Suspension is `User.banned` + `banReason` + `banExpires`, the plugin's native columns, so its
+enforcement at session creation (section 3) keeps working untouched. The **write path** is ours (Q17): one `prisma.$transaction` per
+command with a compare-and-set on the user row (D3b), not `auth.api.banUser` / `unbanUser` / `revokeUserSessions`.
 
 **D2.** Effective status is computed, never read from `banned` alone: `isSuspended(user, now) = banned === true &&
 (banExpires === null || banExpires >= now)`. `>=` matches the plugin, which treats a ban as expired only when
@@ -145,7 +145,7 @@ its own `"use server"` file under `src/features/users/services/commands/`, retur
 
 | Key | Input | Result data | Events |
 | --- | --- | --- | --- |
-| `users.ban` | `{ userId, reason (1..500, trimmed), duration: "1d" \| "7d" \| "30d" \| "indefinite" = "indefinite" }` | `{ userId, banExpires: string \| null }` (ISO), plus `warning?: "sessions-not-revoked"` (D3b) | `users.banned` |
+| `users.ban` | `{ userId, reason (1..500, trimmed), duration: "1d" \| "7d" \| "30d" \| "indefinite" = "indefinite" }` | `{ userId, banExpires: string \| null }` (ISO) | `users.banned` |
 | `users.unban` | `{ userId }` | `{ userId }` | `users.unbanned` |
 | `users.send-password-reset` | `{ userId }` | `{ userId }` plus `warning?: "mail-failed"` | `users.password-reset-sent` |
 | `users.revoke-sessions` | `{ userId }` | `{ userId }` | `users.sessions-revoked` |
@@ -186,28 +186,51 @@ admins banning each other at the same instant; documented, with the recovery `UP
 | self, any role | no | no | no |
 | org owner / org admin / member | no: `Brak uprawnień`, no data | | |
 
-**D3b. Partial failure of `users.ban`.** In `banUser` the `updateUser` and the `deleteUserSessions` are two separate adapter calls, not
-one transaction (`plugins/admin/routes.mjs`), so the ban can persist and the session deletion fail. When `banUser` throws, the
-command re-reads the target: if it is not suspended, the result is the plain failure "Nie udało się zawiesić konta" with no event;
-if it is suspended, the command retries `revokeUserSessions` once (in the scope), emits `users.banned` for the persisted ban and
-returns `{ success: true, data, warning: "sessions-not-revoked" }` when the retry also failed (the toast names the remaining
-step: use "Sign out everywhere"). A later `users.ban` is refused as already suspended; the recovery is `users.revoke-sessions`,
-which is allowed for a suspended target and emits its own event.
+**D3b. Atomic, attributable write (replaces calling `banUser`).** Verified in better-auth 1.7.27 (`plugins/admin/routes.mjs`,
+`db/internal-adapter.mjs`): `banUser` does `updateUser` then `deleteUserSessions` as two separate adapter calls, with no transaction
+and no check of the current state, so (a) a failure between them leaves a persisted ban with live sessions, and (b) a reread-and-retry
+recovery cannot tell whose write persisted, so with two admins it could emit an event, an audit row and a session purge for an action
+the caller did not perform, or after another admin's unban. The commands therefore write through Prisma, with these rules:
+
+- `users.ban`: in one `prisma.$transaction`, `tx.user.updateMany({ where: { id, OR: [{ banned: false }, { banned: null }, { banExpires: { lt: now } }] }, data: { banned: true, banReason: reason, banExpires } })`
+  (for a non-superadmin actor the `where` also excludes `role` containing `superadmin`), and only when `count === 1`
+  `tx.session.deleteMany({ where: { userId } })`. `banExpires` is `now + seconds` (the plugin's `getDate(banExpiresIn, "sec")`), `null` for `indefinite`.
+  The reason is always supplied (required), so the plugin default `"No reason"` never applies.
+- `users.unban`: `tx.user.updateMany({ where: { id, banned: true, OR: [{ banExpires: null }, { banExpires: { gte: now } }] }, data: { banned: false, banReason: null, banExpires: null } })`,
+  sessions untouched.
+- `users.revoke-sessions`: `prisma.session.deleteMany({ where: { userId } })` (idempotent, no compare-and-set; the event says this call ran).
+- **Rule A (attribution):** `count === 1` means this call applied the change; only then are the event and the `info` log line emitted, after the
+  transaction committed. `count === 0` re-reads once only to pick the message: superadmin now (a role change raced) → "Konto serwisowe może
+  zmieniać tylko superadmin"; else `ban` → "Konto jest już zawieszone", `unban` → "Konto nie jest zawieszone"; no event, no log line.
+- **Rule B (no mixed state):** the session purge is in the transaction, so a failure rolls the ban back and the result is the plain failure
+  "Nie udało się zawiesić konta" with no event. There is no partial state and no retry path.
+- **Rule C (no stale revoke):** an unban that commits first makes the ban's compare-and-set find `count === 0` (it re-applies only if the
+  caller sends a new request), so no session created after an unban is deleted by a ban that lost the race. Events of concurrent commands
+  have no ordering guarantee between each other; consumers read current state, not the event order.
+- Known tiny race, accepted: a sign-in that read the user before the ban committed can still create a session right after the purge; the
+  admin's remedy is `users.revoke-sessions`. The plugin's own `banUser` has the same window.
+- **What is given up by not calling the plugin:** its `user: ["ban"]` / `session: ["revoke"]` permission check (replaced by the
+  `global-admin` guard plus `isGlobalAdmin(context.userRole)`, D3.2), its self-ban and superadmin `before` hook rules (replaced by
+  `accountActionRefusal`, D3.4/D3.5), `databaseHooks.user.update` and `session.delete` hooks of **projects' own plugins** (the core app
+  registers none: `index.ts` has only `user.create` and `session.create`; a project plugin that listens to them would no longer see
+  suspensions, covered by the events), and `refreshUserSessions` / secondary-storage session deletion (the core app has no
+  `secondaryStorage`; a project that configures one must not use these commands, so each command fails closed with
+  "Nie udało się zawiesić konta" and an `error` log when `auth.options.secondaryStorage` is set). `User` and `Session` have no
+  `organizationId`, so the tenant-scope guard does not apply to these writes (AGENTS.md), and the commands take no organization from input.
 
 **D3c. Log line.** Every successful command writes `logger.info("[USERS] account action", { action, actorUserId, userId })`
 (ids only, no reason, no email), so installations without `audit-logs` still have an operational trace.
 
-**D6. Idempotence and races.** Ban and unban set states, so no compare-and-set. Two admins banning the same user: the second
-gets "Konto jest już zawieszone" or, in the race, overwrites reason and expiry harmlessly; at most two `users.banned`
-events. Re-banning to change the reason or duration is done by `users.unban` then `users.ban`.
+**D6. Idempotence and races.** Closed by D3b rules A to C, not by convention: two admins banning the same user, one succeeds (`count === 1`, one
+event) and the other gets "Konto jest już zawieszone"; a ban racing an unban resolves to whichever commits first, and the loser is refused
+without side effects. Re-banning to change the reason or duration is done by `users.unban` then `users.ban`.
 
-**D7. Direct endpoints (Q13).** A new `AsyncLocalStorage` scope `withAdminAccountCommand(run)`
-(`src/shared/lib/auth/admin-command-scope.ts`, shared through a `globalThis` symbol exactly like `invite-signup-scope.ts`,
-for the same bundling reason) wraps the four `auth.api.*` calls. The existing `before` hook rejects
-`/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-sessions` and `/admin/set-user-password` when the scope is not
-open ("Ta akcja jest dostępna tylko w panelu użytkowników" [only available on the users page]), for every role including
-superadmin. `set-user-password` thus has no caller at all (section 7.4). `/admin/revoke-user-session` (one session),
-`/admin/list-user-sessions`, `set-role`, `remove-user`, `update-user` are untouched.
+**D7. Direct endpoints (Q13).** No command calls the plugin's endpoints any more (D3b), so no `AsyncLocalStorage` scope is needed. The
+existing `before` hook (`admin-access.ts`) rejects `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-sessions` and
+`/admin/set-user-password` unconditionally, for every role including superadmin ("Ta akcja jest dostępna tylko w panelu użytkowników"
+[only available on the users page]), through a new `CLOSED_ADMIN_PATHS` list checked before the superadmin early return. `set-user-password`
+thus has no caller at all (section 7.4). `/admin/revoke-user-session` (one session), `/admin/list-user-sessions`, `set-role`, `remove-user`,
+`update-user` are untouched.
 
 **D8. Password reset (Q7).** `users.send-password-reset` does not use `auth.api.requestPasswordReset`: that endpoint
 mails through `runInBackgroundOrAwait`, so the command could not report a failed mail. It mirrors `users.invite`: a new
@@ -222,7 +245,7 @@ event or audit row.
   `bannedUserMessage` set to a neutral Polish sentence (API clients), and the sign-in form maps `error.code === "BANNED_USER"`
   to `auth.error-suspended` (pl "Twoje konto jest zawieszone. Skontaktuj się z administratorem.", en "Your account is
   suspended. Contact an administrator."). No reason and no date are shown (Q4). A wrong password still gives `error-sign-in`.
-- **Existing sessions.** `banUser` deletes every session row of the user, including impersonation sessions others hold for
+- **Existing sessions.** The ban command deletes every session row of the user in the same transaction, including impersonation sessions others hold for
   them. Server pages and commands that call `getOrgContext()` (the whole `(app)` layout) fail at once and redirect to
   sign-in. **Inferred window:** a stale session-data cookie stays valid to `getSession` with the cache for up to 5 minutes;
   `/admin/*` endpoints are immune (`adminMiddleware` is authoritative) but `/organization/*` endpoints use the cached
@@ -346,7 +369,7 @@ user id). In single-organization mode the global admins are the organization's a
 "never suspend the billing contact"); the four events; the existing `users.table.columns` and `users.table.row-actions`
 slots; component handle unchanged. `EXTENSION_POINTS.md` is generated.
 
-**Security review points:** (1) the direct admin endpoints (D7); (2) cookie-cache windows for `/organization/*`, `/update-user`, `/list-accounts` (D9, `/get-session` accepted) and for
+**Security review points:** (1) the direct admin endpoints (D7) and the write path that bypasses the plugin API (D3b, Q17); (2) cookie-cache windows for `/organization/*`, `/update-user`, `/list-accounts` (D9, `/get-session` accepted) and for
 the role read of `getAdminUserOrNull` (D3.2, also governing the ban fields of the users query, section 8); (3) impersonation actor attribution (D3.1); (4) a banned user's API keys (Q8);
 (5) an audit row in the actor's organization carrying the reason, visible to that organization's owners (Q15); (6) enumeration:
 the ban is revealed only after a correct password; (7) the self-ban race (D4); (8) no tenant guard applies to `User`, so
@@ -403,12 +426,18 @@ authoritative reads (`getOrgContext`, `/admin/*`) stop at once". Docs-site pages
     decoration.
 14. **Command result language.** Keep Polish literals like `users.invite`, or move command messages to i18n. Recommend **keep**
     (a repository-wide change, not this feature).
-16. **Audit without the `audit-logs` module?** A: audit is conditional on the module plus an `info` log line with ids (D3c). B: a core
-    audit writer. C: the users module depends on `audit-logs`. Recommend **A**: it keeps the module-independence rule and the event is
-    the extension point.
 15. **Reason in the audit row in multi-org?** The row lands in the actor's organization, visible to its owners. A: keep the
     reason. B: omit it when `MULTI_ORG=true`. C: file the row nowhere but the users page. Recommend **A**, because the audit
     row's purpose is the reason, and revisit if a deployment hosts unrelated tenants with a shared admin.
+16. **Audit without the `audit-logs` module?** A: audit is conditional on the module plus an `info` log line with ids (D3c). B: a core
+    audit writer. C: the users module depends on `audit-logs`. Recommend **A**: it keeps the module-independence rule and the event is
+    the extension point.
+17. **Write path off the better-auth plugin API?** A: keep `auth.api.banUser` / `unbanUser` / `revokeUserSessions` (native, keeps project
+    plugin hooks and secondary storage working, but two non-atomic calls and a reread that cannot attribute a concurrent write, so the audit can
+    describe an action the caller did not perform). B: write `banned`, `banReason`, `banExpires` and the session purge through one Prisma
+    transaction with a compare-and-set (D3b); the native columns and the plugin's sign-in enforcement stay. Recommend **B**: correctness of
+    attribution and atomicity outweigh the cost, which is that project plugins' user-update and session-delete hooks and secondary storage are
+    not triggered (documented, fail closed on secondary storage).
 
 ## 12. Later: per-organization suspension (spec stub, not planned)
 
@@ -423,7 +452,7 @@ page of this spec stays global.
 ## 13. Phased plan outline
 
 1. **P1 Contracts:** schemas, `isSuspended`, `accountActionRefusal`, events (T1).
-2. **P2 Commands:** ban, unban, command-only admin endpoints, then password reset and revoke (T2, T5); audit subscribers (T3).
+2. **P2 Commands:** ban, unban, closed admin endpoints, then password reset and revoke (T2, T5); audit subscribers (T3).
 3. **P3 Read side and sign-in:** list and members queries, sign-in message (T4, T6).
 4. **P4 UI:** column, menu, dialogs, members badge (T7).
 5. **P5 Hardening:** isolation and security integration suite, cookie-cache gate (T8).
