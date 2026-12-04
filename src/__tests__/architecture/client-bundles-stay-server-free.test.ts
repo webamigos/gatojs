@@ -101,12 +101,30 @@ describe("findServerImportsInClient", () => {
     ).toEqual([]);
   });
 
-  it("lista modułów auth bezpiecznych dla klienta ma dokładnie trzy pozycje", () => {
+  it("lists exactly four auth modules that are safe for the client", () => {
     expect([...CLIENT_SAFE_AUTH_MODULES].sort()).toEqual([
       "@/shared/lib/auth/client",
       "@/shared/lib/auth/permissions",
       "@/shared/lib/auth/roles",
+      "@/shared/lib/auth/safe-next-path",
     ]);
+  });
+
+  it("allows the safe-next-path helper in a client module but still reports the auth helpers module", () => {
+    expect(
+      findServerImportsInClient(
+        client(
+          'import { safeNextPath } from "@/shared/lib/auth/safe-next-path";',
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      findServerImportsInClient(
+        client(
+          'import { safeNextPath } from "@/shared/lib/auth/safe-next-path";\nimport { x } from "@/shared/lib/auth/helpers";',
+        ),
+      ),
+    ).toEqual(["@/shared/lib/auth/helpers"]);
   });
 
   it("pozostałe moduły auth są zakazane", () => {
