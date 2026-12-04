@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# The update-from-previous-release job: a project created from the previous release's tree is
+# moved to the checked-out tree by the checked-out CLI. Everything comes from the checkout
+# (tags included) and git archive; no published package and no GitHub access.
+set -euo pipefail
+# shellcheck source=scripts/gato/ci/lib.sh
+. "$(dirname "$0")/lib.sh"
+
+previous_tag() {
+  local tag
+  tag="$(
+    git -C "$GITHUB_WORKSPACE" tag --merged HEAD --list 'v[0-9]*' --sort=-v:refname |
+      grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' |
+      grep -vxFf <(git -C "$GITHUB_WORKSPACE" tag --points-at HEAD) |
+      head -n 1
+  )" || true
+  [ -n "$tag" ] || fail "no release tag older than HEAD is reachable; the checkout needs fetch-depth: 0"
+  echo "$tag"
+}
+
+commit_project() {
+  git -C "$OLD_PROJECT" add -A
+  git -C "$OLD_PROJECT" commit -q --no-verify -m "$1"
+}
+
+prepare() {
+  local tag next
+  tag="$(previous_tag)"
+  next="$(next_version)"
+
+  mkdir -p "$PREVIOUS_SOURCE"
+  git -C "$GITHUB_WORKSPACE" archive "$tag" | tar -x -C "$PREVIOUS_SOURCE"
+  # the CLI lists the kit's files with git ls-files, so the unpacked tree must be a repository
+  git -C "$PREVIOUS_SOURCE" init -q
+  git -C "$PREVIOUS_SOURCE" add -A
+  node "$PREVIOUS_SOURCE/.gato/bin/gato.mjs" create "$OLD_PROJECT" \
+    --source "$PREVIOUS_SOURCE" --yes --no-install --no-git
+  git -C "$OLD_PROJECT" init -q
+  commit_project "chore: gatojs ${tag#v}"
+
+  git clone -q "$GITHUB_WORKSPACE" "$SOURCE"
+  (cd "$SOURCE" && node gato/release/set-gato-version.mjs "$next")
+  git -C "$SOURCE" commit -q --no-verify -am "chore(release): $next"
+  git -C "$SOURCE" tag "v$next"
+  echo "Project from $tag in $OLD_PROJECT, source in $SOURCE tagged v$next"
+}
+
+update() {
+  local next
+  next="$(next_version)"
+  (
+    cd "$OLD_PROJECT"
+    node "$SOURCE/.gato/bin/gato.mjs" update "$next" \
+      --from-source "$SOURCE" --source "$SOURCE" --no-install
+  )
+  commit_project "chore: update to gatojs $next"
+}
+
+verify() {
+  (
+    cd "$OLD_PROJECT"
+    npm install --no-audit --no-fund
+  )
+  commit_project "chore: install dependencies"
+  (
+    cd "$OLD_PROJECT"
+    npm run gato -- generate
+    git diff --exit-code
+    npm run gato -- doctor --files
+    npm run typecheck
+  )
+}
+
+case "${1:-}" in
+  prepare) prepare ;;
+  update) update ;;
+  verify) verify ;;
+  *) fail "usage: update-previous-release.sh prepare|update|verify" ;;
+esac
