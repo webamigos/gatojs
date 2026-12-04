@@ -201,7 +201,7 @@ Seams (all named exports, pure, no imports from Next or React):
 7. `capEntryBytes({ text: "x".repeat(40000) })` is `"[TRUNCATED]"`; a 100-byte object is returned as is. Multibyte: `{ text: "漢".repeat(12000) }` (about 12 000 UTF-16 units but 36 000 UTF-8 bytes) is `"[TRUNCATED]"`;
    `{ text: "漢".repeat(10000) }` (30 000 bytes) is returned as is; an object of exactly 32 768 bytes is returned as is, one of 32 769 is truncated.
 8. Property (`test.prop`): for any generated JSON value within the limits and any sensitive key at any depth, the output holds `"[REDACTED]"`
-   there and the original value nowhere; `redact(redact(x))` equals `redact(x)` for inputs within the limits (outside them the truncation marker
+   at that path and the original sensitive value (generated as a unique string of at least 8 characters that is not the marker and does not occur in any other field of the input) nowhere in the output; other fields keep their values; `redact(redact(x))` equals `redact(x)` for inputs within the limits (outside them the truncation marker
    is itself an item, so idempotence is claimed only inside them).
 9. Jobs: `isSensitiveKey("hashedKey")`, `("api-key")`, `("privateKey")` are `true`; the registry check in `src/shared/lib/jobs/registry.ts` still
    reports `payload key password looks sensitive`.
@@ -538,7 +538,7 @@ Seams (`src/features/devtools/services/`, no React, no `next/*` except `headers`
 
 1. Entries `A1, A2` for session A, `B1` for B, one unattributed `U` (seqs 1, 2, 3, 4): `entriesFor(A, { since: 0, limit: 100, loopback: false })` has seqs `[1, 2]`; B `[3]`;
    A with `loopback: true` `[1, 2, 4]`; a stranger id gets `[]`.
-2. 2001 entries in one session keep seqs 2 to 2001 (the oldest dropped); an entry of 40 000 characters (or 12 000 multibyte characters, over 32 768 UTF-8 bytes) is stored as `"[TRUNCATED]"` data; a session over 5 MB drops the oldest first.
+2. 2001 entries in one session keep seqs 2 to 2001 (the oldest dropped); an entry whose redacted strings total over 32 768 UTF-8 bytes (for example 20 keys of 2 000 characters, or 6 keys of 2 000 multibyte characters) is stored as `"[TRUNCATED]"` data; a single 40 000-character string is cut to 2 000 characters by redaction before the byte cap runs and the entry is stored; a session over 5 MB drops the oldest first.
 3. The ninth session evicts the least recently used one (`renewSession` on a session makes it the most recent); a session idle for 30 minutes and 1 second is gone after `sweep()`, one idle 29 minutes is not.
 4. The unattributed buffer keeps the newest 500.
 5. The sink is installed on the first `openSession` and removed after the last session expires (`devtoolsProbe.isActive()` is `false` again); before the first session `devtoolsProbe.record` builds nothing.
@@ -606,7 +606,7 @@ Seams:
   `stream/route.ts` `GET stream?since=<seq>`: `text/event-stream`, `Cache-Control: no-store, no-transform`, first `retry: 1000`, then `event: hello` with `data: {"epoch":"<epoch>","lastSeq":<n>}`; entries as `id: <epoch>:<seq>`, `event: entry`, `data: <json>`,
   batched every 100 ms after `await collector.settled()`; a comment `: heartbeat` every 5 s (the interval the spike observed; the spec's 15 s is superseded); timers cleared on `request.signal` abort; the session is renewed on every tick.
   `entries/route.ts` `GET entries?since=<seq>&limit=<n>` (limit default 200, at most 1000, a non-number is `400`) returning `{ epoch, entries, lastSeq }`, and `DELETE entries` (clears the caller's buffer, `204`).
-  `snapshot/route.ts` `GET` returning `readSnapshot()`. Every handler's first statement is `if (!isModuleEnabled("devtools")) { return devtoolsNotFound(); }` (D6), then the guard.
+  `snapshot/route.ts` `GET` returning `readSnapshot()` (`requireSession: true`: the snapshot lists installed modules, versions and env presence, so it takes the same session boundary as the other data routes). Every handler's first statement is `if (!isModuleEnabled("devtools")) { return devtoolsNotFound(); }` (D6), then the guard.
 - Resume rule: a `Last-Event-ID` of `<epoch>:<seq>` with the current epoch resumes at `seq + 1`; a different or malformed epoch sends `event: reset` with `data: {"epoch":"<current>"}` first and then everything from `seq` 1 (spike finding 4); `since` is used when there is no header.
 - D8 check (first step, reported in the PR body): in `next dev`, does a route handler's `Request` carry `x-forwarded-for` (Next fills it from the socket address when the client sent none; checked in the 16.4.6 source, not yet at runtime)? Request it with `curl` from `127.0.0.1` and from the machine's LAN address. `loopback` in the guard result is `isLoopbackRequest(request.headers)` (T6). If the header is not visible, `loopback` is always `false`: unattributed entries are never shown, the console keeps working with attributed entries only, and Q4's fallback is not used.
 
@@ -616,12 +616,12 @@ Seams:
    with one identical body, and the collector is untouched; the same with the module disabled.
 2. In development: `Host: localhost:3000` passes the guard (loopback or not); `Host: localhost.evil.example`, `Host: evil.example`, a missing `Host` are `404`; with `APP_URL=http://dev.example.test:3000`, `Host: dev.example.test:3000` passes.
    `Sec-Fetch-Site: cross-site`, `same-site`, `none` are `404`; `same-origin` and an absent header pass. The three refusals return the same body as the disabled case.
-3. `GET stream` without a cookie, with an unknown id, or with an expired session is `401`; `DELETE entries` without a cookie is `401` and clears nothing; `GET snapshot` needs no session (`200`) but passes the other checks.
+3. `GET stream` without a cookie, with an unknown id, or with an expired session is `401`; `DELETE entries` without a cookie is `401` and clears nothing; `GET snapshot` without a cookie is `401` and with a live session `200`.
 4. `POST session` over `http://localhost:3000` sets `gato_devtools` with `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Secure`; over `https://` it adds `Secure`; the id is 32 hex characters; a second call with the cookie keeps the id. The response has `Cache-Control: no-store` and no `Access-Control-Allow-Origin`.
 5. Stream: session A has entries 1 to 10; `Last-Event-ID: <epoch>:7` yields first an entry with id `<epoch>:8`, then 9 and 10; `Last-Event-ID: old:7` yields `event: reset` and then ids 1 to 10; `since=5` without the header yields ids 6 to 10; the stream sends `: heartbeat` at 5 s (fake timers) and stops
    its timers when the request aborts (no pending timer afterwards); session B never receives A's entries, whatever `since` it sends.
 6. `entries?since=0&limit=3` returns at most 3 entries and `lastSeq` equal to the last returned seq; `limit=abc` is `400`; `DELETE` then `GET` returns `[]` for the caller and still the other session's entries for the other.
-7. `snapshot` carries the `schemaVersion: 1` snapshot of T7 and no env value.
+7. `snapshot` (with a live session) carries the `schemaVersion: 1` snapshot of T7 and no env value.
    7a. Loopback flag: `Host: localhost:3000` with `x-forwarded-for: 127.0.0.1` gives `loopback: true`; the same Host without `x-forwarded-for`, with `203.0.113.5`, or with `127.0.0.1, 203.0.113.5` gives `loopback: false` (and still passes the guard); with `loopback: false` an entry recorded without a session is not returned by `entries` or `stream`, with `true` it is. `POST session` with `Origin: http://evil.example` and `Host: localhost:3000` is `404`; with `Origin: http://localhost:3000` or no `Origin` it passes.
 8. The existing architecture test `src/__tests__/architecture/module-entry-points-check-enabled.test.ts` passes for the new handlers without an allowance (D6); `src/__tests__/proxy-matcher.test.ts` still shows `/api/gato/devtools/*` unmatched by the intl proxy.
 
@@ -744,12 +744,12 @@ Docs and website: T19. Generated files: none.
 
 Seams:
 
-- `src/features/devtools/contracts/entry-store.ts` (pure): `createEntryStore(options: { maxEntries: number })` with `append(entries: DevtoolsEntry[]): void`, `reset(epoch: string): void`, `clear(): void`, `snapshot(): { epoch: string | null; entries: DevtoolsEntry[]; lastSeq: number; counts: Record<string, number> }`, `subscribe(listener): () => void`;
+- `src/features/devtools/contracts/entry-store.ts` (pure): `createEntryStore(options: { maxEntries: number })` (`lastSeq` is the server resume cursor: the highest `seq` of an entry with `seq >= 1`; browser records, which have `seq < 0`, never change it) with `append(entries: DevtoolsEntry[]): void`, `reset(epoch: string): void`, `clear(): void`, `snapshot(): { epoch: string | null; entries: DevtoolsEntry[]; lastSeq: number; counts: Record<string, number> }`, `subscribe(listener): () => void`;
   `filterEntries(entries, filter: { kind?: string; text: string; page: string | null }): DevtoolsEntry[]` (case-insensitive substring over the entry's JSON; `page` filter compares the path with its locale prefix removed);
   `unseenSeverity(entries: DevtoolsEntry[], lastSeenSeq: number): "error" | "hint" | null` (error: a `command` with `success: false`, an `event` subscriber with outcome `error` or a `rejected` event, a `tenant-scope` refusal, a `log` of level `error`; hint: a `query` entry that `queryHints` (T10) flags);
   `groupByRequest(entries): { requestId: string | null; entries: DevtoolsEntry[] }[]`.
 - `client/use-entries.ts`: the hook the tabs use (`useEntries(kind)`); `client/stream-client.ts`: `connectDevtoolsStream(deps: { fetch; EventSource; store; onStatus })` that `POST`s the session, opens `EventSource("/api/gato/devtools/stream?since=<lastSeq>")` (the browser resends `Last-Event-ID` itself), handles `hello`, `entry` and `reset` (clear the store and set the epoch), and on a closed connection falls back to polling `GET entries?since=<lastSeq>` every 2 s and retries the stream every 10 s; a `401` re-runs `POST session`.
-- `client/window-sink.ts`: installs `globalThis[DEVTOOLS_SINK_KEY]` in the browser so client-side probe records (T5b/T5c) enter the same store (`session: null`, `at` now, `page` from `location.pathname`, redaction through `redact` from T1, which is client-safe).
+- `client/window-sink.ts`: installs `globalThis[DEVTOOLS_SINK_KEY]` in the browser so client-side probe records (T5b/T5c) enter the same store (`session: null`, `seq` a client-local negative counter `-1`, `-2`, ... so it never collides with a server seq and never moves `lastSeq`, `at` now, `page` from `location.pathname`, redaction through `redact` from T1, which is client-safe).
 - The button's status dot (red or amber) from `unseenSeverity` and the 300 ms pupil narrowing (off under `prefers-reduced-motion`) in `client/button.tsx`; panel header actions: pause, clear (`DELETE entries`), "this page only".
 
 ### Behaviors
@@ -759,6 +759,7 @@ Seams:
 3. `unseenSeverity`: a failed command after `lastSeenSeq` is `"error"`; only a slow query is `"hint"`; both is `"error"`; entries at or before `lastSeenSeq` give `null`.
 4. `groupByRequest` keeps first-seen order of requests and puts `requestId: null` entries in their own group.
 5. Stream client with fakes: the first connection POSTs the session and opens the stream with `since=0`; a `reset` event with a new epoch clears the store and later entries (ids `e2:1`, `e2:2`) are appended; after the stream errors the client polls `entries?since=<lastSeq>` and appends the result; a `401` from polling triggers one `POST session`; closing the console (unmount) closes the source and clears the timers.
+7. Cursor: server entries with seqs 1 and 2 give `snapshot().lastSeq` `2`; two browser records appended by `window-sink` (seqs `-1`, `-2`) leave it `2`; a server entry with seq 3 makes it `3`; a poll `entries?since=2` after the browser records still returns seq 3, and `clear()` keeps `lastSeq`.
 6. `window-sink`: a `slot` record in the browser appears in the store with the redacted data; `devtoolsProbe.isActive()` is `true` while the console is mounted and `false` after unmount.
 
 ### Security rules
