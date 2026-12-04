@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetSession, mockRedirect } = vi.hoisted(() => ({
+const { mockGetSession, mockRedirect, mockLogger } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
+  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   mockRedirect: vi.fn((args: unknown) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { args });
   }),
@@ -10,6 +11,7 @@ const { mockGetSession, mockRedirect } = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers({ cookie: "session=abc" })),
 }));
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
 vi.mock("@/i18n/routing", () => ({ redirect: mockRedirect }));
 vi.mock("@/shared/lib/auth", () => ({
@@ -29,6 +31,35 @@ describe("getAdminUserOrNull", () => {
   beforeEach(() => {
     mockGetSession.mockReset();
     mockRedirect.mockClear();
+    mockLogger.warn.mockClear();
+  });
+
+  it("logs one warning with the refused user's id when a non-admin is refused", async () => {
+    mockUser("user");
+
+    await getAdminUserOrNull();
+
+    expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      "global admin access refused",
+      { userId: "u1" },
+    );
+  });
+
+  it("logs no warning for an admin", async () => {
+    mockUser("admin");
+
+    await getAdminUserOrNull();
+
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+  });
+
+  it("logs no warning when there is no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+
+    await expect(getAdminUserOrNull()).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(mockLogger.warn).not.toHaveBeenCalled();
   });
 
   it("globalny admin → zwraca użytkownika", async () => {
