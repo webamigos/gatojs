@@ -175,7 +175,7 @@ attempts, stack traces. It complements `/admin/jobs` for operators who need to i
 
 **Exposure rules.** The dashboard shows payloads (identifiers, by rule) and stack traces, so it is for operators only:
 
-- the kit's Compose files never publish the worker port;
+- the GatoJS Compose files never publish the worker port;
 - the Helm chart never renders an Ingress for the worker: `worker.dashboard.enabled` only creates a ClusterIP Service
   (reach it with `kubectl port-forward`);
 - a Railway worker service gets no public domain: use `railway connect` or the private network;
