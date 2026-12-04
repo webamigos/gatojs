@@ -14,7 +14,7 @@ import {
 } from "./args.js";
 import { addFromSource } from "./commands/add.js";
 import { create } from "./commands/create.js";
-import { doctorFiles } from "./commands/doctor.js";
+import { doctorFiles, doctorJobs } from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
@@ -163,12 +163,18 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "doctor") {
-    parseDoctorArgs(argv.slice(1));
-    const { exitCode } = await doctorFiles({
-      projectDir: process.cwd(),
-      cli: commandPrefix(identity.distribution),
-      log: console.log,
-    });
+    const doctorArgs = parseDoctorArgs(argv.slice(1));
+    let exitCode: 0 | 1 = 0;
+    if (doctorArgs.files) {
+      ({ exitCode } = await doctorFiles({
+        projectDir: process.cwd(),
+        cli: commandPrefix(identity.distribution),
+        log: console.log,
+      }));
+    }
+    if (doctorArgs.jobs) {
+      await doctorJobs({ projectDir: process.cwd(), log: console.log });
+    }
     return exitCode;
   }
   if (command === "eject") {
