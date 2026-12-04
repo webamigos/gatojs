@@ -126,8 +126,13 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `audit-logs.prune` | audit-logs | stable | Deletes an organization's audit log entries older than the configured number of days |
+| `audit-logs.prune-dispatch` | audit-logs | stable | Enqueues audit-logs.prune for each organization with the configured retention |
+| `jobs.organization-schedules-tick` | jobs | experimental | Every minute, enqueues the organization schedules that are due; runs one at a time |
 | `jobs.outbox-prune` | jobs | experimental | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 | `jobs.purge-organization` | jobs | experimental | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
+| `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
+| `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |
 
 ## Schedules
 
@@ -135,4 +140,7 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `audit-logs.prune-daily` | audit-logs | stable | Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default |
+| `jobs.organization-schedules-tick-minutely` | jobs | experimental | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
 | `jobs.outbox-prune-daily` | jobs | experimental | Runs jobs.outbox-prune every day at 04:15, enabled by default |
+| `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |

@@ -18,5 +18,21 @@
       "stability": "stable",
       "description": "Delete files uploaded by other members (default: owner, admin)"
     }
+  },
+  "jobs": {
+    "uploads.orphans": {
+      "stability": "stable",
+      "description": "Deletes an organization's orphaned files older than the grace period, up to a per-run limit"
+    },
+    "uploads.orphans-dispatch": {
+      "stability": "stable",
+      "description": "Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files"
+    }
+  },
+  "schedules": {
+    "uploads.orphans-daily": {
+      "stability": "stable",
+      "description": "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default"
+    }
   }
 }
