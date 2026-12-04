@@ -63,3 +63,24 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - The insert happens after the operation's transaction, when the event is emitted: a crash between the commit and the insert loses the row. A command that needs atomicity enqueues the job itself with `tx`.
 - A failed insert (no job runtime, a payload the job rejects, a database error) goes through the same "Event subscriber failed" log as any subscriber.
 - The job registry rejects a queued subscriber on an unknown job, on a system job, in a module that does not require `jobs`, and on `organizations.deleted`.
+
+## Amendment (jobs, 2026-12-04)
+
+- **`jobs.failed`.** The `jobs` module declares the event `jobs.failed` `{ job, jobId, attempts, reason }` (`reason`
+  truncated to 500 characters). It is emitted for an organization job that ended in BullMQ's failed set (last attempt
+  failed, unrecoverable failure, or stalled past `maxStalledCount`), with the job's organization, actor and service
+  mode. A system job emits nothing, and neither does a job skipped because its organization is gone. A queued
+  subscriber of `jobs.failed` therefore gets the retries described above.
+- **Delivery of `jobs.failed` is at least once.** The worker emits first and stamps `failedReportedAt` in the job's
+  envelope second, and a sweep of the failed set (at boot and every 5 minutes) reports jobs whose worker died before
+  reporting, so a crash between the two steps reports the job again. A `jobs.failed` subscriber is idempotent and keys
+  on `jobId`. A job enqueued while the bus delivers `jobs.failed` carries `cause: "jobs.failed"` and emits no
+  `jobs.failed` itself, so a failing reaction cannot loop.
+- **Subscribers run in the worker.** An event emitted by a job, `jobs.failed` and the plain subscribers of both run in
+  the worker process, so every subscriber, like every audit sink and command hook, must be Next-free
+  ([ADR-73](73-background-jobs-run-in-a-separate-worker-image-that-loads-modules-through-a-next-free-registry.md)). A
+  subscriber that needs `auth` keeps importing it dynamically inside `run`, as before.
+- **`organizations.deleted`.** `/organization/delete` now emits `organizations.deleted` `{ name }` (see the decision
+  text above), which closes the earlier gap "`/organization/delete` emits nothing". The `jobs` module subscribes with a
+  plain subscriber that enqueues the system job `jobs.purge-organization`; a queued subscriber of this event is a
+  registry error, because its outbox row would reference the deleted organization.

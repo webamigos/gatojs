@@ -52,3 +52,15 @@ The generated layout changed, so this is `kitFormat` 4 (`gato-cli` 0.7.0).
 
 - `docs/specs/2026-11-22-extensibility-design.md` §5.1, decisions 4A and 12A.
 - `docs/plans/2026-11-23-extensibility.md`, Task 5; `docs/plans/2026-11-25-gato-config.md`.
+
+## Amendment (jobs, 2026-12-04)
+
+- **Top-level `timezone`.** `src/gato.config.ts` accepts a top-level `timezone`, an IANA name or `"UTC"`, validated with
+  the rest of the config when the registries load (a bad value fails the import, naming it).
+  It is the app-wide default for schedules and for organizations that chose no timezone, and `"UTC"` when absent
+  ([ADR-76](76-organizations-have-a-timezone-schedules-and-dates-never-use-the-servers.md)).
+- **`schedules` in module config.** `modules.<module>.schedules.<scheduleId>` overrides a schedule that module declares
+  in `jobs.ts`: `enabled`, `cron`, `timezone` and `settings`, or `null` to disable it. The schedule id is typed
+  (`ScheduleId`, generated into the catalog), an unknown id fails `applyGatoConfig` at import, and `settings` are
+  validated against the schedule's schema by the job registry check. Like the rest of the file it stays client-safe
+  plain data.
