@@ -55,3 +55,23 @@ true
 {{- define "gato.uploadsPath" -}}
 /app/volumes/uploads
 {{- end -}}
+
+{{- define "gato.workerSelectorLabels" -}}
+{{ include "gato.selectorLabels" . }}
+app.kubernetes.io/component: worker
+{{- end -}}
+
+{{- define "gato.workerLabels" -}}
+{{ include "gato.labels" . }}
+app.kubernetes.io/component: worker
+{{- end -}}
+
+{{- define "gato.workerName" -}}
+{{- printf "%s-worker" (include "gato.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "gato.workerImage" -}}
+{{- $repository := default (printf "%s-worker" .Values.image.repository) .Values.worker.image.repository -}}
+{{- $tag := default (default .Chart.AppVersion .Values.image.tag) .Values.worker.image.tag -}}
+{{- printf "%s:%s" $repository $tag -}}
+{{- end -}}
