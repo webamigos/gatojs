@@ -2,7 +2,7 @@
   "name": "invoices",
   "version": "0.1.0",
   "description": "Invoices with PDF attachments",
-  "requires": ["uploads"],
+  "requires": ["uploads", "jobs"],
   "files": [
     "prisma/schema/invoices.prisma",
     "src/features/invoices/**",
