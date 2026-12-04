@@ -81,4 +81,31 @@ describe.skipIf(!redisUrl)("readWorkerHeartbeats on real Redis", () => {
 
     expect(await readWorkerHeartbeats(client, prefix)).toEqual([]);
   });
+
+  it.each(["12abc", "abc12", "", "1.5", "-5", " 7", "1e3"])(
+    "skips the non-digit value %j",
+    async (value) => {
+      await client.set(`${prefix}:workers:bad`, value);
+      await client.set(`${prefix}:workers:good`, "4000");
+
+      expect(await readWorkerHeartbeats(client, prefix)).toEqual([
+        { id: "good", lastBeatAt: 4000 },
+      ]);
+    },
+  );
+
+  it("returns every heartbeat when the keys span several SCAN pages", async () => {
+    const pipeline = client.pipeline();
+    for (let index = 0; index < 350; index += 1) {
+      pipeline.set(`${prefix}:workers:w-${index}`, String(10_000 + index));
+    }
+    await pipeline.exec();
+
+    const beats = await readWorkerHeartbeats(client, prefix);
+
+    expect(beats).toHaveLength(350);
+    expect(new Set(beats.map((beat) => beat.id)).size).toBe(350);
+    expect(beats).toContainEqual({ id: "w-0", lastBeatAt: 10_000 });
+    expect(beats).toContainEqual({ id: "w-349", lastBeatAt: 10_349 });
+  });
 });

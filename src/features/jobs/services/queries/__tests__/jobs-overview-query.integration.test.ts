@@ -12,10 +12,14 @@ import {
 } from "vitest";
 import type { Prisma } from "@/generated/prisma/client";
 
-const { mockGetOrgContext, prefix } = vi.hoisted(() => {
+const { mockGetOrgContext, prefix, configState } = vi.hoisted(() => {
   const jobsPrefix = `jobs_overview_${Math.random().toString(36).slice(2, 10)}_test`;
   process.env.JOBS_PREFIX = jobsPrefix;
-  return { mockGetOrgContext: vi.fn(), prefix: jobsPrefix };
+  return {
+    mockGetOrgContext: vi.fn(),
+    prefix: jobsPrefix,
+    configState: { override: undefined as Record<string, unknown> | undefined },
+  };
 });
 
 vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
@@ -34,7 +38,7 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/server-registry.generated")>();
   const fixture = await import("./overview-registry-fixture");
-  return {
+  const mocked = {
     ...original,
     moduleJobs: [...original.moduleJobs, fixture.fixtureJobsEntry],
     moduleSchedules: [
@@ -42,6 +46,11 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
       fixture.fixtureSchedulesEntry,
     ],
   };
+  Object.defineProperty(mocked, "gatoConfig", {
+    enumerable: true,
+    get: () => configState.override ?? original.gatoConfig,
+  });
+  return mocked;
 });
 
 import { prisma } from "@/shared/lib/prisma";
@@ -168,6 +177,7 @@ describe.skipIf(!redisUrl)(
     }
 
     beforeEach(async () => {
+      configState.override = undefined;
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(NOW);
       client = new Redis(redisUrl ?? "", { maxRetriesPerRequest: null });
@@ -360,6 +370,148 @@ describe.skipIf(!redisUrl)(
       const overview = await getJobsOverviewQuery();
 
       expect(overview.workers).toEqual({ live: [], noWorkerRunning: true });
+    });
+
+    it("gives each failed job its own organization's name and never names an organization without failures", async () => {
+      const acme = await createOrg("Acme", "UTC");
+      const globex = await createOrg("Globex", "UTC");
+      await createOrg("Initech", "UTC");
+      await failJob("f-acme", envelope(acme.id), "acme broke", 1);
+      await failJob("f-globex", envelope(globex.id), "globex broke", 1);
+
+      const overview = await getJobsOverviewQuery();
+
+      const nameByJobId = Object.fromEntries(
+        overview.failedJobs.map((entry) => [
+          entry.jobId,
+          entry.organizationName,
+        ]),
+      );
+      expect(nameByJobId).toEqual({ "f-acme": "Acme", "f-globex": "Globex" });
+      expect(JSON.stringify(overview)).not.toContain("Initech");
+    });
+
+    it("resolves a failed job of a deleted organization to a null name", async () => {
+      await failJob("f-gone", envelope("org-that-does-not-exist"), "boom", 1);
+
+      const overview = await getJobsOverviewQuery();
+
+      expect(overview.failedJobs).toHaveLength(1);
+      expect(overview.failedJobs[0]?.organizationName).toBeNull();
+    });
+
+    it("gives literal next runs in the zone and in UTC for enabled schedules", async () => {
+      const overview = await getJobsOverviewQuery();
+
+      expect(
+        overview.schedules.find(({ id }) => id === "jobs.outbox-prune-daily"),
+      ).toMatchObject({
+        nextRunLocal: "2026-12-05 04:15:00",
+        nextRunUtc: "2026-12-05T04:15:00.000Z",
+      });
+      expect(
+        overview.schedules.find(({ id }) => id === "jobs.fixture-tokyo"),
+      ).toMatchObject({
+        nextRunLocal: "2026-12-05 09:00:00",
+        nextRunUtc: "2026-12-05T00:00:00.000Z",
+      });
+    });
+
+    it("gives null next runs for a disabled schedule", async () => {
+      const overview = await getJobsOverviewQuery();
+
+      expect(
+        overview.schedules.find(({ id }) => id === "jobs.fixture-off"),
+      ).toEqual({
+        id: "jobs.fixture-off",
+        job: PRUNE,
+        cron: "30 2 * * *",
+        timezone: "UTC",
+        enabled: false,
+        nextRunLocal: null,
+        nextRunUtc: null,
+      });
+    });
+
+    it("gives null next runs for a schedule disabled through the config", async () => {
+      configState.override = {
+        modules: {
+          jobs: {
+            schedules: { "jobs.fixture-tokyo": { enabled: false } },
+          },
+        },
+      };
+
+      const overview = await getJobsOverviewQuery();
+
+      expect(
+        overview.schedules.find(({ id }) => id === "jobs.fixture-tokyo"),
+      ).toMatchObject({
+        enabled: false,
+        nextRunLocal: null,
+        nextRunUtc: null,
+      });
+    });
+
+    it("returns no organization schedules when none is effective", async () => {
+      await createOrg("Acme", "UTC");
+      configState.override = {
+        modules: {
+          jobs: {
+            schedules: { "jobs.fixture-org-report-daily": { enabled: false } },
+          },
+        },
+      };
+
+      const overview = await getJobsOverviewQuery();
+
+      expect(overview.organizationSchedules).toEqual([]);
+    });
+
+    it("counts only the organizations whose next run is within the hour, with the app timezone for a null one", async () => {
+      await createOrg("Warsaw Co", "Europe/Warsaw");
+      await createOrg("Tokyo Co", "Asia/Tokyo");
+      await createOrg("Default Co", null);
+      vi.setSystemTime(new Date("2026-12-04T07:30:00.000Z"));
+      configState.override = { timezone: "Europe/Warsaw" };
+
+      const warsawDefault = await getJobsOverviewQuery();
+      configState.override = undefined;
+      const utcDefault = await getJobsOverviewQuery();
+
+      expect(warsawDefault.organizationSchedules[0]?.dueNextHourCount).toBe(2);
+      expect(utcDefault.organizationSchedules[0]?.dueNextHourCount).toBe(1);
+    });
+
+    it("counts an organization due exactly 60 minutes from now", async () => {
+      await createOrg("Utc Co", "UTC");
+      vi.setSystemTime(new Date("2026-12-04T08:00:00.000Z"));
+
+      const overview = await getJobsOverviewQuery();
+
+      expect(overview.organizationSchedules[0]?.dueNextHourCount).toBe(1);
+    });
+
+    it("does not count an organization due 60 minutes and 1 second from now", async () => {
+      await createOrg("Utc Co", "UTC");
+      vi.setSystemTime(new Date("2026-12-04T07:59:59.000Z"));
+
+      const overview = await getJobsOverviewQuery();
+
+      expect(overview.organizationSchedules[0]?.dueNextHourCount).toBe(0);
+    });
+
+    it("uses the app timezone only for an organization without its own", async () => {
+      await createOrg("Default Co", null);
+      vi.setSystemTime(new Date("2026-12-04T23:30:00.000Z"));
+      configState.override = { timezone: "Asia/Tokyo" };
+
+      const tokyoDefault = await getJobsOverviewQuery();
+      configState.override = undefined;
+      const utcDefault = await getJobsOverviewQuery();
+
+      expect(tokyoDefault.organizationSchedules[0]?.dueNextHourCount).toBe(1);
+      expect(utcDefault.organizationSchedules[0]?.dueNextHourCount).toBe(0);
     });
 
     it("limits the failed list to 50 entries", async () => {
