@@ -6,5 +6,21 @@
       "stability": "stable",
       "description": "Audit log link in the sidebar"
     }
+  },
+  "jobs": {
+    "audit-logs.prune": {
+      "stability": "stable",
+      "description": "Deletes an organization's audit log entries older than the configured number of days"
+    },
+    "audit-logs.prune-dispatch": {
+      "stability": "stable",
+      "description": "Enqueues audit-logs.prune for each organization with the configured retention"
+    }
+  },
+  "schedules": {
+    "audit-logs.prune-daily": {
+      "stability": "stable",
+      "description": "Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default"
+    }
   }
 }
