@@ -27,6 +27,8 @@ const options: SealOptions = {
   resolver: "172.30.0.53",
   bridge: "gato-egress",
   pushSchema: false,
+  jobs: false,
+  workerImage: "worker:check",
 };
 
 function hasAdjacent(command: unknown, flag: string, value: string): boolean {
