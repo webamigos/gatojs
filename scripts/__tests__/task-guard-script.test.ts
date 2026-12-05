@@ -177,6 +177,59 @@ describe("task-guard script", () => {
     TIMEOUT,
   );
 
+  it.each(["src/ż.test.ts", "src/with space.test.ts"])(
+    "exits 1 and prints %s with its real characters when committed after the base",
+    (file) => {
+      const base = repositoryWithTestsCommit();
+      write(file, "export const n = 1;\n");
+      commit("add test");
+      const result = guard("--base", base);
+      expect(result.stdout + result.stderr).toContain(file);
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it.each(["src/ż.test.ts", "src/with space.test.ts"])(
+    "exits 1 and prints %s with its real characters when untracked",
+    (file) => {
+      const base = repositoryWithTestsCommit();
+      write(file, "export const n = 1;\n");
+      const result = guard("--base", base);
+      expect(result.stdout + result.stderr).toContain(file);
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 and prints a non-ASCII test path with its real characters when edited uncommitted",
+    () => {
+      git("init", "-q");
+      write("src/ż.test.ts", "export const a = 1;\n");
+      const base = commit("tests");
+      write("src/ż.test.ts", "export const a = 2;\n");
+      const result = guard("--base", base);
+      expect(result.stdout + result.stderr).toContain("src/ż.test.ts");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 when a test edit is staged and the working tree is restored to the base content",
+    () => {
+      const base = repositoryWithTestsCommit();
+      write(TEST_FILE, "export const a = 2;\n");
+      git("add", TEST_FILE);
+      write(TEST_FILE, "export const a = 1;\n");
+      const result = guard("--base", base);
+      expect(result.stdout + result.stderr).toContain(TEST_FILE);
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
   it(
     "exits 0 with a warning when only vitest.config.ts changed",
     () => {
