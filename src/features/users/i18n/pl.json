@@ -34,5 +34,19 @@
   "banner-active": "Zalogowano jako {name} - używasz konta innego użytkownika.",
   "banner-stop": "Wróć do własnego konta",
   "banner-stopping": "Wracanie...",
-  "banner-stop-error": "Nie udało się zakończyć impersonacji"
+  "banner-stop-error": "Nie udało się zakończyć impersonacji",
+  "error-ban-failed": "Nie udało się zawiesić konta",
+  "error-unban-failed": "Nie udało się odwiesić konta",
+  "error-send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
+  "error-revoke-failed": "Nie udało się unieważnić sesji",
+  "error-denied": "Brak uprawnień",
+  "error-invalid-input": "Nieprawidłowe dane",
+  "error-reason-required": "Podaj powód zawieszenia",
+  "error-reason-too-long": "Powód może mieć najwyżej 500 znaków",
+  "error-impersonating": "Zakończ podszywanie się, aby zarządzać kontami",
+  "error-user-not-found": "Nie znaleziono użytkownika",
+  "error-self": "Nie możesz wykonać tej akcji na własnym koncie",
+  "error-superadmin-target": "Konto serwisowe może zmieniać tylko superadmin",
+  "error-already-suspended": "Konto jest już zawieszone",
+  "error-not-suspended": "Konto nie jest zawieszone"
 }
