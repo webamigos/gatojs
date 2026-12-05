@@ -505,13 +505,6 @@
       "reason": "equivalent: utf8 is the default input encoding of hash.update for a string"
     },
     {
-      "file": "src/shared/lib/jobs/job-scope.ts",
-      "mutator": "StringLiteral",
-      "original": "\"gatojs.jobs-job-scope\"",
-      "replacement": "\"\"",
-      "reason": "deliberate configuration constant: the name of the shared globalThis symbol; any name works as long as every bundle copy uses the same one"
-    },
-    {
       "file": "src/shared/lib/jobs/registry.ts",
       "mutator": "OptionalChaining",
       "original": "definition.settings?.safeParse",

@@ -13,24 +13,27 @@ describe("createMemoryJobRuntime: an entry for a job missing from the registry",
       schedules: [],
     });
     const runtime = createMemoryJobRuntime({ registry });
-    await runtime.enqueue({
-      job: "ghost.vanish",
-      organizationId: null,
-      envelope: {
-        v: 1,
+    await runtime.enqueue(
+      {
+        job: "ghost.vanish",
         organizationId: null,
-        actorUserId: null,
-        serviceMode: false,
-        cause: null,
-        trace: null,
-        failedReportedAt: null,
-        payload: {},
-      } satisfies JobEnvelope,
-      keyHash: null,
-      coalesceKey: null,
-      traceparent: null,
-      delayMs: 0,
-    });
+        envelope: {
+          v: 1,
+          organizationId: null,
+          actorUserId: null,
+          serviceMode: false,
+          cause: null,
+          trace: null,
+          failedReportedAt: null,
+          payload: {},
+        } satisfies JobEnvelope,
+        keyHash: null,
+        coalesceKey: null,
+        traceparent: null,
+        delayMs: 0,
+      },
+      {},
+    );
 
     const runs = await runtime.drain();
 
