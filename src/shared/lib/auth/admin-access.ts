@@ -19,6 +19,13 @@ export const ADMIN_TARGET_PATHS: readonly string[] = [
   "/admin/list-user-sessions",
 ];
 
+export const CLOSED_ADMIN_PATHS: readonly string[] = [
+  "/admin/ban-user",
+  "/admin/unban-user",
+  "/admin/revoke-user-sessions",
+  "/admin/set-user-password",
+];
+
 const ADMIN_USER_ACTIONS = [
   "create",
   "list",
@@ -66,6 +73,9 @@ export function assertAdminActionAllowed(input: {
   const actorIsSuperadmin = input.actorRole === USER_ROLES.SUPERADMIN;
   if (!actorIsSuperadmin && input.requestedRole === USER_ROLES.SUPERADMIN) {
     forbidden("Rolę superadmin może nadać tylko superadmin");
+  }
+  if (CLOSED_ADMIN_PATHS.includes(input.path)) {
+    forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
   }
   if (input.path === IMPERSONATE_PATH) {
     if (
