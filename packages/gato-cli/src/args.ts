@@ -197,18 +197,19 @@ export function parseUpdateArgs(argv: string[]): UpdateArgs {
   };
 }
 
-export type DoctorArgs = { files: boolean; jobs: boolean };
+export type DoctorArgs = { files: boolean; jobs: boolean; agents: boolean };
 
 export function parseDoctorArgs(argv: string[]): DoctorArgs {
   const { values, positionals } = parseOptions(argv, {
     files: { type: "boolean", default: false },
     jobs: { type: "boolean", default: false },
+    agents: { type: "boolean", default: false },
   });
   assertMaxPositionals(positionals, 0);
-  if (!values.files && !values.jobs) {
-    throw new Error("Run gato doctor with --files, --jobs or both");
+  if (!values.files && !values.jobs && !values.agents) {
+    throw new Error("Run gato doctor with --files, --jobs or --agents");
   }
-  return { files: values.files, jobs: values.jobs };
+  return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
 
 export type EjectArgs = {
