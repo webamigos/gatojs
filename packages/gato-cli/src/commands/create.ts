@@ -11,6 +11,7 @@ import {
 import { join, resolve } from "node:path";
 import { parseLocales } from "../args.js";
 import type { Locale } from "../args.js";
+import { renderAgentsProject } from "../assemble/agents-project.js";
 import { copyFiles } from "../assemble/copy.js";
 import {
   projectPackageJson,
@@ -159,6 +160,13 @@ async function assemble(input: {
       names,
     });
     modules[manifest.name] = { version: manifest.version, manifest, files };
+  }
+  const agentsProjectPath = join(projectDir, "AGENTS.project.md");
+  if (!existsSync(agentsProjectPath)) {
+    await writeFile(
+      agentsProjectPath,
+      renderAgentsProject({ projectName: names.name }),
+    );
   }
   const packageJsonPath = join(projectDir, "package.json");
   await writeFile(

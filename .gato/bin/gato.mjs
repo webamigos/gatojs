@@ -22194,6 +22194,30 @@ import {
 } from "node:fs/promises";
 import { join as join10, resolve as resolve3 } from "node:path";
 
+// src/assemble/agents-project.ts
+function renderAgentsProject(input2) {
+  return [
+    "# AGENTS.project.md",
+    "",
+    `Project: ${input2.projectName}`,
+    "",
+    "Project rules written here win over generic advice in `AGENTS.md`, never over the hard rules in `CLAUDE.md`.",
+    "",
+    "Task mode: light",
+    "",
+    "Setting Task mode: strict on its own line turns on mutation testing for every task.",
+    "",
+    "Start a new feature with the `gato-spec` skill (`.agents/skills/gato-spec/SKILL.md`).",
+    "",
+    "## Project rules",
+    "",
+    "## Glossary",
+    "",
+    "## Commands",
+    ""
+  ].join("\n");
+}
+
 // src/assemble/package-lock.ts
 var PROJECT_VERSION = "0.1.0";
 var ROOT = "";
@@ -22364,6 +22388,13 @@ async function assemble(input2) {
       names
     });
     modules[manifest.name] = { version: manifest.version, manifest, files };
+  }
+  const agentsProjectPath = join10(projectDir, "AGENTS.project.md");
+  if (!existsSync3(agentsProjectPath)) {
+    await writeFile5(
+      agentsProjectPath,
+      renderAgentsProject({ projectName: names.name })
+    );
   }
   const packageJsonPath = join10(projectDir, "package.json");
   await writeFile5(
