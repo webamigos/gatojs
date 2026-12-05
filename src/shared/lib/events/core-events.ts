@@ -45,6 +45,14 @@ export const coreEvents = defineEvents({
   "users.invitation-canceled": z.object({
     invitationId: z.string(),
   }),
+  "users.banned": z.object({
+    userId: z.string(),
+    reason: z.string(),
+    expiresAt: z.string().nullable(),
+  }),
+  "users.unbanned": z.object({
+    userId: z.string(),
+  }),
   "auth.signed-up": z.object({
     userId: z.string(),
     email: z.string(),

@@ -77,9 +77,11 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
+| `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite) |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
 | `users.invited` | users | stable | A user was invited to the organization by email |
+| `users.unbanned` | users | stable | A suspended user account was restored |
 
 ## Commands
 
@@ -94,7 +96,9 @@ Add `before` hooks from `command-hooks.ts`.
 | `jobs.run-now` | jobs | experimental | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
+| `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role |
+| `users.unban` | users | stable | Restore a suspended user account |
 
 ## Better-auth paths
 

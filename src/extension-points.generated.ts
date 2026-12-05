@@ -58,9 +58,11 @@ export const extensionPoints = {
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
     { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
+    { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended, with the reason and the expiry (null when indefinite)" },
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
+    { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored" },
   ],
   commands: [
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
@@ -70,7 +72,9 @@ export const extensionPoints = {
     { key: "jobs.run-now", module: "jobs", stability: "experimental", description: "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited" },
     { key: "organizations.update-timezone", module: "organizations", stability: "stable", description: "Change the organization timezone (null = the app default); emits organizations.timezone-changed" },
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
+    { key: "users.ban", module: "users", stability: "stable", description: "Suspend a user account for a preset time or indefinitely and end its sessions" },
     { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
+    { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
     { key: "/organization/accept-invitation", module: "organizations", stability: "stable", description: "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added" },
@@ -107,8 +111,8 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.unbanned";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";

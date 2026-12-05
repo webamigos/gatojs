@@ -32,3 +32,10 @@ export const ACCOUNT_ACTION_MESSAGES = {
   alreadySuspended: "error-already-suspended",
   notSuspended: "error-not-suspended",
 } as const satisfies Record<string, UsersMessageKey>;
+
+export function invalidInputKey(error: {
+  issues: readonly { message: string }[];
+}): UsersMessageKey {
+  const message = error.issues[0]?.message ?? "";
+  return isUsersMessageKey(message) ? message : "error-invalid-input";
+}

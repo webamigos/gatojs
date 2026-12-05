@@ -35,12 +35,28 @@
     "users.invitation-canceled": {
       "stability": "stable",
       "description": "An invitation was canceled before it was accepted"
+    },
+    "users.banned": {
+      "stability": "stable",
+      "description": "A user account was suspended, with the reason and the expiry (null when indefinite)"
+    },
+    "users.unbanned": {
+      "stability": "stable",
+      "description": "A suspended user account was restored"
     }
   },
   "commands": {
     "users.invite": {
       "stability": "stable",
       "description": "Invite a user by email to the organization with a role"
+    },
+    "users.ban": {
+      "stability": "stable",
+      "description": "Suspend a user account for a preset time or indefinitely and end its sessions"
+    },
+    "users.unban": {
+      "stability": "stable",
+      "description": "Restore a suspended user account"
     }
   }
 }
