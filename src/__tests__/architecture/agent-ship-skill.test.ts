@@ -58,6 +58,25 @@ const sentencesWith = (text: string, needle: string): string[] =>
 const everyOccurrenceIsProhibited = (text: string, flag: string): boolean =>
   sentencesWith(text, flag).every((sentence) => /\bnever\b/i.test(sentence));
 
+const sectionAfter = (text: string, heading: string): string => {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) {
+    return "";
+  }
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^#{1,6} /.test(line));
+  return (end === -1 ? rest : rest.slice(0, end)).join("\n");
+};
+
+const everySentenceWithPhraseStartsWithNever = (
+  text: string,
+  phrase: string,
+): boolean =>
+  sentencesOf(text)
+    .filter((sentence) => sentence.toLowerCase().includes(phrase))
+    .every((sentence) => /^[\s\-*]*never\b/i.test(sentence));
+
 const firstSentenceMentioningIsOptional = (
   text: string,
   word: string,
@@ -186,6 +205,89 @@ describe("everyOccurrenceIsProhibited", () => {
     expect(
       everyOccurrenceIsProhibited("Nevertheless use `--force`.", "--force"),
     ).toBe(false);
+  });
+});
+
+describe("sectionAfter", () => {
+  it("returns the text up to the next heading", () => {
+    expect(sectionAfter("## A\none\ntwo\n## B\nthree", "## A")).toBe(
+      "one\ntwo",
+    );
+  });
+
+  it("returns the text up to the end of the file for the last heading", () => {
+    expect(sectionAfter("## A\none\n## B\nthree\nfour", "## B")).toBe(
+      "three\nfour",
+    );
+  });
+
+  it("returns an empty string for a missing heading", () => {
+    expect(
+      sectionAfter("## Before the merge\ntext", "## After the merge"),
+    ).toBe("");
+  });
+
+  it("does not let a Never merge line elsewhere satisfy a scoped check", () => {
+    const text =
+      "## Rules\nNever merge the pull request.\n## Before the merge\nAdd docs(plan): mark T1 done to the PR branch.\n";
+    expect(
+      appearsInOrder(sectionAfter(text, "## After the merge"), [
+        "docs(plan): mark",
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("everySentenceWithPhraseStartsWithNever", () => {
+  it("accepts phrases only inside sentences that start with never", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(
+        "- Never merge the pull request. Never force-push (no flags).",
+        "merge the pull request",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects a merge sentence without never even when another sentence has it", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(
+        "Merge the pull request when green. Never merge without CI.",
+        "merge the pull request",
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects never used as a parenthetical after the phrase", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(
+        "Force-push (never mind; no limits).",
+        "force-push",
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects a sentence that only contains never later", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(
+        "Then force-push, never forced otherwise.",
+        "force-push",
+      ),
+    ).toBe(false);
+  });
+
+  it("is case-insensitive on the phrase", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(
+        "Merge The Pull Request now.",
+        "merge the pull request",
+      ),
+    ).toBe(false);
+  });
+
+  it("accepts a text without the phrase", () => {
+    expect(everySentenceWithPhraseStartsWithNever("Push.", "force-push")).toBe(
+      true,
+    );
   });
 });
 
@@ -363,12 +465,28 @@ describe("gato-ship skill", () => {
     expect(skill).toMatch(/never[^.\n]*task branch/i);
   });
 
-  it("marks a task done by a docs-only commit after the merge", () => {
-    expect(skill).toContain("docs(plan): mark");
-    expect(skill.toLowerCase()).toContain("docs-only");
+  it("marks a task done in the After the merge section, after a human merges, by a docs-only commit", () => {
+    const section = sectionAfter(skill, "## After the merge");
+    expect(section).not.toBe("");
     expect(
-      appearsInOrder(skill.toLowerCase(), ["merge", "docs(plan): mark"]),
+      appearsInOrder(section, [
+        "A human merges.",
+        "docs-only",
+        "docs(plan): mark",
+      ]),
     ).toBe(true);
+  });
+
+  it("never merges the pull request itself", () => {
+    expect(
+      everySentenceWithPhraseStartsWithNever(skill, "merge the pull request"),
+    ).toBe(true);
+  });
+
+  it("never force-pushes", () => {
+    expect(everySentenceWithPhraseStartsWithNever(skill, "force-push")).toBe(
+      true,
+    );
   });
 });
 
