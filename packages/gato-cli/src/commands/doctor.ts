@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { agentsReport, INVALID_SETTINGS_JSON } from "../doctor/agents.js";
 import { checkGatoFiles } from "../doctor/files.js";
 import type { GatoFilesReport } from "../doctor/files.js";
 import { declaresSchedules, jobsDoctorLines } from "../doctor/jobs.js";
@@ -243,4 +244,60 @@ export async function doctorJobs(options: {
       : lines;
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
+}
+
+const AGENT_SKILLS_DIR = ".agents/skills";
+const CLAUDE_SKILLS_DIR = ".claude/skills";
+
+async function readProjectFile(
+  projectDir: string,
+  path: string,
+): Promise<Buffer | null> {
+  return readIfExists(await insideProject(projectDir, path));
+}
+
+async function skillDirectoryNames(projectDir: string): Promise<string[]> {
+  const directory = await insideProject(projectDir, AGENT_SKILLS_DIR);
+  try {
+    const entries = await readdir(directory, { withFileTypes: true });
+    return entries.filter((entry) => entry.isDirectory()).map((e) => e.name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+function parseSettings(source: Buffer | null): unknown {
+  if (source === null) {
+    return null;
+  }
+  try {
+    return JSON.parse(source.toString("utf8"));
+  } catch {
+    return INVALID_SETTINGS_JSON;
+  }
+}
+
+export async function doctorAgents(options: {
+  projectDir: string;
+  log: (line: string) => void;
+}): Promise<{ exitCode: 0 | 1 }> {
+  const { projectDir } = options;
+  const phase = await readProjectFile(projectDir, ".gato/phase");
+  const settings = await readProjectFile(projectDir, ".claude/settings.json");
+  const agentsMd = await readProjectFile(projectDir, "AGENTS.md");
+  const skillLinks = await readDirNames(
+    await insideProject(projectDir, CLAUDE_SKILLS_DIR),
+  );
+  const { exitCode, lines } = agentsReport({
+    phase: phase === null ? null : phase.toString("utf8").trim(),
+    settings: parseSettings(settings),
+    skillDirs: await skillDirectoryNames(projectDir),
+    skillLinks,
+    agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength,
+  });
+  lines.forEach((line) => options.log(line));
+  return { exitCode };
 }

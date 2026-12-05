@@ -35,7 +35,7 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
-    `  ${name} doctor --files | --jobs`,
+    `  ${name} doctor --files | --jobs | --agents`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--source <path|url>]`,
     `  ${name} state sync`,

@@ -14,7 +14,7 @@ import {
 } from "./args.js";
 import { addFromSource } from "./commands/add.js";
 import { create } from "./commands/create.js";
-import { doctorFiles, doctorJobs } from "./commands/doctor.js";
+import { doctorAgents, doctorFiles, doctorJobs } from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
@@ -174,6 +174,13 @@ async function main(argv: string[]): Promise<number> {
     }
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir: process.cwd(), log: console.log });
+    }
+    if (doctorArgs.agents) {
+      const agents = await doctorAgents({
+        projectDir: process.cwd(),
+        log: console.log,
+      });
+      exitCode = Math.max(exitCode, agents.exitCode) as 0 | 1;
     }
     return exitCode;
   }
