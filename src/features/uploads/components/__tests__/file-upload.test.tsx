@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import plAppMessages from "@/app/messages/pl.json";
 import plUploadsMessages from "@/features/uploads/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
@@ -40,7 +40,7 @@ function renderUpload({
   accept?: string;
 } = {}) {
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale="pl"
       messages={{ ...plAppMessages, uploads: plUploadsMessages }}
     >
@@ -51,7 +51,7 @@ function renderUpload({
       >
         <FileUpload purpose="avatar" accept={accept} onUploaded={onUploaded} />
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

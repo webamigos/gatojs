@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import organizationsPl from "../../i18n/pl.json";
 
@@ -76,7 +76,7 @@ function renderMembers(
   overrides: Partial<React.ComponentProps<typeof OrganizationMembers>> = {},
 ) {
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale="pl"
       messages={{ ...coreMessages, organizations: organizationsPl }}
     >
@@ -88,7 +88,7 @@ function renderMembers(
         invitations={INVITATIONS}
         {...overrides}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

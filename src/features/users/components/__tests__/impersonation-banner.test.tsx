@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { usersMessages } from "./messages";
 
 const { mockStopImpersonating, mockPush, mockRefresh, mockToastError } =
@@ -26,13 +26,13 @@ const onStopLogged = vi.fn();
 
 function renderBanner(active: boolean) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <ImpersonationBanner
         active={active}
         userName="Jan Kowalski"
         onStopLogged={onStopLogged}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

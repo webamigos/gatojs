@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import coreMessages from "@/app/messages/pl.json";
 
@@ -52,9 +52,9 @@ const INVALID = "Podaj imię i nazwisko (od 1 do 100 znaków).";
 
 function renderForm(defaultName = "hello") {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <AccountNameForm defaultName={defaultName} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

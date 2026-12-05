@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { useState } from "react";
 import plMessages from "@/app/messages/pl.json";
 import enMessages from "@/app/messages/en.json";
@@ -53,12 +53,12 @@ function renderRunner({
     <Runner />
   );
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale={locale}
       messages={locale === "pl" ? plMessages : enMessages}
     >
       {runner}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -103,7 +103,7 @@ function providerTree({
   children: React.ReactNode;
 }) {
   return (
-    <NextIntlClientProvider locale="pl" messages={plMessages}>
+    <TestIntlProvider locale="pl" messages={plMessages}>
       <ServiceModeProvider
         active={active}
         organizationId={organizationId}
@@ -111,7 +111,7 @@ function providerTree({
       >
         {children}
       </ServiceModeProvider>
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 

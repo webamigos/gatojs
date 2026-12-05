@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import auditLogsPl from "../../i18n/pl.json";
 import type { AuditLogRow } from "../../contracts/audit-log.types";
@@ -70,7 +70,7 @@ function makeRow(action: string): AuditLogRow {
 
 function renderView(action: string) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <AuditLogView
         result={{
           items: [makeRow(action)],
@@ -87,7 +87,7 @@ function renderView(action: string) {
         }}
         actors={[]}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

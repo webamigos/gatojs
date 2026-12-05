@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/en.json";
 import auditLogsEn from "../../i18n/en.json";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -72,13 +72,13 @@ function renderView(rows: AuditLogRow[]) {
     pageSize: 25,
   };
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <TestIntlProvider locale="en" messages={messages}>
       <AuditLogView
         result={result}
         filters={FILTERS}
         actors={[{ id: "u1", name: "Jan Kowalski" }]}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

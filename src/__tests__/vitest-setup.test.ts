@@ -60,4 +60,31 @@ describe("vitest.setup.ts", () => {
   it("bez STRYKER_MUTATOR_WORKER nie ustawia seeda, więc fast-check losuje go przy każdym przebiegu", async () => {
     expect(await seedAfterLoadingSetup(undefined)).toBeUndefined();
   });
+
+  it("ustawia LOG_LEVEL=silent, gdy wywołujący go nie ustawił", async () => {
+    vi.stubEnv("LOG_LEVEL", undefined);
+    vi.resetModules();
+
+    await import("../../vitest.setup");
+
+    expect(process.env.LOG_LEVEL).toBe("silent");
+  });
+
+  it("nie nadpisuje LOG_LEVEL=debug ustawionego przez wywołującego", async () => {
+    vi.stubEnv("LOG_LEVEL", "debug");
+    vi.resetModules();
+
+    await import("../../vitest.setup");
+
+    expect(process.env.LOG_LEVEL).toBe("debug");
+  });
+
+  it("nie nadpisuje LOG_LEVEL=warn ustawionego przez wywołującego", async () => {
+    vi.stubEnv("LOG_LEVEL", "warn");
+    vi.resetModules();
+
+    await import("../../vitest.setup");
+
+    expect(process.env.LOG_LEVEL).toBe("warn");
+  });
 });

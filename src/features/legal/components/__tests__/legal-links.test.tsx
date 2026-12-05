@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import legalPl from "../../i18n/pl.json";
 import type { CookieCategory, LegalConfig } from "../../legal-config";
@@ -52,9 +52,9 @@ const withoutCategories: LegalConfig = {
 
 function withIntl(node: ReactNode) {
   return (
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       {node}
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 

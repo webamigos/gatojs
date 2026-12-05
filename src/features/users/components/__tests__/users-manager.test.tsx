@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { UserRole } from "@/shared/lib/auth/roles";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
 import { usersMessages } from "./messages";
@@ -86,7 +86,7 @@ function makeUser(
 
 function managerElement(users: UserAccountListItem[], viewer: Viewer) {
   return (
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <UsersManager
         users={users}
         currentUserId={viewer.currentUserId}
@@ -96,7 +96,7 @@ function managerElement(users: UserAccountListItem[], viewer: Viewer) {
         currentOrgRole="member"
         multiOrg={false}
       />
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 
@@ -529,7 +529,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
   it("przekazuje rolę globalną, rolę w organizacji i MULTI_ORG jako viewer", () => {
     render(
-      <NextIntlClientProvider locale="pl" messages={usersMessages}>
+      <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
           users={[]}
           currentUserId="viewer"
@@ -539,7 +539,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           currentOrgRole="owner"
           multiOrg={true}
         />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
@@ -550,7 +550,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
   it("superadmin bez członkostwa przy MULTI_ORG=false → viewer z orgRole null", () => {
     render(
-      <NextIntlClientProvider locale="pl" messages={usersMessages}>
+      <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
           users={[]}
           currentUserId="viewer"
@@ -560,7 +560,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           currentOrgRole={null}
           multiOrg={false}
         />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
@@ -571,7 +571,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
   it("członek organizacji przy MULTI_ORG=true → viewer z rolą member", () => {
     render(
-      <NextIntlClientProvider locale="pl" messages={usersMessages}>
+      <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
           users={[]}
           currentUserId="viewer"
@@ -581,7 +581,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           currentOrgRole="member"
           multiOrg={true}
         />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
@@ -596,7 +596,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     multiOrg: boolean;
   }) {
     return (
-      <NextIntlClientProvider locale="pl" messages={usersMessages}>
+      <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
           users={[]}
           currentUserId="viewer"
@@ -606,7 +606,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           currentOrgRole={props.currentOrgRole}
           multiOrg={props.multiOrg}
         />
-      </NextIntlClientProvider>
+      </TestIntlProvider>
     );
   }
 

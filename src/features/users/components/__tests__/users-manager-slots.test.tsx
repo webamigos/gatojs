@@ -8,7 +8,7 @@ import {
   type MockInstance,
 } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { OrgRole, UserRole } from "@/shared/lib/auth/roles";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type {
@@ -112,7 +112,7 @@ function renderManager(
   },
 ) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={MESSAGES}>
+    <TestIntlProvider locale="pl" messages={MESSAGES}>
       <UsersManager
         users={[ULA, ADAM]}
         currentUserId="admin-1"
@@ -122,7 +122,7 @@ function renderManager(
         currentOrgRole={viewer.currentOrgRole}
         multiOrg={false}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

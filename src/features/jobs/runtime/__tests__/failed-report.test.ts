@@ -29,6 +29,12 @@ interface DeliveredEvent {
   payload: { jobId: string };
 }
 
+const { mockLogger } = vi.hoisted(() => ({
+  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+
 const delivery = vi.hoisted(() => ({
   causes: [] as Array<string | null>,
   events: [] as unknown[],
@@ -821,6 +827,22 @@ describe("emitJobsFailed through the event bus", () => {
       },
     ]);
     expect(currentJobCause()).toBeNull();
+  });
+
+  it("logs one Event subscriber failed error for the throwing subscriber", async () => {
+    await emitJobsFailed(
+      { organizationId: "org-a", actorUserId: "u1", serviceMode: false },
+      { job: "x.y", jobId: "job-1", attempts: 3, reason: "boom" },
+    );
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "Event subscriber failed",
+      expect.objectContaining({
+        event: "jobs.failed",
+        subscriber: "jobs.test-throwing",
+      }),
+    );
   });
 
   it("makes an enqueueJob inside a jobs.failed subscriber write cause jobs.failed into the envelope", async () => {

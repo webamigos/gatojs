@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import {
-  createFormatter,
-  createTranslator,
-  NextIntlClientProvider,
-} from "next-intl";
+import { createFormatter, createTranslator } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import legalPl from "@/features/legal/i18n/pl.json";
@@ -144,9 +141,9 @@ function params(locale = "pl") {
 async function renderPage(node: Promise<ReactNode>) {
   const tree = await resolveServerTree(node);
   return render(
-    <NextIntlClientProvider locale="pl" messages={messagesByLocale.pl}>
+    <TestIntlProvider locale="pl" messages={messagesByLocale.pl}>
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

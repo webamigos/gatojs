@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import coreMessagesEn from "@/app/messages/en.json";
 import apiKeysPl from "../../i18n/pl.json";
@@ -97,7 +97,7 @@ function makeKey(overrides: Partial<ApiKeyRow> = {}): ApiKeyRow {
 
 function renderManager(keys: ApiKeyRow[] = [], serviceMode = false) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <ServiceModeProvider
         active={serviceMode}
         organizationId="org-7"
@@ -105,7 +105,7 @@ function renderManager(keys: ApiKeyRow[] = [], serviceMode = false) {
       >
         <ApiKeysManager keys={keys} />
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -719,7 +719,7 @@ describe("ApiKeysManager", () => {
 
     function renderInLocale(locale: string, localeMessages: object) {
       return render(
-        <NextIntlClientProvider locale={locale} messages={localeMessages}>
+        <TestIntlProvider locale={locale} messages={localeMessages}>
           <ServiceModeProvider
             active={false}
             organizationId="org-7"
@@ -729,7 +729,7 @@ describe("ApiKeysManager", () => {
               <ApiKeysManager keys={[makeKey({ lastUsedAt: USED_AT })]} />
             </TimezoneProvider>
           </ServiceModeProvider>
-        </NextIntlClientProvider>,
+        </TestIntlProvider>,
       );
     }
 

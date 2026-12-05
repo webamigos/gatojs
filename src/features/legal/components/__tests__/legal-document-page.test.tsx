@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import {
-  createFormatter,
-  createTranslator,
-  NextIntlClientProvider,
-} from "next-intl";
+import { createFormatter, createTranslator } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import legalPl from "../../i18n/pl.json";
@@ -98,12 +95,12 @@ import { LegalDocumentPage } from "../legal-document-page";
 async function renderPage(document: "terms" | "privacy", locale: string) {
   const tree = await resolveServerTree(LegalDocumentPage({ document, locale }));
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale={locale}
       messages={messagesByLocale[locale] ?? messagesByLocale.pl}
     >
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
