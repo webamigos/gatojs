@@ -1,49 +1,49 @@
 {
-  "stability": "experimental",
+  "stability": "stable",
   "description": "Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox",
   "jobs": {
     "jobs.outbox-prune": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept"
     },
     "jobs.purge-organization": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish"
     },
     "jobs.organization-schedules-tick": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Every minute, enqueues the organization schedules that are due; runs one at a time"
     }
   },
   "schedules": {
     "jobs.outbox-prune-daily": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Runs jobs.outbox-prune every day at 04:15, enabled by default"
     },
     "jobs.organization-schedules-tick-minutely": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Runs jobs.organization-schedules-tick every minute in UTC, enabled by default"
     }
   },
   "events": {
     "jobs.failed": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often"
     }
   },
   "nav": {
     "jobs.admin": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Jobs admin page link in the sidebar, visible to global admins only"
     }
   },
   "commands": {
     "jobs.retry": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Retry a failed job from the admin page; global admins only, audited"
     },
     "jobs.run-now": {
-      "stability": "experimental",
+      "stability": "stable",
       "description": "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited"
     }
   }

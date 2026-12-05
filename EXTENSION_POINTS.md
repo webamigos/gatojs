@@ -15,7 +15,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `auth` | auth | stable | Sign-in, sign-up, password reset and set-password pages |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
-| `jobs` | jobs | experimental | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
+| `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
@@ -31,7 +31,7 @@ Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`.
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
-| `jobs.admin` | jobs | experimental | Jobs admin page link in the sidebar, visible to global admins only |
+| `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |
 
@@ -69,7 +69,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |
-| `jobs.failed` | jobs | experimental | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |
+| `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |
 | `organizations.created` | organizations | stable | An organization was created with its owner |
 | `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner |
@@ -92,8 +92,8 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
-| `jobs.retry` | jobs | experimental | Retry a failed job from the admin page; global admins only, audited |
-| `jobs.run-now` | jobs | experimental | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
+| `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
+| `jobs.run-now` | jobs | stable | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
@@ -132,9 +132,9 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | --- | --- | --- | --- |
 | `audit-logs.prune` | audit-logs | stable | Deletes an organization's audit log entries older than the configured number of days |
 | `audit-logs.prune-dispatch` | audit-logs | stable | Enqueues audit-logs.prune for each organization with the configured retention |
-| `jobs.organization-schedules-tick` | jobs | experimental | Every minute, enqueues the organization schedules that are due; runs one at a time |
-| `jobs.outbox-prune` | jobs | experimental | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
-| `jobs.purge-organization` | jobs | experimental | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
+| `jobs.organization-schedules-tick` | jobs | stable | Every minute, enqueues the organization schedules that are due; runs one at a time |
+| `jobs.outbox-prune` | jobs | stable | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
+| `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
 | `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
 | `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |
 
@@ -145,6 +145,6 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.prune-daily` | audit-logs | stable | Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default |
-| `jobs.organization-schedules-tick-minutely` | jobs | experimental | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
-| `jobs.outbox-prune-daily` | jobs | experimental | Runs jobs.outbox-prune every day at 04:15, enabled by default |
+| `jobs.organization-schedules-tick-minutely` | jobs | stable | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
+| `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
