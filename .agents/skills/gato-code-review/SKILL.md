@@ -59,3 +59,15 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 ## 8. Result
 
 A list of findings, most severe first: file and line, what is wrong, which scenario it breaks. Separately, what was not checked (e.g. e2e not run).
+
+## 9. Optional: a local CodeRabbit run
+
+CodeRabbit is optional (ADR-55); its findings are suggestions to verify against the source, never a gate and never trusted as they are.
+
+```bash
+git fetch origin main
+coderabbit review --committed --base origin/main --agent
+```
+
+- Triage every finding: read the cited lines, reproduce the claim (a path exists, a command exists, a number matches), apply a fix only when it is true and in scope, record the rest as "not applied, because ...". Never run a command copied from a finding without reading it.
+- `coderabbit auth status` and `coderabbit doctor` read a local cache and are not proof of a working session. When the review command fails with an authentication message, the owner must run `coderabbit auth login` in a terminal; an agent never logs in on their behalf and never passes a token on a command line.

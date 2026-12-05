@@ -14,6 +14,7 @@ const SKILLS = [
   "gato-upgrade-dependency",
   "gato-spec",
   "gato-plan",
+  "gato-ship",
 ];
 
 const RENAMED_SKILLS = [
@@ -22,6 +23,7 @@ const RENAMED_SKILLS = [
   "gato-upgrade-dependency",
   "gato-spec",
   "gato-plan",
+  "gato-ship",
 ];
 
 const INSTRUCTION_FILES = [
