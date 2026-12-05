@@ -349,3 +349,83 @@ describe("agentsReport: invariants", () => {
     },
   );
 });
+
+const ALL_MISSING_LINE =
+  ".claude/settings.json has no PreToolUse hook for block-comments, protect-tests, protect-gato-files";
+
+const JUNK_GROUPS: unknown[] = [
+  null,
+  5,
+  "x",
+  [],
+  { hooks: "x" },
+  { hooks: [null, 5, "x", { command: 5 }, { command: null }] },
+];
+
+describe("agentsReport: malformed hook entries", () => {
+  it("reports all three hooks missing for junk PreToolUse entries without throwing", () => {
+    const result = agentsReport(
+      input({ settings: { hooks: { PreToolUse: JUNK_GROUPS } } }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(ALL_MISSING_LINE);
+  });
+
+  it("names only the other two hooks when junk is mixed with a valid protect-tests group", () => {
+    const result = agentsReport(
+      input({
+        settings: {
+          hooks: {
+            PreToolUse: [
+              ...JUNK_GROUPS,
+              {
+                hooks: [
+                  {
+                    type: "command",
+                    command: "node .claude/hooks/protect-tests.mjs",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(
+      ".claude/settings.json has no PreToolUse hook for block-comments, protect-gato-files",
+    );
+  });
+
+  it("reports all three missing for settings that is an empty array", () => {
+    const result = agentsReport(input({ settings: [] }));
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(ALL_MISSING_LINE);
+  });
+
+  it("reports all three missing for hooks that is an empty array", () => {
+    const result = agentsReport(input({ settings: { hooks: [] } }));
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(ALL_MISSING_LINE);
+  });
+});
+
+describe("agentsReport: the exact missing-hook line", () => {
+  it("lists all three hooks in the required order", () => {
+    expect(agentsReport(input({ settings: {} })).lines).toContain(
+      ALL_MISSING_LINE,
+    );
+  });
+
+  it("lists a single missing hook alone", () => {
+    expect(
+      agentsReport(
+        input({
+          settings: settingsWith(["block-comments", "protect-gato-files"]),
+        }),
+      ).lines,
+    ).toContain(
+      ".claude/settings.json has no PreToolUse hook for protect-tests",
+    );
+  });
+});
