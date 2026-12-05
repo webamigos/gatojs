@@ -26,6 +26,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [A release tag on a `[skip ci]` commit, or pushed with `GITHUB_TOKEN`, starts no workflow; call the follow-up workflow from the release job](lessons/a-release-tag-starts-no-workflow.md)
 - [From Docker 26 an internal network gives containers no default route and forwards no lookup outside it, so an egress capture sees nothing; point every service at a resolver address inside the network](lessons/an-internal-network-hides-lookups-from-docker-26.md)
 - [On Helm 4, install helm-unittest by unpacking its checksum-verified release archive into the plugins directory; `helm plugin install` needs `--verify=false` and its hook fails on macOS](lessons/install-helm-unittest-from-the-verified-release-archive.md)
+- [`.dockerignore` excluded `.claude`, so a shipped script that imports `.claude/hooks/protect-tests.mjs` failed the image build typecheck; re-include `.claude/hooks`](lessons/dockerignore-excluded-claude-hooks-from-the-image-build.md)
 
 ### process
 
@@ -34,6 +35,8 @@ After a nontrivial correction or a non-obvious gotcha:
 - [The commit hook's lint-staged backs up into the git stash, which every worktree of the repo shares](lessons/lint-staged-stashes-into-the-shared-git-stack.md)
 - [lint-staged reformats `packages/gato-cli/src` while committing, so a bundle built before the commit is stale; rebuild after it](lessons/build-the-cli-bundle-after-lint-staged-formats-the-source.md)
 - [A new generated file needs entries in `.prettierignore` and the eslint ignores, or lint-staged reformats it and `generate` leaves a diff](lessons/a-new-generated-file-needs-the-lint-ignores.md)
+- [`prettier --write` on `AGENTS.md` re-pads its tables and can push the file over the 31,744-byte budget; check the size after formatting](lessons/prettier-write-on-agents-md-can-exceed-the-byte-budget.md)
+- [`coderabbit auth status` can say signed in while `coderabbit review` fails with an authentication error; the owner runs `coderabbit auth login`](lessons/coderabbit-auth-status-can-say-signed-in-while-review-fails.md)
 
 ### testing
 
@@ -54,6 +57,8 @@ After a nontrivial correction or a non-obvious gotcha:
 - [Stryker with the TypeScript checker crashes on `.mjs` files; mutate `packages/eslint-config` with `--checkers ""` and low concurrency](lessons/stryker-typescript-checker-cannot-mutate-mjs.md)
 - [A Zod 4 intersection throws `Unmergable intersection` when one side keeps raw values the other side parses; use `.overwrite(() => ({}))` on the rule side](lessons/a-zod-intersection-throws-when-a-refined-side-keeps-raw-values.md)
 - [A new kit module with a required env variable or a registry entry breaks core fixtures, and an empty `never[]` registry list hides shape mismatches until it fills](lessons/a-new-kit-module-reaches-core-fixtures.md)
+- [Tests and imports under `scripts/**`, `src/**` and `.claude/**` ship into projects, so they must not import from `packages/gato-cli` or other kit-only paths; put such a test under `scripts/gato/`](lessons/a-test-under-shipped-paths-must-not-import-kit-only-code.md)
+- [Stryker records no coverage for a script that a test runs in a child process; mutate the pure module only and check the script entry with hand mutations](lessons/stryker-cannot-see-a-script-run-in-a-child-process.md)
 
 ### architecture
 
