@@ -22,7 +22,7 @@ Poprzednia próba, GatoJS (XI 2025, Nx + generator `preset`), umarła, bo nie by
 - Kit sam testuje każdą kombinację modułów w CI, żeby nie zgnił.
 
 **Non-goals (teraz)**
-- Migracja istniejących projektów (pgm, projekt A, ragen) na kit. Możliwa decyzja w przyszłości — architektura nie może jej blokować, ale v1 jej nie wspiera.
+- Migracja istniejących projektów (projekt D, projekt A, ragen) na kit. Możliwa decyzja w przyszłości — architektura nie może jej blokować, ale v1 jej nie wspiera.
 - RagenAI (inna architektura, własne `create-ragen-app`).
 - Moduły v2: OAuth/MCP provider, AI chat + ai-usage, billing/subskrypcje, KSeF/Fakturownia, eksport Excel.
 - Aplikacje mobilne, strony Astro, slajdy.
@@ -75,7 +75,7 @@ Każdy projekt z kitu ma model danych multi-tenant, a UI domyślnie działa w tr
 | `audit-logs` | model `AuditLog`, `trackAudit()`, widok `audit-log` | projekt A / projekt B (`features/audit-logs`) | — |
 | `uploads` | `shared/lib/s3.ts`, `/api/upload`, komponent uploadu, MinIO w docker-compose | projekt A, projekt C (wcześniejszy projekt Web Amigos; `api/upload`) | — |
 | `worker` | `apps/worker` (BullMQ, bull-board, rejestr jobów, otel, logger), `packages/queue`, Redis w docker-compose, `railway.worker.toml`, joby cykliczne | projekt B (`apps/worker`, `packages/queue`) | — |
-| `legal` | `(legal)/regulamin`, `polityka-prywatnosci`, `polityka-cookies`, baner cookies, linki w stopce; treści jako szablony z placeholderami danych firmy | pgm-elearning, projekt C | — |
+| `legal` | `(legal)/regulamin`, `polityka-prywatnosci`, `polityka-cookies`, baner cookies, linki w stopce; treści jako szablony z placeholderami danych firmy | projekt D (wcześniejszy projekt Web Amigos), projekt C | — |
 
 Rdzeń + wszystkie moduły nie zawierają żadnej logiki domenowej klientów (faktury, CRM, kursy itd.).
 

@@ -2,7 +2,7 @@
 
 Data: 2026-10-28. Burza mózgów z Jakubem. Źródła: spec [2026-10-26-wa-kit-design.md](2026-10-26-wa-kit-design.md) (sekcja „Moduły opcjonalne v1”, 4.3), plan 2 [2026-10-27-wa-kit-plan-2-cli.md](../plans/2026-10-27-wa-kit-plan-2-cli.md), przegląd kodu dwóch wcześniejszych projektów Web Amigos (projekt A i projekt B) i 21 aplikacji webamigos na GitHubie.
 
-Repozytoria źródłowe: projekt B i projekt A (lokalnie w `_sources/`), `webamigos/pgm-elearning` (rejestr celów uploadu i `sharp`: `src/app/api/upload/route.ts`, `src/app/api/download/route.ts`, `src/shared/lib/s3.ts`).
+Repozytoria źródłowe: projekt B i projekt A (lokalnie w `_sources/`), projekt D, kolejny wcześniejszy projekt Web Amigos (rejestr celów uploadu i `sharp`: `src/app/api/upload/route.ts`, `src/app/api/download/route.ts`, `src/shared/lib/s3.ts`).
 
 ## 1. Po co
 
@@ -106,11 +106,11 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 ## 7. `uploads`
 
-**Po co (Jakub):** miniaturki (jak w pgm-elearning), obrazy i multimedia w edytorach WYSIWYG, załączniki do rzeczy.
+**Po co (Jakub):** miniaturki (jak w projekcie D), obrazy i multimedia w edytorach WYSIWYG, załączniki do rzeczy.
 
 **Ustalone (Jakub zaakceptował):**
 
-- **Cele uploadu** (wzór: `UPLOAD_CONFIG` w pgm-elearning): moduł projektu deklaruje cel z dozwolonymi typami, limitem rozmiaru, widocznością (`public` albo `organization`) i opcjonalnym zmniejszeniem obrazu. Kit dostarcza jeden cel: `editor-image` (obraz, zmniejszany do szerokości 1200 px, JPEG).
+- **Cele uploadu** (wzór: `UPLOAD_CONFIG` w projekcie D): moduł projektu deklaruje cel z dozwolonymi typami, limitem rozmiaru, widocznością (`public` albo `organization`) i opcjonalnym zmniejszeniem obrazu. Kit dostarcza jeden cel: `editor-image` (obraz, zmniejszany do szerokości 1200 px, JPEG).
 - **Upload:** `POST /api/uploads` (multipart: `file`, `purpose`), wymaga sesji i organizacji. Typ sprawdzany po magic bytes, nie po `file.type`; rozszerzenie z typu, nie z nazwy. Limit rozmiaru z celu, odrzucenie pustego pliku. Klucz obiektu: `orgs/<organizationId>/<purpose>/<uuid>.<ext>`.
 - **Rekord `Upload`:** `organizationId` (wymagane, indeks), `uploadedById` (`SetNull`), `purpose`, `key`, `fileName`, `mimeType`, `size`, `createdAt`. Dostęp sprawdzany po rekordzie, nie po ścieżce.
 - **Role (Jakub):** wgrywa każdy członek organizacji. Usuwa autor pliku (`uploadedById`) albo owner/admin organizacji (globalny `admin`/`superadmin` jak wszędzie); `member` nie usuwa cudzego pliku.
@@ -122,7 +122,7 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 **Moje decyzje:**
 
-- Źródło: `s3.ts` i `storage-keys.ts` z projektu B (z flagami checksum `WHEN_REQUIRED`), rejestr celów i `sharp` z pgm-elearning. MinIO pisany od zera (brak w źródłach).
+- Źródło: `s3.ts` i `storage-keys.ts` z projektu B (z flagami checksum `WHEN_REQUIRED`), rejestr celów i `sharp` z projektu D. MinIO pisany od zera (brak w źródłach).
 - Rollback: gdy zapis rekordu padnie, obiekt jest usuwany z bucketu (błąd usuwania logowany).
 - Usunięcie rekordu, którego obiektu nie da się usunąć z bucketu: rekord znika, błąd logowany; sprzątanie osieroconych obiektów przyjdzie z workerem.
 - Deklaracja celów: pole w `defineModule` (same dane), kształt: wykonawca. Warunek jak wyżej.
@@ -143,7 +143,7 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 ## 9. Zostawione na później
 
-- **`worker`.** Do decyzji z Jakubem: cienki worker (projekt C, wcześniejszy projekt Web Amigos, oraz pgm-elearning: joby `email` i `cron-trigger` wołające `/api/cron/*`) czy gruby (projekt B: worker importuje `@/features`). Moja rekomendacja: cienki. Worker zmienia `Dockerfile`, `package.json`/lockfile (workspaces) i workflowy, na które dziś nie ma markerów. Retencja audytu i sprzątanie uploadów przyjdą tutaj.
+- **`worker`.** Do decyzji z Jakubem: cienki worker (projekt C, wcześniejszy projekt Web Amigos, oraz projekt D: joby `email` i `cron-trigger` wołające `/api/cron/*`) czy gruby (projekt B: worker importuje `@/features`). Moja rekomendacja: cienki. Worker zmienia `Dockerfile`, `package.json`/lockfile (workspaces) i workflowy, na które dziś nie ma markerów. Retencja audytu i sprzątanie uploadów przyjdą tutaj.
 - **`legal`.** Osobna burza mózgów.
 
 ## 10. Do decyzji wykonawcy

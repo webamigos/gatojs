@@ -4,7 +4,7 @@
 
 **Goal:** Trzy moduły kitu (`audit-logs`, `api-keys`, `uploads`) instalowane przez `wa create --modules`/`wa add`, ze szwami w rdzeniu, które pozwalają modułom projektu dopisywać akcje audytu, scope'y kluczy i cele uploadu bez edycji plików kitu.
 
-**Architecture:** Każdy moduł to katalog `src/features/<x>/`, plik `prisma/schema/<x>.prisma`, strony i trasy API oraz manifest `kit/modules/<x>.json`. Rdzeń dostaje szew `trackAudit()` (no-op bez modułu), nowe pola danych w `defineModule` i dwa rozszerzenia generatora CLI: rejestr `auditSinks` i region kroków CI. Kod przenosimy z dwóch wcześniejszych projektów Web Amigos (projekt B i projekt A) i `pgm-elearning`, bez domeny klientów.
+**Architecture:** Każdy moduł to katalog `src/features/<x>/`, plik `prisma/schema/<x>.prisma`, strony i trasy API oraz manifest `kit/modules/<x>.json`. Rdzeń dostaje szew `trackAudit()` (no-op bez modułu), nowe pola danych w `defineModule` i dwa rozszerzenia generatora CLI: rejestr `auditSinks` i region kroków CI. Kod przenosimy z dwóch wcześniejszych projektów Web Amigos (projekt B i projekt A) i trzeciego, projektu C, bez domeny klientów.
 
 **Tech Stack:** Next.js 16, Prisma 7 (schemat wieloplikowy), better-auth (pluginy `admin`, `organization`), next-intl, Zod 4, Vitest + Testing Library + `@fast-check/vitest`, Stryker, `@aws-sdk/client-s3`, `sharp`, `file-type`, MinIO, GitHub Actions.
 
