@@ -1,7 +1,7 @@
 import { cloneElement, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import dashboardEn from "@/features/dashboard/i18n/en.json";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
@@ -101,9 +101,9 @@ async function resolveSlots(node: ReactNode): Promise<ReactNode> {
 async function renderPage() {
   const tree = await resolveSlots(await DashboardPage({ params }));
   return render(
-    <NextIntlClientProvider locale="en" messages={{ dashboard: dashboardEn }}>
+    <TestIntlProvider locale="en" messages={{ dashboard: dashboardEn }}>
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

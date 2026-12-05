@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import legalPl from "../i18n/pl.json";
 import type { CookieCategory } from "../legal-config";
@@ -47,9 +47,9 @@ const BannerSlot = CookieBannerSlot as unknown as ComponentType<{
 async function renderSlot() {
   const tree = await resolveServerTree(<BannerSlot locale="pl" />);
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

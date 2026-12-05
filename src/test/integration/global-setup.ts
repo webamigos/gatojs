@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { Client } from "pg";
 import { assertTestDatabase, integrationDatabaseUrl } from "./database-url";
+import { pushSchema } from "./push-schema";
 
 async function ensureDatabaseExists(
   databaseUrl: string,
@@ -27,8 +27,5 @@ export default async function globalSetup(): Promise<void> {
   const databaseUrl = integrationDatabaseUrl();
   const name = assertTestDatabase(databaseUrl);
   await ensureDatabaseExists(databaseUrl, name);
-  execFileSync("npx", ["prisma", "db", "push"], {
-    stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-  });
+  pushSchema(databaseUrl);
 }

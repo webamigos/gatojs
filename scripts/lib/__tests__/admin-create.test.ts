@@ -121,6 +121,11 @@ const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
   return { db, mockPrisma, mockAuth };
 });
 
+const { mockLogger } = vi.hoisted(() => ({
+  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/auth", () => ({ auth: mockAuth }));
 vi.mock("@/shared/config/project", () => ({
@@ -986,6 +991,28 @@ describe("adminCreate: seed hooks", () => {
       organizationId: "org-2",
       createdOrganization: true,
     });
+  });
+
+  it("a failing seed logs one Organization setup failed error naming the organization and the module", async () => {
+    setupHooks.seed.mockRejectedValue(new Error("seed broke"));
+
+    await adminCreate({ email: "a@x.pl", ...yes });
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "Organization setup failed",
+      expect.objectContaining({
+        organizationId: "org-2",
+        module: "notes",
+        hook: "seed",
+      }),
+    );
+  });
+
+  it("a succeeding seed logs no error", async () => {
+    await adminCreate({ email: "a@x.pl", ...yes });
+
+    expect(mockLogger.error).not.toHaveBeenCalled();
   });
 
   it("a failing transaction runs no seed", async () => {

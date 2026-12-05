@@ -8,7 +8,7 @@ import {
   type MockInstance,
 } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
 import type {
@@ -106,9 +106,9 @@ function renderTable(
     ...buildContributedUserColumns(contributions, translate, organizationId),
   ];
   return render(
-    <NextIntlClientProvider locale="pl" messages={coreMessages}>
+    <TestIntlProvider locale="pl" messages={coreMessages}>
       <DataTable columns={columns} data={[ULA, ADAM]} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -313,7 +313,7 @@ describe("buildContributedUserColumns: cells", () => {
     ).toBeInTheDocument();
 
     rerender(
-      <NextIntlClientProvider locale="pl" messages={coreMessages}>
+      <TestIntlProvider locale="pl" messages={coreMessages}>
         <DataTable
           columns={[
             EMAIL_COLUMN,
@@ -321,7 +321,7 @@ describe("buildContributedUserColumns: cells", () => {
           ]}
           data={[ULA, ADAM]}
         />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(

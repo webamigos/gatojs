@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { createTranslator, NextIntlClientProvider } from "next-intl";
+import { createTranslator } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import legalPl from "@/features/legal/i18n/pl.json";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
@@ -120,9 +121,9 @@ describe("legal layout with the module enabled", () => {
   it("renders the page inside main and the legal footer links", async () => {
     const tree = await resolveServerTree(layout());
     render(
-      <NextIntlClientProvider locale="pl" messages={messages}>
+      <TestIntlProvider locale="pl" messages={messages}>
         {tree}
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(

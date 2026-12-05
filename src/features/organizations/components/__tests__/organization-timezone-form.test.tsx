@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/en.json";
 import type { TimezoneOption } from "../../contracts/timezone-options";
 
@@ -59,7 +59,7 @@ function renderForm(
   serviceMode = false,
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <TestIntlProvider locale="en" messages={messages}>
       <ServiceModeProvider
         active={serviceMode}
         organizationId="org-7"
@@ -67,7 +67,7 @@ function renderForm(
       >
         <OrganizationTimezoneForm {...props} options={OPTIONS} />
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

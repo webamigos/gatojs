@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import plMessages from "@/app/messages/pl.json";
 
 const {
@@ -78,9 +78,9 @@ const params = Promise.resolve({ locale: "en" });
 
 function renderLayout(layout: React.ReactNode) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={plMessages}>
+    <TestIntlProvider locale="pl" messages={plMessages}>
       {layout}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

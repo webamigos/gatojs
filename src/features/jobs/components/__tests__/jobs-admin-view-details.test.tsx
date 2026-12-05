@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../i18n/en.json";
 import type { JobsOverview } from "../../contracts/jobs-admin.types";
@@ -103,9 +103,9 @@ function overviewWith(overrides: Partial<JobsOverview> = {}): JobsOverview {
 
 function renderView(overview: JobsOverview) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ jobs: enMessages }}>
+    <TestIntlProvider locale="en" messages={{ jobs: enMessages }}>
       <JobsAdminView overview={overview} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

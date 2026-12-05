@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import apiKeysPl from "../../i18n/pl.json";
 import type { ApiKeyRow } from "../../contracts/api-key.types";
@@ -41,7 +41,7 @@ function key(): ApiKeyRow {
 
 function renderIn(timezone: string) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <ServiceModeProvider
         active={false}
         organizationId="org-1"
@@ -51,7 +51,7 @@ function renderIn(timezone: string) {
           <ApiKeysManager keys={[key()]} />
         </TimezoneProvider>
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

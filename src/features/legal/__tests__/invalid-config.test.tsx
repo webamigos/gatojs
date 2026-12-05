@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import legalPl from "../i18n/pl.json";
 import { resolveServerTree } from "./server-tree";
@@ -53,9 +53,9 @@ const ANALYTICS_GRANTED_V1 =
 async function renderWithIntl(node: ReactNode) {
   const tree = await resolveServerTree(node);
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

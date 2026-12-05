@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import { usersMessages } from "./messages";
@@ -64,9 +64,9 @@ function register(
 
 function renderDialog(viewer: AccessContext = OWNER) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <InviteUserDialog viewer={viewer} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

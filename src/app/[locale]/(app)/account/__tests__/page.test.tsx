@@ -1,7 +1,7 @@
 import { cloneElement, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
 const {
@@ -126,9 +126,9 @@ const CLIENT_MESSAGES = {
 async function renderPage() {
   const page = await resolveSlots(await AccountPage({ params }));
   return render(
-    <NextIntlClientProvider locale="pl" messages={CLIENT_MESSAGES}>
+    <TestIntlProvider locale="pl" messages={CLIENT_MESSAGES}>
       {page}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
