@@ -1,8 +1,8 @@
 # GatoJS
 
-**The boring half of your next business app, already written.**
+**Hand the work to AI agents. Keep production quality.**
 
-GatoJS is an open-source Next.js kit for multi-tenant business applications. Sign-in, invitations, organizations, roles and an admin panel land in your repository as plain code. No package to update, no framework to fight: you read it, change it and ship it.
+GatoJS is an open-source Next.js foundation for building multi-tenant business applications with AI coding agents. The risky half of a business app (sign-in, invitations, organizations, roles, data isolation and an admin panel) is already written and tested, and lands in your repository as plain code. Every project ships the process agents work inside: tests written before the code by a separate agent, tests the implementer cannot change, and gates nothing ships without.
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](../LICENSE)
 [![CI status on main](https://github.com/webamigos/gatojs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/webamigos/gatojs/actions/workflows/ci.yml)
@@ -13,9 +13,9 @@ GatoJS is an open-source Next.js kit for multi-tenant business applications. Sig
 
 [Documentation](https://docs.gatojs.com) ·
 [Quick start](#-quick-start) ·
+[How agents work](#-how-agents-work-in-gatojs) ·
 [What's in the core](#-whats-in-the-core) ·
 [Modules](#-modules) ·
-[Built for AI agents](#-built-for-ai-agents) ·
 [Roadmap](#-roadmap) ·
 [Contributing](../CONTRIBUTING.md) ·
 [Security](../SECURITY.md)
@@ -35,13 +35,17 @@ Built and maintained by **[Web Amigos](https://webamigos.pl/en?utm_source=github
 
 ## 🧩 The problem
 
-Every business app starts with the same weeks of work: accounts, teams, permissions, invitations, emails, an admin panel, deployment. It is never the part the client pays for, and it is the part where a mistake costs the most: one missing filter and a customer sees another customer's data.
+AI coding agents write code fast. Trusting what they write is the hard part. Ask an agent for accounts, teams and permissions and it writes them again, slightly differently every time. The expensive mistakes in a business app are the quiet ones: one missing filter and a customer sees another customer's data. And a green test suite proves little when the same agent wrote the code and the tests.
 
 The usual answers both hurt. A SaaS boilerplate gives you code once and leaves you alone with it. A framework package keeps the code in `node_modules`, where changing how something works means config flags, overrides or a fork, and an upgrade you did not write can break your app.
 
 ## 💡 Why GatoJS
 
-**Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code. A fix that would help everyone goes back to the kit as a pull request.
+**A process agents cannot shortcut.** You write the spec, a separate agent writes the tests first, the implementer works with the tests locked, and `npm run verify` decides what ships. The same workflow built GatoJS, and it ships with every project.
+
+**A foundation agents build on, not around.** Sign-in, organizations, roles and isolation are written, tested and guarded at runtime, so your agents start at the feature the client pays for instead of re-inventing the part where mistakes cost the most.
+
+**Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code, where your agents can read every line they build on. A fix that would help everyone goes back to the kit as a pull request.
 
 | | A framework package | GatoJS |
 | --- | --- | --- |
@@ -57,6 +61,20 @@ The usual answers both hurt. A SaaS boilerplate gives you code once and leaves y
 **Safe support access.** Your team gets superadmin accounts that client admins can't touch. Sign in as a user to reproduce a bug; in a client's organization, every change to their data asks for confirmation first.
 
 **Tests that try to break the code.** A separate agent writes the tests before the code exists, expected values come from the spec, and mutation testing flips conditions in the new code. A surviving mutant in a security-critical file blocks the change.
+
+## 🤖 How agents work in GatoJS
+
+Delegating to an agent is easy; trusting what comes back is the hard part. Every project ships the task workflow as the `gato-task` skill:
+
+1. **You** write the spec: what the feature does, which rules it touches, and the expected results as literals.
+2. **A test writer** writes the tests first. It is a separate agent, and expected values come from the spec, never from the code under test.
+3. **An implementer** writes the code. A hook locks the test files, so the only way to green is working code, not a weaker test.
+4. **A test reviewer** checks the tests. In strict mode it also runs mutation testing on the changed files, and a surviving mutant in a critical file blocks the task.
+5. **The gates**: `npm run verify` (lint, types, tests, a production build and a check that no GatoJS file changed without an eject), then the `gato-code-review` checklist. Nothing ships until both pass.
+
+Projects run in light mode by default: tests first and locked, without a mutation run per task. Add `Task mode: strict` to `AGENTS.project.md` for the full workflow; `npm run task:mode` prints the mode in use. The GatoJS repository itself always runs strict.
+
+`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization, and `AGENTS.project.md` holds your project's own rules, which GatoJS updates never touch. Project skills in `.agents/skills/` cover the task workflow, extension points, code review, new modules and dependency upgrades; Codex and Cursor read them directly, and Claude Code gets them through generated links in `.claude/skills/`. The hooks that lock tests and protect GatoJS files are Claude Code hooks; other agents run the test writer and the reviewer as separate sessions and follow the same rules. Architecture tests keep the instructions honest: every command and path they cite has to exist.
 
 ## 📦 What's in the core
 
@@ -79,24 +97,12 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `uploads` | Organization files on local disk or S3-compatible storage, with public and private files | Ready |
 | `encryption` | Per-organization encryption of sensitive fields (AES-256-GCM, one data key per organization under a master key) | Ready |
 | `legal` | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies | Ready |
-| Background jobs | A job queue and scheduled tasks, including retention and cleanup | Planned |
+| `jobs` | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page | Ready |
 | MCP | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7 | Planned |
 
 ```bash
 npx gato add uploads
 ```
-
-## 🤖 Built for AI agents
-
-The kit is built to be worked on with AI coding agents, and to stay correct when they do. The process that built it ships with every project.
-
-1. **You** describe the task: a short spec of what the feature does and which rules it touches.
-2. **A test writer** writes the tests first. Expected values come from the spec, never from the code under test.
-3. **An implementer** writes the code. A hook locks the test files, so the only way to green is working code.
-4. **A test reviewer** tries to break the tests with mutation testing. A surviving mutant in a critical file blocks the task.
-5. **The gate**, `npm run verify`: lint, types, tests and a production build. Nothing ships until it passes.
-
-`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization. Project skills in `.agents/skills/` cover the task workflow, extension points, code review, new modules and dependency upgrades; Codex and Cursor read them directly, and Claude Code gets them through generated links in `.claude/skills/`. Architecture tests keep the instructions honest: every command and path they cite has to exist.
 
 ## 📸 Screenshots
 
@@ -119,8 +125,10 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 
 ## 🧭 Roadmap
 
-- Extending kit behaviour without editing kit files: slots, component overrides, events and command hooks
-- Background jobs and MCP modules
+- Software factory: `gato-spec` and `gato-plan` skills that take an idea to a spec and a phased plan in `docs/specs` and `docs/plans`
+- Software factory: a test lock that works in every agent, not only through Claude Code hooks
+- Software factory: a `gato-ship` skill that takes one plan task through the workflow, the gates and the review to a pull request, and never merges it
+- The MCP module
 - Encryption keys in a cloud KMS and key rotation
 
 ## 📚 Documentation
