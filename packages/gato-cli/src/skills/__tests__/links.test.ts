@@ -142,6 +142,36 @@ describe("linkAgentSkills", () => {
     ).toBe("win body");
   });
 
+  it("links gato-spec and gato-plan as directories holding SKILL.md and template.md without a warning", async () => {
+    const projectDir = await makeProject();
+    for (const name of ["gato-spec", "gato-plan"]) {
+      await writeSkill(projectDir, name, `${name} skill`);
+      await writeFile(
+        join(projectDir, ".agents/skills", name, "template.md"),
+        `${name} template`,
+      );
+    }
+    const report = await linkAgentSkills({ projectDir, platform: "linux" });
+    expect(report).toEqual({
+      linked: [".claude/skills/gato-plan", ".claude/skills/gato-spec"],
+      replaced: [],
+      removed: [],
+      skipped: [],
+    });
+    expect(
+      await readFile(
+        join(projectDir, ".claude/skills/gato-spec/template.md"),
+        "utf8",
+      ),
+    ).toBe("gato-spec template");
+    expect(
+      await readFile(
+        join(projectDir, ".claude/skills/gato-plan/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("gato-plan skill");
+  });
+
   it("raportuje ścieżki względne do projektu, posortowane po punktach kodowych", async () => {
     const projectDir = await makeProject();
     for (const name of ["b", "a-x", "Z", "a"]) {

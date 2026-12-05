@@ -12,12 +12,16 @@ const SKILLS = [
   "gato-new-module",
   "gato-code-review",
   "gato-upgrade-dependency",
+  "gato-spec",
+  "gato-plan",
 ];
 
 const RENAMED_SKILLS = [
   "gato-new-module",
   "gato-code-review",
   "gato-upgrade-dependency",
+  "gato-spec",
+  "gato-plan",
 ];
 
 const INSTRUCTION_FILES = [
