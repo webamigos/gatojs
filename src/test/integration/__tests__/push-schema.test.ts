@@ -103,6 +103,19 @@ describe("pushSchema", () => {
     expect(stderrWrite).not.toHaveBeenCalled();
   });
 
+  it("throws with the spawn error message when the process failed to start", () => {
+    const runner = vi.fn<SchemaPushRunner>(() => ({
+      status: null,
+      stdout: "",
+      stderr: "",
+      error: new Error("spawn npx ENOENT"),
+    }));
+
+    expect(() => pushSchema(TEST_DATABASE_URL, runner)).toThrow(
+      /spawn npx ENOENT/,
+    );
+  });
+
   it("throws before running anything when the database name does not end in _test", () => {
     const runner = succeedingRunner();
 

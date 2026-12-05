@@ -61,8 +61,9 @@ describe("vitest.setup.ts", () => {
     expect(await seedAfterLoadingSetup(undefined)).toBeUndefined();
   });
 
-  it("ustawia LOG_LEVEL=silent, gdy wywołujący go nie ustawił", async () => {
+  it("sets LOG_LEVEL=silent when neither LOG_LEVEL nor TEST_LOG_LEVEL is set", async () => {
     vi.stubEnv("LOG_LEVEL", undefined);
+    vi.stubEnv("TEST_LOG_LEVEL", undefined);
     vi.resetModules();
 
     await import("../../vitest.setup");
@@ -70,8 +71,19 @@ describe("vitest.setup.ts", () => {
     expect(process.env.LOG_LEVEL).toBe("silent");
   });
 
-  it("nie nadpisuje LOG_LEVEL=debug ustawionego przez wywołującego", async () => {
-    vi.stubEnv("LOG_LEVEL", "debug");
+  it("ignores a LOG_LEVEL=info coming from an env file when TEST_LOG_LEVEL is not set", async () => {
+    vi.stubEnv("LOG_LEVEL", "info");
+    vi.stubEnv("TEST_LOG_LEVEL", undefined);
+    vi.resetModules();
+
+    await import("../../vitest.setup");
+
+    expect(process.env.LOG_LEVEL).toBe("silent");
+  });
+
+  it("uses TEST_LOG_LEVEL=debug as the logger level", async () => {
+    vi.stubEnv("LOG_LEVEL", "info");
+    vi.stubEnv("TEST_LOG_LEVEL", "debug");
     vi.resetModules();
 
     await import("../../vitest.setup");
@@ -79,8 +91,9 @@ describe("vitest.setup.ts", () => {
     expect(process.env.LOG_LEVEL).toBe("debug");
   });
 
-  it("nie nadpisuje LOG_LEVEL=warn ustawionego przez wywołującego", async () => {
-    vi.stubEnv("LOG_LEVEL", "warn");
+  it("uses TEST_LOG_LEVEL=warn when LOG_LEVEL is not set", async () => {
+    vi.stubEnv("LOG_LEVEL", undefined);
+    vi.stubEnv("TEST_LOG_LEVEL", "warn");
     vi.resetModules();
 
     await import("../../vitest.setup");

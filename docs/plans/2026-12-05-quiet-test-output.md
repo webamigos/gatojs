@@ -58,9 +58,10 @@ Files:
 
 - `packages/observability/src/create-logger.ts`: `createLogger` reads `process.env.LOG_LEVEL` when it logs (not at import). `silent` prints nothing to the console at any level; `debug|info|warn|error` print that level and above; unset keeps today's behaviour (the existing tests). OpenTelemetry `emit` is unchanged at every level (`silent` only silences the console). An unknown value behaves as unset.
 - `packages/observability/src/__tests__/create-logger.test.ts`: new cases (test-writer).
-- `vitest.setup.ts`: `process.env.LOG_LEVEL ??= "silent"` (so `LOG_LEVEL=debug npm test` still shows logs).
-- `src/test/integration/setup-env.ts`: the same default for integration runs.
+- `vitest.setup.ts`: `process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? "silent"`. Under Vitest the level comes only from `TEST_LOG_LEVEL` (so `TEST_LOG_LEVEL=debug npm test` still shows logs); a `LOG_LEVEL` from `.env` / `.env.example` (`LOG_LEVEL=info` in a generated project) never leaks into tests.
+- `src/test/integration/setup-env.ts`: the same rule for integration runs.
 - `src/test/integration/global-setup.ts`: `prisma db push` with `stdio: "pipe"`; on a non-zero exit the captured stdout and stderr are thrown inside the error message; success prints nothing.
+- `src/test/integration/push-schema.ts` (new): the extracted push. `export type SchemaPushRunner = (file: string, args: string[], options: { env: NodeJS.ProcessEnv; stdio: "pipe"; encoding: "utf8" }) => { status: number | null; stdout: string; stderr: string; error?: Error }` and `export function pushSchema(databaseUrl: string, runner: SchemaPushRunner = spawnSync): void`. `pushSchema` calls `assertTestDatabase` first, runs `npx prisma db push` with `DATABASE_URL` set, `stdio: "pipe"`, `encoding: "utf8"`, writes nothing, and throws on `status !== 0` or `error` with the database name, the exit status, the captured stdout/stderr and the spawn error's message in the message. `globalSetup` calls it with the default runner.
 - `src/__tests__/vitest-setup.test.ts` (exists): extended for the `LOG_LEVEL` default.
 - `src/test/integration/__tests__/` (exists): test for the quiet push through an injected runner (the push function is extracted to take the runner; the seam is the implementer's, named in the test-writer's signatures).
 - Tests that print and assert nothing stay as they are. Where the log is the contract, a spy is added (Behaviors 5, 6) in `src/features/jobs/runtime/__tests__/failed-report.test.ts` and `scripts/lib/__tests__/admin-create.test.ts`; these are edited by the test-writer, not the implementer.
@@ -71,20 +72,22 @@ Files:
 2. `LOG_LEVEL=silent` and a registered OpenTelemetry logger -> `emit` is still called once with body `"Boom"` and severity text `"ERROR"`.
 3. `LOG_LEVEL=warn`, `createLogger("billing")`: `.info("a")` -> nothing printed; `.warn("b")` -> `console.warn` called with `["[WARN] b"]`; `.error("c")` -> `console.error` called with `["[ERROR] c"]`.
 4. `LOG_LEVEL` unset, `NODE_ENV=test`, `.warn("Careful")` -> `console.warn` called with `["[WARN] Careful"]` (existing test stays green); `LOG_LEVEL=loud` (unknown) -> same output.
-5. Under the Vitest setup (`process.env.LOG_LEVEL` is `"silent"` in a test run) -> `vitest.setup.ts` does not overwrite a value set by the caller: with `LOG_LEVEL=debug` before setup it stays `"debug"`.
+5. Under the Vitest setup, `process.env.LOG_LEVEL` is `TEST_LOG_LEVEL` when set, otherwise `"silent"`: `LOG_LEVEL=info` from the environment and no `TEST_LOG_LEVEL` -> `"silent"`; `TEST_LOG_LEVEL=debug` (any `LOG_LEVEL`) -> `"debug"`. The same for `src/test/integration/setup-env.ts`.
 6. `emitJobsFailed` with a subscriber that throws, logger spied -> the logger's `error` is called once with message `"Event subscriber failed"` and attributes containing `event: "jobs.failed"` and `subscriber: "jobs.test-throwing"`; `adminCreate` with a seed that throws -> the logger's `error` is called once with `"Organization setup failed"` and `organizationId: "org-2"`, `module: "notes"`.
 7. `globalSetup` with a runner that succeeds -> nothing written to stdout or stderr; the runner is called once with `npx`, `["prisma", "db", "push"]` and `DATABASE_URL` set to the test database URL, without `stdio: "inherit"`.
 8. `globalSetup` with a runner that fails with exit code 1 and output `"schema error"` -> it throws an error whose message contains `"schema error"` and the test database name.
 9. `globalSetup` with a database URL whose name does not end in `_test` -> it throws before the runner is called (existing `assertTestDatabase` behaviour, now pinned).
+10. `pushSchema` with a runner that returns `{ status: null, stdout: "", stderr: "", error: new Error("spawn npx ENOENT") }` (the process failed to start) -> throws an error whose message contains `spawn npx ENOENT`.
 
 ### Mutations to kill
 
 - `silent` also silences `emit` (OpenTelemetry) -> Behavior 2 fails.
 - `silent` treated as unset -> Behavior 1 fails.
 - Level comparison reversed (`warn` prints `info`) -> Behavior 3 fails.
-- `??=` replaced by `=` in `vitest.setup.ts` -> Behavior 5 fails.
+- `TEST_LOG_LEVEL` ignored, or `LOG_LEVEL` from the environment kept (`??=` on `LOG_LEVEL`) -> Behavior 5 fails.
 - `stdio: "inherit"` kept, or the failure output dropped from the error -> Behaviors 7 and 8 fail.
 - The `_test` guard removed from the push path -> Behavior 9 fails.
+- The spawn error ignored when `status` is null -> Behavior 10 fails.
 
 ## T2. next-intl in tests fails on a missing key
 
@@ -132,7 +135,7 @@ Files:
 
 - React "Each child in a list should have a unique key prop" appears in 8 page/layout tests (cause not investigated: a test mock of `Slot` or a real missing `key` in `src/shared/components/slot.tsx`). It breaks the acceptance wording "no warnings". Plan: a short investigation by the implementer; if it is a real bug it is fixed in this PR with the existing test as the failing test; if it is a test mock, the mock gets keys. Say so in the PR.
 - `LOG_LEVEL` is a new environment variable read from `process.env` inside `@gatojs/observability`, outside `packages/env`; it is a test knob, not documented for production. If the owner prefers `packages/env`, move the read into `src/shared/lib/logger.ts` and pass `level` to `createLogger`.
-- `packages/observability` tests run in the `packages` Vitest project, which shares `vitest.setup.ts`: `LOG_LEVEL=silent` is set there too, so `create-logger.test.ts` must `vi.stubEnv("LOG_LEVEL", ...)` per test (the existing tests that expect console output need `vi.stubEnv("LOG_LEVEL", "")`; the test-writer edits them in T1).
+- `packages/observability` tests run in the `packages` Vitest project, which shares `vitest.setup.ts`: `LOG_LEVEL` is set to `silent` there too (unless `TEST_LOG_LEVEL` says otherwise), so `create-logger.test.ts` must `vi.stubEnv("LOG_LEVEL", ...)` per test (the existing tests that expect console output need `vi.stubEnv("LOG_LEVEL", "")`; the test-writer edits them in T1).
 - Mutation run on `create-logger.ts` is slow; use `--checkers typescript` if needed.
 - The integration run in this review had no minio or redis, so 41 integration tests failed for that reason; the quiet-output check needs the full docker services (`docker compose up -d`).
 - Generated projects pick this up only through `gato update`; an older project keeps the noise until then.
