@@ -42,12 +42,13 @@ describe("pushSchema", () => {
     expect(options.env?.DATABASE_URL).toBe(TEST_DATABASE_URL);
   });
 
-  it("does not inherit the child's stdio", () => {
+  it("captures the child output as utf8 text through pipes", () => {
     const runner = succeedingRunner();
 
     pushSchema(TEST_DATABASE_URL, runner);
 
-    expect(runner.mock.calls[0][2].stdio).not.toBe("inherit");
+    expect(runner.mock.calls[0][2].stdio).toBe("pipe");
+    expect(runner.mock.calls[0][2].encoding).toBe("utf8");
   });
 
   it("keeps the rest of the process environment for the child", () => {

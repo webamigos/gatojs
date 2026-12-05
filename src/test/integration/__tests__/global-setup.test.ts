@@ -62,7 +62,8 @@ describe("integration globalSetup", () => {
     expect(options.env.DATABASE_URL).toBe(
       "postgresql://u:p@localhost:5432/shop_test",
     );
-    expect(options.stdio).not.toBe("inherit");
+    expect(options.stdio).toBe("pipe");
+    expect(options.encoding).toBe("utf8");
     expect(stdoutWrite).not.toHaveBeenCalled();
     expect(stderrWrite).not.toHaveBeenCalled();
   });
