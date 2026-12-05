@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderAgentsProject } from "../../../packages/gato-cli/src/assemble/agents-project";
-import { readTaskMode } from "../read-task-mode";
-import { parseTaskModeLine } from "../task-mode";
+import { readTaskMode } from "../../lib/read-task-mode";
+import { parseTaskModeLine } from "../../lib/task-mode";
 
 const directories: string[] = [];
 
