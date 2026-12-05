@@ -172,6 +172,27 @@ describe("linkAgentSkills", () => {
     ).toBe("gato-plan skill");
   });
 
+  it("links gato-security-review as one directory link without a warning", async () => {
+    const projectDir = await makeProject();
+    await writeSkill(projectDir, "gato-security-review", "security skill");
+    const report = await linkAgentSkills({ projectDir, platform: "linux" });
+    expect(report).toEqual({
+      linked: [".claude/skills/gato-security-review"],
+      replaced: [],
+      removed: [],
+      skipped: [],
+    });
+    expect(
+      await isSymlink(join(projectDir, ".claude/skills/gato-security-review")),
+    ).toBe(true);
+    expect(
+      await readFile(
+        join(projectDir, ".claude/skills/gato-security-review/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("security skill");
+  });
+
   it("raportuje ścieżki względne do projektu, posortowane po punktach kodowych", async () => {
     const projectDir = await makeProject();
     for (const name of ["b", "a-x", "Z", "a"]) {
