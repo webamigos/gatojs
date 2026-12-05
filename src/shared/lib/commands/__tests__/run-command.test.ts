@@ -176,6 +176,10 @@ interface ProbeOptions {
   permission?: string;
   deniedMessage?: string;
   invalidInputMessage?: (error: z.ZodError) => string;
+  failureMessage?: string;
+  translateResult?: <R extends OperationResult<unknown>>(
+    result: R,
+  ) => Promise<R>;
 }
 
 function probeCommand(options: ProbeOptions = {}) {
@@ -1994,5 +1998,155 @@ describe("runCommand: invalidInputMessage", () => {
     );
 
     expect(result).toEqual({ success: false, error: "first: id" });
+  });
+});
+
+describe("runCommand: translateResult", () => {
+  const translate = vi.fn(async (result: OperationResult<unknown>) =>
+    result.success === false && result.error === "k1"
+      ? { ...result, error: "K1-pl" }
+      : result,
+  );
+  const translateResult =
+    translate as unknown as ProbeOptions["translateResult"];
+
+  beforeEach(() => {
+    translate.mockClear();
+  });
+
+  it("is applied to a success result and receives it exactly once", async () => {
+    runSpy.mockResolvedValue({ success: true, data: "k1" });
+
+    const result = await runCommand(
+      probeCommand({ translateResult }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: "k1" });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(translate).toHaveBeenCalledWith({ success: true, data: "k1" });
+  });
+
+  it("translates a business failure returned by run, once", async () => {
+    runSpy.mockResolvedValue({ success: false, error: "k1" });
+
+    const result = await runCommand(
+      probeCommand({ translateResult }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "K1-pl" });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(translate).toHaveBeenCalledWith({ success: false, error: "k1" });
+  });
+
+  it("passes an error the translator does not know through unchanged", async () => {
+    runSpy.mockResolvedValue({ success: false, error: "other text" });
+
+    const result = await runCommand(
+      probeCommand({ translateResult }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "other text" });
+    expect(translate).toHaveBeenCalledTimes(1);
+  });
+
+  it("translates the invalidInputMessage result, once, without running", async () => {
+    const result = await runCommand(
+      probeCommand({ translateResult, invalidInputMessage: () => "k1" }),
+      {},
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "K1-pl" });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it("translates the failureMessage when run throws", async () => {
+    runSpy.mockRejectedValue(new Error("boom"));
+
+    const result = await runCommand(
+      probeCommand({ translateResult, failureMessage: "k1" }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "K1-pl" });
+    expect(translate).toHaveBeenCalledTimes(1);
+  });
+
+  it("translates a guard refusal (deniedMessage), once, without run", async () => {
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+
+    const result = await runCommand(
+      probeCommand({
+        translateResult,
+        access: "global-admin",
+        deniedMessage: "k1",
+      }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "K1-pl" });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it("hands the service-mode refusal to the translator once and returns it as the translator leaves it", async () => {
+    mockGetOrgContext.mockImplementation(async () => serviceContext());
+
+    const result = await runCommand(
+      probeCommand({ translateResult }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual(SERVICE_MODE_ERROR);
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(translate).toHaveBeenCalledWith(SERVICE_MODE_ERROR);
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it("translates the text of a before hook DomainError, once", async () => {
+    registerHooks(
+      hookEntry("probe", "probe.veto", () => {
+        throw new DomainError("k1");
+      }),
+    );
+
+    const result = await runCommand(
+      probeCommand({ translateResult }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "K1-pl" });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it("without translateResult the error text is returned untouched", async () => {
+    runSpy.mockResolvedValue({ success: false, error: "k1" });
+
+    const result = await runCommand(probeCommand(), { id: ID }, undefined);
+
+    expect(result).toEqual({ success: false, error: "k1" });
+    expect(translate).not.toHaveBeenCalled();
+  });
+
+  it("is called once per call, not once per command", async () => {
+    const command = probeCommand({ translateResult });
+    runSpy.mockResolvedValue({ success: false, error: "k1" });
+
+    await runCommand(command, { id: ID }, undefined);
+    await runCommand(command, { id: ID }, undefined);
+
+    expect(translate).toHaveBeenCalledTimes(2);
   });
 });
