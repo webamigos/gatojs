@@ -58,13 +58,9 @@ export const extensionPoints = {
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
     { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
-    { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended by an administrator" },
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
-    { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An administrator sent a user a password reset link" },
-    { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An administrator signed a user out of all sessions" },
-    { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored by an administrator" },
   ],
   commands: [
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
@@ -111,7 +107,7 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.sessions-revoked" | "users.unbanned";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.invite";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";

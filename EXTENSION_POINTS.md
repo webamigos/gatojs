@@ -77,13 +77,9 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
-| `users.banned` | users | stable | A user account was suspended by an administrator |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
 | `users.invited` | users | stable | A user was invited to the organization by email |
-| `users.password-reset-sent` | users | stable | An administrator sent a user a password reset link |
-| `users.sessions-revoked` | users | stable | An administrator signed a user out of all sessions |
-| `users.unbanned` | users | stable | A suspended user account was restored by an administrator |
 
 ## Commands
 

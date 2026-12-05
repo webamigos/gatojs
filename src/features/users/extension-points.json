@@ -35,22 +35,6 @@
     "users.invitation-canceled": {
       "stability": "stable",
       "description": "An invitation was canceled before it was accepted"
-    },
-    "users.banned": {
-      "stability": "stable",
-      "description": "A user account was suspended by an administrator"
-    },
-    "users.unbanned": {
-      "stability": "stable",
-      "description": "A suspended user account was restored by an administrator"
-    },
-    "users.password-reset-sent": {
-      "stability": "stable",
-      "description": "An administrator sent a user a password reset link"
-    },
-    "users.sessions-revoked": {
-      "stability": "stable",
-      "description": "An administrator signed a user out of all sessions"
     }
   },
   "commands": {
