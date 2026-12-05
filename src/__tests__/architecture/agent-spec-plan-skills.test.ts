@@ -98,8 +98,8 @@ describe("gato-spec skill", () => {
       readRepoFile(specSkill),
       "description",
     );
-    expect(description).toContain("write a spec");
-    expect(description).toContain("napisz spec");
+    expect(description).toContain(`"write a spec"`);
+    expect(description).toContain(`"napisz spec"`);
   });
 
   it("writes the spec to docs/specs/YYYY-MM-DD-<slug>.md", () => {
@@ -156,8 +156,8 @@ describe("gato-plan skill", () => {
       readRepoFile(planSkill),
       "description",
     );
-    expect(description).toContain("plan this feature");
-    expect(description).toContain("zaplanuj funkcję");
+    expect(description).toContain(`"plan this feature"`);
+    expect(description).toContain(`"zaplanuj funkcję"`);
   });
 
   it("writes the plan to docs/plans/YYYY-MM-DD-<slug>.md and never to .gato/plans", () => {
