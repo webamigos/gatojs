@@ -210,7 +210,7 @@ Docs follow-up: T7 (the lock section of the guide: "the hook prevents, `task:gua
 ## T5. `gato doctor --agents`
 
 **Branch:** `feat/factory-doctor-agents` · **Depends on:** T3 (bundle) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core`
-patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line). · **Status:** in progress
+patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line). · **Status:** done
 
 Seams:
 

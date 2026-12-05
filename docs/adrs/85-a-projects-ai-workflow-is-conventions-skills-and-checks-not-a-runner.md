@@ -63,12 +63,13 @@ breaks without a GatoJS change.
 - `src/__tests__/architecture/agent-ship-skill.test.ts`: `gato-ship` keeps its steps, forbids merging and force-pushing
   and keeps the CodeRabbit step optional.
 - `scripts/lib/task-guard.ts`: the `task:guard` classification of test and lock-adjacent paths.
-- `doctor/agents.ts` (proposed in PR 236, not merged when this ADR was written): `gato doctor --agents` checks a
-  project's agent files and a stale `.gato/phase`. Not part of `npm run verify`, which legitimately runs while the phase
-  says `implement`.
+- `packages/gato-cli/src/doctor/agents.ts`: `gato doctor --agents` fails when `.claude/settings.json` has no `PreToolUse`
+  hook running the shipped hook scripts (matched by script path), when it sets `disableAllHooks`, or when `AGENTS.md`
+  is over the byte budget; it warns about a stale `.gato/phase` and a skill without its Claude link. Not part of
+  `npm run verify`, which legitimately runs while the phase says `implement`.
 
 ## Sources
 
 - `docs/specs/2026-12-04-software-factory.md` (decisions D1 to D12, section 9) and `docs/plans/2026-12-04-software-factory.md`.
 - ADR-55, ADR-81.
-- Pull requests 230, 231, 232, 234 and 235.
+- Pull requests 230, 231, 232, 234, 235 and 236.
