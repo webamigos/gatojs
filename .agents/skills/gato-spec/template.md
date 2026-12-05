@@ -28,9 +28,12 @@ Statuses: `verified`, `assumed`, `wrong`.
 
 Alternatives: (a) ...; (b) ...; (c) ...
 Recommendation: (a), because ...
+Decided by: <who>, <YYYY-MM-DD> (leave empty until the user decides)
 
 Rule for every decision: user-visible messages are i18n keys with `pl` and `en` text, not literals.
 
 ## Open questions
 
-1. <Question?> Recommendation: <answer and reason>.
+An answered question is moved to Decisions.
+
+1. [open] <Question?> Recommendation: <answer and reason>.
