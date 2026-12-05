@@ -429,3 +429,111 @@ describe("agentsReport: the exact missing-hook line", () => {
     );
   });
 });
+
+const DISABLED_LINE =
+  ".claude/settings.json sets disableAllHooks to true; the project hooks do not run";
+
+function settingsRunning(commands: string[]): SettingsFixture {
+  return {
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: "Edit|Write",
+          hooks: commands.map((command) => ({ type: "command", command })),
+        },
+      ],
+    },
+  };
+}
+
+describe("agentsReport: disableAllHooks", () => {
+  it("exits 1 with the literal line when disableAllHooks is true", () => {
+    const result = agentsReport(
+      input({ settings: { ...settingsWith(HOOKS), disableAllHooks: true } }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(DISABLED_LINE);
+    expect(result.lines).not.toContain("Agent setup: no problems");
+  });
+
+  it("accepts disableAllHooks set to false", () => {
+    const result = agentsReport(
+      input({ settings: { ...settingsWith(HOOKS), disableAllHooks: false } }),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(joined(result.lines)).not.toContain("disableAllHooks");
+  });
+
+  it("does not treat a string true as disabling the hooks", () => {
+    const result = agentsReport(
+      input({ settings: { ...settingsWith(HOOKS), disableAllHooks: "true" } }),
+    );
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("prints the disabled line together with a missing hook line", () => {
+    const result = agentsReport(input({ settings: { disableAllHooks: true } }));
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(DISABLED_LINE);
+    expect(result.lines).toContain(
+      ".claude/settings.json has no PreToolUse hook for block-comments, protect-tests, protect-gato-files",
+    );
+  });
+});
+
+describe("agentsReport: a hook counts only when it runs the shipped script", () => {
+  it.each([
+    "node .claude/hooks/protect-tests.mjs",
+    'node "$CLAUDE_PROJECT_DIR/.claude/hooks/protect-tests.mjs"',
+    "node $CLAUDE_PROJECT_DIR/.claude/hooks/protect-tests.mjs",
+    'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/protect-tests.mjs',
+    "node .claude/hooks/protect-tests.mjs --strict",
+  ])("accepts the command %s", (command) => {
+    const result = agentsReport(
+      input({
+        settings: settingsRunning([
+          "node .claude/hooks/block-comments.mjs",
+          command,
+          "node .claude/hooks/protect-gato-files.mjs",
+        ]),
+      }),
+    );
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("rejects an echo that only mentions the hook names", () => {
+    const result = agentsReport(
+      input({
+        settings: settingsRunning([
+          "echo block-comments protect-tests protect-gato-files",
+        ]),
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(
+      ".claude/settings.json has no PreToolUse hook for block-comments, protect-tests, protect-gato-files",
+    );
+  });
+
+  it.each([
+    "node .claude/hooks/protect-tests.mjs.bak",
+    "node .claude/hooks/my-protect-tests.mjs",
+    "node .claude/hooks/protect-tests.mjsx",
+    "node .claude/hooks/protect-tests.mjs.bak && true",
+    "node other/protect-tests.mjs",
+  ])("rejects the command %s for protect-tests", (command) => {
+    const result = agentsReport(
+      input({
+        settings: settingsRunning([
+          "node .claude/hooks/block-comments.mjs",
+          command,
+          "node .claude/hooks/protect-gato-files.mjs",
+        ]),
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(
+      ".claude/settings.json has no PreToolUse hook for protect-tests",
+    );
+  });
+});

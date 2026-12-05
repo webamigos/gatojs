@@ -203,3 +203,121 @@ describe("doctorAgents", () => {
     expect(logged()).not.toContain("Agent setup: no problems");
   });
 });
+
+describe("doctorAgents: skills and links", () => {
+  let log: ReturnType<typeof vi.fn<(line: string) => void>>;
+
+  beforeEach(() => {
+    log = vi.fn<(line: string) => void>();
+  });
+
+  afterEach(async () => {
+    await removeTempDirs();
+  });
+
+  function logged(): string[] {
+    return log.mock.calls.map(([line]) => line);
+  }
+
+  const NO_LINK_TASK =
+    "no Claude link for gato-task; run npm run gato -- skills link";
+
+  it("ignores a skills directory without SKILL.md", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await mkdir(join(dir, ".agents/skills/scratch"), { recursive: true });
+    await writeProjectFile(dir, ".agents/skills/scratch/notes.txt", "x");
+
+    const result = await doctorAgents({ projectDir: dir, log });
+
+    expect(result).toEqual({ exitCode: 0 });
+    expect(logged().join("\n")).not.toContain("scratch");
+    expect(logged()).toEqual([
+      "Agent setup: no problems",
+      "Task mode: run npm run task:mode",
+    ]);
+  });
+
+  it("reports a skills directory with SKILL.md and no link", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await writeProjectFile(dir, ".agents/skills/gato-spec/SKILL.md", "skill\n");
+
+    await doctorAgents({ projectDir: dir, log });
+
+    expect(logged()).toContain(
+      "no Claude link for gato-spec; run npm run gato -- skills link",
+    );
+  });
+
+  it("does not accept an empty ordinary directory as a link", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await rm(join(dir, ".claude/skills/gato-task"));
+    await mkdir(join(dir, ".claude/skills/gato-task"));
+
+    const result = await doctorAgents({ projectDir: dir, log });
+
+    expect(result).toEqual({ exitCode: 0 });
+    expect(logged()).toContain(NO_LINK_TASK);
+  });
+
+  it("does not accept a symlink that points at a different directory", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await writeProjectFile(dir, ".agents/skills/other/SKILL.md", "skill\n");
+    await rm(join(dir, ".claude/skills/gato-task"));
+    await symlink(
+      "../../.agents/skills/other",
+      join(dir, ".claude/skills/gato-task"),
+    );
+
+    await doctorAgents({ projectDir: dir, log });
+
+    expect(logged()).toContain(NO_LINK_TASK);
+  });
+
+  it("does not accept a dangling symlink", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await rm(join(dir, ".claude/skills/gato-task"));
+    await symlink(
+      "../../.agents/skills/missing",
+      join(dir, ".claude/skills/gato-task"),
+    );
+
+    await doctorAgents({ projectDir: dir, log });
+
+    expect(logged()).toContain(NO_LINK_TASK);
+  });
+
+  it("accepts a symlink to the matching .agents/skills directory", async () => {
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+
+    await doctorAgents({ projectDir: dir, log });
+
+    expect(logged().join("\n")).not.toContain("no Claude link");
+  });
+});
+
+describe("doctorAgents: disableAllHooks", () => {
+  it("exits 1 with the literal line when settings disables all hooks", async () => {
+    const log = vi.fn<(line: string) => void>();
+    const dir = await makeTempDir();
+    await writeHealthyProject(dir);
+    await writeProjectFile(
+      dir,
+      ".claude/settings.json",
+      JSON.stringify({ ...HEALTHY_SETTINGS, disableAllHooks: true }),
+    );
+
+    const result = await doctorAgents({ projectDir: dir, log });
+
+    expect(result).toEqual({ exitCode: 1 });
+    expect(log.mock.calls.map(([line]) => line)).toContain(
+      ".claude/settings.json sets disableAllHooks to true; the project hooks do not run",
+    );
+    await removeTempDirs();
+  });
+});
