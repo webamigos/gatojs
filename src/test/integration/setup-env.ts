@@ -22,4 +22,4 @@ Object.assign(process.env, {
   REDIS_URL: process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6379",
 });
 
-process.env.LOG_LEVEL ??= "silent";
+process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? "silent";

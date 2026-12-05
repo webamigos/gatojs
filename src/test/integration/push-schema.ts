@@ -9,7 +9,12 @@ export type SchemaPushRunner = (
     stdio: "pipe";
     encoding: "utf8";
   },
-) => { status: number | null; stdout: string; stderr: string };
+) => {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  error?: Error;
+};
 
 export function pushSchema(
   databaseUrl: string,
@@ -22,8 +27,10 @@ export function pushSchema(
     encoding: "utf8",
   });
   if (result.status !== 0) {
+    const spawnError =
+      result.error === undefined ? "" : `\n${result.error.message}`;
     throw new Error(
-      `prisma db push failed for ${name} (exit ${result.status}):\n${result.stdout}\n${result.stderr}`,
+      `prisma db push failed for ${name} (exit ${result.status}):\n${result.stdout}\n${result.stderr}${spawnError}`,
     );
   }
 }
