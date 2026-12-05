@@ -22,8 +22,27 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+const isolatedEnv = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+};
+
+const isolation = [
+  "-c",
+  "commit.gpgsign=false",
+  "-c",
+  "tag.gpgsign=false",
+  "-c",
+  "core.hooksPath=/dev/null",
+];
+
 function git(...args: string[]) {
-  const result = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  const result = spawnSync("git", [...isolation, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: isolatedEnv,
+  });
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   }
@@ -59,7 +78,11 @@ function repositoryWithTestsCommit() {
 }
 
 function guard(...args: string[]) {
-  return spawnSync(tsx, [script, ...args], { cwd: dir, encoding: "utf8" });
+  return spawnSync(tsx, [script, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: isolatedEnv,
+  });
 }
 
 describe("task-guard script", () => {
@@ -135,6 +158,18 @@ describe("task-guard script", () => {
       const base = repositoryWithTestsCommit();
       git("mv", TEST_FILE, "src/a/x-old.ts");
       commit("rename");
+      const result = guard("--base", base);
+      expect(result.stdout + result.stderr).toContain(TEST_FILE);
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 and prints the old path for an uncommitted rename of a test file",
+    () => {
+      const base = repositoryWithTestsCommit();
+      git("mv", TEST_FILE, "src/a/x-old.ts");
       const result = guard("--base", base);
       expect(result.stdout + result.stderr).toContain(TEST_FILE);
       expect(result.status).toBe(1);

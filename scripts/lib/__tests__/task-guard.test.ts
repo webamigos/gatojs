@@ -101,6 +101,32 @@ describe("classifyChangedFiles", () => {
     });
   });
 
+  it("reports nested lock-adjacent files", () => {
+    expect(
+      classifyChangedFiles(["packages/app/vitest.config.ts"]).lockAdjacent,
+    ).toEqual(["packages/app/vitest.config.ts"]);
+    expect(
+      classifyChangedFiles(["packages\\app\\stryker.config.json"]).lockAdjacent,
+    ).toEqual(["packages\\app\\stryker.config.json"]);
+  });
+
+  it("reports vitest.integration.config.ts as lock-adjacent", () => {
+    expect(
+      classifyChangedFiles(["vitest.integration.config.ts"]).lockAdjacent,
+    ).toEqual(["vitest.integration.config.ts"]);
+  });
+
+  it.each([
+    "src/my-vitest.ts",
+    "src/not-stryker.json",
+    "src/x-playwright.config.ts",
+    "vitest.config.tsx",
+    "stryker.config.json.bak",
+    "playwright.config.ts.orig",
+  ])("does not treat %s as lock-adjacent", (file) => {
+    expect(classifyChangedFiles([file]).lockAdjacent).toEqual([]);
+  });
+
   it("does not treat a nested directory merely named like test as lock-adjacent", () => {
     expect(
       classifyChangedFiles(["src/features/test/a.ts"]).lockAdjacent,
