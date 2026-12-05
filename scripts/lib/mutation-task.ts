@@ -60,6 +60,7 @@ export function taskStrykerConfig(
     ...base,
     incremental: false,
     force: true,
+    dryRunTimeoutMinutes: 30,
     checkers: options.checkers,
     mutate: options.mutate,
     concurrency: options.concurrency,

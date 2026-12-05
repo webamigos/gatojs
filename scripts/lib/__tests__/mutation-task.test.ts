@@ -189,6 +189,7 @@ describe("taskStrykerConfig", () => {
       testRunner: "vitest",
       incremental: false,
       force: true,
+      dryRunTimeoutMinutes: 30,
       checkers: [],
       mutate: ["src/a.ts:11-13"],
       concurrency: 2,
