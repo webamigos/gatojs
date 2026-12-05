@@ -39,7 +39,9 @@ async function orMissing<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-async function agentSkillNames(agentsDir: string): Promise<string[] | null> {
+export async function agentSkillNames(
+  agentsDir: string,
+): Promise<string[] | null> {
   const entries = await orMissing(readdir(agentsDir, { withFileTypes: true }));
   if (entries === null) {
     return null;
