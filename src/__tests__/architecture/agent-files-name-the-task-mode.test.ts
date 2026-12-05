@@ -49,6 +49,16 @@ const opensWithTaskModeLine = (text: string): boolean => {
   return modeLine !== -1 && firstStep !== -1 && modeLine < firstStep;
 };
 
+const clauseKeepsStrictScope = (text: string, anchor: string): boolean => {
+  const start = text.indexOf(anchor);
+  if (start === -1) {
+    return false;
+  }
+  const clauseEnd = text.indexOf(")", start);
+  const clause = text.slice(start, clauseEnd === -1 ? undefined : clauseEnd);
+  return clause.includes("in strict mode");
+};
+
 const docsPathsIn = (text: string): string[] =>
   [...text.matchAll(/`(docs\/[^`]*)`/g)].map((match) => match[1] ?? "");
 
@@ -115,6 +125,36 @@ describe("opensWithTaskModeLine", () => {
   });
 });
 
+describe("clauseKeepsStrictScope", () => {
+  const scoped =
+    '(and "Mutations to kill" in strict mode), tests, `test-reviewer` (with mutation testing in strict mode), the gates';
+
+  it("accepts a clause that ends with the strict mode qualifier", () => {
+    expect(clauseKeepsStrictScope(scoped, '"Mutations to kill"')).toBe(true);
+    expect(clauseKeepsStrictScope(scoped, "with mutation testing")).toBe(true);
+  });
+
+  it("rejects a clause whose qualifier was removed while the other one stays", () => {
+    const text =
+      '(and "Mutations to kill"), tests, `test-reviewer` (with mutation testing in strict mode), the gates';
+    expect(clauseKeepsStrictScope(text, '"Mutations to kill"')).toBe(false);
+    expect(clauseKeepsStrictScope(text, "with mutation testing")).toBe(true);
+  });
+
+  it("rejects the other clause when only its own qualifier is removed", () => {
+    const text =
+      '(and "Mutations to kill" in strict mode), tests, `test-reviewer` (with mutation testing), the gates';
+    expect(clauseKeepsStrictScope(text, '"Mutations to kill"')).toBe(true);
+    expect(clauseKeepsStrictScope(text, "with mutation testing")).toBe(false);
+  });
+
+  it("rejects text that does not contain the clause", () => {
+    expect(
+      clauseKeepsStrictScope("nothing here", "with mutation testing"),
+    ).toBe(false);
+  });
+});
+
 describe("docsPathsIn", () => {
   it("returns nothing for text with only docs URLs and other backticked paths", () => {
     const text =
@@ -153,6 +193,26 @@ describe("shipped agent files name the task mode", () => {
   it(`${NEW_MODULE_SKILL} opens with the task mode line before the first step`, () => {
     expect(
       opensWithTaskModeLine(readRepoFile(NEW_MODULE_SKILL)),
+      NEW_MODULE_SKILL,
+    ).toBe(true);
+  });
+
+  it(`${NEW_MODULE_SKILL} scopes planning "Mutations to kill" to strict mode`, () => {
+    expect(
+      clauseKeepsStrictScope(
+        readRepoFile(NEW_MODULE_SKILL),
+        '"Mutations to kill"',
+      ),
+      NEW_MODULE_SKILL,
+    ).toBe(true);
+  });
+
+  it(`${NEW_MODULE_SKILL} scopes mutation testing in the test-reviewer step to strict mode`, () => {
+    expect(
+      clauseKeepsStrictScope(
+        readRepoFile(NEW_MODULE_SKILL),
+        "with mutation testing",
+      ),
       NEW_MODULE_SKILL,
     ).toBe(true);
   });
