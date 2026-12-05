@@ -18,4 +18,4 @@ topics: ['prettier', 'agents-md', 'budget', 'lint-staged']
 - Keep new table cells short; move detail into the skill or a docs page and link it.
 - Do not raise the budget to fit a row.
 
-**Applies to**: `AGENTS.md`, `CLAUDE.md` and any generated project instruction file under the same budget test.
+**Applies to**: `AGENTS.md` only; the budget test reads no other file.

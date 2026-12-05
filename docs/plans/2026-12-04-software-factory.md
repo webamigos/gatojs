@@ -126,8 +126,8 @@ Docs follow-up: T7 (a "write a spec and a plan" section).
 
 ## T3. `gato create` writes `AGENTS.project.md`
 
-**Branch:** `feat/factory-agents-project-file` · **Depends on:** T2 merged (the file points to `gato-spec`) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` · **Status:** done
-pin; `core` patch for the rebuilt bundle only (the file itself is not core-owned).
+**Branch:** `feat/factory-agents-project-file` · **Depends on:** T2 merged (the file points to `gato-spec`) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app`
+pin; `core` patch for the rebuilt bundle only (the file itself is not core-owned). · **Status:** done
 
 Seams:
 
@@ -209,8 +209,8 @@ Docs follow-up: T7 (the lock section of the guide: "the hook prevents, `task:gua
 
 ## T5. `gato doctor --agents`
 
-**Branch:** `feat/factory-doctor-agents` · **Depends on:** T3 (bundle) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core` · **Status:** in progress
-patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line).
+**Branch:** `feat/factory-doctor-agents` · **Depends on:** T3 (bundle) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core`
+patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line). · **Status:** in progress
 
 Seams:
 

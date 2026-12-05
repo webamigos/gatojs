@@ -17,7 +17,8 @@ breaks without a GatoJS change.
 
 - The workflow is conventions, skills, small scripts and documents that any agent can follow. GatoJS ships no runner,
   no hosted service and no workflow that runs an agent on issues.
-- Core ships five skills in `.agents/skills/`: `gato-spec` (idea to spec), `gato-plan` (spec to phased tasks with
+- Core ships five workflow skills in `.agents/skills/` (it ships eight skills in all; the others are `gato-extend`,
+  `gato-new-module` and `gato-upgrade-dependency`): `gato-spec` (idea to spec), `gato-plan` (spec to phased tasks with
   Behaviors), `gato-task` (tests first, locked tests, review), `gato-ship` (one plan task to a branch, gates, review
   and a pull request that is never merged by the agent) and `gato-code-review` (the invariants `npm run verify`
   cannot check). Specs and plans live in `docs/specs/` and `docs/plans/` of the project.
@@ -51,8 +52,12 @@ breaks without a GatoJS change.
 
 ## Enforcement
 
-- `src/__tests__/architecture/agent-files-name-the-task-mode.test.ts`: `AGENTS.md`, `CLAUDE.md` and the skills name
-  both task modes.
+- `src/__tests__/architecture/agent-files-name-the-task-mode.test.ts`: the `gato-new-module` skill opens with the
+  task mode line and keeps mutation testing scoped to strict mode, section 5 of the `gato-code-review` skill scopes its
+  gate and Stryker lines to strict mode and says light mode has no `mutation-gate.json`, and `AGENTS.md` cites no
+  `docs/` path and links the AI agents guide.
+- `src/__tests__/architecture/task-mode-is-documented.test.ts`: `AGENTS.md`, the `gato-task` skill and the `test-reviewer`
+  agent name the mode command, and `CLAUDE.md` scopes the mutation review to strict mode.
 - `src/__tests__/architecture/agent-spec-plan-skills.test.ts`: `gato-spec` and `gato-plan` exist with their templates and
   `gato-task` points to `gato-plan`.
 - `src/__tests__/architecture/agent-ship-skill.test.ts`: `gato-ship` keeps its steps, forbids merging and force-pushing
