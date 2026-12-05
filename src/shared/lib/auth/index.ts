@@ -150,6 +150,8 @@ export const auth = betterAuth({
   plugins: [
     admin({
       defaultRole: USER_ROLES.USER,
+      bannedUserMessage:
+        "Konto jest zawieszone. Skontaktuj się z administratorem.",
       adminRoles: [USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN],
       ...createAdminRoles({ adminImpersonation: env.ADMIN_IMPERSONATION }),
     }),
