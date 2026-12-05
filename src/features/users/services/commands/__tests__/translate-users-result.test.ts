@@ -248,12 +248,16 @@ describe("translateUsersResult: a failing translation lookup", () => {
     expect(result).toEqual({ success: false, error: "error-self" });
   });
 
-  it("writes exactly one logger.error", async () => {
+  it("writes exactly one logger.error with the message, the key and the thrown error", async () => {
     translationState.reject = true;
 
     await translateUsersResult({ success: false, error: "error-self" });
 
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[USERS] Failed to translate command result",
+      { key: "error-self", err: new Error("translations unavailable") },
+    );
   });
 
   it("writes no error log when nothing needed translating", async () => {

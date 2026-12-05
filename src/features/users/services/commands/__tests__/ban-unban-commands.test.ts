@@ -520,6 +520,59 @@ describe("users.ban: the compare and set loses", () => {
     },
   );
 
+  it("re-reads the role of the target by id", async () => {
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce(NOT_SUSPENDED_USER)
+      .mockResolvedValueOnce(SUSPENDED_USER);
+
+    await banUserCommand(BAN_INPUT);
+
+    expect(mockPrisma.user.findUnique).toHaveBeenNthCalledWith(2, {
+      where: { id: "u1" },
+      select: { role: true },
+    });
+  });
+
+  it("answers already suspended when the re-read finds no user", async () => {
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce(NOT_SUSPENDED_USER)
+      .mockResolvedValueOnce(null);
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      error: MESSAGES.alreadySuspended.pl,
+    });
+  });
+
+  it("answers already suspended when the re-read shows a plain admin", async () => {
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce(NOT_SUSPENDED_USER)
+      .mockResolvedValueOnce({ role: "admin" });
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      error: MESSAGES.alreadySuspended.pl,
+    });
+  });
+
+  it("answers already suspended when a superadmin actor lost the race against another ban of a superadmin", async () => {
+    signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce(NOT_SUSPENDED_USER)
+      .mockResolvedValueOnce({ role: "superadmin" });
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      error: MESSAGES.alreadySuspended.pl,
+    });
+  });
+
   it.each(LOCALES)(
     "the promotion refusal is translated under %s",
     async (locale) => {
@@ -574,6 +627,21 @@ describe("users.ban: failures", () => {
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("a configured secondary storage logs exactly one error with the message and only the user id", async () => {
+    authOptions.secondaryStorage = { get: vi.fn(), set: vi.fn() };
+
+    await banUserCommand(BAN_INPUT);
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[USERS] Ban refused: secondary storage keeps sessions",
+      { userId: "u1" },
+    );
+    const logged = JSON.stringify(mockLogger.error.mock.calls);
+    expect(logged).not.toContain("chargeback abuse");
+    expect(logged).not.toContain("u1@example.com");
+  });
 
   it("a rejecting translation lookup still returns the failure with the raw key and logs one error", async () => {
     translationState.reject = true;

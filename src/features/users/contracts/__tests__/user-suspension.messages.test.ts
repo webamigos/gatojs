@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNT_ACTION_MESSAGES,
   USERS_MESSAGE_KEYS,
+  invalidInputKey,
   isUsersMessageKey,
 } from "../user-suspension.messages";
 
@@ -154,5 +155,33 @@ describe("ACCOUNT_ACTION_MESSAGES", () => {
       alreadySuspended: "error-already-suspended",
       notSuspended: "error-not-suspended",
     });
+  });
+});
+
+describe("invalidInputKey", () => {
+  it("falls back to error-invalid-input when there are no issues, without throwing", () => {
+    expect(invalidInputKey({ issues: [] })).toBe("error-invalid-input");
+  });
+
+  it("returns the first issue message when it is a key", () => {
+    expect(
+      invalidInputKey({
+        issues: [{ message: "error-reason-required" }, { message: "x" }],
+      }),
+    ).toBe("error-reason-required");
+  });
+
+  it("falls back when the first message is not a key, even if a later one is", () => {
+    expect(
+      invalidInputKey({
+        issues: [{ message: "Invalid input" }, { message: "error-self" }],
+      }),
+    ).toBe("error-invalid-input");
+  });
+
+  it("falls back for an empty message", () => {
+    expect(invalidInputKey({ issues: [{ message: "" }] })).toBe(
+      "error-invalid-input",
+    );
   });
 });
