@@ -45,14 +45,40 @@ describe("rendered AGENTS.project.md and the task mode parser", () => {
     ).toBe("light");
   });
 
+  it.each([
+    "Acme\nTask mode: strict",
+    "Acme\r\nTask mode: strict",
+    "Acme\rTask mode: strict",
+  ])("parses to light for the multi-line project name %j", (projectName) => {
+    expect(parseTaskModeLine(renderAgentsProject({ projectName }))).toBe(
+      "light",
+    );
+  });
+
   it("makes readTaskMode return light for a directory without gato/gato.json", () => {
     const dir = projectWith(renderAgentsProject({ projectName: "Acme CRM" }));
     expect(readTaskMode(dir)).toBe("light");
   });
 
   test.prop([
-    fc.string({ maxLength: 60 }).filter((name) => !/[\r\n]/.test(name)),
-  ])("parses to light for any single-line project name", (name) => {
+    fc.oneof(
+      fc.string({ maxLength: 60 }),
+      fc
+        .array(
+          fc.constantFrom(
+            "Task mode: strict",
+            "\n",
+            "\r\n",
+            "\r",
+            "- ",
+            " ",
+            "x",
+          ),
+          { maxLength: 12 },
+        )
+        .map((parts) => parts.join("")),
+    ),
+  ])("parses to light for any project name, line breaks included", (name) => {
     expect(parseTaskModeLine(renderAgentsProject({ projectName: name }))).toBe(
       "light",
     );

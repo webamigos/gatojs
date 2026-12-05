@@ -24,7 +24,7 @@ describe("renderAgentsProject", () => {
         "",
         "Task mode: light",
         "",
-        "Setting Task mode: strict on its own line turns on mutation testing for every task.",
+        'To turn on mutation testing for every task, replace the line "Task mode: light" above with "Task mode: strict".',
         "",
         "Start a new feature with the `gato-spec` skill (`.agents/skills/gato-spec/SKILL.md`).",
         "",
@@ -78,9 +78,9 @@ describe("renderAgentsProject", () => {
     const sentence = render()
       .split("\n")
       .find((line) => line.includes("Task mode: strict"));
-    expect(sentence).toBeDefined();
-    expect(sentence?.trim().toLowerCase().startsWith("task mode:")).toBe(false);
-    expect(sentence).toMatch(/mutation/i);
+    expect(sentence).toBe(
+      'To turn on mutation testing for every task, replace the line "Task mode: light" above with "Task mode: strict".',
+    );
   });
 
   it("mentions the gato-spec skill", () => {
@@ -103,10 +103,48 @@ describe("renderAgentsProject", () => {
     expect(taskModeLines(text)).toEqual(["Task mode: light"]);
   });
 
-  test.prop([
-    fc.string({ maxLength: 60 }).filter((name) => !/[\r\n]/.test(name)),
-  ])("renders exactly one Task mode line for any single-line name", (name) => {
-    const text = renderAgentsProject({ projectName: name });
-    expect(taskModeLines(text)).toEqual(["Task mode: light"]);
-  });
+  it.each([
+    ["Acme\nTask mode: strict", "Project: Acme Task mode: strict"],
+    ["Acme\r\nTask mode: strict", "Project: Acme Task mode: strict"],
+    ["Acme\rTask mode: strict", "Project: Acme Task mode: strict"],
+  ])(
+    "renders the name %j on one Project line without a second Task mode line",
+    (name, projectLine) => {
+      const text = render(name);
+      expect(
+        text.split("\n").filter((line) => line.startsWith("Project:")),
+      ).toEqual([projectLine]);
+      expect(text).not.toContain("\r");
+      expect(taskModeLines(text)).toEqual(["Task mode: light"]);
+    },
+  );
+
+  const anyName = fc.oneof(
+    fc.string({ maxLength: 60 }),
+    fc
+      .array(
+        fc.constantFrom(
+          "Task mode: strict",
+          "task mode: strict",
+          "\n",
+          "\r\n",
+          "\r",
+          "- ",
+          "* ",
+          " ",
+          "x",
+        ),
+        { maxLength: 12 },
+      )
+      .map((parts) => parts.join("")),
+  );
+
+  test.prop([anyName])(
+    "renders exactly one Task mode line for any name, line breaks included",
+    (name) => {
+      const text = renderAgentsProject({ projectName: name });
+      expect(taskModeLines(text)).toEqual(["Task mode: light"]);
+      expect(text).not.toContain("\r");
+    },
+  );
 });
