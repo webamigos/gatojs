@@ -407,13 +407,14 @@ function parseUpdateArgs(argv) {
 function parseDoctorArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
     files: { type: "boolean", default: false },
-    jobs: { type: "boolean", default: false }
+    jobs: { type: "boolean", default: false },
+    agents: { type: "boolean", default: false }
   });
   assertMaxPositionals(positionals, 0);
-  if (!values.files && !values.jobs) {
-    throw new Error("Run gato doctor with --files, --jobs or both");
+  if (!values.files && !values.jobs && !values.agents) {
+    throw new Error("Run gato doctor with --files, --jobs or --agents");
   }
-  return { files: values.files, jobs: values.jobs };
+  return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
 function parseEjectArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
@@ -22194,6 +22195,30 @@ import {
 } from "node:fs/promises";
 import { join as join10, resolve as resolve3 } from "node:path";
 
+// src/assemble/agents-project.ts
+function renderAgentsProject(input2) {
+  return [
+    "# AGENTS.project.md",
+    "",
+    `Project: ${input2.projectName.replace(/\r\n|\n|\r/g, " ")}`,
+    "",
+    "Project rules written here win over generic advice in `AGENTS.md`, never over the hard rules in `CLAUDE.md`.",
+    "",
+    "Task mode: light",
+    "",
+    'To turn on mutation testing for every task, replace the line "Task mode: light" above with "Task mode: strict".',
+    "",
+    "Start a new feature with the `gato-spec` skill (`.agents/skills/gato-spec/SKILL.md`).",
+    "",
+    "## Project rules",
+    "",
+    "## Glossary",
+    "",
+    "## Commands",
+    ""
+  ].join("\n");
+}
+
 // src/assemble/package-lock.ts
 var PROJECT_VERSION = "0.1.0";
 var ROOT = "";
@@ -22364,6 +22389,13 @@ async function assemble(input2) {
       names
     });
     modules[manifest.name] = { version: manifest.version, manifest, files };
+  }
+  const agentsProjectPath = join10(projectDir, "AGENTS.project.md");
+  if (!existsSync3(agentsProjectPath)) {
+    await writeFile5(
+      agentsProjectPath,
+      renderAgentsProject({ projectName: names.name })
+    );
   }
   const packageJsonPath = join10(projectDir, "package.json");
   await writeFile5(
@@ -22565,8 +22597,86 @@ ${steps.join("\n")}`,
 }
 
 // src/commands/doctor.ts
-import { readdir as readdir6, readFile as readFile10 } from "node:fs/promises";
+import { readdir as readdir6, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
 import { join as join13 } from "node:path";
+
+// src/doctor/agents.ts
+var INVALID_SETTINGS_JSON = /* @__PURE__ */ Symbol("invalid settings json");
+var REQUIRED_HOOKS = [
+  "block-comments",
+  "protect-tests",
+  "protect-gato-files"
+];
+var AGENTS_MD_LIMIT_BYTES = 31744;
+var TASK_MODE_LINE = "Task mode: run npm run task:mode";
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function preToolUseCommands(settings) {
+  if (!isRecord(settings) || !isRecord(settings.hooks)) {
+    return [];
+  }
+  const groups = settings.hooks.PreToolUse;
+  if (!Array.isArray(groups)) {
+    return [];
+  }
+  return groups.flatMap(
+    (group) => isRecord(group) && Array.isArray(group.hooks) ? group.hooks : []
+  ).flatMap(
+    (hook) => isRecord(hook) && typeof hook.command === "string" ? [hook.command] : []
+  );
+}
+function runsShippedScript(command, hook) {
+  return new RegExp(
+    `(?:^|[\\s"'/])\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`
+  ).test(command);
+}
+function hooksDisabled(settings) {
+  return isRecord(settings) && settings.disableAllHooks === true;
+}
+function settingsProblems(settings) {
+  if (settings === null) {
+    return [".claude/settings.json is missing"];
+  }
+  if (settings === INVALID_SETTINGS_JSON) {
+    return [".claude/settings.json is not valid JSON"];
+  }
+  const disabled = hooksDisabled(settings) ? [
+    ".claude/settings.json sets disableAllHooks to true; the project hooks do not run"
+  ] : [];
+  const commands = preToolUseCommands(settings);
+  const missing = REQUIRED_HOOKS.filter(
+    (hook) => !commands.some((command) => runsShippedScript(command, hook))
+  );
+  const absent = missing.length === 0 ? [] : [
+    `.claude/settings.json has no PreToolUse hook for ${missing.join(", ")}`
+  ];
+  return [...disabled, ...absent];
+}
+function agentsReport(input2) {
+  const problems = [
+    ...settingsProblems(input2.settings),
+    ...input2.agentsMdBytes !== null && input2.agentsMdBytes > AGENTS_MD_LIMIT_BYTES ? [
+      `AGENTS.md is ${input2.agentsMdBytes} bytes; the limit is ${AGENTS_MD_LIMIT_BYTES}`
+    ] : []
+  ];
+  const warnings = [
+    ...input2.phase === null ? [] : [
+      `phase file present: ${input2.phase}; remove it when no implementer is running`
+    ],
+    ...input2.skillDirs.filter((name) => !input2.skillLinks.includes(name)).map(
+      (name) => `no Claude link for ${name}; run npm run gato -- skills link`
+    )
+  ];
+  const lines = [...problems, ...warnings];
+  return {
+    exitCode: problems.length === 0 ? 0 : 1,
+    lines: [
+      ...problems.length === 0 && warnings.length === 0 ? ["Agent setup: no problems"] : lines,
+      TASK_MODE_LINE
+    ]
+  };
+}
 
 // src/doctor/files.ts
 var UNHASHED = /* @__PURE__ */ new Set(["managed", "seed"]);
@@ -23136,6 +23246,64 @@ async function doctorJobs(options) {
   const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines;
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
+}
+async function readProjectFile(projectDir, path2) {
+  return readIfExists4(await insideProject(projectDir, path2));
+}
+async function linkedSkillNames(projectDir, names) {
+  const linked = [];
+  for (const name of names) {
+    const link = await insideProject(
+      projectDir,
+      `${CLAUDE_SKILLS_DIR}/${name}`
+    );
+    const target = await insideProject(
+      projectDir,
+      `${AGENT_SKILLS_DIR}/${name}`
+    );
+    const entry2 = await lstatIfExists(link);
+    if (entry2?.isSymbolicLink()) {
+      try {
+        if (await realpath2(link) === await realpath2(target)) {
+          linked.push(name);
+        }
+      } catch (error62) {
+        if (error62.code !== "ENOENT") {
+          throw error62;
+        }
+      }
+    }
+  }
+  return linked;
+}
+function parseSettings(source) {
+  if (source === null) {
+    return null;
+  }
+  try {
+    return JSON.parse(source.toString("utf8"));
+  } catch {
+    return INVALID_SETTINGS_JSON;
+  }
+}
+async function doctorAgents(options) {
+  const { projectDir } = options;
+  const phase = await readProjectFile(projectDir, ".gato/phase");
+  const settings = await readProjectFile(projectDir, ".claude/settings.json");
+  const agentsMd = await readProjectFile(projectDir, "AGENTS.md");
+  const skillDirs = await agentSkillNames(
+    await insideProject(projectDir, AGENT_SKILLS_DIR)
+  ) ?? [];
+  const skillLinks = await linkedSkillNames(projectDir, skillDirs);
+  const { exitCode, lines } = agentsReport({
+    phase: phase === null ? null : phase.toString("utf8").trim(),
+    settings: parseSettings(settings),
+    skillDirs,
+    skillLinks,
+    agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength
+  });
+  lines.forEach((line) => options.log(line));
+  return { exitCode };
 }
 
 // src/commands/eject.ts
@@ -26657,7 +26825,7 @@ function usage(distribution) {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
-    `  ${name} doctor --files | --jobs`,
+    `  ${name} doctor --files | --jobs | --agents`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--source <path|url>]`,
     `  ${name} state sync`,
@@ -26730,7 +26898,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.22.0"
+  version: "0.24.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
@@ -26856,6 +27024,13 @@ async function main(argv) {
     }
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir: process.cwd(), log: console.log });
+    }
+    if (doctorArgs.agents) {
+      const agents = await doctorAgents({
+        projectDir: process.cwd(),
+        log: console.log
+      });
+      exitCode = Math.max(exitCode, agents.exitCode);
     }
     return exitCode;
   }

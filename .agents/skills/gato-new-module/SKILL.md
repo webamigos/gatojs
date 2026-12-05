@@ -16,13 +16,15 @@ In neither case does a module edit core files. Change core behaviour (a slot, a 
 
 ## 2. Steps
 
+Run `npm run task:mode` first.
+
 1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts` and `src/features/<x>/auth-client.ts`.
 2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npm run gato -- generate` prints `No changes` and the feature does not reach the registry.
 3. `npm run gato -- generate`. Don't fix generated files or `gato:*` regions by hand.
 4. **Schema:** the model in its own file `prisma/schema/<x>.prisma`, with a required `organizationId`, an `@@index([organizationId])` index and a relation to `Organization` with `onDelete: Cascade`. Declare the back-relation field on `Organization` (or `User`) in the manifest's `schemaRelations`; the generator writes it. A model with a scalar `organizationId` is covered by the organization guard automatically: a query without an `organizationId` filter throws `TenantScopeError`.
 5. **Migration:** `npx prisma migrate dev --name <name>`, then `npm run db:generate` (`migrate dev` does not generate the client). The project commits the migration directory; GatoJS does not commit migrations.
 6. **Contracts:** types and Zod schemas in `contracts/`.
-7. **Tests, implementation and gates:** the `gato-task` skill (`.agents/skills/gato-task/SKILL.md`): a plan with "Behaviours" and "Mutations to kill", tests from `test-writer` before the code, the implementation with locked tests, `test-reviewer` with mutation testing, the gates. For a module also:
+7. **Tests, implementation and gates:** run `npm run task:mode` first, then follow the `gato-task` skill (`.agents/skills/gato-task/SKILL.md`): a plan with "Behaviours" (and "Mutations to kill" in strict mode), tests from `test-writer` before the code, the implementation with locked tests, `test-reviewer` (with mutation testing in strict mode), the gates. For a module also:
    - every query and command has an isolation test on a real database (`*.integration.test.ts`, helpers in `src/test/integration/`): two organizations, and a read or write with one's context doesn't touch the other's data;
    - a query in `services/queries/` after `getOrgContext()` or `requireModuleAccess(key)`, with an `organizationId` filter;
    - a command in `services/commands/` with `"use server"`, signature `(input: unknown, confirmation?: unknown)`, `assertServiceModeConfirmed(context, confirmation)` before Prisma, result `OperationResult<T>`;

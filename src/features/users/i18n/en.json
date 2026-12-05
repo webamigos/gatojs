@@ -34,5 +34,19 @@
   "banner-active": "Signed in as {name} - you are using another user's account.",
   "banner-stop": "Back to my account",
   "banner-stopping": "Returning...",
-  "banner-stop-error": "Could not stop impersonation"
+  "banner-stop-error": "Could not stop impersonation",
+  "error-ban-failed": "Could not suspend the account",
+  "error-unban-failed": "Could not restore the account",
+  "error-send-reset-failed": "Could not send the password reset link",
+  "error-revoke-failed": "Could not revoke the sessions",
+  "error-denied": "You do not have permission",
+  "error-invalid-input": "Invalid data",
+  "error-reason-required": "Enter a reason for the suspension",
+  "error-reason-too-long": "The reason can have at most 500 characters",
+  "error-impersonating": "End impersonation to manage accounts",
+  "error-user-not-found": "User not found",
+  "error-self": "You cannot do this to your own account",
+  "error-superadmin-target": "Only a superadmin can change a service account",
+  "error-already-suspended": "The account is already suspended",
+  "error-not-suspended": "The account is not suspended"
 }
