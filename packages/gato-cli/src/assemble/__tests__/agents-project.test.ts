@@ -13,6 +13,31 @@ function render(projectName = "Acme CRM"): string {
 }
 
 describe("renderAgentsProject", () => {
+  it("renders the exact full text for Acme CRM", () => {
+    expect(render("Acme CRM")).toBe(
+      [
+        "# AGENTS.project.md",
+        "",
+        "Project: Acme CRM",
+        "",
+        "Project rules written here win over generic advice in `AGENTS.md`, never over the hard rules in `CLAUDE.md`.",
+        "",
+        "Task mode: light",
+        "",
+        "Setting Task mode: strict on its own line turns on mutation testing for every task.",
+        "",
+        "Start a new feature with the `gato-spec` skill (`.agents/skills/gato-spec/SKILL.md`).",
+        "",
+        "## Project rules",
+        "",
+        "## Glossary",
+        "",
+        "## Commands",
+        "",
+      ].join("\n"),
+    );
+  });
+
   it("contains the line Task mode: light exactly once", () => {
     const lines = render().split("\n");
     expect(lines.filter((line) => line === "Task mode: light")).toHaveLength(1);
