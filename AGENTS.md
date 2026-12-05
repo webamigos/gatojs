@@ -241,7 +241,7 @@ src/app/[locale]/(auth|app)
 ### Tests that try to break the code
 
 A test written by the code's author, after the code, reproduces the author's assumptions and passes trivially
-(rationale and sources: `docs/notes/2026-10-27-adversarial-testing-research.md`, Polish).
+(rationale and sources: https://docs.gatojs.com/guides/ai-agents).
 
 - **Task mode.** `npm run task:mode` prints `light` or `strict`. The GatoJS repository (it has `gato/gato.json`) is always
   strict. A project is light unless `AGENTS.project.md` has the line `Task mode: strict`. A project that edited the shipped

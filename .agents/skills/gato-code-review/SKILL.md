@@ -40,8 +40,8 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 - The expected value is a literal or a value from the spec, never the output of production code or a copy of its algorithm.
 - Mock only I/O. The module that holds the security rule under test is not mocked.
 - Boundaries have negative tests: invalid input, no session, another organization, too low a role.
-- New `allowed` entries in `mutation-gate.json` are added and approved by a human. Report an entry added by an agent as a bug.
-- The Stryker threshold in `stryker.config.json` does not go down, and mutation exceptions live in `mutate`, not in a `// Stryker disable` comment.
+- Strict mode (`npm run task:mode`): new `allowed` entries in `mutation-gate.json` are added and approved by a human. Report an entry added by an agent as a bug. In light mode there is no `mutation-gate.json` in the project; a project's own list is `mutation-gate.project.json`.
+- Strict mode (`npm run task:mode`): the Stryker threshold in `stryker.config.json` does not go down, and mutation exceptions live in `mutate`, not in a `// Stryker disable` comment.
 
 ## 6. Code
 
