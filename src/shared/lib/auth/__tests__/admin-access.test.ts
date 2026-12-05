@@ -21,13 +21,9 @@ const TARGET_PATHS = [
 
 const NON_IMPERSONATION_TARGET_PATHS = [
   "/admin/set-role",
-  "/admin/ban-user",
-  "/admin/unban-user",
   "/admin/remove-user",
-  "/admin/set-user-password",
   "/admin/update-user",
   "/admin/revoke-user-session",
-  "/admin/revoke-user-sessions",
   "/admin/list-user-sessions",
 ] as const;
 
@@ -394,10 +390,10 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
   const NON_IMPERSONATION_NULL_TARGET = [
     ["/admin/set-role", "admin"],
     ["/admin/set-role", "user"],
-    ["/admin/ban-user", "admin"],
-    ["/admin/ban-user", "user"],
+    ["/admin/update-user", "admin"],
+    ["/admin/update-user", "user"],
     ["/admin/remove-user", "admin"],
-    ["/admin/set-user-password", "user"],
+    ["/admin/revoke-user-session", "user"],
     ["/admin/list-user-sessions", "admin"],
   ] as const;
 
@@ -435,7 +431,7 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
 
   it("admin na superadminie → komunikat o koncie serwisowym", () => {
     const error = caughtError({
-      path: "/admin/ban-user",
+      path: "/admin/remove-user",
       actorRole: "admin",
       targetRole: "superadmin",
       requestedRole: null,

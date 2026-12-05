@@ -196,8 +196,12 @@ beforeEach(() => {
 });
 
 describe("users module declares its commands", () => {
-  it("module.ts declares exactly the users.invite command", () => {
-    expect(usersModule.commands).toEqual(["users.invite"]);
+  it("module.ts declares the users.invite command first, then ban and unban", () => {
+    expect(usersModule.commands).toEqual([
+      "users.invite",
+      "users.ban",
+      "users.unban",
+    ]);
   });
 });
 

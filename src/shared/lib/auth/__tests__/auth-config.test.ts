@@ -958,20 +958,13 @@ describe("plugin admin: userId spoza stringa nie omija ochrony superadmina", () 
     expectNoUserWrites();
   });
 
-  it("POST /api/auth/admin/ban-user zwykłego użytkownika przez handler HTTP → 200", async () => {
+  it("POST /api/auth/admin/ban-user zwykłego użytkownika przez handler HTTP → 403 i brak zmian w bazie", async () => {
     const headers = await signInAs(auth, CALLER_EMAIL);
-    mockPrisma.user.update.mockImplementation(
-      async ({ data }: { data: Record<string, unknown> }) => ({
-        ...regularAccount,
-        ...data,
-      }),
-    );
-    mockPrisma.session.findMany.mockResolvedValue([]);
-    mockPrisma.session.deleteMany.mockResolvedValue({ count: 0 });
 
     const response = await postBanUser(headers, "user-2");
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
+    expectNoUserWrites();
   });
 
   it('superadmin → impersonateUser z userId ["super-2"] → 403', async () => {
