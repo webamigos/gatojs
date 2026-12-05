@@ -11,7 +11,7 @@ function git(args: string[]): string[] {
   if (result.status !== 0) {
     fail(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
   }
-  return result.stdout.split("\n").filter((line) => line !== "");
+  return result.stdout.split("\0").filter((entry) => entry !== "");
 }
 
 function readBase(argv: string[]): string {
@@ -33,9 +33,10 @@ if (
 
 const changed = [
   ...new Set([
-    ...git(["diff", "--name-only", "--no-renames", `${base}...HEAD`]),
-    ...git(["diff", "--name-only", "--no-renames", base]),
-    ...git(["ls-files", "--others", "--exclude-standard"]),
+    ...git(["diff", "--name-only", "-z", "--no-renames", `${base}...HEAD`]),
+    ...git(["diff", "--name-only", "-z", "--no-renames", base]),
+    ...git(["diff", "--cached", "--name-only", "-z", "--no-renames", base]),
+    ...git(["ls-files", "-z", "--others", "--exclude-standard"]),
   ]),
 ];
 const { tests, lockAdjacent } = classifyChangedFiles(changed);
