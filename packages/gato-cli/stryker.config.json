@@ -7,6 +7,7 @@
   "tsconfigFile": "tsconfig.json",
   "mutate": ["src/**/*.ts", "!src/**/__tests__/**", "!src/bin.ts"],
   "ignorePatterns": ["reports", ".stryker-tmp"],
+  "ignoreStatic": true,
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",
   "reporters": ["json", "clear-text", "progress"],

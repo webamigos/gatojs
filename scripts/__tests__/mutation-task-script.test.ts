@@ -147,7 +147,7 @@ describe("mutation-task script", () => {
         encoding: "utf8",
       });
       const test = JSON.parse(loaded.stdout);
-      expect(test.include).toEqual(["scripts/lib/__tests__/x.test.ts"]);
+      expect(test.include).toBeUndefined();
       expect(test.projects).toEqual([
         {
           test: {
@@ -186,10 +186,7 @@ describe("mutation-task script", () => {
         encoding: "utf8",
       });
       const test = JSON.parse(loaded.stdout);
-      expect(test.include).toEqual([
-        "scripts/lib/__tests__/x.component.test.tsx",
-        "scripts/lib/__tests__/x.test.ts",
-      ]);
+      expect(test.include).toBeUndefined();
       expect(test.projects).toEqual([
         {
           test: {
