@@ -289,7 +289,8 @@ describe("gato-spec skill: phrases in their own part", () => {
       (candidate) => candidate.includes("(Recommended)"),
     );
     expect(sentence).toBeDefined();
-    expect(sentence).toContain("first");
+    expect(sentence).toMatch(/recommended option first/);
+    expect(hasPhrase(sentence ?? "", "last")).toBe(false);
   });
 
   it("says repository facts are checked and not asked", () => {
@@ -298,12 +299,25 @@ describe("gato-spec skill: phrases in their own part", () => {
   });
 });
 
+describe("gato-spec skill: the status rule", () => {
+  it("says the status becomes accepted only when the user answered or accepted the recommendations", () => {
+    const sentence = sentencesOf(partNamed("**Record the answers.**")).find(
+      (candidate) => candidate.includes("accepted"),
+    );
+    expect(sentence).toMatch(
+      /status becomes accepted only when the user answered or accepted the recommendations/,
+    );
+    expect(hasPhrase(sentence ?? "", "only when")).toBe(true);
+    expect(hasPhrase(sentence ?? "", "answered")).toBe(true);
+  });
+});
+
 describe("gato-spec skill: steps point to the section", () => {
   const stepsSection = (): string =>
     sectionAfter(bodyOf(readRepoFile(specSkill)), "## Steps");
 
   it("step 1 points to Asking the user", () => {
-    expect(stepOf(stepsSection(), 1)).toContain("Asking the user");
+    expect(hasPhrase(stepOf(stepsSection(), 1), "Asking the user")).toBe(true);
   });
 
   it("step 1 no longer carries the old guessing rule on its own", () => {
@@ -315,13 +329,13 @@ describe("gato-spec skill: steps point to the section", () => {
   it("step 5 is Ask and points to Asking the user", () => {
     const step = stepOf(stepsSection(), 5);
     expect(step.startsWith("5. **Ask.**")).toBe(true);
-    expect(step).toContain("Asking the user");
+    expect(hasPhrase(step, "Asking the user")).toBe(true);
   });
 
   it("step 7 does not start the plan before the questions are answered or the recommendations accepted", () => {
     const step = stepOf(stepsSection(), 7);
     expect(step).toContain("Do not start the plan until");
-    expect(step).toContain("accepted the recommendations");
+    expect(step).toContain("answered them or accepted the recommendations");
   });
 });
 
@@ -349,6 +363,8 @@ describe("gato-spec template: decisions and questions", () => {
   });
 
   it("says an answered question is moved to Decisions", () => {
-    expect(openQuestions()).toContain("moved to Decisions");
+    expect(sentencesOf(openQuestions())).toContain(
+      "An answered question is moved to Decisions.",
+    );
   });
 });
