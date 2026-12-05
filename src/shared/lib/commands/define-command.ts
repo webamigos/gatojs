@@ -42,6 +42,9 @@ export interface CommandDefinition<
   invalidInputMessage?: (error: z.ZodError) => string;
   permission?: string;
   events?: readonly E[];
+  translateResult?: <T extends OperationResult<unknown>>(
+    result: T,
+  ) => Promise<T>;
   run(
     input: z.output<S>,
     context: CommandContext,

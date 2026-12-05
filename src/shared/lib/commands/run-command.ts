@@ -173,6 +173,18 @@ async function execute(
   return result;
 }
 
+async function runWithErrorHandling(
+  command: AnyCommand,
+  input: unknown,
+  confirmation: unknown,
+): Promise<OperationResult<unknown>> {
+  try {
+    return await execute(command, input, confirmation);
+  } catch (error) {
+    return handleCommandError(error, command.failureMessage);
+  }
+}
+
 export async function runCommand<
   S extends CommandSchema,
   R extends OperationResult<unknown>,
@@ -182,13 +194,11 @@ export async function runCommand<
   input: unknown,
   confirmation: unknown,
 ): Promise<R | OperationResult<never>> {
-  try {
-    return (await execute(
-      command as unknown as AnyCommand,
-      input,
-      confirmation,
-    )) as R;
-  } catch (error) {
-    return handleCommandError(error, command.failureMessage);
-  }
+  const anyCommand = command as unknown as AnyCommand;
+  const result = await runWithErrorHandling(anyCommand, input, confirmation);
+  const translated =
+    anyCommand.translateResult === undefined
+      ? result
+      : await anyCommand.translateResult(result);
+  return translated as R;
 }
