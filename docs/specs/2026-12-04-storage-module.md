@@ -229,11 +229,17 @@ as a second guard (ADR-49 records the double protection against path traversal).
   caller), so a module that writes under a namespace other than its key, and a second module that declares that name as a purpose,
   is not caught: that is a convention breach, named in the docs, and the narrowed sweep is the only deleter in the prefix. The
   whole-organization sweep of deleted organizations (`dispatch-orphan-cleanup.ts`) already ignores namespaces and stays correct for every writer.
-- **Purpose keys are storage namespaces.** `listUploadPurposes()` also throws when a purpose key does not match the namespace rule of 6.3
-  (`^[a-z][a-z0-9-]{0,62}$`), so `profile_image` fails when purposes are listed instead of at the first upload. The shipped purposes
-  (`editor-image`, ...) conform. Objects already stored under a non-conforming purpose key in a project module are not migrated here:
-  `parseStorageKey` returns `null` for them and `readUploadForDownload` answers 404; the release note says so and a project renames the
-  purpose with its own data migration.
+- **Purpose keys are storage namespaces.** A purpose key must match the namespace rule of 6.3 (`^[a-z][a-z0-9-]{0,62}$`) and must not equal
+  an installed module key. Today `POST /api/uploads` calls `maxUploadBytes()` on every request and `createUpload` calls
+  `resolveUploadPurpose()`; both go through `listUploadPurposes()`, so a `listUploadPurposes()` that threw on one bad purpose would fail
+  every upload, valid purposes included, and the orphan job. Therefore the rule is enforced in two places. `validateUploadPurposes()`
+  throws with the purpose key and the rule (`Upload purpose key profile_image is not a valid storage namespace`) and is run by an
+  architecture-style test over the real module registry, so `npm run verify` and CI of a project fail before release. At runtime
+  `listUploadPurposes()` returns only valid purposes and logs one `error` per invalid one, so valid purposes keep working, an upload with
+  the bad purpose gets the existing unknown-purpose 400 and the orphan job skips that prefix. The shipped purposes (`editor-image`, ...)
+  conform. Objects already stored under a non-conforming purpose key in a project module are not migrated here: `parseStorageKey`
+  returns `null` for them and `readUploadForDownload` answers 404; the upgrade instructions say so and a project renames the purpose
+  with its own data migration.
 - **Worker safety (inferred).** The orphan job needs the purposes inside the worker, whose registry is worker-safe; today
   `upload-purposes.ts` imports `@/modules.generated` (slots, React). T5 reads purposes from `@/modules.data.generated` (module
   definitions only) and a test imports the job under the worker registry to prove there is no React import.

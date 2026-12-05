@@ -37,8 +37,8 @@ before `putObject` is called.
 | 1 (parallel) | T1, T3 | T1 CLI; T3 pure key and scope code, no module wiring needed beyond the new directory |
 | 2 | T2 | extraction; needs T1 merged on the branch (the assemble check upgrades a fixture project) |
 | 3 | T4 | scoped API; needs T2 and T3 |
-| 4 (parallel) | T5, T7 | T5 needs T4; T7 needs T2 (T7 touches `storage/services/storage.ts`, T5 does not) |
-| 5 | T6 | needs T5 (same files: `uploads/services/read-upload.ts`, `storage/api.ts`) |
+| 4 | T5 | needs T4 |
+| 5 (parallel) | T6, T7 | both need T5: T6 edits the same files as T5 (`uploads/services/read-upload.ts`, `storage/api.ts`), T7 replaces the test helper `uploads/services/jobs/__tests__/in-memory-storage.ts` that T5's orphan-job tests import; T6 and T7 share no file |
 | 6 | T8 | needs T2, T5, T7 |
 | 7 | T9 | docs, ADR-82 (provisional number); needs all |
 
@@ -220,7 +220,7 @@ Seams:
 
 - `services/scoped-storage.ts`: `createScopedStorage(provider: ObjectStorage)` returning `{ putObject, getObject, deleteObject, listObjects }` with the
   signatures of spec 6.2; `putObject`, `getObject` and `deleteObject` each start with `assertKeyInScope(scope, key)`. `listObjects(scope, namespace, cursor?)` takes a
-  namespace, not a key: it validates `namespace` with the T3 namespace rule (`InvalidStorageKeyError`), builds the prefix from the scope
+  namespace, not a key: it first validates the scope itself, before any provider call (an organization scope's `organizationId` must pass the T3 segment rule, so `organizationId: "org1/exports"` or one with `/`, `..` or a backslash throws `StorageScopeError`; a `StorageScope` built by hand bypasses `organizationScope`), then validates `namespace` with the T3 namespace rule (`InvalidStorageKeyError`), builds the prefix from the scope
   (`orgs/<id>/<namespace>/` or `global/<namespace>/`, with the trailing slash) and never passes that prefix to `assertKeyInScope`, which rejects a trailing `/`.
 - `services/without-storage-scope.ts`: `createWithoutStorageScope(provider)`; `withoutStorageScope(reason, run)` rejects an empty or whitespace `reason` with
   `Error("withoutStorageScope needs a reason")` and otherwise calls `run(provider)`.
@@ -245,6 +245,7 @@ Unit (a fake provider records calls; `O1`, `O2`, `G` as in T3):
    `provider.list("global/avatars/", undefined)`; `listObjects(O1, "Exports")` rejects `InvalidStorageKeyError`.
 5. `withoutStorageScope("", run)` and `withoutStorageScope("   ", run)` reject `withoutStorageScope needs a reason` and `run` is not called;
    `withoutStorageScope("sweep deleted organizations", run)` calls `run` with the provider and returns its value.
+5a. `listObjects({ kind: "organization", organizationId: "org1/exports" }, "a")` and the same with `"org1/../org2"` reject `StorageScopeError` and the provider has 0 calls.
 6. `InvalidStorageConfigError` for `{ STORAGE_PROVIDER: "gcs" }` with message containing `allowed values: local, s3`.
 6a. With `isModuleEnabled("storage")` false and an empty env, provider construction throws `InvalidStorageConfigError` (message `storage module is disabled`) and builds no provider; with it true and an empty env it builds the `local` provider.
 
@@ -261,7 +262,7 @@ Integration (`*.integration.test.ts`, run for **both** providers: a temporary di
 ### Mutations to kill
 
 `assertKeyInScope` removed from each of the four object calls (one mutant each); the list prefix without its trailing `/`; `listObjects` ignoring the namespace; the namespace not validated;
-the empty-reason check removed or `trim()` dropped; the enabled-module check removed or run after `resolveStorageEnv`; the provider called before the scope check; the cursor not forwarded; `null` turned into an error; the `server-only` import removed from `api.ts`; the client-import scan ignoring `"use client"` files.
+the empty-reason check removed or `trim()` dropped; the scope validation removed from `listObjects`; the enabled-module check removed or run after `resolveStorageEnv`; the provider called before the scope check; the cursor not forwarded; `null` turned into an error; the `server-only` import removed from `api.ts`; the client-import scan ignoring `"use client"` files.
 
 **Files:** `services/{scoped-storage,without-storage-scope,storage}.ts`, `api.ts`, `__tests__/public-surface.test.ts`, unit and integration tests.
 **Gates:** `npm run verify`, `npm run test:integration` (MinIO and Postgres up, as the `gatojs.yml` assemble job), strict mutation (critical), `npm run test:mutation:gate`, `gato-code-review`.
@@ -282,7 +283,7 @@ Seams:
 - `uploads/services/jobs/dispatch-orphan-cleanup.ts`: the organization listing and the deleted-organization purge run inside
   `withoutStorageScope("uploads: sweep storage of deleted organizations", (provider) => ...)`; behaviour unchanged.
 - `uploads/services/upload-purposes.ts`: `listUploadPurposes()` reads definitions from `@/modules.data.generated` (worker-safe) instead of `@/modules.generated`, and throws
-  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`.
+  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`. Both are thrown by a new `validateUploadPurposes()` (run by an architecture-style test `src/features/uploads/__tests__/upload-purposes-registry.test.ts` over the real registry); `listUploadPurposes()` itself returns only valid purposes and logs one `error` naming each skipped key, so one bad purpose never fails `maxUploadBytes()`, `resolveUploadPurpose()` or the orphan job.
 - `storage/api.ts`: the transient raw exports are removed; `uploads` no longer imports `listObjectPrefixes` (the sweep uses the provider handed out by `withoutStorageScope`).
 
 ### Behaviors
@@ -304,21 +305,21 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
    `orgs/aaaa…/...` (existing) and `global/avatars/u1.png` stay; a prefix `orgs/not-an-id/` is ignored (pattern `^[a-z0-9]{20,32}$`).
 7a. `readUploadForDownload` for an `Upload` row `{ organizationId: "aaaa…", key: "orgs/aaaaaaaaaaaaaaaaaaaaaaaa/profile_image/x.png" }` -> `{ status: 404 }`, one `error` log with the upload id.
 8. `listUploadPurposes()` with a module `{ key: "exports", uploadPurposes: [{ key: "exports", ... }] }` throws `Upload purpose key exports collides with module key exports`; the shipped
-   `editor-image` does not; a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`.
+   `editor-image` does not; `validateUploadPurposes()` with a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`, while `listUploadPurposes()` with the same module returns the other purposes, logs one `error` naming `profile_image`, and `maxUploadBytes()` still returns the largest valid `maxBytes`; `createUpload` for purpose `profile_image` returns the existing unknown-purpose 400 and `valid-purpose` uploads succeed; the orphan job lists no `profile_image` prefix and does not fail. The registry test fails the build for a project whose installed modules declare a nonconforming key.
 9. Worker safety: importing `services/jobs/delete-orphaned-uploads.ts` and `dispatch-orphan-cleanup.ts` in a test that fails on any import of `react`, `next/*` or `@/modules.generated`
    passes (the job modules and `upload-purposes.ts` import only worker-safe code).
 10. Integration (two organizations): upload through `createUpload` as `aaaa…`, then `readUploadForDownload` of that id with the active organization `bbbb…` for an `ORGANIZATION` file -> 404
     (existing test), and the object is unreachable through `getObject(organizationScope({ organizationId: "bbbb…" }), key)` (`StorageScopeError`).
-11. Cross-module hazard test: a stub module writes `orgs/aaaa…/exports/r.csv` through `@/features/storage/api` (using the in-memory provider once T7 lands; until then a temporary directory)
+11. Cross-module hazard test: a stub module writes `orgs/aaaa…/exports/r.csv` through `@/features/storage/api` (a temporary directory; T7 later swaps in the in-memory provider)
     and the orphan job run after the grace period leaves it in place.
 
 ### Mutations to kill
 
-Scope built from the context instead of the record in `read-upload` (a forged key then reads); the narrowing to purpose prefixes reverted to `orgs/<id>/`; the collision check or the namespace-shape check on purpose keys removed or inverted;
+Scope built from the context instead of the record in `read-upload` (a forged key then reads); the narrowing to purpose prefixes reverted to `orgs/<id>/`; the collision check or the namespace-shape check on purpose keys removed or inverted; `listUploadPurposes()` throwing instead of skipping an invalid purpose;
 `withoutStorageScope` reason emptied; the deleted-organization pattern widened; the 404 turned into a throw; `createUpload` writing before the service-mode check; a purpose prefix listed without the
 trailing `/` (a purpose `a` matching `ab`).
 
-**Files:** the `uploads` files above and their tests, `storage/api.ts`.
+**Files:** the `uploads` files above and their tests, `uploads/__tests__/upload-purposes-registry.test.ts`, `storage/api.ts`, and the upgrade note for nonconforming purpose keys (in the squash commit body of the task's PR, so the release note carries it; T9 repeats it in the docs).
 **Gates:** `npm run verify`, `npm run test:integration`, strict mutation on every changed source file (`uploads/services/` and `storage/services/` are critical), `npm run test:mutation:gate`,
 `gato-code-review`, then the integration branch merges to `main`.
 
@@ -348,7 +349,7 @@ Seams: `storage/services/download-headers.ts`: `downloadHeaders(input: { fileNam
 
 ## T7. In-memory provider and a storage-only fixture module
 
-**Branch:** `feat/storage-testing` · **Depends on:** T2 (uses T4 for the scoped calls; rebase before merge) · **Versions:** `storage` patch. · **Status:** todo
+**Branch:** `feat/storage-testing` · **Depends on:** T5 (replaces the helper imported by the orphan-job tests T5 changes; uses T4 for the scoped calls) · **Versions:** `storage` patch. · **Status:** todo
 
 Seams: `storage/testing/in-memory-storage.ts`: `createInMemoryStorage(options?: { pageSize?: number }): ObjectStorage & { seed(key: string, lastModified: Date): void; keys(): string[] }`
 (default page size 2); `storage/testing/index.ts`: `useInMemoryStorage(storage?: ReturnType<typeof createInMemoryStorage>): { storage: ...; reset(): void }`;
@@ -365,7 +366,7 @@ Fixture: `packages/gato-cli/src/__tests__/fixtures/reports-module/` (a project m
 4. After `useInMemoryStorage()`, `putObject(organizationScope({ organizationId: "o1" }), "orgs/o1/exports/a.csv", bytes, "text/csv")` is readable through `getObject` and
    touches neither the filesystem nor the S3 client (a spy on `node:fs/promises` and `@aws-sdk/client-s3` has 0 calls); `reset()` restores the previous provider.
 5. `overrideStorage(provider)` with `NODE_ENV=production` throws `overrideStorage is only available when NODE_ENV is test`.
-6. The `reports` fixture: in a `storage`-only project (no `uploads`), its service writes and reads `exports/2026/12/r.csv` for `o1` and `StorageScopeError` is thrown when it
+6. The `reports` fixture: in a `storage`-only project (no `uploads`), its service writes and reads `reports/2026/12/r.csv` for `o1` and `StorageScopeError` is thrown when it
    passes a key of `o2`.
 
 ### Mutations to kill
@@ -421,7 +422,7 @@ The wizard condition left on `uploads`; the README condition inverted. (CI confi
   "module `uploads` -> `storage`" and the note that the check is not implemented. `EXTENSION_POINTS.md` regenerated by `npm run gato -- generate` (no hand edit). `AGENTS.md` Task Router
   unchanged unless the owner asks (the budget test limits it).
 - Release note (squash commits `feat(storage): ...`, `feat(gato-cli): ...`, `refactor(uploads): ...`): names the moved paths (for `mutation-gate.project.json` entries), the new import
-  `@/features/storage/api` with a scope, the `needs decision` case for edited moved files, and that `.env` needs no change. It also warns projects whose modules declare an upload purpose key outside `^[a-z][a-z0-9-]{0,62}$` (e.g. `profile_image`): they rename the key in their own module, then run a project-owned data migration that renames the stored objects (`orgs/<id>/<old>/...` -> `orgs/<id>/<new>/...`) and rewrites `Upload.key` and `Upload.purpose` to match; until then downloads of those files answer 404 and the orphan job does not list them.
+  `@/features/storage/api` with a scope, the `needs decision` case for edited moved files, and that `.env` needs no change. The same warning and upgrade instructions ship with the first release that contains T5, i.e. in T5's own change (the integration branch's single merge, decision 18), not only in T9; T9 only completes the docs. It warns projects whose modules declare an upload purpose key outside `^[a-z][a-z0-9-]{0,62}$` (e.g. `profile_image`): they rename the key in their own module, then run a project-owned data migration that renames the stored objects (`orgs/<id>/<old>/...` -> `orgs/<id>/<new>/...`) and rewrites `Upload.key` and `Upload.purpose` to match; until then those uploads fail with the unknown-purpose 400 (other purposes keep working; the error is logged), downloads of existing files answer 404 and the orphan job skips them; `npm run verify` fails on the registry test until the key is renamed.
 - Docs-site list for the milestone PR to gatojs-docs: new `modules/storage` page (API, scopes, key rules, `downloadHeaders`, testing helper, env table, providers, the "authorization stays with
   the caller" and service-mode rules), `modules/uploads` ("built on `storage`", upgrade note), the environment variable reference (owner column), the upgrade guide (module split), AI prompt.
   Website: the module list and the create-gato-app prompt.
