@@ -5,10 +5,12 @@ import { agentsReport, type AgentsDoctorInput } from "../agents.js";
 const TASK_MODE_LINE = "Task mode: run npm run task:mode";
 const HOOKS = ["block-comments", "protect-tests", "protect-gato-files"];
 
+type SettingsFixture = { hooks: Record<string, unknown[]> };
+
 function settingsWith(
   hooks: string[],
   event: string = "PreToolUse",
-): Record<string, unknown> {
+): SettingsFixture {
   return {
     hooks: {
       [event]: [
