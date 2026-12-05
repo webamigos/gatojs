@@ -303,6 +303,8 @@ observe which ones accept a revoked cached session; the gate is built only for t
 
 ### 7.1 Events (core, `src/shared/lib/events/core-events.ts`, plus `extension-points.json` rows, stability `stable`)
 
+Each event is declared by the task that emits it (`users.banned`, `users.unbanned` in T2; `users.password-reset-sent`, `users.sessions-revoked` in T5), because the architecture test requires every declared core event to be emitted.
+
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `users.banned` | `{ userId: string, reason: string, expiresAt: string \| null }` | origin: the admin's active organization |
@@ -471,7 +473,7 @@ page of this spec stays global.
 
 ## 13. Phased plan outline
 
-1. **P1 Contracts:** schemas, `isSuspended`, `accountActionRefusal`, events (T1).
+1. **P1 Contracts:** schemas, `isSuspended`, `accountActionRefusal`, events (declared by T2 and T5, which emit them; T1 holds the rest).
 2. **P2 Commands:** ban, unban, closed admin endpoints, then password reset and revoke (T2, T5); audit subscribers (T3).
 3. **P3 Read side and sign-in:** list and members queries, sign-in message (T4, T6).
 4. **P4 UI:** column, menu, dialogs, members badge (T7).

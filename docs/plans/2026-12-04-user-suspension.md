@@ -61,10 +61,10 @@ Other new strings, all with `pl` and `en` text defined in spec section 8 and in 
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
-| 1 | T1 | pure seams, schemas, events |
-| 2 (parallel) | T2, T3, T4, T6 | T2 commands, T3 audit-logs, T4 queries, T6 sign-in; each depends only on T1 |
+| 1 | T1 | pure seams, schemas, messages (events are declared by T2 and T5) |
+| 2 (parallel) | T2, T4, T6 | T2 commands, T4 queries, T6 sign-in; each depends only on T1 |
 | 3 | T5, T8 | T5 needs T2 (shared target lookup, closed paths); T8 needs T2 and T5 |
-| 4 | T7 | needs T2, T4, T5 |
+| 4 (parallel) | T3, T7 | T3 audit-logs needs T2 and T5 (they declare the four events it subscribes to); T7 needs T2, T4, T5 |
 | 5 | T9 | needs T7 |
 | 6 | T10 | docs, ADR-82; needs all |
 
@@ -76,7 +76,7 @@ Bumped the way `347b18f9` did: `gato/modules/*.json`, `kit/modules/*.json`, `.ga
 `audit-logs` `0.6.1` → `0.7.0` (T3). `users/**` and `src/shared/lib/**` belong to `core`. Do not bump in a task that is
 not merged first; take the next free number at merge.
 
-## T1. Contracts, pure helpers and events
+## T1. Contracts and pure helpers
 
 **Branch:** `feat/suspension-contracts` · **Depends on:** none · **Versions:** `core` minor.
 
@@ -93,9 +93,8 @@ Seams (all named exports):
   `unbanUserSchema`, `sendPasswordResetSchema`, `revokeSessionsSchema` (each `{ userId: z.string().min(1) }`).
 - `src/features/users/contracts/user-suspension.messages.ts`: `USERS_MESSAGE_KEYS` (the fourteen keys of the table below, `as const`), `type UsersMessageKey`, `isUsersMessageKey(value: string): value is UsersMessageKey`, and `ACCOUNT_ACTION_MESSAGES` mapping `impersonating` → `"error-impersonating"`, `denied` → `"error-denied"`, `notFound` → `"error-user-not-found"`, `self` → `"error-self"`, `superadminTarget` → `"error-superadmin-target"`, `alreadySuspended` → `"error-already-suspended"`, `notSuspended` → `"error-not-suspended"`.
 - `src/features/users/i18n/{pl,en}.json`: the fourteen `error-*` keys of the table below (the rest of the `users` keys arrive in T7).
-- `src/shared/lib/events/core-events.ts` (critical): add `users.banned` `{ userId, reason, expiresAt: string | null }`,
-  `users.unbanned` `{ userId }`, `users.password-reset-sent` `{ userId }`, `users.sessions-revoked` `{ userId }` (all `z.string()`).
-- `src/features/users/extension-points.json`: the four events (stability `stable`, one-line descriptions).
+
+T1 declares no events: the architecture test `extension-points-exist.test.ts` fails when a declared core event is never emitted, so each event is declared in `core-events.ts` and `extension-points.json` by the task whose command emits it (T2: `users.banned`, `users.unbanned`; T5: `users.password-reset-sent`, `users.sessions-revoked`).
 
 ### Behaviors
 
@@ -109,14 +108,12 @@ Seams (all named exports):
    invalid with `error-reason-too-long`; `duration: "2d"` invalid; `userId: ""` invalid. Parsing its own output succeeds (ADR-62 double parse).
 4. `banDurationSeconds("1d")` → `86400`; `"7d"` → `604800`; `"30d"` → `2592000`; `"indefinite"` → `null`.
 5. The other three schemas accept `{ userId: "u1" }` and reject `{}` and `{ userId: "" }`.
-6. `coreEvents["users.banned"]` accepts `{ userId: "u1", reason: "spam", expiresAt: null }` and `{ …, expiresAt: "2026-12-05T10:00:00.000Z" }`, rejects a
-   missing `reason`; parsing `{ userId: "u1", reason: "spam", expiresAt: null, email: "a@b.c" }` returns no `email` key. The other three accept `{ userId: "u1" }`.
-7. `USERS_MESSAGE_KEYS` has exactly the fourteen keys of the table, and each exists in `users/i18n/pl.json` and `en.json` with the table's literal (`error-self` → pl <error-self>, en "You cannot do this to your own account"; `error-already-suspended` → pl <error-already-suspended>, en "The account is already suspended"; `error-ban-failed` → pl <error-ban-failed>, en "Could not suspend the account"); the key sets of both files are identical; `isUsersMessageKey("error-self")` → `true`, `isUsersMessageKey("Potwierdź zmianę w trybie serwisowym")` → `false`.
+6. `USERS_MESSAGE_KEYS` has exactly the fourteen keys of the table, and each exists in `users/i18n/pl.json` and `en.json` with the table's literal (`error-self` → pl <error-self>, en "You cannot do this to your own account"; `error-already-suspended` → pl <error-already-suspended>, en "The account is already suspended"; `error-ban-failed` → pl <error-ban-failed>, en "Could not suspend the account"); the key sets of both files are identical; `isUsersMessageKey("error-self")` → `true`, `isUsersMessageKey("Potwierdź zmianę w trybie serwisowym")` → `false`.
 
 ### Mutations to kill
 
 `>=` changed to `>`; a `null` `banExpires` treated as expired; `"self"` and `"superadmin-target"` order swapped; the superadmin-actor
-exemption dropped; the trim or the 500 limit moved (499/501); a duration second count changed; an event payload gaining a field; a message key missing from one locale file; the `pl` and `en` texts of a key swapped; `isUsersMessageKey` accepting any string.
+exemption dropped; the trim or the 500 limit moved (499/501); a duration second count changed; a message key missing from one locale file; the `pl` and `en` texts of a key swapped; `isUsersMessageKey` accepting any string.
 
 ## T2. `users.ban`, `users.unban` and closed admin endpoints
 
@@ -143,8 +140,11 @@ Seams:
 - `src/features/users/services/commands/unban-user-command.ts`: `unbanUserCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string }>>`,
   key `users.unban`, `events: ["users.unbanned"]`, `failureMessage` `"error-unban-failed"`, the same denied and invalid-input keys and the same translation wrapper; pre-check `notSuspended`; `applyUnban`, `false` → `notSuspended`, no event.
 - `src/features/users/module.ts`: `commands: ["users.invite", "users.ban", "users.unban"]`; `extension-points.json` command rows.
+- `src/shared/lib/events/core-events.ts` (critical): add `users.banned` `{ userId, reason, expiresAt: string | null }` and `users.unbanned` `{ userId }` (all `z.string()`); `src/features/users/extension-points.json`: the two events (stability `stable`, one-line descriptions); then `npm run gato -- generate`.
 
 ### Behaviors
+
+Events: `coreEvents["users.banned"]` accepts `{ userId: "u1", reason: "spam", expiresAt: null }` and `{ …, expiresAt: "2026-12-05T10:00:00.000Z" }`, rejects a missing `reason`; parsing `{ userId: "u1", reason: "spam", expiresAt: null, email: "a@b.c" }` returns no `email` key; `coreEvents["users.unbanned"]` accepts `{ userId: "u1" }`.
 
 Actors: `A` admin `a1`, `S` superadmin `s1`, `M` member `m1`, `O` org owner `o1`; organization `org-1` active; target `u1` role user. Messages: `<error-x>` stands for the table row `error-x`: the command's `error` equals its `pl` literal under the request locale `pl` and its `en` literal under `en` (both asserted; a test double of `getTranslations` reads the real `users/i18n/{pl,en}.json`, the expected strings are typed in the tests).
 
@@ -183,13 +183,13 @@ Actors: `A` admin `a1`, `S` superadmin `s1`, `M` member `m1`, `O` org owner `o1`
 
 A path removed from `CLOSED_ADMIN_PATHS`; the closed check moved after the superadmin early return; the compare-and-set `where` weakened (the not-suspended or the suspended
 predicate, `lt` vs `lte`/`gte` vs `gt`); the session purge outside the transaction or run when `count === 0`; the event or log emitted when `count === 0` or before commit; the superadmin exclusion
-dropped; the secondary-storage refusal dropped; any of the five refusals dropped or reordered; `access` changed to `"member"`; `banExpires` computed with a wrong factor or from the wrong clock; `isGlobalAdmin(context.userRole)` dropped; the impersonation refusal dropped; every message literal in either language; a refusal returned as the raw key; the translation applied to a success result; an unknown text rewritten; the locale fixed to `pl`.
+dropped; the secondary-storage refusal dropped; an event payload gaining a field; any of the five refusals dropped or reordered; `access` changed to `"member"`; `banExpires` computed with a wrong factor or from the wrong clock; `isGlobalAdmin(context.userRole)` dropped; the impersonation refusal dropped; every message literal in either language; a refusal returned as the raw key; the translation applied to a success result; an unknown text rewritten; the locale fixed to `pl`.
 
 ## T3. Audit subscribers (optional module `audit-logs`)
 
 Audit is conditional on this module (spec D3c, Q16); without it the commands still emit events and write the `info` log line.
 
-**Branch:** `feat/suspension-audit` · **Depends on:** T1 · **Versions:** `audit-logs` minor.
+**Branch:** `feat/suspension-audit` · **Depends on:** T2, T5 · **Versions:** `audit-logs` minor.
 
 Seams: in `src/features/audit-logs/services/organization-audit-subscribers.ts` four subscribers on `users.banned`, `users.unbanned`, `users.sessions-revoked`,
 `users.password-reset-sent` with ids `audit-logs.user-suspended`, `audit-logs.user-unsuspended`, `audit-logs.user-sessions-revoked`, `audit-logs.user-password-reset-sent`;
@@ -247,9 +247,11 @@ Seams:
 - `src/features/users/services/commands/revoke-user-sessions-command.ts`: `revokeUserSessionsCommand(input: unknown, confirmation?: unknown): Promise<OperationResult<{ userId: string }>>`,
   key `users.revoke-sessions`, `events: ["users.sessions-revoked"]`, failure `"error-revoke-failed"`; `resolveAccountAction`, then `purgeSessions(userId)` (T2 `account-write.ts`), the same secondary-storage refusal as T2.
 - `module.ts` `commands` and `extension-points.json` rows for both.
+- `src/shared/lib/events/core-events.ts` (critical): add `users.password-reset-sent` `{ userId }` and `users.sessions-revoked` `{ userId }` (`z.string()`); `src/features/users/extension-points.json`: the two events (stability `stable`, one-line descriptions); then `npm run gato -- generate`.
 
 ### Behaviors
 
+0. Events: `coreEvents["users.password-reset-sent"]` and `coreEvents["users.sessions-revoked"]` accept `{ userId: "u1" }`, reject `{}`, and parsing `{ userId: "u1", email: "a@b.c" }` returns no `email` key.
 1. `createPasswordResetUrl("u1")` at fixed time `2026-12-04T10:00:00.000Z` with `resetPasswordTokenExpiresIn` 172 800 → URL starts with `http://localhost:3000/api/auth/reset-password/`, ends with `?callbackURL=%2Freset-password`,
    the token is 24 characters; one verification row `{ value: "u1", expiresAt: 2026-12-06T10:00:00.000Z }`; two calls give two different tokens.
 2. `A` sends a reset to `u1` (email `ann@example.com`) → `{ success: true, data: { userId: "u1" } }`; `sendPasswordResetEmail` called once with `{ to: "ann@example.com", resetUrl: <that URL> }`; one event
@@ -264,7 +266,7 @@ Seams:
 ### Mutations to kill
 
 The expiry or the callback URL changed; the token reused; mail sent to a different address; the `{ error }` branch treated as success without the warning; the event emitted on the warning path;
-the purge filtered by the wrong user; any T2 refusal dropped.
+the purge filtered by the wrong user; any T2 refusal dropped; an event payload gaining a field.
 
 ## T6. Sign-in experience for a suspended user
 
