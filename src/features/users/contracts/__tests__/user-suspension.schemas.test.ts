@@ -1,3 +1,4 @@
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
   BAN_DURATIONS,
@@ -156,4 +157,36 @@ describe.each([
   it("rejects an empty userId", () => {
     expect(schema.safeParse({ userId: "" }).success).toBe(false);
   });
+});
+
+const reasonArbitrary = fc
+  .tuple(
+    fc.string({ unit: "grapheme-ascii", minLength: 1, maxLength: 20 }),
+    fc.string({ unit: fc.constant(" "), maxLength: 5 }),
+    fc.string({ unit: fc.constant(" "), maxLength: 5 }),
+  )
+  .map(([core, lead, trail]) => `${lead}${core}${trail}`)
+  .filter((reason) => reason.trim().length >= 1 && reason.trim().length <= 500);
+
+const durationArbitrary = fc.constantFrom("1d", "7d", "30d", "indefinite");
+
+describe("banUserSchema properties", () => {
+  test.prop([
+    fc.string({ minLength: 1, maxLength: 30 }),
+    reasonArbitrary,
+    fc.option(durationArbitrary, { nil: undefined }),
+  ])(
+    "parses idempotently, trims the reason and defaults the duration",
+    (userId, reason, duration) => {
+      const input =
+        duration === undefined
+          ? { userId, reason }
+          : { userId, reason, duration };
+      const once = banUserSchema.parse(input);
+
+      expect(banUserSchema.parse(once)).toEqual(once);
+      expect(once.reason).toBe(reason.trim());
+      expect(once.duration).toBe(duration ?? "indefinite");
+    },
+  );
 });

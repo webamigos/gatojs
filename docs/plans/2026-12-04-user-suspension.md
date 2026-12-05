@@ -62,9 +62,9 @@ Other new strings, all with `pl` and `en` text defined in spec section 8 and in 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
 | 1 | T1 | pure seams, schemas, messages (events are declared by T2 and T5) |
-| 2 (parallel) | T2, T3, T4, T6 | T2 commands, T3 audit-logs, T4 queries, T6 sign-in; each depends only on T1 |
+| 2 (parallel) | T2, T4, T6 | T2 commands, T4 queries, T6 sign-in; each depends only on T1 |
 | 3 | T5, T8 | T5 needs T2 (shared target lookup, closed paths); T8 needs T2 and T5 |
-| 4 | T7 | needs T2, T4, T5 |
+| 4 (parallel) | T3, T7 | T3 audit-logs needs T2 and T5 (they declare the four events it subscribes to); T7 needs T2, T4, T5 |
 | 5 | T9 | needs T7 |
 | 6 | T10 | docs, ADR-82; needs all |
 
@@ -189,7 +189,7 @@ dropped; the secondary-storage refusal dropped; an event payload gaining a field
 
 Audit is conditional on this module (spec D3c, Q16); without it the commands still emit events and write the `info` log line.
 
-**Branch:** `feat/suspension-audit` · **Depends on:** T1 · **Versions:** `audit-logs` minor.
+**Branch:** `feat/suspension-audit` · **Depends on:** T2, T5 · **Versions:** `audit-logs` minor.
 
 Seams: in `src/features/audit-logs/services/organization-audit-subscribers.ts` four subscribers on `users.banned`, `users.unbanned`, `users.sessions-revoked`,
 `users.password-reset-sent` with ids `audit-logs.user-suspended`, `audit-logs.user-unsuspended`, `audit-logs.user-sessions-revoked`, `audit-logs.user-password-reset-sent`;
