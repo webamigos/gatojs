@@ -170,7 +170,7 @@ it("kitSync zapisuje wszystkie moduły, drugie wywołanie bez zmian", async () =
 
 **Files:**
 - Create: `kit/cli/src/kit/files.ts`, `kit/cli/src/kit/ownership.ts`, `prisma/migrations/.gitignore` (treść: `*` i `!.gitignore`)
-- Modify: `kit/modules/core.json` (pełne `files` i `dependencies`/`devDependencies`), `.gitignore` (usunąć `prisma/migrations/`), `.github/workflows/security-secret-scan.yml` (`trufflesecurity/trufflehog@main` → najnowszy tag release), `.github/workflows/workflow-lint.yml` (`rhysd/actionlint:latest` → najnowszy tag), `.coderabbit.yaml` (komentarz o gałęzi `dev` z justnails → neutralny opis `main`)
+- Modify: `kit/modules/core.json` (pełne `files` i `dependencies`/`devDependencies`), `.gitignore` (usunąć `prisma/migrations/`), `.github/workflows/security-secret-scan.yml` (`trufflesecurity/trufflehog@main` → najnowszy tag release), `.github/workflows/workflow-lint.yml` (`rhysd/actionlint:latest` → najnowszy tag), `.coderabbit.yaml` (komentarz o gałęzi `dev` z wcześniejszego projektu Web Amigos → neutralny opis `main`)
 - Test: `kit/cli/src/kit/__tests__/files.test.ts`, `kit/cli/src/kit/__tests__/ownership.test.ts`
 
 **Interfaces:**

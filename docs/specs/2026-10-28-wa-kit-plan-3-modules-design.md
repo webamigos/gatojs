@@ -1,8 +1,8 @@
 # wa-kit plan 3: moduły `audit-logs`, `api-keys`, `uploads`
 
-Data: 2026-10-28. Burza mózgów z Jakubem. Źródła: spec [2026-10-26-wa-kit-design.md](2026-10-26-wa-kit-design.md) (sekcja „Moduły opcjonalne v1”, 4.3), plan 2 [2026-10-27-wa-kit-plan-2-cli.md](../plans/2026-10-27-wa-kit-plan-2-cli.md), przegląd kodu `_sources/company-dashboard-app`, `_sources/justnails-app` i 21 aplikacji webamigos na GitHubie.
+Data: 2026-10-28. Burza mózgów z Jakubem. Źródła: spec [2026-10-26-wa-kit-design.md](2026-10-26-wa-kit-design.md) (sekcja „Moduły opcjonalne v1”, 4.3), plan 2 [2026-10-27-wa-kit-plan-2-cli.md](../plans/2026-10-27-wa-kit-plan-2-cli.md), przegląd kodu dwóch wcześniejszych projektów Web Amigos (projekt A i projekt B) i 21 aplikacji webamigos na GitHubie.
 
-Repozytoria źródłowe: `webamigos/company-dashboard-app` i `webamigos/justnails-app` (lokalnie w `_sources/`), `webamigos/pgm-elearning` (rejestr celów uploadu i `sharp`: `src/app/api/upload/route.ts`, `src/app/api/download/route.ts`, `src/shared/lib/s3.ts`).
+Repozytoria źródłowe: projekt B i projekt A (lokalnie w `_sources/`), `webamigos/pgm-elearning` (rejestr celów uploadu i `sharp`: `src/app/api/upload/route.ts`, `src/app/api/download/route.ts`, `src/shared/lib/s3.ts`).
 
 ## 1. Po co
 
@@ -16,7 +16,7 @@ Ten plan obejmuje trzy moduły, które nie wnoszą osobnego procesu: `audit-logs
 
 - Trzy moduły kitu instalowane przez `wa create --modules` i `wa add`, przeniesione z działających repo (nie pisane od zera), bez logiki i nazw klientów.
 - Szew audytu w rdzeniu: kod rdzenia, modułów i projektu woła `trackAudit()` bezwarunkowo; bez modułu `audit-logs` to no-op.
-- Moduły projektu (np. magazyn w justnails) rozszerzają kit bez edycji plików kitu: własne akcje audytu z etykietami, własne scope'y kluczy, własne cele uploadu.
+- Moduły projektu (np. magazyn w projekcie A) rozszerzają kit bez edycji plików kitu: własne akcje audytu z etykietami, własne scope'y kluczy, własne cele uploadu.
 - Macierz `assemble` w `.github/workflows/kit.yml`: `core`, każdy moduł osobno, `all`.
 - Bramka mutacji obejmuje logikę bezpieczeństwa nowych modułów.
 
@@ -31,8 +31,8 @@ Ten plan obejmuje trzy moduły, które nie wnoszą osobnego procesu: `audit-logs
 **Anty-cele (porażka, nawet jeśli działa)**
 
 - Dane jednej organizacji widoczne lub zmienialne z kontekstu innej: wpisy audytu, klucze, pliki prywatne.
-- Klient może zapisać wpis audytu (np. `trackAudit` w pliku `"use server"`; tak jest w justnails).
-- Zwykły członek organizacji czyta log przez akcję serwerową, bo zapytanie sprawdza tylko członkostwo (tak jest w company-dashboard).
+- Klient może zapisać wpis audytu (np. `trackAudit` w pliku `"use server"`; tak jest w projekcie A).
+- Zwykły członek organizacji czyta log przez akcję serwerową, bo zapytanie sprawdza tylko członkostwo (tak jest w projekcie B).
 - Klucz API odczytywalny z bazy albo pokazany drugi raz.
 - Typ pliku ustalany z `file.type` od klienta albo rozszerzenie z nazwy pliku.
 - Moduł edytuje pliki rdzenia albo projekt musi edytować plik modułu, żeby go rozszerzyć.
@@ -65,15 +65,15 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 - **Szew w rdzeniu.** `src/shared/lib/audit.ts` (plik rdzenia) eksportuje `trackAudit(input)`. Bez modułu nic nie robi. Moduł `audit-logs` rejestruje implementację przez rejestr modułów. Plik nie ma `"use server"` i nie jest osiągalny jako akcja serwerowa. `trackAudit` nigdy nie rzuca (błąd zapisu tylko logowany) i jest wołane po udanym zapisie.
 - **Wpis:** `organizationId` (wymagane, indeks złożony z `createdAt`), `userId` (opcjonalne; puste dla zdarzeń systemowych; relacja `onDelete: SetNull`, żeby usunięcie użytkownika nie kasowało śladu), `action` w formacie `encja.czasownik`, `entityType`, `entityId?`, `oldData?`/`newData?` (JSON, pola wrażliwe zamieniane rekurencyjnie na `"[REDACTED]"`), `createdAt`.
 - **Akcje są otwarte.** `action` to dowolny string, kit nie trzyma zamkniętej listy. Etykieta pochodzi z i18n modułu, który akcję deklaruje; bez etykiety widok pokazuje surowy klucz.
-- **Widok `/audit-log`:** tylko owner i admin organizacji (globalny `admin`/`superadmin` jak wszędzie). Uprawnienie sprawdzane w stronie i w samym query. Filtry: osoba, akcja, typ encji, id encji, zakres dat. Sortowanie i paginacja po stronie serwera (wzór: widok z justnails).
+- **Widok `/audit-log`:** tylko owner i admin organizacji (globalny `admin`/`superadmin` jak wszędzie). Uprawnienie sprawdzane w stronie i w samym query. Filtry: osoba, akcja, typ encji, id encji, zakres dat. Sortowanie i paginacja po stronie serwera (wzór: widok z projektu A).
 - **Historia rzeczy:** komponent `<AuditTrail entityType entityId />`, który moduł projektu wstawia na stronę szczegółów encji. Te same zasady dostępu co widok.
 - **Zdarzenia rdzenia logowane od razu:** zaproszenia (wysłanie, anulowanie, przyjęcie), zmiana roli członka, usunięcie członka. (Zmiana ustawień organizacji wypadła: rdzeń nie ma takiej operacji, UI nie woła `updateOrganization`.)
 - **Tryb serwisowy:** wpis zrobiony przez superadmina bez członkostwa jest oznaczony (kontekst ma `serviceMode: true`).
-- **Kanał:** wpis ma `channel` (`WEB` domyślnie, `API` dla żądań uwierzytelnionych kluczem) i `credentialId?` (id klucza, bez FK, żeby ślad przeżył usunięcie klucza). Wzór: company-dashboard.
+- **Kanał:** wpis ma `channel` (`WEB` domyślnie, `API` dla żądań uwierzytelnionych kluczem) i `credentialId?` (id klucza, bez FK, żeby ślad przeżył usunięcie klucza). Wzór: projekt B.
 
 **Moje decyzje (do sprawdzenia przy czytaniu):**
 
-- Źródła: model i `trackAudit` z company-dashboard (bez `Department`, MCP, `toolName`), widok z justnails (bez cookie rozmiaru strony, bez filtra impersonacji).
+- Źródła: model i `trackAudit` z projektu B (bez `Department`, MCP, `toolName`), widok z projektu A (bez cookie rozmiaru strony, bez filtra impersonacji).
 - `SENSITIVE_KEYS` generyczne: `password`, `passwordHash`, `secret`, `token`, `accessToken`, `refreshToken`, `apiKey`, `hashedKey`, `authorization`, `cookie` (porównanie bez wielkości liter).
 - Wejście superadmina do organizacji (`enterOrganizationCommand`) też jest logowane, bo to zdarzenie bezpieczeństwa.
 - Deklaracja akcji: pole w `defineModule` (dane, bez funkcji), np. `auditActions: { "delivery.received": "auditActions.deliveryReceived" }`, gdzie wartość to klucz i18n w namespace modułu. Kształt pola to decyzja wykonawcy, warunek: moduł projektu dodaje akcje bez edycji plików kitu.
@@ -97,7 +97,7 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 **Moje decyzje:**
 
-- Źródło: company-dashboard (org-scoping, HMAC, scope'y, limit), UI z justnails (tabela, i18n). Bez MCP, działów, faktur, bez legacy SHA-256 bez peppera.
+- Źródło: projekt B (org-scoping, HMAC, scope'y, limit), UI z projektu A (tabela, i18n). Bez MCP, działów, faktur, bez legacy SHA-256 bez peppera.
 - `API_KEY_PEPPER` wymagany w produkcji; zmiana peppera unieważnia wszystkie klucze (opisane w dokumentacji modułu). W dev/test przykładowa wartość w `.env.example`.
 - Deklaracja scope'ów: pole w `defineModule`, np. `apiScopes: [{ key: "deliveries:write", labelKey: "..." }]`. Kształt: wykonawca, warunek jak przy akcjach audytu.
 - Klucz nie daje `OrgContext` i nie przechodzi przez `getOrgContext()` (brak sesji). Trasy z kluczem filtrują jawnie po `organizationId` z kontekstu klucza. Lookup klucza czyta Prismę bez sesji: wykonawca umieszcza go tak, żeby test `server-entrypoints-guard` przeszedł bez osłabiania reguły, a jeśli wyjątek jest konieczny, wpis w `UNGUARDED_ALLOWED` z uzasadnieniem.
@@ -122,7 +122,7 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 **Moje decyzje:**
 
-- Źródło: `s3.ts` i `storage-keys.ts` z company-dashboard (z flagami checksum `WHEN_REQUIRED`), rejestr celów i `sharp` z pgm-elearning. MinIO pisany od zera (brak w źródłach).
+- Źródło: `s3.ts` i `storage-keys.ts` z projektu B (z flagami checksum `WHEN_REQUIRED`), rejestr celów i `sharp` z pgm-elearning. MinIO pisany od zera (brak w źródłach).
 - Rollback: gdy zapis rekordu padnie, obiekt jest usuwany z bucketu (błąd usuwania logowany).
 - Usunięcie rekordu, którego obiektu nie da się usunąć z bucketu: rekord znika, błąd logowany; sprzątanie osieroconych obiektów przyjdzie z workerem.
 - Deklaracja celów: pole w `defineModule` (same dane), kształt: wykonawca. Warunek jak wyżej.
@@ -143,7 +143,7 @@ Każdy PR dopisuje swój moduł do macierzy `assemble`; ostatni dopisuje `all`. 
 
 ## 9. Zostawione na później
 
-- **`worker`.** Do decyzji z Jakubem: cienki worker (bended-app, pgm-elearning: joby `email` i `cron-trigger` wołające `/api/cron/*`) czy gruby (company-dashboard: worker importuje `@/features`). Moja rekomendacja: cienki. Worker zmienia `Dockerfile`, `package.json`/lockfile (workspaces) i workflowy, na które dziś nie ma markerów. Retencja audytu i sprzątanie uploadów przyjdą tutaj.
+- **`worker`.** Do decyzji z Jakubem: cienki worker (projekt C, wcześniejszy projekt Web Amigos, oraz pgm-elearning: joby `email` i `cron-trigger` wołające `/api/cron/*`) czy gruby (projekt B: worker importuje `@/features`). Moja rekomendacja: cienki. Worker zmienia `Dockerfile`, `package.json`/lockfile (workspaces) i workflowy, na które dziś nie ma markerów. Retencja audytu i sprzątanie uploadów przyjdą tutaj.
 - **`legal`.** Osobna burza mózgów.
 
 ## 10. Do decyzji wykonawcy

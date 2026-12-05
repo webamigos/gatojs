@@ -6,7 +6,7 @@ Data: 2026-10-26 · Status: zaakceptowany przez Jakuba (2026-10-26)
 
 Każdy nowy projekt Web Amigos startuje od ręcznego wyciągania kodu z poprzednich repo: auth, users, admin, maile, i18n, logowanie, CI, Docker, Railway, często organizacje, API keys, audit log, upload, worker. Analiza 20 repo z `webamigos` (X 2026) pokazuje, że stack i moduły są niemal identyczne (Next.js 15/16, Prisma, better-auth w 13–14 repo; te same modele `User/Session/Account/Verification` w 14 repo; te same trasy `sign-in/sign-up/forgot-password/reset-password/initial-account`).
 
-Cel: **jedna komenda tworzy nowy, działający projekt z rdzeniem i wybranymi modułami**, zbudowany z kodu, który już działa produkcyjnie (company-dashboard-app, justnails-app).
+Cel: **jedna komenda tworzy nowy, działający projekt z rdzeniem i wybranymi modułami**, zbudowany z kodu, który już działa produkcyjnie (wcześniejsze projekty Web Amigos: projekt A i projekt B).
 
 Inspiracja: OpenMercato (`create-mercato-app`, lista `enabledModules`, jednolita anatomia modułu, „eject”). Świadomie bierzemy tylko pomysł, nie architekturę — patrz anty-cele.
 
@@ -22,7 +22,7 @@ Poprzednia próba, GatoJS (XI 2025, Nx + generator `preset`), umarła, bo nie by
 - Kit sam testuje każdą kombinację modułów w CI, żeby nie zgnił.
 
 **Non-goals (teraz)**
-- Migracja istniejących projektów (pgm, justnails, ragen) na kit. Możliwa decyzja w przyszłości — architektura nie może jej blokować, ale v1 jej nie wspiera.
+- Migracja istniejących projektów (pgm, projekt A, ragen) na kit. Możliwa decyzja w przyszłości — architektura nie może jej blokować, ale v1 jej nie wspiera.
 - RagenAI (inna architektura, własne `create-ragen-app`).
 - Moduły v2: OAuth/MCP provider, AI chat + ai-usage, billing/subskrypcje, KSeF/Fakturownia, eksport Excel.
 - Aplikacje mobilne, strony Astro, slajdy.
@@ -31,25 +31,25 @@ Poprzednia próba, GatoJS (XI 2025, Nx + generator `preset`), umarła, bo nie by
 - Kit staje się frameworkiem: DI, runtime plugin loading, system overrides jak w OpenMercato. Moduł to katalog kodu, nie paczka z extension points.
 - Moduły jako paczki npm wymagające wersjonowania i publikacji przy każdej zmianie.
 - Składanie projektu przez runtime feature flagi (`FEATURE_X=true`) — w projekcie jest tylko kod modułów, które wybrano.
-- Wygenerowany projekt wygląda/działa inaczej niż nasze obecne projekty (inna struktura, inne konwencje). Ma wyglądać jak justnails/company-dashboard, tylko bez domeny klienta.
+- Wygenerowany projekt wygląda/działa inaczej niż nasze obecne projekty (inna struktura, inne konwencje). Ma wyglądać jak projekty A i B, tylko bez domeny klienta.
 - Kit, którego nikt nie aktualizuje: po pół roku gorszy niż ostatni projekt.
 
 ## 3. Zakres v1
 
 ### Rdzeń (zawsze)
-Źródło: justnails-app i company-dashboard-app (nowa linia: `src/features/*`, `src/shared/*`, `proxy.ts`, Next 16).
+Źródło: projekt A i projekt B (nowa linia: `src/features/*`, `src/shared/*`, `proxy.ts`, Next 16).
 
 - Next.js 16 (App Router), TypeScript, Tailwind 4 + shadcn (`components.json`), lucide, sonner, next-themes
 - Prisma 7 + `@prisma/adapter-pg`, Postgres; zod, react-hook-form
-- `auth`: better-auth (email + hasło, plugin `admin` z rolami jak w `justnails-app/src/shared/lib/auth`), formularze i trasy: `sign-in`, `sign-up`, `forgot-password`, `reset-password`, `set-password`, `change-password`; pierwszy admin przez `npm run admin:create` (sekcja 9)
-- `organizations` (w rdzeniu, sekcja 3.1): better-auth plugin `organization`, modele `Organization/Member/Invitation`, aktywna organizacja w sesji, zaproszenia mailem, `accept-invitation/[id]`, zarządzanie członkami, role org. Źródło: company-dashboard-app (`shared/lib/auth/index.ts`, `org-access.ts`)
+- `auth`: better-auth (email + hasło, plugin `admin` z rolami jak w `src/shared/lib/auth` projektu A), formularze i trasy: `sign-in`, `sign-up`, `forgot-password`, `reset-password`, `set-password`, `change-password`; pierwszy admin przez `npm run admin:create` (sekcja 9)
+- `organizations` (w rdzeniu, sekcja 3.1): better-auth plugin `organization`, modele `Organization/Member/Invitation`, aktywna organizacja w sesji, zaproszenia mailem, `accept-invitation/[id]`, zarządzanie członkami, role org. Źródło: projekt B (`shared/lib/auth/index.ts`, `org-access.ts`)
 - `users` (lista, zaproszenie/utworzenie, role, impersonacja z pluginu admin), `account` (profil, zmiana hasła)
 - i18n: next-intl, `src/i18n/{routing,request,config}.ts`, routing `[locale]`; domyślnie `pl`, opcjonalnie `en`
 - Maile: Resend + react-email (`src/app/emails`, `src/shared/lib/mailer.ts`): reset hasła, welcome/set-password
 - `src/shared/lib/env.ts` (walidacja zod), `/api/healthcheck`, pino (`logger`), OpenTelemetry (`instrumentation.ts`), `security-headers`
 - Layout aplikacji: `app-sidebar` czytający rejestr modułów (sekcja 4.3), dashboard placeholder
 - Jakość: vitest + testing-library, Playwright (e2e auth), eslint, prettier, husky + lint-staged + commitlint, semantic-release
-- CI: workflowy z justnails (`ci.yml`, `e2e.yml`, `release.yml`, `security-audit.yml`, `security-secret-scan.yml`, `workflow-lint.yml`)
+- CI: workflowy z projektu A (`ci.yml`, `e2e.yml`, `release.yml`, `security-audit.yml`, `security-secret-scan.yml`, `workflow-lint.yml`)
 - Deploy: `Dockerfile`, `docker-compose.yml` (postgres + mailpit lub odpowiednik), `railway.toml`
 - `CLAUDE.md`, `AGENTS.md`, `.coderabbit.yaml`, `.env.example`, `README.md` z instrukcją startu
 
@@ -65,17 +65,17 @@ Każdy projekt z kitu ma model danych multi-tenant, a UI domyślnie działa w tr
   - `false`: `admin:create` zakłada jedyną organizację (`--org-name`, domyślnie nazwa projektu). Rejestracja i zaproszenia dodają użytkownika do niej. Przełącznik organizacji i tworzenie nowych organizacji są ukryte. Ekran członków działa jako „Użytkownicy”.
   - `true`: widoczny przełącznik organizacji, tworzenie organizacji, zaproszenia per organizacja. Rejestracja bez zaproszenia tworzy nową organizację z rejestrującym jako `owner`.
   - Przejście `false → true` nie wymaga migracji.
-- **Aktywna organizacja** ustawiana w sesji po zalogowaniu (pierwsze członkostwo), jak w company-dashboard-app.
+- **Aktywna organizacja** ustawiana w sesji po zalogowaniu (pierwsze członkostwo), jak w projekcie B.
 
 ### Moduły opcjonalne v1
 
 | Moduł | Zawartość | Źródło | Wymaga |
 |---|---|---|---|
-| `api-keys` | model `ApiKey`, generowanie/hash (SHA-256, prefiks), `api-key-auth.ts` do autoryzacji tras API, UI `api-keys-manager` | justnails-app (`shared/lib/api-keys.ts`, `features/api-keys`) | — |
-| `audit-logs` | model `AuditLog`, `trackAudit()`, widok `audit-log` | justnails-app / company-dashboard-app (`features/audit-logs`) | — |
-| `uploads` | `shared/lib/s3.ts`, `/api/upload`, komponent uploadu, MinIO w docker-compose | justnails-app, bended-app (`api/upload`) | — |
-| `worker` | `apps/worker` (BullMQ, bull-board, rejestr jobów, otel, logger), `packages/queue`, Redis w docker-compose, `railway.worker.toml`, joby cykliczne | company-dashboard-app (`apps/worker`, `packages/queue`) | — |
-| `legal` | `(legal)/regulamin`, `polityka-prywatnosci`, `polityka-cookies`, baner cookies, linki w stopce; treści jako szablony z placeholderami danych firmy | pgm-elearning, bended-app | — |
+| `api-keys` | model `ApiKey`, generowanie/hash (SHA-256, prefiks), `api-key-auth.ts` do autoryzacji tras API, UI `api-keys-manager` | projekt A (`shared/lib/api-keys.ts`, `features/api-keys`) | — |
+| `audit-logs` | model `AuditLog`, `trackAudit()`, widok `audit-log` | projekt A / projekt B (`features/audit-logs`) | — |
+| `uploads` | `shared/lib/s3.ts`, `/api/upload`, komponent uploadu, MinIO w docker-compose | projekt A, projekt C (wcześniejszy projekt Web Amigos; `api/upload`) | — |
+| `worker` | `apps/worker` (BullMQ, bull-board, rejestr jobów, otel, logger), `packages/queue`, Redis w docker-compose, `railway.worker.toml`, joby cykliczne | projekt B (`apps/worker`, `packages/queue`) | — |
+| `legal` | `(legal)/regulamin`, `polityka-prywatnosci`, `polityka-cookies`, baner cookies, linki w stopce; treści jako szablony z placeholderami danych firmy | pgm-elearning, projekt C | — |
 
 Rdzeń + wszystkie moduły nie zawierają żadnej logiki domenowej klientów (faktury, CRM, kursy itd.).
 
@@ -136,7 +136,7 @@ Rdzeń ma taki sam manifest (`kit/modules/core.json`) — dzięki temu `wa updat
 
 | Miejsce | Mechanizm |
 |---|---|
-| Nawigacja, uprawnienia tras, role | `src/features/<x>/module.ts` eksportuje `defineModule({ key, nav, routePrefixes, roles })`. `wa generate` tworzy `src/modules.generated.ts` importujący wszystkie manifesty. Sidebar i `canAccessPath` czytają rejestr. Wzór: `company-dashboard-app/src/shared/lib/auth/modules.ts` (`MODULE_REGISTRY` + macierz ról). |
+| Nawigacja, uprawnienia tras, role | `src/features/<x>/module.ts` eksportuje `defineModule({ key, nav, routePrefixes, roles })`. `wa generate` tworzy `src/modules.generated.ts` importujący wszystkie manifesty. Sidebar i `canAccessPath` czytają rejestr. Wzór: `src/shared/lib/auth/modules.ts` projektu B (`MODULE_REGISTRY` + macierz ról). |
 | Schemat Prisma | Prisma multi-file schema: `prisma/schema/*.prisma`. Pola relacji zwrotnych w modelach rdzenia (np. `User.apiKeys`) są w regionie `// wa:relations:start … // wa:relations:end` w `prisma/schema/auth.prisma`, generowanym z `schemaRelations` manifestów. |
 | Pluginy better-auth | `src/shared/lib/auth/plugins.generated.ts` i `auth-client-plugins.generated.ts` zbierają `features/<x>/auth.ts` / `auth-client.ts`. `auth/index.ts` rozwija tablicę pluginów. |
 | Tłumaczenia | `src/i18n/request.ts` scala `src/app/messages/<locale>.json` (rdzeń) z `features/<x>/i18n/<locale>.json` przez wygenerowaną mapę importów. Namespace = `key` modułu. |
@@ -204,7 +204,7 @@ Jak się rozwija kit:
 - npm + `package-lock.json` (jak w źródłowych repo), Node z `.nvmrc`.
 - Repo kitu prywatne w org `webamigos`; CLI musi działać dla każdego, kto ma dostęp do org, bez dodatkowej konfiguracji poza zalogowanym `gh`/git.
 - Kod modułów przenoszony z działających repo, nie pisany od zera. Usuwamy logikę domenową i nazwy klientów (np. prefiks `cba_live_` → `{{projectSlug}}_live_`).
-- Wersje zależności: jak w company-dashboard-app/justnails-app w momencie przenoszenia.
+- Wersje zależności: jak w projektach B i A w momencie przenoszenia.
 
 ## 9. Decyzje
 
@@ -219,14 +219,14 @@ Jak się rozwija kit:
 **Moje decyzje (do weryfikacji)**
 - Model kopiowania kodu + `.wa/kit.json` + 3-way merge zamiast paczek npm.
 - Aplikacja referencyjna z manifestami własności plików zamiast osobnych katalogów modułów.
-- Szwy przez pliki generowane i regiony markerów; rejestr modułów wzorowany na `company-dashboard-app/src/shared/lib/auth/modules.ts`.
+- Szwy przez pliki generowane i regiony markerów; rejestr modułów wzorowany na `src/shared/lib/auth/modules.ts` projektu B.
 - Prisma multi-file schema; brak commitowanych migracji w kicie.
 - Nazwy: repo `wa-kit`, komendy `create-wa-app` i `wa`.
 - `wa remove` i `wa diff` w v1 (tanie, a domykają cykl życia modułu).
 - **Pierwszy admin przez komendę CLI (ustalone z Jakubem — szczegóły implementacji moje):** brak strony `initial-account` i brak specjalnej logiki w `sign-up`. Rdzeń ma skrypt `npm run admin:create -- --email <email> [--password <hasło>] [--name <imię>] [--org-name <nazwa>]` (`tsx scripts/admin-create.ts`), który tworzy użytkownika z rolą `admin` przez API better-auth oraz (jeśli nie istnieje) pierwszą organizację z nim jako `owner`. Bez `--password` skrypt generuje losowe hasło i je wypisuje. Skrypt jest idempotentny: gdy użytkownik o tym emailu istnieje, nadaje mu rolę `admin` (po potwierdzeniu albo z `--yes`). Wartości domyślne z env: `ADMIN_EMAIL`, `ADMIN_PASSWORD`. `create-wa-app` pyta o email admina i po `prisma migrate dev` uruchamia skrypt lokalnie. Na produkcji (Railway) admin uruchamia skrypt raz, np. `railway run npm run admin:create -- --email …`; README to opisuje. Publiczny `sign-up` steruje `AUTH_PUBLIC_SIGNUP` (domyślnie `false`; to ustawienie działania aplikacji, nie składania projektu) i zawsze tworzy zwykłego `user`. Zaproszeni użytkownicy ustawiają hasło przez `set-password`. E2E rdzenia: `admin:create` → logowanie admina → zaproszenie użytkownika → set-password → logowanie; rejestracja przy `AUTH_PUBLIC_SIGNUP=false` jest odrzucana, przy `true` tworzy `user`.
 - **Organizacje w rdzeniu, `MULTI_ORG` przełącza tylko UI** (sekcja 3.1). Jakub nie był pewien; decyzja moja, uzasadnienie: 7 z 14 projektów z auth używa organizacji, a dodanie tenancy do działającej aplikacji jest dużo droższe niż kolumna `organizationId` od początku.
 - **Role:** dwa poziomy, opisane w sekcji 3.1.
-- **Worker:** źródłem jest company-dashboard-app (`apps/worker`, `packages/queue`). Worker może importować z aplikacji (`@/shared/lib/*`, `@/features/*`), tak jak w źródle. Dlatego `src/shared/lib/{prisma,logger,mailer,env}.ts` to stabilny kontrakt rdzenia, którego `wa update core` nie łamie bez podbicia wersji major. `packages/db` i `packages/jobs` z company-dashboard nie wchodzą; moduł zawiera jeden przykładowy job cykliczny (healthcheck/cleanup sesji).
+- **Worker:** źródłem jest projekt B (`apps/worker`, `packages/queue`). Worker może importować z aplikacji (`@/shared/lib/*`, `@/features/*`), tak jak w źródle. Dlatego `src/shared/lib/{prisma,logger,mailer,env}.ts` to stabilny kontrakt rdzenia, którego `wa update core` nie łamie bez podbicia wersji major. `packages/db` i `packages/jobs` z projektu B nie wchodzą; moduł zawiera jeden przykładowy job cykliczny (healthcheck/cleanup sesji).
 - **Prisma multi-file:** repo źródłowe mają jeden `schema.prisma`; podział na pliki to część pracy przy przenoszeniu.
 
 ## 10. Do decyzji wykonawcy

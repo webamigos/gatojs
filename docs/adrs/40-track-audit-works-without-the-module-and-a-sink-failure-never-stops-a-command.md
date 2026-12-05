@@ -6,7 +6,7 @@
 
 ## Context
 
-Core, module and project code should record audit events unconditionally, without checking whether the project has the `audit-logs` module. In the source repository (justnails) the write function lived in a `"use server"` file, so a client could append an entry itself (an anti-goal in plan 3 spec, §2).
+Core, module and project code should record audit events unconditionally, without checking whether the project has the `audit-logs` module. In the source repository (an earlier Web Amigos project) the write function lived in a `"use server"` file, so a client could append an entry itself (an anti-goal in plan 3 spec, §2).
 
 ## Decision
 

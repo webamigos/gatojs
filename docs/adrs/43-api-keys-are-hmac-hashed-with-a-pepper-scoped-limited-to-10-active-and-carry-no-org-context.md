@@ -23,7 +23,7 @@ Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-sa
 
 ## Rejected alternatives
 
-An unpeppered SHA-256 hash from the sources (company-dashboard), an MCP server, OAuth, key rotation and rate limiting (plan 3 spec, §2 and §6). An MCP server was later designed separately ([the MCP spec](../specs/2026-11-28-mcp-module.md)).
+An unpeppered SHA-256 hash from the sources (an earlier Web Amigos project), an MCP server, OAuth, key rotation and rate limiting (plan 3 spec, §2 and §6). An MCP server was later designed separately ([the MCP spec](../specs/2026-11-28-mcp-module.md)).
 
 ## Consequences
 

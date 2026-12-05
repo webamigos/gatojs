@@ -4,7 +4,7 @@
 
 **Goal:** Trzy moduły kitu (`audit-logs`, `api-keys`, `uploads`) instalowane przez `wa create --modules`/`wa add`, ze szwami w rdzeniu, które pozwalają modułom projektu dopisywać akcje audytu, scope'y kluczy i cele uploadu bez edycji plików kitu.
 
-**Architecture:** Każdy moduł to katalog `src/features/<x>/`, plik `prisma/schema/<x>.prisma`, strony i trasy API oraz manifest `kit/modules/<x>.json`. Rdzeń dostaje szew `trackAudit()` (no-op bez modułu), nowe pola danych w `defineModule` i dwa rozszerzenia generatora CLI: rejestr `auditSinks` i region kroków CI. Kod przenosimy z `company-dashboard-app`, `justnails-app` i `pgm-elearning`, bez domeny klientów.
+**Architecture:** Każdy moduł to katalog `src/features/<x>/`, plik `prisma/schema/<x>.prisma`, strony i trasy API oraz manifest `kit/modules/<x>.json`. Rdzeń dostaje szew `trackAudit()` (no-op bez modułu), nowe pola danych w `defineModule` i dwa rozszerzenia generatora CLI: rejestr `auditSinks` i region kroków CI. Kod przenosimy z dwóch wcześniejszych projektów Web Amigos (projekt B i projekt A) i `pgm-elearning`, bez domeny klientów.
 
 **Tech Stack:** Next.js 16, Prisma 7 (schemat wieloplikowy), better-auth (pluginy `admin`, `organization`), next-intl, Zod 4, Vitest + Testing Library + `@fast-check/vitest`, Stryker, `@aws-sdk/client-s3`, `sharp`, `file-type`, MinIO, GitHub Actions.
 
@@ -215,7 +215,7 @@ Subagenci na `sonnet`. Recenzja Opusem: zadania 2, 6, 9, 10, 16, 17 (bezpieczeń
 
 - [ ] **Step 1:** Testy z „Zachowań”.
 - [ ] **Step 2:** Uruchom → FAIL.
-- [ ] **Step 3:** Zaimplementuj. Widok przenieś z `_sources/justnails-app/src/features/audit-logs/components/audit-log-view.tsx` (DataTable, filtry, `DateRangePicker` jeśli jest w `src/components/ui`, inaczej dwa pola daty), bez cookie rozmiaru strony i filtra impersonacji. Strona: `requireModuleAccess("audit-logs")`, `searchParams` → `listAuditLogsQuery`.
+- [ ] **Step 3:** Zaimplementuj. Widok przenieś z `src/features/audit-logs/components/audit-log-view.tsx` projektu A (DataTable, filtry, `DateRangePicker` jeśli jest w `src/components/ui`, inaczej dwa pola daty), bez cookie rozmiaru strony i filtra impersonacji. Strona: `requireModuleAccess("audit-logs")`, `searchParams` → `listAuditLogsQuery`.
 - [ ] **Step 4:** `npm run verify`; `npm run test:integration` → PASS.
 - [ ] **Step 5:** Commit `feat(audit-logs): add audit log view`.
 
@@ -416,7 +416,7 @@ Subagenci na `sonnet`. Recenzja Opusem: zadania 2, 6, 9, 10, 16, 17 (bezpieczeń
 
 **Mutacje do zabicia:** wywołanie komendy bez `run`; klucz pokazany w liście; brak obsługi `null`.
 
-- [ ] **Step 1–5:** cykl (UI przenieś z `_sources/justnails-app/src/features/api-keys/components/`); commit `feat(api-keys): add api keys page`.
+- [ ] **Step 1–5:** cykl (UI przenieś z `src/features/api-keys/components/` projektu A); commit `feat(api-keys): add api keys page`.
 
 ### Task 12: Macierz CI, dokumentacja i domknięcie PR B
 
@@ -475,7 +475,7 @@ Subagenci na `sonnet`. Recenzja Opusem: zadania 2, 6, 9, 10, 16, 17 (bezpieczeń
     export async function getObject(key: string): Promise<{ body: Uint8Array; contentType: string | undefined } | null>;
     export async function deleteObject(key: string): Promise<void>;
     ```
-    Klient `S3Client` z `requestChecksumCalculation: "WHEN_REQUIRED"`, `responseChecksumValidation: "WHEN_REQUIRED"`, `forcePathStyle` z env (wzór: `_sources/company-dashboard-app/src/shared/lib/s3.ts`). `getObject` dla nieistniejącego klucza → `null`.
+    Klient `S3Client` z `requestChecksumCalculation: "WHEN_REQUIRED"`, `responseChecksumValidation: "WHEN_REQUIRED"`, `forcePathStyle` z env (wzór: `src/shared/lib/s3.ts` projektu B). `getObject` dla nieistniejącego klucza → `null`.
   - `docker/uploads.compose.yml`: serwis `minio` (`minio/minio`, `server /data --console-address ":9001"`, porty `9000:9000`, `9001:9001`, wolumen `./volumes/minio:/data`, healthcheck) i `minio-init` (`minio/mc`, `depends_on: minio: condition: service_healthy`, tworzy bucket `wa-app-uploads`, idempotentnie). Manifest: `compose: "docker/uploads.compose.yml"`, `ciSteps: "ci/uploads.integration-steps.yml"`, `files`: `src/features/uploads/**`, `src/app/api/uploads/**`, `prisma/schema/uploads.prisma`, `docker/uploads.compose.yml`, `ci/uploads.integration-steps.yml`; `version: "0.1.0"`.
   - `ci/uploads.integration-steps.yml`: krok `Start MinIO` (`docker run -d -p 9000:9000 … minio/minio server /data`, czekanie na `/minio/health/live`) i krok tworzenia bucketu (`docker run --network host minio/mc …`).
   - Test integracyjny czyta `INTEGRATION_S3_ENDPOINT` (domyślnie `http://localhost:9000`) i resztę z wartości przykładowych.
