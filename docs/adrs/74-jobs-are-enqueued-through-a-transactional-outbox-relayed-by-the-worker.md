@@ -8,7 +8,7 @@
 
 A command that writes a row and then adds a job to Redis has two outcomes it cannot control: the job is added and the
 transaction rolls back (the job runs for data that does not exist), or the transaction commits and the Redis call
-fails or the process dies (the data exists and nothing ever processes it). a Web Amigos app closed this by hand for its
+fails or the process dies (the data exists and nothing ever processes it). A Web Amigos app closed this by hand for its
 agent schedule dispatcher; Redis being down also made every enqueueing request fail.
 
 ## Decision
