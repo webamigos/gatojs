@@ -37,6 +37,16 @@ function preToolUseCommands(settings: unknown): string[] {
     );
 }
 
+function runsShippedScript(command: string, hook: string): boolean {
+  return new RegExp(
+    `(?:^|[\\s"'/])\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`,
+  ).test(command);
+}
+
+function hooksDisabled(settings: unknown): boolean {
+  return isRecord(settings) && settings.disableAllHooks === true;
+}
+
 function settingsProblems(settings: unknown): string[] {
   if (settings === null) {
     return [".claude/settings.json is missing"];
@@ -44,15 +54,22 @@ function settingsProblems(settings: unknown): string[] {
   if (settings === INVALID_SETTINGS_JSON) {
     return [".claude/settings.json is not valid JSON"];
   }
+  const disabled = hooksDisabled(settings)
+    ? [
+        ".claude/settings.json sets disableAllHooks to true; the project hooks do not run",
+      ]
+    : [];
   const commands = preToolUseCommands(settings);
   const missing = REQUIRED_HOOKS.filter(
-    (hook) => !commands.some((command) => command.includes(hook)),
+    (hook) => !commands.some((command) => runsShippedScript(command, hook)),
   );
-  return missing.length === 0
-    ? []
-    : [
-        `.claude/settings.json has no PreToolUse hook for ${missing.join(", ")}`,
-      ];
+  const absent =
+    missing.length === 0
+      ? []
+      : [
+          `.claude/settings.json has no PreToolUse hook for ${missing.join(", ")}`,
+        ];
+  return [...disabled, ...absent];
 }
 
 export function agentsReport(input: AgentsDoctorInput): {

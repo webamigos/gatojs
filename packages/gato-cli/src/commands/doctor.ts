@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { agentsReport, INVALID_SETTINGS_JSON } from "../doctor/agents.js";
 import { checkGatoFiles } from "../doctor/files.js";
@@ -9,7 +9,12 @@ import { probeJobsRedis } from "../doctor/jobs-probe.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
 import { readState } from "../manifest/state.js";
-import { insideProject } from "./remove.js";
+import {
+  agentSkillNames,
+  AGENT_SKILLS_DIR,
+  CLAUDE_SKILLS_DIR,
+} from "../skills/links.js";
+import { insideProject, lstatIfExists } from "./remove.js";
 
 // WHY: mirrors TARGET_ENVS and the NODE_ENV derivation in @gatojs/env (packages/env/src/target-env.ts);
 // that package ships TypeScript sources only, so the bundled CLI keeps its own copy.
@@ -246,9 +251,6 @@ export async function doctorJobs(options: {
   return { exitCode: 0 };
 }
 
-const AGENT_SKILLS_DIR = ".agents/skills";
-const CLAUDE_SKILLS_DIR = ".claude/skills";
-
 async function readProjectFile(
   projectDir: string,
   path: string,
@@ -256,17 +258,34 @@ async function readProjectFile(
   return readIfExists(await insideProject(projectDir, path));
 }
 
-async function skillDirectoryNames(projectDir: string): Promise<string[]> {
-  const directory = await insideProject(projectDir, AGENT_SKILLS_DIR);
-  try {
-    const entries = await readdir(directory, { withFileTypes: true });
-    return entries.filter((entry) => entry.isDirectory()).map((e) => e.name);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
+async function linkedSkillNames(
+  projectDir: string,
+  names: string[],
+): Promise<string[]> {
+  const linked: string[] = [];
+  for (const name of names) {
+    const link = await insideProject(
+      projectDir,
+      `${CLAUDE_SKILLS_DIR}/${name}`,
+    );
+    const target = await insideProject(
+      projectDir,
+      `${AGENT_SKILLS_DIR}/${name}`,
+    );
+    const entry = await lstatIfExists(link);
+    if (entry?.isSymbolicLink()) {
+      try {
+        if ((await realpath(link)) === (await realpath(target))) {
+          linked.push(name);
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          throw error;
+        }
+      }
     }
-    throw error;
   }
+  return linked;
 }
 
 function parseSettings(source: Buffer | null): unknown {
@@ -288,13 +307,15 @@ export async function doctorAgents(options: {
   const phase = await readProjectFile(projectDir, ".gato/phase");
   const settings = await readProjectFile(projectDir, ".claude/settings.json");
   const agentsMd = await readProjectFile(projectDir, "AGENTS.md");
-  const skillLinks = await readDirNames(
-    await insideProject(projectDir, CLAUDE_SKILLS_DIR),
-  );
+  const skillDirs =
+    (await agentSkillNames(
+      await insideProject(projectDir, AGENT_SKILLS_DIR),
+    )) ?? [];
+  const skillLinks = await linkedSkillNames(projectDir, skillDirs);
   const { exitCode, lines } = agentsReport({
     phase: phase === null ? null : phase.toString("utf8").trim(),
     settings: parseSettings(settings),
-    skillDirs: await skillDirectoryNames(projectDir),
+    skillDirs,
     skillLinks,
     agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength,
   });

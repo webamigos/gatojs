@@ -22597,7 +22597,7 @@ ${steps.join("\n")}`,
 }
 
 // src/commands/doctor.ts
-import { readdir as readdir6, readFile as readFile10 } from "node:fs/promises";
+import { readdir as readdir6, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
 import { join as join13 } from "node:path";
 
 // src/doctor/agents.ts
@@ -22626,6 +22626,14 @@ function preToolUseCommands(settings) {
     (hook) => isRecord(hook) && typeof hook.command === "string" ? [hook.command] : []
   );
 }
+function runsShippedScript(command, hook) {
+  return new RegExp(
+    `(?:^|[\\s"'/])\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`
+  ).test(command);
+}
+function hooksDisabled(settings) {
+  return isRecord(settings) && settings.disableAllHooks === true;
+}
 function settingsProblems(settings) {
   if (settings === null) {
     return [".claude/settings.json is missing"];
@@ -22633,13 +22641,17 @@ function settingsProblems(settings) {
   if (settings === INVALID_SETTINGS_JSON) {
     return [".claude/settings.json is not valid JSON"];
   }
+  const disabled = hooksDisabled(settings) ? [
+    ".claude/settings.json sets disableAllHooks to true; the project hooks do not run"
+  ] : [];
   const commands = preToolUseCommands(settings);
   const missing = REQUIRED_HOOKS.filter(
-    (hook) => !commands.some((command) => command.includes(hook))
+    (hook) => !commands.some((command) => runsShippedScript(command, hook))
   );
-  return missing.length === 0 ? [] : [
+  const absent = missing.length === 0 ? [] : [
     `.claude/settings.json has no PreToolUse hook for ${missing.join(", ")}`
   ];
+  return [...disabled, ...absent];
 }
 function agentsReport(input2) {
   const problems = [
@@ -23235,22 +23247,34 @@ async function doctorJobs(options) {
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
 }
-var AGENT_SKILLS_DIR2 = ".agents/skills";
-var CLAUDE_SKILLS_DIR2 = ".claude/skills";
 async function readProjectFile(projectDir, path2) {
   return readIfExists4(await insideProject(projectDir, path2));
 }
-async function skillDirectoryNames(projectDir) {
-  const directory = await insideProject(projectDir, AGENT_SKILLS_DIR2);
-  try {
-    const entries = await readdir6(directory, { withFileTypes: true });
-    return entries.filter((entry2) => entry2.isDirectory()).map((e) => e.name);
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return [];
+async function linkedSkillNames(projectDir, names) {
+  const linked = [];
+  for (const name of names) {
+    const link = await insideProject(
+      projectDir,
+      `${CLAUDE_SKILLS_DIR}/${name}`
+    );
+    const target = await insideProject(
+      projectDir,
+      `${AGENT_SKILLS_DIR}/${name}`
+    );
+    const entry2 = await lstatIfExists(link);
+    if (entry2?.isSymbolicLink()) {
+      try {
+        if (await realpath2(link) === await realpath2(target)) {
+          linked.push(name);
+        }
+      } catch (error62) {
+        if (error62.code !== "ENOENT") {
+          throw error62;
+        }
+      }
     }
-    throw error62;
   }
+  return linked;
 }
 function parseSettings(source) {
   if (source === null) {
@@ -23267,13 +23291,14 @@ async function doctorAgents(options) {
   const phase = await readProjectFile(projectDir, ".gato/phase");
   const settings = await readProjectFile(projectDir, ".claude/settings.json");
   const agentsMd = await readProjectFile(projectDir, "AGENTS.md");
-  const skillLinks = await readDirNames(
-    await insideProject(projectDir, CLAUDE_SKILLS_DIR2)
-  );
+  const skillDirs = await agentSkillNames(
+    await insideProject(projectDir, AGENT_SKILLS_DIR)
+  ) ?? [];
+  const skillLinks = await linkedSkillNames(projectDir, skillDirs);
   const { exitCode, lines } = agentsReport({
     phase: phase === null ? null : phase.toString("utf8").trim(),
     settings: parseSettings(settings),
-    skillDirs: await skillDirectoryNames(projectDir),
+    skillDirs,
     skillLinks,
     agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength
   });
