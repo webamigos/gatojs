@@ -28,7 +28,7 @@ OTP, 2FA, passkeys.
   the T16 worktree has no `node_modules`, so the copy in the main checkout was used, read-only). Paths below are relative to `dist/`.
   Passkeys are NOT in that package: they live in `@better-auth/passkey` (not installed), read from https://www.better-auth.com/docs/plugins/passkey.
   Nothing was run against a live server; claims marked "inferred" are proven by the first integration test of the named plan task.
-- Prior art, ideas only: `ascend-app` and `justnails-app` configure better-auth with email and password and the admin plugin only; neither uses
+- Prior art, ideas only: two earlier Web Amigos projects configure better-auth with email and password and the admin plugin only; neither uses
   social login, magic link, OTP or 2FA (a search of their `src/` finds none), so there is nothing to borrow.
 
 ## 3. Prior art: better-auth facts verified in the source

@@ -8,7 +8,7 @@
 
 A queue needs a process that consumes it. Running that process inside the Next.js server ties job capacity to web
 replicas and puts the queue's lifecycle (draining, restarts) on the web deployment. Running it as a separate process
-raises the problem company-budget paid for: the job code is the app's code (services, subscribers, audit sinks,
+raises the problem an earlier Web Amigos project paid for: the job code is the app's code (services, subscribers, audit sinks,
 commands), and `@/modules.generated`, the only registry until now, is not Next-free. It imports slots (React
 components), message loaders, better-auth plugins and component overrides, so any job that wrote an audit row or
 emitted an event would pull the whole app into the worker.
@@ -56,7 +56,7 @@ is not available in the worker")` when called. `handleCommandError` rethrows tha
   a worker crash loop and a web crash loop share one image and one release.
 - Running jobs in the Next.js process (a route or an instrumentation hook): jobs share the web replicas' lifecycle,
   and a deploy kills in-flight work.
-- The worker calling the app over HTTP with a shared secret (justnails `CRON_SECRET`): a second authentication surface
+- The worker calling the app over HTTP with a shared secret (the `CRON_SECRET` of an earlier Web Amigos project): a second authentication surface
   and a callback route in the app; the worker imports the services directly instead.
 - Running the app's TypeScript under `tsx`: the spike showed the app runs as CommonJS there, ESM resolve hooks miss its
   `require` calls, and a registry → subscribers → event bus cycle threw a TDZ error that the bundle does not.
@@ -84,4 +84,4 @@ is not available in the worker")` when called. `handleCommandError` rethrows tha
 
 - Spec `docs/specs/2026-11-28-jobs-module.md` sections 4, 6 and 7 (decisions 17.1/1, 17.1/14, 25 to 31).
 - Plans `docs/plans/2026-11-28-jobs-task-3-server-registry.md`, `docs/plans/2026-12-03-jobs-task-9-worker.md`.
-- company-budget `next-cache-shim.ts` and its job worker lessons; justnails `CRON_SECRET` route.
+- An earlier Web Amigos project's `next-cache-shim.ts` and its job worker lessons; another one's `CRON_SECRET` route.

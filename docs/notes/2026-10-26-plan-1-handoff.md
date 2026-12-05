@@ -37,7 +37,7 @@ Branch `feat/plan-1-core`. Plan: `docs/superpowers/plans/2026-10-26-wa-kit-plan-
   - `.gitignore`: usunąć `prisma/migrations/` (R22).
 - Manifest `core` w `.wa/kit.json` musi objąć: `scripts/**`, `e2e/**`, `src/proxy.ts`, `src/instrumentation.ts`, `src/types/**` oraz pliki konfiguracyjne w root.
 - Przed skopiowaniem workflowów do repo klientów przypiąć wersje `trufflehog@main` i `actionlint:latest`.
-- Pozostałe placeholdery: `.coderabbit.yaml` (opis gałęzi z justnails).
+- Pozostałe placeholdery: `.coderabbit.yaml` (opis gałęzi z wcześniejszego projektu Web Amigos).
 
 ## Odłożone (do zrobienia później)
 

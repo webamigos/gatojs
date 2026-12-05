@@ -47,7 +47,7 @@ Sources read for this spec:
     `.ai/specs/implemented/SPEC-041k-devtools.md` and `packages/ui/src/backend/devtools/` (UMES DevTools panel,
     `Ctrl+Shift+U`, polling every 3 s), `.ai/specs/2026-06-17-platform-map-introspection.md` (a CLI-first
     introspection of every registry, "dev-only by default"). What we take and what we avoid: section 3.
-  - company-budget (`/Users/patryk/Workspace/budget/company-budget-app`): `AGENTS.md` "TARGET_ENV",
+  - project A, an earlier Web Amigos project: `AGENTS.md` "TARGET_ENV",
     `.env.example`, `next.config.ts` (the `NEXT_PUBLIC_TARGET_ENV` mirror), `src/shared/lib/env.ts` (`TARGET_ENVS`),
     `src/app/api/diag/env/route.ts` (presence booleans, never values). Section A.
   - The logo: `webamigos/gatojs-website` at `origin/main`, `public/favicon.svg` and `src/components/Logo.astro`
@@ -73,7 +73,7 @@ server, so today:
 - there is no safe way to say "this may run a demo seed or a dev console", because a dev server pointed at a staging
   database still says `development`.
 
-company-budget solved this with `TARGET_ENV` (`local | test | e2e | ci | staging | production`), Zod-validated at
+project A solved this with `TARGET_ENV` (`local | test | e2e | ci | staging | production`), Zod-validated at
 boot. GatoJS adopts the same values.
 
 ## 2. Decision (proposed)
@@ -95,11 +95,11 @@ export const TARGET_ENVS = ["local", "test", "e2e", "ci", "staging", "production
 
 Deriving keeps every existing deploy starting unchanged (it was `production` and still is), and the failure mode of a
 forgotten value is the strict one: a staging deploy that forgot `TARGET_ENV` behaves like production, never the
-other way round. company-budget makes the variable required; that alternative was rejected (Q1).
+other way round. project A makes the variable required; that alternative was rejected (Q1).
 
 ### 2.2 `NEXT_PUBLIC_TARGET_ENV`
 
-`next.config.ts` mirrors it at build time, as company-budget does:
+`next.config.ts` mirrors it at build time, as project A does:
 
 ```ts
 env: { NEXT_PUBLIC_TARGET_ENV: process.env.NEXT_PUBLIC_TARGET_ENV ?? process.env.TARGET_ENV ?? "" }
@@ -120,8 +120,8 @@ The mirror stays, display-only (Q13): it is documented as the build's value, emp
 
 | Place | Value | Why |
 | --- | --- | --- |
-| `.env.example` | `TARGET_ENV=local`, with a comment block like company-budget's | developers copy it |
-| `vitest.config.ts` (`test.env`) | `TARGET_ENV: "test"` | tests never depend on a developer's `.env` (company-budget pins it the same way) |
+| `.env.example` | `TARGET_ENV=local`, with a comment block like project A's | developers copy it |
+| `vitest.config.ts` (`test.env`) | `TARGET_ENV: "test"` | tests never depend on a developer's `.env` (project A pins it the same way) |
 | `e2e/env.ts` `appEnv()` | `TARGET_ENV: "e2e"` | the built e2e servers stop counting as production |
 | `.github/workflows/*.yml` steps that start the app or run scripts | `TARGET_ENV: ci` | |
 | `Dockerfile` (runner stage) | `ENV TARGET_ENV=production` | an image is production unless a deploy says otherwise; overridable |
@@ -137,14 +137,14 @@ The mirror stays, display-only (Q13): it is documented as the build's value, emp
 | ADR-64 production mail rule (`packages/env/src/mail.ts`) | `NODE_ENV === "production"` | `TARGET_ENV === "production"` (brief: production only). `staging` without a provider logs one startup warning `no mail provider configured for staging: mail is only logged`. Staging stays non-strict (Q2). |
 | Example-secret refusals (`BETTER_AUTH_SECRET` in core, `API_KEY_PEPPER`, `ENCRYPTION_MASTER_KEY` in their modules' `env.ts`) | `NODE_ENV === "production"` | `TARGET_ENV` is `staging` or `production` (Q3). Module schemas read `TARGET_ENV` the way they read `NODE_ENV` today (an optional field in their own schema, resolved through `resolveTargetEnv`). |
 | OpenTelemetry resource (`src/instrumentation.ts`) | `deployment.environment.name = NODE_ENV` | `= TARGET_ENV` |
-| Seeds and demo data | none in the kit yet | Rule for any future seed: `assertSeedAllowed(targetEnv)` allows `local`, `test`, `e2e`, `ci`, `staging` (an allowlist, as company-budget's demo seed); anything else, including unset-derived `production`, stops with `seeding is not allowed in TARGET_ENV=production`. `admin:create` is not a seed: it stays allowed everywhere. |
+| Seeds and demo data | none in the kit yet | Rule for any future seed: `assertSeedAllowed(targetEnv)` allows `local`, `test`, `e2e`, `ci`, `staging` (an allowlist, as project A's demo seed); anything else, including unset-derived `production`, stops with `seeding is not allowed in TARGET_ENV=production`. `admin:create` is not a seed: it stays allowed everywhere. |
 | e2e `globalSetup` database reset | database name ends with `_e2e` | also requires `TARGET_ENV=e2e` (defence in depth) |
 | Integration `resetDatabase()` | database name ends with `_test` | also requires `TARGET_ENV` of `test` or `ci` |
 | uploads Railway volume rule (`storage-env.ts`) | `NODE_ENV === "production"` | unchanged: it is about a built server on Railway, not about the environment's role |
 | Dev console visibility | n/a | section 6 |
 | `wa doctor` | n/a | prints the resolved `TARGET_ENV` and whether it was derived |
 
-A production diagnostics endpoint like company-budget's `/api/diag/env` (presence booleans for admins) is not in v1 (Q14: later); the dev console's Context tab shows the same presence booleans in development (section 7.5).
+A production diagnostics endpoint like project A's `/api/diag/env` (presence booleans for admins) is not in v1 (Q14: later); the dev console's Context tab shows the same presence booleans in development (section 7.5).
 
 ### 2.5 Migration and breaking note
 
@@ -184,7 +184,7 @@ A production diagnostics endpoint like company-budget's `/api/diag/env` (presenc
 | Nuxt DevTools | `Shift+Alt+D`, a floating button, popup through Document Picture-in-Picture | An iframe client: GatoJS sends `X-Frame-Options: DENY` (`src/shared/lib/security-headers.ts`) |
 | open-mercato UMES DevTools | A tab per extension mechanism, conflict warnings, timings | (1) It reads `globalThis` **in the browser**, so server-side enrichers and events stay invisible; GatoJS collects on the server. (2) Its switch is `NEXT_PUBLIC_UMES_DEVTOOLS=true` in `.env.example`, "set to `false` in production": an opt-out that ships the panel to production when someone forgets; GatoJS strips it at build time. (3) It polls every 3 s with no server feed; GatoJS streams and falls back to polling. |
 | open-mercato Platform Map | One introspection core over every registry, a `schemaVersion` on its JSON | Later: the Modules tab's snapshot (7.3) can back a `wa inspect` CLI later (Q15) |
-| company-budget `/api/diag/env` | Presence booleans only, never values, except the two environment names | |
+| project A `/api/diag/env` | Presence booleans only, never values, except the two environment names | |
 
 ## 4. Goals and non-goals
 
@@ -416,7 +416,7 @@ Probe in `getOrgContext()` (`src/shared/lib/auth/org-context.ts`) on return and 
 organization id and name (read by the panel's snapshot, not by the probe), `orgRole`, `userRole`, `serviceMode`; once
 the MCP module lands, the request principal (MCP spec 5.3: client id, `channel`, scopes). Plus the request facts:
 locale, `MULTI_ORG`, `AUTH_PUBLIC_SIGNUP`, `ADMIN_IMPERSONATION`, impersonation in progress, `TARGET_ENV`,
-`NODE_ENV`, and the env presence table (names and booleans, as company-budget's `/api/diag/env`).
+`NODE_ENV`, and the env presence table (names and booleans, as project A's `/api/diag/env`).
 
 ### 7.6 Permissions
 

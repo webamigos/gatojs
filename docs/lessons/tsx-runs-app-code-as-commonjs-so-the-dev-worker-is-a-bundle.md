@@ -12,7 +12,7 @@ import cycle `server registry → organizations/subscribers.ts → events → em
 `ReferenceError: Cannot access 'subscribers' before initialization`. The ESM bundle of the same entry runs.
 
 **Context**: Task 0 of the jobs plan (2026-11-28) tried the spec's development entry (`tsx watch` with
-`dev-hooks.mjs`). company-budget hit the same class of bug ("app code ran as CommonJS in the worker").
+`dev-hooks.mjs`). An earlier Web Amigos project hit the same class of bug ("app code ran as CommonJS in the worker").
 
 **Problem**:
 
