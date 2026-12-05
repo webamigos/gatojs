@@ -40,6 +40,15 @@ const linesMissingStrictMarker = (text: string): string[] =>
         !line.includes("mutation-gate.project.json"),
     );
 
+const TASK_MODE_OPENING_LINE = "Run `npm run task:mode` first.";
+
+const opensWithTaskModeLine = (text: string): boolean => {
+  const lines = text.split("\n");
+  const modeLine = lines.findIndex((line) => line === TASK_MODE_OPENING_LINE);
+  const firstStep = lines.findIndex((line) => /^1\.\s/.test(line));
+  return modeLine !== -1 && firstStep !== -1 && modeLine < firstStep;
+};
+
 const docsPathsIn = (text: string): string[] =>
   [...text.matchAll(/`(docs\/[^`]*)`/g)].map((match) => match[1] ?? "");
 
@@ -82,6 +91,30 @@ describe("linesMissingStrictMarker", () => {
   });
 });
 
+describe("opensWithTaskModeLine", () => {
+  it("accepts the mode line placed before the first numbered step", () => {
+    const text =
+      "## 2. Steps\n\nRun `npm run task:mode` first.\n\n1. **Directory**\n2. **Entry**";
+    expect(opensWithTaskModeLine(text)).toBe(true);
+  });
+
+  it("rejects text without the mode line even when a step mentions the command", () => {
+    const text =
+      "## 2. Steps\n\n1. **Directory**\n7. **Tests:** run `npm run task:mode` first, then go";
+    expect(opensWithTaskModeLine(text)).toBe(false);
+  });
+
+  it("rejects the mode line placed after the first numbered step", () => {
+    const text =
+      "1. **Directory**\nRun `npm run task:mode` first.\n2. **Entry**";
+    expect(opensWithTaskModeLine(text)).toBe(false);
+  });
+
+  it("rejects text with no numbered step", () => {
+    expect(opensWithTaskModeLine("Run `npm run task:mode` first.")).toBe(false);
+  });
+});
+
 describe("docsPathsIn", () => {
   it("returns nothing for text with only docs URLs and other backticked paths", () => {
     const text =
@@ -117,10 +150,11 @@ describe("sectionStartingWith", () => {
 });
 
 describe("shipped agent files name the task mode", () => {
-  it(`${NEW_MODULE_SKILL} starts from npm run task:mode`, () => {
-    expect(readRepoFile(NEW_MODULE_SKILL), NEW_MODULE_SKILL).toContain(
-      "npm run task:mode",
-    );
+  it(`${NEW_MODULE_SKILL} opens with the task mode line before the first step`, () => {
+    expect(
+      opensWithTaskModeLine(readRepoFile(NEW_MODULE_SKILL)),
+      NEW_MODULE_SKILL,
+    ).toBe(true);
   });
 
   it(`${NEW_MODULE_SKILL} does not describe mutation testing unconditionally`, () => {
