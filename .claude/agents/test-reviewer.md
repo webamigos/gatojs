@@ -25,7 +25,7 @@ You review tests you did not write. You look for code changes that would pass th
      an `allowed` entry (`mutation-gate.json`; a project also has `mutation-gate.project.json`). Propose a new
      `allowed` entry in the report (file, mutator, original, replacement, justification); a human adds it in a PR.
 4. Checklist (both modes):
-   - Does the implementer's diff touch test files? If so, require a justification.
+   - Does the implementer's diff touch test files? Run `npm run task:guard -- --base <tests-commit>`; a listed test file needs a justification.
    - Are expected values literals or values from the spec, with no loops or helpers computing the result?
    - Do boundaries have negative tests: invalid input, no session, another organization, too low a role,
      a failing dependency?

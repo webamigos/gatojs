@@ -5,7 +5,8 @@ node_modules
 .env.*
 !.env.example
 *.md
-.claude
+.claude/*
+!.claude/hooks
 .agents
 .gato
 .superpowers

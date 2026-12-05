@@ -41,6 +41,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Dates and timezone | `src/shared/lib/timezone/` (`formatDateTime`, `resolveTimezone`); `context.timezone` from `getOrgContext()`, `ctx.timezone` in a job; show and compute dates in the organization's timezone, never the server's |
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
+| Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
@@ -59,6 +60,7 @@ npm run test:mutation:integration   # Stryker under the integration tests (needs
 npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports
 npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript)
 npm run task:mode            # prints the task mode: light or strict
+npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed since the tests commit
 npm run admin:create -- --email <email>   # first admin + first organization
 npm run gato -- generate   # refresh generated files and the .claude/skills links
 npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
