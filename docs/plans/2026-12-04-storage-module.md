@@ -1,7 +1,6 @@
 # A `storage` module extracted from `uploads`: execution plan
 
-Spec: [`2026-12-04-storage-module.md`](../specs/2026-12-04-storage-module.md) (decisions D1..D14, open questions Q1..Q20 answered as
-recommendations; the plan assumes every recommendation; a different answer changes the named task).
+Spec: [`2026-12-04-storage-module.md`](../specs/2026-12-04-storage-module.md) (decisions D1..D14, open questions Q1..Q20; the owner took every recommendation on 2026-12-05, and this plan assumes them).
 Base: `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `uploads` `0.8.2`). The GatoJS repository runs `gato-task` in strict mode
 (ADR-81, `npm run task:mode`). All code text, test titles and source strings are English. Rules: `CLAUDE.md` (no comments except
 `// WHY:`, no `any`, no nested ternaries, Zod at every external input, an error class sets `name` as a string).
@@ -38,7 +37,7 @@ before `putObject` is called.
 | 3 | T4 | scoped API; needs T2 and T3 |
 | 4 (parallel) | T5, T6, T7 | T5 needs T4; T6 and T7 need T2 |
 | 5 | T8 | needs T2, T5, T7 |
-| 6 | T9 | docs, ADR-82; needs all |
+| 6 | T9 | docs, ADR-82 (provisional number); needs all |
 
 ## Versions
 
@@ -144,7 +143,7 @@ Seams:
 
 ### Behaviors
 
-1. Every moved test passes at its new path with only import and `vi.mock` path edits (no assertion changes); `npm test` and `npm run test:integration` totals
+1. Every moved test passes at its new path with only import, `vi.mock` path and test-title (English) edits (no assertion changes); `npm test` and `npm run test:integration` totals
    are unchanged except for the moved files' relocation.
 2. `resolveStorageEnv({}, "/app")` -> `{ ok: true, env: { STORAGE_PROVIDER: "local", STORAGE_LOCAL_PATH: "/app/volumes/uploads" } }`;
    `{ STORAGE_PROVIDER: "gcs" }` -> `{ ok: false, issues: [{ name: "STORAGE_PROVIDER", message: "allowed values: local, s3" }] }` (unchanged literals).
@@ -276,7 +275,7 @@ Seams:
 - `uploads/services/jobs/dispatch-orphan-cleanup.ts`: the organization listing and the deleted-organization purge run inside
   `withoutStorageScope("uploads: sweep storage of deleted organizations", (provider) => ...)`; behaviour unchanged.
 - `uploads/services/upload-purposes.ts`: `listUploadPurposes()` reads definitions from `@/modules.data.generated` (worker-safe) instead of `@/modules.generated`, and throws
-  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`.
+  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`.
 - `storage/api.ts`: the transient raw exports are removed; `uploads` no longer imports `listObjectPrefixes` (the sweep uses the provider handed out by `withoutStorageScope`).
 
 ### Behaviors
@@ -297,7 +296,7 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
 7. Dispatch with `purgeDeletedOrganizations: true`, organization `bbbb…` absent from the database: `orgs/bbbb…/editor-image/a.png` and `orgs/bbbb…/exports/r.csv` are deleted;
    `orgs/aaaa…/...` (existing) and `global/avatars/u1.png` stay; a prefix `orgs/not-an-id/` is ignored (pattern `^[a-z0-9]{20,32}$`).
 8. `listUploadPurposes()` with a module `{ key: "exports", uploadPurposes: [{ key: "exports", ... }] }` throws `Upload purpose key exports collides with module key exports`; the shipped
-   `editor-image` does not.
+   `editor-image` does not; a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`.
 9. Worker safety: importing `services/jobs/delete-orphaned-uploads.ts` and `dispatch-orphan-cleanup.ts` in a test that fails on any import of `react`, `next/*` or `@/modules.generated`
    passes (the job modules and `upload-purposes.ts` import only worker-safe code).
 10. Integration (two organizations): upload through `createUpload` as `aaaa…`, then `readUploadForDownload` of that id with the active organization `bbbb…` for an `ORGANIZATION` file -> 404
@@ -307,7 +306,7 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
 
 ### Mutations to kill
 
-Scope built from the context instead of the record in `read-upload` (a forged key then reads); the narrowing to purpose prefixes reverted to `orgs/<id>/`; the collision check removed or inverted;
+Scope built from the context instead of the record in `read-upload` (a forged key then reads); the narrowing to purpose prefixes reverted to `orgs/<id>/`; the collision check or the namespace-shape check on purpose keys removed or inverted;
 `withoutStorageScope` reason emptied; the deleted-organization pattern widened; the 404 turned into a throw; `createUpload` writing before the service-mode check; a purpose prefix listed without the
 trailing `/` (a purpose `a` matching `ab`).
 
@@ -348,7 +347,7 @@ Seams: `storage/testing/in-memory-storage.ts`: `createInMemoryStorage(options?: 
 `storage/services/storage.ts`: `overrideStorage(provider: ObjectStorage | undefined): void` that throws `Error("overrideStorage is only available when NODE_ENV is test")` unless
 `process.env.NODE_ENV === "test"`. `uploads/services/jobs/__tests__/in-memory-storage.ts` is replaced by the shared helper (test-writer edit).
 Fixture: `packages/gato-cli/src/__tests__/fixtures/reports-module/` (a project module `reports`, `requires: ["storage"]`, with `manifest.json`, a service that writes
-`exports/2026/12/r.csv` for an organization and reads it back through `@/features/storage/api` only, and its test using `useInMemoryStorage`).
+`reports/2026/12/r.csv` for an organization and reads it back through `@/features/storage/api` only, and its test using `useInMemoryStorage`).
 
 ### Behaviors
 

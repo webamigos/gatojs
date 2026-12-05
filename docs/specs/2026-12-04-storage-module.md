@@ -1,7 +1,7 @@
 # A `storage` module extracted from `uploads`
 
 Date: 2026-12-04, against `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `uploads` `0.8.2`). Drafted by an agent for Patryk.
-Status: **proposed; every answer in section 11 is a recommendation for the owner to confirm or change.**
+Status: **accepted; the owner took the recommendations of section 11 on 2026-12-05.**
 The plan is [`2026-12-04-storage-module.md`](../plans/2026-12-04-storage-module.md). The ADR number used below, ADR-82, is provisional:
 the user-suspension plan also names 82 as "next free at merge", so whichever merges second takes the next free number.
 
@@ -220,9 +220,17 @@ as a second guard (ADR-49 records the double protection against path traversal).
 - **H1. Orphan cleanup must stop treating the whole organization prefix as its own.** `delete-orphaned-uploads.ts` must list and delete only
   `orgs/<id>/<purpose>/` for the purposes declared by modules (`listUploadPurposes()`), not `orgs/<id>/`. Consequences: objects under a
   purpose that no module declares any more are no longer collected (a conservative loss: they stay until the organization is deleted);
-  and a module namespace must never equal an upload purpose key, so `listUploadPurposes()` throws when a purpose key equals an installed
-  module key (the module key is the namespace convention: `exports`, `legal`, ...). The whole-organization sweep of deleted
-  organizations (`dispatch-orphan-cleanup.ts`) already ignores namespaces and stays correct for every writer.
+  and a module namespace must never equal an upload purpose key. Convention: **a module writes only under a namespace equal to its own
+  module key** (`reports`, `legal`, ...), and `listUploadPurposes()` throws when a purpose key equals an installed module key, so no
+  purpose can claim a namespace a module owns by that rule. Storage cannot see which namespace a module writes (it does not know the
+  caller), so a module that writes under a namespace other than its key, and a second module that declares that name as a purpose,
+  is not caught: that is a convention breach, named in the docs, and the narrowed sweep is the only deleter in the prefix. The
+  whole-organization sweep of deleted organizations (`dispatch-orphan-cleanup.ts`) already ignores namespaces and stays correct for every writer.
+- **Purpose keys are storage namespaces.** `listUploadPurposes()` also throws when a purpose key does not match the namespace rule of 6.3
+  (`^[a-z][a-z0-9-]{0,62}$`), so `profile_image` fails when purposes are listed instead of at the first upload. The shipped purposes
+  (`editor-image`, ...) conform. Objects already stored under a non-conforming purpose key in a project module are not migrated here:
+  `parseStorageKey` returns `null` for them and `readUploadForDownload` answers 404; the release note says so and a project renames the
+  purpose with its own data migration.
 - **Worker safety (inferred).** The orphan job needs the purposes inside the worker, whose registry is worker-safe; today
   `upload-purposes.ts` imports `@/modules.generated` (slots, React). T5 reads purposes from `@/modules.data.generated` (module
   definitions only) and a test imports the job under the worker registry to prove there is no React import.
@@ -386,12 +394,12 @@ providers) are part of T4 (AGENTS.md: every new query or command on domain data 
 ### 10.6 Docs and website
 
 In this repository: `docs/self-hosting.md` (wording: "files (`uploads`)" -> "`storage`, used by `uploads`"; volume and backup commands
-unchanged), `docs/19-jobs-module.md` (the storage note names `storage`), the new ADR-82, a lesson, the startup-check spec pointer.
+unchanged), `docs/19-jobs-module.md` (the storage note names `storage`), the new ADR-82 (provisional number), a lesson, the startup-check spec pointer.
 Follow-ups (not in this PR): gatojs-docs `modules/storage` (new: API, scopes, key rules, headers, testing helper, env, providers),
 `modules/uploads` (now "built on storage", migration note), the configuration reference (variables page: owner module), the upgrade
 guide; gatojs-website module list and the AI prompt.
 
-## 11. Open questions (answered as recommendations)
+## 11. Open questions (answered; the owner took the recommendations on 2026-12-05)
 
 1. **How do existing projects get `storage` on `gato update`?** A: teach `update` to install modules newly required by installed modules
    and amend ADR-47 (one release, no manual step). B: two releases (first adds `storage` as an unused duplicate, projects run `gato add
@@ -442,4 +450,4 @@ quotas and usage per organization; an avatars feature on `global/avatars/`; a mi
 4. **P4 `uploads` on `storage`:** scoped calls, orphan job narrowed, worker safety, headers helper (T5, T6).
 5. **P5 Helpers and proof:** in-memory provider, storage-only fixture (T7).
 6. **P6 Release plumbing:** CI, wizard, gate, README (T8).
-7. **P7 Docs:** ADR-82, lessons, docs, follow-ups (T9).
+7. **P7 Docs:** ADR-82 (provisional number), lessons, docs, follow-ups (T9).
