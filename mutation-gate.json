@@ -10,6 +10,9 @@
     "src/shared/lib/events/",
     "src/shared/lib/modules/setup.ts",
     "src/shared/lib/commands/",
+    "src/shared/lib/jobs/",
+    "src/shared/lib/timezone/",
+    "src/features/jobs/outbox/",
     "src/features/audit-logs/services/",
     "src/features/api-keys/services/",
     "src/features/uploads/services/",
@@ -100,13 +103,6 @@
       "mutator": "StringLiteral",
       "original": "\"Nieprawidłowe dane\"",
       "replacement": "\"\"",
-      "reason": "equivalent: a failed safeParse always has at least one issue with a message"
-    },
-    {
-      "file": "src/features/users/services/commands/invite-user-command.ts",
-      "mutator": "OptionalChaining",
-      "original": "parsed.error.issues[0]?.message",
-      "replacement": "parsed.error.issues[0].message",
       "reason": "equivalent: a failed safeParse always has at least one issue with a message"
     },
     {
@@ -360,6 +356,195 @@
       "original": "[]",
       "replacement": "[\"Stryker was here\"]",
       "reason": "equivalent: the fallback array is only iterated for entries with a Key/Prefix; a string entry has neither, so it is skipped"
+    },
+    {
+      "file": "src/shared/lib/jobs/enqueue.ts",
+      "mutator": "StringLiteral",
+      "original": "\"coalesceKey cannot be combined with delayMs\"",
+      "replacement": "\"\"",
+      "reason": "message only: the JobOptionsError type is tested; the message text is not a contract"
+    },
+    {
+      "file": "src/shared/lib/jobs/enqueue.ts",
+      "mutator": "StringLiteral",
+      "original": "\"delayMs must be a non-negative integer\"",
+      "replacement": "\"\"",
+      "reason": "message only: the JobOptionsError type is tested; the message text is not a contract"
+    },
+    {
+      "file": "src/shared/lib/jobs/enqueue.ts",
+      "mutator": "StringLiteral",
+      "original": "\"jobKey and coalesceKey must not be empty\"",
+      "replacement": "\"\"",
+      "reason": "message only: the JobOptionsError type is tested; the message text is not a contract"
+    },
+    {
+      "file": "src/shared/lib/jobs/testing.ts",
+      "mutator": "ConditionalExpression",
+      "original": "entry.keyHash === null",
+      "replacement": "false",
+      "reason": "equivalent: Map.get(null) finds nothing because a null keyHash is never stored (see the guard at line 157), so skipping the null check returns the same undefined"
+    },
+    {
+      "file": "src/shared/lib/jobs/testing.ts",
+      "mutator": "ConditionalExpression",
+      "original": "entry.keyHash !== null",
+      "replacement": "true",
+      "reason": "equivalent: a null key stored in the map is never read, because the lookup above skips a null keyHash"
+    },
+    {
+      "file": "src/features/jobs/outbox/relay.ts",
+      "mutator": "ConditionalExpression",
+      "original": "ids.length === 0",
+      "replacement": "false",
+      "reason": "equivalent: for an empty id list the UPDATE ... WHERE id = ANY('{}') matches no row, so the early return only skips a no-op statement"
+    },
+    {
+      "file": "src/features/jobs/outbox/relay.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return;\n  }",
+      "replacement": "{}",
+      "reason": "equivalent: for an empty id list the UPDATE ... WHERE id = ANY('{}') matches no row, so the early return only skips a no-op statement"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "BooleanLiteral",
+      "original": "false",
+      "replacement": "true",
+      "reason": "equivalent: the initial value of wokenDuringRun is never read, runUntilSettled resets it to false before the first check"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ error }",
+      "replacement": "{}",
+      "reason": "log only: the log payload is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "StringLiteral",
+      "original": "\"outbox listen client end failed\"",
+      "replacement": "\"\"",
+      "reason": "log only: the log text is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n      error: errorMessage(error),\n    }",
+      "replacement": "{}",
+      "reason": "log only: the log payload is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "StringLiteral",
+      "original": "\"outbox listen connection error\"",
+      "replacement": "\"\"",
+      "reason": "log only: the log text is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ error: error.message }",
+      "replacement": "{}",
+      "reason": "log only: the log payload is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "StringLiteral",
+      "original": "\"outbox listen reconnect failed\"",
+      "replacement": "\"\"",
+      "reason": "log only: the log text is not a contract"
+    },
+    {
+      "file": "src/features/jobs/outbox/listen.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n        error: errorMessage(error),\n      }",
+      "replacement": "{}",
+      "reason": "log only: the log payload is not a contract"
+    },
+    {
+      "file": "src/shared/lib/events/event-bus.ts",
+      "mutator": "EqualityOperator",
+      "original": "left.id < right.id",
+      "replacement": "left.id <= right.id",
+      "reason": "equivalent: two subscribers with the same id are rejected as a duplicate subscriber when the bus is built, so the comparator never sees equal ids in a working bus"
+    },
+    {
+      "file": "src/shared/lib/commands/define-command.ts",
+      "mutator": "EqualityOperator",
+      "original": "left.hook.id < right.hook.id",
+      "replacement": "left.hook.id <= right.hook.id",
+      "reason": "equivalent: two command hooks with the same id are rejected as a duplicate command hook when the registry is built, so the comparator never sees equal ids in a working registry"
+    },
+    {
+      "file": "src/shared/lib/modules/setup.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ moduleKey: { in: moduleKeys } }",
+      "replacement": "{}",
+      "reason": "equivalent: the moduleKey filter only narrows the rows read; the caller looks up pairs of the candidate modules only, so extra rows of other modules are never matched"
+    },
+    {
+      "file": "src/shared/lib/jobs/cron.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: itemValues runs only for items that isValidItem already matched against ITEM_PATTERN, so the fallback of a missing match is unreachable"
+    },
+    {
+      "file": "src/shared/lib/jobs/cron.ts",
+      "mutator": "ConditionalExpression",
+      "original": "start !== undefined",
+      "replacement": "true",
+      "reason": "equivalent: start is undefined only for a bare * item, whose bounded upper limit is already range[1]"
+    },
+    {
+      "file": "src/shared/lib/jobs/job-id.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: utf8 is the default input encoding of hash.update for a string"
+    },
+    {
+      "file": "src/shared/lib/jobs/job-scope.ts",
+      "mutator": "StringLiteral",
+      "original": "\"gatojs.jobs-job-scope\"",
+      "replacement": "\"\"",
+      "reason": "deliberate configuration constant: the name of the shared globalThis symbol; any name works as long as every bundle copy uses the same one"
+    },
+    {
+      "file": "src/shared/lib/jobs/registry.ts",
+      "mutator": "OptionalChaining",
+      "original": "definition.settings?.safeParse",
+      "replacement": "definition.settings.safeParse",
+      "reason": "equivalent: both callers check that the settings schema is defined before calling matchesSettings"
+    },
+    {
+      "file": "src/shared/lib/timezone/timezone.ts",
+      "mutator": "ConditionalExpression",
+      "original": "probe.getUTCMonth() === month - 1",
+      "replacement": "true",
+      "reason": "equivalent: with the year and day checks kept, a month that rolled over always changes the year (month 0 or 13) or the day"
+    },
+    {
+      "file": "src/shared/lib/timezone/timezone.ts",
+      "mutator": "ConditionalExpression",
+      "original": "probe.getUTCDate() === date",
+      "replacement": "true",
+      "reason": "equivalent: with the year and month checks kept, a day that rolled over always changes the month"
+    },
+    {
+      "file": "src/shared/lib/timezone/timezone.ts",
+      "mutator": "OptionalChaining",
+      "original": "parts.find((part) => part.type === type)?.value",
+      "replacement": "parts.find(part => part.type === type).value",
+      "reason": "equivalent: formatToParts returns every requested part type, so find never returns undefined"
+    },
+    {
+      "file": "src/features/users/services/commands/invite-user-command.ts",
+      "mutator": "OptionalChaining",
+      "original": "error.issues[0]?.message",
+      "replacement": "error.issues[0].message",
+      "reason": "equivalent: a failed safeParse always has at least one issue with a message"
     }
   ]
 }

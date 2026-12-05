@@ -10,6 +10,7 @@
     "src/shared/lib/**/*.ts",
     "src/shared/utils/**/*.ts",
     "src/features/**/services/**/*.ts",
+    "src/features/jobs/outbox/**/*.ts",
     "src/features/**/contracts/**/*.ts",
     "src/i18n/**/*.ts",
     "src/app/api/**/*.ts",
