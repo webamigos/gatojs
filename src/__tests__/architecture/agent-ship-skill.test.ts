@@ -69,6 +69,10 @@ const sectionAfter = (text: string, heading: string): string => {
   return (end === -1 ? rest : rest.slice(0, end)).join("\n");
 };
 
+const stepOf = (text: string, number: number): string =>
+  text.split(/^(?=\d+\. )/m).find((chunk) => chunk.startsWith(`${number}. `)) ??
+  "";
+
 const everySentenceWithPhraseStartsWithNever = (
   text: string,
   phrase: string,
@@ -235,6 +239,24 @@ describe("sectionAfter", () => {
         "docs(plan): mark",
       ]),
     ).toBe(false);
+  });
+});
+
+describe("stepOf", () => {
+  it("returns one numbered step up to the next number", () => {
+    expect(stepOf("1. one\n2. two\nmore\n3. three", 2)).toBe("2. two\nmore\n");
+  });
+
+  it("returns the last step to the end of the text", () => {
+    expect(stepOf("1. one\n2. two", 2)).toBe("2. two");
+  });
+
+  it("returns an empty string for a missing step", () => {
+    expect(stepOf("1. one", 7)).toBe("");
+  });
+
+  it("does not treat 17. as step 7", () => {
+    expect(stepOf("17. seventeen", 7)).toBe("");
   });
 });
 
@@ -475,6 +497,56 @@ describe("gato-ship skill", () => {
         "docs(plan): mark",
       ]),
     ).toBe(true);
+  });
+
+  it("names the commit that contains the tests as the task guard base", () => {
+    const base = stepOf(skill, 2) + stepOf(skill, 4);
+    expect(base).toContain("the commit that contains the tests");
+    expect(skill.toLowerCase()).not.toContain("parent");
+  });
+
+  it("repeats npm run verify after applying CodeRabbit fixes and before the pull request", () => {
+    const review = stepOf(skill, 7);
+    expect(
+      appearsInOrder(review, ["coderabbit review", "commit", "npm run verify"]),
+    ).toBe(true);
+    expect(
+      sentencesWith(review, "npm run verify").some((sentence) =>
+        sentence.includes("commit"),
+      ),
+    ).toBe(true);
+    expect(
+      appearsInOrder(bodyOf(skill), [
+        "coderabbit review",
+        "npm run verify",
+        "gh pr create",
+      ]),
+    ).toBe(true);
+  });
+
+  it("treats a CodeRabbit authentication failure as non-blocking", () => {
+    const sentence = sentencesOf(stepOf(skill, 7)).find((candidate) =>
+      candidate.toLowerCase().includes("authentication"),
+    );
+    expect(sentence).toBeDefined();
+    expect(sentence).toMatch(/non-blocking|skip the step/i);
+    expect(sentence?.toLowerCase()).toContain("skip");
+  });
+
+  it("publishes the completion commit to origin through its own pull request", () => {
+    const section = sectionAfter(skill, "## After the merge");
+    expect(section).toContain("pull request");
+    expect(section).toContain("origin/");
+    expect(section).toContain("never pushed straight to the base branch");
+  });
+
+  it("makes a dependent task wait until the completion update is on origin", () => {
+    const sentence = sentencesOf(
+      sectionAfter(skill, "## After the merge"),
+    ).find((candidate) => candidate.toLowerCase().includes("dependent task"));
+    expect(sentence).toBeDefined();
+    expect(sentence).toMatch(/\bwaits?\b/);
+    expect(sentence).toContain("origin/");
   });
 
   it("never merges the pull request itself", () => {
