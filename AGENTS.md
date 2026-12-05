@@ -42,6 +42,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
+| Plan task to pull request | skill `gato-ship` (`.agents/skills/gato-ship/SKILL.md`); one task, one branch, one PR; a human merges |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
