@@ -15,6 +15,7 @@ const SKILLS = [
   "gato-spec",
   "gato-plan",
   "gato-ship",
+  "gato-security-review",
 ];
 
 const RENAMED_SKILLS = [
@@ -24,6 +25,7 @@ const RENAMED_SKILLS = [
   "gato-spec",
   "gato-plan",
   "gato-ship",
+  "gato-security-review",
 ];
 
 const INSTRUCTION_FILES = [
