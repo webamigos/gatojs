@@ -47,7 +47,7 @@ not merged first. Every manifest change is made in both `gato/modules` and `kit/
 
 ## T1. Light-mode text fixes in shipped agent files
 
-**Branch:** `docs/factory-light-mode-text` · **Depends on:** none · **Versions:** `core` patch.
+**Branch:** `docs/factory-light-mode-text` · **Depends on:** none · **Versions:** `core` patch. · **Status:** done
 
 Verified starting point (spec 5.3 a3, a4): `.agents/skills/gato-new-module/SKILL.md` step 7 describes the strict path unconditionally;
 `.agents/skills/gato-code-review/SKILL.md` section 5 tells a project to check `mutation-gate.json` entries and the Stryker threshold;
@@ -84,7 +84,7 @@ Docs follow-up: none (T7 covers the published guides).
 
 ## T2. `gato-spec` and `gato-plan` skills with templates
 
-**Branch:** `feat/factory-spec-plan-skills` · **Depends on:** none (merge before T3 and T4) · **Versions:** `core` patch.
+**Branch:** `feat/factory-spec-plan-skills` · **Depends on:** none (merge before T3 and T4) · **Versions:** `core` patch. · **Status:** done
 
 Seams:
 
@@ -127,7 +127,7 @@ Docs follow-up: T7 (a "write a spec and a plan" section).
 ## T3. `gato create` writes `AGENTS.project.md`
 
 **Branch:** `feat/factory-agents-project-file` · **Depends on:** T2 merged (the file points to `gato-spec`) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app`
-pin; `core` patch for the rebuilt bundle only (the file itself is not core-owned).
+pin; `core` patch for the rebuilt bundle only (the file itself is not core-owned). · **Status:** done
 
 Seams:
 
@@ -163,7 +163,7 @@ Docs follow-up: T7. Website: nothing.
 
 ## T4. `npm run task:guard`: a runtime-independent test lock check
 
-**Branch:** `feat/factory-task-guard` · **Depends on:** T2 merged (both edit `gato-task`) · **Versions:** `core` patch.
+**Branch:** `feat/factory-task-guard` · **Depends on:** T2 merged (both edit `gato-task`) · **Versions:** `core` patch. · **Status:** done
 
 Seams:
 
@@ -210,7 +210,7 @@ Docs follow-up: T7 (the lock section of the guide: "the hook prevents, `task:gua
 ## T5. `gato doctor --agents`
 
 **Branch:** `feat/factory-doctor-agents` · **Depends on:** T3 (bundle) · **Versions:** `packages/gato-cli` minor; `packages/create-gato-app` pin; `core`
-patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line).
+patch (the bundle `.gato/bin/gato.mjs` and the AGENTS.md Commands line). · **Status:** done
 
 Seams:
 
@@ -250,7 +250,7 @@ Docs follow-up: T7 and `docs.gatojs.com/cli/doctor`.
 
 ## T6. `gato-ship` skill and the pre-PR review step
 
-**Branch:** `feat/factory-ship-skill` · **Depends on:** T1, T2, T4 · **Versions:** `core` patch.
+**Branch:** `feat/factory-ship-skill` · **Depends on:** T1, T2, T4 · **Versions:** `core` patch. · **Status:** done
 
 Seams:
 
@@ -287,7 +287,7 @@ Docs follow-up: T7.
 
 ## T7. Docs, ADR, lessons, measurements
 
-**Branch:** `docs/factory-release` · **Depends on:** T1..T6 · **Versions:** none in this repository.
+**Branch:** `docs/factory-release` · **Depends on:** T1..T6 · **Versions:** none in this repository. · **Status:** in progress
 
 Seams (this repository): ADR "A project's AI workflow is conventions, skills and checks, not a runner" (next free number; template
 `docs/adrs/TEMPLATE.md`; Enforcement lists the three architecture tests, `scripts/lib/task-guard.ts`, `doctor/agents.ts`); index line in
