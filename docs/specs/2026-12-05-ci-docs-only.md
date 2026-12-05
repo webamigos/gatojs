@@ -72,7 +72,7 @@ Alternatives:
 
 - **A. Workflow-level `paths-ignore: docs/**`** on `ci.yml`, `gatojs.yml`, `packages.yml`. Simplest, and `e2e.yml` already does it. But it skips the whole workflow: `Generate + verify` and `CLI (verify + bundle)` would not run either, which breaks the goal (the architecture tests read docs). It also leaves required checks "not run", which branch rules treat as missing.
 - **B. A `changes` job with `dorny/paths-filter`.** Per-job control, but a third-party action in a repo that pins actions by major tag and ships `ci.yml` to projects. Needs a SHA pin and a review per bump.
-- **C. A `changes` job with a plain `git diff --name-only` shell step** and `needs: changes` plus `if: needs.changes.outputs.docs_only != 'true'` on heavy jobs. No new action. A skipped job (`if:` false) reports "skipped", which branch rules count as passing, so it survives a later branch protection.
+- **C. A `changes` job with a plain `git diff -z --name-only` shell step** and `needs: changes` plus the fail-open condition below on heavy jobs. No new action. A skipped job (`if:` false) reports "skipped", which branch rules count as passing, so it survives a later branch protection.
 
 Recommendation: **C**. The step, identical in every workflow that uses it (so a test can compare the text):
 
@@ -94,25 +94,38 @@ changes:
       run: |
         docs_only=false
         if [ "$EVENT_NAME" = "pull_request" ]; then
-          changed=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD) || changed=""
-          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '^docs/'; then
+          changed_file="$RUNNER_TEMP/changed-paths"
+          if git diff -z --name-only --no-renames "origin/$BASE_REF"...HEAD > "$changed_file" \
+            && [ -s "$changed_file" ] \
+            && ! grep -zqv '^docs/' "$changed_file"; then
             docs_only=true
           fi
         fi
         echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 ```
 
-Details that matter: `--no-renames` lists the new path of a file moved out of `docs/`; `$BASE_REF` and `$EVENT_NAME` go through `env:` (no expression injection); a failed diff, an empty diff and any non-`pull_request` event give `docs_only=false`, so everything runs; `fetch-depth: 0` is needed for the three-dot diff and costs seconds in this job only.
+Details that matter: `-z` makes Git emit NUL-delimited, unquoted paths (without it a name such as `docs/café.md` is printed quoted and escaped and would not match `^docs/`), and `grep -z` reads them; `--no-renames` lists the new path of a file moved out of `docs/`; `$BASE_REF` and `$EVENT_NAME` go through `env:` (no expression injection); a failed diff (the `&&` chain), an empty diff and any non-`pull_request` event give `docs_only=false`, so everything runs; `fetch-depth: 0` is needed for the three-dot diff and costs seconds in this job only.
 
 Decided by: recommendation (owner to confirm).
 
 ### D2. Which jobs skip and which stay
 
-Skip (`needs: changes`, `if: needs.changes.outputs.docs_only != 'true'`): `gatojs.yml` `assemble`, `storage` (Storage preset), `update` (Update from the previous release); `ci.yml` `integration`; `packages.yml` `smoke` (Packed tarballs). `Sealed stack` and the image builds need no change (see "Current state").
+Skip (`needs: changes` and the condition below): `gatojs.yml` `assemble`, `storage-presets` (Storage preset), `update-from-previous-release` (Update from the previous release); `ci.yml` `integration`; `packages.yml` `smoke` (Packed tarballs). `Sealed stack` and the image builds need no change (see "Current state").
 
 Stay: `ci.yml` `verify`; `gatojs.yml` `cli` and `release scripts`; `packages.yml` `create-gato-app`; `security-secret-scan`, `security-audit` (own path filter), `workflow-lint` (own path filter), `e2e.yml` (already ignores docs), CodeRabbit. Alternative: also skip `Generate + verify`'s build step on docs-only. Rejected: it would fork the one gate that reads docs, and the owner asked to keep it.
 
-`Assemble` has `needs: cli`: with `needs: [cli, changes]` and the `if:`, a failing `cli` still blocks it as before.
+Condition (fail-open). With the default success condition a failing `changes` job (for example a checkout error) would skip every dependent job, and a skipped required check passes. So the heavy jobs use `!cancelled()`, which keeps them running when `changes` fails (its `docs_only` output is then empty, not `'true'`):
+
+```yaml
+if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+```
+
+`assemble` also has `needs: cli` and must still be blocked by a failing `cli`, so it adds that result:
+
+```yaml
+needs: [cli, changes]
+if: ${{ !cancelled() && needs.cli.result == 'success' && needs.changes.outputs.docs_only != 'true' }}
+```
 
 Decided by: recommendation (owner to confirm).
 
@@ -135,8 +148,8 @@ Decided by: recommendation (owner to confirm).
 `scripts/gato/__tests__/ci-docs-only.test.ts` (kit-only: `scripts/gato/**` is `gatoOnly`; `src/**` ships, so the test cannot live there). It parses the four workflow files with `yaml` and asserts:
 
 1. each of `ci.yml`, `gatojs.yml`, `packages.yml` has a `changes` job and its `classify` step `run` text equals one canonical string defined in the test (the YAML block in D1);
-2. exactly the jobs of D2 list `changes` in `needs` and carry the `if:`, and every other job in those files has no such `if:` (a heavy job added later without the gate is a conscious test edit, a light job gated by mistake fails);
-3. the three D3 conditions;
+2. exactly the jobs of D2 list `changes` in `needs` and carry the exact `if:` of D2 (the `assemble` form includes `needs.cli.result == 'success'`), and every other job in those files has no such `if:` (a heavy job added later without the gate is a conscious test edit, a light job gated by mistake fails);
+3. the D3 conditions: `docs/**` in `gatoOnly`, no module `files` entry that starts with `docs/` or is a glob matching a `docs/` path (tested with the repository's own glob matcher, e.g. `**/*.md`), and no non-test read of a `docs/` path in `packages/gato-cli/src` outside a named allow-list;
 4. a behavioural check: the classifier `run` text executed with `bash` against a temporary git repository, for the Behaviors table in the plan.
 
 Tests are written before the workflows (the repo's task rules). Alternative: a Node script holding the classifier and used by the workflows; rejected because `ci.yml` ships to projects and would reference a missing kit-only script.
