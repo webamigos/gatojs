@@ -1,6 +1,6 @@
 # <Feature>: plan
 
-Spec: [`YYYY-MM-DD-<slug>.md`](../specs/YYYY-MM-DD-<slug>.md). Base: `main` at `<sha>`. Task mode: light | strict (`npm run task:mode`).
+Spec: [`YYYY-MM-DD-<slug>.md`](../specs/YYYY-MM-DD-<slug>.md) (when an accepted spec exists), otherwise Source request: <who asked, the request in one or two sentences>. Base: `main` at `<sha>`. Task mode: light | strict (`npm run task:mode`).
 
 ## Process per task
 

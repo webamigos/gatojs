@@ -9,12 +9,12 @@ A plan turns a spec into tasks that `gato-task` can run one by one (`.agents/ski
 
 ## Output
 
-Write `docs/plans/YYYY-MM-DD-<slug>.md` (today's date, a short English slug) from `.agents/skills/gato-plan/template.md`, linking the spec in `docs/specs/`. Create `docs/plans/` when it is missing. Plans are committed documents: never put them under the git-ignored state directory.
+Write `docs/plans/YYYY-MM-DD-<slug>.md` (today's date, a short English slug) from `.agents/skills/gato-plan/template.md`, linking the accepted spec in `docs/specs/` when one exists. When no spec exists, the plan records the source request instead: who asked, in one or two sentences. Create `docs/plans/` when it is missing. Plans are committed documents: never put them under the git-ignored state directory.
 
 ## Steps
 
 1. **Mode.** Run `npm run task:mode`. Light: "Mutations to kill" is optional. Strict: it is required in every task.
-2. **Read.** The spec, `AGENTS.md`, `AGENTS.project.md` when it exists, the code each task touches. Check every file and signature you name.
+2. **Read.** The accepted spec when one exists (otherwise the source request is recorded in the plan), `AGENTS.md`, `AGENTS.project.md` when it exists, the code each task touches. Check every file and signature you name.
 3. **Split.** One task is one branch and one PR, independently shippable. Give each task `Depends on:` and a `Status:` line (`todo`, `in progress`, `done`) and order tasks into waves; tasks that edit the same file are serialized.
 4. **Seams.** Per task name files, exported signatures and types, no code bodies.
 5. **Behaviors.** Per task, input to expected result as a literal (a value or a string typed in the plan). Include negative cases: invalid input, no session, another organization, too low a role, a failing dependency. Data code gets an organization isolation case; a command on organization data states its service-mode confirmation.
