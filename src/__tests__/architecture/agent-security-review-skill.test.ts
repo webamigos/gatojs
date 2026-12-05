@@ -90,7 +90,7 @@ const keyOf = (script: string): string => script.replace(/^npm run /, "");
 const npmScriptsIn = (text: string): string[] =>
   [...text.matchAll(/npm run ([\w:.-]+)/g)].map((match) => match[1]);
 
-const KIT_ONLY_PREFIXES = [
+const GATO_ONLY_PREFIXES = [
   "docs/",
   "kit/",
   "gato/",
@@ -98,7 +98,7 @@ const KIT_ONLY_PREFIXES = [
   "packages/create-gato-app/",
 ];
 
-const KIT_ONLY_FILES = [
+const GATO_ONLY_FILES = [
   ".github/workflows/egress-check.yml",
   ".github/dependabot.yml",
   "SECURITY.md",
@@ -108,11 +108,11 @@ const KIT_ONLY_FILES = [
 const backticked = (text: string): string[] =>
   [...text.matchAll(/`([^`\s]+)`/g)].map((match) => match[1].split("#")[0]);
 
-const kitOnlyCitations = (text: string): string[] =>
+const gatoOnlyCitations = (text: string): string[] =>
   backticked(text).filter(
     (cited) =>
-      KIT_ONLY_PREFIXES.some((prefix) => cited.startsWith(prefix)) ||
-      KIT_ONLY_FILES.includes(cited),
+      GATO_ONLY_PREFIXES.some((prefix) => cited.startsWith(prefix)) ||
+      GATO_ONLY_FILES.includes(cited),
   );
 
 const OPTIONAL_MODULES = [
@@ -291,22 +291,22 @@ describe("missingCitations", () => {
   });
 });
 
-describe("kitOnlyCitations", () => {
+describe("gatoOnlyCitations", () => {
   it("accepts shipped paths", () => {
     expect(
-      kitOnlyCitations("`src/shared/lib/prisma.ts` `package.json`"),
+      gatoOnlyCitations("`src/shared/lib/prisma.ts` `package.json`"),
     ).toEqual([]);
   });
 
   it("names a dependabot config", () => {
-    expect(kitOnlyCitations("see `.github/dependabot.yml`")).toEqual([
+    expect(gatoOnlyCitations("see `.github/dependabot.yml`")).toEqual([
       ".github/dependabot.yml",
     ]);
   });
 
   it("names egress-check, docs, kit, gato and package paths", () => {
     expect(
-      kitOnlyCitations(
+      gatoOnlyCitations(
         "`.github/workflows/egress-check.yml` `docs/specs/a.md` `kit/modules/core.json` `gato/gato.json` `packages/gato-cli/src/cli.ts` `packages/create-gato-app/package.json` `SECURITY.md` `mutation-gate.json`",
       ),
     ).toEqual([
@@ -448,8 +448,8 @@ describe("gato-security-review skill", () => {
     expect(extractCitedPaths(body).length).toBeGreaterThan(5);
   });
 
-  it("cites no kit-only path and no gatoOnly file", () => {
-    expect(kitOnlyCitations(body)).toEqual([]);
+  it("cites no gato-only path and no gatoOnly file", () => {
+    expect(gatoOnlyCitations(body)).toEqual([]);
   });
 
   it("names only npm scripts that exist in package.json", () => {
