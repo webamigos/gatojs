@@ -25,6 +25,25 @@ function consoleMethodFor(severity: SeverityNumber) {
   return console.log;
 }
 
+const CONSOLE_LEVELS: Record<string, SeverityNumber> = {
+  debug: SeverityNumber.DEBUG,
+  info: SeverityNumber.INFO,
+  warn: SeverityNumber.WARN,
+  error: SeverityNumber.ERROR,
+};
+
+function printsAtSeverity(severity: SeverityNumber): boolean {
+  const level = process.env.LOG_LEVEL;
+  if (level === "silent") {
+    return false;
+  }
+  const threshold =
+    level !== undefined && Object.hasOwn(CONSOLE_LEVELS, level)
+      ? CONSOLE_LEVELS[level]
+      : undefined;
+  return threshold === undefined || severity >= threshold;
+}
+
 export function createLogger(scope: string): Logger {
   const otelLogger = logs.getLogger(scope);
   const isDev = process.env.NODE_ENV !== "production";
@@ -44,7 +63,7 @@ export function createLogger(scope: string): Logger {
       attributes: normalizeAttributes(attributes),
     });
 
-    if (printsToConsole) {
+    if (printsToConsole && printsAtSeverity(severity)) {
       consoleMethodFor(severity)(
         `[${severityText}] ${message}`,
         ...(attributes !== undefined ? [attributes] : []),
