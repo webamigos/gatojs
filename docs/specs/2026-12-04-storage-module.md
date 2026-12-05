@@ -188,7 +188,10 @@ scans `src/**` outside `storage` for imports of `@/features/storage/*` other tha
 - **Errors.** `InvalidStorageKeyError` (existing class, moved) and `StorageScopeError`. Disabled module (inferred risk): the
   generated `moduleEnvSchemas` applies `enabledEntries(..., gatoConfig)`, so a project that disables `storage` in `gato.config` while
   `uploads` is enabled would drop the storage env schema and the provider would read unvalidated variables. T4 first observes this and
-  makes provider construction fail closed (an `InvalidStorageConfigError` from `resolveStorageEnv`) instead of casting `@/env`.
+  makes provider construction fail closed instead of casting `@/env`. `resolveStorageEnv({})` is valid (it defaults to `local`), so
+  validity alone is not the check: provider construction first requires `isModuleEnabled("storage")`
+  (`src/shared/lib/modules/require-module-enabled.ts`), then a valid `resolveStorageEnv`; a disabled module or invalid values throw
+  `InvalidStorageConfigError` and no provider is built.
 - **Types.** `StoredObject`, `ObjectPage`, `ObjectStorage` (moved from `contracts/storage.types.ts`).
 - **Headers.** `downloadHeaders(...)` (D9).
 
@@ -243,6 +246,12 @@ HTTP surface to authorize. A test asserts that no file under `src/features/stora
 (the lesson `a-lazy-import-in-the-client-registry-still-ships-to-the-browser`). A caller that writes organization data in response
 to a user action is a command and follows the service-mode contract in AGENTS.md (`assertServiceModeConfirmed` before Prisma); the
 architecture test cannot see storage calls, so the docs page states this rule and the `gato-code-review` checklist item covers it.
+
+The server-only boundary is enforced twice. `api.ts` and `testing/index.ts` start with `import "server-only"` (the repository's mechanism, as
+in `src/features/encryption/services/organization-encryption.ts`; the Next build rejects a client import and vitest aliases the package to
+its empty file). The client-imports architecture check (`scripts/lib/architecture/client-imports.ts`) reads only direct imports of
+`"use client"` files and does not classify `@/features/storage/api` as a server module, and it is a core file a module does not edit, so
+`public-surface.test.ts` carries its own scan: no `"use client"` file under `src` imports `@/features/storage/api` or `@/features/storage/testing`.
 
 ### 6.6 Downloads, signed URLs, streaming (D9, Q7, Q8)
 
