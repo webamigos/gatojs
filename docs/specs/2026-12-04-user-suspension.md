@@ -32,18 +32,18 @@ by an organization owner is a separate concept, listed as a non-goal.
   `plugins/admin/{admin,routes}.mjs`, `plugins/organization/call.mjs`, `api/routes/{session,sign-in,password}.mjs`,
   `db/internal-adapter.mjs`, `utils/password.mjs`. Nothing here was run against a live server; claims marked
   "inferred" are proven by the first integration test of plan task T8.
-- Prior art, ideas only: `ascend-app` and `justnails-app` (section 3).
+- Prior art, ideas only: two earlier Web Amigos projects (section 3).
 
 ## 3. Prior art
 
-- **ascend-app** has its own `User.isActive`, toggled by `toggleUserActiveStatusCommand`
+- **A Web Amigos app** has its own `User.isActive`, toggled by `toggleUserActiveStatusCommand`
   (`src/services/commands/users/user-commands.ts`); `prisma/schema.prisma` marks the column
   `TODO: remove in future because it's not connected with better-auth`. Ideas kept: refuse self-deactivation in the server
   command (the row menu is only a hint), write an audit row in the same transaction. Idea rejected: a toggle. It is a
   read-modify-write that needed a compare-and-set claim against concurrent toggles; explicit `ban` and `unban` commands
   are idempotent states and need none.
-- **justnails-app** carries `banned`, `banReason`, `banExpires` in `prisma/schema.prisma` only because the admin plugin
-  requires them; nothing uses them. Same lesson as ascend: a parallel flag drifts from better-auth, so build on its ban.
+- **Another Web Amigos app** carries `banned`, `banReason`, `banExpires` in `prisma/schema.prisma` only because the admin plugin
+  requires them; nothing uses them. Same lesson as the first app: a parallel flag drifts from better-auth, so build on its ban.
 - **better-auth admin plugin** (verified in the source above):
   - `POST /admin/ban-user` body `{ userId, banReason?, banExpiresIn? }` (seconds). Requires the `user: ["ban"]` permission
     (`routes.mjs`), refuses `userId` equal to the caller (`YOU_CANNOT_BAN_YOURSELF`), writes `banned: true`, `banReason`

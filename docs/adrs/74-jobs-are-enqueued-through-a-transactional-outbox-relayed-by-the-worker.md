@@ -8,7 +8,7 @@
 
 A command that writes a row and then adds a job to Redis has two outcomes it cannot control: the job is added and the
 transaction rolls back (the job runs for data that does not exist), or the transaction commits and the Redis call
-fails or the process dies (the data exists and nothing ever processes it). company-budget closed this by hand for its
+fails or the process dies (the data exists and nothing ever processes it). A Web Amigos app closed this by hand for its
 agent schedule dispatcher; Redis being down also made every enqueueing request fail.
 
 ## Decision
@@ -71,4 +71,4 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
 - Spec `docs/specs/2026-11-28-jobs-module.md` section 8.4 (decision 17.1/6); sections 7.5 and 7.6.
 - Plans `docs/plans/2026-11-28-jobs-task-2-enqueue.md`, `docs/plans/2026-11-28-jobs-task-6-outbox.md`,
   `docs/plans/2026-11-29-jobs-task-6-outbox-hardening.md`.
-- open-mercato coalescing spec; company-budget agent schedule dispatcher.
+- open-mercato coalescing spec; an earlier Web Amigos project's agent schedule dispatcher.

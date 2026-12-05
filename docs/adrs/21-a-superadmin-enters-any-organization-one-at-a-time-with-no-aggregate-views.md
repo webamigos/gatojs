@@ -6,7 +6,7 @@
 
 ## Context
 
-The Web Amigos service must see and fix client data in each of its organizations, also one it is not a member of. A "data of all organizations at once" view would have to be designed separately by every module, and each such view is a chance to leak data between organizations. In another Web Amigos project (`llm-monitor`) an admin without an active organization received the data of all organizations, because a missing context disabled the filter.
+The Web Amigos service must see and fix client data in each of its organizations, also one it is not a member of. A "data of all organizations at once" view would have to be designed separately by every module, and each such view is a chance to leak data between organizations. In another Web Amigos project an admin without an active organization received the data of all organizations, because a missing context disabled the filter.
 
 ## Decision
 
@@ -19,8 +19,8 @@ The Web Amigos service must see and fix client data in each of its organizations
 ## Rejected alternatives
 
 - Aggregate views with the data of all organizations at once.
-- A filter disabled by a missing context, as in `llm-monitor` (a "do not carry over" risk in the superadmin spec).
-- Entry through a separate organization page instead of a switcher, as in `llm-monitor`.
+- A filter disabled by a missing context, as in an earlier Web Amigos project (a "do not carry over" risk in the superadmin spec).
+- Entry through a separate organization page instead of a switcher, as in an earlier Web Amigos project.
 - No "all organizations" view and no override by a superadmin (the original design doc §3.1 in commit `13f3549`).
 
 ## Consequences
@@ -37,4 +37,4 @@ The Web Amigos service must see and fix client data in each of its organizations
 
 ## Sources
 
-- The superadmin spec (decision 3, sections "Superadmin and organizations" and "The webamigos/llm-monitor pattern"; [plan](../plans/2026-10-27-wa-kit-superadmin.md)); `AGENTS.md`, "Auth"; commit `270a171`.
+- The superadmin spec (decision 3, sections "Superadmin and organizations" and "The pattern of an earlier Web Amigos project"; [plan](../plans/2026-10-27-wa-kit-superadmin.md)); `AGENTS.md`, "Auth"; commit `270a171`.
