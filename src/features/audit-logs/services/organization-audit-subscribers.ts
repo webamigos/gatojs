@@ -87,4 +87,52 @@ export const organizationAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "users.banned": {
+    id: "audit-logs.user-suspended",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "user.suspended",
+        entityType: "user",
+        entityId: event.payload.userId,
+        newData: {
+          reason: event.payload.reason,
+          expiresAt: event.payload.expiresAt,
+        },
+      });
+    },
+  },
+  "users.unbanned": {
+    id: "audit-logs.user-unsuspended",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "user.unsuspended",
+        entityType: "user",
+        entityId: event.payload.userId,
+      });
+    },
+  },
+  "users.sessions-revoked": {
+    id: "audit-logs.user-sessions-revoked",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "user.sessions_revoked",
+        entityType: "user",
+        entityId: event.payload.userId,
+      });
+    },
+  },
+  "users.password-reset-sent": {
+    id: "audit-logs.user-password-reset-sent",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "user.password_reset_sent",
+        entityType: "user",
+        entityId: event.payload.userId,
+      });
+    },
+  },
 });

@@ -32,5 +32,9 @@
   "badge-system": "System",
   "action-audit-log-pruned": "Usunięto stare wpisy dziennika audytu",
   "source-system": "System",
-  "description": "Historia zmian w organizacji."
+  "description": "Historia zmian w organizacji.",
+  "action-user-suspended": "Konto zawieszone",
+  "action-user-unsuspended": "Konto odwieszone",
+  "action-user-sessions-revoked": "Sesje unieważnione",
+  "action-user-password-reset-sent": "Wysłano link do resetu hasła"
 }
