@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import accountPl from "@/features/account/i18n/pl.json";
 import dashboardPl from "@/features/dashboard/i18n/pl.json";
+import organizationsPl from "@/features/organizations/i18n/pl.json";
 import usersPl from "@/features/users/i18n/pl.json";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 
@@ -64,6 +65,7 @@ const messages = {
   ...coreMessages,
   dashboard: dashboardPl,
   account: accountPl,
+  organizations: organizationsPl,
   users: usersPl,
 };
 
@@ -78,7 +80,7 @@ function renderSidebar(
   footer?: React.ReactNode,
 ) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <SidebarProvider>
         <AppSidebar
           accessContext={accessContext}
@@ -87,7 +89,7 @@ function renderSidebar(
           footer={footer}
         />
       </SidebarProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -95,11 +97,11 @@ const ACME_LOGO = { src: "/logo.svg", alt: "Acme", width: 120, height: 32 };
 
 function renderMobileHeader() {
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <SidebarProvider>
         <MobileHeader />
       </SidebarProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -147,6 +149,20 @@ describe("AppSidebar", () => {
     expect(
       screen.getByRole("navigation").querySelector("a[href='/users']"),
     ).not.toBeNull();
+  });
+
+  it("owner z MULTI_ORG widzi link Ustawienia organizacji i nic nie trafia na stderr", () => {
+    const stderr = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    renderSidebar({ ...member, orgRole: "owner", multiOrg: true });
+
+    expect(
+      screen.getByRole("link", { name: "Ustawienia organizacji" }),
+    ).toBeInTheDocument();
+    expect(stderr).not.toHaveBeenCalled();
+    stderr.mockRestore();
   });
 
   it("oznacza aktywną pozycję", () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 
 const {
   mockGetSession,
@@ -70,9 +70,9 @@ async function renderPage(id: string) {
     params: Promise.resolve({ locale: "pl", id }),
   });
   return render(
-    <NextIntlClientProvider locale="pl" messages={{}}>
+    <TestIntlProvider locale="pl" messages={{}}>
       {page}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

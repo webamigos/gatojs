@@ -21,3 +21,5 @@ Object.assign(process.env, {
   AUTH_PUBLIC_SIGNUP: "false",
   REDIS_URL: process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6379",
 });
+
+process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? "silent";

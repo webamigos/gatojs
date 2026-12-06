@@ -147,7 +147,7 @@ describe("mutation-task script", () => {
         encoding: "utf8",
       });
       const test = JSON.parse(loaded.stdout);
-      expect(test.include).toEqual(["scripts/lib/__tests__/x.test.ts"]);
+      expect(test.include).toBeUndefined();
       expect(test.projects).toEqual([
         {
           test: {
@@ -156,6 +156,40 @@ describe("mutation-task script", () => {
             environment: "node",
           },
         },
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps one project with an empty include when every related test is excluded",
+    () => {
+      write(
+        "vitest.config.ts",
+        'export default { test: { projects: [{ test: { name: "app", include: ["scripts/**/*.test.ts"] } }, { test: { name: "node", include: ["other/**/*.test.ts"] } }] } };\n',
+      );
+      fs.renameSync(
+        path.join(dir, "scripts/lib/__tests__/x.test.ts"),
+        path.join(dir, "scripts/lib/__tests__/uses-x.test.ts"),
+      );
+      write(
+        "scripts/lib/x.ts",
+        "export const a = 1;\nexport const b = 22;\nexport const c = 3;\n",
+      );
+      expect(
+        run("scripts/lib/x.ts", "--dry-print", "--exclude-tests", "**/*")
+          .status,
+      ).toBe(0);
+      write(
+        "print-related.ts",
+        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
+      );
+      const loaded = spawnSync(tsx, ["print-related.ts"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      expect(JSON.parse(loaded.stdout).projects).toEqual([
+        { test: { name: "app", include: [] } },
       ]);
     },
     TIMEOUT,
@@ -186,10 +220,7 @@ describe("mutation-task script", () => {
         encoding: "utf8",
       });
       const test = JSON.parse(loaded.stdout);
-      expect(test.include).toEqual([
-        "scripts/lib/__tests__/x.component.test.tsx",
-        "scripts/lib/__tests__/x.test.ts",
-      ]);
+      expect(test.include).toBeUndefined();
       expect(test.projects).toEqual([
         {
           test: {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { ComponentType, ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import legalPl from "../../i18n/pl.json";
@@ -68,9 +68,9 @@ async function renderDocumentHtml(
   const { default: Content } = await loadDocument(document, locale);
   const tree = await resolveServerTree(<Content />);
   return renderToString(
-    <NextIntlClientProvider locale={locale} messages={messagesByLocale[locale]}>
+    <TestIntlProvider locale={locale} messages={messagesByLocale[locale]}>
       {tree}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import coreEnMessages from "@/app/messages/en.json";
 import enMessages from "../../i18n/en.json";
 import type { JobsOverview } from "../../contracts/jobs-admin.types";
 
@@ -94,9 +95,12 @@ function overviewWith(overrides: Partial<JobsOverview> = {}): JobsOverview {
 
 function renderView(overview: JobsOverview) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ jobs: enMessages }}>
+    <TestIntlProvider
+      locale="en"
+      messages={{ serviceMode: coreEnMessages.serviceMode, jobs: enMessages }}
+    >
       <JobsAdminView overview={overview} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -104,6 +108,20 @@ beforeEach(() => {
   mockRetryJobCommand.mockReset();
   mockRunNowCommand.mockReset();
   mockRefresh.mockReset();
+});
+
+describe("JobsAdminView messages", () => {
+  it("renders with the service mode namespace loaded and writes nothing to stderr", () => {
+    const stderr = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    renderView(overviewWith({ workers: { live: [], noWorkerRunning: true } }));
+
+    expect(screen.getByText(NO_WORKER_TEXT)).toBeInTheDocument();
+    expect(stderr).not.toHaveBeenCalled();
+    stderr.mockRestore();
+  });
 });
 
 describe("JobsAdminView alerts", () => {

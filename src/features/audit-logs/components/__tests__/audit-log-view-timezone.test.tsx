@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import auditLogsPl from "../../i18n/pl.json";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -74,11 +74,11 @@ function renderIn(timezone: string, createdAt = "2026-03-29T01:30:00Z") {
     pageSize: 25,
   };
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <TimezoneProvider timezone={timezone}>
         <AuditLogView result={result} filters={FILTERS} actors={[]} />
       </TimezoneProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

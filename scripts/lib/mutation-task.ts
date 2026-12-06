@@ -1,3 +1,5 @@
+import { basename, matchesGlob } from "node:path";
+
 export type LineRange = { start: number; end: number };
 
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
@@ -58,6 +60,7 @@ export function taskStrykerConfig(
     ...base,
     incremental: false,
     force: true,
+    dryRunTimeoutMinutes: 30,
     checkers: options.checkers,
     mutate: options.mutate,
     concurrency: options.concurrency,
@@ -83,4 +86,64 @@ export function splitIntoGroups(files: string[], size: number): string[][] {
     groups.push(files.slice(index, index + size));
   }
   return groups;
+}
+
+export function relatedVitestConfigSource(
+  importPath: string | undefined,
+  testFiles: string[],
+): string {
+  return [
+    importPath ? `import base from "${importPath}";` : "const base = {};",
+    'import { matchesGlob } from "node:path";',
+    "type Project = { test?: { include?: string[] } & Record<string, unknown> };",
+    "const resolved = base as {",
+    "  test?: Record<string, unknown> & { projects?: Project[] };",
+    "};",
+    `const include = ${JSON.stringify(testFiles)};`,
+    'const defaultInclude = ["**/*.{test,spec}.?(c|m)[jt]s?(x)"];',
+    "const projects = resolved.test?.projects",
+    "  ?.map((project) => {",
+    "    const patterns = project.test?.include ?? defaultInclude;",
+    "    return {",
+    "      ...project,",
+    "      test: {",
+    "        ...project.test,",
+    "        include: include.filter((file) =>",
+    "          patterns.some((pattern) => matchesGlob(file, pattern)),",
+    "        ),",
+    "      },",
+    "    };",
+    "  })",
+    "  .filter(",
+    "    (project, index, all) =>",
+    "      project.test.include.length > 0 ||",
+    "      (index === 0 && all.every((other) => other.test.include.length === 0)),",
+    "  );",
+    "export default {",
+    "  ...resolved,",
+    "  test: {",
+    "    ...resolved.test,",
+    "    ...(projects ? { projects } : { include }),",
+    "  },",
+    "};",
+    "",
+  ].join("\n");
+}
+
+export function filterRelatedTests(
+  testFiles: string[],
+  mutatedFiles: string[],
+  excludePatterns: string[],
+): string[] {
+  const ownerNames = mutatedFiles.map((file) =>
+    basename(file).replace(/\.[cm]?[jt]sx?$/, ""),
+  );
+  return testFiles.filter((testFile) => {
+    const testName = basename(testFile);
+    const isOwner = ownerNames.some((name) => testName.startsWith(name));
+    const isExcluded = excludePatterns.some((pattern) =>
+      matchesGlob(testFile, pattern),
+    );
+    return isOwner || !isExcluded;
+  });
 }

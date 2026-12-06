@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import organizationsPl from "../../i18n/pl.json";
 import type { SwitchableOrganization } from "../../contracts/organization-switcher.types";
@@ -44,7 +44,7 @@ function renderSwitcher(
   activeOrganizationId: string,
 ) {
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale="pl"
       messages={{ ...coreMessages, organizations: organizationsPl }}
     >
@@ -52,7 +52,7 @@ function renderSwitcher(
         organizations={organizations}
         activeOrganizationId={activeOrganizationId}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

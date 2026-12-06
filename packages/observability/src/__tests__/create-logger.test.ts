@@ -4,6 +4,8 @@ import {
   LoggerProvider,
   SimpleLogRecordProcessor,
 } from "@opentelemetry/sdk-logs";
+import { test } from "@fast-check/vitest";
+import fc from "fast-check";
 import {
   afterAll,
   afterEach,
@@ -37,6 +39,7 @@ async function finishedRecords() {
 function stubDevelopmentWithoutEndpoint() {
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
+  vi.stubEnv("LOG_LEVEL", "");
 }
 
 beforeAll(() => {
@@ -254,6 +257,10 @@ describe("createLogger: console output outside production without an OTLP endpoi
 });
 
 describe("createLogger: no console output", () => {
+  beforeEach(() => {
+    vi.stubEnv("LOG_LEVEL", "");
+  });
+
   it("OTLP endpoint set → nothing printed at any level", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
@@ -323,5 +330,209 @@ describe("createLogger: environment is read when the logger is created", () => {
     logger.error("Failed");
 
     expect(output.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("createLogger: LOG_LEVEL", () => {
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
+  });
+
+  it("silent → nothing printed at any level", () => {
+    vi.stubEnv("LOG_LEVEL", "silent");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("Debug", { a: 1 });
+    logger.info("Info", { a: 1 });
+    logger.warn("Warn", { a: 1 });
+    logger.error("Boom", { a: 1 });
+
+    expect(output.log).toHaveBeenCalledTimes(0);
+    expect(output.warn).toHaveBeenCalledTimes(0);
+    expect(output.error).toHaveBeenCalledTimes(0);
+  });
+
+  it("silent → the OpenTelemetry record is still emitted with body Boom and severity ERROR", async () => {
+    vi.stubEnv("LOG_LEVEL", "silent");
+    spyOnConsole();
+
+    createLogger("billing").error("Boom", { a: 1 });
+
+    const records = await finishedRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].body).toBe("Boom");
+    expect(records[0].severityText).toBe("ERROR");
+    expect(records[0].attributes).toStrictEqual({ a: 1 });
+  });
+
+  it("silent → every level still emits an OpenTelemetry record", async () => {
+    vi.stubEnv("LOG_LEVEL", "silent");
+    spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("d");
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e");
+
+    const records = await finishedRecords();
+    expect(records.map((record) => record.severityText)).toEqual([
+      "DEBUG",
+      "INFO",
+      "WARN",
+      "ERROR",
+    ]);
+  });
+
+  it("warn → info is not printed, warn and error are", () => {
+    vi.stubEnv("LOG_LEVEL", "warn");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.info("a");
+    logger.warn("b");
+    logger.error("c");
+
+    expect(output.log).not.toHaveBeenCalled();
+    expect(output.warn.mock.calls).toEqual([["[WARN] b"]]);
+    expect(output.error.mock.calls).toEqual([["[ERROR] c"]]);
+  });
+
+  it("warn → debug is not printed", () => {
+    vi.stubEnv("LOG_LEVEL", "warn");
+    const output = spyOnConsole();
+
+    createLogger("billing").debug("a");
+
+    expect(output.log).not.toHaveBeenCalled();
+  });
+
+  it("error → only error is printed", () => {
+    vi.stubEnv("LOG_LEVEL", "error");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("a");
+    logger.info("b");
+    logger.warn("c");
+    logger.error("d");
+
+    expect(output.log).not.toHaveBeenCalled();
+    expect(output.warn).not.toHaveBeenCalled();
+    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
+  });
+
+  it("info → debug is not printed, info warn and error are", () => {
+    vi.stubEnv("LOG_LEVEL", "info");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("a");
+    logger.info("b");
+    logger.warn("c");
+    logger.error("d");
+
+    expect(output.log.mock.calls).toEqual([["[INFO] b"]]);
+    expect(output.warn.mock.calls).toEqual([["[WARN] c"]]);
+    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
+  });
+
+  it("debug → every level is printed", () => {
+    vi.stubEnv("LOG_LEVEL", "debug");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("a");
+    logger.info("b");
+    logger.warn("c");
+    logger.error("d");
+
+    expect(output.log.mock.calls).toEqual([["[DEBUG] a"], ["[INFO] b"]]);
+    expect(output.warn.mock.calls).toEqual([["[WARN] c"]]);
+    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
+  });
+
+  it("a level that filters console output does not filter OpenTelemetry records", async () => {
+    vi.stubEnv("LOG_LEVEL", "error");
+    spyOnConsole();
+
+    createLogger("billing").info("Started");
+
+    expect(await finishedRecords()).toHaveLength(1);
+  });
+
+  it("unset in NODE_ENV=test → warn prints", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("LOG_LEVEL", undefined);
+    const output = spyOnConsole();
+
+    createLogger("billing").warn("Careful");
+
+    expect(output.warn.mock.calls).toEqual([["[WARN] Careful"]]);
+  });
+
+  it("unset → debug prints too", () => {
+    vi.stubEnv("LOG_LEVEL", undefined);
+    const output = spyOnConsole();
+
+    createLogger("billing").debug("Verbose");
+
+    expect(output.log.mock.calls).toEqual([["[DEBUG] Verbose"]]);
+  });
+
+  it("an unknown value in NODE_ENV=test → warn prints like when unset", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("LOG_LEVEL", "loud");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+
+    logger.debug("Verbose");
+    logger.warn("Careful");
+
+    expect(output.log.mock.calls).toEqual([["[DEBUG] Verbose"]]);
+    expect(output.warn.mock.calls).toEqual([["[WARN] Careful"]]);
+  });
+
+  it("the level is read when logging, not when the logger is created", () => {
+    vi.stubEnv("LOG_LEVEL", "debug");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+    vi.stubEnv("LOG_LEVEL", "silent");
+
+    logger.error("Late");
+
+    expect(output.error).not.toHaveBeenCalled();
+  });
+
+  it("a logger created under silent prints once LOG_LEVEL is lifted", () => {
+    vi.stubEnv("LOG_LEVEL", "silent");
+    const output = spyOnConsole();
+    const logger = createLogger("billing");
+    vi.stubEnv("LOG_LEVEL", "debug");
+
+    logger.error("Visible");
+
+    expect(output.error.mock.calls).toEqual([["[ERROR] Visible"]]);
+  });
+
+  test.prop([
+    fc
+      .string()
+      .filter(
+        (value) =>
+          !["silent", "debug", "info", "warn", "error"].includes(
+            value.trim().toLowerCase(),
+          ),
+      ),
+  ])("any unrecognised value behaves as unset: info prints once", (level) => {
+    vi.stubEnv("LOG_LEVEL", level);
+    const output = spyOnConsole();
+
+    createLogger("billing").info("Started");
+
+    expect(output.log.mock.calls).toEqual([["[INFO] Started"]]);
+    vi.restoreAllMocks();
   });
 });

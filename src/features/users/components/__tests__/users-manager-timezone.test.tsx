@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
 import { usersMessages } from "./messages";
 
@@ -40,7 +40,7 @@ const USER: UserAccountListItem = {
 
 function renderIn(timezone: string) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <TimezoneProvider timezone={timezone}>
         <UsersManager
           users={[USER]}
@@ -52,7 +52,7 @@ function renderIn(timezone: string) {
           multiOrg={false}
         />
       </TimezoneProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import plMessages from "@/app/messages/pl.json";
 import enMessages from "@/app/messages/en.json";
 import { ServiceModeProvider } from "../service-mode-provider";
@@ -14,7 +14,7 @@ function renderBanner({
   locale?: "pl" | "en";
 }) {
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale={locale}
       messages={locale === "pl" ? plMessages : enMessages}
     >
@@ -25,7 +25,7 @@ function renderBanner({
       >
         <ServiceModeBanner />
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -55,9 +55,9 @@ describe("ServiceModeBanner", () => {
 
   it("bez providera nic nie renderuje", () => {
     const { container } = render(
-      <NextIntlClientProvider locale="pl" messages={plMessages}>
+      <TestIntlProvider locale="pl" messages={plMessages}>
         <ServiceModeBanner />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(container).toBeEmptyDOMElement();

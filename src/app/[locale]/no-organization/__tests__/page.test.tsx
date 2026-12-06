@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import organizationsPl from "@/features/organizations/i18n/pl.json";
 
@@ -65,12 +65,12 @@ const params = Promise.resolve({ locale: "pl" });
 async function renderPage() {
   const page = await NoOrganizationPage({ params });
   return render(
-    <NextIntlClientProvider
+    <TestIntlProvider
       locale="pl"
       messages={{ ...coreMessages, organizations: organizationsPl }}
     >
       {page}
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

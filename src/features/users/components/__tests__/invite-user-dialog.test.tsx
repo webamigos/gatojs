@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { usersMessages } from "./messages";
 
@@ -47,15 +47,15 @@ const OWNER: AccessContext = {
 
 function renderDialog() {
   return render(
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <InviteUserDialog viewer={OWNER} />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
 function renderDialogInServiceMode(active: boolean) {
   return render(
-    <NextIntlClientProvider locale="pl" messages={usersMessages}>
+    <TestIntlProvider locale="pl" messages={usersMessages}>
       <ServiceModeProvider
         active={active}
         organizationId="org-7"
@@ -63,7 +63,7 @@ function renderDialogInServiceMode(active: boolean) {
       >
         <InviteUserDialog viewer={OWNER} />
       </ServiceModeProvider>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 

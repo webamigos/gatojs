@@ -2,8 +2,10 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  filterRelatedTests,
   mutateSpecs,
   parseDiffRanges,
+  relatedVitestConfigSource,
   splitIntoGroups,
   taskStrykerConfig,
 } from "../mutation-task";
@@ -187,6 +189,7 @@ describe("taskStrykerConfig", () => {
       testRunner: "vitest",
       incremental: false,
       force: true,
+      dryRunTimeoutMinutes: 30,
       checkers: [],
       mutate: ["src/a.ts:11-13"],
       concurrency: 2,
@@ -266,4 +269,53 @@ describe("splitIntoGroups", () => {
       ).toBe(true);
     },
   );
+});
+
+describe("filterRelatedTests", () => {
+  const related = [
+    "src/commands/__tests__/remove.test.ts",
+    "src/commands/__tests__/update.test.ts",
+    "src/generate/__tests__/generate.test.ts",
+  ];
+
+  it("drops excluded tests", () => {
+    expect(
+      filterRelatedTests(
+        related,
+        ["src/generate/index.ts"],
+        ["src/commands/__tests__/*.ts"],
+      ),
+    ).toEqual(["src/generate/__tests__/generate.test.ts"]);
+  });
+
+  it("keeps an excluded test named after a mutated file", () => {
+    expect(
+      filterRelatedTests(
+        related,
+        ["src/commands/remove.ts"],
+        ["src/commands/__tests__/*.ts"],
+      ),
+    ).toEqual([
+      "src/commands/__tests__/remove.test.ts",
+      "src/generate/__tests__/generate.test.ts",
+    ]);
+  });
+
+  it("keeps everything without exclude patterns", () => {
+    expect(filterRelatedTests(related, ["src/a.ts"], [])).toEqual(related);
+  });
+});
+
+describe("relatedVitestConfigSource", () => {
+  it("keeps one project with an empty include when no test is selected", () => {
+    const source = relatedVitestConfigSource("./base", []);
+    expect(source).toContain("index === 0 && all.every");
+    expect(source).toContain("const include = [];");
+  });
+
+  it("sets the top-level include only when the base has no projects", () => {
+    const source = relatedVitestConfigSource(undefined, ["a.test.ts"]);
+    expect(source).toContain('const include = ["a.test.ts"];');
+    expect(source).toContain("projects ? { projects } : { include }");
+  });
 });

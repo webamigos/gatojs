@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import legalPl from "../../i18n/pl.json";
 import type { LegalConfig } from "../../legal-config";
@@ -45,9 +45,9 @@ const config: LegalConfig = {
 
 function withIntl(node: ReactNode) {
   return (
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       {node}
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 

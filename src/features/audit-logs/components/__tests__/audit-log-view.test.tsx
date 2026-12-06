@@ -10,7 +10,7 @@ import {
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import auditLogsPl from "../../i18n/pl.json";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -86,13 +86,13 @@ function renderView(rows: AuditLogRow[]) {
     pageSize: 25,
   };
   return render(
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <AuditLogView
         result={result}
         filters={FILTERS}
         actors={[{ id: "u1", name: "Jan Kowalski" }]}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 }
 
@@ -161,9 +161,9 @@ describe("AuditLogView", () => {
         pageSize: 25,
       };
       const tree = (filters: AuditLogFilters) => (
-        <NextIntlClientProvider locale="pl" messages={messages}>
+        <TestIntlProvider locale="pl" messages={messages}>
           <AuditLogView result={emptyResult} filters={filters} actors={[]} />
-        </NextIntlClientProvider>
+        </TestIntlProvider>
       );
       const { rerender } = render(tree({ ...FILTERS, [key]: value }));
       expect(screen.getByLabelText(label)).toHaveValue(value);
@@ -185,9 +185,9 @@ const EMPTY_RESULT: PaginatedResult<AuditLogRow> = {
 
 function filterTree(filters: AuditLogFilters) {
   return (
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       <AuditLogView result={EMPTY_RESULT} filters={filters} actors={[]} />
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 
@@ -313,7 +313,7 @@ describe("AuditLogView: kolumna daty", () => {
 
   function oneRowTree() {
     return (
-      <NextIntlClientProvider locale="pl" messages={messages}>
+      <TestIntlProvider locale="pl" messages={messages}>
         <TimezoneProvider timezone="Europe/Warsaw">
           <AuditLogView
             result={{
@@ -327,7 +327,7 @@ describe("AuditLogView: kolumna daty", () => {
             actors={[]}
           />
         </TimezoneProvider>
-      </NextIntlClientProvider>
+      </TestIntlProvider>
     );
   }
 

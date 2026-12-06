@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot, type Root } from "react-dom/client";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import legalPl from "../../i18n/pl.json";
 import type { LegalConfig } from "../../legal-config";
@@ -44,9 +44,9 @@ const storedChoice = '{"v":2,"c":{"analytics":true,"marketing":false},"t":1}';
 
 function withIntl(node: ReactNode) {
   return (
-    <NextIntlClientProvider locale="pl" messages={messages}>
+    <TestIntlProvider locale="pl" messages={messages}>
       {node}
-    </NextIntlClientProvider>
+    </TestIntlProvider>
   );
 }
 
