@@ -21,6 +21,8 @@ npm run admin:create -- --email <email>
 npm run dev
 ```
 
+Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt Compose, wolne porty, schemat bazy i aplikacja).
+
 1. `cp .env.example .env` — ustaw `BETTER_AUTH_SECRET` (min. 32 znaki, np. `openssl rand -base64 32`).
    Zrób to przed `docker compose up -d`, bo Compose czyta z `.env` porty (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
 2. `docker compose up -d` — PostgreSQL 16 (`localhost:5432`) i mailpit (UI `http://localhost:8025`, SMTP `localhost:1025`).

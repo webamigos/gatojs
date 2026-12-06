@@ -4,21 +4,22 @@ Thanks for your interest. GatoJS is a Next.js kit: a working application (core p
 
 > GatoJS is moving from an internal kit to an open-source project. Parts of the documentation are still in Polish and are being translated; English is the language for all new content.
 
+## Run it locally
+
+1. Prerequisites: Node per `.nvmrc`, Docker running.
+2. `npm ci` (`postinstall` links skills and runs `prisma generate`).
+3. `npm run dev:local` creates `.env`, starts the stack in its own Compose project on free ports, applies the schema, and starts the app (plus the worker when `jobs` is installed).
+4. In a second terminal: `npm run admin:create -- --email you@example.com --role superadmin` (the password is printed once).
+5. Open the URLs the command prints: the app, Mailpit UI and, with `jobs`, the jobs admin.
+6. `npm run dev:local -- --down` stops the containers (data kept); `npm run dev:local -- --reset` deletes the local data after confirmation.
+
+The getting-started guide is https://docs.gatojs.com/quickstart.
+
 ## Before you start
 
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Read [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md). They are the rules for humans and AI agents alike: data access through `getOrgContext()` and an `organizationId` filter, the service mode contract, no code comments except `// WHY:`, no edits to generated files.
 - Kit-only rules (the CLI, manifests, releases) are in [`gato/CLAUDE.md`](gato/CLAUDE.md). New decisions are ADRs in [`docs/adrs/`](docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log); known gotchas are in [`docs/lessons.md`](docs/lessons.md).
-
-## Development
-
-```bash
-npm ci
-docker compose up -d          # Postgres and mailpit
-npm run dev                   # http://localhost:3000
-```
-
-The getting-started guide is https://docs.gatojs.com/quickstart.
 
 ## Pull requests
 
