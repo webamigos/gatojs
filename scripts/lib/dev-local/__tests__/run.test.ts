@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runDevLocal } from "../run";
 
 const exampleEnv =
-  "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/x\nSMTP_URL=smtp://localhost:1025\nAPP_URL=http://localhost:3000\n";
+  "DATABASE_URL=postgresql://localhost:5432/x\nSMTP_URL=smtp://localhost:1025\nAPP_URL=http://localhost:3000\n";
 
 const makeRoot = (
   modules: Record<string, object>,
@@ -61,7 +61,7 @@ describe("runDevLocal", () => {
     expect(deps.start.mock.calls[0][0].map((c) => c.name)).toEqual(["app"]);
     expect(code).toBe(130);
     expect(readFileSync(join(root, ".env"), "utf8")).toBe(
-      "DATABASE_URL=postgresql://postgres:postgres@localhost:5470/x\nSMTP_URL=smtp://localhost:1045\nAPP_URL=http://localhost:3000\nDB_PORT=5470\nMAILPIT_UI_PORT=8045\nMAILPIT_SMTP_PORT=1045\n",
+      "DATABASE_URL=postgresql://localhost:5470/x\nSMTP_URL=smtp://localhost:1045\nAPP_URL=http://localhost:3000\nDB_PORT=5470\nMAILPIT_UI_PORT=8045\nMAILPIT_SMTP_PORT=1045\n",
     );
   });
 

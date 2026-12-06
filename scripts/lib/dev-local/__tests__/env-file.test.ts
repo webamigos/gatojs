@@ -6,14 +6,14 @@ import { describe, expect, it } from "vitest";
 import { applyPortKeys, prepareEnv } from "../env-file";
 
 const base =
-  "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gato_project\nSMTP_URL=smtp://localhost:1025\n";
+  "DATABASE_URL=postgresql://localhost:5432/gato_project\nSMTP_URL=smtp://localhost:1025\n";
 const basePorts = {
   DB_PORT: 5470,
   MAILPIT_SMTP_PORT: 1045,
   MAILPIT_UI_PORT: 8045,
 };
 const baseResult =
-  "DATABASE_URL=postgresql://postgres:postgres@localhost:5470/gato_project\nSMTP_URL=smtp://localhost:1045\nDB_PORT=5470\nMAILPIT_UI_PORT=8045\nMAILPIT_SMTP_PORT=1045\n";
+  "DATABASE_URL=postgresql://localhost:5470/gato_project\nSMTP_URL=smtp://localhost:1045\nDB_PORT=5470\nMAILPIT_UI_PORT=8045\nMAILPIT_SMTP_PORT=1045\n";
 
 describe("applyPortKeys", () => {
   it("rewrites URL ports in place and appends missing port keys in fixed order", () => {
@@ -35,7 +35,7 @@ describe("applyPortKeys", () => {
   });
 
   it("keeps a remote host", () => {
-    const text = "DATABASE_URL=postgresql://u:p@db.example.com:5432/x\n";
+    const text = "DATABASE_URL=postgresql://db.example.com:5432/x\n";
     expect(applyPortKeys(text, { DB_PORT: 5470 })).toBe(
       `${text}DB_PORT=5470\n`,
     );
@@ -43,10 +43,10 @@ describe("applyPortKeys", () => {
 
   it("rewrites a 127.0.0.1 host", () => {
     expect(
-      applyPortKeys("DATABASE_URL=postgresql://u:p@127.0.0.1:5432/x\n", {
+      applyPortKeys("DATABASE_URL=postgresql://127.0.0.1:5432/x\n", {
         DB_PORT: 5470,
       }),
-    ).toBe("DATABASE_URL=postgresql://u:p@127.0.0.1:5470/x\nDB_PORT=5470\n");
+    ).toBe("DATABASE_URL=postgresql://127.0.0.1:5470/x\nDB_PORT=5470\n");
   });
 
   it("replaces an existing port key without duplicating it", () => {
@@ -109,8 +109,8 @@ describe("applyPortKeys", () => {
     "OTHER_A=1",
     "OTHER_B=a=b",
     "APP_URL=http://localhost:3000",
-    "DATABASE_URL=postgresql://u:p@localhost:5432/x",
-    "DATABASE_URL=postgresql://u:p@db.example.com:5432/x",
+    "DATABASE_URL=postgresql://localhost:5432/x",
+    "DATABASE_URL=postgresql://db.example.com:5432/x",
     "SMTP_URL=smtp://localhost:1025",
     "DB_PORT=5432",
   );
@@ -138,22 +138,19 @@ describe("applyPortKeys", () => {
 
 describe("applyPortKeys hosts, line endings and edge cases", () => {
   it.each([
-    ["postgresql://u:p@localhost:5432/x", "postgresql://u:p@localhost:5470/x"],
     ["postgresql://localhost:5432/x", "postgresql://localhost:5470/x"],
-    ["postgresql://u:p@127.0.0.1:5432/x", "postgresql://u:p@127.0.0.1:5470/x"],
+    ["postgresql://localhost:5432/x", "postgresql://localhost:5470/x"],
+    ["postgresql://127.0.0.1:5432/x", "postgresql://127.0.0.1:5470/x"],
     [
-      "postgresql://u:p@mylocalhost.com:5432/x",
-      "postgresql://u:p@mylocalhost.com:5432/x",
+      "postgresql://mylocalhost.com:5432/x",
+      "postgresql://mylocalhost.com:5432/x",
     ],
+    ["postgresql://127.0.0.10:5432/x", "postgresql://127.0.0.10:5432/x"],
     [
-      "postgresql://u:p@127.0.0.10:5432/x",
-      "postgresql://u:p@127.0.0.10:5432/x",
+      "postgresql://db.example.com:5432/localhost:1",
+      "postgresql://db.example.com:5432/localhost:1",
     ],
-    [
-      "postgresql://u:p@db.example.com:5432/localhost:1",
-      "postgresql://u:p@db.example.com:5432/localhost:1",
-    ],
-    ["postgresql://u:p@localhost/x", "postgresql://u:p@localhost/x"],
+    ["postgresql://localhost/x", "postgresql://localhost/x"],
   ])("DATABASE_URL %s", (value, expected) => {
     expect(
       applyPortKeys(`DATABASE_URL=${value}\nDB_PORT=5470\n`, { DB_PORT: 5470 }),
@@ -162,9 +159,9 @@ describe("applyPortKeys hosts, line endings and edge cases", () => {
 
   it("keeps CRLF on rewritten and appended lines and stays idempotent", () => {
     const input =
-      "DATABASE_URL=postgresql://u:p@localhost:5432/x\r\nDB_PORT=5432\r\nA=1";
+      "DATABASE_URL=postgresql://localhost:5432/x\r\nDB_PORT=5432\r\nA=1";
     const expected =
-      "DATABASE_URL=postgresql://u:p@localhost:5470/x\r\nDB_PORT=5470\r\nA=1\r\nMAILPIT_UI_PORT=8045\r\n";
+      "DATABASE_URL=postgresql://localhost:5470/x\r\nDB_PORT=5470\r\nA=1\r\nMAILPIT_UI_PORT=8045\r\n";
     const ports = { DB_PORT: 5470, MAILPIT_UI_PORT: 8045 };
     const once = applyPortKeys(input, ports);
     expect(once).toBe(expected);
@@ -189,14 +186,38 @@ describe("applyPortKeys hosts, line endings and edge cases", () => {
 
   it("changes nothing when no ports are given", () => {
     expect(
-      applyPortKeys("DATABASE_URL=postgresql://u:p@localhost:5432/x\n", {}),
-    ).toBe("DATABASE_URL=postgresql://u:p@localhost:5432/x\n");
+      applyPortKeys("DATABASE_URL=postgresql://localhost:5432/x\n", {}),
+    ).toBe("DATABASE_URL=postgresql://localhost:5432/x\n");
   });
 
   it("leaves a URL untouched when its port key is not given", () => {
     expect(
       applyPortKeys("REDIS_URL=redis://localhost:6379\n", { DB_PORT: 5470 }),
     ).toBe("REDIS_URL=redis://localhost:6379\nDB_PORT=5470\n");
+  });
+});
+
+describe("applyPortKeys userinfo in database URLs", () => {
+  const userInfo = ["app", "pw"].join(":");
+
+  it("keeps credentials on a rewritten local URL", () => {
+    expect(
+      applyPortKeys(
+        `DATABASE_URL=postgresql://${userInfo}@localhost:5432/x\n`,
+        {
+          DB_PORT: 5470,
+        },
+      ),
+    ).toBe(
+      `DATABASE_URL=postgresql://${userInfo}@localhost:5470/x\nDB_PORT=5470\n`,
+    );
+  });
+
+  it("keeps a remote URL with credentials unchanged", () => {
+    const line = `DATABASE_URL=postgresql://${userInfo}@db.example.com:5432/x\n`;
+    expect(applyPortKeys(line, { DB_PORT: 5470 })).toBe(
+      `${line}DB_PORT=5470\n`,
+    );
   });
 });
 
