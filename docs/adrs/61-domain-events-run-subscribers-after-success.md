@@ -87,4 +87,4 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 
 ## Amendment (user suspension, 2026-12-06)
 
-- Core declares four events, emitted by the `users` commands after the transaction commits: `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` and `users.sessions-revoked` (each with `{ userId }` plus its own fields in `core-events.ts`). No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
+- Core declares four events, emitted by the `users` commands after the transaction commits: `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` `{ userId }` and `users.sessions-revoked` `{ userId }`. No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
