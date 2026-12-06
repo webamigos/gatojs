@@ -45,6 +45,7 @@ const MEMBERS = [
     name: "Jan Kowalski",
     email: "jan@example.com",
     role: "owner",
+    suspended: false,
   },
   {
     memberId: "m-2",
@@ -52,6 +53,7 @@ const MEMBERS = [
     name: "Anna Nowak",
     email: "anna@example.com",
     role: "member",
+    suspended: false,
   },
 ];
 

@@ -31,6 +31,7 @@
   "set-password-expired-title": "Link wygasł",
   "set-password-expired-description": "Ten link jest nieprawidłowy lub wygasł. Poproś o nowy przez formularz logowania.",
   "error-sign-in": "Nie udało się zalogować",
+  "error-suspended": "Twoje konto jest zawieszone. Skontaktuj się z administratorem.",
   "error-sign-up": "Nie udało się utworzyć konta",
   "sign-up-success": "Konto zostało utworzone. Zaloguj się.",
   "error-send-reset": "Nie udało się wysłać linku resetującego",

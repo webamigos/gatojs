@@ -36,6 +36,9 @@ const USER: UserAccountListItem = {
   role: "user",
   emailVerified: true,
   createdAt: new Date("2026-03-29T01:30:00Z"),
+  suspended: false,
+  banReason: null,
+  banExpires: null,
 };
 
 function renderIn(timezone: string) {
