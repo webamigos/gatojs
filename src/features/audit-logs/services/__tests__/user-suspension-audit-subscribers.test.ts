@@ -13,9 +13,9 @@ interface Subscriber {
 
 function only(name: string): Subscriber {
   const entry = (organizationAuditSubscribers as Record<string, unknown>)[name];
-  const list = (
-    entry === undefined ? [] : Array.isArray(entry) ? entry : [entry]
-  ) as Subscriber[];
+  const list = [entry]
+    .flat()
+    .filter((item) => item !== undefined) as Subscriber[];
   expect(list).toHaveLength(1);
   return list[0];
 }

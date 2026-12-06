@@ -19,9 +19,14 @@ beforeEach(async () => {
   target = await createUser({ email: "target@a.example" });
   orgA = await createOrganization({
     name: "Org A",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
     members: [{ userId: target.id, role: "member" }],
   });
-  orgB = await createOrganization({ name: "Org B", members: [] });
+  orgB = await createOrganization({
+    name: "Org B",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members: [],
+  });
 });
 
 afterAll(async () => {
