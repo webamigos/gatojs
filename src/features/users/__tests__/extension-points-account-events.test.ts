@@ -11,21 +11,26 @@ const manifest = JSON.parse(
 };
 
 describe("users extension points", () => {
-  it.each(["users.banned", "users.unbanned"])(
-    "lists %s as a stable event with a description",
-    (name) => {
-      expect(manifest.events[name]?.stability).toBe("stable");
-      expect(manifest.events[name]?.description.length).toBeGreaterThan(0);
-    },
-  );
+  it.each([
+    "users.banned",
+    "users.unbanned",
+    "users.password-reset-sent",
+    "users.sessions-revoked",
+  ])("lists %s as a stable event with a description", (name) => {
+    expect(manifest.events[name]?.stability).toBe("stable");
+    expect(manifest.events[name]?.description.length).toBeGreaterThan(0);
+  });
 
-  it.each(["users.invite", "users.ban", "users.unban"])(
-    "lists the command %s as stable with a description",
-    (key) => {
-      expect(manifest.commands[key]?.stability).toBe("stable");
-      expect(manifest.commands[key]?.description.length).toBeGreaterThan(0);
-    },
-  );
+  it.each([
+    "users.invite",
+    "users.ban",
+    "users.unban",
+    "users.send-password-reset",
+    "users.revoke-sessions",
+  ])("lists the command %s as stable with a description", (key) => {
+    expect(manifest.commands[key]?.stability).toBe("stable");
+    expect(manifest.commands[key]?.description.length).toBeGreaterThan(0);
+  });
 
   it("keeps the invitation events", () => {
     expect(Object.keys(manifest.events)).toEqual(
@@ -37,21 +42,25 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the three commands", () => {
+  it("lists exactly the five commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
+      "users.revoke-sessions",
+      "users.send-password-reset",
       "users.unban",
     ]);
   });
 });
 
 describe("users module", () => {
-  it("declares exactly the invite, ban and unban commands in this order", () => {
+  it("declares exactly the five commands in this order", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
       "users.unban",
+      "users.send-password-reset",
+      "users.revoke-sessions",
     ]);
   });
 });

@@ -196,11 +196,13 @@ beforeEach(() => {
 });
 
 describe("users module declares its commands", () => {
-  it("module.ts declares the users.invite command first, then ban and unban", () => {
+  it("module.ts declares the users.invite command first, then the four account commands", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
       "users.unban",
+      "users.send-password-reset",
+      "users.revoke-sessions",
     ]);
   });
 });

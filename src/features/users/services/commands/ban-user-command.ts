@@ -19,6 +19,7 @@ import {
   banUserSchema,
 } from "../../contracts/user-suspension.schemas";
 import { applyBan } from "./account-write";
+import { hasSecondaryStorage } from "./has-secondary-storage";
 import { resolveAccountAction } from "./resolve-account-action";
 import { translateUsersResult } from "./translate-users-result";
 
@@ -31,12 +32,6 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 function failure(error: UsersMessageKey): BanUserResult {
   return { success: false, error };
-}
-
-async function hasSecondaryStorage(): Promise<boolean> {
-  const { auth } = await import("@/shared/lib/auth");
-  const options: object = auth.options;
-  return "secondaryStorage" in options && Boolean(options.secondaryStorage);
 }
 
 async function refusalAfterLostWrite(
