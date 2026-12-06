@@ -13,6 +13,7 @@ const {
   authOptions,
   hookStore,
   emitted,
+  rawEmits,
 } = vi.hoisted(() => ({
   mockPrisma: {
     user: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
@@ -29,6 +30,7 @@ const {
   authOptions: { secondaryStorage: undefined as unknown },
   hookStore: { entries: [] as RegisteredCommandHook[] },
   emitted: [] as unknown[],
+  rawEmits: [] as { name: string; payload: unknown }[],
 }));
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -45,6 +47,18 @@ vi.mock("@/shared/lib/auth/password-reset-url", () => ({
 vi.mock("@/shared/lib/mailer", () => ({
   sendPasswordResetEmail: (input: unknown) => mockSendMail(input),
 }));
+vi.mock("@/shared/lib/events", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/shared/lib/events")>();
+  return {
+    ...original,
+    emitEvent: (
+      ...args: Parameters<typeof original.emitEvent>
+    ): ReturnType<typeof original.emitEvent> => {
+      rawEmits.push({ name: args[1], payload: args[2] });
+      return original.emitEvent(...args);
+    },
+  };
+});
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
@@ -57,7 +71,9 @@ vi.mock(
 );
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
-    throw new Error("NEXT_REDIRECT");
+    throw Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+    });
   }),
 }));
 vi.mock("@/server-registry.generated", () => ({
@@ -161,6 +177,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   hookStore.entries.length = 0;
   emitted.length = 0;
+  rawEmits.length = 0;
   authOptions.secondaryStorage = undefined;
   translationState.locale = "pl";
   translationState.reject = false;
@@ -188,6 +205,9 @@ describe("users.send-password-reset: success", () => {
       to: "ann@example.com",
       resetUrl: RESET_URL,
     });
+    expect(rawEmits).toEqual([
+      { name: "users.password-reset-sent", payload: { userId: "u1" } },
+    ]);
     expect(emitted).toEqual([
       {
         name: "users.password-reset-sent",
@@ -401,6 +421,9 @@ describe("users.revoke-sessions: success", () => {
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
       where: { userId: "u1" },
     });
+    expect(rawEmits).toEqual([
+      { name: "users.sessions-revoked", payload: { userId: "u1" } },
+    ]);
     expect(emitted).toEqual([
       {
         name: "users.sessions-revoked",
@@ -670,13 +693,14 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       expectNothingHappened();
     });
 
-    it("no session at all is refused and nothing happens", async () => {
+    it("no session at all propagates the sign-in redirect before the context is read and nothing happens", async () => {
       mockGetSession.mockResolvedValue(null);
-      mockGetOrgContext.mockRejectedValue(new Error("no session"));
 
-      const result = await command.run(input);
+      await expect(command.run(input)).rejects.toMatchObject({
+        digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+      });
 
-      expect(result).toMatchObject({ success: false });
+      expect(mockGetOrgContext).not.toHaveBeenCalled();
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
