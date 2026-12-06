@@ -1,6 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
+  APIError,
   createAuthMiddleware,
   getAuthoritativeSessionFromCtx,
   getSessionFromCtx,
@@ -28,6 +29,7 @@ import {
   targetRoleOf,
 } from "./admin-guard";
 import { USER_ROLES } from "./roles";
+import { requiresAuthoritativeSession } from "./session-gate";
 import {
   assertGlobalAdmin,
   requiresGlobalAdminInSingleOrg,
@@ -67,6 +69,13 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
+        const session = await getAuthoritativeSessionFromCtx(ctx);
+        if (!session) {
+          throw new APIError("UNAUTHORIZED", { message: "Sesja wygasła" });
+        }
+        return;
+      }
       if (isGuardedAdminPath(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session && !ctx.request && !ctx.headers) {
