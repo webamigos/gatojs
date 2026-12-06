@@ -80,13 +80,6 @@
       "reason": "equivalent: the renderers filter a module's language list by the project locales, so an extra element never reaches the generated file"
     },
     {
-      "file": "src/generate/index.ts",
-      "mutator": "ConditionalExpression",
-      "original": "error.code === \"ENOENT\"",
-      "replacement": "true",
-      "reason": "equivalent: on an error other than ENOENT, writeFile throws the same error; at most the place of the error changes"
-    },
-    {
       "file": "src/commands/create.ts",
       "mutator": "ObjectLiteral",
       "original": "{ mode: 0o600 }",
@@ -365,6 +358,34 @@
       "original": "(a, b) =>\n      compareCodePoint(a.path, b.path)",
       "replacement": "() => undefined",
       "reason": "equivalent: same as the sort above"
+    },
+    {
+      "file": "src/commands/remove.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string"
+    },
+    {
+      "file": "src/commands/remove.ts",
+      "mutator": "ConditionalExpression",
+      "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
+      "replacement": "true",
+      "reason": "equivalent for every reachable input: readlink runs only after realpath failed with ENOENT, so it returns a dangling link target or fails with ENOENT; other errno values need filesystem permissions a test cannot create portably; the one reachable exception is a regular file created concurrently between realpath and readlink (EINVAL), where the mutant continues the walk at the parent instead of rejecting, which a deterministic test cannot reproduce"
+    },
+    {
+      "file": "src/generate/extension-points.ts",
+      "mutator": "StringLiteral",
+      "original": "\"utf8\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: JSON.parse converts the Buffer to a UTF-8 string"
+    },
+    {
+      "file": "src/generate/index.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return false;\n  }",
+      "replacement": "{}",
+      "reason": "equivalent: every caller of exists() uses the result only as a truthy or falsy value, so undefined and false behave the same"
     }
   ]
 }

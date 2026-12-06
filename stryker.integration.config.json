@@ -9,6 +9,7 @@
   "tsconfigFile": "tsconfig.json",
   "mutate": [
     "src/features/*/services/**/*.ts",
+    "src/features/jobs/outbox/**/*.ts",
     "src/shared/lib/auth/org-context.ts",
     "src/shared/lib/auth/require-module-access.ts",
     "!**/__tests__/**"
