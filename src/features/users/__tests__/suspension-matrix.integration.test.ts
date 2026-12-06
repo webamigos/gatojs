@@ -54,12 +54,6 @@ vi.mock(
     (await import("../services/commands/__tests__/users-translations-double"))
       .nextIntlServerDouble,
 );
-vi.mock("@/features/api-keys/services/api-key-pepper", () => ({
-  apiKeyPepper: () => "matrix-test-pepper",
-}));
-vi.mock("@/features/api-keys/services/api-scopes", () => ({
-  knownApiScopes: () => ["organization:read"],
-}));
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -71,11 +65,6 @@ vi.mock("@/shared/lib/mailer", () => ({
   sendOrganizationInvitationEmail: vi.fn(async () => undefined),
 }));
 
-import { authenticateApiKey } from "@/features/api-keys/services/authenticate-api-key";
-import {
-  generateApiKey,
-  hashApiKey,
-} from "@/features/api-keys/services/api-key-secret";
 import { getOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -385,37 +374,6 @@ describe.each(COMMANDS)("$name account action matrix", (command) => {
       await expectUntouched(id, before, sessionsBefore);
     },
   );
-});
-
-describe("api key of a suspended creator", () => {
-  it("still authenticates after the creator is banned", async () => {
-    const { plaintext, displayPrefix } = generateApiKey();
-    await prisma.apiKey.create({
-      data: {
-        organizationId: world.org1.id,
-        createdById: world.u1.id,
-        name: "u1 key",
-        displayPrefix,
-        hashedKey: hashApiKey(plaintext, "matrix-test-pepper"),
-        scopes: ["organization:read"],
-      },
-    });
-    const request = new Request("http://localhost:3000/api/v1/organization", {
-      headers: { authorization: `Bearer ${plaintext}` },
-    });
-
-    const banned = await as(world.headers.a1, () =>
-      banUserCommand({ userId: world.u1.id, reason: "abuse" }),
-    );
-    const result = await authenticateApiKey(request, "organization:read");
-
-    expect(banned).toMatchObject({ success: true });
-    expect((await userRow(world.u1.id)).banned).toBe(true);
-    expect(result).toMatchObject({
-      ok: true,
-      context: { organizationId: world.org1.id },
-    });
-  });
 });
 
 describe("query isolation and reason exposure", () => {

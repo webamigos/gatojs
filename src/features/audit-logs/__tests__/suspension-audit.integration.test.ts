@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
@@ -37,11 +35,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
-import { banUserCommand } from "../services/commands/ban-user-command";
-
-const auditLogsInstalled = existsSync(
-  resolve(process.cwd(), "src/features/audit-logs"),
-);
+import { banUserCommand } from "@/features/users/services/commands/ban-user-command";
 
 let world: {
   a1: { id: string };
@@ -92,7 +86,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe.skipIf(!auditLogsInstalled)("audit rows of a ban", () => {
+describe("audit rows of a ban", () => {
   it("a ban by a1 while org-1 is active writes one user.suspended row in org-1 and none in org-2", async () => {
     const result = await banUserCommand({
       userId: world.u1.id,
