@@ -1,0 +1,471 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { serializeSignedCookie } from "better-call";
+
+const { headerStore, domainEvents, mockSendMail } = vi.hoisted(() => ({
+  mockSendMail: vi.fn(),
+  headerStore: {
+    current: undefined as
+      import("node:async_hooks").AsyncLocalStorage<Headers> | undefined,
+  },
+  domainEvents: [] as unknown[],
+}));
+
+vi.mock("@/server-registry.generated", async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  headerStore.current = new AsyncLocalStorage<Headers>();
+  const record = (event: unknown) => {
+    domainEvents.push(event);
+  };
+  return {
+    gatoConfig: {},
+    env: (await import("@gatojs/env")).createEnv([]),
+    authPlugins: [],
+    auditSinks: [],
+    moduleCommandHooks: [],
+    moduleEvents: [],
+    moduleSubscribers: [
+      {
+        module: "probe",
+        value: {
+          "users.password-reset-sent": { id: "probe.reset-sent", run: record },
+          "users.sessions-revoked": { id: "probe.revoked", run: record },
+        },
+      },
+    ],
+  };
+});
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => headerStore.current?.getStore() ?? new Headers()),
+}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+vi.mock(
+  "next-intl/server",
+  async () =>
+    (await import("./users-translations-double")).nextIntlServerDouble,
+);
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+}));
+vi.mock("@/shared/lib/mailer", () => ({
+  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
+  sendPasswordResetEmail: (input: unknown) => mockSendMail(input),
+  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
+}));
+
+import { prisma } from "@/shared/lib/prisma";
+import {
+  createOrganization,
+  createSession,
+  createUser,
+  resetDatabase,
+} from "@/test/integration/database";
+import { auth } from "@/shared/lib/auth";
+import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
+import { sendPasswordResetCommand } from "../send-password-reset-command";
+import { MESSAGES, SERVICE_MODE_TEXT } from "./account-command-fixtures";
+import { translationState } from "./users-translations-double";
+
+type Ids = { id: string };
+
+let world: {
+  admin: Ids;
+  superadmin: Ids;
+  ownerB: Ids;
+  target: Ids;
+  otherAdmin: Ids;
+  bystander: Ids;
+  orgA: Ids;
+  orgB: Ids;
+  adminHeaders: Headers;
+  superadminHeaders: Headers;
+  ownerBHeaders: Headers;
+};
+
+async function headersFor(
+  userId: string,
+  activeOrganizationId: string,
+): Promise<Headers> {
+  const session = await createSession({ userId, activeOrganizationId });
+  const { token } = await prisma.session.findUniqueOrThrow({
+    where: { id: session.id },
+    select: { token: true },
+  });
+  const cookie = await serializeSignedCookie(
+    "better-auth.session_token",
+    token,
+    process.env.BETTER_AUTH_SECRET ?? "",
+  );
+  return new Headers({ cookie: cookie.split(";")[0] ?? "" });
+}
+
+function as<T>(headers: Headers, work: () => Promise<T>): Promise<T> {
+  const store = headerStore.current;
+  if (store === undefined) {
+    throw new Error("header store missing");
+  }
+  return store.run(headers, work);
+}
+
+function confirmationFor(organizationId: string) {
+  return { serviceModeConfirmed: true, organizationId };
+}
+
+async function sessionCount(userId: string): Promise<number> {
+  return prisma.session.count({ where: { userId } });
+}
+
+async function resetRowsFor(userId: string) {
+  return prisma.verification.findMany({
+    where: { value: userId, identifier: { startsWith: "reset-password:" } },
+  });
+}
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  domainEvents.length = 0;
+  mockSendMail.mockReset();
+  mockSendMail.mockResolvedValue({ data: null });
+  translationState.locale = "pl";
+  translationState.reject = false;
+  await resetDatabase();
+  const admin = await createUser({ email: "admin@a.example", role: "admin" });
+  const superadmin = await createUser({
+    email: "serwis@webamigos.example",
+    role: "superadmin",
+  });
+  const ownerB = await createUser({ email: "owner@b.example" });
+  const target = await createUser({ email: "target@b.example" });
+  const otherAdmin = await createUser({
+    email: "admin2@a.example",
+    role: "admin",
+  });
+  const bystander = await createUser({ email: "bystander@b.example" });
+  const orgA = await createOrganization({
+    name: "Org A",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    members: [
+      { userId: admin.id, role: "owner" },
+      { userId: otherAdmin.id, role: "admin" },
+    ],
+  });
+  const orgB = await createOrganization({
+    name: "Org B",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members: [
+      { userId: ownerB.id, role: "owner" },
+      { userId: target.id, role: "member" },
+      { userId: bystander.id, role: "member" },
+    ],
+  });
+  world = {
+    admin,
+    superadmin,
+    ownerB,
+    target,
+    otherAdmin,
+    bystander,
+    orgA,
+    orgB,
+    adminHeaders: await headersFor(admin.id, orgA.id),
+    superadminHeaders: await headersFor(superadmin.id, orgA.id),
+    ownerBHeaders: await headersFor(ownerB.id, orgB.id),
+  };
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("users.revoke-sessions on real Postgres", () => {
+  it("deletes only the target's sessions, across organizations, and emits one event with the admin's origin", async () => {
+    await headersFor(world.target.id, world.orgB.id);
+    await createSession({
+      userId: world.target.id,
+      activeOrganizationId: world.orgA.id,
+    });
+    const bystanderSessions = await sessionCount(world.bystander.id);
+    await headersFor(world.bystander.id, world.orgB.id);
+    const adminSessions = await sessionCount(world.admin.id);
+    expect(await sessionCount(world.target.id)).toBe(2);
+
+    const result = await as(world.adminHeaders, () =>
+      revokeUserSessionsCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+    });
+    expect(await sessionCount(world.target.id)).toBe(0);
+    expect(await sessionCount(world.bystander.id)).toBe(bystanderSessions + 1);
+    expect(await sessionCount(world.admin.id)).toBe(adminSessions);
+    expect(domainEvents).toEqual([
+      {
+        name: "users.sessions-revoked",
+        organizationId: world.orgA.id,
+        actorUserId: world.admin.id,
+        serviceMode: false,
+        payload: { userId: world.target.id },
+      },
+    ]);
+    expect(
+      await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { banned: true },
+      }),
+    ).toEqual({ banned: false });
+  });
+
+  it("the old session token no longer resolves to a session, even with the cookie cache disabled", async () => {
+    const targetHeaders = await headersFor(world.target.id, world.orgB.id);
+    const before = await auth.api.getSession({
+      headers: targetHeaders,
+      query: { disableCookieCache: true },
+    });
+    expect(before?.user.id).toBe(world.target.id);
+
+    await as(world.adminHeaders, () =>
+      revokeUserSessionsCommand({ userId: world.target.id }),
+    );
+
+    const after = await auth.api.getSession({
+      headers: targetHeaders,
+      query: { disableCookieCache: true },
+    });
+    expect(after).toBeNull();
+  });
+
+  it("an organization owner without a global admin role is denied and sessions stay", async () => {
+    await headersFor(world.target.id, world.orgB.id);
+
+    const result = await as(world.ownerBHeaders, () =>
+      revokeUserSessionsCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(await sessionCount(world.target.id)).toBe(1);
+    expect(domainEvents).toEqual([]);
+  });
+
+  it("an admin cannot revoke the sessions of a superadmin", async () => {
+    const before = await sessionCount(world.superadmin.id);
+
+    const result = await as(world.adminHeaders, () =>
+      revokeUserSessionsCommand({ userId: world.superadmin.id }),
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: MESSAGES.superadminTarget.pl,
+    });
+    expect(await sessionCount(world.superadmin.id)).toBe(before);
+    expect(domainEvents).toEqual([]);
+  });
+
+  it("a superadmin without membership needs the confirmation of the active organization", async () => {
+    await headersFor(world.target.id, world.orgB.id);
+
+    const refused = await as(world.superadminHeaders, () =>
+      revokeUserSessionsCommand({ userId: world.target.id }),
+    );
+    const wrongOrg = await as(world.superadminHeaders, () =>
+      revokeUserSessionsCommand(
+        { userId: world.target.id },
+        confirmationFor(world.orgB.id),
+      ),
+    );
+
+    expect(refused).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(wrongOrg).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(await sessionCount(world.target.id)).toBe(1);
+
+    const accepted = await as(world.superadminHeaders, () =>
+      revokeUserSessionsCommand(
+        { userId: world.target.id },
+        confirmationFor(world.orgA.id),
+      ),
+    );
+
+    expect(accepted).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+    });
+    expect(await sessionCount(world.target.id)).toBe(0);
+    expect(domainEvents).toEqual([
+      expect.objectContaining({
+        name: "users.sessions-revoked",
+        organizationId: world.orgA.id,
+        serviceMode: true,
+      }),
+    ]);
+  });
+
+  it("an unknown user id is not found and nothing is emitted", async () => {
+    const result = await as(world.adminHeaders, () =>
+      revokeUserSessionsCommand({ userId: "ghost" }),
+    );
+
+    expect(result).toEqual({ success: false, error: MESSAGES.userNotFound.pl });
+    expect(domainEvents).toEqual([]);
+  });
+});
+
+describe("users.send-password-reset on real Postgres", () => {
+  it("stores a reset token for the target, mails the generated link once and emits one event", async () => {
+    const result = await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+    });
+    const rows = await resetRowsFor(world.target.id);
+    expect(rows).toHaveLength(1);
+    const token = rows[0]?.identifier.slice("reset-password:".length) ?? "";
+    expect(token).toHaveLength(24);
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    const mail = mockSendMail.mock.calls[0]?.[0] as {
+      to: string;
+      resetUrl: string;
+    };
+    expect(mail.to).toBe("target@b.example");
+    expect(
+      mail.resetUrl.endsWith(
+        `/reset-password/${token}?callbackURL=%2Freset-password`,
+      ),
+    ).toBe(true);
+    expect(domainEvents).toEqual([
+      {
+        name: "users.password-reset-sent",
+        organizationId: world.orgA.id,
+        actorUserId: world.admin.id,
+        serviceMode: false,
+        payload: { userId: world.target.id },
+      },
+    ]);
+    expect(JSON.stringify(domainEvents)).not.toContain("target@b.example");
+  });
+
+  it("the mailed link goes through the better-auth reset route to the reset-password page with the token", async () => {
+    await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+    const mail = mockSendMail.mock.calls[0]?.[0] as { resetUrl: string };
+    const token = new URL(mail.resetUrl).pathname.split("/").at(-1);
+
+    const response = await auth.handler(new Request(mail.resetUrl));
+
+    expect(response.status).toBe(302);
+    const location = new URL(
+      response.headers.get("location") ?? "",
+      "http://localhost:3000",
+    );
+    expect(location.pathname).toBe("/reset-password");
+    expect(location.searchParams.get("token")).toBe(token);
+    expect(location.searchParams.get("error")).toBeNull();
+  });
+
+  it("a suspended target is allowed and keeps the suspension", async () => {
+    await prisma.user.update({
+      where: { id: world.target.id },
+      data: { banned: true, banReason: "fraud", banExpires: null },
+    });
+
+    const result = await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+    });
+    expect(
+      await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { banned: true, banReason: true },
+      }),
+    ).toEqual({ banned: true, banReason: "fraud" });
+  });
+
+  it("a failing mail is a success with the warning and no event", async () => {
+    mockSendMail.mockResolvedValue({ error: "x" });
+
+    const result = await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+      warning: "mail-failed",
+    });
+    expect(domainEvents).toEqual([]);
+  });
+
+  it("an organization owner without a global admin role is denied: no token, no mail", async () => {
+    const result = await as(world.ownerBHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(await resetRowsFor(world.target.id)).toEqual([]);
+    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(domainEvents).toEqual([]);
+  });
+
+  it("an admin cannot send a reset to a superadmin: no token, no mail", async () => {
+    const result = await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.superadmin.id }),
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: MESSAGES.superadminTarget.pl,
+    });
+    expect(await resetRowsFor(world.superadmin.id)).toEqual([]);
+    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(domainEvents).toEqual([]);
+  });
+
+  it("a superadmin without membership needs the confirmation of the active organization: no token before it", async () => {
+    const refused = await as(world.superadminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    expect(refused).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(await resetRowsFor(world.target.id)).toEqual([]);
+    expect(mockSendMail).not.toHaveBeenCalled();
+
+    const accepted = await as(world.superadminHeaders, () =>
+      sendPasswordResetCommand(
+        { userId: world.target.id },
+        confirmationFor(world.orgA.id),
+      ),
+    );
+
+    expect(accepted).toEqual({
+      success: true,
+      data: { userId: world.target.id },
+    });
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("two sends create two different tokens", async () => {
+    await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+    await as(world.adminHeaders, () =>
+      sendPasswordResetCommand({ userId: world.target.id }),
+    );
+
+    const rows = await resetRowsFor(world.target.id);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.identifier).not.toBe(rows[1]?.identifier);
+  });
+});
