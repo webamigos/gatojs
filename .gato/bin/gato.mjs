@@ -24153,7 +24153,7 @@ function newEnvNames(base, target) {
 function successHints(base, target) {
   const hints = [];
   if (schemaChanged(base, target)) {
-    hints.push(`npx prisma migrate dev --name kit-${target.version}`);
+    hints.push(`npx prisma migrate dev --name gatojs-${target.version}`);
   }
   const envNames = newEnvNames(base, target);
   if (envNames.length > 0) {
