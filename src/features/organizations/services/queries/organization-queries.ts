@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/prisma";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
+import { isSuspended } from "@/shared/lib/auth/account-status";
 import type { OrgRole } from "@/shared/lib/auth/roles";
 import type {
   OrganizationInvitationRow,
@@ -26,7 +27,15 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
         select: {
           id: true,
           role: true,
-          user: { select: { id: true, name: true, email: true } },
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              banned: true,
+              banExpires: true,
+            },
+          },
         },
       },
       invitations: {
@@ -43,6 +52,7 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
     },
   });
 
+  const now = new Date();
   return {
     organizationName: organization.name,
     currentUserId: userId,
@@ -53,6 +63,7 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
       name: member.user.name,
       email: member.user.email,
       role: member.role,
+      suspended: isSuspended(member.user, now),
     })),
     invitations: organization.invitations.map((invitation) => ({
       id: invitation.id,

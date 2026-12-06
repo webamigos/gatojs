@@ -271,12 +271,15 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
     const [account] = await getUserAccountsQuery();
 
     expect(Object.keys(account ?? {}).sort()).toEqual([
+      "banExpires",
+      "banReason",
       "createdAt",
       "email",
       "emailVerified",
       "id",
       "name",
       "role",
+      "suspended",
     ]);
   });
 });
