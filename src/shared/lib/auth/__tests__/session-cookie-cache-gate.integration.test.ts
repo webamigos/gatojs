@@ -150,6 +150,13 @@ describe.each([
     expect((await listAccounts()).status).toBe(401);
   });
 
+  it("does not gate a server-side auth.api call without a request", async () => {
+    const organizations = await auth.api.listOrganizations({
+      headers: new Headers({ cookie: cookieHeader }),
+    });
+    expect(organizations).toHaveLength(1);
+  });
+
   it("still serves GET /get-session from the cache with 200 (accepted, D9)", async () => {
     expect((await getSession()).status).toBe(200);
   });
