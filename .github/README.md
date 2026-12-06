@@ -140,6 +140,14 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 
 ## 🤝 Contributing
 
+To work on GatoJS itself, clone the repository, run `npm ci` and start the whole local stack with one command:
+
+```bash
+npm run dev:local
+```
+
+It starts Postgres and Mailpit (plus Redis when `jobs` is installed) in its own Compose project on free ports, applies the schema and starts the app, and prints the URLs (the app is at `http://localhost:3000`). Prerequisites and the rest of the flow are in [`CONTRIBUTING.md`](../CONTRIBUTING.md). Projects created with `create-gato-app` keep using `npm run dev`.
+
 Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](../CONTRIBUTING.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md) first. Security issues go through [`SECURITY.md`](../SECURITY.md), never a public issue.
 
 ## 📄 License
