@@ -185,18 +185,21 @@ function isStale(
   entry: AllowedMutant,
   { source, mutants }: MutationReport["files"][string],
 ): boolean {
-  const entryLines = source
-    .split("\n")
-    .map((text, index) => ({ text, line: index + 1 }))
-    .filter(({ text }) => text.includes(entry.original))
-    .map(({ line }) => line);
-  if (entryLines.length === 0) {
+  const ranges: Array<[number, number]> = [];
+  let offset = source.indexOf(entry.original);
+  while (entry.original !== "" && offset !== -1) {
+    const first = source.slice(0, offset).split("\n").length;
+    const span = entry.original.split("\n").length - 1;
+    ranges.push([first, first + span]);
+    offset = source.indexOf(entry.original, offset + 1);
+  }
+  if (ranges.length === 0) {
     return mutants.length > 0;
   }
   return mutants.some((mutant) =>
-    entryLines.some(
-      (line) =>
-        mutant.location.start.line <= line && line <= mutant.location.end.line,
+    ranges.some(
+      ([from, to]) =>
+        mutant.location.start.line <= to && from <= mutant.location.end.line,
     ),
   );
 }
