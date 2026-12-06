@@ -145,7 +145,13 @@ describe("gato-code-review fixes the diff base", () => {
   });
 
   it("fails early on a bad ref and on an empty diff", () => {
-    expect(missingNeedles(gate, ["git rev-parse --verify"])).toEqual([]);
+    expect(
+      missingNeedles(gate, [
+        "git rev-parse --verify",
+        "does not resolve",
+        "git error",
+      ]),
+    ).toEqual([]);
     expect(missingNeedles(gate, ["no changes against origin/"])).toEqual([]);
   });
 });
