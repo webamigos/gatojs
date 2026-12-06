@@ -1495,3 +1495,20 @@ describe("checkMutationGate stale entries with a multiline original", () => {
     expect(result.stale).toHaveLength(1);
   });
 });
+
+describe("checkMutationGate stale entries with an empty original", () => {
+  it("marks an entry with an empty original stale in a file that has mutants", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: "const a = 1;\nreturn a > 0;",
+          mutants: [conditionAtLine2({ status: "Killed" })],
+        },
+      }),
+      config({ allowed: [allowed({ original: "" })] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+  }, 2000);
+});
