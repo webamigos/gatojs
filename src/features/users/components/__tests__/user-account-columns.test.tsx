@@ -131,6 +131,9 @@ function renderActionsCell(
     role: target.role,
     emailVerified: true,
     createdAt: new Date("2026-01-01T00:00:00Z"),
+    suspended: false,
+    banReason: null,
+    banExpires: null,
   };
   return render(<>{renderCell({ row: { original } })}</>);
 }
