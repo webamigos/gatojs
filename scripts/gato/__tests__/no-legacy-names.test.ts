@@ -316,3 +316,25 @@ describe("the repository", () => {
     expect(findLegacyNames(listTrackedFiles(repoRoot))).toEqual([]);
   });
 });
+
+describe("findLegacyNames: kit- migration names", () => {
+  it("flags a prisma migration name starting with kit- in a source file", () => {
+    expect(
+      hitsFor(
+        "packages/gato-cli/src/update/report.ts",
+        "hints.push(`npx prisma migrate dev --name kit-${version}`);\n",
+      ),
+    ).toEqual([
+      "packages/gato-cli/src/update/report.ts:1: migrate dev --name kit-",
+    ]);
+  });
+
+  it("accepts a prisma migration name starting with gatojs-", () => {
+    expect(
+      hitsFor(
+        "packages/gato-cli/src/update/report.ts",
+        "hints.push(`npx prisma migrate dev --name gatojs-${version}`);\n",
+      ),
+    ).toEqual([]);
+  });
+});
