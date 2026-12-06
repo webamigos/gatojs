@@ -17,8 +17,8 @@ runtime tenant-scope guard, architecture tests), but no step and no skill looks 
 - D1: one skill, `.agents/skills/gato-security-review/SKILL.md`, shipped with core through `.agents/skills/**`. A
   `gato doctor --security` check stays a later option with entry criteria.
 - D2: the checklist has fourteen numbered sections ordered by sensitive area. Each item names the path or command it
-  verifies, so it checks GatoJS's own contracts first and generic baseline items (injection, XSS, SSRF) last. An item
-  whose module is not installed is "not applicable", never a pass.
+  verifies, so it checks GatoJS's own contracts first and generic baseline items (XSS, SSRF) last. Raw queries are checked only on tenant-scoped models; the
+  checklist is not a general SQL injection review. An item whose module is not installed is "not applicable", never a pass.
 - D3: the report is a severity-ranked list in the chat (`critical`, `high`, `medium`, `low`, `info`) with `path:line`,
   a one-sentence scenario and a suggested fix in words. A `Not checked` list is separate from the passes. Never paste a
   working exploit; never echo a secret value.
