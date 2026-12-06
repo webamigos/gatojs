@@ -51,5 +51,7 @@
   "timezone-empty": "No timezone found.",
   "timezone-save": "Save",
   "timezone-saving": "Saving...",
-  "toast-timezone-saved": "Timezone saved"
+  "toast-timezone-saved": "Timezone saved",
+  "member-suspended": "Suspended",
+  "member-suspended-hint": "This account is suspended by an administrator"
 }

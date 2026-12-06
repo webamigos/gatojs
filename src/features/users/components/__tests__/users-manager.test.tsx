@@ -29,6 +29,18 @@ const {
   };
 });
 
+vi.mock("../../services/commands/ban-user-command", () => ({
+  banUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/unban-user-command", () => ({
+  unbanUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/send-password-reset-command", () => ({
+  sendPasswordResetCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
+  revokeUserSessionsCommand: vi.fn(),
+}));
 vi.mock("@/modules.client.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules.client.generated")>()),
   clientModuleSlots: [],

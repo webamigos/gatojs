@@ -13,6 +13,8 @@ import {
   type UserRole,
 } from "@/shared/lib/auth/roles";
 import type { UserAccountListItem } from "../contracts/user-account.types";
+import { UserAccountActions } from "./user-account-actions";
+import { UserStatusBadge } from "./user-status-badge";
 
 const ROLE_BADGES: Record<
   UserRole,
@@ -73,6 +75,16 @@ export function buildUserAccountColumns(
       },
     },
     {
+      id: "status",
+      sortDescFirst: false,
+      accessorFn: (row) => (row.suspended ? 1 : 0),
+      header: t("col-status"),
+      meta: { label: t("col-status") },
+      cell: ({ row }) => (
+        <UserStatusBadge row={row.original} timeZone={timeZone} />
+      ),
+    },
+    {
       accessorKey: "createdAt",
       header: t("col-created"),
       meta: { label: t("col-created") },
@@ -93,6 +105,7 @@ export function buildUserAccountColumns(
       enableHiding: false,
       cell: ({ row }) => {
         const showImpersonate =
+          !row.original.suspended &&
           row.original.id !== viewer.userId &&
           canImpersonate({
             actorRole: viewer.role,
@@ -113,6 +126,7 @@ export function buildUserAccountColumns(
                 <UserCog className="h-4 w-4" />
               </Button>
             )}
+            <UserAccountActions user={row.original} viewer={viewer} />
             <ClientSlot
               id="users.table.row-actions"
               context={{

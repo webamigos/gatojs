@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/routing";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { buttonVariants } from "@/components/ui/button-variants";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { accountActionRefusal } from "@/shared/lib/auth/account-action-policy";
+import { cn } from "@/shared/lib/utils";
+import type { OperationResult } from "@/shared/types/common";
+import type { UserAccountListItem } from "../contracts/user-account.types";
+import { revokeUserSessionsCommand } from "../services/commands/revoke-user-sessions-command";
+import { sendPasswordResetCommand } from "../services/commands/send-password-reset-command";
+import { unbanUserCommand } from "../services/commands/unban-user-command";
+import type { UserAccountViewer } from "./user-account-columns";
+import { SuspendUserDialog } from "./suspend-user-dialog";
+
+type PendingAction = "suspend" | "unsuspend" | "send-reset" | "revoke";
+type ConfirmedAction = Exclude<PendingAction, "suspend">;
+type CommandResult = OperationResult<unknown> & { warning?: "mail-failed" };
+
+const CONFIRM_KEYS = {
+  unsuspend: "confirm-unsuspend",
+  "send-reset": "confirm-send-reset",
+  revoke: "confirm-revoke",
+} as const satisfies Record<ConfirmedAction, string>;
+
+const SUCCESS_KEYS = {
+  unsuspend: "toast-unsuspended",
+  "send-reset": "toast-reset-sent",
+  revoke: "toast-sessions-revoked",
+} as const satisfies Record<ConfirmedAction, string>;
+
+export function UserAccountActions({
+  user,
+  viewer,
+}: {
+  user: UserAccountListItem;
+  viewer: UserAccountViewer;
+}) {
+  const t = useTranslations("users");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const serviceModeAction = useServiceModeAction();
+  const [pending, setPending] = useState<PendingAction | null>(null);
+
+  const refused =
+    accountActionRefusal({
+      actorId: viewer.userId,
+      actorRole: viewer.role,
+      targetId: user.id,
+      targetRole: user.role,
+    }) !== null;
+  if (refused) {
+    return null;
+  }
+
+  function runCommand(action: ConfirmedAction): Promise<CommandResult | null> {
+    const input = { userId: user.id };
+    if (action === "unsuspend") {
+      return serviceModeAction.run(unbanUserCommand, input);
+    }
+    if (action === "send-reset") {
+      return serviceModeAction.run(sendPasswordResetCommand, input);
+    }
+    return serviceModeAction.run(revokeUserSessionsCommand, input);
+  }
+
+  async function confirm(action: ConfirmedAction) {
+    setPending(null);
+    const result = await runCommand(action);
+    if (result === null) {
+      return;
+    }
+    if (!result.success) {
+      toast.error(result.error ?? t("toast-action-error"));
+      return;
+    }
+    if (result.warning === "mail-failed") {
+      toast.warning(t("toast-reset-mail-failed"));
+    } else {
+      toast.success(t(SUCCESS_KEYS[action]));
+    }
+    router.refresh();
+  }
+
+  const confirmedAction =
+    pending !== null && pending !== "suspend" ? pending : null;
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("action-menu")}
+          className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {user.suspended ? (
+            <DropdownMenuItem onClick={() => setPending("unsuspend")}>
+              {t("action-unsuspend")}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onClick={() => setPending("suspend")}>
+              {t("action-suspend")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={() => setPending("send-reset")}>
+            {t("action-send-reset")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setPending("revoke")}>
+            {t("action-revoke-sessions")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <SuspendUserDialog
+        user={user}
+        open={pending === "suspend"}
+        onOpenChange={(open) => setPending(open ? "suspend" : null)}
+      />
+
+      <AlertDialog
+        open={confirmedAction !== null}
+        onOpenChange={(open) => !open && setPending(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmedAction &&
+                t(CONFIRM_KEYS[confirmedAction], { name: user.name })}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="sr-only">
+              {user.email}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => confirmedAction && confirm(confirmedAction)}
+            >
+              {t("confirm-action")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {serviceModeAction.dialog}
+    </>
+  );
+}

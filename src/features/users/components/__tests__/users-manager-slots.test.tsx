@@ -24,6 +24,18 @@ const { registry, stableRouter } = vi.hoisted(() => ({
   stableRouter: { push: vi.fn(), refresh: vi.fn() },
 }));
 
+vi.mock("../../services/commands/ban-user-command", () => ({
+  banUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/unban-user-command", () => ({
+  unbanUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/send-password-reset-command", () => ({
+  sendPasswordResetCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
+  revokeUserSessionsCommand: vi.fn(),
+}));
 vi.mock("@/modules.client.generated", () => {
   const modules: ModuleDef[] = [
     { key: "dashboard", nav: [], routePrefixes: ["/dashboard"] },
@@ -104,7 +116,13 @@ const MESSAGES = {
 
 const IMPERSONATE = { name: "Zaloguj jako" };
 
-const BUILT_IN_HEADERS = ["Imię i nazwisko", "Email", "Rola", "Utworzone"];
+const BUILT_IN_HEADERS = [
+  "Imię i nazwisko",
+  "Email",
+  "Rola",
+  "Status",
+  "Utworzone",
+];
 
 interface ManagerViewer {
   currentUserRole: UserRole;
@@ -229,7 +247,7 @@ describe("UsersManager without contributions", () => {
     renderManager();
 
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, ""]);
-    expect(within(rowOf("ula@firma.pl")).getAllByRole("cell")).toHaveLength(5);
+    expect(within(rowOf("ula@firma.pl")).getAllByRole("cell")).toHaveLength(6);
   });
 });
 
@@ -314,9 +332,9 @@ describe("UsersManager: contributed columns", () => {
     expect(
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
-    expect(cellTexts("ula@firma.pl")[4]).toBe("score u-1 ula@firma.pl org-1");
-    expect(cellTexts("adam@firma.pl")[4]).toBe("score u-2 adam@firma.pl org-1");
-    expect(cellTexts("ula@firma.pl")).toHaveLength(6);
+    expect(cellTexts("ula@firma.pl")[5]).toBe("score u-1 ula@firma.pl org-1");
+    expect(cellTexts("adam@firma.pl")[5]).toBe("score u-2 adam@firma.pl org-1");
+    expect(cellTexts("ula@firma.pl")).toHaveLength(7);
   });
 
   it("the cell receives exactly row and organizationId", async () => {
@@ -383,7 +401,7 @@ describe("UsersManager: a disabled module contributes nothing", () => {
       await screen.findByText("score u-1 ula@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", ""]);
-    expect(cellTexts("ula@firma.pl")).toHaveLength(6);
+    expect(cellTexts("ula@firma.pl")).toHaveLength(7);
     expect(screen.queryByText(/ghost/)).not.toBeInTheDocument();
     expect(screen.queryByText("Duch")).not.toBeInTheDocument();
   });
@@ -418,7 +436,7 @@ describe("UsersManager: a failing contribution leaves the table", () => {
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
-    expect(cellTexts("ula@firma.pl")[4]).toBe("");
+    expect(cellTexts("ula@firma.pl")[5]).toBe("");
     expect(screen.getByText("ula@firma.pl")).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(
       "Slot contribution failed to render:",
@@ -439,8 +457,8 @@ describe("UsersManager: a failing contribution leaves the table", () => {
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
-    expect(cellTexts("adam@firma.pl")[4]).toBe("");
-    expect(cellTexts("adam@firma.pl")[5]).toBe("score u-2 adam@firma.pl org-1");
+    expect(cellTexts("adam@firma.pl")[5]).toBe("");
+    expect(cellTexts("adam@firma.pl")[6]).toBe("score u-2 adam@firma.pl org-1");
     expect(screen.getByText("adam@firma.pl")).toBeInTheDocument();
   });
 
