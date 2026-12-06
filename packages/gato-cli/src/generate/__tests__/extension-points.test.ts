@@ -1174,4 +1174,26 @@ describe("parseExtensionPointsFile: module row needs both fields", () => {
       description: "Demo module",
     });
   });
+
+  test.prop(
+    [
+      fc.option(fc.constantFrom("stable", "experimental"), { nil: undefined }),
+      fc.option(fc.constantFrom("Demo module", "Other text"), {
+        nil: undefined,
+      }),
+    ],
+    { numRuns: 50 },
+  )(
+    "sets the module row exactly when both fields are present",
+    (stability, description) => {
+      const parsed = parseExtensionPointsFile(
+        DEMO_FILE,
+        JSON.stringify({ stability, description }),
+        "demo",
+      );
+      expect(parsed.moduleRow !== undefined).toBe(
+        stability !== undefined && description !== undefined,
+      );
+    },
+  );
 });

@@ -371,7 +371,7 @@
       "mutator": "ConditionalExpression",
       "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
       "replacement": "true",
-      "reason": "equivalent for every reachable input: readlink runs only after realpath failed with ENOENT, so it returns a dangling link target or fails with ENOENT; other errno values need filesystem permissions a test cannot create portably"
+      "reason": "equivalent for every reachable input: readlink runs only after realpath failed with ENOENT, so it returns a dangling link target or fails with ENOENT; other errno values need filesystem permissions a test cannot create portably; the one reachable exception is a regular file created concurrently between realpath and readlink (EINVAL), where the mutant continues the walk at the parent instead of rejecting, which a deterministic test cannot reproduce"
     },
     {
       "file": "src/generate/extension-points.ts",

@@ -1,3 +1,5 @@
+import { test } from "@fast-check/vitest";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { endOfDayInTimeZone, isCalendarDay } from "@/shared/lib/timezone";
 
@@ -24,6 +26,44 @@ describe("isCalendarDay", () => {
     "",
   ])("rejects %j", (day) => {
     expect(isCalendarDay(day)).toBe(false);
+  });
+});
+
+const pad = (value: number, width: number): string =>
+  String(value).padStart(width, "0");
+
+describe("isCalendarDay properties", () => {
+  test.prop([
+    fc.integer({ min: 100, max: 9999 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 1, max: 28 }),
+  ])(
+    "accepts every day 1 to 28 of every month and year",
+    (year, month, day) => {
+      expect(
+        isCalendarDay(`${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`),
+      ).toBe(true);
+    },
+  );
+
+  test.prop([
+    fc.integer({ min: 100, max: 9999 }),
+    fc.integer({ min: 13, max: 99 }),
+    fc.integer({ min: 1, max: 28 }),
+  ])("rejects a month above 12", (year, month, day) => {
+    expect(isCalendarDay(`${pad(year, 4)}-${month}-${pad(day, 2)}`)).toBe(
+      false,
+    );
+  });
+
+  test.prop([
+    fc.integer({ min: 100, max: 9999 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 32, max: 99 }),
+  ])("rejects a day above 31", (year, month, day) => {
+    expect(isCalendarDay(`${pad(year, 4)}-${pad(month, 2)}-${day}`)).toBe(
+      false,
+    );
   });
 });
 
