@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.91.0",
+  "gatoVersion": "0.93.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 13,
   "project": {
@@ -55,10 +55,10 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.6.1",
+      "version": "0.7.0",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.6.1",
+        "version": "0.7.0",
         "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
         "requires": [],
         "files": [
@@ -91,10 +91,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.60.21",
+      "version": "0.60.24",
       "manifest": {
         "name": "core",
-        "version": "0.60.21",
+        "version": "0.60.24",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [

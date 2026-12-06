@@ -457,7 +457,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     );
     await expect(failure).rejects.toMatchObject({ cause: installError });
 
-    expect(lines()).toContain("npx prisma migrate dev --name kit-0.2.0");
+    expect(lines()).toContain("npx prisma migrate dev --name gatojs-0.2.0");
     expect(await read(setup.dir, AUTH_MODULE)).toBe(
       'export default { key: "auth", version: "v0.2.0" };\n',
     );
@@ -908,7 +908,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        prisma/schema/auth.prisma",
-      "npx prisma migrate dev --name kit-0.2.0",
+      "npx prisma migrate dev --name gatojs-0.2.0",
     ]);
   });
 });
