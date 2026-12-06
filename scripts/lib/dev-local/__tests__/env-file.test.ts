@@ -136,6 +136,70 @@ describe("applyPortKeys", () => {
   );
 });
 
+describe("applyPortKeys hosts, line endings and edge cases", () => {
+  it.each([
+    ["postgresql://u:p@localhost:5432/x", "postgresql://u:p@localhost:5470/x"],
+    ["postgresql://localhost:5432/x", "postgresql://localhost:5470/x"],
+    ["postgresql://u:p@127.0.0.1:5432/x", "postgresql://u:p@127.0.0.1:5470/x"],
+    [
+      "postgresql://u:p@mylocalhost.com:5432/x",
+      "postgresql://u:p@mylocalhost.com:5432/x",
+    ],
+    [
+      "postgresql://u:p@127.0.0.10:5432/x",
+      "postgresql://u:p@127.0.0.10:5432/x",
+    ],
+    [
+      "postgresql://u:p@db.example.com:5432/localhost:1",
+      "postgresql://u:p@db.example.com:5432/localhost:1",
+    ],
+    ["postgresql://u:p@localhost/x", "postgresql://u:p@localhost/x"],
+  ])("DATABASE_URL %s", (value, expected) => {
+    expect(
+      applyPortKeys(`DATABASE_URL=${value}\nDB_PORT=5470\n`, { DB_PORT: 5470 }),
+    ).toBe(`DATABASE_URL=${expected}\nDB_PORT=5470\n`);
+  });
+
+  it("keeps CRLF on rewritten and appended lines and stays idempotent", () => {
+    const input =
+      "DATABASE_URL=postgresql://u:p@localhost:5432/x\r\nDB_PORT=5432\r\nA=1";
+    const expected =
+      "DATABASE_URL=postgresql://u:p@localhost:5470/x\r\nDB_PORT=5470\r\nA=1\r\nMAILPIT_UI_PORT=8045\r\n";
+    const ports = { DB_PORT: 5470, MAILPIT_UI_PORT: 8045 };
+    const once = applyPortKeys(input, ports);
+    expect(once).toBe(expected);
+    expect(applyPortKeys(once, ports)).toBe(expected);
+  });
+
+  it("collapses duplicate port keys to one", () => {
+    expect(applyPortKeys("DB_PORT=1\nDB_PORT=2\n", { DB_PORT: 5470 })).toBe(
+      "DB_PORT=5470\n",
+    );
+  });
+
+  it("keeps lines without an equals sign", () => {
+    expect(applyPortKeys("junk\nA=1\n", { DB_PORT: 5470 })).toBe(
+      "junk\nA=1\nDB_PORT=5470\n",
+    );
+  });
+
+  it("writes only the appended keys for empty text", () => {
+    expect(applyPortKeys("", { DB_PORT: 5470 })).toBe("DB_PORT=5470\n");
+  });
+
+  it("changes nothing when no ports are given", () => {
+    expect(
+      applyPortKeys("DATABASE_URL=postgresql://u:p@localhost:5432/x\n", {}),
+    ).toBe("DATABASE_URL=postgresql://u:p@localhost:5432/x\n");
+  });
+
+  it("leaves a URL untouched when its port key is not given", () => {
+    expect(
+      applyPortKeys("REDIS_URL=redis://localhost:6379\n", { DB_PORT: 5470 }),
+    ).toBe("REDIS_URL=redis://localhost:6379\nDB_PORT=5470\n");
+  });
+});
+
 describe("prepareEnv", () => {
   const makeRoot = () => mkdtempSync(join(tmpdir(), "dev-local-"));
 
@@ -163,6 +227,30 @@ describe("prepareEnv", () => {
   it("throws when neither .env nor .env.example exists", () => {
     expect(() => prepareEnv(makeRoot(), { DB_PORT: 5470 })).toThrow(
       ".env.example not found: run the command from the project root",
+    );
+  });
+
+  it("copies .env.example unchanged when no ports are given", () => {
+    const root = makeRoot();
+    writeFileSync(join(root, ".env.example"), "A=1\n# c\nB=2");
+    prepareEnv(root, {});
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe("A=1\n# c\nB=2");
+  });
+
+  it("does not read .env.example when .env exists", () => {
+    const root = makeRoot();
+    writeFileSync(join(root, ".env"), "MINE=1\n");
+    prepareEnv(root, {});
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe("MINE=1\n");
+  });
+
+  it("does not overwrite .env with the example", () => {
+    const root = makeRoot();
+    writeFileSync(join(root, ".env.example"), "EXAMPLE=1\n");
+    writeFileSync(join(root, ".env"), "MINE=1\nDB_PORT=5470\n");
+    prepareEnv(root, { DB_PORT: 5470 });
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(
+      "MINE=1\nDB_PORT=5470\n",
     );
   });
 });

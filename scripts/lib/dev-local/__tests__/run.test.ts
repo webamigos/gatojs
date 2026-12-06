@@ -159,3 +159,97 @@ describe("runDevLocal", () => {
     expect(deps.compose).not.toHaveBeenCalled();
   });
 });
+
+describe("runDevLocal start flow", () => {
+  const rootWith = (
+    options: {
+      example?: string;
+      migrations?: string[];
+      files?: string[];
+      noDir?: boolean;
+      modules?: Record<string, object>;
+    } = {},
+  ) => {
+    const root = mkdtempSync(join(tmpdir(), "dev-local-flow-"));
+    mkdirSync(join(root, ".gato"));
+    writeFileSync(
+      join(root, ".gato/state.json"),
+      JSON.stringify({ modules: options.modules ?? {} }),
+    );
+    writeFileSync(join(root, ".env.example"), options.example ?? "A=1\n");
+    if (!options.noDir) {
+      mkdirSync(join(root, "prisma/migrations"), { recursive: true });
+    }
+    (options.migrations ?? []).forEach((name) =>
+      mkdirSync(join(root, "prisma/migrations", name)),
+    );
+    (options.files ?? []).forEach((name) =>
+      writeFileSync(join(root, "prisma/migrations", name), ""),
+    );
+    return root;
+  };
+
+  it("pushes the schema when prisma/migrations is missing", async () => {
+    const deps = makeDeps(rootWith({ noDir: true }));
+    await runDevLocal([], deps);
+    expect(deps.schema).toHaveBeenCalledWith(["prisma", "db", "push"]);
+  });
+
+  it("pushes the schema when prisma/migrations holds only files", async () => {
+    const deps = makeDeps(
+      rootWith({ files: ["migration_lock.toml", ".gitkeep"] }),
+    );
+    await runDevLocal([], deps);
+    expect(deps.schema).toHaveBeenCalledWith(["prisma", "db", "push"]);
+  });
+
+  it("deploys migrations when a subfolder sits next to files", async () => {
+    const deps = makeDeps(
+      rootWith({
+        files: ["migration_lock.toml"],
+        migrations: ["20260101_init"],
+      }),
+    );
+    await runDevLocal([], deps);
+    expect(deps.schema).toHaveBeenCalledWith(["prisma", "migrate", "deploy"]);
+  });
+
+  it("returns 1 and starts nothing when the schema step fails", async () => {
+    const deps = makeDeps(rootWith(), { schema: vi.fn(async () => 1) });
+    const code = await runDevLocal([], deps);
+    expect(code).toBe(1);
+    expect(deps.start).not.toHaveBeenCalled();
+    expect(deps.log).not.toHaveBeenCalled();
+  });
+
+  it("falls back to http://localhost:3000 without APP_URL", async () => {
+    const deps = makeDeps(rootWith());
+    await runDevLocal([], deps);
+    expect(deps.log).toHaveBeenCalledWith("App: http://localhost:3000");
+  });
+
+  it("uses a custom APP_URL", async () => {
+    const deps = makeDeps(
+      rootWith({ example: "APP_URL=http://localhost:3100\n" }),
+    );
+    await runDevLocal([], deps);
+    expect(deps.log).toHaveBeenCalledWith("App: http://localhost:3100");
+  });
+
+  it("spawns exactly next dev for the app without jobs", async () => {
+    const deps = makeDeps(rootWith());
+    await runDevLocal([], deps);
+    expect(deps.start).toHaveBeenCalledWith([
+      { name: "app", command: "npx", args: ["next", "dev"] },
+    ]);
+  });
+
+  it("spawns next dev and npm run worker:dev with jobs", async () => {
+    const deps = makeDeps(rootWith({ modules: { jobs: {} } }));
+    await runDevLocal([], deps);
+    expect(deps.start).toHaveBeenCalledWith([
+      { name: "app", command: "npx", args: ["next", "dev"] },
+      { name: "worker", command: "npm", args: ["run", "worker:dev"] },
+    ]);
+  });
+});

@@ -44,6 +44,11 @@ describe("confirmReset", () => {
     expect(confirmReset("Y")).toBe(true);
   });
 
+  it("trims the answer", () => {
+    expect(confirmReset("  y  ")).toBe(true);
+    expect(confirmReset("y\n")).toBe(true);
+  });
+
   it("rejects everything else", () => {
     expect(confirmReset("")).toBe(false);
     expect(confirmReset("n")).toBe(false);

@@ -108,6 +108,53 @@ describe("pickPorts", () => {
   });
 });
 
+describe("pickPorts existing values and boundaries", () => {
+  it("reserves an existing port so no other key gets it", async () => {
+    const ports = await pickPorts(
+      { MAILPIT_UI_PORT: "5470" },
+      ["db", "mail"],
+      freeExcept(),
+    );
+    expect(ports).toEqual({
+      DB_PORT: 5471,
+      MAILPIT_UI_PORT: 5470,
+      MAILPIT_SMTP_PORT: 1045,
+    });
+  });
+
+  it("reserves an existing port of a later key against an earlier key", async () => {
+    const ports = await pickPorts(
+      { MAILPIT_SMTP_PORT: "5470", DB_PORT: "" },
+      ["db", "mail"],
+      freeExcept(),
+    );
+    expect(ports.DB_PORT).toBe(5471);
+  });
+
+  it("accepts 1 and 65535", async () => {
+    const low = await pickPorts({ DB_PORT: "1" }, ["db"], freeExcept());
+    const high = await pickPorts({ DB_PORT: "65535" }, ["db"], freeExcept());
+    expect(low.DB_PORT).toBe(1);
+    expect(high.DB_PORT).toBe(65535);
+  });
+
+  it.each(["0", "65536", "12ab", "ab12", "1.5", "-1"])(
+    "rejects %s",
+    async (value) => {
+      await expect(
+        pickPorts({ DB_PORT: value }, ["db"], freeExcept()),
+      ).rejects.toThrow(
+        `DB_PORT must be a port number from 1 to 65535 (got: "${value}")`,
+      );
+    },
+  );
+
+  it("finds the last port 65535 when everything below is taken", async () => {
+    const ports = await pickPorts({}, ["db"], async (port) => port === 65535);
+    expect(ports.DB_PORT).toBe(65535);
+  });
+});
+
 describe("isPortFree", () => {
   it("is false while a server listens and true after it closes", async () => {
     const server = createServer();
