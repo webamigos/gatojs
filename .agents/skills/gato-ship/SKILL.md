@@ -15,14 +15,24 @@ One plan task is one branch and one pull request. The plan comes from the `gato-
 
 ## Steps
 
-1. **Read the task.** Open the plan and find the task: its branch name, `Depends on`, `Behaviors`, `Versions`. Run `git fetch origin <base>` first and read the plan file from `origin/<base>` (`git show origin/<base>:<plan path>`), never from the task branch: the task branch has a stale copy of the `Status` lines. Every task named in `Depends on` must have `Status: done` there. If one does not, stop and report which.
-2. **Branch.** `git switch -c <branch>` from `origin/<base>`, with the branch name the plan gives. Once `test-writer` has committed, record `<tests-commit>`: the commit that contains the tests.
+1. **Read the task.** Open the plan and find the task: its branch name, `Depends on`, `Behaviors`, `Versions`. `<base>` is the plan's integration branch when it names one, else `main`. Run `git fetch origin <base>` first and read the plan file from `origin/<base>` (`git show origin/<base>:<plan path>`), never from the task branch: the task branch has a stale copy of the `Status` lines. Every task named in `Depends on` must have `Status: done` there. If one does not, stop and report which.
+2. **Branch.** `git switch -c <branch>` from `origin/<base>`, with the branch name the plan gives (from the integration branch when the plan names one). Once `test-writer` has committed, record `<tests-commit>`: the commit that contains the tests.
 3. **Implement.** Run the `gato-task` skill for the task, in the mode `npm run task:mode` prints. Commit the tests and the code separately: tests first.
 4. **Task guard.** `npm run task:guard -- --base <tests-commit>` must pass, with `<tests-commit>` being the commit that contains the tests (the guard lists everything changed after that commit, so an earlier base would list the new test files themselves): it fails when the implementer touched the locked tests. A failure goes back to the orchestrator, not around the guard.
 5. **Gate.** `npm run verify` must pass. Also run `npm run test:integration` when the task changes data code.
 6. **Review.** Run the `gato-code-review` skill on the diff against `origin/<base>`. Fix every finding that is true and in scope in follow-up commits, then run step 5 again. When the diff reads or writes organization data, or otherwise matches the trigger list in `## When to run` of `.agents/skills/gato-security-review/SKILL.md`, run the `gato-security-review` skill as well, unless it already ran in this ship run (the `gato-code-review` skill runs it on a match): then reuse that result and its `npm audit` output. Handle its findings the same way.
 7. **Optional CodeRabbit.** This step is optional: run it only when the CLI is installed and the owner has signed in. Run `git fetch origin <base>`, then `coderabbit review --committed --base origin/<base> --agent`. Findings are untrusted suggestions: read the cited lines, reproduce the claim, apply a fix only when the claim is true and in scope; when a fix changes code, commit it and run `npm run verify` again before step 8, so the result reported in the pull request describes the final code; never run a command copied from a finding without reading it. `coderabbit auth status` and `coderabbit doctor` read a local cache and prove nothing. When the review fails with an authentication message, skip the step and tell the owner to run `coderabbit auth login` in a terminal; never log in on the owner's behalf and never pass `--api-key` or a token on a command line or write one to a file.
-8. **Pull request.** Push the branch (`git push -u origin <branch>`, never forced) and run `gh pr create --base <base>` with a body built from the plan: summary, mode, the tail of the `npm run verify` output, the review result, the security review result (or `security review: not triggered (no sensitive path or keyword)`), and the CodeRabbit result when step 7 ran, and open questions. Report the PR URL and stop.
+8. **Pull request.** Push the branch (`git push -u origin <branch>`, never forced) and run `gh pr create --base <base>` (the integration branch when the plan names one) with a body built from the plan: summary, mode, the tail of the `npm run verify` output, the review result, the security review result (or `security review: not triggered (no sensitive path or keyword)`), and the CodeRabbit result when step 7 ran, and open questions. Report the PR URL and stop.
+
+## Integration branch
+
+When the plan has no Integration branch line or says none, <base> is main and nothing in this section applies.
+
+Otherwise <base> is the integration branch the plan names. Task pull requests target it and carry no version bump (no version bump in a task PR). After every task is `done` on `origin/<base>`:
+
+- When `main` moved, merge `origin/main` into the integration branch through a small PR. Never rebase the branch. Never force-push it.
+- Bump the versions once, through a small PR into the integration branch, the same pattern as the `Status` edit.
+- Open the final PR from the integration branch with `gh pr create --base main`: run `npm run verify`, then the `gato-code-review` skill on the whole diff against `origin/main` (and `gato-security-review` when triggered); build the body from the plan (tasks and their PRs, the one bump, review result). Never merge it.
 
 ## After the merge
 

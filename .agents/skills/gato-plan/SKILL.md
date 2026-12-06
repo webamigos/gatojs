@@ -15,10 +15,12 @@ Write `docs/plans/YYYY-MM-DD-<slug>.md` (today's date, a short English slug) fro
 
 1. **Mode.** Run `npm run task:mode`. Light: "Mutations to kill" is optional. Strict: it is required in every task.
 2. **Read.** The accepted spec when one exists (otherwise the source request is recorded in the plan), `AGENTS.md`, `AGENTS.project.md` when it exists, the code each task touches. Check every file and signature you name.
-3. **Split.** One task is one branch and one PR, independently shippable. Give each task `Depends on:` and a `Status:` line (`todo`, `in progress`, `done`) and order tasks into waves; tasks that edit the same file are serialized.
+3. **Split.** One task is one branch and one PR, independently shippable. Give each task `Depends on:` and a `Status:` line (`todo`, `in progress`, `done`) and order tasks into waves; tasks that edit the same file are serialized. Name the plan's `Integration branch:` (`none` by default, or `feat/<feature>`); with one, tasks of a wave may run in parallel even when they edit the same version files. Tasks on an integration branch do not bump versions.
 4. **Seams.** Per task name files, exported signatures and types, no code bodies.
 5. **Behaviors.** Per task, input to expected result as a literal (a value or a string typed in the plan). Include negative cases: invalid input, no session, another organization, too low a role, a failing dependency. Data code gets an organization isolation case; a command on organization data states its service-mode confirmation.
 6. **Mutations to kill.** Code changes a test must catch, such as "removing the `organizationId` filter".
 7. **Messages.** Messages visible to users of the feature are i18n keys with `pl` and `en` text; Behaviors assert both literals. A table of keys with both texts belongs in the plan.
-8. **Versions and gates.** Which manifests or packages change, and which gates run: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
+8. **Versions and gates.** Which manifests or packages change, and which gates run: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill. With an integration branch, versions are bumped once, in the final pull request; each task's `Versions:` line says `none (integration branch)`, and the plan's `## Versions` section lists that one bump.
 9. **Hand over.** Report the path; execution is the `gato-task` skill.
+
+Exploration notes may live in a directory outside the repository; pass the path to agents as a pointer, and never commit the notes.

@@ -2,6 +2,8 @@
 
 Spec: [`YYYY-MM-DD-<slug>.md`](../specs/YYYY-MM-DD-<slug>.md) (when an accepted spec exists), otherwise Source request: <who asked, the request in one or two sentences>. Base: `main` at `<sha>`. Task mode: light | strict (`npm run task:mode`).
 
+Integration branch: none | feat/<feature> (default none; a branch other than none is created from `origin/main` before the first task).
+
 ## Process per task
 
 1. `test-writer` writes the tests from the Behaviors and shows the red run for the right reason.
@@ -27,7 +29,7 @@ User-visible messages are i18n keys with `pl` and `en` text from the first commi
 
 **Branch:** `<type>/<slug>` · Depends on: none · Status: todo | in progress | done
 
-Versions: <what is bumped, or none>.
+Versions: <what is bumped, or none, or none (integration branch)>.
 
 Seams:
 
