@@ -21,6 +21,7 @@ const LEGACY_PATTERNS: RegExp[] = [
   /kitOnly/,
   /scripts\/kit\//,
   /\.wa\//,
+  /migrate dev --name kit-/,
 ];
 
 export const ALLOWLIST: AllowEntry[] = [
