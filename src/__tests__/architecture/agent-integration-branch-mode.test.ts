@@ -44,9 +44,13 @@ const sectionAfter = (text: string, heading: string): string => {
   return (end === -1 ? rest : rest.slice(0, end)).join("\n");
 };
 
-const stepOf = (text: string, number: number): string =>
-  text.split(/^(?=\d+\. )/m).find((chunk) => chunk.startsWith(`${number}. `)) ??
-  "";
+const stepOf = (text: string, number: number): string => {
+  const chunk =
+    text
+      .split(/^(?=\d+\. )/m)
+      .find((candidate) => candidate.startsWith(`${number}. `)) ?? "";
+  return chunk.split(/^(?=#{1,6} )/m)[0];
+};
 
 const headingIndex = (text: string, heading: string): number =>
   text.split(/\r?\n/).findIndex((line) => line.trim() === heading);
@@ -109,6 +113,18 @@ describe("headingIsBetween", () => {
         "## After the merge",
       ),
     ).toBe(false);
+  });
+});
+
+describe("stepOf", () => {
+  it("stops a step at the next heading", () => {
+    expect(stepOf("1. one\n2. two\n\n## Next\n--base main", 2)).toBe(
+      "2. two\n\n",
+    );
+  });
+
+  it("returns an empty string for a missing step", () => {
+    expect(stepOf("1. one", 2)).toBe("");
   });
 });
 
