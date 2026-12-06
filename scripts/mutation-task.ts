@@ -4,14 +4,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import {
+  filterRelatedTests,
   mutateSpecs,
   parseDiffRanges,
+  relatedVitestConfigSource,
   splitIntoGroups,
   taskStrykerConfig,
 } from "./lib/mutation-task";
 
 const USAGE =
-  "Usage: npm run test:mutation:task -- <file>[,<file>…] [--all-lines] [--split <n>]";
+  "Usage: npm run test:mutation:task -- <file>[,<file>…] [--all-lines] [--split <n>] [--exclude-tests <glob>[,<glob>…]]";
 const REPORT_DIR = "reports/mutation-task";
 
 function fail(message: string): never {
@@ -29,6 +31,7 @@ function parseArguments(argv: string[]) {
     checkers: [] as string[],
     concurrency: Math.max(1, Math.floor(availableParallelism() / 2)),
     split: undefined as number | undefined,
+    excludeTests: [] as string[],
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -45,6 +48,8 @@ function parseArguments(argv: string[]) {
       options.checkers = next().split(",").filter(Boolean);
     } else if (argument === "--concurrency") {
       options.concurrency = Number(next());
+    } else if (argument === "--exclude-tests") {
+      options.excludeTests = next().split(",").filter(Boolean);
     } else if (argument === "--split") {
       options.split = Number(next());
     } else {
@@ -98,42 +103,9 @@ function writeRelatedVitestConfig(testFiles: string[], reportDir: string) {
         .replace(/\.(ts|mts|js)$/, "")
         .replaceAll(path.sep, "/")
     : undefined;
-  const lines = [
-    importPath ? `import base from "${importPath}";` : "const base = {};",
-    'import { matchesGlob } from "node:path";',
-    "type Project = { test?: { include?: string[] } & Record<string, unknown> };",
-    "const resolved = base as {",
-    "  test?: Record<string, unknown> & { projects?: Project[] };",
-    "};",
-    `const include = ${JSON.stringify(testFiles)};`,
-    'const defaultInclude = ["**/*.{test,spec}.?(c|m)[jt]s?(x)"];',
-    "const projects = resolved.test?.projects",
-    "  ?.map((project) => {",
-    "    const patterns = project.test?.include ?? defaultInclude;",
-    "    return {",
-    "      ...project,",
-    "      test: {",
-    "        ...project.test,",
-    "        include: include.filter((file) =>",
-    "          patterns.some((pattern) => matchesGlob(file, pattern)),",
-    "        ),",
-    "      },",
-    "    };",
-    "  })",
-    "  .filter((project) => project.test.include.length > 0);",
-    "export default {",
-    "  ...resolved,",
-    "  test: {",
-    "    ...resolved.test,",
-    "    include,",
-    "    ...(projects ? { projects } : {}),",
-    "  },",
-    "};",
-    "",
-  ];
   writeFileSync(
     path.join(reportDir, "vitest.related.config.ts"),
-    lines.join("\n"),
+    relatedVitestConfigSource(importPath, testFiles),
   );
 }
 
@@ -168,7 +140,11 @@ async function main() {
       }
       continue;
     }
-    const testFiles = await relatedTestFiles(group);
+    const testFiles = filterRelatedTests(
+      await relatedTestFiles(group),
+      group,
+      options.excludeTests,
+    );
     mkdirSync(reportDir, { recursive: true });
     writeRelatedVitestConfig(testFiles, reportDir);
     const config = taskStrykerConfig(baseConfig, {
