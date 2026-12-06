@@ -161,3 +161,23 @@ describe.each([
     expect((await getSession()).status).toBe(200);
   });
 });
+
+describe("single-org administration with a valid session", () => {
+  it("refuses invite-member to an org admin whose global role is user", async () => {
+    const orgAdmin = await createUser({ email: "orgadmin@a.example" });
+    await prisma.member.create({
+      data: { userId: orgAdmin.id, organizationId, role: "admin" },
+    });
+    cookieHeader = await warmCookieCache(await sessionTokenCookie(orgAdmin.id));
+
+    const response = await invite();
+
+    expect(response.status).toBe(403);
+    expect(await prisma.invitation.count()).toBe(0);
+  });
+
+  it("lets a global admin invite members", async () => {
+    expect((await invite()).status).toBe(200);
+    expect(await prisma.invitation.count()).toBe(1);
+  });
+});
