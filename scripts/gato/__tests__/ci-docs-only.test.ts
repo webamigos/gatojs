@@ -276,6 +276,7 @@ function runClassifier(options: ClassifierCase): string {
     cwd: repo,
     stdio: "pipe",
     env: {
+      NODE_ENV: "test",
       PATH: process.env.PATH ?? "",
       HOME: root,
       EVENT_NAME: options.eventName ?? "pull_request",
