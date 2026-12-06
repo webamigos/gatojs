@@ -1389,3 +1389,109 @@ describe("checkMutationGate stale entries on a run scoped to lines", () => {
     expect(result.stale).toHaveLength(1);
   });
 });
+
+describe("checkMutationGate stale entries with a multiline original", () => {
+  const BLOCK_SOURCE = "const a = 1;\nif (a) {\n  return false;\n}\nreturn b;";
+  const BLOCK_ORIGINAL = "{\n  return false;\n}";
+
+  function blockEntry() {
+    return allowed({
+      mutator: "BlockStatement",
+      original: BLOCK_ORIGINAL,
+      replacement: "{}",
+    });
+  }
+
+  function mutantAt(
+    line: number,
+    fields: Partial<MutantFields> = {},
+  ): LiteralMutant {
+    return mutant({
+      mutatorName: "BooleanLiteral",
+      replacement: "true",
+      start: [line, 2],
+      end: [line, 7],
+      ...fields,
+    });
+  }
+
+  it("does not mark an entry stale when the report mutated only a line outside its block", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: BLOCK_SOURCE,
+            mutants: [mutantAt(5, { status: "Killed" })],
+          },
+        }),
+        config({ allowed: [blockEntry()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
+  });
+
+  it("marks an entry stale when a killed mutant sits on the middle line of its block", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: BLOCK_SOURCE,
+          mutants: [mutantAt(3, { status: "Killed" })],
+        },
+      }),
+      config({ allowed: [blockEntry()] }),
+    );
+
+    expect(result.violations).toEqual([]);
+    expect(result.stale).toHaveLength(1);
+    expect(result.stale[0]).toContain("BlockStatement");
+  });
+
+  it("marks an entry stale when a killed mutant sits on the last line of its block", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: BLOCK_SOURCE,
+          mutants: [mutantAt(4, { status: "Killed" })],
+        },
+      }),
+      config({ allowed: [blockEntry()] }),
+    );
+
+    expect(result.stale).toHaveLength(1);
+  });
+
+  it("keeps an entry used by a surviving multiline mutant off the stale list", () => {
+    expect(
+      checkMutationGate(
+        report({
+          [CRITICAL_FILE]: {
+            source: BLOCK_SOURCE,
+            mutants: [
+              mutant({
+                mutatorName: "BlockStatement",
+                replacement: "{}",
+                start: [2, 8],
+                end: [4, 2],
+              }),
+              mutantAt(5, { id: "2", status: "Killed" }),
+            ],
+          },
+        }),
+        config({ allowed: [blockEntry()] }),
+      ),
+    ).toEqual({ violations: [], stale: [] });
+  });
+
+  it("marks an entry stale when its multiline original no longer occurs in a file that has mutants", () => {
+    const result = checkMutationGate(
+      report({
+        [CRITICAL_FILE]: {
+          source: "const a = 1;\nif (a) {\n  return true;\n}\nreturn b;",
+          mutants: [mutantAt(5, { status: "Killed" })],
+        },
+      }),
+      config({ allowed: [blockEntry()] }),
+    );
+
+    expect(result.stale).toHaveLength(1);
+  });
+});
