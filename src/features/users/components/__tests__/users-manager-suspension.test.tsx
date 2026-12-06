@@ -217,3 +217,21 @@ describe("UsersManager suspension UI", () => {
     expect(emailsInOrder()[0]).toBe("bob@firma.pl");
   });
 });
+
+describe("UsersManager status filter state", () => {
+  it.each(LOCALES)(
+    "All is pressed first and Suspended becomes pressed after a click in %s",
+    async (locale) => {
+      const user = userEvent.setup();
+      renderManager(locale);
+      const c = COPY[locale];
+      const all = screen.getByRole("button", { name: c.all });
+      const suspended = screen.getByRole("button", { name: c.suspended });
+      expect(all).toHaveAttribute("aria-pressed", "true");
+      expect(suspended).toHaveAttribute("aria-pressed", "false");
+      await user.click(suspended);
+      expect(suspended).toHaveAttribute("aria-pressed", "true");
+      expect(all).toHaveAttribute("aria-pressed", "false");
+    },
+  );
+});

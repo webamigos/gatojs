@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -225,4 +226,74 @@ describe("SuspendUserDialog", () => {
     expect(mockRefresh).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
+});
+
+function ReopenHarness() {
+  const [open, setOpen] = useState(true);
+  return (
+    <TestIntlProvider locale="en" messages={suspensionMessages.en}>
+      <ServiceModeProvider
+        active={false}
+        organizationId="org-7"
+        organizationName="Acme"
+      >
+        <button type="button" onClick={() => setOpen(true)}>
+          reopen
+        </button>
+        <SuspendUserDialog user={TARGET} open={open} onOpenChange={setOpen} />
+      </ServiceModeProvider>
+    </TestIntlProvider>
+  );
+}
+
+describe("SuspendUserDialog open, close and reset", () => {
+  it("closing through the dialog reports onOpenChange(false)", async () => {
+    const onOpenChange = renderDialog("en");
+    const user = userEvent.setup();
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onOpenChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it("reopening after a close shows an empty reason and the default duration", async () => {
+    const user = userEvent.setup();
+    render(<ReopenHarness />);
+    const first = within(await screen.findByRole("dialog"));
+    await user.click(first.getByLabelText("Reason", { exact: false }));
+    await user.paste("spam");
+    await user.click(first.getByRole("combobox", { name: "Duration" }));
+    await user.click(await screen.findByRole("option", { name: "7 days" }));
+    expect(first.getByLabelText("Reason", { exact: false })).toHaveValue(
+      "spam",
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "reopen" }));
+    const second = within(await screen.findByRole("dialog"));
+    expect(second.getByLabelText("Reason", { exact: false })).toHaveValue("");
+    expect(
+      second.getByRole("combobox", { name: "Duration" }),
+    ).toHaveTextContent("Until restored");
+  });
+
+  it.each(LOCALES)(
+    "shows the default and the selected duration label in %s",
+    async (locale) => {
+      renderDialog(locale);
+      const user = userEvent.setup();
+      const dialog = within(await screen.findByRole("dialog"));
+      const combobox = dialog.getByRole("combobox", {
+        name: COPY[locale].duration,
+      });
+      expect(combobox).toHaveTextContent(
+        locale === "en" ? "Until restored" : "Do odwołania",
+      );
+      await user.click(combobox);
+      await user.click(
+        await screen.findByRole("option", { name: COPY[locale].sevenDays }),
+      );
+      expect(combobox).toHaveTextContent(COPY[locale].sevenDays);
+    },
+  );
 });

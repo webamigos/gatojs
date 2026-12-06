@@ -119,3 +119,23 @@ describe("OrganizationMembers suspended member", () => {
     expect(within(document.body).queryByText("Account actions")).toBeNull();
   });
 });
+
+describe("OrganizationMembers active members", () => {
+  it.each(["pl", "en"] as const)(
+    "shows no suspended badge when nobody is suspended in %s",
+    (locale) => {
+      render(
+        <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
+          <OrganizationMembers
+            organizationName="Firma"
+            currentUserId="user-1"
+            currentRole="owner"
+            members={MEMBERS.map((member) => ({ ...member, suspended: false }))}
+            invitations={[]}
+          />
+        </TestIntlProvider>,
+      );
+      expect(screen.queryByText(COPY[locale].badge)).toBeNull();
+    },
+  );
+});

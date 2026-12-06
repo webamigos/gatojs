@@ -288,6 +288,7 @@ describe("UserAccountActions commands", () => {
     await pickItem(user, "Sign out everywhere");
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mockRevoke).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
   });
@@ -358,5 +359,58 @@ describe("UserAccountActions in service mode", () => {
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(toastMock.error).not.toHaveBeenCalled();
     expect(mockRefresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("UserAccountActions suspend dialog and confirm lifecycle", () => {
+  it.each(LOCALES)(
+    "choosing suspend opens the suspend dialog without a confirm in %s",
+    async (locale) => {
+      renderActions(locale);
+      const user = await openMenu(locale);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await pickItem(user, COPY[locale].suspend);
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent(
+        locale === "en" ? "Suspend Jan Kowalski" : "Zawieś konto: Jan Kowalski",
+      );
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    },
+  );
+
+  it("pressing Escape closes the suspend dialog", async () => {
+    renderActions("en");
+    const user = await openMenu("en");
+    await pickItem(user, "Suspend account");
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mockBan).not.toHaveBeenCalled();
+  });
+
+  it("choosing a confirmed action opens its confirm and confirming closes it at once", async () => {
+    mockRevoke.mockReturnValue(new Promise(() => undefined));
+    renderActions("en");
+    const user = await openMenu("en");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await pickItem(user, "Sign out everywhere");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "Sign Jan Kowalski out everywhere?",
+    );
+    await confirmAlert(user, "en");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mockRevoke).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UserAccountActions confirm dismissal", () => {
+  it("pressing Escape closes the confirm without calling the command", async () => {
+    renderActions("en");
+    const user = await openMenu("en");
+    await pickItem(user, "Sign out everywhere");
+    await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mockRevoke).not.toHaveBeenCalled();
   });
 });
