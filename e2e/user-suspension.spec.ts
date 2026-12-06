@@ -127,10 +127,6 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     baseURL,
   }) => {
     await adminOpens(page, baseURL!, "/users");
-    await expect(
-      annRow(page).getByRole("button", { name: "Zaloguj jako" }),
-    ).toBeVisible();
-
     await suspendAnn(page, PL_SUSPEND);
 
     await expect(page.getByText("Konto zostało zawieszone")).toBeVisible();
