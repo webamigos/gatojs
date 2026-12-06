@@ -4,6 +4,7 @@ export interface OrganizationMemberRow {
   name: string;
   email: string;
   role: string;
+  suspended: boolean;
 }
 
 export interface OrganizationInvitationRow {

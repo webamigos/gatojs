@@ -7,6 +7,9 @@ export interface UserAccountListItem {
   role: UserRole;
   emailVerified: boolean;
   createdAt: Date;
+  suspended: boolean;
+  banReason: string | null;
+  banExpires: Date | null;
 }
 
 // WHY: type aliases, not interfaces: ClientSlot passes the context as Record<string, unknown>,
