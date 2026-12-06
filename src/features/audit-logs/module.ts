@@ -25,5 +25,15 @@ export default defineModule({
       action: "organization.timezone_changed",
       labelKey: "action-organization-timezone-changed",
     },
+    { action: "user.suspended", labelKey: "action-user-suspended" },
+    { action: "user.unsuspended", labelKey: "action-user-unsuspended" },
+    {
+      action: "user.sessions_revoked",
+      labelKey: "action-user-sessions-revoked",
+    },
+    {
+      action: "user.password_reset_sent",
+      labelKey: "action-user-password-reset-sent",
+    },
   ],
 });
