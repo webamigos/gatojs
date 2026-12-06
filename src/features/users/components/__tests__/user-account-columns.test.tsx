@@ -10,12 +10,32 @@ import type {
   SlotComponentProps,
 } from "@/shared/lib/modules/slots";
 import { pl } from "date-fns/locale";
+import { TestIntlProvider } from "@/test/intl";
+import { suspensionMessages } from "./suspension-messages";
 import usersPl from "../../i18n/pl.json";
 import usersEn from "../../i18n/en.json";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
 
 const { registry } = vi.hoisted(() => ({ registry: [] as unknown[] }));
 
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("../../services/commands/ban-user-command", () => ({
+  banUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/unban-user-command", () => ({
+  unbanUserCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/send-password-reset-command", () => ({
+  sendPasswordResetCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
+  revokeUserSessionsCommand: vi.fn(),
+}));
 vi.mock("@/modules.data.generated", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/modules.data.generated")>();
@@ -135,7 +155,11 @@ function renderActionsCell(
     banReason: null,
     banExpires: null,
   };
-  return render(<>{renderCell({ row: { original } })}</>);
+  return render(
+    <TestIntlProvider locale="pl" messages={suspensionMessages.pl}>
+      {renderCell({ row: { original } })}
+    </TestIntlProvider>,
+  );
 }
 
 beforeEach(() => {
@@ -144,7 +168,7 @@ beforeEach(() => {
 
 describe("buildUserAccountColumns", () => {
   it("etykietuje każdą kolumnę danych dla panelu widoczności", () => {
-    expect(dataColumns).toHaveLength(4);
+    expect(dataColumns).toHaveLength(5);
     dataColumns.forEach((column) => {
       expect(column.meta?.label).toMatch(/^t:col-/);
     });
@@ -316,6 +340,7 @@ describe("buildUserAccountColumns: contributed columns", () => {
       "name",
       "email",
       "role",
+      "status",
       "createdAt",
       "crm.score",
       "crm.stage",
@@ -337,14 +362,15 @@ describe("buildUserAccountColumns: contributed columns", () => {
       [score],
     );
 
-    expect(built[4]).toBe(score);
+    expect(built[5]).toBe(score);
   });
 
-  it("without contributed columns → name, email, role, createdAt, actions", () => {
+  it("without contributed columns → name, email, role, status, createdAt, actions", () => {
     expect(columns.map(columnIdOf)).toEqual([
       "name",
       "email",
       "role",
+      "status",
       "createdAt",
       "actions",
     ]);

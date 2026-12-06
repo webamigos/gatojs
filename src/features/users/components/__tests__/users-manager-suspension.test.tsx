@@ -125,8 +125,12 @@ function bodyRows(): HTMLElement[] {
 
 function emailsInOrder(): string[] {
   return bodyRows().map((row) => {
-    const match = /\w+@firma\.pl/.exec(row.textContent ?? "");
-    return match ? match[0] : "";
+    const cell = within(row)
+      .getAllByRole("cell")
+      .find((candidate) =>
+        /^[^@\s]+@firma\.pl$/.test(candidate.textContent ?? ""),
+      );
+    return cell?.textContent ?? "";
   });
 }
 
