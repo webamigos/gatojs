@@ -60,6 +60,8 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 
 A list of findings, most severe first: file and line, what is wrong, which scenario it breaks. Separately, what was not checked (e.g. e2e not run).
 
+When the diff matches the trigger list in `## When to run` of `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`), run it too: this skill keeps the invariants, that one covers the attack surface.
+
 ## 9. Optional: a local CodeRabbit run
 
 CodeRabbit is optional (ADR-55); its findings are suggestions to verify against the source, never a gate and never trusted as they are.
