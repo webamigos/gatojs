@@ -57,12 +57,16 @@ const GATED: Record<string, Record<string, string>> = {
     "update-from-previous-release": SIMPLE_IF,
   },
   "packages.yml": { smoke: SIMPLE_IF },
+  "ci.yml": { integration: SIMPLE_IF },
 };
 
 const UNGATED: Record<string, string[]> = {
   "gatojs.yml": ["cli", "release-scripts", "cli-package"],
   "packages.yml": ["create-gato-app"],
+  "ci.yml": ["verify"],
 };
+
+const KIT_ONLY_PATH = /(?<![\w.-])(?:scripts\/)?gato\/[\w.-]/;
 
 function loadWorkflow(file: string): Workflow {
   return parse(
@@ -134,6 +138,15 @@ function findWorkflowProblems(file: string, workflow: Workflow): string[] {
     }
     if (needsOf(job).includes("changes")) {
       problems.push(`${file}: ${name} must not need changes`);
+    }
+  }
+  if (file === "ci.yml") {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const step of job.steps ?? []) {
+        if (KIT_ONLY_PATH.test(step.run ?? "")) {
+          problems.push(`${file}: ${name} references a kit-only path`);
+        }
+      }
     }
   }
   return problems;
@@ -531,5 +544,91 @@ describe("docs/ exceptions guard", () => {
       { file: "packages/gato-cli/src/y.ts", text: "const a = 1;" },
     ]);
     expect(found).toEqual(["packages/gato-cli/src/x.ts"]);
+  });
+});
+
+describe("changes job in the shipped ci.yml", () => {
+  it("passes the structure checks", () => {
+    expect(findWorkflowProblems("ci.yml", loadWorkflow("ci.yml"))).toEqual([]);
+  });
+
+  it("has the canonical classify step", () => {
+    const step = loadWorkflow("ci.yml").jobs.changes?.steps?.find(
+      (entry) => entry.id === "classify",
+    );
+    expect(step?.run).toBe(CANONICAL_CLASSIFIER);
+  });
+
+  it("gates integration with the simple if and needs changes", () => {
+    const job = loadWorkflow("ci.yml").jobs.integration;
+    expect(job?.if).toBe(SIMPLE_IF);
+    expect(needsOf(job as Job)).toContain("changes");
+  });
+
+  it("leaves verify without if and without needs", () => {
+    const job = loadWorkflow("ci.yml").jobs.verify;
+    expect(job?.if).toBeUndefined();
+    expect(needsOf(job as Job)).toEqual([]);
+  });
+
+  it("reports integration when its if is removed in a fixture", () => {
+    const workflow = structuredClone(loadWorkflow("ci.yml"));
+    delete (workflow.jobs.integration as Job).if;
+    expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
+      "integration",
+    );
+  });
+
+  it("reports integration when changes is dropped from its needs in a fixture", () => {
+    const workflow = structuredClone(loadWorkflow("ci.yml"));
+    (workflow.jobs.integration as Job).needs = [];
+    expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
+      "integration",
+    );
+  });
+
+  it("reports verify when it is gated in a fixture", () => {
+    const workflow = structuredClone(loadWorkflow("ci.yml"));
+    (workflow.jobs.verify as Job).if = SIMPLE_IF;
+    expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
+      "verify",
+    );
+  });
+
+  it("reports verify when it needs changes in a fixture", () => {
+    const workflow = structuredClone(loadWorkflow("ci.yml"));
+    (workflow.jobs.verify as Job).needs = ["changes"];
+    expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
+      "verify",
+    );
+  });
+
+  it("references no file under scripts/gato/ or gato/", () => {
+    const text = readFileSync(
+      path.join(repoRoot, ".github/workflows/ci.yml"),
+      "utf8",
+    );
+    expect(text).not.toMatch(KIT_ONLY_PATH);
+  });
+
+  it.each(["node scripts/gato/x.mjs", "cat gato/gato.json"])(
+    "reports a fixture step running %s",
+    (run) => {
+      const workflow = structuredClone(loadWorkflow("ci.yml"));
+      (workflow.jobs.verify as Job).steps?.push({ run });
+      expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
+        "kit-only",
+      );
+    },
+  );
+
+  it("does not flag npm run gato or .gato/ paths", () => {
+    const workflow = structuredClone(loadWorkflow("ci.yml"));
+    (workflow.jobs.verify as Job).steps?.push({
+      run: "npm run gato -- generate && cat .gato/state.json",
+    });
+    expect(findWorkflowProblems("ci.yml", workflow).join("\n")).not.toContain(
+      "kit-only",
+    );
   });
 });
