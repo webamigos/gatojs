@@ -64,6 +64,7 @@ After a nontrivial correction or a non-obvious gotcha:
 
 - [A side effect written inside a nested call (better-auth sign-up, a database hook) lands before the command's deferred events and under the nested actor; emit it from the command or gate it on the scope](lessons/a-write-inside-a-nested-call-lands-before-the-commands-deferred-events.md)
 - [A lazy `import()` in a file the client registry imports still ships its target to the browser; server-only contributions go in files only the server registry imports](lessons/a-lazy-import-in-the-client-registry-still-ships-to-the-browser.md)
+- [A ban deletes the sessions, but the 5-minute cookie cache keeps `getSession` answering; only authoritative reads stop at once](lessons/a-ban-deletes-sessions-but-the-cookie-cache-keeps-get-session-answering.md)
 - [A server-side `auth.api` call drops better-auth's `Set-Cookie`, so the 5-minute cookie cache keeps serving the old user; forward the cookies from `returnHeaders`](lessons/server-side-auth-api-drops-the-refreshed-session-cookie.md)
 - [The worker reaches the app registries through seven core files, and `permissions.ts` reads the client registry; find them with the bundle metafile, not by grep](lessons/the-worker-reaches-the-registry-through-seven-core-files.md)
 - [esbuild follows a literal `import()` into the bundle, so a lazy import does not keep Next out of the worker; stub the module instead](lessons/esbuild-bundles-a-literal-dynamic-import.md)

@@ -407,3 +407,23 @@ Run locally on an isolated Compose project (a distinct project name and ports, s
 - `users.send-password-reset` builds its own reset URL (D8) instead of `requestPasswordReset`, to report mail failure.
 - Command result messages are translated on the server in `pl` and `en` (owner decision, D10, Q14); the API-only texts (D7, `bannedUserMessage`, the T8 gate message) stay Polish literals, the owner to confirm; that a server action sees the page's locale is unverified until T2 and T9 prove it.
 - The audit row is filed in the acting admin's active organization (Q15).
+
+## T10 deliverables: docs-site list and follow-up issues
+
+Docs-site list for the milestone PR to gatojs-docs:
+
+- users module page: suspension, password reset link, sign out everywhere.
+- commands and events reference: four rows each.
+- auth and roles: who may suspend whom, the command-only endpoints.
+- multi-org: a ban is global, owners see a badge.
+- upgrade note: direct `/admin/ban-user` and `/admin/set-user-password` calls are refused.
+
+Follow-up issues (not tasks):
+
+- per-organization suspension spec (spec section 12);
+- `users.expire-bans` schedule;
+- an opt-in `api-keys` subscriber of `users.banned`;
+- self-service "sign out other devices";
+- `revokeSessionsOnPasswordReset`;
+- a sessions list dialog;
+- the repository-wide translation of command results (ClickUp 86bd8mrdy), after which `translateUsersResult` is replaced by the shared mechanism.

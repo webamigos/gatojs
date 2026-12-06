@@ -2,6 +2,7 @@
 
 Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` module `0.58.0`). Drafted by an agent for Patryk.
 Status: **accepted; the owner took the recommendations of section 11 on 2026-12-04.** Owner decision, same day, after acceptance: user-facing messages are translated in `pl` and `en` from the start (D10, Q14); it overrides the earlier "keep Polish literals" recommendation for this feature only.
+Shipped: #228 (T1), #239 (T2), #264 (T3), #260 (T4), #263 (T5), #261 (T6), #265 (T7), #267 (T8 isolation suite), #272 (T8 cookie-cache gate, open at the time of writing), #271 (T9 e2e). ADR-82 drafted with the docs PR (T10).
 The plan is [`2026-12-04-user-suspension.md`](../plans/2026-12-04-user-suspension.md).
 
 ## 1. Owner brief (Patryk, 2026-12-04)
