@@ -74,6 +74,9 @@ const ULA: UserAccountListItem = {
   role: "user",
   emailVerified: true,
   createdAt: new Date("2026-01-01T00:00:00Z"),
+  suspended: false,
+  banReason: null,
+  banExpires: null,
 };
 
 const ADAM: UserAccountListItem = {
@@ -83,6 +86,9 @@ const ADAM: UserAccountListItem = {
   role: "admin",
   emailVerified: true,
   createdAt: new Date("2026-02-01T00:00:00Z"),
+  suspended: false,
+  banReason: null,
+  banExpires: null,
 };
 
 const MESSAGES = {

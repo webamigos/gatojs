@@ -80,6 +80,9 @@ function makeUser(
     role: "user",
     emailVerified: true,
     createdAt: new Date("2026-01-01T00:00:00Z"),
+    suspended: false,
+    banReason: null,
+    banExpires: null,
     ...overrides,
   };
 }
