@@ -261,8 +261,10 @@ test.describe("user suspension: MULTI_ORG=true", () => {
   test("7: an organization owner sees Zawieszony for a suspended member and no reason text", async ({
     page,
   }) => {
+    await pauseForSignInWindow(page);
     await signUp(page, CARL);
     await page.context().clearCookies();
+    await pauseForSignInWindow(page);
     await signUp(page, OLGA);
     await page.context().clearCookies();
     await pauseForSignInWindow(page);
