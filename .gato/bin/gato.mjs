@@ -24153,7 +24153,7 @@ function newEnvNames(base, target) {
 function successHints(base, target) {
   const hints = [];
   if (schemaChanged(base, target)) {
-    hints.push(`npx prisma migrate dev --name kit-${target.version}`);
+    hints.push(`npx prisma migrate dev --name gatojs-${target.version}`);
   }
   const envNames = newEnvNames(base, target);
   if (envNames.length > 0) {
@@ -26898,7 +26898,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.24.0"
+  version: "0.24.1"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
