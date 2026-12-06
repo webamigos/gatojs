@@ -328,6 +328,70 @@ describe("users.send-password-reset: mail delivery fails", () => {
   });
 });
 
+describe("users.send-password-reset: revalidation and unexpected failures", () => {
+  it("revalidates the users page once on success", async () => {
+    await sendPasswordResetCommand({ userId: "u1" });
+
+    expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
+  });
+
+  it.each(LOCALES)(
+    "an unexpected failure of the mailer under %s answers the send failure text",
+    async (locale) => {
+      translationState.locale = locale;
+      mockSendMail.mockRejectedValue(new Error("smtp down"));
+
+      const result = await sendPasswordResetCommand({ userId: "u1" });
+
+      expect(result).toEqual({
+        success: false,
+        error: SEND_RESET_FAILED[locale],
+      });
+      expect(emitted).toEqual([]);
+    },
+  );
+
+  it.each(LOCALES)(
+    "an unexpected failure of the target lookup under %s answers the send failure text",
+    async (locale) => {
+      translationState.locale = locale;
+      mockPrisma.user.findUnique.mockRejectedValue(new Error("db down"));
+
+      const result = await sendPasswordResetCommand({ userId: "u1" });
+
+      expect(result).toEqual({
+        success: false,
+        error: SEND_RESET_FAILED[locale],
+      });
+    },
+  );
+});
+
+describe("users.revoke-sessions: revalidation and unexpected failures", () => {
+  it("revalidates the users page once on success", async () => {
+    await revokeUserSessionsCommand({ userId: "u1" });
+
+    expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
+  });
+
+  it.each(LOCALES)(
+    "an unexpected failure of the target lookup under %s answers the revoke failure text",
+    async (locale) => {
+      translationState.locale = locale;
+      mockPrisma.user.findUnique.mockRejectedValue(new Error("db down"));
+
+      const result = await revokeUserSessionsCommand({ userId: "u1" });
+
+      expect(result).toEqual({
+        success: false,
+        error: REVOKE_FAILED[locale],
+      });
+    },
+  );
+});
+
 describe("users.revoke-sessions: success", () => {
   it("an admin revokes u1: result, one purge filtered by u1 and one event", async () => {
     const result = await revokeUserSessionsCommand({ userId: "u1" });
