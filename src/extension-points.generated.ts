@@ -62,6 +62,8 @@ export const extensionPoints = {
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
+    { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user" },
+    { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user" },
     { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored" },
   ],
   commands: [
@@ -74,6 +76,8 @@ export const extensionPoints = {
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
     { key: "users.ban", module: "users", stability: "stable", description: "Suspend a user account for a preset time or indefinitely and end its sessions" },
     { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
+    { key: "users.revoke-sessions", module: "users", stability: "stable", description: "End all sessions of a user" },
+    { key: "users.send-password-reset", module: "users", stability: "stable", description: "Email a password reset link to a user" },
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
@@ -111,8 +115,8 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.unbanned";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.unban";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.sessions-revoked" | "users.unbanned";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.revoke-sessions" | "users.send-password-reset" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";

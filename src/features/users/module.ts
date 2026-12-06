@@ -15,5 +15,11 @@ export default defineModule({
   routePrefixes: ["/users"],
   adminOnly: true,
   multiOrgRoles: ["owner", "admin"],
-  commands: ["users.invite", "users.ban", "users.unban"],
+  commands: [
+    "users.invite",
+    "users.ban",
+    "users.unban",
+    "users.send-password-reset",
+    "users.revoke-sessions",
+  ],
 });

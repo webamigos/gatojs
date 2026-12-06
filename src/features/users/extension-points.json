@@ -43,6 +43,14 @@
     "users.unbanned": {
       "stability": "stable",
       "description": "A suspended user account was restored"
+    },
+    "users.password-reset-sent": {
+      "stability": "stable",
+      "description": "An admin sent a password reset link to a user"
+    },
+    "users.sessions-revoked": {
+      "stability": "stable",
+      "description": "An admin ended all sessions of a user"
     }
   },
   "commands": {
@@ -57,6 +65,14 @@
     "users.unban": {
       "stability": "stable",
       "description": "Restore a suspended user account"
+    },
+    "users.send-password-reset": {
+      "stability": "stable",
+      "description": "Email a password reset link to a user"
+    },
+    "users.revoke-sessions": {
+      "stability": "stable",
+      "description": "End all sessions of a user"
     }
   }
 }

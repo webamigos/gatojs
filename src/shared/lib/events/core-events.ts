@@ -53,6 +53,12 @@ export const coreEvents = defineEvents({
   "users.unbanned": z.object({
     userId: z.string(),
   }),
+  "users.password-reset-sent": z.object({
+    userId: z.string(),
+  }),
+  "users.sessions-revoked": z.object({
+    userId: z.string(),
+  }),
   "auth.signed-up": z.object({
     userId: z.string(),
     email: z.string(),
