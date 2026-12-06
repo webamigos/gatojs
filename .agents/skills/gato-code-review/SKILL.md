@@ -7,11 +7,17 @@ description: Review a change in a GatoJS project for the invariants `npm run ver
 
 The gate first, then what the gate cannot see. The sections are ordered from what breaks most often and costs the most.
 
+The review has two axes: Standards (does the code follow the repository's invariants and clean-code baseline) and Spec (does the diff do what the plan says, no more and no less).
+
 ## 1. The gate
 
 Run `npm run verify` (lint → typecheck → test → build → hook tests → `doctor --files`). A red gate ends the review: report the result with the command output.
 
-Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
+Pin the diff once. `git fetch origin <base>` (`<base>` is the branch the change targets, usually `main`), then `git rev-parse --verify origin/<base>`; when the ref does not resolve, stop with the git error. Then `git diff origin/<base>...HEAD`; when it is empty, stop with `no changes against origin/<base>`. Every later step and both sub-agents read this one diff.
+
+### Two axes
+
+Two sub-agents run in parallel, each with fresh context: no shared conversation, only the pinned diff and the task's plan path. Axis `Standards` runs sections 2 to 7. Axis `Spec` runs the `### Spec axis` block in section 8.
 
 ## 2. Data and organizations
 
@@ -51,6 +57,14 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 - Prisma only in `services/`, never in components, `page.tsx`, `layout.tsx` or route handlers.
 - No `any`, no nested ternaries, no silent `catch {}`.
 
+### Standards axis, smell baseline
+
+Beyond the invariants above, look for these smells, in this order: Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest.
+
+- Each smell is a judgement call, never a gate.
+- A documented repo rule (`AGENTS.md`, `CLAUDE.md`, `AGENTS.project.md`, an ADR) always overrides a smell.
+- Skip what tooling already enforces (lint, typecheck, `npm run verify`).
+
 ## 7. i18n
 
 - Every new key exists in every project language (`locales` in `.gato/state.json`): `src/app/messages/<locale>.json` or `src/features/<x>/i18n/<locale>.json`, with the same shape.
@@ -58,7 +72,17 @@ Scope of the change: `git diff main...HEAD --stat`, then the diff of each file.
 
 ## 8. Result
 
-A list of findings, most severe first: file and line, what is wrong, which scenario it breaks. Separately, what was not checked (e.g. e2e not run).
+The report has two headings, side by side in one report:
+
+## Standards
+
+## Spec
+
+Each axis lists its own findings, most severe first (file and line, what is wrong, which scenario it breaks), and its own `Not checked` list (e.g. e2e not run). Never merge the axes, de-duplicate across them or re-rank between them. The skill is read-only: it suggests fixes in words and applies none.
+
+### Spec axis
+
+Find the plan or spec: the Behaviors of the plan in `docs/plans/...`, or `docs/specs/...`; the PR body or the task text when there is none. Judge the diff against it and report each finding as `missing or partial`, `out of scope` or `implemented wrongly`. Each finding quotes the plan line. When no spec is found, the axis says `no spec found` and reports nothing else.
 
 When the diff matches the trigger list in `## When to run` of `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`), run it too: this skill keeps the invariants, that one covers the attack surface.
 
