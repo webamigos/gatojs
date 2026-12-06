@@ -3,6 +3,8 @@
 Date: 2026-12-05
 Status: **accepted; the owner took the recommendations of section "Open questions" on 2026-12-05.**
 
+Shipped: #245 (T1, skill and test), #248 (T2, ship step), #251 (T3, code-review pointer), #253 (T4, router row) and the T5 pull request (ADR-86, docs follow-ups, upstream defaults).
+
 Base: `main` at `f467d9b0` (GatoJS `0.82.0`, `core` `0.60.7`). Drafted by an agent for Patryk. The plan is [`2026-12-05-security-review.md`](../plans/2026-12-05-security-review.md). The ADR number is provisional (86; 82 is taken provisionally by suspension and storage, 83 and 84 by auth-methods, 85 exists); take the next free one at merge.
 
 The owner's question (2026-12-05): "in the software factory process, is there a security check or a skill that checks security after someone has set up a project with create-gato-app?" Short answer, verified below: there are automatic guards (CI workflows, a runtime tenant guard, architecture tests), but no security review step and no skill that looks at security as a whole.
