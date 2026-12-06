@@ -368,13 +368,6 @@
     },
     {
       "file": "src/commands/remove.ts",
-      "mutator": "ArrayDeclaration",
-      "original": "[]",
-      "replacement": "[\"Stryker was here\"]",
-      "reason": "equivalent: the extra element is a file name no module owns, so includes() never matches it and fileHash behaves the same"
-    },
-    {
-      "file": "src/commands/remove.ts",
       "mutator": "ConditionalExpression",
       "original": "(error as NodeJS.ErrnoException).code === \"ENOENT\"",
       "replacement": "true",

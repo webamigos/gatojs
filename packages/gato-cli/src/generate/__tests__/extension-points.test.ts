@@ -1143,3 +1143,35 @@ describe("parseExtensionPointsFile: error messages", () => {
     );
   });
 });
+
+describe("parseExtensionPointsFile: module row needs both fields", () => {
+  it("returns no module row for a feature file with only a stability", () => {
+    const parsed = parseExtensionPointsFile(
+      DEMO_FILE,
+      JSON.stringify({ stability: "stable" }),
+      "demo",
+    );
+    expect(parsed.moduleRow).toBeUndefined();
+  });
+
+  it("returns no module row for a feature file with only a description", () => {
+    const parsed = parseExtensionPointsFile(
+      DEMO_FILE,
+      JSON.stringify({ description: "Only a description" }),
+      "demo",
+    );
+    expect(parsed.moduleRow).toBeUndefined();
+  });
+
+  it("returns the module row when both fields are present", () => {
+    const parsed = parseExtensionPointsFile(
+      DEMO_FILE,
+      JSON.stringify({ stability: "stable", description: "Demo module" }),
+      "demo",
+    );
+    expect(parsed.moduleRow).toEqual({
+      stability: "stable",
+      description: "Demo module",
+    });
+  });
+});

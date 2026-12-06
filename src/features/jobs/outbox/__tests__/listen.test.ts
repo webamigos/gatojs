@@ -56,7 +56,7 @@ class FakeListenClient implements ListenClient {
       this.notificationListeners.push(
         listener as (message: { channel: string }) => void,
       );
-    } else {
+    } else if (event === "error") {
       this.errorListeners.push(listener as (error: Error) => void);
     }
     return this;
