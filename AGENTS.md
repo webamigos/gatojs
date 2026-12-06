@@ -53,6 +53,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 ```bash
 npm run verify               # gate: lint → typecheck → test → build → hook tests → doctor --files
 npm run dev                  # dev server (port 3000)
+npm run dev:local            # full local stack in its own Compose project on free ports
 npm run build                # production build (output: standalone)
 npm test                     # Vitest (src/**, scripts/**)
 npm run test:e2e             # build + Playwright (needs docker compose up -d)
