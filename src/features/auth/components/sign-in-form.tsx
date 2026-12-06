@@ -42,7 +42,11 @@ export function SignInForm({ next }: SignInFormProps) {
       const result = await authClient.signIn.email(values);
 
       if (result.error) {
-        toast.error(t("error-sign-in"));
+        toast.error(
+          result.error.code === "BANNED_USER"
+            ? t("error-suspended")
+            : t("error-sign-in"),
+        );
         return;
       }
 
