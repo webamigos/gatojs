@@ -7,6 +7,7 @@ import type { OperationResult } from "@/shared/types/common";
 import type * as ErrorHandlingModule from "@/shared/utils/error-handling";
 import type * as DefineCommandModule from "../define-command";
 import type * as RunCommandModule from "../run-command";
+import { createIntlMock } from "./intl-fixture";
 import type {
   CommandAccess,
   CommandContext,
@@ -21,6 +22,7 @@ const {
   mockGetAdminUserOrNull,
   mockRequireModuleAccess,
   mockLogger,
+  intl,
   hookStore,
   received,
   timeline,
@@ -29,6 +31,11 @@ const {
   mockGetAdminUserOrNull: vi.fn(),
   mockRequireModuleAccess: vi.fn(),
   mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+  intl: {
+    locale: "pl" as "en" | "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  },
   hookStore: { entries: [] as RegisteredCommandHook[] },
   received: [] as unknown[],
   timeline: [] as string[],
@@ -37,7 +44,7 @@ const {
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", () => createIntlMock(intl));
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -138,6 +145,7 @@ const FAILURE_RESULT = { success: false, error: FAILURE };
 const DENIED_RESULT = { success: false, error: DENIED };
 const SERVICE_MODE_ERROR = {
   success: false,
+  code: "core.service-mode-confirmation-required",
   error: "Potwierdź zmianę w trybie serwisowym",
 };
 
