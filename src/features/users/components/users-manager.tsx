@@ -6,6 +6,7 @@ import type { Locale as DateFnsLocale } from "date-fns";
 import { Users as UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations, useLocale } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "@/i18n/routing";
@@ -48,6 +49,14 @@ export function UsersManager({
   const dateLocale = DATE_FNS_LOCALES[useLocale()] ?? pl;
   const timeZone = useTimezone();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "suspended">("all");
+  const visibleUsers = useMemo(
+    () =>
+      statusFilter === "suspended"
+        ? users.filter((user) => user.suspended)
+        : users,
+    [users, statusFilter],
+  );
   const viewer = useMemo(
     () => ({
       userRole: currentUserRole,
@@ -136,7 +145,23 @@ export function UsersManager({
               {t("no-users")}
             </div>
           ) : (
-            <DataTable columns={columns} data={users} />
+            <>
+              <div className="flex gap-2">
+                {(["all", "suspended"] as const).map((status) => (
+                  <Button
+                    key={status}
+                    type="button"
+                    size="sm"
+                    variant={statusFilter === status ? "secondary" : "outline"}
+                    aria-pressed={statusFilter === status}
+                    onClick={() => setStatusFilter(status)}
+                  >
+                    {t(`filter-status-${status}`)}
+                  </Button>
+                ))}
+              </div>
+              <DataTable columns={columns} data={visibleUsers} />
+            </>
           )}
         </CardContent>
       </Card>

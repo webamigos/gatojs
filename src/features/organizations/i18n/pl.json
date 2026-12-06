@@ -51,5 +51,7 @@
   "timezone-empty": "Nie znaleziono strefy czasowej.",
   "timezone-save": "Zapisz",
   "timezone-saving": "Zapisywanie...",
-  "toast-timezone-saved": "Strefa czasowa zapisana"
+  "toast-timezone-saved": "Strefa czasowa zapisana",
+  "member-suspended": "Zawieszony",
+  "member-suspended-hint": "To konto zostało zawieszone przez administratora"
 }

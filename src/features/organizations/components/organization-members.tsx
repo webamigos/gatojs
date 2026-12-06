@@ -7,6 +7,13 @@ import { useRouter } from "@/i18n/routing";
 import { PageHeader } from "@/shared/components/page-header";
 import { authClient } from "@/shared/lib/auth/client";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
+import { Badge } from "@/components/ui/badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -181,6 +188,20 @@ export function OrganizationMembers({
                       {member.email}
                     </span>
                   </span>
+                  {member.suspended && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={<Badge variant="destructive" />}
+                        >
+                          {t("member-suspended")}
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t("member-suspended-hint")}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
                   {canManage && !isOwnerRow && !isSelf ? (
                     <>
                       <Select
