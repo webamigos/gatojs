@@ -74,7 +74,6 @@ export const auth = betterAuth({
         if (!session) {
           throw new APIError("UNAUTHORIZED", { message: "Sesja wygasła" });
         }
-        return;
       }
       if (isGuardedAdminPath(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
