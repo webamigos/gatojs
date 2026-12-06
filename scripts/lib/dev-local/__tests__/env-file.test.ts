@@ -1,0 +1,168 @@
+import { fc, test } from "@fast-check/vitest";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { applyPortKeys, prepareEnv } from "../env-file";
+
+const base =
+  "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gato_project\nSMTP_URL=smtp://localhost:1025\n";
+const basePorts = {
+  DB_PORT: 5470,
+  MAILPIT_SMTP_PORT: 1045,
+  MAILPIT_UI_PORT: 8045,
+};
+const baseResult =
+  "DATABASE_URL=postgresql://postgres:postgres@localhost:5470/gato_project\nSMTP_URL=smtp://localhost:1045\nDB_PORT=5470\nMAILPIT_UI_PORT=8045\nMAILPIT_SMTP_PORT=1045\n";
+
+describe("applyPortKeys", () => {
+  it("rewrites URL ports in place and appends missing port keys in fixed order", () => {
+    expect(applyPortKeys(base, basePorts)).toBe(baseResult);
+  });
+
+  it("is idempotent", () => {
+    expect(applyPortKeys(applyPortKeys(base, basePorts), basePorts)).toBe(
+      baseResult,
+    );
+  });
+
+  it("leaves comments, blanks, other keys and APP_URL untouched", () => {
+    const text =
+      "# comment\nBETTER_AUTH_SECRET=abc=def\n\nAPP_URL=http://localhost:3000\n";
+    expect(applyPortKeys(text, { DB_PORT: 5470 })).toBe(
+      `${text}DB_PORT=5470\n`,
+    );
+  });
+
+  it("keeps a remote host", () => {
+    const text = "DATABASE_URL=postgresql://u:p@db.example.com:5432/x\n";
+    expect(applyPortKeys(text, { DB_PORT: 5470 })).toBe(
+      `${text}DB_PORT=5470\n`,
+    );
+  });
+
+  it("rewrites a 127.0.0.1 host", () => {
+    expect(
+      applyPortKeys("DATABASE_URL=postgresql://u:p@127.0.0.1:5432/x\n", {
+        DB_PORT: 5470,
+      }),
+    ).toBe("DATABASE_URL=postgresql://u:p@127.0.0.1:5470/x\nDB_PORT=5470\n");
+  });
+
+  it("replaces an existing port key without duplicating it", () => {
+    expect(applyPortKeys("A=1\nDB_PORT=5432\nB=2\n", { DB_PORT: 5470 })).toBe(
+      "A=1\nDB_PORT=5470\nB=2\n",
+    );
+  });
+
+  it("keeps quotes around a rewritten URL", () => {
+    expect(
+      applyPortKeys('REDIS_URL="redis://localhost:6379"\n', {
+        REDIS_PORT: 6390,
+      }),
+    ).toBe('REDIS_URL="redis://localhost:6390"\nREDIS_PORT=6390\n');
+  });
+
+  it("keeps credentials in a rewritten URL", () => {
+    expect(
+      applyPortKeys("REDIS_URL=redis://:secret@localhost:6379\n", {
+        REDIS_PORT: 6390,
+      }),
+    ).toBe("REDIS_URL=redis://:secret@localhost:6390\nREDIS_PORT=6390\n");
+  });
+
+  it("rewrites S3_ENDPOINT", () => {
+    expect(
+      applyPortKeys("S3_ENDPOINT=http://localhost:9000\n", {
+        MINIO_PORT: 9020,
+      }),
+    ).toBe("S3_ENDPOINT=http://localhost:9020\nMINIO_PORT=9020\n");
+  });
+
+  it("keeps CRLF line endings", () => {
+    expect(
+      applyPortKeys("SMTP_URL=smtp://localhost:1025\r\nA=1\r\n", {
+        MAILPIT_SMTP_PORT: 1045,
+      }),
+    ).toBe(
+      "SMTP_URL=smtp://localhost:1045\r\nA=1\r\nMAILPIT_SMTP_PORT=1045\r\n",
+    );
+  });
+
+  it("adds a trailing newline only when a key is appended", () => {
+    expect(applyPortKeys("A=1", { DB_PORT: 5470 })).toBe("A=1\nDB_PORT=5470\n");
+    expect(applyPortKeys("DB_PORT=5432", { DB_PORT: 5470 })).toBe(
+      "DB_PORT=5470",
+    );
+  });
+
+  it("does not touch a port key that is not in the ports", () => {
+    expect(applyPortKeys("REDIS_PORT=6379\nA=1\n", { DB_PORT: 5470 })).toBe(
+      "REDIS_PORT=6379\nA=1\nDB_PORT=5470\n",
+    );
+  });
+
+  const portNumber = fc.integer({ min: 1, max: 65535 });
+  const line = fc.constantFrom(
+    "# note",
+    "",
+    "OTHER_A=1",
+    "OTHER_B=a=b",
+    "APP_URL=http://localhost:3000",
+    "DATABASE_URL=postgresql://u:p@localhost:5432/x",
+    "DATABASE_URL=postgresql://u:p@db.example.com:5432/x",
+    "SMTP_URL=smtp://localhost:1025",
+    "DB_PORT=5432",
+  );
+  const text = fc
+    .array(line, { maxLength: 8 })
+    .map((lines) => lines.map((l) => `${l}\n`).join(""));
+
+  test.prop([text, portNumber, portNumber])(
+    "is idempotent and keeps other lines for any text",
+    (input, db, smtp) => {
+      const ports = { DB_PORT: db, MAILPIT_SMTP_PORT: smtp };
+      const once = applyPortKeys(input, ports);
+      expect(applyPortKeys(once, ports)).toBe(once);
+      const others = (value: string) =>
+        value.split("\n").filter((l) => /^(# |OTHER_|APP_URL|$)/.test(l));
+      expect(others(once).filter((l) => l !== "")).toEqual(
+        others(input).filter((l) => l !== ""),
+      );
+      expect(once.split("\n").filter((l) => l.startsWith("DB_PORT="))).toEqual([
+        `DB_PORT=${db}`,
+      ]);
+    },
+  );
+});
+
+describe("prepareEnv", () => {
+  const makeRoot = () => mkdtempSync(join(tmpdir(), "dev-local-"));
+
+  it("creates .env from .env.example with the port keys and leaves a second run identical", () => {
+    const root = makeRoot();
+    mkdirSync(join(root, ".gato"));
+    writeFileSync(join(root, ".env.example"), base);
+    prepareEnv(root, basePorts);
+    const first = readFileSync(join(root, ".env"), "utf8");
+    expect(first).toBe(baseResult);
+    prepareEnv(root, basePorts);
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(first);
+  });
+
+  it("rewrites an existing .env instead of recreating it", () => {
+    const root = makeRoot();
+    writeFileSync(join(root, ".env.example"), "FROM_EXAMPLE=1\n");
+    writeFileSync(join(root, ".env"), "MINE=1\n");
+    prepareEnv(root, { DB_PORT: 5470 });
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(
+      "MINE=1\nDB_PORT=5470\n",
+    );
+  });
+
+  it("throws when neither .env nor .env.example exists", () => {
+    expect(() => prepareEnv(makeRoot(), { DB_PORT: 5470 })).toThrow(
+      ".env.example not found: run the command from the project root",
+    );
+  });
+});
