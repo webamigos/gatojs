@@ -307,6 +307,12 @@ describe("filterRelatedTests", () => {
 });
 
 describe("relatedVitestConfigSource", () => {
+  it("keeps one project with an empty include when no test is selected", () => {
+    const source = relatedVitestConfigSource("./base", []);
+    expect(source).toContain("index === 0 && all.every");
+    expect(source).toContain("const include = [];");
+  });
+
   it("sets the top-level include only when the base has no projects", () => {
     const source = relatedVitestConfigSource(undefined, ["a.test.ts"]);
     expect(source).toContain('const include = ["a.test.ts"];');
