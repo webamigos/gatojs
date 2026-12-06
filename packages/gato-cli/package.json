@@ -42,7 +42,7 @@
     "build": "npm run typecheck && node bundle.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:mutation": "stryker run",
-    "test:mutation:task": "tsx ../../scripts/mutation-task.ts --config stryker.config.json",
+    "test:mutation:task": "tsx ../../scripts/mutation-task.ts --config stryker.config.json --exclude-tests 'src/commands/__tests__/*.ts'",
     "test:mutation:gate": "tsx ../../scripts/mutation-gate.ts",
     "lint": "eslint .",
     "prepack": "cp ../../LICENSE ../../NOTICE . && npm run build"
