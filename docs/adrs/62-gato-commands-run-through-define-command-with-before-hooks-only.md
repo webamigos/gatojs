@@ -56,3 +56,8 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 - Spec: [docs/specs/2026-11-22-extensibility-design.md](../specs/2026-11-22-extensibility-design.md), §5.6.
 - Plan: [docs/plans/2026-11-23-extensibility.md](../plans/2026-11-23-extensibility.md), Task 12 and its contract.
 - Security review fixes: [docs/plans/2026-11-26-define-command-review-fixes.md](../plans/2026-11-26-define-command-review-fixes.md).
+
+## Amendment (user suspension, 2026-12-06)
+
+- The `users` module adds four `global-admin` commands through `runCommand`: `users.ban`, `users.unban`, `users.send-password-reset`, `users.revoke-sessions`. `defineCommand` gets an optional `translateResult` field, applied once to the final result on every path.
+- `CLOSED_ADMIN_PATHS` in `admin-access.ts` lists better-auth admin endpoints that are refused for every caller before the superadmin early return, because a command replaces them (ADR-82).

@@ -84,3 +84,7 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
   text above), which closes the earlier gap "`/organization/delete` emits nothing". The `jobs` module subscribes with a
   plain subscriber that enqueues the system job `jobs.purge-organization`; a queued subscriber of this event is a
   registry error, because its outbox row would reference the deleted organization.
+
+## Amendment (user suspension, 2026-12-06)
+
+- Core declares four events, emitted by the `users` commands after the transaction commits: `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` and `users.sessions-revoked` (each with `{ userId }` plus its own fields in `core-events.ts`). No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
