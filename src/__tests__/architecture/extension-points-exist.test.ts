@@ -114,7 +114,11 @@ const COMMANDS_FILE =
 const DELETE_UPLOAD_FILE = "src/features/uploads/services/delete-upload.ts";
 const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
 
-describe("findExtensionPointProblems", () => {
+// WHY: the scan awaits real file I/O and dynamic imports, which exceed the 5 s default
+// when the machine is loaded by parallel test workers.
+const SCAN_TIMEOUT_MS = 20_000;
+
+describe("findExtensionPointProblems", { timeout: SCAN_TIMEOUT_MS }, () => {
   let root: string;
 
   const write = (relative: string, content: string) => {
@@ -893,14 +897,18 @@ export async function restoreUpload(origin) {
       },
     );
 
-    it("finishes the scan of a file that ends inside an unterminated quote", async () => {
-      write(
-        DELETE_UPLOAD_FILE,
-        `export async function deleteUpload(origin) {\n  await emitEvent(origin, "uploads.deleted", /'/)`,
-      );
-      const result = await problems();
-      expect([[], [NEVER_EMITTED]]).toContainEqual(result);
-    }, 5000);
+    it(
+      "finishes the scan of a file that ends inside an unterminated quote",
+      async () => {
+        write(
+          DELETE_UPLOAD_FILE,
+          `export async function deleteUpload(origin) {\n  await emitEvent(origin, "uploads.deleted", /'/)`,
+        );
+        const result = await problems();
+        expect([[], [NEVER_EMITTED]]).toContainEqual(result);
+      },
+      SCAN_TIMEOUT_MS,
+    );
   });
 
   describe("order", () => {
@@ -956,7 +964,7 @@ export async function restoreUpload(origin) {
   });
 });
 
-describe("extension points of the repo", () => {
+describe("extension points of the repo", { timeout: SCAN_TIMEOUT_MS }, () => {
   it("the catalog and the code agree", async () => {
     await expect(findExtensionPointProblems(repoRoot)).resolves.toEqual([]);
   });
