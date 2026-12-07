@@ -8,8 +8,10 @@ import { logger } from "@/shared/lib/logger";
 import { withInviteSignup } from "@/shared/lib/auth/invite-signup-scope";
 import { createWelcomeSetPasswordUrl } from "@/shared/lib/auth/welcome-set-password";
 import { sendWelcomeSetPasswordEmail } from "@/shared/lib/mailer";
+import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
+import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { inviteUserSchema } from "../../contracts/user-account.schemas";
 import type { OperationResult } from "@/shared/types/common";
 
@@ -26,10 +28,9 @@ const inviteUser = defineCommand({
   module: "users",
   access: "global-admin",
   input: inviteUserSchema,
-  failureMessage: "Nie udało się zaprosić użytkownika",
-  deniedMessage: "Brak uprawnień",
-  invalidInputMessage: (error) =>
-    error.issues[0]?.message ?? "Nieprawidłowe dane",
+  failureCode: "users.invite-failed",
+  deniedCode: "core.denied",
+  invalidInputCode,
   events: ["users.invited", "organizations.member-added"],
   run: async (
     { name, email, role },
@@ -41,10 +42,7 @@ const inviteUser = defineCommand({
       select: { id: true },
     });
     if (existing) {
-      return {
-        success: false,
-        error: "Użytkownik z tym adresem już istnieje",
-      };
+      return failure("users.invite-email-exists");
     }
 
     const invitation = await prisma.invitation.create({

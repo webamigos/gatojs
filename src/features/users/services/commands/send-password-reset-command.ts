@@ -4,14 +4,13 @@ import { revalidatePath } from "next/cache";
 import { createPasswordResetUrl } from "@/shared/lib/auth/password-reset-url";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
+import { failure, codedError } from "@/shared/lib/commands/command-errors";
 import { logger } from "@/shared/lib/logger";
 import { sendPasswordResetEmail } from "@/shared/lib/mailer";
 import type { OperationResult } from "@/shared/types/common";
-import { DomainError } from "@/shared/utils/error-handling";
-import { invalidInputKey } from "../../contracts/user-suspension.messages";
+import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { sendPasswordResetSchema } from "../../contracts/user-suspension.schemas";
 import { resolveAccountAction } from "./resolve-account-action";
-import { translateUsersResult } from "./translate-users-result";
 
 type SendPasswordResetResult = OperationResult<{ userId: string }> & {
   warning?: "mail-failed";
@@ -22,19 +21,18 @@ const sendPasswordReset = defineCommand({
   module: "users",
   access: "global-admin",
   input: sendPasswordResetSchema,
-  failureMessage: "error-send-reset-failed",
-  deniedMessage: "error-denied",
-  invalidInputMessage: invalidInputKey,
+  failureCode: "users.send-reset-failed",
+  deniedCode: "core.denied",
+  invalidInputCode,
   events: ["users.password-reset-sent"],
-  translateResult: translateUsersResult,
   run: async ({ userId }, context, emit): Promise<SendPasswordResetResult> => {
     const resolved = await resolveAccountAction({ userId, context });
     if (!resolved.ok) {
-      return { success: false, error: resolved.error };
+      return failure(resolved.code);
     }
     const resetUrl = await createPasswordResetUrl(resolved.target.id).catch(
-      (cause: unknown) => {
-        throw new DomainError("error-send-reset-failed", { cause });
+      () => {
+        throw codedError("users.send-reset-failed");
       },
     );
     const delivery = await sendPasswordResetEmail({
