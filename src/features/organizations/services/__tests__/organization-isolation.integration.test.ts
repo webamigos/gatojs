@@ -28,7 +28,15 @@ const { currentSession, readMockedSession } = vi.hoisted(() => {
 });
 
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -457,7 +465,11 @@ describe("dołączanie do organizacji: atomowość i współbieżność", () => 
   });
 });
 
-const ACCESS_DENIED = { success: false, error: "Brak dostępu do organizacji" };
+const ACCESS_DENIED = {
+  success: false,
+  code: "organizations.no-access",
+  error: "Brak dostępu do organizacji",
+};
 
 async function createSuperadmin(): Promise<{ id: string }> {
   return createUser({ email: "serwis@webamigos.example", role: "superadmin" });

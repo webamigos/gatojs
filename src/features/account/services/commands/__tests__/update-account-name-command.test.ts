@@ -8,7 +8,13 @@ const {
   mockForwardAuthCookies,
   REQUEST_HEADERS,
   RESPONSE_HEADERS,
+  intlState,
 } = vi.hoisted(() => ({
+  intlState: {
+    locale: "pl" as "pl" | "en",
+    failTranslations: false,
+    translationCalls: 0,
+  },
   mockAuthApi: {
     getSession: vi.fn(),
     updateUser: vi.fn(),
@@ -30,6 +36,11 @@ const {
 
 vi.mock("@/shared/lib/auth", () => ({ auth: { api: mockAuthApi } }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock(intlState);
+});
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(REQUEST_HEADERS),
 }));
@@ -50,9 +61,21 @@ vi.mock("../../forward-auth-cookies", () => ({
 import { updateAccountNameCommand } from "../update-account-name-command";
 
 const SESSION = { session: { id: "session-1" }, user: { id: "user-1" } };
-const INVALID = "Podaj imię i nazwisko (od 1 do 100 znaków).";
-const SESSION_EXPIRED = "Sesja wygasła. Zaloguj się ponownie.";
-const SAVE_FAILED = "Nie udało się zapisać imienia i nazwiska.";
+const INVALID = {
+  success: false,
+  code: "account.name-invalid",
+  error: "Podaj imię i nazwisko (od 1 do 100 znaków).",
+};
+const SESSION_EXPIRED = {
+  success: false,
+  code: "core.session-expired",
+  error: "Sesja wygasła. Zaloguj się ponownie.",
+};
+const SAVE_FAILED = {
+  success: false,
+  code: "account.name-save-failed",
+  error: "Nie udało się zapisać imienia i nazwiska.",
+};
 
 function updateUserArgument(): {
   body: unknown;
@@ -65,6 +88,8 @@ function updateUserArgument(): {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  intlState.locale = "pl";
+  intlState.failTranslations = false;
   mockRequireModuleEnabled.mockImplementation(() => undefined);
   mockAuthApi.getSession.mockResolvedValue(SESSION);
   mockAuthApi.updateUser.mockResolvedValue({
@@ -141,7 +166,7 @@ describe("updateAccountNameCommand", () => {
     async (_label, input) => {
       const result = await updateAccountNameCommand(input);
 
-      expect(result).toEqual({ success: false, error: INVALID });
+      expect(result).toEqual(INVALID);
       expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
       expect(mockAuthApi.getSession).not.toHaveBeenCalled();
       expect(mockForwardAuthCookies).not.toHaveBeenCalled();
@@ -153,7 +178,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(result).toEqual({ success: false, error: SESSION_EXPIRED });
+    expect(result).toEqual(SESSION_EXPIRED);
     expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
     expect(mockForwardAuthCookies).not.toHaveBeenCalled();
   });
@@ -163,7 +188,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(result).toEqual({ success: false, error: SAVE_FAILED });
+    expect(result).toEqual(SAVE_FAILED);
     expect(mockForwardAuthCookies).not.toHaveBeenCalled();
   });
 
@@ -172,7 +197,7 @@ describe("updateAccountNameCommand", () => {
 
     await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(mockLogger.error).toHaveBeenCalledWith(SAVE_FAILED, {
+    expect(mockLogger.error).toHaveBeenCalledWith("account.name-save-failed", {
       err: expect.objectContaining({ message: "db down" }),
     });
   });
@@ -182,7 +207,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(result).toEqual({ success: false, error: SAVE_FAILED });
+    expect(result).toEqual(SAVE_FAILED);
     expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
     expect(mockForwardAuthCookies).not.toHaveBeenCalled();
   });
@@ -213,7 +238,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(result).toEqual({ success: false, error: SAVE_FAILED });
+    expect(result).toEqual(SAVE_FAILED);
     expect(mockAuthApi.getSession).not.toHaveBeenCalled();
     expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
     expect(mockForwardAuthCookies).not.toHaveBeenCalled();
@@ -226,7 +251,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "" });
 
-    expect(result).toEqual({ success: false, error: SAVE_FAILED });
+    expect(result).toEqual(SAVE_FAILED);
   });
 
   it("wywołuje updateUser z returnHeaders: true", async () => {
@@ -284,7 +309,7 @@ describe("updateAccountNameCommand", () => {
 
     const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
 
-    expect(result).toEqual({ success: false, error: SAVE_FAILED });
+    expect(result).toEqual(SAVE_FAILED);
   });
 
   it("dwa kolejne wywołania zapisują każde własne imię", async () => {
@@ -299,6 +324,74 @@ describe("updateAccountNameCommand", () => {
     });
     expect(mockAuthApi.updateUser.mock.calls[1][0].body).toEqual({
       name: "Ewa",
+    });
+  });
+});
+
+describe("updateAccountNameCommand: codes and locale", () => {
+  beforeEach(() => {
+    intlState.locale = "en";
+  });
+
+  it.each([
+    ["an empty name", { name: "" }],
+    ["a 101-character name", { name: "a".repeat(101) }],
+  ])(
+    "%s gets the name-invalid code and English text",
+    async (_label, input) => {
+      const result = await updateAccountNameCommand(input);
+
+      expect(result).toEqual({
+        success: false,
+        code: "account.name-invalid",
+        error: "Enter your full name (1 to 100 characters).",
+      });
+      expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
+    },
+  );
+
+  it("no session gets the core session-expired code and English text", async () => {
+    mockAuthApi.getSession.mockResolvedValue(null);
+
+    const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.session-expired",
+      error: "Your session has expired. Sign in again.",
+    });
+    expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("a failing write gets the name-save-failed code and English text", async () => {
+    mockAuthApi.updateUser.mockRejectedValue(new Error("db down"));
+
+    const result = await updateAccountNameCommand({ name: "Jan Kowalski" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "account.name-save-failed",
+      error: "Could not save your name.",
+    });
+  });
+
+  it("a name of exactly 100 characters is saved without a code", async () => {
+    const name = "a".repeat(100);
+
+    const result = await updateAccountNameCommand({ name });
+
+    expect(result).toEqual({ success: true, data: { name } });
+  });
+
+  it("when translations are unavailable the result carries the code as its text", async () => {
+    intlState.failTranslations = true;
+
+    const result = await updateAccountNameCommand({ name: "" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "account.name-invalid",
+      error: "account.name-invalid",
     });
   });
 });

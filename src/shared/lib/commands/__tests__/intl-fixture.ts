@@ -10,8 +10,22 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.invalid-input": "Invalid data",
     },
     organizations: {
-      "errors.timezone-invalid": "Invalid time zone",
+      "errors.invitation-invalid": "Invalid invitation",
+      "errors.sign-in-required": "Sign in to accept the invitation",
       "errors.accept-failed": "Could not accept the invitation",
+      "errors.no-access": "You do not have access to this organization",
+      "errors.timezone-failed": "Could not change the time zone",
+      "errors.timezone-denied":
+        "You do not have permission to change the organization settings",
+      "errors.timezone-invalid": "Invalid time zone",
+    },
+    account: {
+      "errors.name-invalid": "Enter your full name (1 to 100 characters).",
+      "errors.name-save-failed": "Could not save your name.",
+    },
+    auth: {
+      "errors.password-change-failed":
+        "Could not change the password. Check your current password.",
     },
     users: {
       "errors.self": "You cannot do this to your own account",
@@ -27,8 +41,21 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.invalid-input": "Nieprawidłowe dane",
     },
     organizations: {
-      "errors.timezone-invalid": "Nieprawidłowa strefa czasowa",
+      "errors.invitation-invalid": "Nieprawidłowe zaproszenie",
+      "errors.sign-in-required": "Zaloguj się, aby przyjąć zaproszenie",
       "errors.accept-failed": "Nie udało się przyjąć zaproszenia",
+      "errors.no-access": "Brak dostępu do organizacji",
+      "errors.timezone-failed": "Nie udało się zmienić strefy czasowej",
+      "errors.timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
+      "errors.timezone-invalid": "Nieprawidłowa strefa czasowa",
+    },
+    account: {
+      "errors.name-invalid": "Podaj imię i nazwisko (od 1 do 100 znaków).",
+      "errors.name-save-failed": "Nie udało się zapisać imienia i nazwiska.",
+    },
+    auth: {
+      "errors.password-change-failed":
+        "Nie udało się zmienić hasła. Sprawdź aktualne hasło.",
     },
     users: {
       "errors.self": "Nie możesz wykonać tej akcji na własnym koncie",
