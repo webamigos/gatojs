@@ -43,5 +43,15 @@
   "none": "none",
   "message-retried": "Job queued for retry",
   "message-triggered": "Schedule enqueued",
-  "message-failed": "The action failed. Try again."
+  "message-failed": "The action failed. Try again.",
+  "errors": {
+    "unknown-job": "Unknown job",
+    "job-not-found": "The job no longer exists",
+    "job-not-failed": "The job is no longer failed",
+    "schedule-disabled": "The schedule is disabled",
+    "run-now-failed": "Could not run the schedule",
+    "run-now-denied": "You do not have permission to run schedules",
+    "retry-failed": "Could not retry the job",
+    "retry-denied": "You do not have permission to retry jobs"
+  }
 }

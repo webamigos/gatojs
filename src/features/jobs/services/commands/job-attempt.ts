@@ -1,4 +1,6 @@
 import { trackAudit } from "@/shared/lib/audit";
+import { failure } from "@/shared/lib/commands/command-errors";
+import type { OperationResult } from "@/shared/types/common";
 import type { CommandContext } from "@/shared/lib/commands/define-command";
 
 export type JobRefusalCode =
@@ -8,18 +10,15 @@ export type JobAttemptOutcome =
   | { outcome: "succeeded"; job: string; jobId: string; scheduleId?: string }
   | { outcome: "refused"; code: JobRefusalCode };
 
-const REFUSAL_MESSAGES: Record<JobRefusalCode, string> = {
-  "unknown-job": "Unknown job",
-  "not-found": "The job no longer exists",
-  "not-failed": "The job is no longer failed",
-  "schedule-disabled": "The schedule is disabled",
+const REFUSAL_ERROR_CODES: Record<JobRefusalCode, string> = {
+  "unknown-job": "jobs.unknown-job",
+  "not-found": "jobs.job-not-found",
+  "not-failed": "jobs.job-not-failed",
+  "schedule-disabled": "jobs.schedule-disabled",
 };
 
-export function refusalResult(code: JobRefusalCode): {
-  success: false;
-  error: string;
-} {
-  return { success: false, error: REFUSAL_MESSAGES[code] };
+export function refusalResult(code: JobRefusalCode): OperationResult<never> {
+  return failure(REFUSAL_ERROR_CODES[code]);
 }
 
 export function auditJobAttempt(

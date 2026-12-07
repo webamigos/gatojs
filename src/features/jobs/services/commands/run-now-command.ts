@@ -20,8 +20,8 @@ const runNow = defineCommand({
   module: "jobs",
   access: "global-admin",
   input: runNowInputSchema,
-  failureMessage: "Could not run the schedule",
-  deniedMessage: "You do not have permission to run schedules",
+  failureCode: "jobs.run-now-failed",
+  deniedCode: "jobs.run-now-denied",
   run: async (
     input,
     context,
