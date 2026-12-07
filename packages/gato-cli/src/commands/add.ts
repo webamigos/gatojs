@@ -67,6 +67,17 @@ async function pathOccupied(path: string): Promise<boolean> {
   }
 }
 
+async function readFileIfPresent(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if (isAbsent(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function removeModuleFile(path: string): Promise<void> {
   try {
     await rm(path);
@@ -90,7 +101,7 @@ async function rollbackAdd(input: {
   projectDir: string;
   files: string[];
   createdDirectories: string[];
-  originalPackageJson: string;
+  originalPackageJson: string | null;
   originalKitState: string;
   log: (line: string) => void;
 }): Promise<void> {
@@ -106,11 +117,18 @@ async function rollbackAdd(input: {
         path: directory,
         run: () => rmdir(join(projectDir, directory)),
       })),
-    {
-      path: PACKAGE_JSON,
-      run: () =>
-        restoreFile(join(projectDir, PACKAGE_JSON), input.originalPackageJson),
-    },
+    ...(input.originalPackageJson === null
+      ? []
+      : [
+          {
+            path: PACKAGE_JSON,
+            run: () =>
+              restoreFile(
+                join(projectDir, PACKAGE_JSON),
+                input.originalPackageJson ?? "",
+              ),
+          },
+        ]),
     {
       path: GATO_STATE_PATH,
       run: () =>
@@ -143,7 +161,13 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules),
   );
-  assertCoreSatisfies(toAdd, state.modules.core.version);
+  const coreVersion = (
+    state.modules.core ?? toAdd.find((manifest) => manifest.name === "core")
+  )?.version;
+  if (coreVersion === undefined) {
+    throw new Error("Core is not installed and is not part of this run");
+  }
+  assertCoreSatisfies(toAdd, coreVersion);
   const available = await assemblableFiles(kitDir, config);
   const filesByModule = toAdd.map((manifest) => ({
     manifest,
@@ -171,7 +195,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
   };
   const modules = { ...state.modules };
   const packageJsonPath = join(projectDir, PACKAGE_JSON);
-  const originalPackageJson = await readFile(packageJsonPath, "utf8");
+  const originalPackageJson = await readFileIfPresent(packageJsonPath);
   const originalKitState = await readFile(
     join(projectDir, GATO_STATE_PATH),
     "utf8",
@@ -188,6 +212,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
         config,
         names,
       });
+      packageJson ??= await readFile(packageJsonPath, "utf8");
       modules[manifest.name] = {
         version: manifest.version,
         manifest,
@@ -200,7 +225,9 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
       }
       packageJson = addDependencies(packageJson, manifest);
     }
-    await writeFile(packageJsonPath, packageJson);
+    if (packageJson !== null) {
+      await writeFile(packageJsonPath, packageJson);
+    }
     await writeState(projectDir, { ...state, modules });
   } catch (error) {
     await rollbackAdd({
