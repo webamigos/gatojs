@@ -20999,7 +20999,9 @@ var moduleManifestSchema = external_exports.object({
   version: external_exports.string().min(1),
   description: external_exports.string(),
   requires: external_exports.array(external_exports.string()).default([]),
-  requiresCore: external_exports.string().refine(isValidCoreRange, { message: "requiresCore must be a version range" }).optional(),
+  requiresCore: external_exports.string().refine(isValidCoreRange, {
+    message: "requiresCore must be a version range"
+  }).optional(),
   files: external_exports.array(external_exports.string()).default([]),
   dependencies: external_exports.record(external_exports.string(), external_exports.string()).default({}),
   devDependencies: external_exports.record(external_exports.string(), external_exports.string()).default({}),
@@ -24581,7 +24583,9 @@ async function update(options) {
   assertRequirementsInstalled(state, target);
   assertCoreSatisfies(
     target.manifests,
-    target.manifests.find((manifest) => manifest.name === "core")?.version ?? state.modules.core.version
+    target.manifests.find(
+      (manifest) => manifest.name === "core"
+    ).version
   );
   const recordedHashes2 = Object.assign(
     {},

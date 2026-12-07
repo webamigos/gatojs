@@ -40,7 +40,7 @@ import {
   LEGACY_STATE_PATH,
   writeState,
 } from "../manifest/state.js";
-import type { GatoState } from "../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, UpdatePlan } from "../update/plan.js";
@@ -472,8 +472,11 @@ export async function update(
   assertRequirementsInstalled(state, target);
   assertCoreSatisfies(
     target.manifests,
-    target.manifests.find((manifest) => manifest.name === "core")?.version ??
-      state.modules.core.version,
+    (
+      target.manifests.find(
+        (manifest) => manifest.name === "core",
+      ) as ModuleManifest
+    ).version,
   );
   const recordedHashes = Object.assign(
     {},
