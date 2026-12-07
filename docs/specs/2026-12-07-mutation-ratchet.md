@@ -86,4 +86,4 @@ Decided by: owner, 2026-12-07 (recommendation accepted)
 2. Security files (auth, tenant-scope, crypto) come first among killable entries (decided): a surviving mutant there is a possible security gap, so these go first among the killable ones.
 3. The skill lives at (decided): `.agents/skills/gato-ratchet/` listed in `gatoOnly` so it does not ship to projects (verify in T3 that `gatoOnly` wins over the `.agents/skills/**` glob; if not, document the flow in `gato/CLAUDE.md` and ship no skill).
 4. `packages/gato-cli` (own gate and `break: 75`) is not included yet (decided): a follow-up task after the root one proves out.
-5. A scheduled workflow (D1 option c) is decided after (decided): 2 weeks of local use, based on how many steps were skipped.
+5. A scheduled workflow (D1 option c) is decided after 2 weeks (decided): of local use, based on how many steps were skipped.
