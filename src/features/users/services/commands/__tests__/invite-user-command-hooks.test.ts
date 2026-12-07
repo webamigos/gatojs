@@ -203,11 +203,12 @@ beforeEach(() => {
 });
 
 describe("users module declares its commands", () => {
-  it("module.ts declares the users.invite command first, then the four account commands", () => {
+  it("module.ts declares the users.invite command first, then the five account commands", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
       "users.unban",
+      "users.set-role",
       "users.send-password-reset",
       "users.revoke-sessions",
     ]);

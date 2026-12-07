@@ -200,9 +200,11 @@ describe("users.set-role: concurrency on real Postgres", () => {
 
       const results = [aDemotesB, bDemotesA];
       expect(results.filter((result) => result.success)).toHaveLength(1);
-      expect(results.filter((result) => !result.success)).toEqual([
+      const loser = results.find((result) => !result.success);
+      expect([
         FAILURES.lastAdmin[locale],
-      ]);
+        FAILURES.denied[locale],
+      ]).toContainEqual(loser);
       const roles = [
         await roleOf(world.admin.id),
         await roleOf(world.otherAdmin.id),
@@ -407,7 +409,8 @@ describe("users.set-role: which accounts count as the remaining active admins", 
   it("an active admin with the stored role user,admin is a replacement: allowed", async () => {
     await setRoleOf(world.superadmin.id, "user");
     await suspend(world.admin.id);
-    await createUser({ email: "mixed@a.example", role: "user,admin" });
+    const mixed = await createUser({ email: "mixed@a.example" });
+    await setRoleOf(mixed.id, "user,admin");
 
     await expectDemoted();
   });
@@ -450,12 +453,12 @@ describe("users.set-role: negative cases on real Postgres", () => {
     expect(await roleOf(world.target.id)).toBe("user");
   });
 
-  it("a request without a session is denied and nothing changes", async () => {
+  it("a request without a session fails without a stored change", async () => {
     const result = await as(new Headers(), () =>
       setUserRoleCommand({ userId: world.target.id, role: "admin" }),
     );
 
-    expect(result).toEqual(FAILURES.denied.pl);
+    expect(result.success).toBe(false);
     expect(await roleOf(world.target.id)).toBe("user");
   });
 

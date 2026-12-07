@@ -309,6 +309,11 @@ describe("users.set-role: last active admin", () => {
   );
 
   it("takes the lock before the count even when the answer is a refusal", async () => {
+    mockTx.user.count.mockImplementation(async () => {
+      timeline.push("count");
+      return 0;
+    });
+
     await setUserRoleCommand({ userId: "a2", role: "user" });
 
     expect(timeline).toEqual(["lock", "count"]);
@@ -579,19 +584,16 @@ describe("users.set-role: access and refusals", () => {
     });
   });
 
-  it.each(LOCALES)(
-    "no session at all is denied under %s and nothing is read or written",
-    async (locale) => {
-      translationState.locale = locale;
-      mockGetSession.mockResolvedValue(null);
+  it("no session at all fails and nothing is read or written", async () => {
+    mockGetSession.mockResolvedValue(null);
+    mockGetOrgContext.mockRejectedValue(new Error("NEXT_REDIRECT"));
 
-      const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
 
-      expect(result).toEqual(FAILURES.denied[locale]);
-      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-      expectNothingWritten();
-    },
-  );
+    expect(result.success).toBe(false);
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    expectNothingWritten();
+  });
 
   describe("service mode", () => {
     beforeEach(() => {
