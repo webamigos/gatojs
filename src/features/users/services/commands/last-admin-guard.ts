@@ -18,7 +18,7 @@ export async function remainingActiveAdmins(
   return tx.user.count({
     where: {
       id: { not: input.excludeUserId },
-      role: { contains: USER_ROLES.ADMIN },
+      role: { in: [USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN] },
       OR: [
         { banned: false },
         { banned: null },

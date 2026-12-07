@@ -40,6 +40,7 @@ const setUserRole = defineCommand({
     const outcome = await applyRole({
       userId,
       role,
+      readRole: resolved.target.role,
       now: new Date(),
       actorIsSuperadmin,
       losesAnAdmin: isGlobalAdmin(resolved.target.role) && !isGlobalAdmin(role),

@@ -72,6 +72,7 @@ export type RoleOutcome = "applied" | "lost-write" | "last-admin";
 export async function applyRole(input: {
   userId: string;
   role: UserRole;
+  readRole: UserRole;
   now: Date;
   actorIsSuperadmin: boolean;
   losesAnAdmin: boolean;
@@ -90,6 +91,7 @@ export async function applyRole(input: {
     const { count } = await tx.user.updateMany({
       where: {
         id: input.userId,
+        role: input.readRole,
         ...(input.actorIsSuperadmin
           ? {}
           : { NOT: { role: { contains: USER_ROLES.SUPERADMIN } } }),

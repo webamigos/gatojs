@@ -4,6 +4,8 @@ import { defaultStatements } from "better-auth/plugins/admin/access";
 import { canImpersonate } from "./impersonation-policy";
 import { USER_ROLES, type UserRole } from "./roles";
 
+const UPDATE_USER_PATH = "/admin/update-user";
+
 export const IMPERSONATE_PATH = "/admin/impersonate-user";
 
 export const ADMIN_TARGET_PATHS: readonly string[] = [
@@ -76,7 +78,9 @@ export function assertAdminActionAllowed(input: {
   if (!actorIsSuperadmin && input.requestedRole === USER_ROLES.SUPERADMIN) {
     forbidden("Rolę superadmin może nadać tylko superadmin");
   }
-  if (CLOSED_ADMIN_PATHS.includes(input.path)) {
+  const changesRoleThroughUpdate =
+    input.path === UPDATE_USER_PATH && input.requestedRole !== null;
+  if (CLOSED_ADMIN_PATHS.includes(input.path) || changesRoleThroughUpdate) {
     forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
   }
   if (input.path === IMPERSONATE_PATH) {
