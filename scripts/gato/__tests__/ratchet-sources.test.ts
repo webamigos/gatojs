@@ -16,6 +16,7 @@ import {
   type Candidate,
   type RatchetInput,
 } from "../ratchet/sources";
+import { rankCandidates } from "../ratchet/pick";
 
 type JsonFile = {
   thresholds: { break: number };
@@ -474,5 +475,128 @@ describe("legacyAllowlistSource.apply", () => {
     const floor = readJson(root, "ratchet-floor.json");
     expect(floor.strykerBreak).toBe(75);
     expect(floor.allowedPerFile).toEqual(baseFloor.allowedPerFile);
+  });
+});
+
+describe("criticalPrefixSource.candidates", () => {
+  const input = (mutateFiles: { path: string; mutants: number }[]) => ({
+    root: ".",
+    gate: { critical: ["src/a/", "scripts/lib/x.ts"], allowed: [] },
+    strykerBreak: 75,
+    legacyAllowlist: [],
+    mutateFiles,
+  });
+
+  it("proposes mutated files not covered by a critical prefix, with the mutant count as cost", () => {
+    const candidates = criticalPrefixSource.candidates(
+      input([
+        { path: "src/b/big.ts", mutants: 9 },
+        { path: "src/b/small.ts", mutants: 2 },
+      ]),
+    );
+    expect(
+      candidates
+        .map((candidate) => [candidate.id, candidate.cost])
+        .sort((left, right) => String(left[0]).localeCompare(String(right[0]))),
+    ).toEqual([
+      ["critical:src/b/big.ts", 9],
+      ["critical:src/b/small.ts", 2],
+    ]);
+  });
+
+  it("omits files under an existing prefix or equal to an existing file prefix", () => {
+    const candidates = criticalPrefixSource.candidates(
+      input([
+        { path: "src/a/covered.ts", mutants: 1 },
+        { path: "scripts/lib/x.ts", mutants: 1 },
+        { path: "src/b/open.ts", mutants: 1 },
+      ]),
+    );
+    expect(candidates.map((candidate) => candidate.id)).toEqual([
+      "critical:src/b/open.ts",
+    ]);
+  });
+
+  it("does not treat a path sharing only the first characters as covered", () => {
+    const candidates = criticalPrefixSource.candidates(
+      input([{ path: "src/ab/x.ts", mutants: 1 }]),
+    );
+    expect(candidates.map((candidate) => candidate.id)).toEqual([
+      "critical:src/ab/x.ts",
+    ]);
+  });
+
+  it("marks candidates as killable and security sensitive only under security paths", () => {
+    const candidates = criticalPrefixSource.candidates(
+      input([
+        { path: "src/shared/lib/auth/new.ts", mutants: 1 },
+        { path: "src/b/plain.ts", mutants: 1 },
+      ]),
+    );
+    const byId = Object.fromEntries(
+      candidates.map((candidate) => [candidate.id, candidate]),
+    );
+    expect(byId["critical:src/shared/lib/auth/new.ts"].securitySensitive).toBe(
+      true,
+    );
+    expect(byId["critical:src/b/plain.ts"].securitySensitive).toBe(false);
+    expect(byId["critical:src/b/plain.ts"].killable).toBe(true);
+  });
+
+  it("returns nothing when no mutated file is uncovered or none is given", () => {
+    expect(criticalPrefixSource.candidates(input([]))).toEqual([]);
+    expect(
+      criticalPrefixSource.candidates(
+        input([{ path: "src/a/covered.ts", mutants: 4 }]),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("allowedEntrySource.candidates age", () => {
+  const gate = {
+    critical: [],
+    allowed: [
+      entry("src/a/x.ts", "StringLiteral", "covered by a new test"),
+      entry("src/a/x.ts", "BooleanLiteral", "covered by a new test"),
+      entry("src/a/x.ts", "ObjectLiteral", "covered by a new test"),
+    ],
+  };
+  const dates: Record<string, string> = {
+    StringLiteral: "2026-12-01",
+    BooleanLiteral: "2026-11-07",
+  };
+  const candidates = allowedEntrySource.candidates({
+    root: ".",
+    gate,
+    strykerBreak: 75,
+    legacyAllowlist: [],
+    today: "2026-12-07",
+    entryDate: (item) => dates[item.mutator],
+  });
+
+  it("derives ageDays from the injected git date of the entry", () => {
+    expect(pick(candidates, "allowed:src/a/x.ts:StringLiteral").ageDays).toBe(
+      6,
+    );
+    expect(pick(candidates, "allowed:src/a/x.ts:BooleanLiteral").ageDays).toBe(
+      30,
+    );
+  });
+
+  it("uses zero age when the date is unknown", () => {
+    expect(pick(candidates, "allowed:src/a/x.ts:ObjectLiteral").ageDays).toBe(
+      0,
+    );
+  });
+
+  it("ranks the oldest entry first among otherwise equal entries", () => {
+    expect(rankCandidates(candidates).map((candidate) => candidate.id)).toEqual(
+      [
+        "allowed:src/a/x.ts:BooleanLiteral",
+        "allowed:src/a/x.ts:StringLiteral",
+        "allowed:src/a/x.ts:ObjectLiteral",
+      ],
+    );
   });
 });
