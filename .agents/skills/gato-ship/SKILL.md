@@ -39,6 +39,7 @@ When the plan has no Integration branch line or says none, <base> is main and no
 Otherwise <base> is the integration branch the plan names. Task pull requests target it and carry no version bump (no version bump in a task PR). After every task is `done` on `origin/<base>`:
 
 - When `main` moved, merge `origin/main` into the integration branch through a small PR. Never rebase the branch. Never force-push it.
+- CI runs on pull requests into `feat/**` as on those into `main`; release and publish workflows run only on `main`, so a merged task PR ships nothing.
 - Bump the versions once, through a small PR into the integration branch, the same pattern as the `Status` edit.
 - Open the final PR from the integration branch with `gh pr create --base main`: run `npm run verify`, then the `gato-code-review` skill on the whole diff against `origin/main` (and `gato-security-review` when triggered); build the body from the plan (tasks and their PRs, the one bump, review result). Never merge it.
 

@@ -2,7 +2,7 @@ name: Egress check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - Dockerfile
       - docker-compose.selfhost.yml
