@@ -112,9 +112,8 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/navigation", () => ({ notFound: mockNotFound }));
 vi.mock("next-intl/server", async () => {
-  const { createIntlMock } =
-    await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
+  const { createApiKeysIntlMock } = await import("./api-keys-intl-fixture");
+  return createApiKeysIntlMock({
     locale: "pl",
     failTranslations: false,
     translationCalls: 0,
@@ -209,27 +208,43 @@ const validInput = {
   expiresInDays: null,
 };
 
-type CommandCall = () => Promise<{ success: boolean; error?: string }>;
+type CommandCall = () => Promise<{
+  success: boolean;
+  code?: string;
+  error?: string;
+}>;
 
 const COMMANDS: {
   key: string;
   call: CommandCall;
-  failure: string;
+  failure: { success: false; code: string; error: string };
 }[] = [
   {
     key: "api-keys.create",
     call: () => createApiKeyCommand(validInput),
-    failure: "Nie udało się utworzyć klucza",
+    failure: {
+      success: false,
+      code: "api-keys.create-failed",
+      error: "Nie udało się utworzyć klucza",
+    },
   },
   {
     key: "api-keys.revoke",
     call: () => revokeApiKeyCommand({ id: KEY_ID }),
-    failure: "Nie udało się unieważnić klucza",
+    failure: {
+      success: false,
+      code: "api-keys.revoke-failed",
+      error: "Nie udało się unieważnić klucza",
+    },
   },
   {
     key: "api-keys.delete",
     call: () => deleteApiKeyCommand({ id: KEY_ID }),
-    failure: "Nie udało się usunąć klucza",
+    failure: {
+      success: false,
+      code: "api-keys.delete-failed",
+      error: "Nie udało się usunąć klucza",
+    },
   },
 ];
 
@@ -294,88 +309,88 @@ beforeEach(() => {
   mockTrackAudit.mockResolvedValue(undefined);
 });
 
-describe.each(COMMANDS)(
-  "$key before hooks and guards",
-  ({ key, call, failure }) => {
-    it("runs the hook with the parsed input and the context when the command is allowed", async () => {
-      const before = vi.fn();
-      addHook(key, before);
+describe.each(COMMANDS)("$key before hooks and guards", ({ key, call }) => {
+  it("runs the hook with the parsed input and the context when the command is allowed", async () => {
+    const before = vi.fn();
+    addHook(key, before);
 
-      const result = await call();
+    const result = await call();
 
-      expect(result.success).toBe(true);
-      expect(before).toHaveBeenCalledTimes(1);
-      expect(before.mock.calls[0]?.[1]).toMatchObject({
-        organizationId: "org-1",
-        userId: "user-1",
-      });
+    expect(result.success).toBe(true);
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(before.mock.calls[0]?.[1]).toMatchObject({
+      organizationId: "org-1",
+      userId: "user-1",
+    });
+  });
+
+  it("a hook throwing DomainError returns its message, writes nothing and emits no event", async () => {
+    addHook(key, () => {
+      throw new DomainError("Blocked by policy");
     });
 
-    it("a hook throwing DomainError returns its message, writes nothing and emits no event", async () => {
-      addHook(key, () => {
-        throw new DomainError("Blocked by policy");
-      });
+    const result = await call();
 
-      const result = await call();
+    expect(result).toEqual({ success: false, error: "Blocked by policy" });
+    expectNoWrites();
+    expect(emittedNames).toEqual([]);
+  });
 
-      expect(result).toEqual({ success: false, error: "Blocked by policy" });
-      expectNoWrites();
-      expect(emittedNames).toEqual([]);
+  it("a member gets core.denied, no hook runs and nothing is written", async () => {
+    const before = vi.fn();
+    addHook(key, before);
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      orgRole: "member",
     });
 
-    it("a member gets the failure message, no hook runs and nothing is written", async () => {
-      const before = vi.fn();
-      addHook(key, before);
-      mockGetOrgContext.mockResolvedValue({
-        ...OWNER_CONTEXT,
-        orgRole: "member",
-      });
+    const result = await call();
 
-      const result = await call();
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "Brak uprawnień",
+    });
+    expect(before).not.toHaveBeenCalled();
+    expect(apiKeyFake.findFirst).not.toHaveBeenCalled();
+    expectNoWrites();
+    expect(emittedNames).toEqual([]);
+  });
 
-      expect(result).toEqual({ success: false, error: failure });
-      expect(mockNotFound).toHaveBeenCalledTimes(1);
-      expect(before).not.toHaveBeenCalled();
-      expect(apiKeyFake.findFirst).not.toHaveBeenCalled();
-      expectNoWrites();
-      expect(emittedNames).toEqual([]);
+  it("service mode without confirmation is refused before any hook or Prisma call", async () => {
+    const before = vi.fn();
+    addHook(key, before);
+    mockGetOrgContext.mockResolvedValue(SERVICE_CONTEXT);
+
+    const result = await call();
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Potwierdź zmianę w trybie serwisowym",
+    });
+    expect(before).not.toHaveBeenCalled();
+    expect(apiKeyFake.findFirst).not.toHaveBeenCalled();
+    expect(apiKeyFake.count).not.toHaveBeenCalled();
+    expectNoWrites();
+  });
+
+  it("a hook of a module that is not enabled does not run", async () => {
+    const before = vi.fn(() => {
+      throw new DomainError("Blocked by policy");
+    });
+    hookStore.entries.push({
+      module: "ghost",
+      command: key,
+      hook: { id: "ghost.block", before },
     });
 
-    it("service mode without confirmation is refused before any hook or Prisma call", async () => {
-      const before = vi.fn();
-      addHook(key, before);
-      mockGetOrgContext.mockResolvedValue(SERVICE_CONTEXT);
+    const result = await call();
 
-      const result = await call();
-
-      expect(result).toEqual({
-        success: false,
-        code: "core.service-mode-confirmation-required",
-        error: "Potwierdź zmianę w trybie serwisowym",
-      });
-      expect(before).not.toHaveBeenCalled();
-      expect(apiKeyFake.findFirst).not.toHaveBeenCalled();
-      expect(apiKeyFake.count).not.toHaveBeenCalled();
-      expectNoWrites();
-    });
-
-    it("a hook of a module that is not enabled does not run", async () => {
-      const before = vi.fn(() => {
-        throw new DomainError("Blocked by policy");
-      });
-      hookStore.entries.push({
-        module: "ghost",
-        command: key,
-        hook: { id: "ghost.block", before },
-      });
-
-      const result = await call();
-
-      expect(result.success).toBe(true);
-      expect(before).not.toHaveBeenCalled();
-    });
-  },
-);
+    expect(result.success).toBe(true);
+    expect(before).not.toHaveBeenCalled();
+  });
+});
 
 describe("revokeApiKeyCommand with a hook swapping the id", () => {
   it("revokes the id returned by the hook, filtered by the active organization", async () => {
@@ -410,7 +425,11 @@ describe("revokeApiKeyCommand with a hook swapping the id", () => {
 
     const result = await revokeApiKeyCommand({ id: KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expectNoWrites();
     expect(emittedNames).toEqual([]);
   });
@@ -422,6 +441,7 @@ describe("revokeApiKeyCommand with a hook swapping the id", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.revoke-failed",
       error: "Nie udało się unieważnić klucza",
     });
     expectNoWrites();
@@ -446,7 +466,11 @@ describe("deleteApiKeyCommand with a hook swapping the id", () => {
 
     const result = await deleteApiKeyCommand({ id: KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expectNoWrites();
   });
 });
@@ -493,6 +517,7 @@ describe("createApiKeyCommand with a hook", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.create-failed",
       error: "Nie udało się utworzyć klucza",
     });
     expectNoWrites();

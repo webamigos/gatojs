@@ -134,7 +134,14 @@ vi.mock("@/shared/lib/events/emit-event", async (importOriginal) => {
 });
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/navigation", () => ({ notFound: mockNotFound }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createApiKeysIntlMock } = await import("./api-keys-intl-fixture");
+  return createApiKeysIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -370,6 +377,7 @@ describe("createApiKeyCommand events", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.limit-reached",
       error: "Osiągnięto limit 10 aktywnych kluczy",
     });
     expectNoEvent();
@@ -382,6 +390,7 @@ describe("createApiKeyCommand events", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.create-failed",
       error: "Nie udało się utworzyć klucza",
     });
     expectNoEvent();
@@ -394,6 +403,7 @@ describe("createApiKeyCommand events", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.create-failed",
       error: "Nie udało się utworzyć klucza",
     });
     expectNoEvent();
@@ -411,6 +421,7 @@ describe("createApiKeyCommand events", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.create-failed",
       error: "Nie udało się utworzyć klucza",
     });
     expect(before).not.toHaveBeenCalled();
@@ -480,7 +491,11 @@ describe("revokeApiKeyCommand events", () => {
   it("emits nothing for a key of another organization", async () => {
     const result = await revokeApiKeyCommand({ id: FOREIGN_KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expect(
       store.rows.find((row) => row.id === FOREIGN_KEY_ID)?.revokedAt,
     ).toBeNull();
@@ -490,7 +505,11 @@ describe("revokeApiKeyCommand events", () => {
   it("emits nothing for a missing key", async () => {
     const result = await revokeApiKeyCommand({ id: MISSING_KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expectNoEvent();
   });
 
@@ -499,6 +518,7 @@ describe("revokeApiKeyCommand events", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.revoke-failed",
       error: "Nie udało się unieważnić klucza",
     });
     expectNoEvent();
@@ -553,7 +573,11 @@ describe("deleteApiKeyCommand events", () => {
   it("emits nothing for a missing key", async () => {
     const result = await deleteApiKeyCommand({ id: MISSING_KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expect(apiKeyFake.deleteMany).not.toHaveBeenCalled();
     expectNoEvent();
   });
@@ -561,7 +585,11 @@ describe("deleteApiKeyCommand events", () => {
   it("emits nothing for a key of another organization and keeps it", async () => {
     const result = await deleteApiKeyCommand({ id: FOREIGN_KEY_ID });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expect(store.rows.map((row) => row.id)).toEqual([KEY_ID, FOREIGN_KEY_ID]);
     expectNoEvent();
   });

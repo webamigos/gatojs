@@ -2,7 +2,10 @@ import { moduleCommandHooks } from "@/server-registry.generated";
 import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { getOrgContext, type OrgContext } from "@/shared/lib/auth/org-context";
 import { can, moduleByKey } from "@/shared/lib/auth/permissions";
-import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import {
+  checkModuleAccess,
+  requireModuleAccess,
+} from "@/shared/lib/auth/require-module-access";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { logger } from "@/shared/lib/logger";
 import { emitEvent, eventOrigin } from "@/shared/lib/events";
@@ -46,13 +49,13 @@ function deniedError(command: AnyCommand): DomainError {
     return new DomainError(command.deniedMessage);
   }
   return command.failureCode === undefined
-    ? new DomainError(command.failureMessage ?? "")
+    ? new DomainError(command.failureMessage)
     : codedError(command.failureCode);
 }
 
 function fallbackResult(command: AnyCommand): OperationResult<never> {
   return command.failureCode === undefined
-    ? { success: false, error: command.failureMessage ?? "" }
+    ? { success: false, error: command.failureMessage }
     : failure(command.failureCode);
 }
 
@@ -107,9 +110,20 @@ function assertDeclared(command: AnyCommand): void {
   }
 }
 
+async function moduleContext(command: AnyCommand): Promise<OrgContext> {
+  if (command.deniedCode === undefined) {
+    return requireModuleAccess(command.module);
+  }
+  const context = await checkModuleAccess(command.module);
+  if (context === null) {
+    throw deniedError(command);
+  }
+  return context;
+}
+
 async function sessionContext(command: AnyCommand): Promise<OrgContext> {
   if (command.access === "module") {
-    return requireModuleAccess(command.module);
+    return moduleContext(command);
   }
   if (command.access === "global-admin" && !(await getAdminUserOrNull())) {
     throw deniedError(command);
@@ -222,7 +236,7 @@ async function runWithErrorHandling(
     return handleCommandError(
       error,
       command.failureCode === undefined
-        ? (command.failureMessage ?? "")
+        ? command.failureMessage
         : { code: command.failureCode },
     );
   }

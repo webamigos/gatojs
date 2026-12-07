@@ -56,11 +56,14 @@ export interface CommandDefinition<
   ): Promise<R>;
 }
 
+type CommandFailure =
+  { failureCode: string } | { failureCode?: undefined; failureMessage: string };
+
 export type Command<
   S extends CommandSchema,
   R extends OperationResult<unknown>,
   E extends EventName = never,
-> = Readonly<CommandDefinition<S, R, E>>;
+> = Readonly<CommandDefinition<S, R, E> & CommandFailure>;
 
 export interface CommandHook {
   id: string;
@@ -132,7 +135,7 @@ export function defineCommand<
   }
   assertErrorCodes(definition);
   assertMarksReachable(definition.input);
-  return Object.freeze({ ...definition });
+  return Object.freeze({ ...definition }) as Command<S, R, E>;
 }
 
 export function defineCommandHooks<const M extends CommandHookMap>(map: M): M {

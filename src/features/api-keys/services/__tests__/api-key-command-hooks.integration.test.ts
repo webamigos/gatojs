@@ -18,7 +18,15 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createApiKeysIntlMock } =
+    await import("../commands/__tests__/api-keys-intl-fixture");
+  return createApiKeysIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -148,7 +156,11 @@ describe("api key command before hooks on the database", () => {
 
     const result = await revokeApiKeyCommand({ id: own.id });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expect(await keyOfOrgB(foreign.id)).toEqual({
       id: foreign.id,
       revokedAt: null,
@@ -168,7 +180,11 @@ describe("api key command before hooks on the database", () => {
 
     const result = await deleteApiKeyCommand({ id: own.id });
 
-    expect(result).toEqual({ success: false, error: "Nie znaleziono klucza" });
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
     expect(await keyOfOrgB(foreign.id)).toEqual({
       id: foreign.id,
       revokedAt: null,
