@@ -11,6 +11,7 @@
     "scripts/gato/**",
     "mutation-gate.json",
     "ratchet-floor.json",
+    ".agents/skills/gato-ratchet/**",
     "docs/**",
     ".gato/state.json",
     ".superpowers/**",
