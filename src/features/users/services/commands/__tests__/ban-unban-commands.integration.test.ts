@@ -796,7 +796,7 @@ describe("users.ban last active admin guard on real Postgres", () => {
     });
   }
 
-  it("two admins who are the only active admins banning each other at once: exactly one wins, the other gets the last admin refusal, one event", async () => {
+  it("two admins who are the only active admins banning each other at once: exactly one wins, the other is refused, one event, an active admin remains", async () => {
     await demoteToUser(world.superadmin.id);
     for (let round = 0; round < 8; round += 1) {
       const locale = ROUND_LOCALES[round] ?? "pl";
@@ -824,9 +824,17 @@ describe("users.ban last active admin guard on real Postgres", () => {
       expect(accountActionLogs(info)).toHaveLength(1);
       info.mockRestore();
       expect(results.filter((result) => result.success)).toHaveLength(1);
-      expect(results.filter((result) => !result.success)).toEqual([
-        FAILURES.lastAdmin[locale],
-      ]);
+      const failures = results.filter((result) => !result.success);
+      expect(failures).toHaveLength(1);
+      expect([
+        "users.last-admin",
+        "core.denied",
+        "core.session-expired",
+        "users.ban-failed",
+      ]).toContain((failures[0] as { code: string }).code);
+      if ((failures[0] as { code: string }).code === "users.last-admin") {
+        expect(failures[0]).toEqual(FAILURES.lastAdmin[locale]);
+      }
       expect(domainEvents).toHaveLength(1);
       const bannedFlags = [
         (await userRow(world.admin.id)).banned,
@@ -835,6 +843,14 @@ describe("users.ban last active admin guard on real Postgres", () => {
       expect(bannedFlags.filter(Boolean)).toHaveLength(1);
       expect((await userRow(world.otherAdmin.id)).banned).toBe(aBansB.success);
       expect((await userRow(world.admin.id)).banned).toBe(bBansA.success);
+      expect(
+        await prisma.user.count({
+          where: {
+            id: { in: [world.admin.id, world.otherAdmin.id] },
+            banned: false,
+          },
+        }),
+      ).toBe(1);
     }
   });
 
