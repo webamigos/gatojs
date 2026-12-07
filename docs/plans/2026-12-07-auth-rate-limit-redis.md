@@ -2,7 +2,8 @@
 
 Source request: the owner (2026-12-06, ClickUp 86bd8u4vq), following the open question in [ADR-86](../adrs/86-a-projects-security-review-is-a-read-only-gatojs-aware-skill-run-on-demand-and-conditionally-by-gato-ship.md) ("Upstream defaults"): better-auth's rate limiter is in-process memory, so the limit multiplies per replica. Decision (option 2): when `REDIS_URL` is set, keep the counters in Redis; without it nothing changes. Base: `main` at `1253453f` (0.96.0). Task mode: strict (`npm run task:mode`; auth is security code).
 
-Status: proposed
+Status: accepted
+Decided by: owner, 2026-12-07
 
 Integration branch: none
 
@@ -17,11 +18,11 @@ Integration branch: none
 
 A core helper `src/shared/lib/redis/` creates one lazy `ioredis` client from `REDIS_URL` (optional in the core env schema, `redisUrl()` fragment, blank means unset). `ioredis` becomes a core dependency, pinned to the same exact version as jobs (`6.1.0`); it is imported dynamically only when `REDIS_URL` is set, so a project without Redis neither loads nor connects. The jobs module keeps its own connection code (different options: BullMQ needs `maxRetriesPerRequest: null`); merging the two is out of scope.
 
-## Open questions for the owner
+## Decisions of the owner (2026-12-07)
 
-- `[open]` **Redis error: fail open or closed?** Recommended default: fail open to the in-process memory limiter for that request, plus a `logger.warn` at most once a minute. A Redis outage then costs the shared limit (back to per-replica) but never blocks sign-in; failing closed would turn a Redis outage into a total login outage. Fail closed is stricter against brute force during an outage. Behaviors 7 and 8 assume the recommendation.
-- `[open]` **Key prefix.** Recommended: `gato:rate-limit:`; not `JOBS_PREFIX` (core must not read a jobs setting). Shared Redis with `noeviction` is fine: every key has a TTL.
-- `[open]` **Versions.** Recommended core module minor `0.60.x -> 0.61.0` (next free at merge; new optional env, new core dependency).
+- **Redis error: fail open (decided).** Fail open: fail open to the in-process memory limiter for that request, plus a `logger.warn` at most once a minute. A Redis outage then costs the shared limit (back to per-replica) but never blocks sign-in; failing closed would turn a Redis outage into a total login outage. Fail closed is stricter against brute force during an outage. Behaviors 7 and 8 assume the recommendation.
+- **Key prefix (decided):** `gato:rate-limit:`; not `JOBS_PREFIX` (core must not read a jobs setting). Shared Redis with `noeviction` is fine: every key has a TTL.
+- **Versions (decided):** core module minor, next free at merge (0.61.0 is taken by the command error codes, so currently `0.62.0`); new optional env, new core dependency.
 
 ## Process per task
 
@@ -65,7 +66,7 @@ Window 10, max 3, key `203.0.113.7/sign-in/email`, Redis on port 6390 (integrati
 4. After 10 s (real wait of 11 s, or `PEXPIRE` to 1 ms in the test) call 5 -> `{ allowed: true, retryAfter: null }` and the stored value is `1` again.
 5. 10 parallel calls on one key with max 3 -> exactly 3 `allowed: true` and 7 `allowed: false`.
 6. Two different keys (`203.0.113.7/sign-in/email`, `203.0.113.8/sign-in/email`), 3 calls each -> all 6 allowed (keys are independent).
-7. `eval` rejects with `Error("ECONNREFUSED")` `[open: fail open]` -> result comes from the memory fallback (`{ allowed: true, retryAfter: null }` for the first call), `onError` called once with that error.
+7. `eval` rejects with `Error("ECONNREFUSED")` -> result comes from the memory fallback (`{ allowed: true, retryAfter: null }` for the first call), `onError` called once with that error.
 8. `eval` rejects on every call, max 3, 4 calls -> calls 1-3 allowed, call 4 `{ allowed: false, retryAfter: 10 }` from the fallback (the fallback still limits).
 9. `eval` resolves a malformed reply (`"x"`) -> treated as an error: fallback used, `onError` called.
 10. `getRedisClient()` with `REDIS_URL` unset or `""` -> `null`, and `ioredis` is not imported (assert with a module mock that throws on import).
@@ -90,7 +91,7 @@ Gates: `npm run verify`; `npm run test:integration` with a real Redis on port 63
 
 **Branch:** `feat/auth-rate-limit-redis` · Depends on: T1 · Status: todo
 
-Versions: core module minor `0.60.x -> 0.61.0` (next free at merge; `0.60.27` on main), bumped in `gato/modules/core.json`, `kit/modules/core.json` and `.gato/state.json`. The kit release version is not bumped by hand.
+Versions: core module minor next free at merge (currently `0.62.0`; 0.61.0 is taken by the command error codes), bumped in `gato/modules/core.json`, `kit/modules/core.json` and `.gato/state.json`. The kit release version is not bumped by hand.
 
 Seams:
 
@@ -103,7 +104,7 @@ Seams:
 
 1. `REDIS_URL` unset, production, 4 `POST /api/auth/sign-in/email` from one IP -> 4th is `429` with a `Retry-After` header (memory store, as before).
 2. Two `auth` instances (two replicas) on the same `REDIS_URL=redis://localhost:6390`, 2 sign-in requests to the first and 2 to the second from one IP -> the 4th is `429` (before this change it passes; the limit no longer multiplies).
-3. `REDIS_URL` set but Redis down `[open: fail open]` -> sign-in requests are served (not `500`), the 4th from one IP is still `429` through the memory fallback.
+3. `REDIS_URL` set but Redis down -> sign-in requests are served (not `500`), the 4th from one IP is still `429` through the memory fallback.
 4. `rateLimit.customStorage` is defined when `REDIS_URL` is set, and `auth.options.secondaryStorage` is `undefined` in both cases.
 5. Ban a user, then revoke their sessions with `REDIS_URL` set -> both succeed (ADR-82 is not regressed).
 6. `REDIS_URL=""` -> treated as unset; `REDIS_URL=http://x` -> env validation error `must be a redis:// or rediss:// URL`.
@@ -129,7 +130,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## Versions
 
-Core module `0.60.x -> 0.61.0` once, in T2's PR (three files above); kit release by the bot. `ioredis` stays `6.1.0` exact (now also a core dependency; `gato/modules/jobs.json` keeps its entry).
+Core module minor (next free at merge, currently `0.62.0`) once, in T2's PR (three files above); kit release by the bot. `ioredis` stays `6.1.0` exact (now also a core dependency; `gato/modules/jobs.json` keeps its entry).
 
 ## Developer experience
 
