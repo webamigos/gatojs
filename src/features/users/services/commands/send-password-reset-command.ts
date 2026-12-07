@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createPasswordResetUrl } from "@/shared/lib/auth/password-reset-url";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
-import { failure, codedError } from "@/shared/lib/commands/command-errors";
+import { failure } from "@/shared/lib/commands/command-errors";
+import { DomainError } from "@/shared/utils/error-handling";
 import { logger } from "@/shared/lib/logger";
 import { sendPasswordResetEmail } from "@/shared/lib/mailer";
 import type { OperationResult } from "@/shared/types/common";
@@ -31,8 +32,11 @@ const sendPasswordReset = defineCommand({
       return failure(resolved.code);
     }
     const resetUrl = await createPasswordResetUrl(resolved.target.id).catch(
-      () => {
-        throw codedError("users.send-reset-failed");
+      (cause: unknown) => {
+        throw new DomainError("users.send-reset-failed", {
+          code: "users.send-reset-failed",
+          cause,
+        });
       },
     );
     const delivery = await sendPasswordResetEmail({

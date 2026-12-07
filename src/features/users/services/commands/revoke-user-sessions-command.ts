@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
-import { failure, codedError } from "@/shared/lib/commands/command-errors";
+import { failure } from "@/shared/lib/commands/command-errors";
+import { DomainError } from "@/shared/utils/error-handling";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
@@ -36,8 +37,11 @@ const revokeUserSessions = defineCommand({
     }
     try {
       await purgeSessions(userId);
-    } catch {
-      throw codedError("users.revoke-failed");
+    } catch (cause) {
+      throw new DomainError("users.revoke-failed", {
+        code: "users.revoke-failed",
+        cause,
+      });
     }
     emit("users.sessions-revoked", { userId });
     logger.info("[USERS] account action", {
