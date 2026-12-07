@@ -636,7 +636,11 @@ describe("applyBan and applyUnban predicates on real rows", () => {
 
   function ban(
     userId: string,
-    options: { banExpires?: Date | null; actorIsSuperadmin?: boolean } = {},
+    options: {
+      banExpires?: Date | null;
+      actorIsSuperadmin?: boolean;
+      targetIsGlobalAdmin?: boolean;
+    } = {},
   ) {
     return applyBan({
       userId,
@@ -644,13 +648,14 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       banExpires: options.banExpires ?? null,
       now: NOW,
       actorIsSuperadmin: options.actorIsSuperadmin ?? false,
+      targetIsGlobalAdmin: options.targetIsGlobalAdmin ?? false,
     });
   }
 
   it("a row whose ban expires exactly now is still suspended: applyBan refuses it and applyUnban restores it", async () => {
     await suspend(world.target.id, { banExpires: new Date(NOW) });
 
-    expect(await ban(world.target.id)).toBe(false);
+    expect(await ban(world.target.id)).toBe("lost-write");
     expect((await userRow(world.target.id)).banReason).toBe("earlier reason");
     expect(await applyUnban({ userId: world.target.id, now: NOW })).toBe(true);
     expect((await userRow(world.target.id)).banned).toBe(false);
@@ -663,14 +668,14 @@ describe("applyBan and applyUnban predicates on real rows", () => {
 
     expect(await applyUnban({ userId: world.target.id, now: NOW })).toBe(false);
     expect((await userRow(world.target.id)).banned).toBe(true);
-    expect(await ban(world.target.id)).toBe(true);
+    expect(await ban(world.target.id)).toBe("applied");
     expect((await userRow(world.target.id)).banReason).toBe("predicate check");
   });
 
   it("an indefinitely suspended row is refused by applyBan and restored by applyUnban", async () => {
     await suspend(world.target.id);
 
-    expect(await ban(world.target.id)).toBe(false);
+    expect(await ban(world.target.id)).toBe("lost-write");
     expect(await applyUnban({ userId: world.target.id, now: NOW })).toBe(true);
     expect(await userRow(world.target.id)).toMatchObject({
       banned: false,
@@ -686,7 +691,7 @@ describe("applyBan and applyUnban predicates on real rows", () => {
     });
 
     expect(await applyUnban({ userId: world.target.id, now: NOW })).toBe(false);
-    expect(await ban(world.target.id)).toBe(true);
+    expect(await ban(world.target.id)).toBe("applied");
   });
 
   it("an active row that is not suspended is banned once and the second call finds nothing", async () => {
@@ -695,9 +700,9 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       activeOrganizationId: null,
     });
 
-    expect(await ban(world.target.id)).toBe(true);
+    expect(await ban(world.target.id)).toBe("applied");
     expect(await sessionCount(world.target.id)).toBe(0);
-    expect(await ban(world.target.id)).toBe(false);
+    expect(await ban(world.target.id)).toBe("lost-write");
   });
 
   it("a lost compare and set purges no session", async () => {
@@ -707,12 +712,12 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       activeOrganizationId: null,
     });
 
-    expect(await ban(world.target.id)).toBe(false);
+    expect(await ban(world.target.id)).toBe("lost-write");
     expect(await sessionCount(world.target.id)).toBe(1);
   });
 
   it("an unknown user id matches nothing", async () => {
-    expect(await ban("no-such-user")).toBe(false);
+    expect(await ban("no-such-user")).toBe("lost-write");
     expect(await applyUnban({ userId: "no-such-user", now: NOW })).toBe(false);
   });
 
@@ -729,7 +734,7 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       });
 
       expect(await ban(world.target.id, { actorIsSuperadmin: false })).toBe(
-        false,
+        "lost-write",
       );
       expect((await userRow(world.target.id)).banned).toBe(false);
       expect(await sessionCount(world.target.id)).toBe(1);
@@ -742,7 +747,9 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       data: { role: "superadmin" },
     });
 
-    expect(await ban(world.target.id, { actorIsSuperadmin: true })).toBe(true);
+    expect(await ban(world.target.id, { actorIsSuperadmin: true })).toBe(
+      "applied",
+    );
     expect((await userRow(world.target.id)).banned).toBe(true);
   });
 
@@ -752,7 +759,262 @@ describe("applyBan and applyUnban predicates on real rows", () => {
       data: { role: "admin" },
     });
 
-    expect(await ban(world.target.id, { actorIsSuperadmin: false })).toBe(true);
+    expect(await ban(world.target.id, { actorIsSuperadmin: false })).toBe(
+      "applied",
+    );
+  });
+});
+
+describe("users.ban last active admin guard on real Postgres", () => {
+  const NOW = new Date("2026-12-04T10:00:00.000Z");
+  const ROUND_LOCALES = [
+    "pl",
+    "en",
+    "pl",
+    "en",
+    "pl",
+    "en",
+    "pl",
+    "en",
+  ] as const;
+
+  async function demoteToUser(...ids: string[]) {
+    await prisma.user.updateMany({
+      where: { id: { in: ids } },
+      data: { role: "user" },
+    });
+  }
+
+  function ban(userId: string, targetIsGlobalAdmin: boolean) {
+    return applyBan({
+      userId,
+      reason: "guard check",
+      banExpires: null,
+      now: NOW,
+      actorIsSuperadmin: false,
+      targetIsGlobalAdmin,
+    });
+  }
+
+  it("two admins who are the only active admins banning each other at once: exactly one wins, the other gets the last admin refusal, one event", async () => {
+    await demoteToUser(world.superadmin.id);
+    for (let round = 0; round < 8; round += 1) {
+      const locale = ROUND_LOCALES[round] ?? "pl";
+      translationState.locale = locale;
+      domainEvents.length = 0;
+      await restore(world.admin.id);
+      await restore(world.otherAdmin.id);
+      await prisma.session.deleteMany({
+        where: { userId: { in: [world.admin.id, world.otherAdmin.id] } },
+      });
+      const headersOfA = await headersFor(world.admin.id, world.orgA.id);
+      const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
+      const info = vi.spyOn(logger, "info");
+
+      const [aBansB, bBansA] = await Promise.all([
+        as(headersOfA, () =>
+          banUserCommand({ userId: world.otherAdmin.id, reason: "a bans b" }),
+        ),
+        as(headersOfB, () =>
+          banUserCommand({ userId: world.admin.id, reason: "b bans a" }),
+        ),
+      ]);
+
+      const results = [aBansB, bBansA];
+      expect(accountActionLogs(info)).toHaveLength(1);
+      info.mockRestore();
+      expect(results.filter((result) => result.success)).toHaveLength(1);
+      expect(results.filter((result) => !result.success)).toEqual([
+        FAILURES.lastAdmin[locale],
+      ]);
+      expect(domainEvents).toHaveLength(1);
+      const bannedFlags = [
+        (await userRow(world.admin.id)).banned,
+        (await userRow(world.otherAdmin.id)).banned,
+      ];
+      expect(bannedFlags.filter(Boolean)).toHaveLength(1);
+      expect((await userRow(world.otherAdmin.id)).banned).toBe(aBansB.success);
+      expect((await userRow(world.admin.id)).banned).toBe(bBansA.success);
+    }
+  });
+
+  it("three active admins: one admin bans another", async () => {
+    await demoteToUser(world.superadmin.id);
+    await createUser({ email: "admin3@a.example", role: "admin" });
+
+    const result = await as(world.adminHeaders, () =>
+      banUserCommand({ userId: world.otherAdmin.id, reason: "fraud" }),
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.otherAdmin.id, banExpires: null },
+    });
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(true);
+  });
+
+  it("the only admin bans a plain user: the guard applies to admin targets only", async () => {
+    await demoteToUser(world.superadmin.id, world.otherAdmin.id);
+
+    const result = await as(world.adminHeaders, () =>
+      banUserCommand({ userId: world.target.id, reason: "fraud" }),
+    );
+
+    expect(result.success).toBe(true);
+    expect((await userRow(world.target.id)).banned).toBe(true);
+  });
+
+  it("a superadmin bans the only other admin: the superadmin counts as an active admin", async () => {
+    await demoteToUser(world.admin.id);
+
+    const result = await as(world.superadminHeaders, () =>
+      banUserCommand(
+        { userId: world.otherAdmin.id, reason: "fraud" },
+        confirmationFor(world.orgA.id),
+      ),
+    );
+
+    expect(result.success).toBe(true);
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(true);
+  });
+
+  it("a lapsed timed ban counts as active when the actor is suspended and nobody else is left", async () => {
+    await demoteToUser(world.superadmin.id);
+    const lapsed = await createUser({
+      email: "lapsed@a.example",
+      role: "admin",
+    });
+    await suspend(lapsed.id, {
+      banExpires: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    await suspend(world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(true);
+  });
+
+  it("the actor already suspended and the only other admin suspended without expiry: the write is refused and nothing changes", async () => {
+    await demoteToUser(world.superadmin.id);
+    const spare = await createUser({ email: "spare@a.example", role: "admin" });
+    await suspend(spare.id);
+    await suspend(world.admin.id);
+    await createSession({
+      userId: world.otherAdmin.id,
+      activeOrganizationId: world.orgA.id,
+    });
+    const sessions = await sessionCount(world.otherAdmin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+    expect(await sessionCount(world.otherAdmin.id)).toBe(sessions);
+  });
+
+  it("a remaining admin suspended until the future does not count as active", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id, {
+      banExpires: new Date("2999-01-01T00:00:00.000Z"),
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+  });
+
+  it("a remaining admin whose ban expires exactly now is still suspended", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id, { banExpires: new Date(NOW) });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+  });
+
+  it("a remaining admin whose ban expired a millisecond ago counts as active", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id, {
+      banExpires: new Date("2026-12-04T09:59:59.999Z"),
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining admin with a null banned flag counts as active", async () => {
+    await demoteToUser(world.superadmin.id);
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { banned: null },
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining superadmin alone is enough for banning an admin", async () => {
+    await demoteToUser(world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining admin with a comma separated stored role counts as active", async () => {
+    await demoteToUser(world.superadmin.id);
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { role: "user,admin" },
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("the target is never counted as its own replacement", async () => {
+    await demoteToUser(world.superadmin.id, world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+  });
+
+  it("the guard is skipped when the target is not marked as a global admin", async () => {
+    await demoteToUser(world.superadmin.id, world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, false)).toBe("applied");
+  });
+
+  it("an admin acting on their own account is refused as self before the guard", async () => {
+    await demoteToUser(world.superadmin.id, world.otherAdmin.id);
+
+    const result = await as(world.adminHeaders, () =>
+      banUserCommand({ userId: world.admin.id, reason: "fraud" }),
+    );
+
+    expect(result).toEqual(FAILURES.self.pl);
+  });
+
+  it("a user without a global admin role is denied and the admin target stays active", async () => {
+    const result = await as(world.ownerBHeaders, () =>
+      banUserCommand({ userId: world.otherAdmin.id, reason: "fraud" }),
+    );
+
+    expect(result).toEqual(FAILURES.denied.pl);
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+  });
+
+  it("a superadmin in service mode without the confirmation is refused before the guard and nothing changes", async () => {
+    await demoteToUser(world.admin.id);
+
+    const result = await as(world.superadminHeaders, () =>
+      banUserCommand({ userId: world.otherAdmin.id, reason: "fraud" }),
+    );
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Potwierdź zmianę w trybie serwisowym",
+    });
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+  });
+
+  it("invalid input is refused before the guard", async () => {
+    const result = await as(world.adminHeaders, () =>
+      banUserCommand({ userId: world.otherAdmin.id, reason: "   " }),
+    );
+
+    expect(result).toEqual(FAILURES.reasonRequired.pl);
   });
 });
 
