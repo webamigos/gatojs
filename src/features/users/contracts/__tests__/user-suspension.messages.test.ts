@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { USERS_ERROR_CODES, isUsersErrorCode } from "../error-codes";
@@ -163,10 +163,19 @@ describe("users i18n files", () => {
 });
 
 describe("translateUsersResult", () => {
-  it("is removed from the users commands", async () => {
-    await expect(
-      import("../../services/commands/translate-users-result"),
-    ).rejects.toThrow();
+  it("is removed from the users commands", () => {
+    expect(
+      existsSync(
+        join(
+          __dirname,
+          "..",
+          "..",
+          "services",
+          "commands",
+          "translate-users-result.ts",
+        ),
+      ),
+    ).toBe(false);
   });
 });
 
