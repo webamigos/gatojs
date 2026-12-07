@@ -47,5 +47,13 @@
     "dialog-description": "You are changing data of organization {name} as Web Amigos service.",
     "dialog-cancel": "Cancel",
     "dialog-confirm": "Change"
+  },
+  "core": {
+    "errors": {
+      "service-mode-confirmation-required": "Confirm the change in service mode",
+      "session-expired": "Your session has expired. Sign in again.",
+      "denied": "You do not have permission",
+      "invalid-input": "Invalid data"
+    }
   }
 }
