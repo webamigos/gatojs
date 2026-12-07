@@ -4,6 +4,10 @@ Spec: [`2026-12-05-command-error-codes.md`](../specs/2026-12-05-command-error-co
 Base: `origin/main` at `5560d80e` (GatoJS `0.83.0`, `core` `0.60.8`, `api-keys` `0.7.1`, `uploads` `0.8.2`, `jobs` `0.8.4`). Task mode: strict (`npm run task:mode`; the repository is always strict).
 All code text, test titles and source strings are English; user-facing messages are i18n keys with `pl` and `en` text, and test expectations are the literals of the table below in both languages. Rules: `CLAUDE.md` (no comments except `// WHY:`, no `any`, no nested ternaries).
 
+Integration branch: `feat/command-error-codes` (ADR-87). Task PRs target it and carry no version bump; "merged" in `Depends on` means merged into the integration branch.
+Status: accepted
+Decided by: owner, 2026-12-05
+
 ## Process per task
 
 1. `test-writer` writes the tests from the Behaviors below and shows the red run for the right reason. Existing tests that assert Polish command text are rewritten by `test-writer` to assert `code` (the implementer never edits tests).
@@ -83,16 +87,23 @@ The `users.*` codes replace the flat `error-*` keys of PR #239 (same texts); the
 | 6    | T5    | `uploads`, `jobs`                           |
 | 7    | T6    | guard test, docs, ADR, release notes        |
 
-Every task changes `.gato/state.json` and a `gato/modules/*.json` manifest, so the tasks run in series (one open PR at a time, each branched from the merged `main`); only the file sets differ.
+Tasks run in series on the integration branch (one open task PR at a time, each branched from `origin/feat/command-error-codes`); only the file sets differ.
+
+```mermaid
+graph LR
+  T1 --> T1b --> T2 --> T3 --> T4 --> T5 --> T6
+  T1b --> T4
+```
+
+After T6: merge `origin/main` into the integration branch through a small PR if main moved (never rebase, never force-push), then the version-bump PR into the integration branch, then one PR integration branch -> main (verify, `gato-code-review` on the whole diff; a human merges).
 
 ## Versions
 
-Bumped the way the previous module releases did: `gato/modules/*.json`, `kit/modules/*.json`, `.gato/state.json`, then `npm run gato -- state sync && npm run gato -- generate`; update version literals in the locked manifest and package tests.
-`core` `0.60.8` -> next free minor at merge (T1); T2 and T3 the next free patch each (`users`, `organizations`, `auth`, `account` and `src/shared/**` belong to `core`); `gato-cli` next free minor (T1b); `api-keys` `0.7.1` -> `0.8.0` (T4; `requiresCore: ">=<T1 core version>"`); `uploads` `0.8.2` -> `0.9.0` and `jobs` `0.8.4` -> `0.9.0` (T5); T6 none. Take the next free number at merge, never in a task whose predecessor is not merged.
+No task bumps versions. The single bump is a small PR into `feat/command-error-codes` after T6, the way previous module releases did: `gato/modules/*.json`, `kit/modules/*.json`, `.gato/state.json`, then `npm run gato -- state sync && npm run gato -- generate`; update version literals in the locked manifest and package tests. Recheck the numbers on main at that time. Current on main: `core` `0.60.25` -> next free minor; `gato-cli` `0.24.1` -> next free minor; `api-keys` `0.7.1` -> `0.8.0` (`requiresCore: ">=<core version of the bump>"`); `uploads` `0.8.2` -> `0.9.0`; `jobs` `0.8.4` -> `0.9.0`. Take the next free number at merge.
 
 ## T1. Core seam: `code` on results, resolver, service-mode error
 
-**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** todo · **Versions:** `core` minor.
+**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** todo · **Versions:** none (integration branch).
 
 Seams:
 
@@ -144,7 +155,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T1b. `requiresCore` in the module manifest
 
-**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** todo · **Versions:** `gato-cli` minor (next free at merge); no module bump.
+**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** todo · **Versions:** none (integration branch).
 
 Why: `requires` in `gato/modules/*.json` lists module names only (`packages/gato-cli/src/manifest/schema.ts`, `packages/gato-cli/src/assemble/resolve-modules.ts`), so nothing stops `api-keys`, `uploads` or `jobs` from being installed with a `core` that lacks the T1 API.
 
@@ -174,7 +185,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T2. `users` commands use codes; remove `translateUsersResult`
 
-**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** todo · **Versions:** `core` patch.
+**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** todo · **Versions:** none (integration branch).
 
 Seams:
 
@@ -213,7 +224,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T3. `organizations`, `account` and `auth` commands use codes
 
-**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** todo · **Versions:** `core` patch.
+**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** todo · **Versions:** none (integration branch).
 
 Seams:
 
@@ -248,7 +259,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T4. `api-keys` commands use codes
 
-**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** todo · **Versions:** `api-keys` `0.8.0`.
+**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** todo · **Versions:** none (integration branch).
 
 Seams: `src/features/api-keys/services/commands/api-key-commands.ts` (`failureCode`, `codedError("api-keys.limit-reached")`, and `findOrganizationKey` throws `codedError("api-keys.key-not-found")` instead of the Polish `KEY_NOT_FOUND` text); `src/features/api-keys/i18n/{pl,en}.json` `errors`; `src/features/api-keys/contracts/error-codes.ts` (`API_KEYS_ERROR_CODES`); `api-keys-manager.tsx` unchanged (reads `result.error`). `api-keys.json` gets `requiresCore` (T1b).
 
@@ -273,7 +284,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T5. `uploads` and `jobs` commands use codes
 
-**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** todo · **Versions:** `uploads` `0.9.0`, `jobs` `0.9.0`.
+**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** todo · **Versions:** none (integration branch).
 
 Seams: `src/features/uploads/services/commands/upload-commands.ts` (`DELETE_FAILED`, `NO_PERMISSION` -> `uploads.delete-failed`, `uploads.delete-denied`); `src/features/jobs/services/commands/{run-now,retry-job}-command.ts` (`failureCode`, `deniedCode`); `src/features/jobs/services/commands/job-attempt.ts` (`refusalResult(code)` returns `failure(...)` with one code per `JobRefusalCode`: `unknown-job` -> `jobs.unknown-job`, `not-found` -> `jobs.job-not-found`, `not-failed` -> `jobs.job-not-failed`, `schedule-disabled` -> `jobs.schedule-disabled`); `error-codes.ts` lists in both modules; `uploads.json` and `jobs.json` get `requiresCore` (T1b); both modules' `i18n/{pl,en}.json` `errors`.
 
@@ -299,7 +310,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T6. Guard test, docs, ADR, release notes
 
-**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** todo · **Versions:** none.
+**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** todo · **Versions:** none (integration branch).
 
 Seams:
 
