@@ -224,6 +224,18 @@ describe("defineCommand error codes", () => {
     ).toThrow(CommandError);
   });
 
+  it("names the command in the missing failure message error", () => {
+    expect(() =>
+      defineCommand({
+        key: "users.act",
+        module: "users",
+        access: "member",
+        input: INPUT,
+        run: () => runSpy(),
+      } as never),
+    ).toThrow("command users.act needs failureCode or failureMessage");
+  });
+
   it("still accepts a legacy command with only failureMessage", () => {
     expect(() =>
       defineCommand({
