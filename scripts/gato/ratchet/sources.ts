@@ -279,3 +279,12 @@ export const ratchetSources: RatchetSource[] = [
   strykerBreakSource,
   legacyAllowlistSource,
 ];
+
+export type SourceId = "allowed" | "critical" | "break" | "legacy";
+
+export const sourcesById: Record<SourceId, RatchetSource> = {
+  allowed: allowedEntrySource,
+  critical: criticalPrefixSource,
+  break: strykerBreakSource,
+  legacy: legacyAllowlistSource,
+};

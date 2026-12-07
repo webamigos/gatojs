@@ -6,6 +6,8 @@ import { canStart, parseSkipFile, type SkipFile } from "./brakes";
 import { excludeSkipped, rankCandidates } from "./pick";
 import {
   ratchetSources,
+  sourcesById,
+  type SourceId,
   type Candidate,
   type GateEntry,
   type MutationReport,
@@ -13,6 +15,7 @@ import {
 } from "./sources";
 
 const SKIP_FILE = ".gato/ratchet-skip.json";
+const EMPTY_SKIP_DOCUMENT = '{"failures":{},"skipped":[]}';
 const REPORT_FILE = "reports/mutation/mutation.json";
 const KILLED_STATUSES = ["Killed", "Timeout"];
 const UNSCORED_STATUSES = ["Ignored", "CompileError", "RuntimeError"];
@@ -48,10 +51,10 @@ function readJson(root: string, name: string): unknown {
 
 function readSkipFile(root: string): SkipFile {
   const file = path.join(root, SKIP_FILE);
-  if (!existsSync(file)) {
-    return { failures: {}, skipped: [] };
-  }
-  return parseSkipFile(readFileSync(file).toString(), SKIP_FILE);
+  const text = existsSync(file)
+    ? readFileSync(file).toString()
+    : EMPTY_SKIP_DOCUMENT;
+  return parseSkipFile(text, SKIP_FILE);
 }
 
 export function scoreOf(report: z.infer<typeof reportSchema>): number {
@@ -152,9 +155,7 @@ function runItem(
   if (dryPrint) {
     deps.write(`would apply ${chosen.id}`);
   } else {
-    ratchetSources
-      .find((item) => item.id === chosen.source)
-      ?.apply(chosen, deps.root);
+    sourcesById[chosen.source as SourceId].apply(chosen, deps.root);
     deps.write(`applied ${chosen.id}`);
   }
   for (const step of nextSteps(chosen)) {
