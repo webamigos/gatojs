@@ -310,7 +310,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T6. Guard test, docs, ADR, release notes
 
-**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
