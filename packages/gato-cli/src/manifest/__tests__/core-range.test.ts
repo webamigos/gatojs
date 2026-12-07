@@ -59,6 +59,14 @@ describe("satisfiesCoreRange", () => {
   );
 });
 
+describe("satisfiesCoreRange: invalid range message", () => {
+  it("throws exactly Invalid core range: garbage", () => {
+    expect(() => satisfiesCoreRange("1.0.0", "garbage")).toThrow(
+      new Error("Invalid core range: garbage"),
+    );
+  });
+});
+
 describe("isValidCoreRange", () => {
   it.each([">=1.0.0", "^1.2.3", "~1.2.3", "=1.2.3", "1.2.3", "<1.0.0 >0.1.0"])(
     "accepts %j",
