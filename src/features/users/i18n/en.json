@@ -83,6 +83,7 @@
     "self": "You cannot do this to your own account",
     "superadmin-target": "Only a superadmin can change a service account",
     "already-suspended": "The account is already suspended",
-    "not-suspended": "The account is not suspended"
+    "not-suspended": "The account is not suspended",
+    "last-admin": "You cannot suspend or demote the last active administrator"
   }
 }

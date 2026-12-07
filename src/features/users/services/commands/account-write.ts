@@ -1,5 +1,8 @@
 import { USER_ROLES } from "@/shared/lib/auth/roles";
 import { prisma } from "@/shared/lib/prisma";
+import { lockAdminSet, remainingActiveAdmins } from "./last-admin-guard";
+
+export type BanOutcome = "applied" | "lost-write" | "last-admin";
 
 export async function applyBan(input: {
   userId: string;
@@ -7,8 +10,19 @@ export async function applyBan(input: {
   banExpires: Date | null;
   now: Date;
   actorIsSuperadmin: boolean;
-}): Promise<boolean> {
+  targetIsGlobalAdmin: boolean;
+}): Promise<BanOutcome> {
   return prisma.$transaction(async (tx) => {
+    await lockAdminSet(tx);
+    if (input.targetIsGlobalAdmin) {
+      const remaining = await remainingActiveAdmins(tx, {
+        excludeUserId: input.userId,
+        now: input.now,
+      });
+      if (remaining === 0) {
+        return "last-admin";
+      }
+    }
     const { count } = await tx.user.updateMany({
       where: {
         id: input.userId,
@@ -30,7 +44,7 @@ export async function applyBan(input: {
     if (count === 1) {
       await tx.session.deleteMany({ where: { userId: input.userId } });
     }
-    return count === 1;
+    return count === 1 ? "applied" : "lost-write";
   });
 }
 

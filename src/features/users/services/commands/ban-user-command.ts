@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { isSuspended } from "@/shared/lib/auth/account-status";
-import { USER_ROLES } from "@/shared/lib/auth/roles";
+import { isGlobalAdmin, USER_ROLES } from "@/shared/lib/auth/roles";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
@@ -82,14 +82,18 @@ const banUser = defineCommand({
     }
     const banExpires = expiryOf(now, banDurationSeconds(duration));
     const actorIsSuperadmin = context.userRole === USER_ROLES.SUPERADMIN;
-    const applied = await applyBan({
+    const outcome = await applyBan({
       userId,
       reason,
       banExpires,
       now,
       actorIsSuperadmin,
+      targetIsGlobalAdmin: isGlobalAdmin(resolved.target.role),
     });
-    if (!applied) {
+    if (outcome === "last-admin") {
+      return failure(ACCOUNT_ACTION_CODES.lastAdmin);
+    }
+    if (outcome === "lost-write") {
       return failure(await refusalAfterLostWrite(userId, actorIsSuperadmin));
     }
     const expiresAt = banExpires?.toISOString() ?? null;
