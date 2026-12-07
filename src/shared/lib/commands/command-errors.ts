@@ -23,6 +23,7 @@ export async function resolveCommandResult<R extends OperationResult<unknown>>(
   if (code === undefined) {
     return result;
   }
+  const withCodeText = { ...result, error: result.error ?? code };
   const separator = code.indexOf(".");
   const namespace = code.slice(0, separator);
   const key = `errors.${code.slice(separator + 1)}`;
@@ -30,7 +31,7 @@ export async function resolveCommandResult<R extends OperationResult<unknown>>(
     const t = await getTranslations(namespace as never);
     if (!(t as { has(key: string): boolean }).has(key)) {
       logger.error(`Missing error message for code ${code}`, { code });
-      return result;
+      return withCodeText;
     }
     return { ...result, error: (t as (key: string) => string)(key) };
   } catch (error) {
@@ -38,7 +39,7 @@ export async function resolveCommandResult<R extends OperationResult<unknown>>(
       code,
       err: error,
     });
-    return result;
+    return withCodeText;
   }
 }
 
