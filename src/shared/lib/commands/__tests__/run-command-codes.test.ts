@@ -9,15 +9,23 @@ import type * as RunCommandModule from "../run-command";
 import type { CommandSchema } from "../define-command";
 import { createIntlMock } from "./intl-fixture";
 
-const { mockGetOrgContext, mockLogger, intl } = vi.hoisted(() => ({
-  mockGetOrgContext: vi.fn(),
-  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-  intl: {
-    locale: "en" as "en" | "pl",
-    failTranslations: false,
-    translationCalls: 0,
-  },
-}));
+const { mockGetOrgContext, mockGetAdminUser, mockLogger, intl } = vi.hoisted(
+  () => ({
+    mockGetOrgContext: vi.fn(),
+    mockGetAdminUser: vi.fn(),
+    mockLogger: {
+      error: vi.fn(),
+      warn: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    },
+    intl: {
+      locale: "en" as "en" | "pl",
+      failTranslations: false,
+      translationCalls: 0,
+    },
+  }),
+);
 
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
@@ -33,7 +41,7 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   getOrgContext: () => mockGetOrgContext(),
 }));
 vi.mock("@/shared/lib/auth/helpers", () => ({
-  getAdminUserOrNull: vi.fn(),
+  getAdminUserOrNull: () => mockGetAdminUser(),
 }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: vi.fn(),
@@ -68,6 +76,9 @@ vi.mock("@/modules.client.generated", () => ({
         "users.callback",
         "users.callback-garbage",
         "users.missing-message",
+        "users.legacy-invalid",
+        "users.coded-denied",
+        "users.coded-admin",
       ],
       permissions: {
         "users.manage": { defaultRoles: ["owner"], labelKey: "manage" },
@@ -145,6 +156,8 @@ beforeEach(async () => {
   intl.translationCalls = 0;
   mockGetOrgContext.mockReset();
   mockGetOrgContext.mockImplementation(async () => memberContext());
+  mockGetAdminUser.mockReset();
+  mockGetAdminUser.mockResolvedValue(null);
   runSpy.mockReset();
   runSpy.mockResolvedValue({ success: true });
 });
@@ -279,6 +292,50 @@ describe("runCommand error codes", () => {
       code: "users.ban-failed",
       error: "Could not suspend the account",
     });
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("invalid input of a legacy command without invalidInputMessage returns its failureMessage without logging an error", async () => {
+    const command = defineCommand({
+      key: "users.legacy-invalid",
+      module: "users",
+      access: "member",
+      input: INPUT,
+      failureMessage: "Nie udało się",
+      run: () => runSpy(),
+    });
+
+    const result = await runCommand(command, { id: "x" }, undefined);
+
+    expect(result).toEqual({ success: false, error: "Nie udało się" });
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("a missing permission without deniedCode falls back to the coded failureCode", async () => {
+    const command = coded("users.coded-denied", {
+      permission: "users.manage",
+    });
+
+    const result = await runCommand(command, { id: ID }, undefined);
+
+    expect(result).toEqual({
+      success: false,
+      code: "users.ban-failed",
+      error: "Could not suspend the account",
+    });
+  });
+
+  it("a global-admin command refused for a non-admin falls back to the coded failureCode", async () => {
+    const command = coded("users.coded-admin", { access: "global-admin" });
+
+    const result = await runCommand(command, { id: ID }, undefined);
+
+    expect(result).toEqual({
+      success: false,
+      code: "users.ban-failed",
+      error: "Could not suspend the account",
+    });
+    expect(runSpy).not.toHaveBeenCalled();
   });
 
   it("a command that throws codedError returns that code translated", async () => {

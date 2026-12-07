@@ -59,6 +59,8 @@ describe("isDeclaredCodeShape", () => {
     ["organizations.accept-failed", "users", false],
     ["users.", "users", false],
     ["users", "users", false],
+    ["billinga", "billing", false],
+    ["coredenied", "users", false],
     ["users.Self", "users", false],
     ["users.two words", "users", false],
     ["users.self.deep", "users", false],
