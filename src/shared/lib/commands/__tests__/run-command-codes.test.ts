@@ -559,6 +559,20 @@ describe("runCommand callback codes", () => {
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
   });
 
+  it("a rejected callback code is logged with the command key and the code as context", async () => {
+    const command = coded("users.callback-logged", {
+      invalidInputCode: () => "Nieprawidłowe dane",
+    });
+
+    await runCommand(command, { id: "x" }, undefined);
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "invalid input code rejected for users.callback-logged: Nieprawidłowe dane",
+      { code: "Nieprawidłowe dane" },
+    );
+  });
+
   it("a valid callback code does not log", async () => {
     const command = coded("users.callback", {
       invalidInputCode: () => "core.invalid-input",
