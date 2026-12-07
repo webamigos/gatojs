@@ -43,7 +43,7 @@ export function parseFloor(text: string, filePath: string): Floor {
 }
 
 function readJson(root: string, name: string): unknown {
-  return JSON.parse(readFileSync(path.join(root, name), "utf8"));
+  return JSON.parse(readFileSync(path.join(root, name)).toString());
 }
 
 function readStrykerBreak(root: string): number {
