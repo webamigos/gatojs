@@ -1,5 +1,6 @@
 import {
   mkdirSync,
+  readFileSync,
   mkdtempSync,
   rmSync,
   utimesSync,
@@ -49,7 +50,12 @@ function candidate(source: string, id: string): Candidate {
 }
 
 function fixture(
-  options: { report?: Mutants; reportAt?: Date; skip?: string } = {},
+  options: {
+    report?: Mutants;
+    reportAt?: Date;
+    skip?: string;
+    withoutMutate?: boolean;
+  } = {},
 ): string {
   const dir = mkdtempSync(path.join(tmpdir(), "ratchet-core-"));
   directories.push(dir);
@@ -72,10 +78,11 @@ function fixture(
       allowedPerFile: { "src/a/x.ts": 1 },
       legacyAllowlist: [],
     }),
-    "stryker.config.json": JSON.stringify({
-      mutate: ["src/**/*.ts"],
-      thresholds: { break: 75 },
-    }),
+    "stryker.config.json": JSON.stringify(
+      options.withoutMutate
+        ? { thresholds: { break: 75 } }
+        : { mutate: ["src/**/*.ts"], thresholds: { break: 75 } },
+    ),
   };
   if (options.report) {
     files["reports/mutation/mutation.json"] = JSON.stringify(
@@ -318,5 +325,78 @@ describe("runRatchet report loading", () => {
         (line) => line.startsWith("break:") || line.startsWith("critical:"),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("runRatchet applying items for real", () => {
+  const fresh = new Date("2026-12-07T10:00:00Z");
+  const changed = "2026-12-06T10:00:00Z";
+  const report = {
+    "src/a/x.ts": [...repeat("Killed", 8), ...repeat("Survived", 2)],
+    "src/b/y.ts": repeat("Killed", 4),
+  };
+
+  function json(root: string, name: string) {
+    return JSON.parse(readFileSync(path.join(root, name)).toString());
+  }
+
+  it("applies a break item to the stryker config and the floor", () => {
+    const root = fixture({ report, reportAt: fresh });
+    expect(run(root, ["--item", "break:76"], changed)).toEqual({
+      code: 0,
+      lines: [
+        "applied break:76",
+        "next: npm run test:mutation:gate",
+        "next: npm run verify",
+      ],
+    });
+    expect(json(root, "stryker.config.json").thresholds.break).toBe(76);
+    expect(json(root, "ratchet-floor.json").strykerBreak).toBe(76);
+    expect(json(root, "mutation-gate.json").critical).toEqual(["src/a/"]);
+  });
+
+  it("applies a critical item to the gate and the floor only", () => {
+    const root = fixture({ report, reportAt: fresh });
+    expect(run(root, ["--item", "critical:src/b/y.ts"], changed).code).toBe(0);
+    expect(json(root, "mutation-gate.json").critical).toEqual([
+      "src/a/",
+      "src/b/y.ts",
+    ]);
+    expect(json(root, "ratchet-floor.json").critical).toEqual([
+      "src/a/",
+      "src/b/y.ts",
+    ]);
+    expect(json(root, "stryker.config.json").thresholds.break).toBe(75);
+  });
+
+  it("applies an allowed item by removing it from the gate", () => {
+    const root = fixture();
+    expect(run(root, ["--item", "allowed:src/a/x.ts:StringLiteral"]).code).toBe(
+      0,
+    );
+    expect(json(root, "mutation-gate.json").allowed).toEqual([]);
+    expect(json(root, "ratchet-floor.json").allowedPerFile).toEqual({});
+  });
+
+  it("looks up source changes with an empty mutate list when the config has none", () => {
+    const root = fixture({
+      report: { "src/a/x.ts": repeat("Killed", 10) },
+      reportAt: fresh,
+      withoutMutate: true,
+    });
+    const seen: string[][] = [];
+    const code = runRatchet(["--list"], {
+      root,
+      today: "2026-12-07",
+      openRatchetPrs: () => 0,
+      lastPrDate: () => undefined,
+      sourcesChangedAt: (mutate: string[]) => {
+        seen.push(mutate);
+        return changed;
+      },
+      write: () => undefined,
+    });
+    expect(code).toBe(0);
+    expect(seen).toEqual([[]]);
   });
 });

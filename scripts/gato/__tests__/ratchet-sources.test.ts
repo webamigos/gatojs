@@ -925,6 +925,38 @@ describe("legacyAllowlistSource.apply exact text", () => {
 `);
   });
 
+  const head = "export const ALLOWLIST: AllowEntry[] = [\n";
+
+  it("removes an object at offset zero of the text", () => {
+    expect(removed("legacy:z", 'path: "z", kind: "file" },\nkeep\n')).toBe(
+      "keep\n",
+    );
+  });
+
+  it("keeps a blank line after an entry followed by a comma and a newline", () => {
+    expect(removed("legacy:z", `${head}  { path: "z" },\n\n  keep\n];\n`)).toBe(
+      `${head}\n  keep\n];\n`,
+    );
+  });
+
+  it("keeps a blank line after an entry followed only by a newline", () => {
+    expect(removed("legacy:z", `${head}  { path: "z" }\n\n  keep\n];\n`)).toBe(
+      `${head}\n  keep\n];\n`,
+    );
+  });
+
+  it("removes an entry followed by a comma and no newline", () => {
+    expect(removed("legacy:z", `${head}  { path: "z" },keep];\n`)).toBe(
+      `${head}keep];\n`,
+    );
+  });
+
+  it("removes an entry followed by neither a comma nor a newline", () => {
+    expect(removed("legacy:z", `${head}  { path: "z" }];\n`)).toBe(
+      `${head}];\n`,
+    );
+  });
+
   it("removes the only entry", () => {
     const source = `export const ALLOWLIST: AllowEntry[] = [
   { path: "z", kind: "file", reason: "rz" },

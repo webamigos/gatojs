@@ -183,7 +183,7 @@ describe("SkipFileError", () => {
 
   it("keeps the schema reason after the path for a wrong shape", () => {
     expect(thrown('{"failures":{},"skipped":"x"}').message).toMatch(
-      /^Invalid x\.json: .*skipped/s,
+      /^Invalid x\.json: [\s\S]*skipped/,
     );
   });
 });
