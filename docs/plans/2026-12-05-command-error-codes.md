@@ -284,7 +284,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T5. `uploads` and `jobs` commands use codes
 
-**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams: `src/features/uploads/services/commands/upload-commands.ts` (`DELETE_FAILED`, `NO_PERMISSION` -> `uploads.delete-failed`, `uploads.delete-denied`); `src/features/jobs/services/commands/{run-now,retry-job}-command.ts` (`failureCode`, `deniedCode`); `src/features/jobs/services/commands/job-attempt.ts` (`refusalResult(code)` returns `failure(...)` with one code per `JobRefusalCode`: `unknown-job` -> `jobs.unknown-job`, `not-found` -> `jobs.job-not-found`, `not-failed` -> `jobs.job-not-failed`, `schedule-disabled` -> `jobs.schedule-disabled`); `error-codes.ts` lists in both modules; `uploads.json` and `jobs.json` get `requiresCore` (T1b); both modules' `i18n/{pl,en}.json` `errors`.
 
