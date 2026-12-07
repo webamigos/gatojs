@@ -3,12 +3,12 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { ALLOWLIST } from "./legacy-names";
-import { parseSkipFile, SkipFileError, type SkipFile } from "./ratchet/brakes";
-import { FloorError } from "./ratchet/floor";
+import { canStart, parseSkipFile, type SkipFile } from "./ratchet/brakes";
 import { excludeSkipped, rankCandidates } from "./ratchet/pick";
 import {
   ratchetSources,
   type Candidate,
+  type GateEntry,
   type MutationReport,
   type RatchetInput,
 } from "./ratchet/sources";
@@ -73,32 +73,39 @@ function scoreOf(report: z.infer<typeof reportSchema>): number {
 function readReport(
   root: string,
   mutate: string[],
-): MutationReport | undefined {
-  const file = path.join(root, REPORT_FILE);
-  if (!existsSync(file)) {
-    return undefined;
-  }
+  report: z.infer<typeof reportSchema>,
+): MutationReport {
   const changedAt = execFileSync(
     "git",
     ["-C", root, "log", "-1", "--format=%cI", "--", ...mutate],
     { encoding: "utf8" },
   ).trim();
   return {
-    score: scoreOf(reportSchema.parse(readJson(root, REPORT_FILE))),
-    generatedAt: statSync(file).mtime.toISOString(),
+    score: scoreOf(report),
+    generatedAt: statSync(path.join(root, REPORT_FILE)).mtime.toISOString(),
     sourcesChangedAt: changedAt || new Date(0).toISOString(),
   };
 }
 
-function readInput(root: string): RatchetInput {
+function readInput(root: string, deps: RatchetDeps): RatchetInput {
   const stryker = strykerSchema.parse(readJson(root, "stryker.config.json"));
-  return {
+  const input: RatchetInput = {
     root,
     gate: gateSchema.parse(readJson(root, "mutation-gate.json")),
     strykerBreak: stryker.thresholds.break,
     legacyAllowlist: ALLOWLIST.map((entry) => entry.path),
-    report: readReport(root, stryker.mutate ?? []),
+    today: deps.today,
+    entryDate: deps.entryDate,
   };
+  if (existsSync(path.join(root, REPORT_FILE))) {
+    const report = reportSchema.parse(readJson(root, REPORT_FILE));
+    input.report = readReport(root, stryker.mutate ?? [], report);
+    input.mutateFiles = Object.entries(report.files).map(([file, data]) => ({
+      path: file,
+      mutants: data.mutants.length,
+    }));
+  }
+  return input;
 }
 
 function rankedCandidates(input: RatchetInput, skip: SkipFile): Candidate[] {
@@ -120,41 +127,133 @@ function nextSteps(candidate: Candidate): string[] {
   return steps;
 }
 
-function main(argv: string[]): void {
-  const root = process.cwd();
-  const skip = readSkipFile(root);
-  const input = readInput(root);
-  const ranked = rankedCandidates(input, skip);
-  const itemIndex = argv.indexOf("--item");
-  if (itemIndex >= 0) {
-    const id = argv[itemIndex + 1];
-    const chosen = ranked.find((candidate) => candidate.id === id);
-    if (!chosen) {
-      throw new Error(`no ratchet candidate ${id}`);
-    }
-    const source = ratchetSources.find((item) => item.id === chosen.source);
-    if (argv.includes("--dry-print")) {
-      print(`would apply ${chosen.id}`);
-    } else {
-      source?.apply(chosen, root);
-      print(`applied ${chosen.id}`);
-    }
-    for (const step of nextSteps(chosen)) {
-      print(`next: ${step}`);
-    }
-    return;
+export type RatchetDeps = {
+  root: string;
+  today: string;
+  openRatchetPrs: () => number;
+  lastPrDate: () => string | undefined;
+  write: (line: string) => void;
+  entryDate?: (entry: GateEntry) => string | undefined;
+};
+
+function runItem(
+  id: string | undefined,
+  dryPrint: boolean,
+  ranked: Candidate[],
+  deps: RatchetDeps,
+): number {
+  const decision = canStart({
+    openRatchetPrs: deps.openRatchetPrs(),
+    lastPrDate: deps.lastPrDate(),
+    today: deps.today,
+  });
+  if (!decision.ok) {
+    deps.write(decision.reason);
+    return 1;
   }
-  for (const candidate of ranked) {
-    print(`${candidate.id}\t${candidate.label}`);
+  const chosen = ranked.find((candidate) => candidate.id === id);
+  if (!chosen) {
+    deps.write(`no ratchet candidate ${id}`);
+    return 1;
+  }
+  if (dryPrint) {
+    deps.write(`would apply ${chosen.id}`);
+  } else {
+    ratchetSources
+      .find((item) => item.id === chosen.source)
+      ?.apply(chosen, deps.root);
+    deps.write(`applied ${chosen.id}`);
+  }
+  for (const step of nextSteps(chosen)) {
+    deps.write(`next: ${step}`);
+  }
+  return 0;
+}
+
+export function runRatchet(argv: string[], deps: RatchetDeps): number {
+  try {
+    const skip = readSkipFile(deps.root);
+    const ranked = rankedCandidates(readInput(deps.root, deps), skip);
+    const itemIndex = argv.indexOf("--item");
+    if (itemIndex >= 0) {
+      return runItem(
+        argv[itemIndex + 1],
+        argv.includes("--dry-print"),
+        ranked,
+        deps,
+      );
+    }
+    for (const candidate of ranked) {
+      deps.write(`${candidate.id}\t${candidate.label}`);
+    }
+    return 0;
+  } catch (error) {
+    deps.write((error as Error).message);
+    return 1;
   }
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (error) {
-  if (error instanceof SkipFileError || error instanceof FloorError) {
-    process.stderr.write(`${error.message}\n`);
-    process.exit(1);
-  }
-  throw error;
+function gh(args: string[]): string {
+  return execFileSync("gh", args, { encoding: "utf8" });
+}
+
+function realOpenRatchetPrs(): number {
+  const listed = JSON.parse(
+    gh([
+      "pr",
+      "list",
+      "--label",
+      "ratchet",
+      "--state",
+      "open",
+      "--json",
+      "number",
+    ]),
+  ) as unknown[];
+  return listed.length;
+}
+
+function realLastPrDate(): string | undefined {
+  const listed = JSON.parse(
+    gh([
+      "pr",
+      "list",
+      "--label",
+      "ratchet",
+      "--state",
+      "all",
+      "--limit",
+      "1",
+      "--json",
+      "createdAt",
+    ]),
+  ) as { createdAt: string }[];
+  return listed[0]?.createdAt.slice(0, 10);
+}
+
+function realEntryDate(entry: GateEntry): string | undefined {
+  const added = execFileSync(
+    "git",
+    [
+      "log",
+      "--reverse",
+      "--format=%cs",
+      `-S${JSON.stringify(entry.reason).slice(1, -1)}`,
+      "--",
+      "mutation-gate.json",
+    ],
+    { encoding: "utf8" },
+  );
+  return added.split("\n")[0] || undefined;
+}
+
+if (path.basename(process.argv[1] ?? "") === "ratchet.ts") {
+  process.exitCode = runRatchet(process.argv.slice(2), {
+    root: process.cwd(),
+    today: new Date().toISOString().slice(0, 10),
+    openRatchetPrs: realOpenRatchetPrs,
+    lastPrDate: realLastPrDate,
+    write: print,
+    entryDate: realEntryDate,
+  });
 }

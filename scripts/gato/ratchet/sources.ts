@@ -26,7 +26,12 @@ export type RatchetInput = {
   strykerBreak: number;
   legacyAllowlist: string[];
   report?: MutationReport;
+  mutateFiles?: MutateFile[];
+  today?: string;
+  entryDate?: (entry: GateEntry) => string | undefined;
 };
+
+export type MutateFile = { path: string; mutants: number };
 
 export type Candidate = {
   source: string;
@@ -75,6 +80,18 @@ function countAllowedPerFile(entries: GateEntry[]): Record<string, number> {
   return counts;
 }
 
+const MS_PER_DAY = 86_400_000;
+
+function ageInDays(date: string | undefined, today: string | undefined) {
+  if (!date || !today) {
+    return 0;
+  }
+  return Math.max(
+    0,
+    Math.round((Date.parse(today) - Date.parse(date)) / MS_PER_DAY),
+  );
+}
+
 function idPayload(candidate: Candidate): string {
   return candidate.id.slice(candidate.id.indexOf(":") + 1);
 }
@@ -91,7 +108,7 @@ export const allowedEntrySource: RatchetSource = {
       id: `allowed:${entry.file}:${entry.mutator}`,
       label: `allowed ${entry.file} ${entry.mutator}`,
       cost: perFile[entry.file] ?? 1,
-      ageDays: 0,
+      ageDays: ageInDays(state.entryDate?.(entry), state.today),
       killable: classifyReason(entry.reason) === "killable",
       securitySensitive: SECURITY_PATH.test(entry.file),
     }));
@@ -124,8 +141,20 @@ export const allowedEntrySource: RatchetSource = {
 
 export const criticalPrefixSource: RatchetSource = {
   id: "critical",
-  candidates() {
-    return [];
+  candidates(state) {
+    const uncovered = (state.mutateFiles ?? []).filter(
+      (file) =>
+        !state.gate.critical.some((prefix) => file.path.startsWith(prefix)),
+    );
+    return uncovered.map((file) => ({
+      source: "critical",
+      id: `critical:${file.path}`,
+      label: `critical ${file.path}`,
+      cost: file.mutants,
+      ageDays: 0,
+      killable: true,
+      securitySensitive: SECURITY_PATH.test(file.path),
+    }));
   },
   apply(candidate, root) {
     const prefix = idPayload(candidate);
