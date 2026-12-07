@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/shared/lib/prisma";
 import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { logger } from "@/shared/lib/logger";
+import {
+  failure as codedFailure,
+  resolveCommandResult,
+} from "@/shared/lib/commands/command-errors";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import {
   assertServiceModeConfirmed,
@@ -49,7 +53,10 @@ export async function createUpload(
     assertServiceModeConfirmed(context, readConfirmation(formData));
   } catch (error) {
     if (error instanceof ServiceModeConfirmationError) {
-      return failure(403, error.message);
+      const resolved = await resolveCommandResult(
+        codedFailure(error.code ?? error.message),
+      );
+      return failure(403, resolved.error ?? error.message);
     }
     throw error;
   }
