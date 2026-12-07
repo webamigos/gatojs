@@ -15,6 +15,7 @@ export const USERS_ERROR_CODES = [
   "users.already-suspended",
   "users.not-suspended",
   "users.last-admin",
+  "users.set-role-failed",
 ] as const;
 
 export type UsersErrorCode = (typeof USERS_ERROR_CODES)[number];

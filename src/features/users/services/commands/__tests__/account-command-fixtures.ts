@@ -50,6 +50,10 @@ export const MESSAGES = {
     pl: "Konto nie jest zawieszone",
     en: "The account is not suspended",
   },
+  setRoleFailed: {
+    pl: "Nie udało się zmienić roli",
+    en: "Could not change the role",
+  },
   lastAdmin: {
     pl: "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
     en: "You cannot suspend or demote the last active administrator",
@@ -228,6 +232,18 @@ export const FAILURES = {
       success: false,
       code: "users.last-admin",
       error: "You cannot suspend or demote the last active administrator",
+    },
+  },
+  setRoleFailed: {
+    pl: {
+      success: false,
+      code: "users.set-role-failed",
+      error: "Nie udało się zmienić roli",
+    },
+    en: {
+      success: false,
+      code: "users.set-role-failed",
+      error: "Could not change the role",
     },
   },
   inviteFailed: {

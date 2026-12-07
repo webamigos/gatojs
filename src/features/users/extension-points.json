@@ -62,6 +62,10 @@
       "stability": "stable",
       "description": "Suspend a user account for a preset time or indefinitely and end its sessions"
     },
+    "users.set-role": {
+      "stability": "stable",
+      "description": "Change a user's global role and refuse to demote the last active administrator"
+    },
     "users.unban": {
       "stability": "stable",
       "description": "Restore a suspended user account"

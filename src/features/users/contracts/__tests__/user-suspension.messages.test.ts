@@ -93,6 +93,11 @@ const table: [string, string, string][] = [
     "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
     "You cannot suspend or demote the last active administrator",
   ],
+  [
+    "set-role-failed",
+    "Nie udało się zmienić roli",
+    "Could not change the role",
+  ],
 ];
 
 const REMOVED_FLAT_KEYS = [
@@ -113,7 +118,7 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the sixteen users codes of the message table", () => {
+  it("has exactly the seventeen users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
@@ -128,6 +133,7 @@ describe("USERS_ERROR_CODES", () => {
       "users.revoke-failed",
       "users.self",
       "users.send-reset-failed",
+      "users.set-role-failed",
       "users.superadmin-target",
       "users.unban-failed",
       "users.user-not-found",
@@ -147,11 +153,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the sixteen", () => {
+  it("has the same error names in both locale files, exactly the seventeen", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(16);
+    expect(names(pl)).toHaveLength(17);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {

@@ -42,23 +42,25 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the five commands", () => {
+  it("lists exactly the six commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
       "users.revoke-sessions",
       "users.send-password-reset",
+      "users.set-role",
       "users.unban",
     ]);
   });
 });
 
 describe("users module", () => {
-  it("declares exactly the five commands in this order", () => {
+  it("declares exactly the six commands in this order", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
       "users.unban",
+      "users.set-role",
       "users.send-password-reset",
       "users.revoke-sessions",
     ]);

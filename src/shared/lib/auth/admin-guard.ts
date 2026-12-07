@@ -29,6 +29,13 @@ function roleOf(body: unknown): unknown {
     : undefined;
 }
 
+export function carriesRoleField(body: unknown): boolean {
+  const data = dataOf(body);
+  return (
+    typeof data === "object" && data !== null && Object.hasOwn(data, "role")
+  );
+}
+
 export function requestedRoleOf(body: unknown): string | null {
   const roles = [...rolesIn(roleOf(body)), ...rolesIn(roleOf(dataOf(body)))];
   if (roles.includes(USER_ROLES.SUPERADMIN)) {

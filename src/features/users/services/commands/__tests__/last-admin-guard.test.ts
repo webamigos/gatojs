@@ -82,6 +82,17 @@ describe("remainingActiveAdmins", () => {
     expect(serialized).toContain("2026-12-04T10:00:00.000Z");
   });
 
+  it("counts exactly the global admin roles: admin or superadmin, never a substring match", async () => {
+    await remainingActiveAdmins(mockTx as unknown as Tx, {
+      excludeUserId: "u1",
+      now: NOW,
+    });
+
+    expect(mockTx.user.count.mock.calls[0]?.[0]?.where).toMatchObject({
+      role: { in: ["admin", "superadmin"] },
+    });
+  });
+
   it("propagates a failing count", async () => {
     mockTx.user.count.mockRejectedValue(new Error("count failed"));
 
