@@ -41,6 +41,14 @@ their code is independent, and each task costs its own CI round plus a rebase. A
 - The first user is the storage module plan, as a pilot; the rule is revisited after it.
 - Whether an agent follows the text is convention and review; the text is pinned by a test.
 
+## Amendment (2026-12-07): checks on integration branches
+
+The workflows that gate pull requests (`ci.yml`, `gatojs.yml`, `packages.yml`, `e2e.yml`, `security-secret-scan.yml`,
+`workflow-lint.yml`, `security-audit.yml`, `helm.yml`, `docker-platforms.yml`, `egress-check.yml`) trigger on
+`pull_request` into `main` and `feat/**`, so a task pull request into an integration branch is checked like one into
+`main`. Docs-only detection and the dependabot manifest check diff against the pull request's base branch. `push`
+triggers stay on `main` only: release, image and package publishing never run for `feat/**`.
+
 ## Enforcement
 
 `src/__tests__/architecture/agent-integration-branch-mode.test.ts` pins the plan template line, the `gato-plan` rules,
