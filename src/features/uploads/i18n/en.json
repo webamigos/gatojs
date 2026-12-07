@@ -5,5 +5,9 @@
   "error-unsupported-type": "Unsupported file type",
   "error-generic": "Could not upload the file",
   "file-label": "Choose a file",
-  "permission-delete-others": "Delete files uploaded by others"
+  "permission-delete-others": "Delete files uploaded by others",
+  "errors": {
+    "delete-failed": "Could not delete the file",
+    "delete-denied": "You do not have permission to delete this file"
+  }
 }
