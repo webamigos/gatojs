@@ -78,6 +78,7 @@ export const extensionPoints = {
     { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
     { key: "users.revoke-sessions", module: "users", stability: "stable", description: "End all sessions of a user" },
     { key: "users.send-password-reset", module: "users", stability: "stable", description: "Email a password reset link to a user" },
+    { key: "users.set-role", module: "users", stability: "stable", description: "Change a user's global role and refuse to demote the last active administrator" },
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
@@ -116,7 +117,7 @@ export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.sessions-revoked" | "users.unbanned";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.revoke-sessions" | "users.send-password-reset" | "users.unban";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";

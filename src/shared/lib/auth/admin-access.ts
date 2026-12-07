@@ -20,6 +20,8 @@ export const ADMIN_TARGET_PATHS: readonly string[] = [
 ];
 
 export const CLOSED_ADMIN_PATHS: readonly string[] = [
+  "/admin/set-role",
+  "/admin/remove-user",
   "/admin/ban-user",
   "/admin/unban-user",
   "/admin/revoke-user-sessions",
