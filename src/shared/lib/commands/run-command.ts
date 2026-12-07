@@ -2,7 +2,10 @@ import { moduleCommandHooks } from "@/server-registry.generated";
 import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { getOrgContext, type OrgContext } from "@/shared/lib/auth/org-context";
 import { can, moduleByKey } from "@/shared/lib/auth/permissions";
-import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import {
+  checkModuleAccess,
+  requireModuleAccess,
+} from "@/shared/lib/auth/require-module-access";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { logger } from "@/shared/lib/logger";
 import { emitEvent, eventOrigin } from "@/shared/lib/events";
@@ -107,28 +110,15 @@ function assertDeclared(command: AnyCommand): void {
   }
 }
 
-function isNotFoundSignal(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const digest = (error as { digest?: unknown }).digest;
-  return (
-    (typeof digest === "string" &&
-      (digest === "NEXT_NOT_FOUND" ||
-        digest.startsWith("NEXT_HTTP_ERROR_FALLBACK;404"))) ||
-    (error as { message?: unknown }).message === "NEXT_NOT_FOUND"
-  );
-}
-
 async function moduleContext(command: AnyCommand): Promise<OrgContext> {
-  try {
-    return await requireModuleAccess(command.module);
-  } catch (error) {
-    if (command.deniedCode !== undefined && isNotFoundSignal(error)) {
-      throw deniedError(command);
-    }
-    throw error;
+  if (command.deniedCode === undefined) {
+    return requireModuleAccess(command.module);
   }
+  const context = await checkModuleAccess(command.module);
+  if (context === null) {
+    throw deniedError(command);
+  }
+  return context;
 }
 
 async function sessionContext(command: AnyCommand): Promise<OrgContext> {

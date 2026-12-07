@@ -20,9 +20,9 @@ async function resolveOrgContext(): Promise<OrgContext> {
   }
 }
 
-export async function requireModuleAccess(
+export async function checkModuleAccess(
   moduleKey: string,
-): Promise<OrgContext> {
+): Promise<OrgContext | null> {
   const context = await resolveOrgContext();
   const moduleDef = moduleByKey(moduleKey);
   const allowed =
@@ -32,7 +32,14 @@ export async function requireModuleAccess(
       orgRole: context.orgRole,
       multiOrg: env.MULTI_ORG,
     });
-  if (!allowed) {
+  return allowed ? context : null;
+}
+
+export async function requireModuleAccess(
+  moduleKey: string,
+): Promise<OrgContext> {
+  const context = await checkModuleAccess(moduleKey);
+  if (context === null) {
     notFound();
   }
   return context;
