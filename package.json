@@ -31,6 +31,7 @@
     "prepare": "husky",
     "admin:create": "tsx scripts/admin-create.ts",
     "dev:local": "tsx scripts/dev-local.ts",
+    "ratchet:next": "tsx scripts/gato/ratchet.ts",
     "task:mode": "tsx scripts/task-mode.ts",
     "task:guard": "tsx scripts/task-guard.ts",
     "setup:organizations": "tsx scripts/setup-organizations.ts",
