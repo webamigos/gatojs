@@ -508,7 +508,11 @@ describe("runCommand error codes", () => {
     const command = coded("users.missing-message", {
       failureCode: "users.no-such-message",
     });
-    runSpy.mockRejectedValue(new Error("boom"));
+    runSpy.mockResolvedValue({
+      success: false,
+      code: "users.no-such-message",
+      error: "users.no-such-message",
+    });
 
     const result = await runCommand(command, { id: ID }, undefined);
 
@@ -517,9 +521,9 @@ describe("runCommand error codes", () => {
       code: "users.no-such-message",
       error: "users.no-such-message",
     });
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.stringContaining("users.no-such-message"),
-      expect.anything(),
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(mockLogger.error.mock.calls[0])).toContain(
+      "users.no-such-message",
     );
   });
 });

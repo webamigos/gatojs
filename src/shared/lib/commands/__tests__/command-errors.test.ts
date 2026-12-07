@@ -216,6 +216,73 @@ describe("resolveCommandResult", () => {
     );
   });
 
+  it("sets error to the code when the message is missing and the result has no error", async () => {
+    const result = await resolveCommandResult({
+      success: false,
+      code: "core.no-such-code",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.no-such-code",
+      error: "core.no-such-code",
+    });
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets error to the code when translations throw and the result has no error", async () => {
+    intl.failTranslations = true;
+
+    const result = await resolveCommandResult({
+      success: false,
+      code: "core.denied",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "core.denied",
+    });
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an existing error text when the message is missing", async () => {
+    const result = await resolveCommandResult({
+      success: false,
+      code: "core.no-such-code",
+      error: "Custom text",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.no-such-code",
+      error: "Custom text",
+    });
+  });
+
+  it("keeps an existing error text when translations throw", async () => {
+    intl.failTranslations = true;
+
+    const result = await resolveCommandResult({
+      success: false,
+      code: "core.denied",
+      error: "Custom text",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "Custom text",
+    });
+  });
+
+  it("leaves a result without code and without error untouched", async () => {
+    const result = await resolveCommandResult({ success: false });
+
+    expect(result).toEqual({ success: false });
+    expect(result).not.toHaveProperty("error");
+  });
+
   it("does not log when the message exists", async () => {
     await resolveCommandResult({
       success: false,
