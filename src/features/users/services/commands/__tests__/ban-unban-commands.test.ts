@@ -316,7 +316,7 @@ describe("users.ban: success", () => {
         },
       },
     ]);
-    expect(timeline).toEqual(["update", "purge", "event"]);
+    expect(timeline).toEqual(["lock", "update", "purge", "event"]);
   });
 
   it("writes one info log line with ids only: no reason, no email", async () => {
