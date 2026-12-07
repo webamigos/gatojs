@@ -28,7 +28,7 @@ No user-visible app messages: these are developer scripts whose output is Englis
 
 ## T1. Floor file and the never-looser test
 
-**Branch:** `feat/ratchet-floor` · Depends on: none · Status: todo
+**Branch:** `feat/ratchet-floor` · Depends on: none · Status: done
 
 Versions: none. Every new file is `gatoOnly` (`scripts/gato/**`, `ratchet-floor.json` is added to `gatoOnly` in `gato/gato.json`); no `gato/modules/*.json` file changes.
 
