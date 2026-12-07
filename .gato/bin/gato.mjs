@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13];
+var SUPPORTED_GATO_FORMATS = [13, 14];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1266,7 +1266,8 @@ var SUPPORTED_BASE_FORMATS = [
   10,
   11,
   12,
-  13
+  13,
+  14
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -22100,6 +22101,16 @@ async function pathOccupied(path2) {
     throw error62;
   }
 }
+async function readFileIfPresent(path2) {
+  try {
+    return await readFile7(path2, "utf8");
+  } catch (error62) {
+    if (isAbsent(error62)) {
+      return null;
+    }
+    throw error62;
+  }
+}
 async function removeModuleFile(path2) {
   try {
     await rm(path2);
@@ -22126,10 +22137,15 @@ async function rollbackAdd(input2) {
       path: directory,
       run: () => rmdir2(join9(projectDir, directory))
     })),
-    {
-      path: PACKAGE_JSON2,
-      run: () => restoreFile(join9(projectDir, PACKAGE_JSON2), input2.originalPackageJson)
-    },
+    ...input2.originalPackageJson === null ? [] : [
+      {
+        path: PACKAGE_JSON2,
+        run: () => restoreFile(
+          join9(projectDir, PACKAGE_JSON2),
+          input2.originalPackageJson ?? ""
+        )
+      }
+    ],
     {
       path: GATO_STATE_PATH,
       run: () => restoreFile(join9(projectDir, GATO_STATE_PATH), input2.originalKitState)
@@ -22160,7 +22176,11 @@ async function add(options) {
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules)
   );
-  assertCoreSatisfies(toAdd, state.modules.core.version);
+  const coreVersion = (state.modules.core ?? toAdd.find((manifest) => manifest.name === "core"))?.version;
+  if (coreVersion === void 0) {
+    throw new Error("Core is not installed and is not part of this run");
+  }
+  assertCoreSatisfies(toAdd, coreVersion);
   const available = await assemblableFiles(kitDir, config2);
   const filesByModule = toAdd.map((manifest) => ({
     manifest,
@@ -22184,7 +22204,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   };
   const modules = { ...state.modules };
   const packageJsonPath = join9(projectDir, PACKAGE_JSON2);
-  const originalPackageJson = await readFile7(packageJsonPath, "utf8");
+  const originalPackageJson = await readFileIfPresent(packageJsonPath);
   const originalKitState = await readFile7(
     join9(projectDir, GATO_STATE_PATH),
     "utf8"
@@ -22201,6 +22221,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
         config: config2,
         names
       });
+      packageJson ??= await readFile7(packageJsonPath, "utf8");
       modules[manifest.name] = {
         version: manifest.version,
         manifest,
@@ -22213,7 +22234,9 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
       }
       packageJson = addDependencies(packageJson, manifest);
     }
-    await writeFile4(packageJsonPath, packageJson);
+    if (packageJson !== null) {
+      await writeFile4(packageJsonPath, packageJson);
+    }
     await writeState(projectDir, { ...state, modules });
   } catch (error62) {
     await rollbackAdd({

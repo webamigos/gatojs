@@ -1,7 +1,7 @@
 {
   "version": "0.96.0",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "kitFormat": 13,
+  "kitFormat": 14,
   "kitOnly": [
     "**"
   ],
