@@ -86,3 +86,18 @@ describe("doctorFiles: requiresCore", () => {
     expect(result).toEqual({ exitCode: 0 });
   });
 });
+
+describe("doctorFiles: requiresCore without a core entry", () => {
+  it("exits 0 and reports no mismatch when the state has no core module", async () => {
+    const state = stateWith("0.60.8", ">=0.61.0");
+    delete state.modules.core;
+    const dir = await makeTempDir();
+    await writeState(dir, state);
+    const log = vi.fn<(line: string) => void>();
+    const result = await doctorFiles({ projectDir: dir, cli: "gato", log });
+    expect(result).toEqual({ exitCode: 0 });
+    expect(log.mock.calls.map(([line]) => line).join("\n")).not.toContain(
+      "requires core",
+    );
+  });
+});
