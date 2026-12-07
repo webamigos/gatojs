@@ -66,7 +66,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/gato/ratchet/flo
 
 ## T2. The picker and the applier
 
-**Branch:** `feat/ratchet-next` · Depends on: T1 · Status: todo
+**Branch:** `feat/ratchet-next` · Depends on: T1 · Status: done
 
 Versions: none (`scripts/gato/**` is `gatoOnly`; `package.json` gets a script `ratchet:next`, check whether `package.json` is a core file whose version-bearing region changes; if a core file changes, bump `gato/modules/core.json` by a patch and say so in the PR).
 
