@@ -51,5 +51,8 @@
   "change-password-submit": "Change password",
   "error-new-passwords-mismatch": "New passwords do not match",
   "error-new-password-too-short": "New password must be at least 8 characters",
-  "error-current-password-required": "Enter your current password"
+  "error-current-password-required": "Enter your current password",
+  "errors": {
+    "password-change-failed": "Could not change the password. Check your current password."
+  }
 }

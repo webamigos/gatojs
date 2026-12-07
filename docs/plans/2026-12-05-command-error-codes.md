@@ -224,7 +224,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T3. `organizations`, `account` and `auth` commands use codes
 
-**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 

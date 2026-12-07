@@ -53,5 +53,14 @@
   "timezone-saving": "Zapisywanie...",
   "toast-timezone-saved": "Strefa czasowa zapisana",
   "member-suspended": "Zawieszony",
-  "member-suspended-hint": "To konto zostało zawieszone przez administratora"
+  "member-suspended-hint": "To konto zostało zawieszone przez administratora",
+  "errors": {
+    "invitation-invalid": "Nieprawidłowe zaproszenie",
+    "sign-in-required": "Zaloguj się, aby przyjąć zaproszenie",
+    "accept-failed": "Nie udało się przyjąć zaproszenia",
+    "no-access": "Brak dostępu do organizacji",
+    "timezone-failed": "Nie udało się zmienić strefy czasowej",
+    "timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
+    "timezone-invalid": "Nieprawidłowa strefa czasowa"
+  }
 }

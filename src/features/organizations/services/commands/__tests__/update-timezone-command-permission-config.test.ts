@@ -51,7 +51,15 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
   getOrgContext: () => mockGetOrgContext(),
 }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -107,6 +115,7 @@ describe("updateOrganizationTimezoneCommand with organizations.manage-settings o
 
     expect(result).toEqual({
       success: false,
+      code: "organizations.timezone-denied",
       error: "Brak uprawnień do zmiany ustawień organizacji",
     });
     expect(organizationStore.rows).toEqual([{ id: "org-a", timezone: null }]);

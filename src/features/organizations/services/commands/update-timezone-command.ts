@@ -15,9 +15,9 @@ const updateTimezone = defineCommand({
   access: "member",
   permission: "organizations.manage-settings",
   input: updateOrganizationTimezoneSchema,
-  failureMessage: "Nie udało się zmienić strefy czasowej",
-  deniedMessage: "Brak uprawnień do zmiany ustawień organizacji",
-  invalidInputMessage: () => "Nieprawidłowa strefa czasowa",
+  failureCode: "organizations.timezone-failed",
+  deniedCode: "organizations.timezone-denied",
+  invalidInputCode: () => "organizations.timezone-invalid",
   events: ["organizations.timezone-changed"],
   run: async ({ timezone }, context, emit): Promise<UpdateTimezoneResult> => {
     const { timezone: previous } = await prisma.organization.findUniqueOrThrow({

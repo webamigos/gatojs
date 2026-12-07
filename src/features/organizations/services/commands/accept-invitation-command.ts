@@ -2,21 +2,38 @@
 
 // WHY: the invitee may have no active organization and better-auth owns every write, so getOrgContext() and service mode do not apply.
 
+import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
+import {
+  failure,
+  translateActionResult,
+} from "@/shared/lib/commands/command-errors";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { acceptInvitationSchema } from "../../contracts/organization-invitation.schemas";
 
-const INVALID_INVITATION = "Nieprawidłowe zaproszenie";
-const SIGN_IN_REQUIRED = "Zaloguj się, aby przyjąć zaproszenie";
-const ACCEPT_FAILED = "Nie udało się przyjąć zaproszenia";
+const INVALID_INVITATION = "organizations.invitation-invalid";
+const SIGN_IN_REQUIRED = "organizations.sign-in-required";
+const ACCEPT_FAILED = "organizations.accept-failed";
+
+type AcceptInvitationResult = OperationResult<{ organizationId: string }>;
 
 export async function acceptInvitationCommand(
   input: unknown,
-): Promise<OperationResult<{ organizationId: string }>> {
+): Promise<AcceptInvitationResult> {
+  return translateActionResult(await acceptInvitation(input));
+}
+
+function acceptFailureCode(error: unknown): string {
+  return error instanceof APIError ? INVALID_INVITATION : ACCEPT_FAILED;
+}
+
+async function acceptInvitation(
+  input: unknown,
+): Promise<AcceptInvitationResult> {
   const parsed = acceptInvitationSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: INVALID_INVITATION };
+    return failure(INVALID_INVITATION);
   }
   const { invitationId } = parsed.data;
   let auth: typeof import("@/shared/lib/auth").auth;
@@ -31,10 +48,10 @@ export async function acceptInvitationCommand(
     logger.error("[ORG] Failed to read the session for an invitation", {
       err: error,
     });
-    return { success: false, error: ACCEPT_FAILED };
+    return failure(ACCEPT_FAILED);
   }
   if (!signedIn) {
-    return { success: false, error: SIGN_IN_REQUIRED };
+    return failure(SIGN_IN_REQUIRED);
   }
 
   let organizationId: string;
@@ -45,7 +62,7 @@ export async function acceptInvitationCommand(
     });
     const acceptedOrganizationId = accepted?.invitation?.organizationId;
     if (!acceptedOrganizationId) {
-      return { success: false, error: ACCEPT_FAILED };
+      return failure(ACCEPT_FAILED);
     }
     organizationId = acceptedOrganizationId;
   } catch (error) {
@@ -53,7 +70,7 @@ export async function acceptInvitationCommand(
       invitationId,
       err: error,
     });
-    return { success: false, error: ACCEPT_FAILED };
+    return failure(acceptFailureCode(error));
   }
 
   try {
