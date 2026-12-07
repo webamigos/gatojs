@@ -12,12 +12,13 @@
   ],
   "modules": {
     "api-keys": {
-      "version": "0.7.1",
+      "version": "0.8.0",
       "manifest": {
         "name": "api-keys",
-        "version": "0.7.1",
+        "version": "0.8.0",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
+        "requiresCore": ">=0.61.0",
         "files": [
           "prisma/schema/api-keys.prisma",
           "src/features/api-keys/**",
@@ -91,10 +92,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.60.28",
+      "version": "0.61.0",
       "manifest": {
         "name": "core",
-        "version": "0.60.28",
+        "version": "0.61.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -326,12 +327,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.8.4",
+      "version": "0.9.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.8.4",
+        "version": "0.9.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
+        "requiresCore": ">=0.61.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -462,12 +464,13 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.8.2",
+      "version": "0.9.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.8.2",
+        "version": "0.9.0",
         "description": "Organization files on disk or in S3 storage",
         "requires": [],
+        "requiresCore": ">=0.61.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
