@@ -72,6 +72,7 @@ export function assertAdminActionAllowed(input: {
   actorRole: UserRole;
   targetRole: UserRole | null;
   requestedRole: string | null;
+  carriesRoleField?: boolean;
   adminImpersonation: boolean;
 }): void {
   const actorIsSuperadmin = input.actorRole === USER_ROLES.SUPERADMIN;
@@ -79,7 +80,8 @@ export function assertAdminActionAllowed(input: {
     forbidden("Rolę superadmin może nadać tylko superadmin");
   }
   const changesRoleThroughUpdate =
-    input.path === UPDATE_USER_PATH && input.requestedRole !== null;
+    input.path === UPDATE_USER_PATH &&
+    (input.requestedRole !== null || input.carriesRoleField === true);
   if (CLOSED_ADMIN_PATHS.includes(input.path) || changesRoleThroughUpdate) {
     forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
   }
