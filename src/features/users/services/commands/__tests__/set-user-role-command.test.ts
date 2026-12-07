@@ -422,6 +422,44 @@ describe("users.set-role: last active admin", () => {
   });
 });
 
+describe("users.set-role: compare and set on the role that was read", () => {
+  it.each(["user", "admin"])(
+    "the write filters on the stored role %s that the decision was based on",
+    async (storedRole) => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...PLAIN_USER,
+        id: "t1",
+        role: storedRole,
+      });
+
+      await setUserRoleCommand({ userId: "t1", role: "admin" });
+
+      expect(mockTx.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: "t1", role: storedRole }),
+        }),
+      );
+    },
+  );
+
+  it("a target promoted between the read and the write matches no row: the set-role failure and no revalidation", async () => {
+    mockTx.user.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await setUserRoleCommand({ userId: "u1", role: "user" });
+
+    expect(result).toEqual(FAILURES.setRoleFailed.pl);
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("an admin actor's write keeps excluding any stored role that contains superadmin", async () => {
+    await setUserRoleCommand({ userId: "u1", role: "admin" });
+
+    expect(mockTx.user.updateMany.mock.calls[0]?.[0]?.where).toMatchObject({
+      NOT: { role: { contains: "superadmin" } },
+    });
+  });
+});
+
 describe("users.set-role: granting superadmin", () => {
   it.each(LOCALES)(
     "an admin granting superadmin to a plain user is refused as a service account matter under %s and nothing is written",

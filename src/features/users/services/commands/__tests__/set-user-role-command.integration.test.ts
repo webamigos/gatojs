@@ -248,6 +248,55 @@ describe("users.set-role: concurrency on real Postgres", () => {
   });
 });
 
+describe("users.set-role: the admin set lock", () => {
+  const ADMIN_SET_LOCK_KEY = 8_204_117_302;
+  const HOLD_MILLISECONDS = 1500;
+
+  it("both demotions wait while another transaction holds the admin set lock, then exactly one wins", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    const headersOfA = await headersFor(world.admin.id, world.orgA.id);
+    const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lockHeld: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      lockHeld = resolve;
+    });
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_SET_LOCK_KEY})`;
+        lockHeld();
+        await gate;
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+    await held;
+
+    const racing = Promise.all([
+      setRole(headersOfA, world.otherAdmin.id, "user"),
+      setRole(headersOfB, world.admin.id, "user"),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, HOLD_MILLISECONDS));
+    const rolesWhileHeld = [
+      await roleOf(world.admin.id),
+      await roleOf(world.otherAdmin.id),
+    ];
+    release();
+    await holder;
+    const results = await racing;
+
+    expect(rolesWhileHeld).toEqual(["admin", "admin"]);
+    expect(results.filter((result) => result.success)).toHaveLength(1);
+    const roles = [
+      await roleOf(world.admin.id),
+      await roleOf(world.otherAdmin.id),
+    ];
+    expect(roles.filter((role) => role === "admin")).toHaveLength(1);
+  });
+});
+
 describe("users.set-role: results and stored roles on real Postgres", () => {
   it("admins A, B and C active: A demotes B, the result is the role and B is stored as user", async () => {
     await setRoleOf(world.superadmin.id, "user");
@@ -406,10 +455,21 @@ describe("users.set-role: which accounts count as the remaining active admins", 
     await expectRefusedAndUnchanged();
   });
 
-  it("an active admin with the stored role user,admin is a replacement: allowed", async () => {
+  it.each(["user,admin", "admin,user", "admin,superadmin"])(
+    "an active account with the mixed stored role %s is not a replacement: demoting the real admin is refused",
+    async (role) => {
+      await setRoleOf(world.superadmin.id, "user");
+      await suspend(world.admin.id);
+      const mixed = await createUser({ email: "mixed@a.example" });
+      await setRoleOf(mixed.id, role);
+
+      await expectRefusedAndUnchanged();
+    },
+  );
+
+  it("the acting real admin with a mixed account around: demoting the other real admin is allowed because the actor counts", async () => {
     await setRoleOf(world.superadmin.id, "user");
-    await suspend(world.admin.id);
-    const mixed = await createUser({ email: "mixed@a.example" });
+    const mixed = await createUser({ email: "mixed2@a.example" });
     await setRoleOf(mixed.id, "user,admin");
 
     await expectDemoted();
@@ -417,6 +477,18 @@ describe("users.set-role: which accounts count as the remaining active admins", 
 });
 
 describe("users.set-role: negative cases on real Postgres", () => {
+  it.each(["user,superadmin", "admin,superadmin"])(
+    "an admin changing an account with the stored role %s is refused and the stored role stays",
+    async (role) => {
+      await setRoleOf(world.target.id, role);
+
+      const result = await setRole(world.adminHeaders, world.target.id, "user");
+
+      expect(result).toEqual(FAILURES.superadminTarget.pl);
+      expect(await roleOf(world.target.id)).toBe(role);
+    },
+  );
+
   it("an admin granting superadmin is refused and the stored role does not change", async () => {
     const result = await setRole(
       world.adminHeaders,

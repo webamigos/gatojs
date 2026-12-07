@@ -741,6 +741,28 @@ describe("plugin admin: nadanie roli superadmin", () => {
   });
 });
 
+describe("plugin admin: adminUpdateUser nie zmienia roli", () => {
+  it.each(["user", "admin"] as const)(
+    "admin → adminUpdateUser z data.role %s → 403 z komunikatem o panelu użytkowników i bez zmian w bazie",
+    async (role) => {
+      const headers = await signInAs(auth, CALLER_EMAIL);
+
+      const error = await rejection(
+        auth.api.adminUpdateUser({
+          headers,
+          body: { userId: "user-2", data: { role } },
+        }),
+      );
+
+      expect(error).toMatchObject({
+        statusCode: 403,
+        body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+      });
+      expectNoUserWrites();
+    },
+  );
+});
+
 describe("plugin admin: uprawnienia superadmina", () => {
   it("superadmin → setRole admina na user → 403 z komunikatem o panelu użytkowników i bez zmian w bazie", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);

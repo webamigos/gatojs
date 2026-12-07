@@ -178,3 +178,45 @@ describe("assertAdminActionAllowed: granting superadmin through a closed path", 
     },
   );
 });
+
+describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
+  it.each(
+    (["admin", "superadmin"] as const).flatMap((actor) =>
+      (["user", "admin"] as const).flatMap((requestedRole) =>
+        TARGETS.filter((target) => target !== null).map(
+          (target) => [actor, requestedRole, target] as const,
+        ),
+      ),
+    ),
+  )(
+    "actor %s changing the role to %s on a %s account is refused with the users panel message",
+    (actor, requestedRole, target) => {
+      const error = caughtError({
+        ...inputFor("/admin/update-user", actor, target),
+        requestedRole,
+      });
+      if (actor === "admin" && target === "superadmin") {
+        expect(error).toMatchObject({ statusCode: 403 });
+        return;
+      }
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: { message: CLOSED_MESSAGE },
+      });
+    },
+  );
+
+  it.each(["admin", "superadmin"] as const)(
+    "actor %s updating other fields without a role is still allowed",
+    (actor) => {
+      expect(
+        caughtError({
+          ...inputFor("/admin/update-user", actor, "user"),
+          requestedRole: null,
+        }),
+      ).toBeNull();
+    },
+  );
+});

@@ -968,15 +968,19 @@ describe("users.ban last active admin guard on real Postgres", () => {
     expect(await ban(world.otherAdmin.id, true)).toBe("applied");
   });
 
-  it("a remaining admin with a comma separated stored role counts as active", async () => {
-    await demoteToUser(world.superadmin.id);
-    await prisma.user.update({
-      where: { id: world.admin.id },
-      data: { role: "user,admin" },
-    });
+  it.each(["user,admin", "admin,user", "admin,superadmin"])(
+    "a remaining account with the mixed stored role %s is not a global admin and does not count",
+    async (role) => {
+      await demoteToUser(world.superadmin.id);
+      await prisma.user.update({
+        where: { id: world.admin.id },
+        data: { role },
+      });
 
-    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
-  });
+      expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+      expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+    },
+  );
 
   it("the target is never counted as its own replacement", async () => {
     await demoteToUser(world.superadmin.id, world.admin.id);
@@ -1018,16 +1022,6 @@ describe("users.ban last active admin guard on real Postgres", () => {
     await demoteToUser(world.superadmin.id);
     await suspend(world.admin.id, {
       banExpires: new Date("2020-01-01T00:00:00.000Z"),
-    });
-
-    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
-  });
-
-  it("a remaining admin with the stored role admin,superadmin is counted", async () => {
-    await demoteToUser(world.superadmin.id);
-    await prisma.user.update({
-      where: { id: world.admin.id },
-      data: { role: "admin,superadmin" },
     });
 
     expect(await ban(world.otherAdmin.id, true)).toBe("applied");
