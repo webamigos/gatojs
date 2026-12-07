@@ -16,7 +16,15 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createUploadsIntlMock } =
+    await import("../commands/__tests__/uploads-intl-fixture");
+  return createUploadsIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -251,6 +259,7 @@ describe("izolacja uploadów między organizacjami", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "uploads.delete-failed",
       error: "Nie udało się usunąć pliku",
     });
     const stillThere = await prisma.upload.findMany({
