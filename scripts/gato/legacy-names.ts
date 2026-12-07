@@ -325,6 +325,8 @@ export function findLegacyNames(files: TrackedFile[]): string[] {
   return hits;
 }
 
+const MIRRORS_ALLOWLIST = "ratchet-floor.json";
+
 export function listTrackedFiles(dir: string): TrackedFile[] {
   const output = execFileSync("git", ["ls-files", "--cached", "-z"], {
     cwd: dir,
@@ -333,6 +335,9 @@ export function listTrackedFiles(dir: string): TrackedFile[] {
   });
   const files: TrackedFile[] = [];
   for (const relative of output.split("\0").filter(Boolean)) {
+    if (relative === MIRRORS_ALLOWLIST) {
+      continue;
+    }
     let buffer: Buffer;
     try {
       buffer = readFileSync(path.join(dir, relative));

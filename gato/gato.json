@@ -10,6 +10,7 @@
     "packages/create-gato-app/**",
     "scripts/gato/**",
     "mutation-gate.json",
+    "ratchet-floor.json",
     "docs/**",
     ".gato/state.json",
     ".superpowers/**",
