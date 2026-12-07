@@ -259,7 +259,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T4. `api-keys` commands use codes
 
-**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams: `src/features/api-keys/services/commands/api-key-commands.ts` (`failureCode`, `codedError("api-keys.limit-reached")`, and `findOrganizationKey` throws `codedError("api-keys.key-not-found")` instead of the Polish `KEY_NOT_FOUND` text); `src/features/api-keys/i18n/{pl,en}.json` `errors`; `src/features/api-keys/contracts/error-codes.ts` (`API_KEYS_ERROR_CODES`); `api-keys-manager.tsx` unchanged (reads `result.error`). `api-keys.json` gets `requiresCore` (T1b).
 
