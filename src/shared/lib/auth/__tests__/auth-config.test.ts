@@ -553,15 +553,6 @@ function expectNoUserWrites() {
   expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
 }
 
-function stubUserUpdate() {
-  mockPrisma.user.update.mockImplementation(
-    async ({ data }: { data: Record<string, unknown> }) => ({
-      ...otherAdminAccount,
-      ...data,
-    }),
-  );
-}
-
 type AdminCall = (api: Auth["api"], headers: Headers) => Promise<unknown>;
 
 describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
@@ -735,7 +726,73 @@ describe("plugin admin: nadanie roli superadmin", () => {
     expectNoUserWrites();
   });
 
-  it("admin → setRole zwykłego użytkownika na admin → sukces", async () => {
+  it("admin → setRole zwykłego użytkownika na admin → 403 z komunikatem o panelu użytkowników i bez zmian w bazie", async () => {
+    const headers = await signInAs(auth, CALLER_EMAIL);
+
+    const error = await rejection(
+      auth.api.setRole({ headers, body: { userId: "user-2", role: "admin" } }),
+    );
+
+    expect(error).toMatchObject({
+      statusCode: 403,
+      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+    });
+    expectNoUserWrites();
+  });
+});
+
+describe("plugin admin: adminUpdateUser nie zmienia roli", () => {
+  it.each(["user", "admin"] as const)(
+    "admin → adminUpdateUser z data.role %s → 403 z komunikatem o panelu użytkowników i bez zmian w bazie",
+    async (role) => {
+      const headers = await signInAs(auth, CALLER_EMAIL);
+
+      const error = await rejection(
+        auth.api.adminUpdateUser({
+          headers,
+          body: { userId: "user-2", data: { role } },
+        }),
+      );
+
+      expect(error).toMatchObject({
+        statusCode: 403,
+        body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+      });
+      expectNoUserWrites();
+    },
+  );
+});
+
+describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
+  const CLOSED = "Ta akcja jest dostępna tylko w panelu użytkowników";
+
+  it.each([
+    ["pusta tablica", []],
+    ["pusty string", ""],
+    ["null", null],
+    ["user", "user"],
+    ["tablica z admin", ["admin"]],
+  ])(
+    "admin na sobie, data.role = %s → 403 i bez zmian w bazie",
+    async (_label, role) => {
+      const headers = await signInAs(auth, CALLER_EMAIL);
+
+      const error = await rejection(
+        auth.api.adminUpdateUser({
+          headers,
+          body: { userId: "admin-1", data: { role } },
+        }),
+      );
+
+      expect(error).toMatchObject({
+        statusCode: 403,
+        body: { message: CLOSED },
+      });
+      expectNoUserWrites();
+    },
+  );
+
+  it("admin, data bez pola role → przepuszczony", async () => {
     const headers = await signInAs(auth, CALLER_EMAIL);
     mockPrisma.user.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
@@ -744,31 +801,31 @@ describe("plugin admin: nadanie roli superadmin", () => {
       }),
     );
 
-    const result = await auth.api.setRole({
-      headers,
-      body: { userId: "user-2", role: "admin" },
-    });
+    const error = await rejection(
+      auth.api.adminUpdateUser({
+        headers,
+        body: { userId: "user-2", data: { name: "Nowa Nazwa" } },
+      }),
+    );
 
-    expect(result.user).toMatchObject({ id: "user-2", role: "admin" });
+    expect(error).toBeNull();
+    expect(mockPrisma.user.update).toHaveBeenCalled();
   });
 });
 
 describe("plugin admin: uprawnienia superadmina", () => {
-  it("superadmin → setRole admina na user → sukces", async () => {
+  it("superadmin → setRole admina na user → 403 z komunikatem o panelu użytkowników i bez zmian w bazie", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
-    stubUserUpdate();
 
-    const result = await auth.api.setRole({
-      headers,
-      body: { userId: "admin-2", role: "user" },
-    });
-
-    expect(result.user).toMatchObject({ id: "admin-2", role: "user" });
-    expect(mockPrisma.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ role: "user" }),
-      }),
+    const error = await rejection(
+      auth.api.setRole({ headers, body: { userId: "admin-2", role: "user" } }),
     );
+
+    expect(error).toMatchObject({
+      statusCode: 403,
+      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+    });
+    expectNoUserWrites();
   });
 
   it("superadmin → impersonateUser admina → sukces", async () => {
@@ -804,21 +861,18 @@ describe("plugin admin: uprawnienia superadmina", () => {
     expectNoUserWrites();
   });
 
-  it("superadmin → setRole innego superadmina na user → sukces", async () => {
+  it("superadmin → setRole innego superadmina na user → 403 z komunikatem o panelu użytkowników i bez zmian w bazie", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
-    mockPrisma.user.update.mockImplementation(
-      async ({ data }: { data: Record<string, unknown> }) => ({
-        ...otherSuperadminAccount,
-        ...data,
-      }),
+
+    const error = await rejection(
+      auth.api.setRole({ headers, body: { userId: "super-2", role: "user" } }),
     );
 
-    const result = await auth.api.setRole({
-      headers,
-      body: { userId: "super-2", role: "user" },
+    expect(error).toMatchObject({
+      statusCode: 403,
+      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
     });
-
-    expect(result.user).toMatchObject({ id: "super-2", role: "user" });
+    expectNoUserWrites();
   });
 
   it("superadmin → listUsers → sukces", async () => {

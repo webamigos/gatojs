@@ -84,6 +84,7 @@
     "superadmin-target": "Konto serwisowe może zmieniać tylko superadmin",
     "already-suspended": "Konto jest już zawieszone",
     "not-suspended": "Konto nie jest zawieszone",
-    "last-admin": "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora"
+    "last-admin": "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+    "set-role-failed": "Nie udało się zmienić roli"
   }
 }

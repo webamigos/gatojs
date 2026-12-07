@@ -24,6 +24,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
+  carriesRoleField,
   requestedRoleOf,
   roleFromStored,
   targetRoleOf,
@@ -85,6 +86,7 @@ export const auth = betterAuth({
           actorRole: roleFromStored(session?.user.role),
           targetRole: await targetRoleOf(ctx.body),
           requestedRole: requestedRoleOf(ctx.body),
+          carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
         });
         return;

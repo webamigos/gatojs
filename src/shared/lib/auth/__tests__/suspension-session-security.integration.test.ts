@@ -250,16 +250,22 @@ describe("direct admin endpoints", () => {
     },
   );
 
-  it("auth.api.setRole still works for a1 on a user", async () => {
-    await auth.api.setRole({
-      headers: world.a1Headers,
-      body: { userId: world.u1.id, role: "admin" },
-    });
+  it("auth.api.setRole is closed for a1 and the role stays", async () => {
+    const error = await rejection(
+      auth.api.setRole({
+        headers: world.a1Headers,
+        body: { userId: world.u1.id, role: "admin" },
+      }),
+    );
 
+    expect(error).toMatchObject({
+      statusCode: 403,
+      body: { message: CLOSED_MESSAGE },
+    });
     expect(
       (await prisma.user.findUniqueOrThrow({ where: { id: world.u1.id } }))
         .role,
-    ).toBe("admin");
+    ).toBe("user");
   });
 
   it("auth.api.revokeUserSession still works for a1 on a user's session", async () => {

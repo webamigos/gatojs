@@ -19,6 +19,7 @@ export default defineModule({
     "users.invite",
     "users.ban",
     "users.unban",
+    "users.set-role",
     "users.send-password-reset",
     "users.revoke-sessions",
   ],
