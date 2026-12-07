@@ -26,9 +26,9 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next-intl/server", async () => {
-  const { createIntlMock } =
-    await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
+  const { createApiKeysIntlMock } =
+    await import("../commands/__tests__/api-keys-intl-fixture");
+  return createApiKeysIntlMock({
     locale: "pl",
     failTranslations: false,
     translationCalls: 0,
@@ -221,6 +221,7 @@ describe("klucze API na prawdziwej bazie", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.limit-reached",
       error: "Osiągnięto limit 10 aktywnych kluczy",
     });
     expect(
@@ -373,11 +374,13 @@ describe("klucze API na prawdziwej bazie", () => {
 
     expect(await revokeApiKeyCommand({ id: key.id })).toEqual({
       success: false,
-      error: "Nie udało się unieważnić klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
     expect(await deleteApiKeyCommand({ id: key.id })).toEqual({
       success: false,
-      error: "Nie udało się usunąć klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
 
     const row = await prisma.apiKey.findUniqueOrThrow({
@@ -391,7 +394,8 @@ describe("klucze API na prawdziwej bazie", () => {
 
     expect(await createApiKeyCommand(VALID_INPUT)).toEqual({
       success: false,
-      error: "Nie udało się utworzyć klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
     await expect(listApiKeysQuery()).rejects.toThrow("NEXT_NOT_FOUND");
 
@@ -964,7 +968,11 @@ describe("równoległe tworzenie kluczy przy limicie", () => {
 
     expect(results.filter((result) => result.success)).toHaveLength(1);
     expect(results.filter((result) => !result.success)).toEqual([
-      { success: false, error: "Osiągnięto limit 10 aktywnych kluczy" },
+      {
+        success: false,
+        code: "api-keys.limit-reached",
+        error: "Osiągnięto limit 10 aktywnych kluczy",
+      },
     ]);
     expect(
       await prisma.apiKey.count({
