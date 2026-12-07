@@ -975,6 +975,75 @@ describe("users.ban last active admin guard on real Postgres", () => {
     expect(await ban(world.otherAdmin.id, false)).toBe("applied");
   });
 
+  it("plain users do not count as admins: banning the last admin is refused while only users remain", async () => {
+    await demoteToUser(world.superadmin.id, world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+    expect((await userRow(world.otherAdmin.id)).banned).toBe(false);
+  });
+
+  it("a remaining admin suspended with a future expiry is not counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id, {
+      banExpires: new Date("2999-01-01T00:00:00.000Z"),
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+  });
+
+  it("a remaining admin suspended without expiry is not counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+  });
+
+  it("a remaining admin whose ban expired in the past is counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await suspend(world.admin.id, {
+      banExpires: new Date("2020-01-01T00:00:00.000Z"),
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining admin with the stored role admin,superadmin is counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { role: "admin,superadmin" },
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining admin with banned false is counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { banned: false, banReason: null, banExpires: null },
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining admin with banned null is counted", async () => {
+    await demoteToUser(world.superadmin.id);
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { banned: null, banReason: null, banExpires: null },
+    });
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("applied");
+  });
+
+  it("a remaining superadmin whose ban has no expiry is not counted", async () => {
+    await demoteToUser(world.admin.id);
+    await suspend(world.superadmin.id);
+
+    expect(await ban(world.otherAdmin.id, true)).toBe("last-admin");
+  });
+
   it("an admin acting on their own account is refused as self before the guard", async () => {
     await demoteToUser(world.superadmin.id, world.otherAdmin.id);
 
