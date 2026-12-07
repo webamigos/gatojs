@@ -107,9 +107,33 @@ function assertDeclared(command: AnyCommand): void {
   }
 }
 
+function isNotFoundSignal(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const digest = (error as { digest?: unknown }).digest;
+  return (
+    (typeof digest === "string" &&
+      (digest === "NEXT_NOT_FOUND" ||
+        digest.startsWith("NEXT_HTTP_ERROR_FALLBACK;404"))) ||
+    (error as { message?: unknown }).message === "NEXT_NOT_FOUND"
+  );
+}
+
+async function moduleContext(command: AnyCommand): Promise<OrgContext> {
+  try {
+    return await requireModuleAccess(command.module);
+  } catch (error) {
+    if (command.deniedCode !== undefined && isNotFoundSignal(error)) {
+      throw deniedError(command);
+    }
+    throw error;
+  }
+}
+
 async function sessionContext(command: AnyCommand): Promise<OrgContext> {
   if (command.access === "module") {
-    return requireModuleAccess(command.module);
+    return moduleContext(command);
   }
   if (command.access === "global-admin" && !(await getAdminUserOrNull())) {
     throw deniedError(command);
