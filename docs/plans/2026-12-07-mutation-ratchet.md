@@ -1,8 +1,11 @@
 # A ratchet for the mutation gate and exception lists: plan
 
-Spec: [`2026-12-07-mutation-ratchet.md`](../specs/2026-12-07-mutation-ratchet.md) (status draft: every decision is `[open]`; the plan follows the recommendations and must be revisited if the owner chooses differently). Base: `main` at `1253453f`. Task mode: strict (`npm run task:mode`; the GatoJS repository is always strict).
+Spec: [`2026-12-07-mutation-ratchet.md`](../specs/2026-12-07-mutation-ratchet.md) (status accepted, decided by owner, 2026-12-07: recommendations D1-D8 accepted). Base: `main` at `1253453f`. Task mode: strict (`npm run task:mode`; the GatoJS repository is always strict).
 
 Integration branch: none (3 tasks).
+
+Status: accepted
+Decided by: owner, 2026-12-07
 
 ## Process per task
 
@@ -104,7 +107,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/gato/ratchet/sou
 
 **Branch:** `docs/ratchet-skill` · Depends on: T2 · Status: todo
 
-Versions: none, when `gato.json` `gatoOnly` keeps the skill out of projects (verify first, see spec open question 3); if the skill would ship, bump `gato/modules/core.json` a minor version and say so in the PR.
+Versions: none, when `gato.json` `gatoOnly` keeps the skill out of projects (verify first, see spec decision 3); if the skill would ship, bump `gato/modules/core.json` a minor version and say so in the PR.
 
 Seams:
 
