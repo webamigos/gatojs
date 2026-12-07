@@ -2,7 +2,7 @@ name: Helm
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - "deploy/**"
       - .github/workflows/helm.yml

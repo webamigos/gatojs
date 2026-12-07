@@ -2,7 +2,7 @@ name: Docker platforms
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - Dockerfile
       - docker/worker.Dockerfile
