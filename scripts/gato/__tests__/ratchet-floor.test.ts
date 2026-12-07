@@ -172,6 +172,12 @@ describe("tightenFloor", () => {
     ).toEqual({ "src/a/x.ts": 2 });
   });
 
+  it("drops a file whose current allowed count is zero", () => {
+    expect(
+      tightenFloor(floor, { ...floor, allowedPerFile: {} }).allowedPerFile,
+    ).toEqual({});
+  });
+
   it("keeps a floor critical prefix the current state dropped", () => {
     expect(tightenFloor(floor, { ...floor, critical: [] }).critical).toEqual([
       "src/a/",
@@ -210,6 +216,19 @@ describe("parseFloor", () => {
     expect(() => parseFloor("{", "ratchet-floor.json")).toThrow(
       /^Invalid ratchet-floor\.json:/,
     );
+  });
+
+  it("includes the JSON parse error text for malformed JSON", () => {
+    expect(() => parseFloor("{", "ratchet-floor.json")).toThrow(/JSON/);
+  });
+
+  it("names the failing field in the schema error message", () => {
+    expect(() =>
+      parseFloor(
+        JSON.stringify({ ...floor, strykerBreak: "75" }),
+        "ratchet-floor.json",
+      ),
+    ).toThrow(/strykerBreak/);
   });
 
   it("throws FloorError when strykerBreak is a string", () => {
