@@ -61,3 +61,7 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 
 - The `users` module adds four `global-admin` commands through `runCommand`: `users.ban`, `users.unban`, `users.send-password-reset`, `users.revoke-sessions`. `defineCommand` gets an optional `translateResult` field, applied once to the final result on every path.
 - `CLOSED_ADMIN_PATHS` in `admin-access.ts` lists better-auth admin endpoints that are refused for every caller before the superadmin early return, because a command replaces them (ADR-82).
+
+## Amendment (command error codes, 2026-12-07)
+
+- `defineCommand` takes `failureCode`, `deniedCode` and `invalidInputCode`; `OperationResult` carries an optional `code`, and `runCommand` turns it into text for the request locale on every path (ADR-88). The `*Message` fields stay accepted and are deprecated.
