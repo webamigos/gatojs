@@ -1,10 +1,17 @@
 import { z } from "zod";
+import { isValidCoreRange } from "./core-range.js";
 
 export const moduleManifestSchema = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
   description: z.string(),
   requires: z.array(z.string()).default([]),
+  requiresCore: z
+    .string()
+    .refine(isValidCoreRange, {
+      message: "requiresCore must be a version range",
+    })
+    .optional(),
   files: z.array(z.string()).default([]),
   dependencies: z.record(z.string(), z.string()).default({}),
   devDependencies: z.record(z.string(), z.string()).default({}),

@@ -15,6 +15,7 @@ import {
   dependencyConflicts,
 } from "../assemble/package-json.js";
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
+import { assertCoreSatisfies } from "../manifest/core-range.js";
 import { generate } from "../generate/index.js";
 import { assemblableFiles } from "../source/files.js";
 import { readSourceConfig } from "../source/config.js";
@@ -142,6 +143,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules),
   );
+  assertCoreSatisfies(toAdd, state.modules.core.version);
   const available = await assemblableFiles(kitDir, config);
   const filesByModule = toAdd.map((manifest) => ({
     manifest,

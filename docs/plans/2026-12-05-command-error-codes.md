@@ -103,7 +103,7 @@ No task bumps versions. The single bump is a small PR into `feat/command-error-c
 
 ## T1. Core seam: `code` on results, resolver, service-mode error
 
-**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
@@ -155,7 +155,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T1b. `requiresCore` in the module manifest
 
-**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** done · **Versions:** none (integration branch).
 
 Why: `requires` in `gato/modules/*.json` lists module names only (`packages/gato-cli/src/manifest/schema.ts`, `packages/gato-cli/src/assemble/resolve-modules.ts`), so nothing stops `api-keys`, `uploads` or `jobs` from being installed with a `core` that lacks the T1 API.
 
