@@ -26,6 +26,7 @@ const {
   mockLogger,
   uploadStore,
   prismaFake,
+  intlState,
 } = vi.hoisted(() => {
   const uploadStore = { rows: [] as Row[] };
   const matches = (row: Row, where: Record<string, unknown> | undefined) =>
@@ -72,6 +73,11 @@ const {
     mockLogger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
     uploadStore,
     prismaFake,
+    intlState: {
+      locale: "pl" as "pl" | "en",
+      failTranslations: false,
+      translationCalls: 0,
+    },
   };
 });
 
@@ -93,13 +99,8 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("../../storage", () => ({ deleteObject: mockDeleteObject }));
 vi.mock("next-intl/server", async () => {
-  const { createIntlMock } =
-    await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
-    locale: "pl",
-    failTranslations: false,
-    translationCalls: 0,
-  });
+  const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
+  return createUploadsIntlMock(intlState);
 });
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
@@ -157,7 +158,14 @@ const SERVICE_MODE_ERROR = {
 
 const NO_PERMISSION_ERROR = {
   success: false,
+  code: "uploads.delete-denied",
   error: "Brak uprawnień do usunięcia pliku",
+};
+
+const DELETE_FAILED_ERROR = {
+  success: false,
+  code: "uploads.delete-failed",
+  error: "Nie udało się usunąć pliku",
 };
 
 function seedRows(): void {
@@ -203,6 +211,8 @@ function expectNothingDeleted(): void {
 }
 
 beforeEach(() => {
+  intlState.locale = "pl";
+  intlState.failTranslations = false;
   seedRows();
   mockGetOrgContext.mockReset();
   mockGetOrgContext.mockResolvedValue(MEMBER_CONTEXT);
@@ -423,6 +433,96 @@ describe("deleteUploadCommand", () => {
   });
 });
 
+describe("deleteUploadCommand error codes", () => {
+  it("a member deleting another member's file gets uploads.delete-denied in English", async () => {
+    intlState.locale = "en";
+
+    const result = await deleteUploadCommand({ id: FOREIGN_ID });
+
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.delete-denied",
+      error: "You do not have permission to delete this file",
+    });
+    expectNothingDeleted();
+  });
+
+  it("a missing file gets uploads.delete-failed in English", async () => {
+    intlState.locale = "en";
+
+    const result = await deleteUploadCommand({
+      id: "44444444-4444-4444-8444-444444444444",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.delete-failed",
+      error: "Could not delete the file",
+    });
+  });
+
+  it("a file of another organization gets uploads.delete-failed and stays in place", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      userId: "user-3",
+      orgRole: "owner",
+    });
+
+    const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
+
+    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expectNothingDeleted();
+  });
+
+  it("a failing record delete gets uploads.delete-failed in both languages", async () => {
+    const deleteMany = (
+      prismaFake.upload as { deleteMany: ReturnType<typeof vi.fn> }
+    ).deleteMany;
+    deleteMany.mockRejectedValueOnce(new Error("db down"));
+
+    const polish = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(polish).toEqual(DELETE_FAILED_ERROR);
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+    expect(emittedEvents).toEqual([]);
+
+    intlState.locale = "en";
+    deleteMany.mockRejectedValueOnce(new Error("db down"));
+
+    const english = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(english).toEqual({
+      success: false,
+      code: "uploads.delete-failed",
+      error: "Could not delete the file",
+    });
+  });
+
+  it("an invalid id falls back to uploads.delete-failed", async () => {
+    const result = await deleteUploadCommand({ id: "nie-uuid" });
+
+    expect(result).toEqual(DELETE_FAILED_ERROR);
+  });
+
+  it("service mode without confirmation returns the core code in English", async () => {
+    intlState.locale = "en";
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      orgRole: "owner",
+      serviceMode: true,
+    });
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Confirm the change in service mode",
+    });
+    expectNothingDeleted();
+  });
+});
+
 describe("deleteUploadCommand on an upload whose uploader was removed", () => {
   const ORPHAN_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -508,10 +608,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
       id: "44444444-4444-4444-8444-444444444444",
     });
 
-    expect(result).toEqual({
-      success: false,
-      error: "Nie udało się usunąć pliku",
-    });
+    expect(result).toEqual(DELETE_FAILED_ERROR);
     expect(emittedEvents).toEqual([]);
   });
 
@@ -523,10 +620,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
 
     const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
 
-    expect(result).toEqual({
-      success: false,
-      error: "Nie udało się usunąć pliku",
-    });
+    expect(result).toEqual(DELETE_FAILED_ERROR);
     expect(emittedEvents).toEqual([]);
   });
 
@@ -599,10 +693,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
 
     const result = await deleteUploadCommand({ id: UPLOAD_ID });
 
-    expect(result).toEqual({
-      success: false,
-      error: "Nie udało się usunąć pliku",
-    });
+    expect(result).toEqual(DELETE_FAILED_ERROR);
     expectNothingDeleted();
     expect(emittedEvents).toEqual([]);
   });

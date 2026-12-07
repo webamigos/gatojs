@@ -2,6 +2,7 @@
   "name": "uploads",
   "version": "0.8.2",
   "description": "Organization files on disk or in S3 storage",
+  "requiresCore": ">=0.61.0",
   "requires": [],
   "files": [
     "prisma/schema/uploads.prisma",

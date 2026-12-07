@@ -19,8 +19,8 @@ const retryJob = defineCommand({
   module: "jobs",
   access: "global-admin",
   input: retryJobInputSchema,
-  failureMessage: "Could not retry the job",
-  deniedMessage: "You do not have permission to retry jobs",
+  failureCode: "jobs.retry-failed",
+  deniedCode: "jobs.retry-denied",
   run: async (
     input,
     context,

@@ -5,5 +5,9 @@
   "error-unsupported-type": "Nieobsługiwany typ pliku",
   "error-generic": "Nie udało się przesłać pliku",
   "file-label": "Wybierz plik",
-  "permission-delete-others": "Usuwanie plików innych osób"
+  "permission-delete-others": "Usuwanie plików innych osób",
+  "errors": {
+    "delete-failed": "Nie udało się usunąć pliku",
+    "delete-denied": "Brak uprawnień do usunięcia pliku"
+  }
 }

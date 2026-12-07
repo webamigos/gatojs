@@ -17,9 +17,9 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next-intl/server", async () => {
-  const { createIntlMock } =
-    await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
+  const { createUploadsIntlMock } =
+    await import("../commands/__tests__/uploads-intl-fixture");
+  return createUploadsIntlMock({
     locale: "pl",
     failTranslations: false,
     translationCalls: 0,
@@ -363,6 +363,7 @@ describe("deleteUploadCommand na bazie i storage", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "uploads.delete-denied",
       error: "Brak uprawnień do usunięcia pliku",
     });
     expect(

@@ -284,14 +284,14 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T5. `uploads` and `jobs` commands use codes
 
-**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams: `src/features/uploads/services/commands/upload-commands.ts` (`DELETE_FAILED`, `NO_PERMISSION` -> `uploads.delete-failed`, `uploads.delete-denied`); `src/features/jobs/services/commands/{run-now,retry-job}-command.ts` (`failureCode`, `deniedCode`); `src/features/jobs/services/commands/job-attempt.ts` (`refusalResult(code)` returns `failure(...)` with one code per `JobRefusalCode`: `unknown-job` -> `jobs.unknown-job`, `not-found` -> `jobs.job-not-found`, `not-failed` -> `jobs.job-not-failed`, `schedule-disabled` -> `jobs.schedule-disabled`); `error-codes.ts` lists in both modules; `uploads.json` and `jobs.json` get `requiresCore` (T1b); both modules' `i18n/{pl,en}.json` `errors`.
 
 ### Behaviors
 
 1. Deleting an upload without the permission -> `{ success: false, code: "uploads.delete-denied", error: "You do not have permission to delete this file" }` (`en`) / `"Brak uprawnień do usunięcia pliku"` (`pl`).
-2. A failing delete (storage error) -> `code: "uploads.delete-failed"`, `"Could not delete the file"` / `"Nie udało się usunąć pliku"`; an upload of another organization is not deleted (isolation).
+2. A missing upload, an upload of another organization, or a failing record delete -> `code: "uploads.delete-failed"`, `"Could not delete the file"` / `"Nie udało się usunąć pliku"`; the other organization's upload is not deleted and the same result does not reveal that it exists (isolation). A failing storage delete stays best-effort: it is logged, the row is deleted, the audit entry and `uploads.deleted` are written and the command succeeds (unchanged behavior).
 3. `runNowCommand` as a member -> `code: "jobs.run-now-denied"`, `"You do not have permission to run schedules"` / `"Brak uprawnień do uruchamiania harmonogramów"`; a failing enqueue -> `code: "jobs.run-now-failed"`, `"Could not run the schedule"` / `"Nie udało się uruchomić harmonogramu"`.
 4. `retryJobCommand` as a member -> `code: "jobs.retry-denied"`, `"You do not have permission to retry jobs"` / `"Brak uprawnień do ponawiania zadań"`; failing retry -> `code: "jobs.retry-failed"`, `"Could not retry the job"` / `"Nie udało się ponowić zadania"`.
 5. `jobs-admin-view.tsx` shows `result.error` text for a failed command (component test, `en` literal `"Could not retry the job"`).

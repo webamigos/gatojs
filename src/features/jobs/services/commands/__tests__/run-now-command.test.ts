@@ -8,6 +8,7 @@ const {
   mockRetryFailedJob,
   mockEnqueueJob,
   auditState,
+  intlState,
 } = vi.hoisted(() => {
   process.env.REDIS_URL = "redis://localhost:6379";
   return {
@@ -17,6 +18,11 @@ const {
     mockRetryFailedJob: vi.fn(),
     mockEnqueueJob: vi.fn(),
     auditState: { settled: 0 },
+    intlState: {
+      locale: "en" as "en" | "pl",
+      failTranslations: false,
+      translationCalls: 0,
+    },
   };
 });
 
@@ -25,7 +31,10 @@ vi.mock("@/shared/lib/logger", () => ({
 }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
+vi.mock("next-intl/server", async () => {
+  const { createJobsIntlMock } = await import("./jobs-intl-fixture");
+  return createJobsIntlMock(intlState);
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -79,6 +88,8 @@ function auditedEvents(): Array<Record<string, unknown>> {
 }
 
 beforeEach(() => {
+  intlState.locale = "en";
+  intlState.failTranslations = false;
   auditState.settled = 0;
   mockTrackAudit.mockReset();
   mockTrackAudit.mockImplementation(async () => {
@@ -318,17 +329,146 @@ describe("runNowCommand invalid input", () => {
 
 describe("runNowCommand refusal results", () => {
   it.each([
-    ["jobs.fixture-off", "The schedule is disabled"],
-    ["jobs.fixture-config-off", "The schedule is disabled"],
-    ["jobs.nothing-here", "Unknown job"],
-    ["jobs.fixture-org-daily", "Unknown job"],
+    ["jobs.fixture-off", "jobs.schedule-disabled", "The schedule is disabled"],
+    [
+      "jobs.fixture-config-off",
+      "jobs.schedule-disabled",
+      "The schedule is disabled",
+    ],
+    ["jobs.nothing-here", "jobs.unknown-job", "Unknown job"],
+    ["jobs.fixture-org-daily", "jobs.unknown-job", "Unknown job"],
   ])(
-    "returns the refusal message for %s after the audit write finished",
-    async (scheduleId, message) => {
+    "returns the refusal code and message for %s after the audit write finished",
+    async (scheduleId, code, message) => {
       const result = await runNowCommand({ scheduleId });
 
-      expect(result).toEqual({ success: false, error: message });
+      expect(result).toEqual({ success: false, code, error: message });
       expect(auditState.settled).toBe(1);
     },
   );
+
+  it.each([
+    ["jobs.fixture-off", "Harmonogram jest wyłączony"],
+    ["jobs.nothing-here", "Nieznane zadanie"],
+  ])("translates the refusal for %s into Polish", async (scheduleId, error) => {
+    intlState.locale = "pl";
+
+    const result = await runNowCommand({ scheduleId });
+
+    expect(result.error).toBe(error);
+  });
+
+  it("keeps the internal refusal code in the audit row next to the public code", async () => {
+    const result = await runNowCommand({ scheduleId: "jobs.fixture-off" });
+
+    expect(result).toMatchObject({ code: "jobs.schedule-disabled" });
+    expect(auditedEvents()[0]?.newData).toEqual({
+      outcome: "refused",
+      code: "schedule-disabled",
+    });
+  });
+});
+
+describe("runNowCommand error codes", () => {
+  it.each([
+    ["member", { orgRole: "member", userRole: "user" }],
+    ["owner without a global role", { orgRole: "owner", userRole: "user" }],
+  ])("%s gets jobs.run-now-denied in English", async (_label, roles) => {
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userId: "member-1",
+      ...roles,
+    });
+
+    const result = await runNowCommand({ scheduleId: "jobs.fixture-on" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.run-now-denied",
+      error: "You do not have permission to run schedules",
+    });
+  });
+
+  it("a denied caller gets the Polish denial text", async () => {
+    intlState.locale = "pl";
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+
+    const result = await runNowCommand({ scheduleId: "jobs.fixture-on" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.run-now-denied",
+      error: "Brak uprawnień do uruchamiania harmonogramów",
+    });
+  });
+
+  it("a failing enqueue gets jobs.run-now-failed in English and Polish", async () => {
+    mockEnqueueJob.mockRejectedValue(new Error("outbox down"));
+
+    const english = await runNowCommand({ scheduleId: "jobs.fixture-on" });
+    intlState.locale = "pl";
+    const polish = await runNowCommand({ scheduleId: "jobs.fixture-on" });
+
+    expect(english).toEqual({
+      success: false,
+      code: "jobs.run-now-failed",
+      error: "Could not run the schedule",
+    });
+    expect(polish).toEqual({
+      success: false,
+      code: "jobs.run-now-failed",
+      error: "Nie udało się uruchomić harmonogramu",
+    });
+  });
+
+  it.each([{}, { scheduleId: "" }, { scheduleId: 5 }, null])(
+    "invalid input %j gets jobs.run-now-failed",
+    async (input) => {
+      const result = await runNowCommand(input);
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.run-now-failed",
+        error: "Could not run the schedule",
+      });
+    },
+  );
+
+  it("service mode without confirmation gets the core code and enqueues nothing", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+
+    const result = await runNowCommand({ scheduleId: "jobs.fixture-on" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Confirm the change in service mode",
+    });
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("a confirmation for another organization gets the core code and enqueues nothing", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+
+    const result = await runNowCommand(
+      { scheduleId: "jobs.fixture-on" },
+      { serviceModeConfirmed: true, organizationId: "org-2" },
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+    });
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+  });
 });
