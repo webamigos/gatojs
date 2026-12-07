@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
-import { isUsersMessageKey } from "../contracts/user-suspension.messages";
+import { isUsersErrorCode } from "../contracts/error-codes";
 import {
   BAN_DURATIONS,
   REASON_MAX_LENGTH,
@@ -40,6 +40,8 @@ import {
 } from "../contracts/user-suspension.schemas";
 import type { UserAccountListItem } from "../contracts/user-account.types";
 import { banUserCommand } from "../services/commands/ban-user-command";
+
+const USERS_PREFIX = "users.";
 
 type SuspendFormValues = z.input<typeof banUserSchema>;
 
@@ -130,8 +132,10 @@ export function SuspendUserDialog({
                     {reasonLength}/{REASON_MAX_LENGTH}
                   </span>
                 </div>
-                {reasonError && isUsersMessageKey(reasonError) && (
-                  <FormError>{t(reasonError)}</FormError>
+                {reasonError && isUsersErrorCode(reasonError) && (
+                  <FormError>
+                    {t(`errors.${reasonError.slice(USERS_PREFIX.length)}`)}
+                  </FormError>
                 )}
               </FormField>
               <FormField>

@@ -67,7 +67,7 @@ import {
 import { auth } from "@/shared/lib/auth";
 import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
-import { MESSAGES, SERVICE_MODE_RESULT } from "./account-command-fixtures";
+import { FAILURES, SERVICE_MODE_RESULT } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 
 type Ids = { id: string };
@@ -247,7 +247,7 @@ describe("users.revoke-sessions on real Postgres", () => {
       revokeUserSessionsCommand({ userId: world.target.id }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect(await sessionCount(world.target.id)).toBe(1);
     expect(domainEvents).toEqual([]);
   });
@@ -259,10 +259,7 @@ describe("users.revoke-sessions on real Postgres", () => {
       revokeUserSessionsCommand({ userId: world.superadmin.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.superadminTarget.pl,
-    });
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect(await sessionCount(world.superadmin.id)).toBe(before);
     expect(domainEvents).toEqual([]);
   });
@@ -310,7 +307,7 @@ describe("users.revoke-sessions on real Postgres", () => {
       revokeUserSessionsCommand({ userId: "ghost" }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.userNotFound.pl });
+    expect(result).toEqual(FAILURES.userNotFound.pl);
     expect(domainEvents).toEqual([]);
   });
 });
@@ -413,7 +410,7 @@ describe("users.send-password-reset on real Postgres", () => {
       sendPasswordResetCommand({ userId: world.target.id }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect(await resetRowsFor(world.target.id)).toEqual([]);
     expect(mockSendMail).not.toHaveBeenCalled();
     expect(domainEvents).toEqual([]);
@@ -424,10 +421,7 @@ describe("users.send-password-reset on real Postgres", () => {
       sendPasswordResetCommand({ userId: world.superadmin.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.superadminTarget.pl,
-    });
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect(await resetRowsFor(world.superadmin.id)).toEqual([]);
     expect(mockSendMail).not.toHaveBeenCalled();
     expect(domainEvents).toEqual([]);

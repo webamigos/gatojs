@@ -95,7 +95,7 @@ import {
 } from "@/test/integration/database";
 import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
-import { MESSAGES, SERVICE_MODE_RESULTS } from "./account-command-fixtures";
+import { FAILURES, SERVICE_MODE_RESULTS } from "./account-command-fixtures";
 
 type Ids = { id: string };
 
@@ -193,7 +193,7 @@ async function suspendTarget() {
 
 type Scenario = {
   name: string;
-  message: { readonly pl: string; readonly en: string };
+  failure: { readonly pl: object; readonly en: object };
   run: () => Promise<unknown>;
   prepare?: () => Promise<void>;
   trigger?: { create: string[]; drop: string[] };
@@ -202,7 +202,7 @@ type Scenario = {
 const SCENARIOS: Scenario[] = [
   {
     name: "ban failed",
-    message: MESSAGES.banFailed,
+    failure: FAILURES.banFailed,
     trigger: FAIL_SESSION_DELETE,
     prepare: async () => {
       await createSession({
@@ -217,7 +217,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "unban failed",
-    message: MESSAGES.unbanFailed,
+    failure: FAILURES.unbanFailed,
     trigger: FAIL_USER_RESTORE,
     prepare: suspendTarget,
     run: () =>
@@ -227,7 +227,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "denied",
-    message: MESSAGES.denied,
+    failure: FAILURES.denied,
     run: () =>
       as(world.ownerHeaders, () =>
         banUserCommand({ userId: world.target.id, reason: "fraud" }),
@@ -235,12 +235,12 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "invalid input",
-    message: MESSAGES.invalidInput,
+    failure: FAILURES.invalidInput,
     run: () => as(world.adminHeaders, () => banUserCommand({})),
   },
   {
     name: "reason required",
-    message: MESSAGES.reasonRequired,
+    failure: FAILURES.reasonRequired,
     run: () =>
       as(world.adminHeaders, () =>
         banUserCommand({ userId: world.target.id, reason: "   " }),
@@ -248,7 +248,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "reason too long",
-    message: MESSAGES.reasonTooLong,
+    failure: FAILURES.reasonTooLong,
     run: () =>
       as(world.adminHeaders, () =>
         banUserCommand({ userId: world.target.id, reason: "x".repeat(501) }),
@@ -256,7 +256,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "impersonating",
-    message: MESSAGES.impersonating,
+    failure: FAILURES.impersonating,
     run: async () => {
       const impersonated = await headersFor(
         world.admin.id,
@@ -270,7 +270,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "user not found",
-    message: MESSAGES.userNotFound,
+    failure: FAILURES.userNotFound,
     run: () =>
       as(world.adminHeaders, () =>
         banUserCommand({ userId: "no-such-user", reason: "fraud" }),
@@ -278,7 +278,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "self",
-    message: MESSAGES.self,
+    failure: FAILURES.self,
     run: () =>
       as(world.adminHeaders, () =>
         banUserCommand({ userId: world.admin.id, reason: "fraud" }),
@@ -286,7 +286,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "superadmin target",
-    message: MESSAGES.superadminTarget,
+    failure: FAILURES.superadminTarget,
     run: () =>
       as(world.adminHeaders, () =>
         banUserCommand({ userId: world.superadmin.id, reason: "fraud" }),
@@ -294,7 +294,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "already suspended",
-    message: MESSAGES.alreadySuspended,
+    failure: FAILURES.alreadySuspended,
     prepare: suspendTarget,
     run: () =>
       as(world.adminHeaders, () =>
@@ -303,7 +303,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "not suspended",
-    message: MESSAGES.notSuspended,
+    failure: FAILURES.notSuspended,
     run: () =>
       as(world.adminHeaders, () =>
         unbanUserCommand({ userId: world.target.id }),
@@ -363,10 +363,7 @@ describe("users command results follow the request locale", () => {
         banUserCommand({ userId: world.admin.id, reason: "fraud" }),
       );
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.self[locale],
-      });
+      expect(result).toEqual(FAILURES.self[locale]);
     },
   );
 
@@ -392,10 +389,7 @@ describe("users command results follow the request locale", () => {
       await withTrigger(scenario.trigger, execute);
     }
 
-    expect(outcome).toEqual({
-      success: false,
-      error: scenario.message[locale],
-    });
+    expect(outcome).toEqual(scenario.failure[locale]);
   });
 
   it.each(REQUESTS)(
@@ -452,7 +446,11 @@ describe("users command results follow the request locale", () => {
       banUserCommand({ userId: world.admin.id, reason: "fraud" }),
     );
 
-    expect(result).toEqual({ success: false, error: "error-self" });
+    expect(result).toEqual({
+      success: false,
+      code: "users.self",
+      error: "users.self",
+    });
     expect(error).toHaveBeenCalledTimes(1);
   });
 });

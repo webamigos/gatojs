@@ -6,13 +6,13 @@ import { isSuspended } from "@/shared/lib/auth/account-status";
 import { USER_ROLES } from "@/shared/lib/auth/roles";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
+import { failure } from "@/shared/lib/commands/command-errors";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import {
-  ACCOUNT_ACTION_MESSAGES,
-  invalidInputKey,
-  type UsersMessageKey,
+  ACCOUNT_ACTION_CODES,
+  invalidInputCode,
 } from "../../contracts/user-suspension.messages";
 import {
   banDurationSeconds,
@@ -21,7 +21,6 @@ import {
 import { applyBan } from "./account-write";
 import { hasSecondaryStorage } from "./has-secondary-storage";
 import { resolveAccountAction } from "./resolve-account-action";
-import { translateUsersResult } from "./translate-users-result";
 
 type BanUserResult = OperationResult<{
   userId: string;
@@ -30,14 +29,10 @@ type BanUserResult = OperationResult<{
 
 const MILLISECONDS_PER_SECOND = 1000;
 
-function failure(error: UsersMessageKey): BanUserResult {
-  return { success: false, error };
-}
-
 async function refusalAfterLostWrite(
   userId: string,
   actorIsSuperadmin: boolean,
-): Promise<UsersMessageKey> {
+): Promise<string> {
   const current = await prisma.user.findUnique({
     where: { id: userId },
     select: { role: true },
@@ -47,8 +42,8 @@ async function refusalAfterLostWrite(
     !actorIsSuperadmin &&
     roleFromStored(current.role) === USER_ROLES.SUPERADMIN;
   return promoted
-    ? ACCOUNT_ACTION_MESSAGES.superadminTarget
-    : ACCOUNT_ACTION_MESSAGES.alreadySuspended;
+    ? ACCOUNT_ACTION_CODES.superadminTarget
+    : ACCOUNT_ACTION_CODES.alreadySuspended;
 }
 
 function expiryOf(now: Date, seconds: number | null): Date | null {
@@ -62,11 +57,10 @@ const banUser = defineCommand({
   module: "users",
   access: "global-admin",
   input: banUserSchema,
-  failureMessage: "error-ban-failed",
-  deniedMessage: "error-denied",
-  invalidInputMessage: invalidInputKey,
+  failureCode: "users.ban-failed",
+  deniedCode: "core.denied",
+  invalidInputCode,
   events: ["users.banned"],
-  translateResult: translateUsersResult,
   run: async (
     { userId, reason, duration },
     context,
@@ -74,17 +68,17 @@ const banUser = defineCommand({
   ): Promise<BanUserResult> => {
     const resolved = await resolveAccountAction({ userId, context });
     if (!resolved.ok) {
-      return failure(resolved.error);
+      return failure(resolved.code);
     }
     const now = new Date();
     if (isSuspended(resolved.target, now)) {
-      return failure(ACCOUNT_ACTION_MESSAGES.alreadySuspended);
+      return failure(ACCOUNT_ACTION_CODES.alreadySuspended);
     }
     if (await hasSecondaryStorage()) {
       logger.error("[USERS] Ban refused: secondary storage keeps sessions", {
         userId,
       });
-      return failure("error-ban-failed");
+      return failure("users.ban-failed");
     }
     const banExpires = expiryOf(now, banDurationSeconds(duration));
     const actorIsSuperadmin = context.userRole === USER_ROLES.SUPERADMIN;

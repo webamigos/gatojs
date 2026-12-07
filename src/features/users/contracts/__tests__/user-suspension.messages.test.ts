@@ -1,11 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { USERS_ERROR_CODES, isUsersErrorCode } from "../error-codes";
 import {
-  ACCOUNT_ACTION_MESSAGES,
-  USERS_MESSAGE_KEYS,
-  invalidInputKey,
-  isUsersMessageKey,
+  ACCOUNT_ACTION_CODES,
+  invalidInputCode,
 } from "../user-suspension.messages";
 
 function readLocale(locale: "pl" | "en"): Record<string, unknown> {
@@ -19,169 +18,243 @@ const en = readLocale("en");
 
 const table: [string, string, string][] = [
   [
-    "error-ban-failed",
+    "invite-failed",
+    "Nie udało się zaprosić użytkownika",
+    "Could not invite the user",
+  ],
+  [
+    "invite-email-exists",
+    "Użytkownik z tym adresem już istnieje",
+    "A user with this address already exists",
+  ],
+  [
+    "impersonation-log-failed",
+    "Nie udało się zapisać zdarzenia impersonacji",
+    "Could not record the impersonation event",
+  ],
+  [
+    "ban-failed",
     "Nie udało się zawiesić konta",
     "Could not suspend the account",
   ],
   [
-    "error-unban-failed",
+    "unban-failed",
     "Nie udało się odwiesić konta",
     "Could not restore the account",
   ],
   [
-    "error-send-reset-failed",
+    "send-reset-failed",
     "Nie udało się wysłać linku do resetu hasła",
     "Could not send the password reset link",
   ],
   [
-    "error-revoke-failed",
+    "revoke-failed",
     "Nie udało się unieważnić sesji",
     "Could not revoke the sessions",
   ],
-  ["error-denied", "Brak uprawnień", "You do not have permission"],
-  ["error-invalid-input", "Nieprawidłowe dane", "Invalid data"],
   [
-    "error-reason-required",
+    "reason-required",
     "Podaj powód zawieszenia",
     "Enter a reason for the suspension",
   ],
   [
-    "error-reason-too-long",
+    "reason-too-long",
     "Powód może mieć najwyżej 500 znaków",
     "The reason can have at most 500 characters",
   ],
   [
-    "error-impersonating",
+    "impersonating",
     "Zakończ podszywanie się, aby zarządzać kontami",
     "End impersonation to manage accounts",
   ],
-  ["error-user-not-found", "Nie znaleziono użytkownika", "User not found"],
+  ["user-not-found", "Nie znaleziono użytkownika", "User not found"],
   [
-    "error-self",
+    "self",
     "Nie możesz wykonać tej akcji na własnym koncie",
     "You cannot do this to your own account",
   ],
   [
-    "error-superadmin-target",
+    "superadmin-target",
     "Konto serwisowe może zmieniać tylko superadmin",
     "Only a superadmin can change a service account",
   ],
   [
-    "error-already-suspended",
+    "already-suspended",
     "Konto jest już zawieszone",
     "The account is already suspended",
   ],
   [
-    "error-not-suspended",
+    "not-suspended",
     "Konto nie jest zawieszone",
     "The account is not suspended",
   ],
 ];
 
-describe("USERS_MESSAGE_KEYS", () => {
-  it("has exactly the fourteen keys of the message table", () => {
-    expect([...USERS_MESSAGE_KEYS].sort()).toEqual([
-      "error-already-suspended",
-      "error-ban-failed",
-      "error-denied",
-      "error-impersonating",
-      "error-invalid-input",
-      "error-not-suspended",
-      "error-reason-required",
-      "error-reason-too-long",
-      "error-revoke-failed",
-      "error-self",
-      "error-send-reset-failed",
-      "error-superadmin-target",
-      "error-unban-failed",
-      "error-user-not-found",
+const REMOVED_FLAT_KEYS = [
+  "error-ban-failed",
+  "error-unban-failed",
+  "error-send-reset-failed",
+  "error-revoke-failed",
+  "error-denied",
+  "error-invalid-input",
+  "error-reason-required",
+  "error-reason-too-long",
+  "error-impersonating",
+  "error-user-not-found",
+  "error-self",
+  "error-superadmin-target",
+  "error-already-suspended",
+  "error-not-suspended",
+];
+
+describe("USERS_ERROR_CODES", () => {
+  it("has exactly the fifteen users codes of the message table", () => {
+    expect([...USERS_ERROR_CODES].sort()).toEqual([
+      "users.already-suspended",
+      "users.ban-failed",
+      "users.impersonating",
+      "users.impersonation-log-failed",
+      "users.invite-email-exists",
+      "users.invite-failed",
+      "users.not-suspended",
+      "users.reason-required",
+      "users.reason-too-long",
+      "users.revoke-failed",
+      "users.self",
+      "users.send-reset-failed",
+      "users.superadmin-target",
+      "users.unban-failed",
+      "users.user-not-found",
     ]);
   });
 });
 
 describe("users i18n files", () => {
-  it.each(table)("has the Polish text of %s", (key, polish) => {
-    expect(pl[key]).toBe(polish);
+  it.each(table)("has the Polish text of errors.%s", (name, polish) => {
+    expect((pl.errors as Record<string, string>)[name]).toBe(polish);
   });
 
-  it.each(table)("has the English text of %s", (key, _polish, english) => {
-    expect(en[key]).toBe(english);
+  it.each(table)(
+    "has the English text of errors.%s",
+    (name, _polish, english) => {
+      expect((en.errors as Record<string, string>)[name]).toBe(english);
+    },
+  );
+
+  it("has the same error names in both locale files, exactly the fifteen", () => {
+    const names = (locale: Record<string, unknown>) =>
+      Object.keys(locale.errors as Record<string, string>).sort();
+    expect(names(pl)).toEqual(names(en));
+    expect(names(pl)).toHaveLength(15);
   });
 
-  it("has the same error keys in both locale files", () => {
-    const errorKeys = (locale: Record<string, unknown>) =>
-      Object.keys(locale)
-        .filter((key) => key.startsWith("error-"))
-        .sort();
-    expect(errorKeys(pl)).toEqual(errorKeys(en));
-    expect(errorKeys(pl)).toEqual(
-      expect.arrayContaining([...USERS_MESSAGE_KEYS]),
-    );
+  it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {
+    expect(pl).not.toHaveProperty(key);
+    expect(en).not.toHaveProperty(key);
+  });
+
+  it.each(["error-name-required", "error-invalid-email"])(
+    "keeps the form key %s",
+    (key) => {
+      expect(pl).toHaveProperty(key);
+      expect(en).toHaveProperty(key);
+    },
+  );
+});
+
+describe("translateUsersResult", () => {
+  it("is removed from the users commands", () => {
+    expect(
+      existsSync(
+        join(
+          __dirname,
+          "..",
+          "..",
+          "services",
+          "commands",
+          "translate-users-result.ts",
+        ),
+      ),
+    ).toBe(false);
   });
 });
 
-describe("isUsersMessageKey", () => {
-  it("accepts a known key", () => {
-    expect(isUsersMessageKey("error-self")).toBe(true);
+describe("isUsersErrorCode", () => {
+  it("accepts a known code", () => {
+    expect(isUsersErrorCode("users.self")).toBe(true);
+  });
+
+  it("rejects a core code", () => {
+    expect(isUsersErrorCode("core.denied")).toBe(false);
+  });
+
+  it("rejects an old flat key", () => {
+    expect(isUsersErrorCode("error-self")).toBe(false);
   });
 
   it("rejects the Polish service mode message", () => {
-    expect(isUsersMessageKey("Potwierdź zmianę w trybie serwisowym")).toBe(
+    expect(isUsersErrorCode("Potwierdź zmianę w trybie serwisowym")).toBe(
       false,
     );
   });
 
   it("rejects an empty string", () => {
-    expect(isUsersMessageKey("")).toBe(false);
+    expect(isUsersErrorCode("")).toBe(false);
   });
 
   it("rejects an inherited object property name", () => {
-    expect(isUsersMessageKey("toString")).toBe(false);
+    expect(isUsersErrorCode("toString")).toBe(false);
   });
 
-  it("rejects an unknown error key", () => {
-    expect(isUsersMessageKey("error-unknown")).toBe(false);
+  it("rejects an unknown users code", () => {
+    expect(isUsersErrorCode("users.unknown")).toBe(false);
   });
 });
 
-describe("ACCOUNT_ACTION_MESSAGES", () => {
-  it("maps exactly the seven refusals to their keys", () => {
-    expect(ACCOUNT_ACTION_MESSAGES).toEqual({
-      impersonating: "error-impersonating",
-      denied: "error-denied",
-      notFound: "error-user-not-found",
-      self: "error-self",
-      superadminTarget: "error-superadmin-target",
-      alreadySuspended: "error-already-suspended",
-      notSuspended: "error-not-suspended",
+describe("ACCOUNT_ACTION_CODES", () => {
+  it("maps exactly the seven refusals to their codes", () => {
+    expect(ACCOUNT_ACTION_CODES).toEqual({
+      impersonating: "users.impersonating",
+      denied: "core.denied",
+      notFound: "users.user-not-found",
+      self: "users.self",
+      superadminTarget: "users.superadmin-target",
+      alreadySuspended: "users.already-suspended",
+      notSuspended: "users.not-suspended",
     });
   });
 });
 
-describe("invalidInputKey", () => {
-  it("falls back to error-invalid-input when there are no issues, without throwing", () => {
-    expect(invalidInputKey({ issues: [] })).toBe("error-invalid-input");
+describe("invalidInputCode", () => {
+  it("falls back to core.invalid-input when there are no issues, without throwing", () => {
+    expect(invalidInputCode({ issues: [] })).toBe("core.invalid-input");
   });
 
-  it("returns the first issue message when it is a key", () => {
+  it("returns the first issue message when it is a code", () => {
     expect(
-      invalidInputKey({
-        issues: [{ message: "error-reason-required" }, { message: "x" }],
+      invalidInputCode({
+        issues: [{ message: "users.reason-required" }, { message: "x" }],
       }),
-    ).toBe("error-reason-required");
+    ).toBe("users.reason-required");
   });
 
-  it("falls back when the first message is not a key, even if a later one is", () => {
+  it("falls back when the first message is not a code, even if a later one is", () => {
     expect(
-      invalidInputKey({
-        issues: [{ message: "Invalid input" }, { message: "error-self" }],
+      invalidInputCode({
+        issues: [{ message: "Invalid input" }, { message: "users.self" }],
       }),
-    ).toBe("error-invalid-input");
+    ).toBe("core.invalid-input");
   });
 
   it("falls back for an empty message", () => {
-    expect(invalidInputKey({ issues: [{ message: "" }] })).toBe(
-      "error-invalid-input",
+    expect(invalidInputCode({ issues: [{ message: "" }] })).toBe(
+      "core.invalid-input",
+    );
+  });
+
+  it("falls back for an old flat key", () => {
+    expect(invalidInputCode({ issues: [{ message: "error-self" }] })).toBe(
+      "core.invalid-input",
     );
   });
 });

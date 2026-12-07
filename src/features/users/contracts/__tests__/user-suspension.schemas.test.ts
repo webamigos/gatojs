@@ -42,16 +42,16 @@ describe("banUserSchema", () => {
     });
   });
 
-  it("rejects a whitespace-only reason with error-reason-required", () => {
+  it("rejects a whitespace-only reason with users.reason-required", () => {
     const result = banUserSchema.safeParse({ userId: "u1", reason: "   " });
     expect(result.success).toBe(false);
-    expect(firstMessage(result)).toBe("error-reason-required");
+    expect(firstMessage(result)).toBe("users.reason-required");
   });
 
-  it("rejects an empty reason with error-reason-required", () => {
+  it("rejects an empty reason with users.reason-required", () => {
     const result = banUserSchema.safeParse({ userId: "u1", reason: "" });
     expect(result.success).toBe(false);
-    expect(firstMessage(result)).toBe("error-reason-required");
+    expect(firstMessage(result)).toBe("users.reason-required");
   });
 
   it("rejects a missing reason", () => {
@@ -66,13 +66,13 @@ describe("banUserSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rejects a reason of 501 characters with error-reason-too-long", () => {
+  it("rejects a reason of 501 characters with users.reason-too-long", () => {
     const result = banUserSchema.safeParse({
       userId: "u1",
       reason: "a".repeat(501),
     });
     expect(result.success).toBe(false);
-    expect(firstMessage(result)).toBe("error-reason-too-long");
+    expect(firstMessage(result)).toBe("users.reason-too-long");
   });
 
   it("measures the length after trimming", () => {

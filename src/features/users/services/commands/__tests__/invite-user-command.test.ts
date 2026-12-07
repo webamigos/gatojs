@@ -52,15 +52,11 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next-intl/server", async () => {
-  const { createIntlMock } =
-    await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
-    locale: "pl",
-    failTranslations: false,
-    translationCalls: 0,
-  });
-});
+vi.mock(
+  "next-intl/server",
+  async () =>
+    (await import("./users-translations-double")).nextIntlServerDouble,
+);
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -206,7 +202,11 @@ describe("inviteUserCommand", () => {
 
     const result = await inviteUserCommand(validInput);
 
-    expect(result).toEqual({ success: false, error: "Brak uprawnień" });
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "Brak uprawnień",
+    });
     expect(mockAuthApi.signUpEmail).not.toHaveBeenCalled();
     expect(mockPrisma.invitation.create).not.toHaveBeenCalled();
   });
@@ -218,15 +218,15 @@ describe("inviteUserCommand", () => {
     expect(mockAuthApi.signUpEmail).not.toHaveBeenCalled();
   });
 
-  it("returns the schema message of the only invalid field, not the generic fallback", async () => {
+  it("answers core.invalid-input for a malformed email, not the raw schema message", async () => {
     const result = await inviteUserCommand({
       ...validInput,
       email: "not-an-email",
     });
 
-    expect(result).toEqual({ success: false, error: "Invalid email address" });
-    expect(result).not.toEqual({
+    expect(result).toEqual({
       success: false,
+      code: "core.invalid-input",
       error: "Nieprawidłowe dane",
     });
     expect(mockPrisma.invitation.create).not.toHaveBeenCalled();
@@ -246,6 +246,7 @@ describe("inviteUserCommand", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "users.invite-email-exists",
       error: "Użytkownik z tym adresem już istnieje",
     });
     expect(mockPrisma.invitation.create).not.toHaveBeenCalled();
@@ -428,6 +429,7 @@ describe("inviteUserCommand", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "users.invite-failed",
       error: "Nie udało się zaprosić użytkownika",
     });
     expect(mockLogger.error).toHaveBeenCalledWith(
@@ -628,6 +630,7 @@ describe("inviteUserCommand", () => {
 
       expect(result).toEqual({
         success: false,
+        code: "users.invite-failed",
         error: "Nie udało się zaprosić użytkownika",
       });
       expect(mockPrisma.invitation.delete).toHaveBeenCalledWith({
@@ -941,6 +944,7 @@ describe("inviteUserCommand", () => {
 
       expect(result).toEqual({
         success: false,
+        code: "users.invite-failed",
         error: "Nie udało się zaprosić użytkownika",
       });
       expect(seen).toEqual([true]);

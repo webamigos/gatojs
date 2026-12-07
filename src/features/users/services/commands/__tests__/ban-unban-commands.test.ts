@@ -91,7 +91,7 @@ import {
   ADMIN_CONTEXT,
   LOCALES,
   MEMBER_CONTEXT,
-  MESSAGES,
+  FAILURES,
   ORG_ID,
   OWNER_CONTEXT,
   SERVICE_MODE_RESULT,
@@ -390,10 +390,7 @@ describe("users.ban: state of the target", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.alreadySuspended[locale],
-      });
+      expect(result).toEqual(FAILURES.alreadySuspended[locale]);
       expectNothingHappened();
     },
   );
@@ -406,10 +403,7 @@ describe("users.ban: state of the target", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.alreadySuspended.pl);
   });
 
   it("refuses a target whose ban expires exactly now", async () => {
@@ -420,10 +414,7 @@ describe("users.ban: state of the target", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.alreadySuspended.pl);
   });
 
   it("bans a target whose ban expired a millisecond ago", async () => {
@@ -457,10 +448,7 @@ describe("users.ban: state of the target", () => {
 
     const second = await banUserCommand(BAN_INPUT);
 
-    expect(second).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(second).toEqual(FAILURES.alreadySuspended.pl);
     expect(emitted).toHaveLength(1);
     expect(accountActionLogs()).toHaveLength(1);
   });
@@ -481,10 +469,7 @@ describe("users.ban: the compare and set loses", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.alreadySuspended[locale],
-      });
+      expect(result).toEqual(FAILURES.alreadySuspended[locale]);
       expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
       expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
       expect(emitted).toEqual([]);
@@ -512,10 +497,7 @@ describe("users.ban: the compare and set loses", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget.pl,
-      });
+      expect(result).toEqual(FAILURES.superadminTarget.pl);
       expect(emitted).toEqual([]);
       expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
     },
@@ -541,10 +523,7 @@ describe("users.ban: the compare and set loses", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.alreadySuspended.pl);
   });
 
   it("answers already suspended when the re-read shows a plain admin", async () => {
@@ -554,10 +533,7 @@ describe("users.ban: the compare and set loses", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.alreadySuspended.pl);
   });
 
   it("answers already suspended when a superadmin actor lost the race against another ban of a superadmin", async () => {
@@ -568,10 +544,7 @@ describe("users.ban: the compare and set loses", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.alreadySuspended.pl);
   });
 
   it.each(LOCALES)(
@@ -584,10 +557,7 @@ describe("users.ban: the compare and set loses", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget[locale],
-      });
+      expect(result).toEqual(FAILURES.superadminTarget[locale]);
     },
   );
 });
@@ -601,10 +571,7 @@ describe("users.ban: failures", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.banFailed[locale],
-      });
+      expect(result).toEqual(FAILURES.banFailed[locale]);
       expect(emitted).toEqual([]);
       expect(mockLogger.info).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
@@ -619,10 +586,7 @@ describe("users.ban: failures", () => {
 
       const result = await banUserCommand(BAN_INPUT);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.banFailed[locale],
-      });
+      expect(result).toEqual(FAILURES.banFailed[locale]);
       expect(writeCalls()).toEqual([]);
       expect(emitted).toEqual([]);
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -652,7 +616,8 @@ describe("users.ban: failures", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "error-already-suspended",
+      code: "users.already-suspended",
+      error: "users.already-suspended",
     });
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
   });
@@ -747,10 +712,7 @@ describe("users.unban: state of the target", () => {
 
       const result = await unbanUserCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.notSuspended[locale],
-      });
+      expect(result).toEqual(FAILURES.notSuspended[locale]);
       expectNothingHappened();
     },
   );
@@ -763,10 +725,7 @@ describe("users.unban: state of the target", () => {
 
     const result = await unbanUserCommand({ userId: "u1" });
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.notSuspended.pl);
     expectNothingHappened();
   });
 
@@ -778,10 +737,7 @@ describe("users.unban: state of the target", () => {
 
     const result = await unbanUserCommand({ userId: "u1" });
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.notSuspended.pl);
     expectNothingHappened();
   });
 
@@ -795,10 +751,7 @@ describe("users.unban: state of the target", () => {
 
       const result = await unbanUserCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.notSuspended[locale],
-      });
+      expect(result).toEqual(FAILURES.notSuspended[locale]);
       expect(emitted).toEqual([]);
       expect(mockLogger.info).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
@@ -812,10 +765,7 @@ describe("users.unban: state of the target", () => {
 
     const second = await unbanUserCommand({ userId: "u1" });
 
-    expect(second).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(second).toEqual(FAILURES.notSuspended.pl);
     expect(emitted).toHaveLength(1);
   });
 
@@ -829,10 +779,7 @@ describe("users.unban: state of the target", () => {
 
       const result = await unbanUserCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.unbanFailed[locale],
-      });
+      expect(result).toEqual(FAILURES.unbanFailed[locale]);
       expect(emitted).toEqual([]);
       expect(mockLogger.info).not.toHaveBeenCalled();
     },
@@ -880,7 +827,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("a1"));
 
-      expect(result).toEqual({ success: false, error: MESSAGES.self[locale] });
+      expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
     });
 
@@ -894,7 +841,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("s1"));
 
-      expect(result).toEqual({ success: false, error: MESSAGES.self[locale] });
+      expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
     });
 
@@ -907,10 +854,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("s2"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget[locale],
-      });
+      expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
     });
 
@@ -923,10 +867,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("mixed-1"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget[locale],
-      });
+      expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
     });
 
@@ -935,10 +876,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("ghost"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.userNotFound[locale],
-      });
+      expect(result).toEqual(FAILURES.userNotFound[locale]);
       expectNothingHappened();
     });
 
@@ -991,10 +929,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         const result = await command.run(command.inputFor("u1"));
 
-        expect(result).toEqual({
-          success: false,
-          error: MESSAGES.denied[locale],
-        });
+        expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
         expectNothingHappened();
         const refusals = mockLogger.warn.mock.calls.filter(
@@ -1009,10 +944,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("u1"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.denied[locale],
-      });
+      expect(result).toEqual(FAILURES.denied[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -1022,10 +954,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("u1"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.impersonating[locale],
-      });
+      expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -1035,10 +964,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(command.inputFor("u1"));
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.impersonating[locale],
-      });
+      expect(result).toEqual(FAILURES.impersonating[locale]);
     });
   });
 
@@ -1131,10 +1057,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     ])("%s is reported as invalid data", async (_label, input) => {
       const result = await command.run(input);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.invalidInput[locale],
-      });
+      expect(result).toEqual(FAILURES.invalidInput[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -1177,10 +1100,7 @@ describe("users.ban: invalid input", () => {
 
       const result = await banUserCommand({ userId: "u1", reason: "" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.reasonRequired[locale],
-      });
+      expect(result).toEqual(FAILURES.reasonRequired[locale]);
       expectNothingHappened();
     },
   );
@@ -1188,10 +1108,7 @@ describe("users.ban: invalid input", () => {
   it("a whitespace-only reason is reported as reason required", async () => {
     const result = await banUserCommand({ userId: "u1", reason: "   " });
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.reasonRequired.pl,
-    });
+    expect(result).toEqual(FAILURES.reasonRequired.pl);
   });
 
   it.each(LOCALES)(
@@ -1204,10 +1121,7 @@ describe("users.ban: invalid input", () => {
         reason: "x".repeat(501),
       });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.reasonTooLong[locale],
-      });
+      expect(result).toEqual(FAILURES.reasonTooLong[locale]);
       expectNothingHappened();
     },
   );
@@ -1226,10 +1140,7 @@ describe("users.ban: invalid input", () => {
     async (duration) => {
       const result = await banUserCommand({ ...BAN_INPUT, duration });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.invalidInput.pl,
-      });
+      expect(result).toEqual(FAILURES.invalidInput.pl);
       expectNothingHappened();
     },
   );
@@ -1247,10 +1158,7 @@ describe("users.ban: invalid input", () => {
 
     const result = await banUserCommand(BAN_INPUT);
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.banFailed.en,
-    });
+    expect(result).toEqual(FAILURES.banFailed.en);
     expectNothingHappened();
   });
 
