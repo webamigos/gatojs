@@ -95,7 +95,7 @@ import {
 } from "@/test/integration/database";
 import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
-import { MESSAGES, SERVICE_MODE_TEXT } from "./account-command-fixtures";
+import { MESSAGES, SERVICE_MODE_RESULT } from "./account-command-fixtures";
 
 type Ids = { id: string };
 
@@ -407,7 +407,7 @@ describe("users command results follow the request locale", () => {
         banUserCommand({ userId: world.target.id, reason: "fraud" }),
       );
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULT);
     },
   );
 

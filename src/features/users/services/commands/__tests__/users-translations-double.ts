@@ -8,6 +8,17 @@ export const translationState: { locale: Locale; reject: boolean } = {
   reject: false,
 };
 
+const CORE_ERRORS: Record<Locale, Record<string, string>> = {
+  pl: {
+    "errors.service-mode-confirmation-required":
+      "Potwierdź zmianę w trybie serwisowym",
+  },
+  en: {
+    "errors.service-mode-confirmation-required":
+      "Confirm the change in service mode",
+  },
+};
+
 export const translationCalls: string[] = [];
 
 function usersMessages(locale: Locale): Record<string, string> {
@@ -23,9 +34,13 @@ export const nextIntlServerDouble = {
     if (translationState.reject) {
       throw new Error("translations unavailable");
     }
-    const table =
-      namespace === "users" ? usersMessages(translationState.locale) : {};
-    return (key: string) =>
-      (table as Record<string, string>)[key] ?? `${namespace}.${key}`;
+    const tables: Record<string, Record<string, string>> = {
+      users: usersMessages(translationState.locale),
+      core: CORE_ERRORS[translationState.locale],
+    };
+    const table = tables[namespace] ?? {};
+    return Object.assign((key: string) => table[key] ?? `${namespace}.${key}`, {
+      has: (key: string) => key in table,
+    });
   },
 };

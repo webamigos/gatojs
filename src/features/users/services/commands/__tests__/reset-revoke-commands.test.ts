@@ -112,7 +112,8 @@ import {
   MESSAGES,
   ORG_ID,
   OWNER_CONTEXT,
-  SERVICE_MODE_TEXT,
+  SERVICE_MODE_RESULT,
+  SERVICE_MODE_RESULTS,
   SESSION_OF,
   SUPERADMIN_MEMBER_CONTEXT,
   SUPERADMIN_SERVICE_CONTEXT,
@@ -748,7 +749,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         const result = await command.run(input);
 
-        expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+        expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
         expectNothingHappened();
       },
@@ -777,7 +778,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
         organizationId: "org-2",
       });
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULT);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -788,7 +789,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
         organizationId: ORG_ID,
       });
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULT);
       expectNothingHappened();
     });
   });
@@ -799,7 +800,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       organizationId: "org-2",
     });
 
-    expect(stale).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(stale).toEqual(SERVICE_MODE_RESULT);
     expectNothingHappened();
   });
 

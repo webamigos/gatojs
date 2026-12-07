@@ -16,7 +16,15 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -384,6 +392,7 @@ describe("deleteUploadCommand na bazie i storage", () => {
 
     expect(denied).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     expect(countAfterDenied).toBe(1);

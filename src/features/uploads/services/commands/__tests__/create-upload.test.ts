@@ -46,7 +46,15 @@ vi.mock("../../prepare-upload-body", async (importOriginal) => {
 
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({ redirect: mockRedirect }));
 vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: mockGetSession } },

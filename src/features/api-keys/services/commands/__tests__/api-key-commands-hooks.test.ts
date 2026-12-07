@@ -111,7 +111,15 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/navigation", () => ({ notFound: mockNotFound }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -342,6 +350,7 @@ describe.each(COMMANDS)(
 
       expect(result).toEqual({
         success: false,
+        code: "core.service-mode-confirmation-required",
         error: "Potwierdź zmianę w trybie serwisowym",
       });
       expect(before).not.toHaveBeenCalled();
