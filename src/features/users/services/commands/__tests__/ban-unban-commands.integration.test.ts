@@ -299,6 +299,7 @@ describe("users.ban on real Postgres", () => {
 
     expect(refused).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     expect((await userRow(world.target.id)).banned).toBe(false);
@@ -312,6 +313,7 @@ describe("users.ban on real Postgres", () => {
     );
     expect(wrongOrganization).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     expect((await userRow(world.target.id)).banned).toBe(false);
@@ -873,6 +875,7 @@ describe("users.unban on real Postgres", () => {
     );
     expect(refused).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     expect((await userRow(world.target.id)).banned).toBe(true);

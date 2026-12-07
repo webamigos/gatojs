@@ -5,6 +5,24 @@ import type { OperationResult } from "@/shared/types/common";
 
 export class DomainError extends Error {
   name = "DomainError";
+  code?: string;
+
+  constructor(message: string, options?: ErrorOptions & { code?: string }) {
+    super(message, options);
+    this.code = options?.code;
+  }
+}
+
+type CommandFallback = string | { code: string };
+
+function fallbackResult(fallback: CommandFallback): OperationResult<never> {
+  return typeof fallback === "string"
+    ? { success: false, error: fallback }
+    : { success: false, code: fallback.code, error: fallback.code };
+}
+
+function fallbackLabel(fallback: CommandFallback): string {
+  return typeof fallback === "string" ? fallback : fallback.code;
 }
 
 function isNextRedirect(error: unknown): boolean {
@@ -19,7 +37,7 @@ function isNextRedirect(error: unknown): boolean {
 
 export function handleCommandError(
   error: unknown,
-  defaultMessage: string,
+  fallback: CommandFallback,
 ): OperationResult<never> {
   if (isNextRedirect(error)) {
     throw error;
@@ -28,16 +46,15 @@ export function handleCommandError(
     throw error;
   }
   if (error instanceof DomainError) {
-    logger.warn(defaultMessage, { err: error });
-    return { success: false, error: error.message };
+    logger.warn(fallbackLabel(fallback), { err: error });
+    return error.code === undefined
+      ? { success: false, error: error.message }
+      : { success: false, code: error.code, error: error.code };
   }
   if (error instanceof ModuleDisabledError) {
-    logger.warn(defaultMessage, { err: error });
-    return { success: false, error: defaultMessage };
+    logger.warn(fallbackLabel(fallback), { err: error });
+    return fallbackResult(fallback);
   }
-  logger.error(defaultMessage, { err: error });
-  return {
-    success: false,
-    error: defaultMessage,
-  };
+  logger.error(fallbackLabel(fallback), { err: error });
+  return fallbackResult(fallback);
 }

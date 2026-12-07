@@ -114,7 +114,15 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
   getOrgContext: () => mockGetOrgContext(),
 }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -174,6 +182,7 @@ const DENIED = {
 const INVALID = { success: false, error: "Nieprawidłowa strefa czasowa" };
 const CONFIRM = {
   success: false,
+  code: "core.service-mode-confirmation-required",
   error: "Potwierdź zmianę w trybie serwisowym",
 };
 

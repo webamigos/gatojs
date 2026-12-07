@@ -44,7 +44,20 @@ export const MESSAGES = {
   },
 } as const;
 
-export const SERVICE_MODE_TEXT = "Potwierdź zmianę w trybie serwisowym";
+export const SERVICE_MODE_RESULTS = {
+  pl: {
+    success: false,
+    code: "core.service-mode-confirmation-required",
+    error: "Potwierdź zmianę w trybie serwisowym",
+  },
+  en: {
+    success: false,
+    code: "core.service-mode-confirmation-required",
+    error: "Confirm the change in service mode",
+  },
+} as const;
+
+export const SERVICE_MODE_RESULT = SERVICE_MODE_RESULTS.pl;
 
 export const ORG_ID = "org-1";
 

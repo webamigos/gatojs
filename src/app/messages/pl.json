@@ -47,5 +47,13 @@
     "dialog-description": "Zmieniasz dane organizacji {name} jako serwis Web Amigos.",
     "dialog-cancel": "Anuluj",
     "dialog-confirm": "Zmień"
+  },
+  "core": {
+    "errors": {
+      "service-mode-confirmation-required": "Potwierdź zmianę w trybie serwisowym",
+      "session-expired": "Sesja wygasła. Zaloguj się ponownie.",
+      "denied": "Brak uprawnień",
+      "invalid-input": "Nieprawidłowe dane"
+    }
   }
 }

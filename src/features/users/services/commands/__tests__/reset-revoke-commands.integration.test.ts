@@ -67,7 +67,7 @@ import {
 import { auth } from "@/shared/lib/auth";
 import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
-import { MESSAGES, SERVICE_MODE_TEXT } from "./account-command-fixtures";
+import { MESSAGES, SERVICE_MODE_RESULT } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 
 type Ids = { id: string };
@@ -280,8 +280,8 @@ describe("users.revoke-sessions on real Postgres", () => {
       ),
     );
 
-    expect(refused).toEqual({ success: false, error: SERVICE_MODE_TEXT });
-    expect(wrongOrg).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(refused).toEqual(SERVICE_MODE_RESULT);
+    expect(wrongOrg).toEqual(SERVICE_MODE_RESULT);
     expect(await sessionCount(world.target.id)).toBe(1);
 
     const accepted = await as(world.superadminHeaders, () =>
@@ -438,7 +438,7 @@ describe("users.send-password-reset on real Postgres", () => {
       sendPasswordResetCommand({ userId: world.target.id }),
     );
 
-    expect(refused).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(refused).toEqual(SERVICE_MODE_RESULT);
     expect(await resetRowsFor(world.target.id)).toEqual([]);
     expect(mockSendMail).not.toHaveBeenCalled();
 

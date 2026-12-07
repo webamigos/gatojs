@@ -95,7 +95,7 @@ import {
 } from "@/test/integration/database";
 import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
-import { MESSAGES, SERVICE_MODE_TEXT } from "./account-command-fixtures";
+import { MESSAGES, SERVICE_MODE_RESULTS } from "./account-command-fixtures";
 
 type Ids = { id: string };
 
@@ -399,15 +399,15 @@ describe("users command results follow the request locale", () => {
   });
 
   it.each(REQUESTS)(
-    "the core service mode text is not a key and comes back unchanged for %s",
-    async (path) => {
+    "the core service mode code is resolved in the request locale for %s",
+    async (path, locale) => {
       requestState.path = path;
 
       const result = await as(world.superadminHeaders, () =>
         banUserCommand({ userId: world.target.id, reason: "fraud" }),
       );
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
     },
   );
 

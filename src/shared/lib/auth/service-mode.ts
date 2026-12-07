@@ -6,9 +6,14 @@ export type ServiceModeConfirmation = {
   organizationId: string;
 };
 
+const SERVICE_MODE_CONFIRMATION_CODE =
+  "core.service-mode-confirmation-required";
+
 export class ServiceModeConfirmationError extends DomainError {
   constructor() {
-    super("Potwierdź zmianę w trybie serwisowym");
+    super(SERVICE_MODE_CONFIRMATION_CODE, {
+      code: SERVICE_MODE_CONFIRMATION_CODE,
+    });
     this.name = "ServiceModeConfirmationError";
   }
 }

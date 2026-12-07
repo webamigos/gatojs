@@ -25,7 +25,15 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -654,6 +662,7 @@ describe("klucze API na prawdziwej bazie", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     const row = await prisma.apiKey.findUniqueOrThrow({
@@ -675,6 +684,7 @@ describe("klucze API na prawdziwej bazie", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "core.service-mode-confirmation-required",
       error: "Potwierdź zmianę w trybie serwisowym",
     });
     expect(
