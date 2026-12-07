@@ -75,6 +75,7 @@ vi.mock("@/modules.client.generated", () => ({
         "users.worker",
         "users.callback",
         "users.callback-garbage",
+        "users.callback-logged",
         "users.missing-message",
         "users.legacy-invalid",
         "users.coded-denied",
