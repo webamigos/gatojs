@@ -7,5 +7,9 @@
   "description": "Manage your details and password.",
   "save-name": "Save",
   "name-saved": "Name saved",
-  "name-invalid": "Enter a name (1 to 100 characters)."
+  "name-invalid": "Enter a name (1 to 100 characters).",
+  "errors": {
+    "name-invalid": "Enter your full name (1 to 100 characters).",
+    "name-save-failed": "Could not save your name."
+  }
 }

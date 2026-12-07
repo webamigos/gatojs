@@ -51,5 +51,8 @@
   "change-password-submit": "Zmień hasło",
   "error-new-passwords-mismatch": "Nowe hasła nie są identyczne",
   "error-new-password-too-short": "Nowe hasło musi mieć co najmniej 8 znaków",
-  "error-current-password-required": "Podaj aktualne hasło"
+  "error-current-password-required": "Podaj aktualne hasło",
+  "errors": {
+    "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło."
+  }
 }
