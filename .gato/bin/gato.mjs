@@ -23265,7 +23265,11 @@ function coreRangeMismatches(state) {
   if (installed === void 0) {
     return [];
   }
-  return Object.values(state.modules).flatMap(({ manifest }) => {
+  const entries = [
+    ...Object.values(state.modules),
+    ...Object.values(state.projectModules)
+  ];
+  return entries.flatMap(({ manifest }) => {
     try {
       assertCoreSatisfies([manifest], installed);
       return [];
@@ -24604,11 +24608,15 @@ async function update(options) {
   }
   assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
+  const targetCoreVersion = target.manifests.find(
+    (manifest) => manifest.name === "core"
+  ).version;
   assertCoreSatisfies(
-    target.manifests,
-    target.manifests.find(
-      (manifest) => manifest.name === "core"
-    ).version
+    [
+      ...target.manifests,
+      ...Object.values(state.projectModules).map((entry2) => entry2.manifest)
+    ],
+    targetCoreVersion
   );
   const recordedHashes2 = Object.assign(
     {},
@@ -27030,7 +27038,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.25.0"
+  version: "0.25.1"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

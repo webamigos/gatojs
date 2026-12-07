@@ -470,13 +470,17 @@ export async function update(
   }
   assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
+  const targetCoreVersion = (
+    target.manifests.find(
+      (manifest) => manifest.name === "core",
+    ) as ModuleManifest
+  ).version;
   assertCoreSatisfies(
-    target.manifests,
-    (
-      target.manifests.find(
-        (manifest) => manifest.name === "core",
-      ) as ModuleManifest
-    ).version,
+    [
+      ...target.manifests,
+      ...Object.values(state.projectModules).map((entry) => entry.manifest),
+    ],
+    targetCoreVersion,
   );
   const recordedHashes = Object.assign(
     {},

@@ -17,12 +17,12 @@ function javascriptFiles(directory: string): string[] {
 }
 
 describe("installed bullmq", () => {
-  it("is 6.7.10", () => {
+  it("is 6.7.12", () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(bullmqRoot, "package.json"), "utf8"),
     );
 
-    expect(manifest).toMatchObject({ version: "6.7.10" });
+    expect(manifest).toMatchObject({ version: "6.7.12" });
   });
 
   it("types deduplication with keepLastIfActive", () => {

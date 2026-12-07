@@ -126,7 +126,11 @@ function coreRangeMismatches(state: GatoState): string[] {
   if (installed === undefined) {
     return [];
   }
-  return Object.values(state.modules).flatMap(({ manifest }) => {
+  const entries = [
+    ...Object.values(state.modules),
+    ...Object.values(state.projectModules),
+  ];
+  return entries.flatMap(({ manifest }) => {
     try {
       assertCoreSatisfies([manifest], installed);
       return [];
