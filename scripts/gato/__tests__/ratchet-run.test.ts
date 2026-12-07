@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runRatchet } from "../ratchet";
+import { runRatchet } from "../ratchet/run";
 
 const directories: string[] = [];
 
@@ -98,6 +98,7 @@ function run(
     today: "2026-12-07",
     openRatchetPrs: () => overrides.openRatchetPrs ?? 0,
     lastPrDate: () => overrides.lastPrDate,
+    sourcesChangedAt: () => undefined,
     write: (line: string) => lines.push(line),
   });
   return { code, output: lines.join("\n") };

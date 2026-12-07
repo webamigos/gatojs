@@ -600,3 +600,339 @@ describe("allowedEntrySource.candidates age", () => {
     );
   });
 });
+
+describe("candidate fields", () => {
+  const empty = {
+    root: ".",
+    legacyAllowlist: [] as string[],
+    strykerBreak: 75,
+  };
+
+  it("exposes the source ids in registry order", async () => {
+    const { ratchetSources } = await import("../ratchet/sources");
+    expect(ratchetSources.map((source) => source.id)).toEqual([
+      "allowed",
+      "critical",
+      "break",
+      "legacy",
+    ]);
+  });
+
+  it("builds an allowed candidate with exact fields and the per-file count as cost", () => {
+    const candidates = allowedEntrySource.candidates({
+      ...empty,
+      gate: {
+        critical: [],
+        allowed: [
+          entry("src/shared/lib/auth/a.ts", "StringLiteral", "equivalent: q"),
+          entry("src/shared/lib/auth/a.ts", "BooleanLiteral", "log only: q"),
+          entry("src/b/solo.ts", "ObjectLiteral", "covered by a new test"),
+        ],
+      },
+    });
+    expect(candidates).toEqual([
+      {
+        source: "allowed",
+        id: "allowed:src/shared/lib/auth/a.ts:StringLiteral",
+        label: "allowed src/shared/lib/auth/a.ts StringLiteral",
+        cost: 2,
+        ageDays: 0,
+        killable: false,
+        securitySensitive: true,
+      },
+      {
+        source: "allowed",
+        id: "allowed:src/shared/lib/auth/a.ts:BooleanLiteral",
+        label: "allowed src/shared/lib/auth/a.ts BooleanLiteral",
+        cost: 2,
+        ageDays: 0,
+        killable: false,
+        securitySensitive: true,
+      },
+      {
+        source: "allowed",
+        id: "allowed:src/b/solo.ts:ObjectLiteral",
+        label: "allowed src/b/solo.ts ObjectLiteral",
+        cost: 1,
+        ageDays: 0,
+        killable: true,
+        securitySensitive: false,
+      },
+    ]);
+  });
+
+  it("builds a critical candidate with exact fields", () => {
+    expect(
+      criticalPrefixSource.candidates({
+        ...empty,
+        gate: { critical: [], allowed: [] },
+        mutateFiles: [{ path: "src/b/big.ts", mutants: 9 }],
+      }),
+    ).toEqual([
+      {
+        source: "critical",
+        id: "critical:src/b/big.ts",
+        label: "critical src/b/big.ts",
+        cost: 9,
+        ageDays: 0,
+        killable: true,
+        securitySensitive: false,
+      },
+    ]);
+  });
+
+  it("builds a break candidate with exact fields and none without a report", () => {
+    const gate = { critical: [], allowed: [] };
+    expect(strykerBreakSource.candidates({ ...empty, gate })).toEqual([]);
+    expect(
+      strykerBreakSource.candidates({
+        ...empty,
+        gate,
+        report: {
+          score: 80,
+          generatedAt: "2026-12-07T10:00:00Z",
+          sourcesChangedAt: "2026-12-06T10:00:00Z",
+        },
+      }),
+    ).toEqual([
+      {
+        source: "break",
+        id: "break:76",
+        label: "break 75 -> 76",
+        cost: 1,
+        ageDays: 0,
+        killable: true,
+        securitySensitive: false,
+      },
+    ]);
+  });
+
+  it("builds a legacy candidate with exact fields", () => {
+    expect(
+      legacyAllowlistSource.candidates({
+        ...empty,
+        gate: { critical: [], allowed: [] },
+        legacyAllowlist: ["kit"],
+      }),
+    ).toEqual([
+      {
+        source: "legacy",
+        id: "legacy:kit",
+        label: "legacy allowlist kit",
+        cost: 1,
+        ageDays: 0,
+        killable: true,
+        securitySensitive: false,
+      },
+    ]);
+  });
+
+  it("does not throw when the report was generated exactly when the sources changed", () => {
+    expect(
+      strykerBreakSource.candidates({
+        ...empty,
+        gate: { critical: [], allowed: [] },
+        report: {
+          score: 80,
+          generatedAt: "2026-12-06T10:00:00Z",
+          sourcesChangedAt: "2026-12-06T10:00:00Z",
+        },
+      }),
+    ).toHaveLength(1);
+  });
+
+  it("throws the exact stale message when the report is one second older", () => {
+    expect(() =>
+      strykerBreakSource.candidates({
+        ...empty,
+        gate: { critical: [], allowed: [] },
+        report: {
+          score: 80,
+          generatedAt: "2026-12-06T09:59:59Z",
+          sourcesChangedAt: "2026-12-06T10:00:00Z",
+        },
+      }),
+    ).toThrow(/^stale mutation report: rerun npm run test:mutation first$/);
+  });
+
+  it("gives zero age to a future-dated entry and to a missing today", () => {
+    const gate = {
+      critical: [],
+      allowed: [entry("src/a/x.ts", "StringLiteral", "covered")],
+    };
+    expect(
+      allowedEntrySource.candidates({
+        ...empty,
+        gate,
+        today: "2026-12-07",
+        entryDate: () => "2026-12-10",
+      })[0].ageDays,
+    ).toBe(0);
+    expect(
+      allowedEntrySource.candidates({
+        ...empty,
+        gate,
+        entryDate: () => "2026-11-07",
+      })[0].ageDays,
+    ).toBe(0);
+  });
+});
+
+describe("security path detection", () => {
+  const flagged = (file: string) =>
+    allowedEntrySource.candidates({
+      root: ".",
+      strykerBreak: 75,
+      legacyAllowlist: [],
+      gate: { critical: [], allowed: [entry(file, "StringLiteral", "q")] },
+    })[0].securitySensitive;
+
+  it.each([
+    "auth/x.ts",
+    "src/auth",
+    "src/shared/lib/auth/x.ts",
+    "src/shared/lib/tenant-scope/x.ts",
+    "packages/crypto/src/x.ts",
+    "src/features/encryption/services/x.ts",
+  ])("flags %s", (file) => {
+    expect(flagged(file)).toBe(true);
+  });
+
+  it.each(["src/authz/x.ts", "src/myauth/x.ts", "src/b/x.ts", "authx/y.ts"])(
+    "does not flag %s",
+    (file) => {
+      expect(flagged(file)).toBe(false);
+    },
+  );
+});
+
+describe("apply failures", () => {
+  it("throws when the allowed entry is not in the gate", () => {
+    const root = fixture();
+    const missing: Candidate = {
+      source: "allowed",
+      id: "allowed:src/zzz.ts:StringLiteral",
+      label: "x",
+      cost: 1,
+      ageDays: 0,
+      killable: true,
+      securitySensitive: false,
+    };
+    expect(() => allowedEntrySource.apply(missing, root)).toThrow(
+      /^no allowed entry for allowed:src\/zzz\.ts:StringLiteral$/,
+    );
+    expect(readJson(root, "mutation-gate.json").allowed).toEqual(entries);
+  });
+
+  it("throws when the legacy object is not in ALLOWLIST", () => {
+    const root = fixture();
+    const missing: Candidate = {
+      source: "legacy",
+      id: "legacy:nope",
+      label: "x",
+      cost: 1,
+      ageDays: 0,
+      killable: true,
+      securitySensitive: false,
+    };
+    expect(() => legacyAllowlistSource.apply(missing, root)).toThrow(
+      /^no legacy allowlist object for nope$/,
+    );
+  });
+});
+
+describe("legacyAllowlistSource.apply exact text", () => {
+  const original = `export const ALLOWLIST: AllowEntry[] = [
+  { path: "a", kind: "directory", reason: "ra" },
+  {
+    path: "b",
+    kind: "file",
+    reason: "rb",
+  },
+  { path: "c", kind: "file", reason: "rc" },
+];
+`;
+
+  function legacyFixture(source: string): string {
+    const root = fixture({
+      floor: { ...baseFloor, legacyAllowlist: ["a", "b", "c"] },
+    });
+    writeFileSync(path.join(root, "scripts/gato/legacy-names.ts"), source);
+    return root;
+  }
+
+  function removed(id: string, source = original): string {
+    const root = legacyFixture(source);
+    legacyAllowlistSource.apply(
+      {
+        source: "legacy",
+        id,
+        label: id,
+        cost: 1,
+        ageDays: 0,
+        killable: true,
+        securitySensitive: false,
+      },
+      root,
+    );
+    return readFileSync(
+      path.join(root, "scripts/gato/legacy-names.ts"),
+    ).toString();
+  }
+
+  it("removes the first single-line entry", () => {
+    expect(removed("legacy:a")).toBe(`export const ALLOWLIST: AllowEntry[] = [
+  {
+    path: "b",
+    kind: "file",
+    reason: "rb",
+  },
+  { path: "c", kind: "file", reason: "rc" },
+];
+`);
+  });
+
+  it("removes the middle multi-line entry", () => {
+    expect(removed("legacy:b")).toBe(`export const ALLOWLIST: AllowEntry[] = [
+  { path: "a", kind: "directory", reason: "ra" },
+  { path: "c", kind: "file", reason: "rc" },
+];
+`);
+  });
+
+  it("removes the last entry", () => {
+    expect(removed("legacy:c")).toBe(`export const ALLOWLIST: AllowEntry[] = [
+  { path: "a", kind: "directory", reason: "ra" },
+  {
+    path: "b",
+    kind: "file",
+    reason: "rb",
+  },
+];
+`);
+  });
+
+  it("removes an entry that has no trailing comma", () => {
+    const source = `export const ALLOWLIST: AllowEntry[] = [
+  { path: "a", kind: "directory", reason: "ra" },
+  { path: "z", kind: "file", reason: "rz" }
+];
+`;
+    expect(removed("legacy:z", source))
+      .toBe(`export const ALLOWLIST: AllowEntry[] = [
+  { path: "a", kind: "directory", reason: "ra" },
+];
+`);
+  });
+
+  it("removes the only entry", () => {
+    const source = `export const ALLOWLIST: AllowEntry[] = [
+  { path: "z", kind: "file", reason: "rz" },
+];
+`;
+    expect(removed("legacy:z", source))
+      .toBe(`export const ALLOWLIST: AllowEntry[] = [
+];
+`);
+  });
+});

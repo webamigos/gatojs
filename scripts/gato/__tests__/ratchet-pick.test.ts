@@ -211,3 +211,20 @@ describe("excludeSkipped", () => {
     expect(result.map((item) => item.id)).toEqual(["x", "y"]);
   });
 });
+
+describe("classifyReason strictness", () => {
+  it("does not treat a reason that merely mentions equivalent as equivalent", () => {
+    expect(classifyReason("not equivalent: needs a test")).toBe("killable");
+  });
+
+  it("matches the equivalent prefix case-insensitively", () => {
+    expect(classifyReason("Equivalent: x")).toBe("equivalent");
+  });
+
+  it("matches log and config as whole words only", () => {
+    expect(classifyReason("blogger text")).toBe("killable");
+    expect(classifyReason("reconfigured")).toBe("killable");
+    expect(classifyReason("the log text is not a contract")).toBe("log");
+    expect(classifyReason("a deliberate Config constant")).toBe("config");
+  });
+});

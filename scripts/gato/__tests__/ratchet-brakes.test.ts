@@ -161,3 +161,29 @@ describe("parseSkipFile", () => {
     ).toThrow(SkipFileError);
   });
 });
+
+describe("SkipFileError", () => {
+  function thrown(text: string): Error {
+    try {
+      parseSkipFile(text, "x.json");
+    } catch (error) {
+      return error as Error;
+    }
+    throw new Error("did not throw");
+  }
+
+  it("is named SkipFileError", () => {
+    expect(thrown("{").name).toBe("SkipFileError");
+    expect(new SkipFileError("m").name).toBe("SkipFileError");
+  });
+
+  it("keeps the parser reason after the path for invalid JSON", () => {
+    expect(thrown("{").message).toMatch(/^Invalid x\.json: .*JSON/);
+  });
+
+  it("keeps the schema reason after the path for a wrong shape", () => {
+    expect(thrown('{"failures":{},"skipped":"x"}').message).toMatch(
+      /^Invalid x\.json: .*skipped/s,
+    );
+  });
+});
