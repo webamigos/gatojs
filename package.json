@@ -10,6 +10,7 @@
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
   },
   "scripts": {
+    "predev": "tsx scripts/dev-database-hint.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
