@@ -185,7 +185,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T2. `users` commands use codes; remove `translateUsersResult`
 
-**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
