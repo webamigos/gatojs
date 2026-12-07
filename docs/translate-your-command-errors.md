@@ -14,7 +14,7 @@ Decision record: [ADR-88](adrs/88-command-errors-are-codes-translated-on-the-ser
 
    Shared codes use the `core` prefix and `src/app/messages/{pl,en}.json`.
 
-2. **Declare the codes.** Replace `failureMessage`, `deniedMessage` and `invalidInputMessage` with `failureCode`, `deniedCode` and `invalidInputCode(error)` in `defineCommand`. The prefix must be the command's module or `core`; `defineCommand` throws at definition time otherwise.
+2. **Declare the codes.** Replace `failureMessage`, `deniedMessage` and `invalidInputMessage` with `failureCode`, `deniedCode` and `invalidInputCode(error)` in `defineCommand`. The prefix must be the command's module or `core`. `defineCommand` validates the static `failureCode` and `deniedCode` at definition time and throws on a wrong prefix; the code an `invalidInputCode` function returns is checked at run time, where a rejected code is logged and the failure fallback is returned.
 
 3. **Return or throw a code.** Return `failure("reports.export-failed")` for an inline failure, or throw `codedError("reports.export-failed")`. Both come from `src/shared/lib/commands/command-errors.ts`. A one-argument `new DomainError("text")` still works and stays legacy text.
 
