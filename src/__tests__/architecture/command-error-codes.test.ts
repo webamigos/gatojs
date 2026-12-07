@@ -4,10 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { CORE_MODULE_KEYS } from "@/test/core-modules";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const featuresRoot = path.join(repoRoot, "src/features");
 const appMessagesRoot = path.join(repoRoot, "src/app/messages");
+
+const stateFile = path.join(repoRoot, ".gato/state.json");
+const FEATURE_GLOB = /^src\/features\/([^/]+)\//;
 
 const ALLOWLIST: readonly string[] = [];
 
@@ -118,13 +122,44 @@ function findViolationsInSource(file: string, source: string): Violation[] {
   return violations;
 }
 
-function commandFilesUnder(featuresDir: string): string[] {
+interface StateEntry {
+  manifest?: { files?: string[] };
+}
+
+function gatoOwnedFeatures(statePath: string): Set<string> {
+  const owned = new Set<string>(CORE_MODULE_KEYS);
+  if (!fs.existsSync(statePath)) {
+    return owned;
+  }
+  const state = JSON.parse(fs.readFileSync(statePath, "utf8")) as {
+    modules?: Record<string, StateEntry>;
+  };
+  for (const [key, entry] of Object.entries(state.modules ?? {})) {
+    owned.add(key);
+    for (const file of entry.manifest?.files ?? []) {
+      const feature = FEATURE_GLOB.exec(file)?.[1];
+      if (feature) {
+        owned.add(feature);
+      }
+    }
+  }
+  return owned;
+}
+
+function commandFilesUnder(
+  featuresDir: string,
+  ownedFeatures?: ReadonlySet<string>,
+): string[] {
   if (!fs.existsSync(featuresDir)) {
     return [];
   }
   return fs
     .readdirSync(featuresDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        (!ownedFeatures || ownedFeatures.has(entry.name)),
+    )
     .flatMap((entry) => {
       const commandsDir = path.join(
         featuresDir,
@@ -148,8 +183,11 @@ function commandFilesUnder(featuresDir: string): string[] {
     .sort();
 }
 
-function findCommandViolations(featuresDir: string): Violation[] {
-  return commandFilesUnder(featuresDir).flatMap((file) =>
+function findCommandViolations(
+  featuresDir: string,
+  ownedFeatures?: ReadonlySet<string>,
+): Violation[] {
+  return commandFilesUnder(featuresDir, ownedFeatures).flatMap((file) =>
     findViolationsInSource(
       path.relative(featuresDir, file),
       fs.readFileSync(file, "utf8"),
@@ -385,6 +423,73 @@ describe("command error guard on fixture command files", () => {
   });
 });
 
+describe("command error guard scope from .gato/state.json", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "command-scope-"));
+    const commands = path.join(dir, "src/features/invoices/services/commands");
+    fs.mkdirSync(commands, { recursive: true });
+    fs.writeFileSync(
+      path.join(commands, "create.ts"),
+      `export const a = { error: "Nie udało się" };`,
+    );
+    fs.mkdirSync(path.join(dir, ".gato"), { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  function scan(state: unknown): Violation[] {
+    const statePath = path.join(dir, ".gato/state.json");
+    fs.writeFileSync(statePath, JSON.stringify(state));
+    return findCommandViolations(
+      path.join(dir, "src/features"),
+      gatoOwnedFeatures(statePath),
+    );
+  }
+
+  const entry = { manifest: { files: ["src/features/invoices/**"] } };
+
+  it("does not flag a command file of a feature listed under projectModules", () => {
+    expect(scan({ modules: {}, projectModules: { invoices: entry } })).toEqual(
+      [],
+    );
+  });
+
+  it("flags the same command file when the feature is listed under modules", () => {
+    expect(
+      scan({ modules: { invoices: entry }, projectModules: {} }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("flags the file when a module owns the feature only through its files entries", () => {
+    expect(
+      scan({
+        modules: { billing: entry },
+        projectModules: {},
+      }).map((violation) => violation.rule),
+    ).toEqual([2, 1, 4]);
+  });
+
+  it("does not flag an unlisted feature", () => {
+    expect(scan({})).toEqual([]);
+  });
+
+  it("flags a core feature without any state entry", () => {
+    const commands = path.join(dir, "src/features/users/services/commands");
+    fs.mkdirSync(commands, { recursive: true });
+    fs.writeFileSync(
+      path.join(commands, "ban.ts"),
+      `export const x = "Pełne";`,
+    );
+    expect(scan({}).map((violation) => violation.file)).toEqual([
+      path.join("users", "services", "commands", "ban.ts"),
+    ]);
+  });
+});
+
 describe("code parity between pl and en", () => {
   let dir: string;
 
@@ -445,11 +550,15 @@ describe("the repository", () => {
   });
 
   it("has no hard-coded text in any command file", () => {
-    expect(findCommandViolations(featuresRoot)).toEqual([]);
+    expect(
+      findCommandViolations(featuresRoot, gatoOwnedFeatures(stateFile)),
+    ).toEqual([]);
   });
 
   it("scans at least one command file", () => {
-    expect(commandFilesUnder(featuresRoot).length).toBeGreaterThan(0);
+    expect(
+      commandFilesUnder(featuresRoot, gatoOwnedFeatures(stateFile)).length,
+    ).toBeGreaterThan(0);
   });
 
   it("has the same error codes in pl and en everywhere", () => {
