@@ -474,12 +474,12 @@ describe("users.set-role: failures", () => {
     expect(mockTx.user.updateMany).not.toHaveBeenCalled();
   });
 
-  it("a write that matches no row is reported as a failure and not as success", async () => {
+  it("a write that matches no row is reported as the set-role failure and not as success", async () => {
     mockTx.user.updateMany.mockResolvedValue({ count: 0 });
 
     const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
 
-    expect(result.success).toBe(false);
+    expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 });
