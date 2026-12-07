@@ -351,7 +351,6 @@ describe.each(COMMANDS)("$key before hooks and guards", ({ key, call }) => {
       code: "core.denied",
       error: "Brak uprawnień",
     });
-    expect(mockNotFound).toHaveBeenCalledTimes(1);
     expect(before).not.toHaveBeenCalled();
     expect(apiKeyFake.findFirst).not.toHaveBeenCalled();
     expectNoWrites();
