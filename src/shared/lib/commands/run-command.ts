@@ -2,16 +2,27 @@ import { moduleCommandHooks } from "@/server-registry.generated";
 import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { getOrgContext, type OrgContext } from "@/shared/lib/auth/org-context";
 import { can, moduleByKey } from "@/shared/lib/auth/permissions";
-import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import {
+  checkModuleAccess,
+  requireModuleAccess,
+} from "@/shared/lib/auth/require-module-access";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
+import { logger } from "@/shared/lib/logger";
 import { emitEvent, eventOrigin } from "@/shared/lib/events";
 import type { EventName } from "@/shared/lib/events/define-events";
 import {
   isModuleEnabled,
   requireModuleEnabled,
 } from "@/shared/lib/modules/require-module-enabled";
+import type { z } from "zod";
 import type { OperationResult } from "@/shared/types/common";
 import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
+import {
+  codedError,
+  failure,
+  isDeclaredCodeShape,
+  resolveCommandResult,
+} from "./command-errors";
 import {
   CommandError,
   hasModulePrefix,
@@ -30,8 +41,42 @@ interface RecordedEvent {
   payload: unknown;
 }
 
-function deniedMessage(command: AnyCommand): string {
-  return command.deniedMessage ?? command.failureMessage;
+function deniedError(command: AnyCommand): DomainError {
+  if (command.deniedCode !== undefined) {
+    return codedError(command.deniedCode);
+  }
+  if (command.deniedMessage !== undefined) {
+    return new DomainError(command.deniedMessage);
+  }
+  return command.failureCode === undefined
+    ? new DomainError(command.failureMessage)
+    : codedError(command.failureCode);
+}
+
+function fallbackResult(command: AnyCommand): OperationResult<never> {
+  return command.failureCode === undefined
+    ? { success: false, error: command.failureMessage }
+    : failure(command.failureCode);
+}
+
+function invalidInputResult(
+  command: AnyCommand,
+  error: z.ZodError,
+): OperationResult<never> {
+  if (command.invalidInputCode !== undefined) {
+    const code = command.invalidInputCode(error);
+    if (isDeclaredCodeShape(code, command.module)) {
+      return failure(code);
+    }
+    logger.error(`invalid input code rejected for ${command.key}: ${code}`, {
+      code,
+    });
+    return fallbackResult(command);
+  }
+  if (command.invalidInputMessage !== undefined) {
+    return { success: false, error: command.invalidInputMessage(error) };
+  }
+  return fallbackResult(command);
 }
 
 const commandsByKey = new Map<string, AnyCommand>();
@@ -65,12 +110,23 @@ function assertDeclared(command: AnyCommand): void {
   }
 }
 
-async function sessionContext(command: AnyCommand): Promise<OrgContext> {
-  if (command.access === "module") {
+async function moduleContext(command: AnyCommand): Promise<OrgContext> {
+  if (command.deniedCode === undefined) {
     return requireModuleAccess(command.module);
   }
+  const context = await checkModuleAccess(command.module);
+  if (context === null) {
+    throw deniedError(command);
+  }
+  return context;
+}
+
+async function sessionContext(command: AnyCommand): Promise<OrgContext> {
+  if (command.access === "module") {
+    return moduleContext(command);
+  }
   if (command.access === "global-admin" && !(await getAdminUserOrNull())) {
-    throw new DomainError(deniedMessage(command));
+    throw deniedError(command);
   }
   return getOrgContext();
 }
@@ -137,17 +193,13 @@ async function execute(
   assertServiceModeConfirmed(sessionCtx, confirmation);
   const parsed = command.input.safeParse(input);
   if (!parsed.success) {
-    return {
-      success: false,
-      error:
-        command.invalidInputMessage?.(parsed.error) ?? command.failureMessage,
-    };
+    return invalidInputResult(command, parsed.error);
   }
   if (
     command.permission !== undefined &&
     !can(sessionCtx, command.permission)
   ) {
-    throw new DomainError(deniedMessage(command));
+    throw deniedError(command);
   }
   const context: CommandContext = Object.freeze({ ...sessionCtx });
   const original: CommandInput = { ...parsed.data };
@@ -181,7 +233,12 @@ async function runWithErrorHandling(
   try {
     return await execute(command, input, confirmation);
   } catch (error) {
-    return handleCommandError(error, command.failureMessage);
+    return handleCommandError(
+      error,
+      command.failureCode === undefined
+        ? command.failureMessage
+        : { code: command.failureCode },
+    );
   }
 }
 
@@ -196,9 +253,10 @@ export async function runCommand<
 ): Promise<R | OperationResult<never>> {
   const anyCommand = command as unknown as AnyCommand;
   const result = await runWithErrorHandling(anyCommand, input, confirmation);
+  const resolved = await resolveCommandResult(result);
   const translated =
     anyCommand.translateResult === undefined
-      ? result
-      : await anyCommand.translateResult(result);
+      ? resolved
+      : await anyCommand.translateResult(resolved);
   return translated as R;
 }

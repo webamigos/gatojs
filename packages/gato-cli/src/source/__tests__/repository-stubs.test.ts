@@ -23,11 +23,11 @@ function readJson(path: string): Record<string, unknown> {
 describe.runIf(repositoryRoot !== null)(
   "the compatibility stubs in the repository",
   () => {
-    it("kit/kit.json is the stub with the version of gato/gato.json and kitFormat 13", () => {
+    it("kit/kit.json is the stub with the version of gato/gato.json and kitFormat 14", () => {
       expect(readJson("kit/kit.json")).toStrictEqual({
         version: readJson("gato/gato.json").version,
         repo: "https://github.com/webamigos/gatojs.git",
-        kitFormat: 13,
+        kitFormat: 14,
         kitOnly: ["**"],
         placeholders: {
           projectName: "Gato Project",

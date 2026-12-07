@@ -1,0 +1,99 @@
+type Locale = "en" | "pl";
+
+const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
+  en: {
+    core: {
+      "errors.service-mode-confirmation-required":
+        "Confirm the change in service mode",
+      "errors.session-expired": "Your session has expired. Sign in again.",
+      "errors.denied": "You do not have permission",
+      "errors.invalid-input": "Invalid data",
+    },
+    organizations: {
+      "errors.invitation-invalid": "Invalid invitation",
+      "errors.sign-in-required": "Sign in to accept the invitation",
+      "errors.accept-failed": "Could not accept the invitation",
+      "errors.no-access": "You do not have access to this organization",
+      "errors.timezone-failed": "Could not change the time zone",
+      "errors.timezone-denied":
+        "You do not have permission to change the organization settings",
+      "errors.timezone-invalid": "Invalid time zone",
+    },
+    account: {
+      "errors.name-invalid": "Enter your full name (1 to 100 characters).",
+      "errors.name-save-failed": "Could not save your name.",
+    },
+    auth: {
+      "errors.password-change-failed":
+        "Could not change the password. Check your current password.",
+    },
+    users: {
+      "errors.self": "You cannot do this to your own account",
+      "errors.ban-failed": "Could not suspend the account",
+    },
+  },
+  pl: {
+    core: {
+      "errors.service-mode-confirmation-required":
+        "Potwierdź zmianę w trybie serwisowym",
+      "errors.session-expired": "Sesja wygasła. Zaloguj się ponownie.",
+      "errors.denied": "Brak uprawnień",
+      "errors.invalid-input": "Nieprawidłowe dane",
+    },
+    organizations: {
+      "errors.invitation-invalid": "Nieprawidłowe zaproszenie",
+      "errors.sign-in-required": "Zaloguj się, aby przyjąć zaproszenie",
+      "errors.accept-failed": "Nie udało się przyjąć zaproszenia",
+      "errors.no-access": "Brak dostępu do organizacji",
+      "errors.timezone-failed": "Nie udało się zmienić strefy czasowej",
+      "errors.timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
+      "errors.timezone-invalid": "Nieprawidłowa strefa czasowa",
+    },
+    account: {
+      "errors.name-invalid": "Podaj imię i nazwisko (od 1 do 100 znaków).",
+      "errors.name-save-failed": "Nie udało się zapisać imienia i nazwiska.",
+    },
+    auth: {
+      "errors.password-change-failed":
+        "Nie udało się zmienić hasła. Sprawdź aktualne hasło.",
+    },
+    users: {
+      "errors.self": "Nie możesz wykonać tej akcji na własnym koncie",
+      "errors.ban-failed": "Nie udało się zawiesić konta",
+    },
+  },
+};
+
+interface IntlState {
+  locale: Locale;
+  failTranslations: boolean;
+  translationCalls: number;
+}
+
+type TranslationsArgument = string | { namespace?: string; locale?: string };
+
+export function createIntlMock(state: IntlState) {
+  return {
+    getLocale: async () => state.locale,
+    getTranslations: async (argument?: TranslationsArgument) => {
+      state.translationCalls += 1;
+      if (state.failTranslations) {
+        throw new Error("translations unavailable");
+      }
+      const namespace =
+        typeof argument === "string" ? argument : (argument?.namespace ?? "");
+      const requested =
+        typeof argument === "object" ? argument.locale : undefined;
+      const locale: Locale =
+        requested === "pl" || requested === "en" ? requested : state.locale;
+      const table = MESSAGES[locale][namespace] ?? {};
+      const translate = (key: string) => table[key] ?? `${namespace}.${key}`;
+      return Object.assign(translate, {
+        has: (key: string) => key in table,
+        raw: translate,
+        rich: translate,
+        markup: translate,
+      });
+    },
+  };
+}

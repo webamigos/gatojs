@@ -53,5 +53,14 @@
   "timezone-saving": "Saving...",
   "toast-timezone-saved": "Timezone saved",
   "member-suspended": "Suspended",
-  "member-suspended-hint": "This account is suspended by an administrator"
+  "member-suspended-hint": "This account is suspended by an administrator",
+  "errors": {
+    "invitation-invalid": "Invalid invitation",
+    "sign-in-required": "Sign in to accept the invitation",
+    "accept-failed": "Could not accept the invitation",
+    "no-access": "You do not have access to this organization",
+    "timezone-failed": "Could not change the time zone",
+    "timezone-denied": "You do not have permission to change the organization settings",
+    "timezone-invalid": "Invalid time zone"
+  }
 }

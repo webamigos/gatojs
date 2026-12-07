@@ -23,7 +23,14 @@ const { mockTrackAudit, mockGetAdminUserOrNull, mockGetOrgContext, prefix } =
     };
   });
 
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
+vi.mock("next-intl/server", async () => {
+  const { createJobsIntlMock } = await import("./jobs-intl-fixture");
+  return createJobsIntlMock({
+    locale: "en",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw Object.assign(new Error("NEXT_REDIRECT"), {
@@ -227,7 +234,11 @@ describe.skipIf(!redisUrl)(
 
         const result = await retryJobCommand({ job: PRUNE, jobId: "w-1" });
 
-        expect(result.success).toBe(false);
+        expect(result).toEqual({
+          success: false,
+          code: "jobs.job-not-failed",
+          error: "The job is no longer failed",
+        });
         expect(auditedEvents()).toHaveLength(1);
         expect(auditedEvents()[0]).toMatchObject({
           action: "job.retried",
@@ -246,7 +257,11 @@ describe.skipIf(!redisUrl)(
       it("refuses an id that does not exist as not-found", async () => {
         const result = await retryJobCommand({ job: PRUNE, jobId: "ghost" });
 
-        expect(result.success).toBe(false);
+        expect(result).toEqual({
+          success: false,
+          code: "jobs.job-not-found",
+          error: "The job no longer exists",
+        });
         expect(auditedEvents()).toHaveLength(1);
         expect(auditedEvents()[0]?.newData).toEqual({
           outcome: "refused",

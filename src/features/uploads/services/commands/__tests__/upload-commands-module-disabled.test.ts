@@ -75,7 +75,14 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("../../storage", () => ({ deleteObject: mockDeleteObject }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
+  return createUploadsIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -159,6 +166,7 @@ describe("deleteUploadCommand with uploads disabled", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "uploads.delete-failed",
       error: "Nie udało się usunąć pliku",
     });
   });
@@ -202,6 +210,7 @@ describe("deleteUploadCommand with uploads disabled", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "uploads.delete-failed",
       error: "Nie udało się usunąć pliku",
     });
     expect(uploadStore.rows).toHaveLength(1);

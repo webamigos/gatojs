@@ -26,8 +26,8 @@ export const banUserSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(1, "error-reason-required")
-    .max(REASON_MAX_LENGTH, "error-reason-too-long"),
+    .min(1, "users.reason-required")
+    .max(REASON_MAX_LENGTH, "users.reason-too-long"),
   duration: z.enum(BAN_DURATIONS).default("indefinite"),
 });
 

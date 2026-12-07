@@ -39,5 +39,12 @@
   "deleted-success": "Key deleted",
   "revoke-confirm": "Revoke key “{name}”? Applications using it will lose access.",
   "delete-confirm": "Delete key “{name}”? This cannot be undone.",
-  "description": "Keys for the organization API. The secret is shown only once, when the key is created."
+  "description": "Keys for the organization API. The secret is shown only once, when the key is created.",
+  "errors": {
+    "create-failed": "Could not create the key",
+    "limit-reached": "The limit of 10 active keys has been reached",
+    "revoke-failed": "Could not revoke the key",
+    "delete-failed": "Could not delete the key",
+    "key-not-found": "Key not found"
+  }
 }

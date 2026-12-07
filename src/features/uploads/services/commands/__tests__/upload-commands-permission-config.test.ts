@@ -82,7 +82,14 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("../../storage", () => ({ deleteObject: mockDeleteObject }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
+  return createUploadsIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -136,6 +143,7 @@ const MEMBER_CONTEXT = {
 
 const NO_PERMISSION_ERROR = {
   success: false,
+  code: "uploads.delete-denied",
   error: "Brak uprawnień do usunięcia pliku",
 };
 

@@ -5,34 +5,31 @@ import { prisma } from "@/shared/lib/prisma";
 import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { logger } from "@/shared/lib/logger";
 import { can } from "@/shared/lib/auth/permissions";
+import { codedError, failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
-import { DomainError } from "@/shared/utils/error-handling";
 import type { OperationResult } from "@/shared/types/common";
 import { deleteObject } from "../storage";
-
-const DELETE_FAILED = "Nie udało się usunąć pliku";
-const NO_PERMISSION = "Brak uprawnień do usunięcia pliku";
 
 const deleteUpload = defineCommand({
   key: "uploads.delete",
   module: "uploads",
   access: "member",
   input: z.object({ id: z.uuid() }),
-  failureMessage: DELETE_FAILED,
+  failureCode: "uploads.delete-failed",
   events: ["uploads.deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const upload = await prisma.upload.findFirst({
       where: { id, organizationId: context.organizationId },
     });
     if (!upload) {
-      return { success: false, error: DELETE_FAILED };
+      return failure("uploads.delete-failed");
     }
     const allowed =
       upload.uploadedById === context.userId ||
       can(context, "uploads.delete-others");
     if (!allowed) {
-      throw new DomainError(NO_PERMISSION);
+      throw codedError("uploads.delete-denied");
     }
     await deleteObject(upload.key).catch((error: unknown) => {
       logger.error("upload deleteObject failed", {

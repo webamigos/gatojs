@@ -40,13 +40,14 @@ import {
   LEGACY_STATE_PATH,
   writeState,
 } from "../manifest/state.js";
-import type { GatoState } from "../manifest/schema.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, UpdatePlan } from "../update/plan.js";
 import { planReport, successHints } from "../update/report.js";
 import { readSourceSnapshot } from "../update/snapshot.js";
 import type { KitFile, SourceSnapshot } from "../update/snapshot.js";
+import { assertCoreSatisfies } from "../manifest/core-range.js";
 import { compareVersions } from "../update/version.js";
 import { missingDirectories } from "./add.js";
 import { insideProject, lstatIfExists, removeEmptyParents } from "./remove.js";
@@ -469,6 +470,14 @@ export async function update(
   }
   assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
+  assertCoreSatisfies(
+    target.manifests,
+    (
+      target.manifests.find(
+        (manifest) => manifest.name === "core",
+      ) as ModuleManifest
+    ).version,
+  );
   const recordedHashes = Object.assign(
     {},
     ...Object.values(state.modules).map((entry) => entry.files),

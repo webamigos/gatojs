@@ -17,6 +17,14 @@ export const MESSAGES = {
     pl: "Podaj powód zawieszenia",
     en: "Enter a reason for the suspension",
   },
+  sendResetFailed: {
+    pl: "Nie udało się wysłać linku do resetu hasła",
+    en: "Could not send the password reset link",
+  },
+  revokeFailed: {
+    pl: "Nie udało się unieważnić sesji",
+    en: "Could not revoke the sessions",
+  },
   reasonTooLong: {
     pl: "Powód może mieć najwyżej 500 znaków",
     en: "The reason can have at most 500 characters",
@@ -44,7 +52,207 @@ export const MESSAGES = {
   },
 } as const;
 
-export const SERVICE_MODE_TEXT = "Potwierdź zmianę w trybie serwisowym";
+export const FAILURES = {
+  banFailed: {
+    pl: {
+      success: false,
+      code: "users.ban-failed",
+      error: "Nie udało się zawiesić konta",
+    },
+    en: {
+      success: false,
+      code: "users.ban-failed",
+      error: "Could not suspend the account",
+    },
+  },
+  unbanFailed: {
+    pl: {
+      success: false,
+      code: "users.unban-failed",
+      error: "Nie udało się odwiesić konta",
+    },
+    en: {
+      success: false,
+      code: "users.unban-failed",
+      error: "Could not restore the account",
+    },
+  },
+  sendResetFailed: {
+    pl: {
+      success: false,
+      code: "users.send-reset-failed",
+      error: "Nie udało się wysłać linku do resetu hasła",
+    },
+    en: {
+      success: false,
+      code: "users.send-reset-failed",
+      error: "Could not send the password reset link",
+    },
+  },
+  revokeFailed: {
+    pl: {
+      success: false,
+      code: "users.revoke-failed",
+      error: "Nie udało się unieważnić sesji",
+    },
+    en: {
+      success: false,
+      code: "users.revoke-failed",
+      error: "Could not revoke the sessions",
+    },
+  },
+  denied: {
+    pl: { success: false, code: "core.denied", error: "Brak uprawnień" },
+    en: {
+      success: false,
+      code: "core.denied",
+      error: "You do not have permission",
+    },
+  },
+  invalidInput: {
+    pl: {
+      success: false,
+      code: "core.invalid-input",
+      error: "Nieprawidłowe dane",
+    },
+    en: { success: false, code: "core.invalid-input", error: "Invalid data" },
+  },
+  reasonRequired: {
+    pl: {
+      success: false,
+      code: "users.reason-required",
+      error: "Podaj powód zawieszenia",
+    },
+    en: {
+      success: false,
+      code: "users.reason-required",
+      error: "Enter a reason for the suspension",
+    },
+  },
+  reasonTooLong: {
+    pl: {
+      success: false,
+      code: "users.reason-too-long",
+      error: "Powód może mieć najwyżej 500 znaków",
+    },
+    en: {
+      success: false,
+      code: "users.reason-too-long",
+      error: "The reason can have at most 500 characters",
+    },
+  },
+  impersonating: {
+    pl: {
+      success: false,
+      code: "users.impersonating",
+      error: "Zakończ podszywanie się, aby zarządzać kontami",
+    },
+    en: {
+      success: false,
+      code: "users.impersonating",
+      error: "End impersonation to manage accounts",
+    },
+  },
+  userNotFound: {
+    pl: {
+      success: false,
+      code: "users.user-not-found",
+      error: "Nie znaleziono użytkownika",
+    },
+    en: {
+      success: false,
+      code: "users.user-not-found",
+      error: "User not found",
+    },
+  },
+  self: {
+    pl: {
+      success: false,
+      code: "users.self",
+      error: "Nie możesz wykonać tej akcji na własnym koncie",
+    },
+    en: {
+      success: false,
+      code: "users.self",
+      error: "You cannot do this to your own account",
+    },
+  },
+  superadminTarget: {
+    pl: {
+      success: false,
+      code: "users.superadmin-target",
+      error: "Konto serwisowe może zmieniać tylko superadmin",
+    },
+    en: {
+      success: false,
+      code: "users.superadmin-target",
+      error: "Only a superadmin can change a service account",
+    },
+  },
+  alreadySuspended: {
+    pl: {
+      success: false,
+      code: "users.already-suspended",
+      error: "Konto jest już zawieszone",
+    },
+    en: {
+      success: false,
+      code: "users.already-suspended",
+      error: "The account is already suspended",
+    },
+  },
+  notSuspended: {
+    pl: {
+      success: false,
+      code: "users.not-suspended",
+      error: "Konto nie jest zawieszone",
+    },
+    en: {
+      success: false,
+      code: "users.not-suspended",
+      error: "The account is not suspended",
+    },
+  },
+  inviteFailed: {
+    pl: {
+      success: false,
+      code: "users.invite-failed",
+      error: "Nie udało się zaprosić użytkownika",
+    },
+    en: {
+      success: false,
+      code: "users.invite-failed",
+      error: "Could not invite the user",
+    },
+  },
+  inviteEmailExists: {
+    pl: {
+      success: false,
+      code: "users.invite-email-exists",
+      error: "Użytkownik z tym adresem już istnieje",
+    },
+    en: {
+      success: false,
+      code: "users.invite-email-exists",
+      error: "A user with this address already exists",
+    },
+  },
+} as const;
+
+export const SERVICE_MODE_RESULTS = {
+  pl: {
+    success: false,
+    code: "core.service-mode-confirmation-required",
+    error: "Potwierdź zmianę w trybie serwisowym",
+  },
+  en: {
+    success: false,
+    code: "core.service-mode-confirmation-required",
+    error: "Confirm the change in service mode",
+  },
+} as const;
+
+export const SERVICE_MODE_RESULT = SERVICE_MODE_RESULTS.pl;
 
 export const ORG_ID = "org-1";
 

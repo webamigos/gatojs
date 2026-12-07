@@ -54,8 +54,8 @@ describe("suspension i18n files", () => {
   it.each(SUSPENSION_USER_KEYS)(
     "users defines %s with non-empty text in both locales",
     (key) => {
-      expect((usersPl as Record<string, string>)[key]).toMatch(/\S/);
-      expect((usersEn as Record<string, string>)[key]).toMatch(/\S/);
+      expect((usersPl as unknown as Record<string, string>)[key]).toMatch(/\S/);
+      expect((usersEn as unknown as Record<string, string>)[key]).toMatch(/\S/);
     },
   );
 

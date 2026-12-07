@@ -32,7 +32,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
-| i18n | `src/app/messages/`, `src/features/<x>/i18n/`; https://docs.gatojs.com/guides/i18n |
+| i18n | `src/app/messages/`, `src/features/<x>/i18n/`; command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
 | Mail | `src/shared/lib/mailer.ts`, `src/app/emails/`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |

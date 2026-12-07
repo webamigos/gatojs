@@ -61,7 +61,7 @@ import { buildUserAccountColumns } from "../user-account-columns";
 type Translate = Parameters<typeof buildUserAccountColumns>[0];
 
 const t = ((key: string) => `t:${key}`) as Translate;
-const plMessages: Record<string, string> = usersPl;
+const plMessages = usersPl as unknown as Record<string, string>;
 const tPl = ((key: string) => plMessages[key] ?? `missing:${key}`) as Translate;
 
 const SUPERADMIN_VIEWER = {
@@ -210,7 +210,7 @@ describe("kolumna roli", () => {
   });
 
   it("etykieta role-superadmin: PL „Serwis (Web Amigos)”, EN „Service (Web Amigos)”", () => {
-    const enMessages: Record<string, string> = usersEn;
+    const enMessages = usersEn as unknown as Record<string, string>;
 
     expect(plMessages["role-superadmin"]).toBe("Serwis (Web Amigos)");
     expect(enMessages["role-superadmin"]).toBe("Service (Web Amigos)");

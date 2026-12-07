@@ -1027,6 +1027,89 @@ function moduleFiles(manifest, files) {
   return matchFiles(manifest.files, files);
 }
 
+// src/manifest/core-range.ts
+var COMPARATOR = /^(>=|<=|>|<|=|\^|~)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+function upperBound(operator, parts) {
+  const [major, minor, patch] = parts;
+  if (operator === "~") {
+    return `${major}.${minor + 1}.0`;
+  }
+  if (operator !== "^") {
+    return null;
+  }
+  if (major > 0) {
+    return `${major + 1}.0.0`;
+  }
+  return minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`;
+}
+function boundsOf(comparator) {
+  const match = COMPARATOR.exec(comparator);
+  if (!match) {
+    return null;
+  }
+  const operator = match[1] ?? "=";
+  const parts = [match[2], match[3], match[4]].map(Number);
+  const version2 = parts.join(".");
+  if (operator === "^" || operator === "~") {
+    const upper = upperBound(operator, parts);
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<", version: upper }
+    ];
+  }
+  if (operator === "=") {
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<=", version: version2 }
+    ];
+  }
+  return [{ operator, version: version2 }];
+}
+function parseRange(range) {
+  const comparators = range.trim().split(/\s+/);
+  const bounds = [];
+  for (const comparator of comparators) {
+    const parsed = boundsOf(comparator);
+    if (!parsed) {
+      return null;
+    }
+    bounds.push(...parsed);
+  }
+  return bounds;
+}
+function isValidCoreRange(range) {
+  return parseRange(range) !== null;
+}
+function holds(bound, version2) {
+  const order = compareVersions(version2, bound.version);
+  switch (bound.operator) {
+    case ">=":
+      return order >= 0;
+    case ">":
+      return order > 0;
+    case "<=":
+      return order <= 0;
+    case "<":
+      return order < 0;
+  }
+}
+function satisfiesCoreRange(version2, range) {
+  const bounds = parseRange(range);
+  if (!bounds) {
+    throw new Error(`Invalid core range: ${range}`);
+  }
+  return bounds.every((bound) => holds(bound, version2));
+}
+function assertCoreSatisfies(manifests, coreVersion) {
+  for (const { name, requiresCore } of manifests) {
+    if (requiresCore !== void 0 && !satisfiesCoreRange(coreVersion, requiresCore)) {
+      throw new Error(
+        `module ${name} requires core ${requiresCore}, installed ${coreVersion}`
+      );
+    }
+  }
+}
+
 // src/generate/index.ts
 import { mkdir as mkdir4, readFile as readFile5, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
 import { dirname as dirname4, join as join6 } from "node:path";
@@ -1169,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13];
+var SUPPORTED_GATO_FORMATS = [13, 14];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1183,7 +1266,8 @@ var SUPPORTED_BASE_FORMATS = [
   10,
   11,
   12,
-  13
+  13,
+  14
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -20916,6 +21000,9 @@ var moduleManifestSchema = external_exports.object({
   version: external_exports.string().min(1),
   description: external_exports.string(),
   requires: external_exports.array(external_exports.string()).default([]),
+  requiresCore: external_exports.string().refine(isValidCoreRange, {
+    message: "requiresCore must be a version range"
+  }).optional(),
   files: external_exports.array(external_exports.string()).default([]),
   dependencies: external_exports.record(external_exports.string(), external_exports.string()).default({}),
   devDependencies: external_exports.record(external_exports.string(), external_exports.string()).default({}),
@@ -22014,6 +22101,16 @@ async function pathOccupied(path2) {
     throw error62;
   }
 }
+async function readFileIfPresent(path2) {
+  try {
+    return await readFile7(path2, "utf8");
+  } catch (error62) {
+    if (isAbsent(error62)) {
+      return null;
+    }
+    throw error62;
+  }
+}
 async function removeModuleFile(path2) {
   try {
     await rm(path2);
@@ -22040,10 +22137,15 @@ async function rollbackAdd(input2) {
       path: directory,
       run: () => rmdir2(join9(projectDir, directory))
     })),
-    {
-      path: PACKAGE_JSON2,
-      run: () => restoreFile(join9(projectDir, PACKAGE_JSON2), input2.originalPackageJson)
-    },
+    ...input2.originalPackageJson === null ? [] : [
+      {
+        path: PACKAGE_JSON2,
+        run: () => restoreFile(
+          join9(projectDir, PACKAGE_JSON2),
+          input2.originalPackageJson ?? ""
+        )
+      }
+    ],
     {
       path: GATO_STATE_PATH,
       run: () => restoreFile(join9(projectDir, GATO_STATE_PATH), input2.originalKitState)
@@ -22074,6 +22176,11 @@ async function add(options) {
   const toAdd = resolveModules([module], manifests).filter(
     (manifest) => !(manifest.name in state.modules)
   );
+  const coreVersion = (state.modules.core ?? toAdd.find((manifest) => manifest.name === "core"))?.version;
+  if (coreVersion === void 0) {
+    throw new Error("Core is not installed and is not part of this run");
+  }
+  assertCoreSatisfies(toAdd, coreVersion);
   const available = await assemblableFiles(kitDir, config2);
   const filesByModule = toAdd.map((manifest) => ({
     manifest,
@@ -22097,7 +22204,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   };
   const modules = { ...state.modules };
   const packageJsonPath = join9(projectDir, PACKAGE_JSON2);
-  const originalPackageJson = await readFile7(packageJsonPath, "utf8");
+  const originalPackageJson = await readFileIfPresent(packageJsonPath);
   const originalKitState = await readFile7(
     join9(projectDir, GATO_STATE_PATH),
     "utf8"
@@ -22114,6 +22221,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
         config: config2,
         names
       });
+      packageJson ??= await readFile7(packageJsonPath, "utf8");
       modules[manifest.name] = {
         version: manifest.version,
         manifest,
@@ -22126,7 +22234,9 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
       }
       packageJson = addDependencies(packageJson, manifest);
     }
-    await writeFile4(packageJsonPath, packageJson);
+    if (packageJson !== null) {
+      await writeFile4(packageJsonPath, packageJson);
+    }
     await writeState(projectDir, { ...state, modules });
   } catch (error62) {
     await rollbackAdd({
@@ -23150,6 +23260,20 @@ async function readIfExists4(path2) {
     throw error62;
   }
 }
+function coreRangeMismatches(state) {
+  const installed = state.modules.core?.version;
+  if (installed === void 0) {
+    return [];
+  }
+  return Object.values(state.modules).flatMap(({ manifest }) => {
+    try {
+      assertCoreSatisfies([manifest], installed);
+      return [];
+    } catch (error62) {
+      return [`  ${error62.message}`];
+    }
+  });
+}
 async function doctorFiles(options) {
   const { projectDir } = options;
   const state = await readState(projectDir);
@@ -23161,9 +23285,11 @@ async function doctorFiles(options) {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli
   });
+  const coreMismatches = coreRangeMismatches(state);
   options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
-  return { exitCode };
+  coreMismatches.forEach((line) => options.log(line));
+  return { exitCode: coreMismatches.length > 0 ? 1 : exitCode };
 }
 var SCHEDULE_CONFIG_FILE = "src/gato.config.ts";
 var FEATURES_DIR = "src/features";
@@ -23402,7 +23528,7 @@ function parseVersion2(value) {
 function compareVersions2(a, b) {
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
-function upperBound(operator, [major, minor, patch]) {
+function upperBound2(operator, [major, minor, patch]) {
   if (operator === "~") {
     return [major, minor + 1, 0];
   }
@@ -23421,7 +23547,7 @@ function rangeExcludes(range, running) {
   const trimmed = range.trim();
   const operator = OPERATOR.test(trimmed) ? trimmed.slice(0, 1) : "";
   const lower = parseVersion2(trimmed.slice(operator.length));
-  return lower !== null && (compareVersions2(running, lower) < 0 || compareVersions2(running, upperBound(operator, lower)) >= 0);
+  return lower !== null && (compareVersions2(running, lower) < 0 || compareVersions2(running, upperBound2(operator, lower)) >= 0);
 }
 function migrateCliDependency(pkg, runningVersion) {
   const devDependencies = asRecord(pkg.devDependencies) ?? {};
@@ -24478,6 +24604,12 @@ async function update(options) {
   }
   assertTargetFormat(target);
   assertRequirementsInstalled(state, target);
+  assertCoreSatisfies(
+    target.manifests,
+    target.manifests.find(
+      (manifest) => manifest.name === "core"
+    ).version
+  );
   const recordedHashes2 = Object.assign(
     {},
     ...Object.values(state.modules).map((entry2) => entry2.files)
@@ -26898,7 +27030,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.24.1"
+  version: "0.25.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

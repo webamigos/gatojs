@@ -4,10 +4,7 @@ import { accountActionRefusal } from "@/shared/lib/auth/account-action-policy";
 import { isGlobalAdmin, type UserRole } from "@/shared/lib/auth/roles";
 import type { CommandContext } from "@/shared/lib/commands/define-command";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  ACCOUNT_ACTION_MESSAGES,
-  type UsersMessageKey,
-} from "../../contracts/user-suspension.messages";
+import { ACCOUNT_ACTION_CODES } from "../../contracts/user-suspension.messages";
 
 export interface AccountActionTarget {
   id: string;
@@ -18,12 +15,11 @@ export interface AccountActionTarget {
 }
 
 export type AccountActionResolution =
-  | { ok: false; error: UsersMessageKey }
-  | { ok: true; target: AccountActionTarget };
+  { ok: false; code: string } | { ok: true; target: AccountActionTarget };
 
-const REFUSAL_MESSAGES = {
-  self: ACCOUNT_ACTION_MESSAGES.self,
-  "superadmin-target": ACCOUNT_ACTION_MESSAGES.superadminTarget,
+const REFUSAL_CODES = {
+  self: ACCOUNT_ACTION_CODES.self,
+  "superadmin-target": ACCOUNT_ACTION_CODES.superadminTarget,
 } as const;
 
 export async function resolveAccountAction(input: {
@@ -31,10 +27,10 @@ export async function resolveAccountAction(input: {
   context: CommandContext;
 }): Promise<AccountActionResolution> {
   if ((await getImpersonatedByUserId()) !== null) {
-    return { ok: false, error: ACCOUNT_ACTION_MESSAGES.impersonating };
+    return { ok: false, code: ACCOUNT_ACTION_CODES.impersonating };
   }
   if (!isGlobalAdmin(input.context.userRole)) {
-    return { ok: false, error: ACCOUNT_ACTION_MESSAGES.denied };
+    return { ok: false, code: ACCOUNT_ACTION_CODES.denied };
   }
   const row = await prisma.user.findUnique({
     where: { id: input.userId },
@@ -47,7 +43,7 @@ export async function resolveAccountAction(input: {
     },
   });
   if (row === null) {
-    return { ok: false, error: ACCOUNT_ACTION_MESSAGES.notFound };
+    return { ok: false, code: ACCOUNT_ACTION_CODES.notFound };
   }
   const target: AccountActionTarget = {
     ...row,
@@ -60,7 +56,7 @@ export async function resolveAccountAction(input: {
     targetRole: target.role,
   });
   if (refusal !== null) {
-    return { ok: false, error: REFUSAL_MESSAGES[refusal] };
+    return { ok: false, code: REFUSAL_CODES[refusal] };
   }
   return { ok: true, target };
 }

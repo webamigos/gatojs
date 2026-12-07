@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 type Locale = "pl" | "en";
 
 export const translationState: { locale: Locale; reject: boolean } = {
@@ -8,13 +5,66 @@ export const translationState: { locale: Locale; reject: boolean } = {
   reject: false,
 };
 
-export const translationCalls: string[] = [];
+const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
+  pl: {
+    core: {
+      "errors.service-mode-confirmation-required":
+        "Potwierdź zmianę w trybie serwisowym",
+      "errors.session-expired": "Sesja wygasła. Zaloguj się ponownie.",
+      "errors.denied": "Brak uprawnień",
+      "errors.invalid-input": "Nieprawidłowe dane",
+    },
+    users: {
+      "errors.invite-failed": "Nie udało się zaprosić użytkownika",
+      "errors.invite-email-exists": "Użytkownik z tym adresem już istnieje",
+      "errors.impersonation-log-failed":
+        "Nie udało się zapisać zdarzenia impersonacji",
+      "errors.ban-failed": "Nie udało się zawiesić konta",
+      "errors.unban-failed": "Nie udało się odwiesić konta",
+      "errors.send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
+      "errors.revoke-failed": "Nie udało się unieważnić sesji",
+      "errors.reason-required": "Podaj powód zawieszenia",
+      "errors.reason-too-long": "Powód może mieć najwyżej 500 znaków",
+      "errors.impersonating": "Zakończ podszywanie się, aby zarządzać kontami",
+      "errors.user-not-found": "Nie znaleziono użytkownika",
+      "errors.self": "Nie możesz wykonać tej akcji na własnym koncie",
+      "errors.superadmin-target":
+        "Konto serwisowe może zmieniać tylko superadmin",
+      "errors.already-suspended": "Konto jest już zawieszone",
+      "errors.not-suspended": "Konto nie jest zawieszone",
+    },
+  },
+  en: {
+    core: {
+      "errors.service-mode-confirmation-required":
+        "Confirm the change in service mode",
+      "errors.session-expired": "Your session has expired. Sign in again.",
+      "errors.denied": "You do not have permission",
+      "errors.invalid-input": "Invalid data",
+    },
+    users: {
+      "errors.invite-failed": "Could not invite the user",
+      "errors.invite-email-exists": "A user with this address already exists",
+      "errors.impersonation-log-failed":
+        "Could not record the impersonation event",
+      "errors.ban-failed": "Could not suspend the account",
+      "errors.unban-failed": "Could not restore the account",
+      "errors.send-reset-failed": "Could not send the password reset link",
+      "errors.revoke-failed": "Could not revoke the sessions",
+      "errors.reason-required": "Enter a reason for the suspension",
+      "errors.reason-too-long": "The reason can have at most 500 characters",
+      "errors.impersonating": "End impersonation to manage accounts",
+      "errors.user-not-found": "User not found",
+      "errors.self": "You cannot do this to your own account",
+      "errors.superadmin-target":
+        "Only a superadmin can change a service account",
+      "errors.already-suspended": "The account is already suspended",
+      "errors.not-suspended": "The account is not suspended",
+    },
+  },
+};
 
-function usersMessages(locale: Locale): Record<string, string> {
-  return JSON.parse(
-    readFileSync(join(__dirname, "../../../i18n", `${locale}.json`), "utf8"),
-  ) as Record<string, string>;
-}
+export const translationCalls: string[] = [];
 
 export const nextIntlServerDouble = {
   getLocale: async () => translationState.locale,
@@ -23,9 +73,9 @@ export const nextIntlServerDouble = {
     if (translationState.reject) {
       throw new Error("translations unavailable");
     }
-    const table =
-      namespace === "users" ? usersMessages(translationState.locale) : {};
-    return (key: string) =>
-      (table as Record<string, string>)[key] ?? `${namespace}.${key}`;
+    const table = TABLES[translationState.locale][namespace] ?? {};
+    return Object.assign((key: string) => table[key] ?? `${namespace}.${key}`, {
+      has: (key: string) => key in table,
+    });
   },
 };

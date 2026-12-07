@@ -43,7 +43,11 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock(
+  "next-intl/server",
+  async () =>
+    (await import("./users-translations-double")).nextIntlServerDouble,
+);
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -106,6 +110,7 @@ describe("inviteUserCommand with users disabled", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "users.invite-failed",
       error: "Nie udało się zaprosić użytkownika",
     });
   });
@@ -123,13 +128,14 @@ describe("inviteUserCommand with users disabled", () => {
     expect(vi.mocked(revalidatePath)).not.toHaveBeenCalled();
   });
 
-  it("returns the generic failure, not Brak uprawnień, for a caller without the admin role", async () => {
+  it("returns the generic failure, not the denied result, for a caller without the admin role", async () => {
     mockGetAdminUserOrNull.mockResolvedValue(null);
 
     const result = await inviteUserCommand(validInput);
 
     expect(result).toEqual({
       success: false,
+      code: "users.invite-failed",
       error: "Nie udało się zaprosić użytkownika",
     });
   });

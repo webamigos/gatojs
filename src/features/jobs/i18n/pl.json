@@ -43,5 +43,15 @@
   "none": "brak",
   "message-retried": "Zadanie zakolejkowano do ponowienia",
   "message-triggered": "Harmonogram dodano do kolejki",
-  "message-failed": "Akcja nie powiodła się. Spróbuj ponownie."
+  "message-failed": "Akcja nie powiodła się. Spróbuj ponownie.",
+  "errors": {
+    "unknown-job": "Nieznane zadanie",
+    "job-not-found": "Zadanie już nie istnieje",
+    "job-not-failed": "Zadanie nie jest już nieudane",
+    "schedule-disabled": "Harmonogram jest wyłączony",
+    "run-now-failed": "Nie udało się uruchomić harmonogramu",
+    "run-now-denied": "Brak uprawnień do uruchamiania harmonogramów",
+    "retry-failed": "Nie udało się ponowić zadania",
+    "retry-denied": "Brak uprawnień do ponawiania zadań"
+  }
 }

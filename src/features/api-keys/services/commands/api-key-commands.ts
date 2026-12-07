@@ -1,12 +1,12 @@
 "use server";
 
 import { auditActor, trackAudit } from "@/shared/lib/audit";
+import { codedError } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import { endOfDayInTimeZone } from "@/shared/lib/timezone";
 import type { OperationResult } from "@/shared/types/common";
-import { DomainError } from "@/shared/utils/error-handling";
 import {
   apiKeyIdSchema,
   createApiKeySchema,
@@ -17,7 +17,6 @@ import { generateApiKey, hashApiKey } from "../api-key-secret";
 const MODULE_KEY = "api-keys";
 const ACTIVE_KEY_LIMIT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const KEY_NOT_FOUND = "Nie znaleziono klucza";
 
 async function findOrganizationKey(id: string, organizationId: string) {
   const key = await prisma.apiKey.findFirst({
@@ -25,7 +24,7 @@ async function findOrganizationKey(id: string, organizationId: string) {
     select: { name: true, displayPrefix: true, revokedAt: true },
   });
   if (key === null) {
-    throw new DomainError(KEY_NOT_FOUND);
+    throw codedError("api-keys.key-not-found");
   }
   return key;
 }
@@ -49,7 +48,8 @@ const createApiKey = defineCommand({
   module: MODULE_KEY,
   access: "module",
   input: createApiKeySchema(),
-  failureMessage: "Nie udało się utworzyć klucza",
+  failureCode: "api-keys.create-failed",
+  deniedCode: "core.denied",
   events: ["api-keys.created"],
   run: async (
     parsed,
@@ -69,7 +69,7 @@ const createApiKey = defineCommand({
         },
       });
       if (activeKeys >= ACTIVE_KEY_LIMIT) {
-        throw new DomainError("Osiągnięto limit 10 aktywnych kluczy");
+        throw codedError("api-keys.limit-reached");
       }
       return tx.apiKey.create({
         data: {
@@ -105,7 +105,8 @@ const revokeApiKey = defineCommand({
   module: MODULE_KEY,
   access: "module",
   input: apiKeyIdSchema,
-  failureMessage: "Nie udało się unieważnić klucza",
+  failureCode: "api-keys.revoke-failed",
+  deniedCode: "core.denied",
   events: ["api-keys.revoked"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const key = await findOrganizationKey(id, context.organizationId);
@@ -135,7 +136,8 @@ const deleteApiKey = defineCommand({
   module: MODULE_KEY,
   access: "module",
   input: apiKeyIdSchema,
-  failureMessage: "Nie udało się usunąć klucza",
+  failureCode: "api-keys.delete-failed",
+  deniedCode: "core.denied",
   events: ["api-keys.deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const key = await findOrganizationKey(id, context.organizationId);

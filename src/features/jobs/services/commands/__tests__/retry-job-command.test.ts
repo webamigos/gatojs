@@ -8,6 +8,7 @@ const {
   mockRetryFailedJob,
   mockEnqueueJob,
   auditState,
+  intlState,
 } = vi.hoisted(() => {
   process.env.REDIS_URL = "redis://localhost:6379";
   process.env.JOBS_PREFIX = "retry_unit_prefix";
@@ -18,6 +19,11 @@ const {
     mockRetryFailedJob: vi.fn(),
     mockEnqueueJob: vi.fn(),
     auditState: { settled: 0 },
+    intlState: {
+      locale: "en" as "en" | "pl",
+      failTranslations: false,
+      translationCalls: 0,
+    },
   };
 });
 
@@ -26,7 +32,10 @@ vi.mock("@/shared/lib/logger", () => ({
 }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
+vi.mock("next-intl/server", async () => {
+  const { createJobsIntlMock } = await import("./jobs-intl-fixture");
+  return createJobsIntlMock(intlState);
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -82,6 +91,8 @@ function auditedEvents(): Array<Record<string, unknown>> {
 }
 
 beforeEach(() => {
+  intlState.locale = "en";
+  intlState.failTranslations = false;
   auditState.settled = 0;
   mockTrackAudit.mockReset();
   mockTrackAudit.mockImplementation(async () => {
@@ -323,25 +334,51 @@ describe("retryJobCommand invalid input", () => {
 
 describe("retryJobCommand refusal results", () => {
   it.each([
-    ["not-found", "The job no longer exists"],
-    ["not-failed", "The job is no longer failed"],
+    ["not-found", "jobs.job-not-found", "The job no longer exists"],
+    ["not-failed", "jobs.job-not-failed", "The job is no longer failed"],
   ])(
-    "returns the %s refusal message after the audit write finished",
-    async (code, message) => {
-      mockRetryFailedJob.mockResolvedValue({ status: "refused", code });
+    "returns the %s refusal code and message after the audit write finished",
+    async (internal, code, message) => {
+      mockRetryFailedJob.mockResolvedValue({
+        status: "refused",
+        code: internal,
+      });
 
       const result = await retryJobCommand(INPUT);
 
-      expect(result).toEqual({ success: false, error: message });
+      expect(result).toEqual({ success: false, code, error: message });
       expect(auditState.settled).toBe(1);
+      expect(auditedEvents()[0]?.newData).toEqual({
+        outcome: "refused",
+        code: internal,
+      });
     },
   );
 
-  it("returns the unknown-job refusal message after the audit write finished", async () => {
+  it("returns the unknown-job refusal code and message after the audit write finished", async () => {
     const result = await retryJobCommand({ job: "ghost.job", jobId: "42" });
 
-    expect(result).toEqual({ success: false, error: "Unknown job" });
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.unknown-job",
+      error: "Unknown job",
+    });
     expect(auditState.settled).toBe(1);
+  });
+
+  it.each([
+    ["not-found", "Zadanie już nie istnieje"],
+    ["not-failed", "Zadanie nie jest już nieudane"],
+  ])("translates the %s refusal into Polish", async (internal, error) => {
+    intlState.locale = "pl";
+    mockRetryFailedJob.mockResolvedValue({
+      status: "refused",
+      code: internal,
+    });
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result.error).toBe(error);
   });
 
   it("builds the queue options from the jobs env", async () => {
@@ -351,5 +388,109 @@ describe("retryJobCommand refusal results", () => {
       connection: { url: "redis://localhost:6379" },
       prefix: "retry_unit_prefix",
     });
+  });
+});
+
+describe("retryJobCommand error codes", () => {
+  it.each([
+    ["member", { orgRole: "member", userRole: "user" }],
+    ["owner without a global role", { orgRole: "owner", userRole: "user" }],
+  ])("%s gets jobs.retry-denied in English", async (_label, roles) => {
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userId: "member-1",
+      ...roles,
+    });
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.retry-denied",
+      error: "You do not have permission to retry jobs",
+    });
+  });
+
+  it("a denied caller gets the Polish denial text", async () => {
+    intlState.locale = "pl";
+    mockGetAdminUserOrNull.mockResolvedValue(null);
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.retry-denied",
+      error: "Brak uprawnień do ponawiania zadań",
+    });
+  });
+
+  it("an unreachable queue gets jobs.retry-failed in English and Polish", async () => {
+    mockRetryFailedJob.mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const english = await retryJobCommand(INPUT);
+    intlState.locale = "pl";
+    const polish = await retryJobCommand(INPUT);
+
+    expect(english).toEqual({
+      success: false,
+      code: "jobs.retry-failed",
+      error: "Could not retry the job",
+    });
+    expect(polish).toEqual({
+      success: false,
+      code: "jobs.retry-failed",
+      error: "Nie udało się ponowić zadania",
+    });
+  });
+
+  it.each([{}, { job: "jobs.fixture-system" }, { job: "", jobId: "42" }, null])(
+    "invalid input %j gets jobs.retry-failed",
+    async (input) => {
+      const result = await retryJobCommand(input);
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.retry-failed",
+        error: "Could not retry the job",
+      });
+    },
+  );
+
+  it("service mode without confirmation gets the core code and retries nothing", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+
+    const result = await retryJobCommand(INPUT);
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Confirm the change in service mode",
+    });
+    expect(mockRetryFailedJob).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("a confirmation for another organization gets the core code and retries nothing", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+
+    const result = await retryJobCommand(INPUT, {
+      serviceModeConfirmed: true,
+      organizationId: "org-2",
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+    });
+    expect(mockRetryFailedJob).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ const {
   mockTrackAudit,
   mockNotFound,
   mockLogger,
+  intlState,
 } = vi.hoisted(() => {
   const PEPPER = "unit-test-pepper-".padEnd(48, "x");
   process.env.API_KEY_PEPPER = PEPPER;
@@ -37,6 +38,11 @@ const {
       throw new Error("NEXT_NOT_FOUND");
     }),
     mockLogger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+    intlState: {
+      locale: "pl" as "pl" | "en",
+      failTranslations: false,
+      translationCalls: 0,
+    },
   };
 });
 
@@ -54,7 +60,10 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/navigation", () => ({ notFound: mockNotFound }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createApiKeysIntlMock } = await import("./api-keys-intl-fixture");
+  return createApiKeysIntlMock(intlState);
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -94,6 +103,7 @@ const SERVICE_CONTEXT = {
 
 const SERVICE_MODE_ERROR = {
   success: false,
+  code: "core.service-mode-confirmation-required",
   error: "Potwierdź zmianę w trybie serwisowym",
 };
 
@@ -120,6 +130,8 @@ function createdData(): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  intlState.locale = "pl";
+  intlState.failTranslations = false;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   mockGetOrgContext.mockResolvedValue(OWNER_CONTEXT);
@@ -303,9 +315,36 @@ describe("createApiKeyCommand", () => {
 
     expect(result).toEqual({
       success: false,
+      code: "api-keys.limit-reached",
       error: "Osiągnięto limit 10 aktywnych kluczy",
     });
     expectNoWrites();
+  });
+
+  it("the 11th active key is refused with the English limit text", async () => {
+    intlState.locale = "en";
+    mockPrisma.apiKey.count.mockResolvedValue(10);
+
+    const result = await createApiKeyCommand(validInput);
+
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.limit-reached",
+      error: "The limit of 10 active keys has been reached",
+    });
+    expectNoWrites();
+  });
+
+  it("the limit check counts only the active organization's unrevoked, unexpired keys", async () => {
+    await createApiKeyCommand(validInput);
+
+    expect(mockPrisma.apiKey.count).toHaveBeenCalledWith({
+      where: {
+        organizationId: "org-1",
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: NOW } }],
+      },
+    });
   });
 
   it("przy 9 aktywnych kluczach pozwala utworzyć dziesiąty", async () => {
@@ -326,9 +365,9 @@ describe("createApiKeyCommand", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "Nie udało się utworzyć klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
-    expect(mockNotFound).toHaveBeenCalledTimes(1);
     expectNoWrites();
   });
 
@@ -396,13 +435,120 @@ describe("createApiKeyCommand", () => {
 
     const result = await createApiKeyCommand(validInput);
 
-    expect(result.success).toBe(false);
-    expect(result.data).toBeUndefined();
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.create-failed",
+      error: "Nie udało się utworzyć klucza",
+    });
     expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("a failing create reads in English when the request locale is en", async () => {
+    intlState.locale = "en";
+    mockPrisma.apiKey.create.mockRejectedValue(new Error("db down"));
+
+    const result = await createApiKeyCommand(validInput);
+
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.create-failed",
+      error: "Could not create the key",
+    });
+  });
+
+  it("a member gets the English core.denied text when the request locale is en", async () => {
+    intlState.locale = "en";
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      orgRole: "member",
+    });
+
+    const result = await createApiKeyCommand(validInput);
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "You do not have permission",
+    });
+    expectNoWrites();
+  });
+
+  it("service mode without confirmation reads in English when the request locale is en", async () => {
+    intlState.locale = "en";
+    mockGetOrgContext.mockResolvedValue(SERVICE_CONTEXT);
+
+    const result = await createApiKeyCommand(validInput);
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Confirm the change in service mode",
+    });
+    expectNoWrites();
   });
 });
 
 describe("revokeApiKeyCommand", () => {
+  it("a missing or foreign key returns api-keys.key-not-found in pl and en and writes nothing", async () => {
+    mockPrisma.apiKey.findFirst.mockResolvedValue(null);
+
+    const polish = await revokeApiKeyCommand({ id: KEY_ID });
+    intlState.locale = "en";
+    const english = await revokeApiKeyCommand({ id: KEY_ID });
+
+    expect(polish).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
+    expect(english).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Key not found",
+    });
+    expectNoWrites();
+  });
+
+  it("looks the key up by id and the active organization", async () => {
+    await revokeApiKeyCommand({ id: KEY_ID });
+
+    expect(mockPrisma.apiKey.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: KEY_ID, organizationId: "org-1" },
+      }),
+    );
+  });
+
+  it("a failing revoke write returns api-keys.revoke-failed in pl and en", async () => {
+    mockPrisma.apiKey.updateMany.mockRejectedValue(new Error("db down"));
+
+    const polish = await revokeApiKeyCommand({ id: KEY_ID });
+    intlState.locale = "en";
+    const english = await revokeApiKeyCommand({ id: KEY_ID });
+
+    expect(polish).toEqual({
+      success: false,
+      code: "api-keys.revoke-failed",
+      error: "Nie udało się unieważnić klucza",
+    });
+    expect(english).toEqual({
+      success: false,
+      code: "api-keys.revoke-failed",
+      error: "Could not revoke the key",
+    });
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("a revoke with a malformed id carries the revoke-failed code", async () => {
+    const result = await revokeApiKeyCommand({ id: "nie-uuid" });
+
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.revoke-failed",
+      error: "Nie udało się unieważnić klucza",
+    });
+  });
+
   it("odrzuca id, które nie jest uuid", async () => {
     const result = await revokeApiKeyCommand({ id: "nie-uuid" });
 
@@ -420,9 +566,9 @@ describe("revokeApiKeyCommand", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "Nie udało się unieważnić klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
-    expect(mockNotFound).toHaveBeenCalledTimes(1);
     expectNoWrites();
   });
 
@@ -437,6 +583,56 @@ describe("revokeApiKeyCommand", () => {
 });
 
 describe("deleteApiKeyCommand", () => {
+  it("a missing or foreign key returns api-keys.key-not-found in pl and en and deletes nothing", async () => {
+    mockPrisma.apiKey.findFirst.mockResolvedValue(null);
+
+    const polish = await deleteApiKeyCommand({ id: KEY_ID });
+    intlState.locale = "en";
+    const english = await deleteApiKeyCommand({ id: KEY_ID });
+
+    expect(polish).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
+    expect(english).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Key not found",
+    });
+    expectNoWrites();
+  });
+
+  it("looks the key up by id and the active organization", async () => {
+    await deleteApiKeyCommand({ id: KEY_ID });
+
+    expect(mockPrisma.apiKey.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: KEY_ID, organizationId: "org-1" },
+      }),
+    );
+  });
+
+  it("a failing delete write returns api-keys.delete-failed in pl and en", async () => {
+    mockPrisma.apiKey.deleteMany.mockRejectedValue(new Error("db down"));
+
+    const polish = await deleteApiKeyCommand({ id: KEY_ID });
+    intlState.locale = "en";
+    const english = await deleteApiKeyCommand({ id: KEY_ID });
+
+    expect(polish).toEqual({
+      success: false,
+      code: "api-keys.delete-failed",
+      error: "Nie udało się usunąć klucza",
+    });
+    expect(english).toEqual({
+      success: false,
+      code: "api-keys.delete-failed",
+      error: "Could not delete the key",
+    });
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
   it("odrzuca id, które nie jest uuid", async () => {
     const result = await deleteApiKeyCommand({ id: "nie-uuid" });
 
@@ -454,9 +650,9 @@ describe("deleteApiKeyCommand", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "Nie udało się usunąć klucza",
+      code: "core.denied",
+      error: "Brak uprawnień",
     });
-    expect(mockNotFound).toHaveBeenCalledTimes(1);
     expectNoWrites();
   });
 
@@ -538,6 +734,59 @@ function moveKeyToOtherOrganization() {
 function removeKeyByOtherRequest() {
   storedKeys = storedKeys.filter((key) => key.id !== KEY_ID);
 }
+
+function installOrganizationAwareLookup() {
+  mockPrisma.apiKey.findFirst.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => {
+      const row = storedKeys.find((key) => rowMatches(key, where));
+      return row ? { ...row } : null;
+    },
+  );
+}
+
+describe("api key commands against a key of another organization", () => {
+  it("revoke finds no key, reports key-not-found and leaves the foreign key active", async () => {
+    installKeyTable(() => undefined);
+    installOrganizationAwareLookup();
+    moveKeyToOtherOrganization();
+
+    const result = await revokeApiKeyCommand({ id: KEY_ID });
+
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
+    expect(storedKeys).toEqual([
+      expect.objectContaining({
+        id: KEY_ID,
+        organizationId: "org-2",
+        revokedAt: null,
+      }),
+    ]);
+    expect(mockPrisma.apiKey.updateMany).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it("delete finds no key, reports key-not-found and keeps the foreign row", async () => {
+    installKeyTable(() => undefined);
+    installOrganizationAwareLookup();
+    moveKeyToOtherOrganization();
+
+    const result = await deleteApiKeyCommand({ id: KEY_ID });
+
+    expect(result).toEqual({
+      success: false,
+      code: "api-keys.key-not-found",
+      error: "Nie znaleziono klucza",
+    });
+    expect(storedKeys).toEqual([
+      expect.objectContaining({ id: KEY_ID, organizationId: "org-2" }),
+    ]);
+    expect(mockPrisma.apiKey.deleteMany).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+});
 
 describe("revokeApiKeyCommand: zapis ograniczony do aktywnej organizacji", () => {
   it("unieważnia klucz aktywnej organizacji i zapisuje jedno zdarzenie api_key.revoked", async () => {

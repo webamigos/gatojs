@@ -103,7 +103,7 @@ No task bumps versions. The single bump is a small PR into `feat/command-error-c
 
 ## T1. Core seam: `code` on results, resolver, service-mode error
 
-**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-core` · **Depends on:** none · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
@@ -155,7 +155,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T1b. `requiresCore` in the module manifest
 
-**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/module-requires-core` · **Depends on:** T1 merged · **Status:** done · **Versions:** none (integration branch).
 
 Why: `requires` in `gato/modules/*.json` lists module names only (`packages/gato-cli/src/manifest/schema.ts`, `packages/gato-cli/src/assemble/resolve-modules.ts`), so nothing stops `api-keys`, `uploads` or `jobs` from being installed with a `core` that lacks the T1 API.
 
@@ -185,7 +185,7 @@ Gates: `npm run verify`; `gato-code-review`.
 
 ## T2. `users` commands use codes; remove `translateUsersResult`
 
-**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-users` · **Depends on:** T1b merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
@@ -224,7 +224,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T3. `organizations`, `account` and `auth` commands use codes
 
-**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-org-account-auth` · **Depends on:** T2 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 
@@ -259,7 +259,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T4. `api-keys` commands use codes
 
-**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-api-keys` · **Depends on:** T3 and T1b merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams: `src/features/api-keys/services/commands/api-key-commands.ts` (`failureCode`, `codedError("api-keys.limit-reached")`, and `findOrganizationKey` throws `codedError("api-keys.key-not-found")` instead of the Polish `KEY_NOT_FOUND` text); `src/features/api-keys/i18n/{pl,en}.json` `errors`; `src/features/api-keys/contracts/error-codes.ts` (`API_KEYS_ERROR_CODES`); `api-keys-manager.tsx` unchanged (reads `result.error`). `api-keys.json` gets `requiresCore` (T1b).
 
@@ -284,14 +284,14 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T5. `uploads` and `jobs` commands use codes
 
-**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `feat/command-error-codes-uploads-jobs` · **Depends on:** T4 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams: `src/features/uploads/services/commands/upload-commands.ts` (`DELETE_FAILED`, `NO_PERMISSION` -> `uploads.delete-failed`, `uploads.delete-denied`); `src/features/jobs/services/commands/{run-now,retry-job}-command.ts` (`failureCode`, `deniedCode`); `src/features/jobs/services/commands/job-attempt.ts` (`refusalResult(code)` returns `failure(...)` with one code per `JobRefusalCode`: `unknown-job` -> `jobs.unknown-job`, `not-found` -> `jobs.job-not-found`, `not-failed` -> `jobs.job-not-failed`, `schedule-disabled` -> `jobs.schedule-disabled`); `error-codes.ts` lists in both modules; `uploads.json` and `jobs.json` get `requiresCore` (T1b); both modules' `i18n/{pl,en}.json` `errors`.
 
 ### Behaviors
 
 1. Deleting an upload without the permission -> `{ success: false, code: "uploads.delete-denied", error: "You do not have permission to delete this file" }` (`en`) / `"Brak uprawnień do usunięcia pliku"` (`pl`).
-2. A failing delete (storage error) -> `code: "uploads.delete-failed"`, `"Could not delete the file"` / `"Nie udało się usunąć pliku"`; an upload of another organization is not deleted (isolation).
+2. A missing upload, an upload of another organization, or a failing record delete -> `code: "uploads.delete-failed"`, `"Could not delete the file"` / `"Nie udało się usunąć pliku"`; the other organization's upload is not deleted and the same result does not reveal that it exists (isolation). A failing storage delete stays best-effort: it is logged, the row is deleted, the audit entry and `uploads.deleted` are written and the command succeeds (unchanged behavior).
 3. `runNowCommand` as a member -> `code: "jobs.run-now-denied"`, `"You do not have permission to run schedules"` / `"Brak uprawnień do uruchamiania harmonogramów"`; a failing enqueue -> `code: "jobs.run-now-failed"`, `"Could not run the schedule"` / `"Nie udało się uruchomić harmonogramu"`.
 4. `retryJobCommand` as a member -> `code: "jobs.retry-denied"`, `"You do not have permission to retry jobs"` / `"Brak uprawnień do ponawiania zadań"`; failing retry -> `code: "jobs.retry-failed"`, `"Could not retry the job"` / `"Nie udało się ponowić zadania"`.
 5. `jobs-admin-view.tsx` shows `result.error` text for a failed command (component test, `en` literal `"Could not retry the job"`).
@@ -310,7 +310,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T6. Guard test, docs, ADR, release notes
 
-**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** todo · **Versions:** none (integration branch).
+**Branch:** `docs/command-error-codes` · **Depends on:** T5 merged · **Status:** done · **Versions:** none (integration branch).
 
 Seams:
 

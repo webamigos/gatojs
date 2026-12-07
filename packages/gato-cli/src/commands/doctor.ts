@@ -8,6 +8,8 @@ import type { JobsDoctorInput } from "../doctor/jobs.js";
 import { probeJobsRedis } from "../doctor/jobs-probe.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
+import { assertCoreSatisfies } from "../manifest/core-range.js";
+import type { GatoState } from "../manifest/schema.js";
 import { readState } from "../manifest/state.js";
 import {
   agentSkillNames,
@@ -119,6 +121,21 @@ async function readIfExists(path: string): Promise<Buffer | null> {
   }
 }
 
+function coreRangeMismatches(state: GatoState): string[] {
+  const installed = state.modules.core?.version;
+  if (installed === undefined) {
+    return [];
+  }
+  return Object.values(state.modules).flatMap(({ manifest }) => {
+    try {
+      assertCoreSatisfies([manifest], installed);
+      return [];
+    } catch (error) {
+      return [`  ${(error as Error).message}`];
+    }
+  });
+}
+
 export async function doctorFiles(options: {
   projectDir: string;
   mode?: FileProtectionMode;
@@ -137,9 +154,11 @@ export async function doctorFiles(options: {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli,
   });
+  const coreMismatches = coreRangeMismatches(state);
   options.log(targetEnvReportLine(options.env ?? process.env));
   lines.forEach((line) => options.log(line));
-  return { exitCode };
+  coreMismatches.forEach((line) => options.log(line));
+  return { exitCode: coreMismatches.length > 0 ? 1 : exitCode };
 }
 
 type JobsProbe = typeof probeJobsRedis;

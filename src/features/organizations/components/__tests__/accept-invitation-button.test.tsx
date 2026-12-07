@@ -36,7 +36,13 @@ function deferred<T>(): Deferred<T> {
 const SUCCESS = { success: true, data: { organizationId: "org-1" } };
 const FAILURE = {
   success: false,
+  code: "organizations.accept-failed",
   error: "Nie udało się przyjąć zaproszenia",
+};
+const FAILURE_EN = {
+  success: false,
+  code: "organizations.invitation-invalid",
+  error: "Invalid invitation",
 };
 
 describe("AcceptInvitationButton", () => {
@@ -220,5 +226,31 @@ describe("AcceptInvitationButton", () => {
     expect(mockPush).toHaveBeenCalledWith("/dashboard");
     expect(mockCommand).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the English translated error of the result and never the code", async () => {
+    mockCommand.mockResolvedValue(FAILURE_EN);
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent?.trim()).toBe("Invalid invitation");
+    expect(alert.textContent).not.toContain("organizations.");
+  });
+
+  it("falls back to the accept-failed text only when the result has no error", async () => {
+    mockCommand.mockResolvedValue({
+      success: false,
+      code: "organizations.accept-failed",
+    });
+    const user = userEvent.setup();
+    render(<AcceptInvitationButton invitationId="inv-1" />);
+
+    await user.click(screen.getByRole("button"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent?.trim()).toBe("accept-failed");
   });
 });

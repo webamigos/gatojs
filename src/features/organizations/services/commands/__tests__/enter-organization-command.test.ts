@@ -5,11 +5,18 @@ import {
   type FakeTables,
 } from "@/test/fake-prisma";
 
-const { database, mockGetSession, mockTrackAudit } = vi.hoisted(() => ({
-  database: { prisma: null as unknown as Record<string, unknown> },
-  mockGetSession: vi.fn(),
-  mockTrackAudit: vi.fn(),
-}));
+const { database, mockGetSession, mockTrackAudit, intlState } = vi.hoisted(
+  () => ({
+    database: { prisma: null as unknown as Record<string, unknown> },
+    mockGetSession: vi.fn(),
+    mockTrackAudit: vi.fn(),
+    intlState: {
+      locale: "pl" as "pl" | "en",
+      failTranslations: false,
+      translationCalls: 0,
+    },
+  }),
+);
 
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: new Proxy(
@@ -27,7 +34,11 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock(intlState);
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -43,7 +54,16 @@ vi.mock("@/shared/lib/logger", () => ({
 
 import { enterOrganizationCommand } from "../enter-organization-command";
 
-const ACCESS_DENIED = { success: false, error: "Brak dostępu do organizacji" };
+const ACCESS_DENIED = {
+  success: false,
+  code: "organizations.no-access",
+  error: "Brak dostępu do organizacji",
+};
+const ACCESS_DENIED_EN = {
+  success: false,
+  code: "organizations.no-access",
+  error: "You do not have access to this organization",
+};
 
 let tables: FakeTables;
 let prisma: FakePrisma;
@@ -134,7 +154,78 @@ describe("enterOrganizationCommand", () => {
   beforeEach(() => {
     mockGetSession.mockReset();
     mockTrackAudit.mockReset();
+    intlState.locale = "pl";
+    intlState.failTranslations = false;
     seed();
+  });
+
+  it("an organization of another tenant and a missing one give the same English result", async () => {
+    intlState.locale = "en";
+    signInAs(USERS.owner);
+
+    const foreign = await enterOrganizationCommand("org-b");
+    const missing = await enterOrganizationCommand("org-missing");
+
+    expect(foreign).toEqual(ACCESS_DENIED_EN);
+    expect(missing).toEqual(ACCESS_DENIED_EN);
+    expect(activeOrganizations()).toEqual(UNCHANGED);
+  });
+
+  it.each([
+    ["a number", 42],
+    ["an empty string", ""],
+    ["null", null],
+  ])("%s as the id gets the no-access code", async (_label, input) => {
+    signInAs(USERS.owner);
+
+    const result = await enterOrganizationCommand(input);
+
+    expect(result).toEqual(ACCESS_DENIED);
+  });
+
+  it("without a session the result carries the no-access code", async () => {
+    mockGetSession.mockResolvedValue(null);
+
+    const result = await enterOrganizationCommand("org-b");
+
+    expect(result).toEqual(ACCESS_DENIED);
+    expect(activeOrganizations()).toEqual(UNCHANGED);
+  });
+
+  it("a failing session write carries the no-access code and the English text", async () => {
+    intlState.locale = "en";
+    signInAs(USERS.superadmin);
+    const failure = async () => {
+      throw new Error("db down");
+    };
+    prisma.session.update.mockImplementation(failure);
+    prisma.session.updateMany.mockImplementation(failure);
+
+    const result = await enterOrganizationCommand("org-b");
+
+    expect(result).toEqual(ACCESS_DENIED_EN);
+  });
+
+  it("a superadmin without membership enters with no confirmation argument and no service mode refusal", async () => {
+    signInAs(USERS.superadmin);
+
+    const result = await enterOrganizationCommand("org-b");
+
+    expect(result).toEqual({ success: true });
+    expect(activeOrganizationOf(USERS.superadmin.id)).toBe("org-b");
+  });
+
+  it("when translations are unavailable the result carries the code as its text", async () => {
+    intlState.failTranslations = true;
+    signInAs(USERS.owner);
+
+    const result = await enterOrganizationCommand("org-b");
+
+    expect(result).toEqual({
+      success: false,
+      code: "organizations.no-access",
+      error: "organizations.no-access",
+    });
   });
 
   it("superadmin bez członkostwa wchodzi do istniejącej organizacji", async () => {

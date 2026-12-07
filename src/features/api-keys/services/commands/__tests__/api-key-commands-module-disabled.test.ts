@@ -63,7 +63,14 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/navigation", () => ({ notFound: mockNotFound }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createApiKeysIntlMock } = await import("./api-keys-intl-fixture");
+  return createApiKeysIntlMock({
+    locale: "pl",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -109,23 +116,43 @@ const validInput = {
   expiresInDays: null,
 };
 
-type CommandCall = () => Promise<{ success: boolean; error?: string }>;
+type CommandCall = () => Promise<{
+  success: boolean;
+  code?: string;
+  error?: string;
+}>;
 
-const COMMANDS: { key: string; call: CommandCall; failure: string }[] = [
+const COMMANDS: {
+  key: string;
+  call: CommandCall;
+  failure: { success: false; code: string; error: string };
+}[] = [
   {
     key: "api-keys.create",
     call: () => createApiKeyCommand(validInput),
-    failure: "Nie udało się utworzyć klucza",
+    failure: {
+      success: false,
+      code: "api-keys.create-failed",
+      error: "Nie udało się utworzyć klucza",
+    },
   },
   {
     key: "api-keys.revoke",
     call: () => revokeApiKeyCommand({ id: KEY_ID }),
-    failure: "Nie udało się unieważnić klucza",
+    failure: {
+      success: false,
+      code: "api-keys.revoke-failed",
+      error: "Nie udało się unieważnić klucza",
+    },
   },
   {
     key: "api-keys.delete",
     call: () => deleteApiKeyCommand({ id: KEY_ID }),
-    failure: "Nie udało się usunąć klucza",
+    failure: {
+      success: false,
+      code: "api-keys.delete-failed",
+      error: "Nie udało się usunąć klucza",
+    },
   },
 ];
 
@@ -148,7 +175,7 @@ describe.each(COMMANDS)("$key with api-keys disabled", ({ call, failure }) => {
   it("returns the command's failure message instead of throwing", async () => {
     const result = await call();
 
-    expect(result).toEqual({ success: false, error: failure });
+    expect(result).toEqual(failure);
   });
 
   it("stops before the session read, any hook and any Prisma call", async () => {
@@ -187,9 +214,21 @@ describe("api key commands with api-keys disabled in service mode", () => {
     ];
 
     expect(results).toEqual([
-      { success: false, error: "Nie udało się utworzyć klucza" },
-      { success: false, error: "Nie udało się unieważnić klucza" },
-      { success: false, error: "Nie udało się usunąć klucza" },
+      {
+        success: false,
+        code: "api-keys.create-failed",
+        error: "Nie udało się utworzyć klucza",
+      },
+      {
+        success: false,
+        code: "api-keys.revoke-failed",
+        error: "Nie udało się unieważnić klucza",
+      },
+      {
+        success: false,
+        code: "api-keys.delete-failed",
+        error: "Nie udało się usunąć klucza",
+      },
     ]);
     expect(mockGetOrgContext).not.toHaveBeenCalled();
     expect(hookSpy).not.toHaveBeenCalled();

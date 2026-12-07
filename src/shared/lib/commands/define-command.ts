@@ -11,6 +11,7 @@ import {
   type ModuleEntry,
 } from "@/shared/lib/modules/gato-config";
 import type { OperationResult } from "@/shared/types/common";
+import { isDeclaredCodeShape } from "./error-code-shape";
 
 export type CommandAccess = "member" | "module" | "global-admin";
 
@@ -37,7 +38,10 @@ export interface CommandDefinition<
   module: string;
   access: CommandAccess;
   input: S;
-  failureMessage: string;
+  failureCode?: string;
+  deniedCode?: string;
+  invalidInputCode?: (error: z.ZodError) => string;
+  failureMessage?: string;
   deniedMessage?: string;
   invalidInputMessage?: (error: z.ZodError) => string;
   permission?: string;
@@ -52,11 +56,14 @@ export interface CommandDefinition<
   ): Promise<R>;
 }
 
+type CommandFailure =
+  { failureCode: string } | { failureCode?: undefined; failureMessage: string };
+
 export type Command<
   S extends CommandSchema,
   R extends OperationResult<unknown>,
   E extends EventName = never,
-> = Readonly<CommandDefinition<S, R, E>>;
+> = Readonly<CommandDefinition<S, R, E> & CommandFailure>;
 
 export interface CommandHook {
   id: string;
@@ -93,6 +100,29 @@ export function hasModulePrefix(key: string, module: string): boolean {
   return key.startsWith(prefix) && key.length > prefix.length;
 }
 
+function assertErrorCodes(
+  definition: Pick<
+    CommandDefinition<CommandSchema, OperationResult<unknown>>,
+    "key" | "module" | "failureCode" | "deniedCode" | "failureMessage"
+  >,
+): void {
+  if (
+    definition.failureCode === undefined &&
+    definition.failureMessage === undefined
+  ) {
+    throw new CommandError(
+      `command ${definition.key} needs failureCode or failureMessage`,
+    );
+  }
+  for (const code of [definition.failureCode, definition.deniedCode]) {
+    if (code !== undefined && !isDeclaredCodeShape(code, definition.module)) {
+      throw new CommandError(
+        `error code is not owned by module ${definition.module}: ${code}`,
+      );
+    }
+  }
+}
+
 export function defineCommand<
   S extends CommandSchema,
   R extends OperationResult<unknown>,
@@ -103,8 +133,9 @@ export function defineCommand<
       `command keys must start with "${definition.module}.": ${definition.key}`,
     );
   }
+  assertErrorCodes(definition);
   assertMarksReachable(definition.input);
-  return Object.freeze({ ...definition });
+  return Object.freeze({ ...definition }) as Command<S, R, E>;
 }
 
 export function defineCommandHooks<const M extends CommandHookMap>(map: M): M {

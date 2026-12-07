@@ -78,7 +78,10 @@ import { revokeUserSessionsCommand } from "../services/commands/revoke-user-sess
 import { sendPasswordResetCommand } from "../services/commands/send-password-reset-command";
 import { unbanUserCommand } from "../services/commands/unban-user-command";
 import { getUserAccountsQuery } from "../services/queries/user-account-queries";
-import { MESSAGES } from "../services/commands/__tests__/account-command-fixtures";
+import {
+  FAILURES,
+  MESSAGES,
+} from "../services/commands/__tests__/account-command-fixtures";
 import { translationState } from "../services/commands/__tests__/users-translations-double";
 
 type Ids = { id: string };
@@ -323,7 +326,7 @@ describe.each(COMMANDS)("$name account action matrix", (command) => {
 
       const result = await command.run(world.u1.id, actor);
 
-      expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+      expect(result).toEqual(FAILURES.denied.pl);
       await expectUntouched(world.u1.id, before, sessionsBefore);
     },
   );
@@ -353,10 +356,7 @@ describe.each(COMMANDS)("$name account action matrix", (command) => {
 
     const result = await command.run(world.s1.id, "a1");
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.superadminTarget.pl,
-    });
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
     await expectUntouched(world.s1.id, before, sessionsBefore);
   });
 
@@ -370,7 +370,7 @@ describe.each(COMMANDS)("$name account action matrix", (command) => {
 
       const result = await command.run(id, actor);
 
-      expect(result).toEqual({ success: false, error: MESSAGES.self.pl });
+      expect(result).toEqual(FAILURES.self.pl);
       await expectUntouched(id, before, sessionsBefore);
     },
   );
@@ -466,10 +466,7 @@ describe("expired ban", () => {
       unbanUserCommand({ userId: world.u1.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.notSuspended.pl);
     expect(domainEvents).toEqual([]);
   });
 });
@@ -487,7 +484,7 @@ describe("stale role after demotion", () => {
       sendPasswordResetCommand({ userId: world.u1.id }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect(mockSendMail).not.toHaveBeenCalled();
     expect(await resetRows(world.u1.id)).toHaveLength(0);
     expect(domainEvents).toEqual([]);
@@ -502,7 +499,7 @@ describe("stale role after demotion", () => {
   ])("a demoted admin's %s is denied", async (_name, call) => {
     const result = await as(world.headers.a1, call);
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect((await userRow(world.u1.id)).banned).toBe(false);
     expect(await sessionCount(world.u1.id)).toBe(2);
   });
@@ -598,10 +595,7 @@ describe("concurrent account actions, 20 repetitions", () => {
       ).toHaveLength(1);
       expect((await userRow(world.u1.id)).banned).toBe(banResult.success);
       if (!banResult.success) {
-        expect(banResult).toEqual({
-          success: false,
-          error: MESSAGES.alreadySuspended.pl,
-        });
+        expect(banResult).toEqual(FAILURES.alreadySuspended.pl);
         expect(
           await prisma.session.count({ where: { id: sessionAfterUnban } }),
         ).toBe(1);

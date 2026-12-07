@@ -29,7 +29,8 @@ describe("ServiceModeConfirmationError", () => {
   it("jest błędem domenowym z komunikatem dla użytkownika", () => {
     const error = new ServiceModeConfirmationError();
     expect(error).toBeInstanceOf(DomainError);
-    expect(error.message).toBe("Potwierdź zmianę w trybie serwisowym");
+    expect(error.code).toBe("core.service-mode-confirmation-required");
+    expect(error.message).toBe("core.service-mode-confirmation-required");
   });
 
   it("ma nazwę ServiceModeConfirmationError i jest błędem domenowym", () => {
@@ -147,9 +148,11 @@ describe("assertServiceModeConfirmed", () => {
     ).toThrow(ServiceModeConfirmationError);
   });
 
-  it("w trybie serwisowym rzuca komunikat „Potwierdź zmianę w trybie serwisowym”", () => {
+  it("w trybie serwisowym rzuca błąd z kodem core.service-mode-confirmation-required", () => {
     expect(() => assertServiceModeConfirmed(serviceContext, undefined)).toThrow(
-      "Potwierdź zmianę w trybie serwisowym",
+      expect.objectContaining({
+        code: "core.service-mode-confirmation-required",
+      }),
     );
   });
 

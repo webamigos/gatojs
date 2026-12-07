@@ -14,6 +14,7 @@ const {
   prismaFake,
   delivered,
   failingDatabase,
+  intlState,
 } = vi.hoisted(() => {
   const organizationStore = { rows: [] as OrganizationRow[] };
   const failingDatabase = { on: false };
@@ -102,6 +103,11 @@ const {
     prismaFake,
     delivered: [] as unknown[],
     failingDatabase,
+    intlState: {
+      locale: "pl" as "pl" | "en",
+      failTranslations: false,
+      translationCalls: 0,
+    },
   };
 });
 
@@ -114,7 +120,11 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/auth/org-context")>()),
   getOrgContext: () => mockGetOrgContext(),
 }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock(intlState);
+});
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -169,11 +179,22 @@ const SUPERADMIN_CONTEXT = {
 
 const DENIED = {
   success: false,
+  code: "organizations.timezone-denied",
   error: "Brak uprawnień do zmiany ustawień organizacji",
 };
-const INVALID = { success: false, error: "Nieprawidłowa strefa czasowa" };
+const INVALID = {
+  success: false,
+  code: "organizations.timezone-invalid",
+  error: "Nieprawidłowa strefa czasowa",
+};
+const FAILED = {
+  success: false,
+  code: "organizations.timezone-failed",
+  error: "Nie udało się zmienić strefy czasowej",
+};
 const CONFIRM = {
   success: false,
+  code: "core.service-mode-confirmation-required",
   error: "Potwierdź zmianę w trybie serwisowym",
 };
 
@@ -194,6 +215,8 @@ beforeEach(() => {
   prismaFake.reads.length = 0;
   prismaFake.writes.length = 0;
   failingDatabase.on = false;
+  intlState.locale = "pl";
+  intlState.failTranslations = false;
   mockGetOrgContext.mockReset();
   mockGetOrgContext.mockResolvedValue(OWNER_CONTEXT);
   mockRevalidatePath.mockReset();
@@ -370,6 +393,7 @@ describe("updateOrganizationTimezoneCommand: permissions", () => {
 
     expect(result).toEqual(DENIED);
     expect(storedZone("org-a")).toBeNull();
+    expect(storedZone("org-b")).toBeNull();
     expect(prismaFake.writes).toEqual([]);
     expect(delivered).toEqual([]);
   });
@@ -417,10 +441,7 @@ describe("updateOrganizationTimezoneCommand: permissions", () => {
       timezone: "Europe/Warsaw",
     });
 
-    expect(result).toEqual({
-      success: false,
-      error: "Nie udało się zmienić strefy czasowej",
-    });
+    expect(result).toEqual(FAILED);
     expect(prismaFake.writes).toEqual([]);
   });
 });
@@ -528,10 +549,104 @@ describe("updateOrganizationTimezoneCommand: failing database", () => {
       timezone: "Europe/Warsaw",
     });
 
+    expect(result).toEqual(FAILED);
+    expect(delivered).toEqual([]);
+  });
+});
+
+describe("updateOrganizationTimezoneCommand: codes and locale", () => {
+  it("a member of organization A cannot change the zone of organization B and B stays untouched", async () => {
+    seed("Asia/Tokyo", "Europe/Warsaw");
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      orgRole: "member",
+    });
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "America/New_York",
+      organizationId: "org-b",
+    });
+
+    expect(result).toEqual(DENIED);
+    expect(storedZone("org-a")).toBe("Asia/Tokyo");
+    expect(storedZone("org-b")).toBe("Europe/Warsaw");
+  });
+
+  it("a plain member in the English locale gets the English denial with the code", async () => {
+    intlState.locale = "en";
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      orgRole: "member",
+    });
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "Europe/Warsaw",
+    });
+
     expect(result).toEqual({
       success: false,
-      error: "Nie udało się zmienić strefy czasowej",
+      code: "organizations.timezone-denied",
+      error: "You do not have permission to change the organization settings",
     });
-    expect(delivered).toEqual([]);
+  });
+
+  it("an unknown zone in the English locale gets the English invalid message with the code", async () => {
+    intlState.locale = "en";
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "Mars/Base",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "organizations.timezone-invalid",
+      error: "Invalid time zone",
+    });
+    expect(prismaFake.writes).toEqual([]);
+  });
+
+  it("a failing database in the English locale gets the English failure message with the code", async () => {
+    intlState.locale = "en";
+    failingDatabase.on = true;
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "Europe/Warsaw",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "organizations.timezone-failed",
+      error: "Could not change the time zone",
+    });
+  });
+
+  it("service mode without a confirmation in the English locale gets the English core message", async () => {
+    intlState.locale = "en";
+    mockGetOrgContext.mockResolvedValue(SUPERADMIN_CONTEXT);
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "Europe/Warsaw",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Confirm the change in service mode",
+    });
+    expect(prismaFake.writes).toEqual([]);
+  });
+
+  it("when translations are unavailable the result still carries the code as its text", async () => {
+    intlState.failTranslations = true;
+
+    const result = await updateOrganizationTimezoneCommand({
+      timezone: "Mars/Base",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "organizations.timezone-invalid",
+      error: "organizations.timezone-invalid",
+    });
   });
 });

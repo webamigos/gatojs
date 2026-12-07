@@ -235,6 +235,44 @@ describe("JobsAdminView retry", () => {
   });
 });
 
+describe("JobsAdminView failed commands with an error code", () => {
+  it("shows the translated error text of a failed retry, not the code", async () => {
+    mockRetryJobCommand.mockResolvedValue({
+      success: false,
+      code: "jobs.retry-failed",
+      error: "Could not retry the job",
+    });
+    const user = userEvent.setup();
+    renderView(overviewWith());
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Could not retry the job")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("jobs.retry-failed")).toBeNull();
+  });
+
+  it("shows the translated error text of a failed run now, not the code", async () => {
+    mockRunNowCommand.mockResolvedValue({
+      success: false,
+      code: "jobs.run-now-failed",
+      error: "Could not run the schedule",
+    });
+    const user = userEvent.setup();
+    renderView(overviewWith());
+
+    await user.click(screen.getByRole("button", { name: "Run now" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Could not run the schedule"),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("jobs.run-now-failed")).toBeNull();
+  });
+});
+
 describe("JobsAdminView run now", () => {
   it("has a Run now button for the enabled schedule only, not for a disabled or organization schedule", () => {
     renderView(overviewWith());

@@ -109,10 +109,11 @@ import {
   ADMIN_CONTEXT,
   LOCALES,
   MEMBER_CONTEXT,
-  MESSAGES,
+  FAILURES,
   ORG_ID,
   OWNER_CONTEXT,
-  SERVICE_MODE_TEXT,
+  SERVICE_MODE_RESULT,
+  SERVICE_MODE_RESULTS,
   SESSION_OF,
   SUPERADMIN_MEMBER_CONTEXT,
   SUPERADMIN_SERVICE_CONTEXT,
@@ -122,16 +123,6 @@ import {
   translationCalls,
   translationState,
 } from "./users-translations-double";
-
-const SEND_RESET_FAILED = {
-  pl: "Nie udało się wysłać linku do resetu hasła",
-  en: "Could not send the password reset link",
-} as const;
-
-const REVOKE_FAILED = {
-  pl: "Nie udało się unieważnić sesji",
-  en: "Could not revoke the sessions",
-} as const;
 
 const RESET_URL =
   "http://localhost:3000/api/auth/reset-password/tok123?callbackURL=%2Freset-password";
@@ -325,10 +316,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
 
       const result = await sendPasswordResetCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: SEND_RESET_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.sendResetFailed[locale]);
       expect(mockSendMail).not.toHaveBeenCalled();
       expect(emitted).toEqual([]);
     },
@@ -342,7 +330,8 @@ describe("users.send-password-reset: mail delivery fails", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "error-send-reset-failed",
+      code: "users.send-reset-failed",
+      error: "users.send-reset-failed",
     });
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
   });
@@ -364,10 +353,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
 
       const result = await sendPasswordResetCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: SEND_RESET_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.sendResetFailed[locale]);
       expect(emitted).toEqual([]);
     },
   );
@@ -380,10 +366,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
 
       const result = await sendPasswordResetCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: SEND_RESET_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.sendResetFailed[locale]);
     },
   );
 });
@@ -404,10 +387,7 @@ describe("users.revoke-sessions: revalidation and unexpected failures", () => {
 
       const result = await revokeUserSessionsCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: REVOKE_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.revokeFailed[locale]);
     },
   );
 });
@@ -485,10 +465,7 @@ describe("users.revoke-sessions: failures", () => {
 
       const result = await revokeUserSessionsCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: REVOKE_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.revokeFailed[locale]);
       expect(emitted).toEqual([]);
       expect(mockRevalidatePath).not.toHaveBeenCalled();
     },
@@ -502,10 +479,7 @@ describe("users.revoke-sessions: failures", () => {
 
       const result = await revokeUserSessionsCommand({ userId: "u1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: REVOKE_FAILED[locale],
-      });
+      expect(result).toEqual(FAILURES.revokeFailed[locale]);
       expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
       expect(emitted).toEqual([]);
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -521,7 +495,11 @@ describe("users.revoke-sessions: failures", () => {
 
     const result = await revokeUserSessionsCommand({ userId: "u1" });
 
-    expect(result).toEqual({ success: false, error: "error-revoke-failed" });
+    expect(result).toEqual({
+      success: false,
+      code: "users.revoke-failed",
+      error: "users.revoke-failed",
+    });
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
   });
 });
@@ -563,7 +541,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run({ userId: "a1" });
 
-      expect(result).toEqual({ success: false, error: MESSAGES.self[locale] });
+      expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
     });
 
@@ -577,7 +555,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run({ userId: "s1" });
 
-      expect(result).toEqual({ success: false, error: MESSAGES.self[locale] });
+      expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
     });
 
@@ -590,10 +568,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run({ userId: "s2" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget[locale],
-      });
+      expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
     });
 
@@ -606,10 +581,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run({ userId: "mixed-1" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.superadminTarget[locale],
-      });
+      expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
     });
 
@@ -618,10 +590,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run({ userId: "ghost" });
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.userNotFound[locale],
-      });
+      expect(result).toEqual(FAILURES.userNotFound[locale]);
       expectNothingHappened();
     });
 
@@ -667,10 +636,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         const result = await command.run(input);
 
-        expect(result).toEqual({
-          success: false,
-          error: MESSAGES.denied[locale],
-        });
+        expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
         expectNothingHappened();
         const refusals = mockLogger.warn.mock.calls.filter(
@@ -685,10 +651,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(input);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.denied[locale],
-      });
+      expect(result).toEqual(FAILURES.denied[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -710,10 +673,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       const result = await command.run(input);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.impersonating[locale],
-      });
+      expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -727,10 +687,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     ])("%s is reported as invalid data", async (_label, badInput) => {
       const result = await command.run(badInput);
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.invalidInput[locale],
-      });
+      expect(result).toEqual(FAILURES.invalidInput[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -748,7 +705,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         const result = await command.run(input);
 
-        expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+        expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
         expectNothingHappened();
       },
@@ -777,7 +734,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
         organizationId: "org-2",
       });
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULT);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       expectNothingHappened();
     });
@@ -788,7 +745,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
         organizationId: ORG_ID,
       });
 
-      expect(result).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+      expect(result).toEqual(SERVICE_MODE_RESULT);
       expectNothingHappened();
     });
   });
@@ -799,7 +756,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       organizationId: "org-2",
     });
 
-    expect(stale).toEqual({ success: false, error: SERVICE_MODE_TEXT });
+    expect(stale).toEqual(SERVICE_MODE_RESULT);
     expectNothingHappened();
   });
 

@@ -61,7 +61,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: SUPERADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-impersonating" });
+    expect(result).toEqual({ ok: false, code: "users.impersonating" });
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
   });
 
@@ -73,7 +73,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: MEMBER_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-impersonating" });
+    expect(result).toEqual({ ok: false, code: "users.impersonating" });
   });
 
   it("refuses a context without a global admin role before reading the target", async () => {
@@ -82,7 +82,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: MEMBER_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-denied" });
+    expect(result).toEqual({ ok: false, code: "core.denied" });
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
   });
 
@@ -92,7 +92,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: { ...MEMBER_CONTEXT, userId: "o1", orgRole: "owner" },
     });
 
-    expect(result).toEqual({ ok: false, error: "error-denied" });
+    expect(result).toEqual({ ok: false, code: "core.denied" });
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
   });
 
@@ -104,7 +104,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: ADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-user-not-found" });
+    expect(result).toEqual({ ok: false, code: "users.user-not-found" });
   });
 
   it("refuses the actor's own account", async () => {
@@ -119,7 +119,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: ADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-self" });
+    expect(result).toEqual({ ok: false, code: "users.self" });
   });
 
   it("refuses a superadmin acting on their own account", async () => {
@@ -134,7 +134,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: SUPERADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-self" });
+    expect(result).toEqual({ ok: false, code: "users.self" });
   });
 
   it("refuses an admin acting on a superadmin", async () => {
@@ -149,7 +149,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: ADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-superadmin-target" });
+    expect(result).toEqual({ ok: false, code: "users.superadmin-target" });
   });
 
   it("treats a stored multi-valued role containing superadmin as a superadmin target", async () => {
@@ -164,7 +164,7 @@ describe("resolveAccountAction: refusals in order", () => {
       context: ADMIN_CONTEXT,
     });
 
-    expect(result).toEqual({ ok: false, error: "error-superadmin-target" });
+    expect(result).toEqual({ ok: false, code: "users.superadmin-target" });
   });
 });
 

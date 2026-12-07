@@ -5,6 +5,7 @@ import {
   getImpersonatedByUserId,
 } from "@/shared/lib/auth/helpers";
 import { logger } from "@/shared/lib/logger";
+import { translateActionResult } from "@/shared/lib/commands/command-errors";
 import { handleCommandError } from "@/shared/utils/error-handling";
 import type { OperationResult } from "@/shared/types/common";
 
@@ -25,9 +26,8 @@ async function logImpersonationEvent(
     });
     return { success: true };
   } catch (error) {
-    return handleCommandError(
-      error,
-      "Nie udało się zapisać zdarzenia impersonacji",
+    return translateActionResult(
+      handleCommandError(error, { code: "users.impersonation-log-failed" }),
     );
   }
 }

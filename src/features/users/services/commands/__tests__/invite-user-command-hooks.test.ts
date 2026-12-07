@@ -59,7 +59,11 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "pl") }));
+vi.mock(
+  "next-intl/server",
+  async () =>
+    (await import("./users-translations-double")).nextIntlServerDouble,
+);
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -109,14 +113,17 @@ import { inviteUserCommand } from "../invite-user-command";
 
 const FAILURE = {
   success: false,
+  code: "users.invite-failed",
   error: "Nie udało się zaprosić użytkownika",
 };
 const SERVICE_MODE_ERROR = {
   success: false,
+  code: "core.service-mode-confirmation-required",
   error: "Potwierdź zmianę w trybie serwisowym",
 };
 const EXISTING_EMAIL_ERROR = {
   success: false,
+  code: "users.invite-email-exists",
   error: "Użytkownik z tym adresem już istnieje",
 };
 
@@ -480,13 +487,17 @@ describe("users.invite: a before hook vetoes", () => {
 });
 
 describe("users.invite: checks before the hooks", () => {
-  it("a caller without the admin role gets Brak uprawnień; no hook, no organization read", async () => {
+  it("a caller without the admin role gets core.denied; no hook, no organization read", async () => {
     mockGetAdminUserOrNull.mockResolvedValue(null);
     const before = registerHook(() => undefined);
 
     const result = await inviteUserCommand(validInput);
 
-    expect(result).toEqual({ success: false, error: "Brak uprawnień" });
+    expect(result).toEqual({
+      success: false,
+      code: "core.denied",
+      error: "Brak uprawnień",
+    });
     expect(before).not.toHaveBeenCalled();
     expect(mockGetOrgContext).not.toHaveBeenCalled();
     expectNoDatabaseAccess();
@@ -557,7 +568,7 @@ describe("users.invite: checks before the hooks", () => {
     expect(result).toEqual(SERVICE_MODE_ERROR);
   });
 
-  it("invalid input returns the schema message of the field and no hook runs", async () => {
+  it("invalid input answers core.invalid-input and no hook runs", async () => {
     const before = registerHook(() => undefined);
 
     const result = await inviteUserCommand({
@@ -565,7 +576,11 @@ describe("users.invite: checks before the hooks", () => {
       email: "not-an-email",
     });
 
-    expect(result).toEqual({ success: false, error: "Invalid email address" });
+    expect(result).toEqual({
+      success: false,
+      code: "core.invalid-input",
+      error: "Nieprawidłowe dane",
+    });
     expect(before).not.toHaveBeenCalled();
     expectNoDatabaseAccess();
   });

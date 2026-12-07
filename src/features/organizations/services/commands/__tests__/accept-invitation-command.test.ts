@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { APIError } from "better-auth/api";
 
 const {
   mockGetSession,
@@ -6,7 +7,13 @@ const {
   mockSetActiveOrganization,
   mockLogger,
   requestHeaders,
+  intlState,
 } = vi.hoisted(() => ({
+  intlState: {
+    locale: "pl" as "pl" | "en",
+    failTranslations: false,
+    translationCalls: 0,
+  },
   mockGetSession: vi.fn(),
   mockAcceptInvitation: vi.fn(),
   mockSetActiveOrganization: vi.fn(),
@@ -27,17 +34,43 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestHeaders),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock(intlState);
+});
 
 import { acceptInvitationCommand } from "../accept-invitation-command";
 
-const INVALID = { success: false, error: "Nieprawidłowe zaproszenie" };
+const INVALID = {
+  success: false,
+  code: "organizations.invitation-invalid",
+  error: "Nieprawidłowe zaproszenie",
+};
 const SIGN_IN_REQUIRED = {
   success: false,
+  code: "organizations.sign-in-required",
   error: "Zaloguj się, aby przyjąć zaproszenie",
 };
 const ACCEPT_FAILED = {
   success: false,
+  code: "organizations.accept-failed",
   error: "Nie udało się przyjąć zaproszenia",
+};
+const INVALID_EN = {
+  success: false,
+  code: "organizations.invitation-invalid",
+  error: "Invalid invitation",
+};
+const SIGN_IN_REQUIRED_EN = {
+  success: false,
+  code: "organizations.sign-in-required",
+  error: "Sign in to accept the invitation",
+};
+const ACCEPT_FAILED_EN = {
+  success: false,
+  code: "organizations.accept-failed",
+  error: "Could not accept the invitation",
 };
 
 function loggedText(calls: unknown[][]): string {
@@ -57,6 +90,8 @@ function allAuthCalls(): number {
 describe("acceptInvitationCommand", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    intlState.locale = "pl";
+    intlState.failTranslations = false;
     mockGetSession.mockResolvedValue({
       user: { id: "user-1", email: "invitee@example.com" },
       session: { id: "session-1" },
@@ -229,10 +264,7 @@ describe("acceptInvitationCommand", () => {
           invitationId: "inv-1",
         });
 
-        expect(result).toEqual({
-          success: false,
-          error: "Nie udało się przyjąć zaproszenia",
-        });
+        expect(result).toEqual(ACCEPT_FAILED);
         expect(result.data).toBeUndefined();
         expect(mockSetActiveOrganization).not.toHaveBeenCalled();
         expect(mockLogger.warn).not.toHaveBeenCalled();
@@ -308,6 +340,121 @@ describe("acceptInvitationCommand", () => {
       expect(second).toEqual(ACCEPT_FAILED);
       expect(mockAcceptInvitation).toHaveBeenCalledTimes(2);
       expect(mockSetActiveOrganization).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("codes and locale", () => {
+    beforeEach(() => {
+      intlState.locale = "en";
+    });
+
+    it("an unknown id gets the invalid invitation code and English text", async () => {
+      const result = await acceptInvitationCommand({ invitationId: "" });
+
+      expect(result).toEqual(INVALID_EN);
+    });
+
+    it("no session gets the sign-in code and English text", async () => {
+      mockGetSession.mockResolvedValue(null);
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(SIGN_IN_REQUIRED_EN);
+    });
+
+    it("an unreadable session gets the accept-failed code and English text", async () => {
+      mockGetSession.mockRejectedValue(new Error("session store down"));
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(ACCEPT_FAILED_EN);
+    });
+
+    it("a thrown database error gets the accept-failed code, not the invalid invitation one", async () => {
+      mockAcceptInvitation.mockRejectedValue(new Error("write failed"));
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(ACCEPT_FAILED_EN);
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    });
+
+    it("an invitation addressed to another email gets the invalid invitation code and no data", async () => {
+      mockAcceptInvitation.mockRejectedValue(
+        APIError.from("FORBIDDEN", {
+          code: "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION",
+          message: "You are not the recipient of the invitation",
+        }),
+      );
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(INVALID_EN);
+      expect(result.data).toBeUndefined();
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    });
+
+    it("an expired or missing invitation gets the invalid invitation code", async () => {
+      mockAcceptInvitation.mockRejectedValue(
+        APIError.from("BAD_REQUEST", {
+          code: "INVITATION_NOT_FOUND",
+          message: "Invitation not found",
+        }),
+      );
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(INVALID_EN);
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    });
+
+    it("the Polish text of an expired invitation is the invalid invitation text", async () => {
+      intlState.locale = "pl";
+      mockAcceptInvitation.mockRejectedValue(
+        APIError.from("BAD_REQUEST", {
+          code: "INVITATION_NOT_FOUND",
+          message: "Invitation not found",
+        }),
+      );
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual(INVALID);
+    });
+
+    it("the result of a rejected accept never exposes the better-auth message", async () => {
+      mockAcceptInvitation.mockRejectedValue(
+        APIError.from("FORBIDDEN", {
+          code: "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION",
+          message: "You are not the recipient of the invitation",
+        }),
+      );
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(JSON.stringify(result)).not.toContain("recipient");
+    });
+
+    it("when translations are unavailable the result carries the code as its text", async () => {
+      intlState.failTranslations = true;
+      mockGetSession.mockResolvedValue(null);
+
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual({
+        success: false,
+        code: "organizations.sign-in-required",
+        error: "organizations.sign-in-required",
+      });
+    });
+
+    it("a successful accept returns no code and no error", async () => {
+      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+
+      expect(result).toEqual({
+        success: true,
+        data: { organizationId: "org-1" },
+      });
     });
   });
 });
