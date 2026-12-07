@@ -15,8 +15,9 @@ const {
   timeline,
 } = vi.hoisted(() => ({
   mockTx: {
-    user: { updateMany: vi.fn() },
+    user: { updateMany: vi.fn(), count: vi.fn() },
     session: { deleteMany: vi.fn() },
+    $executeRaw: vi.fn(),
   },
   mockPrisma: {
     user: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
@@ -175,6 +176,13 @@ beforeEach(() => {
   mockPrisma.$transaction.mockImplementation(
     async (work: (tx: typeof mockTx) => Promise<unknown>) => work(mockTx),
   );
+  mockTx.$executeRaw.mockReset();
+  mockTx.user.count.mockReset();
+  mockTx.$executeRaw.mockImplementation(async () => {
+    timeline.push("lock");
+    return 0;
+  });
+  mockTx.user.count.mockResolvedValue(1);
   mockTx.user.updateMany.mockImplementation(async () => {
     timeline.push("update");
     return { count: 1 };
@@ -308,7 +316,7 @@ describe("users.ban: success", () => {
         },
       },
     ]);
-    expect(timeline).toEqual(["update", "purge", "event"]);
+    expect(timeline).toEqual(["lock", "update", "purge", "event"]);
   });
 
   it("writes one info log line with ids only: no reason, no email", async () => {
@@ -560,6 +568,105 @@ describe("users.ban: the compare and set loses", () => {
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
     },
   );
+});
+
+describe("users.ban: last active admin", () => {
+  const ADMIN_USER = { ...NOT_SUSPENDED_USER, role: "admin" };
+
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockResolvedValue(ADMIN_USER);
+  });
+
+  it.each(LOCALES)(
+    "refuses with the last admin message under %s and leaves no trace",
+    async (locale) => {
+      translationState.locale = locale;
+      mockTx.user.count.mockResolvedValue(0);
+
+      const result = await banUserCommand(BAN_INPUT);
+
+      expect(result).toEqual(FAILURES.lastAdmin[locale]);
+      expect(mockTx.user.updateMany).not.toHaveBeenCalled();
+      expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
+      expect(mockLogger.info).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not re-read the target to choose a message", async () => {
+    mockTx.user.count.mockResolvedValue(0);
+
+    await banUserCommand(BAN_INPUT);
+
+    expect(mockPrisma.user.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it("bans an admin target when another active admin remains: lock first, then the write, one event", async () => {
+    mockTx.user.count.mockResolvedValue(1);
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result.success).toBe(true);
+    expect(timeline).toEqual(["lock", "update", "purge", "event"]);
+    expect(emitted).toHaveLength(1);
+  });
+
+  it("treats a superadmin target as a global admin for a superadmin actor", async () => {
+    signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...NOT_SUSPENDED_USER,
+      role: "superadmin",
+    });
+    mockTx.user.count.mockResolvedValue(0);
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual(FAILURES.lastAdmin.pl);
+  });
+
+  it("treats a stored role that contains admin as a global admin", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...NOT_SUSPENDED_USER,
+      role: "user,admin",
+    });
+    mockTx.user.count.mockResolvedValue(0);
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual(FAILURES.lastAdmin.pl);
+  });
+
+  it("does not count admins when the target is a plain user, and still takes the lock", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(NOT_SUSPENDED_USER);
+    mockTx.user.count.mockResolvedValue(0);
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result.success).toBe(true);
+    expect(mockTx.user.count).not.toHaveBeenCalled();
+    expect(mockTx.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses self before the guard is consulted", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...ADMIN_USER, id: "a1" });
+    const result = await banUserCommand({ ...BAN_INPUT, userId: "a1" });
+
+    expect(result).toEqual(FAILURES.self.pl);
+    expect(mockTx.$executeRaw).not.toHaveBeenCalled();
+    expect(mockTx.user.count).not.toHaveBeenCalled();
+  });
+
+  it("a failing count surfaces as the ban failure with nothing written", async () => {
+    mockTx.user.count.mockRejectedValue(new Error("count failed"));
+
+    const result = await banUserCommand(BAN_INPUT);
+
+    expect(result).toEqual(FAILURES.banFailed.pl);
+    expect(mockTx.user.updateMany).not.toHaveBeenCalled();
+    expect(emitted).toEqual([]);
+  });
 });
 
 describe("users.ban: failures", () => {

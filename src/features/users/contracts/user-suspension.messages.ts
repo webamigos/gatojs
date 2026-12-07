@@ -8,6 +8,7 @@ export const ACCOUNT_ACTION_CODES = {
   superadminTarget: "users.superadmin-target",
   alreadySuspended: "users.already-suspended",
   notSuspended: "users.not-suspended",
+  lastAdmin: "users.last-admin",
 } as const satisfies Record<string, UsersErrorCode | "core.denied">;
 
 export function invalidInputCode(error: {

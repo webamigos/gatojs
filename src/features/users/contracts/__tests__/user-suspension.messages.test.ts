@@ -88,6 +88,11 @@ const table: [string, string, string][] = [
     "Konto nie jest zawieszone",
     "The account is not suspended",
   ],
+  [
+    "last-admin",
+    "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+    "You cannot suspend or demote the last active administrator",
+  ],
 ];
 
 const REMOVED_FLAT_KEYS = [
@@ -108,7 +113,7 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the fifteen users codes of the message table", () => {
+  it("has exactly the sixteen users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
@@ -116,6 +121,7 @@ describe("USERS_ERROR_CODES", () => {
       "users.impersonation-log-failed",
       "users.invite-email-exists",
       "users.invite-failed",
+      "users.last-admin",
       "users.not-suspended",
       "users.reason-required",
       "users.reason-too-long",
@@ -141,11 +147,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the fifteen", () => {
+  it("has the same error names in both locale files, exactly the sixteen", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(15);
+    expect(names(pl)).toHaveLength(16);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {
@@ -206,13 +212,21 @@ describe("isUsersErrorCode", () => {
     expect(isUsersErrorCode("toString")).toBe(false);
   });
 
+  it("accepts the last admin code", () => {
+    expect(isUsersErrorCode("users.last-admin")).toBe(true);
+  });
+
+  it("rejects the planned flat key of the last admin message", () => {
+    expect(isUsersErrorCode("error-last-admin")).toBe(false);
+  });
+
   it("rejects an unknown users code", () => {
     expect(isUsersErrorCode("users.unknown")).toBe(false);
   });
 });
 
 describe("ACCOUNT_ACTION_CODES", () => {
-  it("maps exactly the seven refusals to their codes", () => {
+  it("maps exactly the eight refusals to their codes", () => {
     expect(ACCOUNT_ACTION_CODES).toEqual({
       impersonating: "users.impersonating",
       denied: "core.denied",
@@ -221,6 +235,7 @@ describe("ACCOUNT_ACTION_CODES", () => {
       superadminTarget: "users.superadmin-target",
       alreadySuspended: "users.already-suspended",
       notSuspended: "users.not-suspended",
+      lastAdmin: "users.last-admin",
     });
   });
 });

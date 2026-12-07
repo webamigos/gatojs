@@ -83,6 +83,7 @@
     "self": "Nie możesz wykonać tej akcji na własnym koncie",
     "superadmin-target": "Konto serwisowe może zmieniać tylko superadmin",
     "already-suspended": "Konto jest już zawieszone",
-    "not-suspended": "Konto nie jest zawieszone"
+    "not-suspended": "Konto nie jest zawieszone",
+    "last-admin": "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora"
   }
 }

@@ -32,6 +32,8 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
         "Konto serwisowe może zmieniać tylko superadmin",
       "errors.already-suspended": "Konto jest już zawieszone",
       "errors.not-suspended": "Konto nie jest zawieszone",
+      "errors.last-admin":
+        "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
     },
   },
   en: {
@@ -60,6 +62,8 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
         "Only a superadmin can change a service account",
       "errors.already-suspended": "The account is already suspended",
       "errors.not-suspended": "The account is not suspended",
+      "errors.last-admin":
+        "You cannot suspend or demote the last active administrator",
     },
   },
 };

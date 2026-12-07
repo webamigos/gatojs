@@ -50,6 +50,10 @@ export const MESSAGES = {
     pl: "Konto nie jest zawieszone",
     en: "The account is not suspended",
   },
+  lastAdmin: {
+    pl: "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+    en: "You cannot suspend or demote the last active administrator",
+  },
 } as const;
 
 export const FAILURES = {
@@ -211,6 +215,19 @@ export const FAILURES = {
       success: false,
       code: "users.not-suspended",
       error: "The account is not suspended",
+    },
+  },
+  lastAdmin: {
+    pl: {
+      success: false,
+      code: "users.last-admin",
+      error:
+        "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+    },
+    en: {
+      success: false,
+      code: "users.last-admin",
+      error: "You cannot suspend or demote the last active administrator",
     },
   },
   inviteFailed: {

@@ -1,0 +1,29 @@
+import type { prisma } from "@/shared/lib/prisma";
+import { USER_ROLES } from "@/shared/lib/auth/roles";
+
+type TransactionClient = Parameters<
+  Parameters<typeof prisma.$transaction>[0]
+>[0];
+
+const ADMIN_SET_LOCK_KEY = 8_204_117_302;
+
+export async function lockAdminSet(tx: TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_SET_LOCK_KEY})`;
+}
+
+export async function remainingActiveAdmins(
+  tx: TransactionClient,
+  input: { excludeUserId: string; now: Date },
+): Promise<number> {
+  return tx.user.count({
+    where: {
+      id: { not: input.excludeUserId },
+      role: { contains: USER_ROLES.ADMIN },
+      OR: [
+        { banned: false },
+        { banned: null },
+        { banExpires: { lt: input.now } },
+      ],
+    },
+  });
+}
