@@ -20,8 +20,6 @@ const TARGET_PATHS = [
 ] as const;
 
 const NON_IMPERSONATION_TARGET_PATHS = [
-  "/admin/set-role",
-  "/admin/remove-user",
   "/admin/update-user",
   "/admin/revoke-user-session",
   "/admin/list-user-sessions",
@@ -159,10 +157,7 @@ describe("assertAdminActionAllowed: nadanie roli superadmin", () => {
     },
   );
 
-  it.each([
-    ["/admin/set-role", "user"],
-    ["/admin/create-user", null],
-  ] as const)(
+  it.each([["/admin/create-user", null]] as const)(
     "%s: superadmin nadaje rolę superadmin (cel %s) → przepuszczony",
     (path, targetRole) => {
       expectAllowed({
@@ -176,8 +171,6 @@ describe("assertAdminActionAllowed: nadanie roli superadmin", () => {
   );
 
   it.each([
-    ["/admin/set-role", "user", "admin"],
-    ["/admin/set-role", "admin", "user"],
     ["/admin/create-user", null, "admin"],
     ["/admin/create-user", null, "user"],
   ] as const)(
@@ -388,11 +381,8 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
     "Konto serwisowe może zmieniać tylko superadmin";
 
   const NON_IMPERSONATION_NULL_TARGET = [
-    ["/admin/set-role", "admin"],
-    ["/admin/set-role", "user"],
     ["/admin/update-user", "admin"],
     ["/admin/update-user", "user"],
-    ["/admin/remove-user", "admin"],
     ["/admin/revoke-user-session", "user"],
     ["/admin/list-user-sessions", "admin"],
   ] as const;
@@ -431,7 +421,7 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
 
   it("admin na superadminie → komunikat o koncie serwisowym", () => {
     const error = caughtError({
-      path: "/admin/remove-user",
+      path: "/admin/update-user",
       actorRole: "admin",
       targetRole: "superadmin",
       requestedRole: null,

@@ -34,6 +34,7 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.not-suspended": "Konto nie jest zawieszone",
       "errors.last-admin":
         "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+      "errors.set-role-failed": "Nie udało się zmienić roli",
     },
   },
   en: {
@@ -64,6 +65,7 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.not-suspended": "The account is not suspended",
       "errors.last-admin":
         "You cannot suspend or demote the last active administrator",
+      "errors.set-role-failed": "Could not change the role",
     },
   },
 };

@@ -1,0 +1,489 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { serializeSignedCookie } from "better-call";
+
+const { headerStore } = vi.hoisted(() => ({
+  headerStore: {
+    current: undefined as
+      import("node:async_hooks").AsyncLocalStorage<Headers> | undefined,
+  },
+}));
+
+vi.mock("@/server-registry.generated", async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  headerStore.current = new AsyncLocalStorage<Headers>();
+  return {
+    gatoConfig: {},
+    env: (await import("@gatojs/env")).createEnv([]),
+    authPlugins: [],
+    auditSinks: [],
+    moduleCommandHooks: [],
+    moduleEvents: [],
+    moduleSubscribers: [],
+  };
+});
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => headerStore.current?.getStore() ?? new Headers()),
+}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+vi.mock(
+  "next-intl/server",
+  async () =>
+    (await import("./users-translations-double")).nextIntlServerDouble,
+);
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+}));
+vi.mock("@/shared/lib/mailer", () => ({
+  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
+  sendPasswordResetEmail: vi.fn(async () => undefined),
+  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
+}));
+
+import { prisma } from "@/shared/lib/prisma";
+import {
+  createOrganization,
+  createSession,
+  createUser,
+  resetDatabase,
+} from "@/test/integration/database";
+import { banUserCommand } from "../ban-user-command";
+import { setUserRoleCommand } from "../set-user-role-command";
+import { FAILURES } from "./account-command-fixtures";
+import { translationState } from "./users-translations-double";
+
+type Ids = { id: string };
+
+let world: {
+  admin: Ids;
+  superadmin: Ids;
+  ownerB: Ids;
+  target: Ids;
+  otherAdmin: Ids;
+  bystander: Ids;
+  orgA: Ids;
+  orgB: Ids;
+  adminHeaders: Headers;
+  superadminHeaders: Headers;
+  ownerBHeaders: Headers;
+};
+
+async function headersFor(
+  userId: string,
+  activeOrganizationId: string,
+): Promise<Headers> {
+  const session = await createSession({ userId, activeOrganizationId });
+  const { token } = await prisma.session.findUniqueOrThrow({
+    where: { id: session.id },
+    select: { token: true },
+  });
+  const cookie = await serializeSignedCookie(
+    "better-auth.session_token",
+    token,
+    process.env.BETTER_AUTH_SECRET ?? "",
+  );
+  return new Headers({ cookie: cookie.split(";")[0] ?? "" });
+}
+
+function as<T>(headers: Headers, work: () => Promise<T>): Promise<T> {
+  const store = headerStore.current;
+  if (store === undefined) {
+    throw new Error("header store missing");
+  }
+  return store.run(headers, work);
+}
+
+function confirmationFor(organizationId: string) {
+  return { serviceModeConfirmed: true, organizationId };
+}
+
+async function userRow(id: string) {
+  return prisma.user.findUniqueOrThrow({
+    where: { id },
+    select: { banned: true, banReason: true, banExpires: true, role: true },
+  });
+}
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  translationState.locale = "pl";
+  translationState.reject = false;
+  await resetDatabase();
+  const admin = await createUser({ email: "admin@a.example", role: "admin" });
+  const superadmin = await createUser({
+    email: "serwis@webamigos.example",
+    role: "superadmin",
+  });
+  const ownerB = await createUser({ email: "owner@b.example" });
+  const target = await createUser({ email: "target@b.example" });
+  const otherAdmin = await createUser({
+    email: "admin2@a.example",
+    role: "admin",
+  });
+  const bystander = await createUser({ email: "bystander@b.example" });
+  const orgA = await createOrganization({
+    name: "Org A",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    members: [
+      { userId: admin.id, role: "owner" },
+      { userId: otherAdmin.id, role: "admin" },
+    ],
+  });
+  const orgB = await createOrganization({
+    name: "Org B",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members: [
+      { userId: ownerB.id, role: "owner" },
+      { userId: target.id, role: "member" },
+      { userId: bystander.id, role: "member" },
+    ],
+  });
+  world = {
+    admin,
+    superadmin,
+    ownerB,
+    target,
+    otherAdmin,
+    bystander,
+    orgA,
+    orgB,
+    adminHeaders: await headersFor(admin.id, orgA.id),
+    superadminHeaders: await headersFor(superadmin.id, orgA.id),
+    ownerBHeaders: await headersFor(ownerB.id, orgB.id),
+  };
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+const ROUND_LOCALES = ["pl", "en", "pl", "en", "pl", "en", "pl", "en"] as const;
+const NOW_FUTURE = new Date("2999-01-01T00:00:00.000Z");
+const PAST = new Date("2020-01-01T00:00:00.000Z");
+
+async function roleOf(id: string): Promise<string> {
+  return (await userRow(id)).role as string;
+}
+
+async function setRoleOf(id: string, role: string) {
+  await prisma.user.update({ where: { id }, data: { role } });
+}
+
+function setRole(
+  headers: Headers,
+  userId: string,
+  role: string,
+  confirmation?: unknown,
+) {
+  return as(headers, () => setUserRoleCommand({ userId, role }, confirmation));
+}
+
+describe("users.set-role: concurrency on real Postgres", () => {
+  it("two admins who are the only active admins demoting each other at once: exactly one wins, the other gets the last admin refusal, one admin remains", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    for (let round = 0; round < 8; round += 1) {
+      const locale = ROUND_LOCALES[round] ?? "pl";
+      translationState.locale = locale;
+      await setRoleOf(world.admin.id, "admin");
+      await setRoleOf(world.otherAdmin.id, "admin");
+      const headersOfA = await headersFor(world.admin.id, world.orgA.id);
+      const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
+
+      const [aDemotesB, bDemotesA] = await Promise.all([
+        setRole(headersOfA, world.otherAdmin.id, "user"),
+        setRole(headersOfB, world.admin.id, "user"),
+      ]);
+
+      const results = [aDemotesB, bDemotesA];
+      expect(results.filter((result) => result.success)).toHaveLength(1);
+      expect(results.filter((result) => !result.success)).toEqual([
+        FAILURES.lastAdmin[locale],
+      ]);
+      const roles = [
+        await roleOf(world.admin.id),
+        await roleOf(world.otherAdmin.id),
+      ];
+      expect(roles.filter((role) => role === "admin")).toHaveLength(1);
+      expect(roles.filter((role) => role === "user")).toHaveLength(1);
+      expect(await roleOf(world.otherAdmin.id)).toBe(
+        aDemotesB.success ? "user" : "admin",
+      );
+      expect(await roleOf(world.admin.id)).toBe(
+        bDemotesA.success ? "user" : "admin",
+      );
+    }
+  });
+
+  it("a demotion racing a suspension of the same last admin: at most one of them lands and an active admin remains", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    for (let round = 0; round < 8; round += 1) {
+      await setRoleOf(world.admin.id, "admin");
+      await setRoleOf(world.otherAdmin.id, "admin");
+      await prisma.user.updateMany({
+        where: { id: { in: [world.admin.id, world.otherAdmin.id] } },
+        data: { banned: false, banReason: null, banExpires: null },
+      });
+      const headersOfA = await headersFor(world.admin.id, world.orgA.id);
+      const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
+
+      const [demotion, suspension] = await Promise.all([
+        setRole(headersOfA, world.otherAdmin.id, "user"),
+        as(headersOfB, () =>
+          banUserCommand({ userId: world.admin.id, reason: "race" }),
+        ),
+      ]);
+
+      expect([demotion.success, suspension.success]).not.toEqual([true, true]);
+      const activeAdmins = await prisma.user.count({
+        where: { role: "admin", banned: false },
+      });
+      expect(activeAdmins).toBe(1);
+    }
+  });
+});
+
+describe("users.set-role: results and stored roles on real Postgres", () => {
+  it("admins A, B and C active: A demotes B, the result is the role and B is stored as user", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await createUser({ email: "admin3@a.example", role: "admin" });
+
+    const result = await setRole(
+      world.adminHeaders,
+      world.otherAdmin.id,
+      "user",
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.otherAdmin.id, role: "user" },
+    });
+    expect(await roleOf(world.otherAdmin.id)).toBe("user");
+  });
+
+  it("the only two admins: an admin to admin change succeeds and stores admin", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+
+    const result = await setRole(
+      world.adminHeaders,
+      world.otherAdmin.id,
+      "admin",
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.otherAdmin.id, role: "admin" },
+    });
+    expect(await roleOf(world.otherAdmin.id)).toBe("admin");
+  });
+
+  it("an admin promotes a plain user to admin and the stored role is admin", async () => {
+    const result = await setRole(world.adminHeaders, world.target.id, "admin");
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.target.id, role: "admin" },
+    });
+    expect(await roleOf(world.target.id)).toBe("admin");
+  });
+
+  it("the only admin sets a plain user to user: the guard concerns admin targets only", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await setRoleOf(world.otherAdmin.id, "user");
+
+    const result = await setRole(world.adminHeaders, world.target.id, "user");
+
+    expect(result.success).toBe(true);
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+
+  it("a superadmin in service mode with the confirmation demotes the only other admin: the superadmin counts as an active admin", async () => {
+    await setRoleOf(world.admin.id, "user");
+
+    const result = await setRole(
+      world.superadminHeaders,
+      world.otherAdmin.id,
+      "user",
+      confirmationFor(world.orgA.id),
+    );
+
+    expect(result.success).toBe(true);
+    expect(await roleOf(world.otherAdmin.id)).toBe("user");
+  });
+
+  it("a superadmin grants the superadmin role to a plain user and it is stored", async () => {
+    const result = await setRole(
+      world.superadminHeaders,
+      world.target.id,
+      "superadmin",
+      confirmationFor(world.orgA.id),
+    );
+
+    expect(result.success).toBe(true);
+    expect(await roleOf(world.target.id)).toBe("superadmin");
+  });
+});
+
+describe("users.set-role: which accounts count as the remaining active admins", () => {
+  async function suspend(
+    userId: string,
+    banExpires: Date | null = null,
+  ): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { banned: true, banReason: "earlier reason", banExpires },
+    });
+  }
+
+  async function demoteOtherAdmin() {
+    return setRole(world.adminHeaders, world.otherAdmin.id, "user");
+  }
+
+  async function expectRefusedAndUnchanged() {
+    expect(await demoteOtherAdmin()).toEqual(FAILURES.lastAdmin.pl);
+    expect(await roleOf(world.otherAdmin.id)).toBe("admin");
+  }
+
+  async function expectDemoted() {
+    expect((await demoteOtherAdmin()).success).toBe(true);
+    expect(await roleOf(world.otherAdmin.id)).toBe("user");
+  }
+
+  it("the acting admin suspended without expiry and nobody else active: refused and the target stays admin", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await suspend(world.admin.id);
+
+    await expectRefusedAndUnchanged();
+  });
+
+  it("the acting admin suspended until the future: not counted, refused", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await suspend(world.admin.id, NOW_FUTURE);
+
+    await expectRefusedAndUnchanged();
+  });
+
+  it("the acting admin whose timed ban already lapsed counts as active: allowed", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await suspend(world.admin.id, PAST);
+
+    await expectDemoted();
+  });
+
+  it("the acting admin with a null banned flag counts as active: allowed", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await prisma.user.update({
+      where: { id: world.admin.id },
+      data: { banned: null },
+    });
+
+    await expectDemoted();
+  });
+
+  it("a plain user is not a replacement: the only other account is a user and the actor is suspended, refused", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await suspend(world.admin.id);
+    await createUser({ email: "plain@a.example", role: "user" });
+
+    await expectRefusedAndUnchanged();
+  });
+
+  it("an active superadmin is a replacement even when the acting admin is suspended: allowed", async () => {
+    await suspend(world.admin.id);
+
+    await expectDemoted();
+  });
+
+  it("a suspended superadmin and a suspended acting admin leave nobody: refused", async () => {
+    await suspend(world.superadmin.id);
+    await suspend(world.admin.id);
+
+    await expectRefusedAndUnchanged();
+  });
+
+  it("an active admin with the stored role user,admin is a replacement: allowed", async () => {
+    await setRoleOf(world.superadmin.id, "user");
+    await suspend(world.admin.id);
+    await createUser({ email: "mixed@a.example", role: "user,admin" });
+
+    await expectDemoted();
+  });
+});
+
+describe("users.set-role: negative cases on real Postgres", () => {
+  it("an admin granting superadmin is refused and the stored role does not change", async () => {
+    const result = await setRole(
+      world.adminHeaders,
+      world.target.id,
+      "superadmin",
+    );
+
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+
+  it("an admin changing a superadmin's role is refused and the role stays", async () => {
+    const result = await setRole(
+      world.adminHeaders,
+      world.superadmin.id,
+      "user",
+    );
+
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
+    expect(await roleOf(world.superadmin.id)).toBe("superadmin");
+  });
+
+  it("self-demotion is refused as self and the role stays", async () => {
+    const result = await setRole(world.adminHeaders, world.admin.id, "user");
+
+    expect(result).toEqual(FAILURES.self.pl);
+    expect(await roleOf(world.admin.id)).toBe("admin");
+  });
+
+  it("a user without a global admin role is denied and the target role stays", async () => {
+    const result = await setRole(world.ownerBHeaders, world.target.id, "admin");
+
+    expect(result).toEqual(FAILURES.denied.pl);
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+
+  it("a request without a session is denied and nothing changes", async () => {
+    const result = await as(new Headers(), () =>
+      setUserRoleCommand({ userId: world.target.id, role: "admin" }),
+    );
+
+    expect(result).toEqual(FAILURES.denied.pl);
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+
+  it("a superadmin in service mode without the confirmation is refused and nothing changes", async () => {
+    const result = await setRole(
+      world.superadminHeaders,
+      world.target.id,
+      "admin",
+    );
+
+    expect(result).toEqual({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+      error: "Potwierdź zmianę w trybie serwisowym",
+    });
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+
+  it("an unknown user id is reported as not found", async () => {
+    const result = await setRole(world.adminHeaders, "ghost-id", "admin");
+
+    expect(result).toEqual(FAILURES.userNotFound.pl);
+  });
+
+  it("an invalid role is invalid input and the role stays", async () => {
+    const result = await setRole(world.adminHeaders, world.target.id, "owner");
+
+    expect(result).toEqual(FAILURES.invalidInput.pl);
+    expect(await roleOf(world.target.id)).toBe("user");
+  });
+});

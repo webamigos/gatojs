@@ -14,6 +14,8 @@ const CLOSED_PATHS = [
   "/admin/unban-user",
   "/admin/revoke-user-sessions",
   "/admin/set-user-password",
+  "/admin/set-role",
+  "/admin/remove-user",
 ] as const;
 
 const ACTORS: readonly UserRole[] = ["user", "admin", "superadmin"];
@@ -50,10 +52,12 @@ function inputFor(
 }
 
 describe("CLOSED_ADMIN_PATHS", () => {
-  it("lists exactly the four endpoints the users commands replace", () => {
+  it("lists exactly the six endpoints the users commands replace or close", () => {
     expect([...CLOSED_ADMIN_PATHS].sort()).toEqual([
       "/admin/ban-user",
+      "/admin/remove-user",
       "/admin/revoke-user-sessions",
+      "/admin/set-role",
       "/admin/set-user-password",
       "/admin/unban-user",
     ]);
@@ -128,9 +132,6 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
 
 describe("assertAdminActionAllowed: endpoints that stay open", () => {
   it.each([
-    ["/admin/set-role", "admin", "user"],
-    ["/admin/set-role", "superadmin", "admin"],
-    ["/admin/remove-user", "admin", "user"],
     ["/admin/update-user", "superadmin", "superadmin"],
     ["/admin/revoke-user-session", "admin", "admin"],
     ["/admin/list-user-sessions", "superadmin", "user"],
@@ -152,11 +153,28 @@ describe("assertAdminActionAllowed: endpoints that stay open", () => {
     });
   });
 
-  it("/admin/set-role keeps the superadmin-account message for an admin", () => {
+  it("/admin/update-user keeps the superadmin-account message for an admin", () => {
     expect(
-      caughtError(inputFor("/admin/set-role", "admin", "superadmin")),
+      caughtError(inputFor("/admin/update-user", "admin", "superadmin")),
     ).toMatchObject({
       body: { message: "Konto serwisowe może zmieniać tylko superadmin" },
     });
   });
+});
+
+describe("assertAdminActionAllowed: granting superadmin through a closed path", () => {
+  it.each(["/admin/set-role", "/admin/remove-user"])(
+    "%s: an admin requesting the superadmin role still gets the superadmin-only message",
+    (path) => {
+      expect(
+        caughtError({
+          ...inputFor(path, "admin", "user"),
+          requestedRole: "superadmin",
+        }),
+      ).toMatchObject({
+        statusCode: 403,
+        body: { message: "Rolę superadmin może nadać tylko superadmin" },
+      });
+    },
+  );
 });
