@@ -10,6 +10,7 @@
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
   },
   "scripts": {
+    "predev": "tsx scripts/dev-database-hint.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -29,6 +30,7 @@
     "postinstall": "node .gato/bin/gato.mjs skills link && prisma generate",
     "prepare": "husky",
     "admin:create": "tsx scripts/admin-create.ts",
+    "dev:local": "tsx scripts/dev-local.ts",
     "task:mode": "tsx scripts/task-mode.ts",
     "task:guard": "tsx scripts/task-guard.ts",
     "setup:organizations": "tsx scripts/setup-organizations.ts",
