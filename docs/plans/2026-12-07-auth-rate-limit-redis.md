@@ -21,7 +21,7 @@ A core helper `src/shared/lib/redis/` creates one lazy `ioredis` client from `RE
 
 - `[open]` **Redis error: fail open or closed?** Recommended default: fail open to the in-process memory limiter for that request, plus a `logger.warn` at most once a minute. A Redis outage then costs the shared limit (back to per-replica) but never blocks sign-in; failing closed would turn a Redis outage into a total login outage. Fail closed is stricter against brute force during an outage. Behaviors 7 and 8 assume the recommendation.
 - `[open]` **Key prefix.** Recommended: `gato:rate-limit:`; not `JOBS_PREFIX` (core must not read a jobs setting). Shared Redis with `noeviction` is fine: every key has a TTL.
-- `[open]` **Versions.** Recommended core minor `0.96.0 -> 0.97.0` (new optional env, new core dependency).
+- `[open]` **Versions.** Recommended core module minor `0.60.x -> 0.61.0` (next free at merge; new optional env, new core dependency).
 
 ## Process per task
 
@@ -90,7 +90,7 @@ Gates: `npm run verify`; `npm run test:integration` with a real Redis on port 63
 
 **Branch:** `feat/auth-rate-limit-redis` · Depends on: T1 · Status: todo
 
-Versions: core `0.96.0 -> 0.97.0` (minor), via the usual release flow; `kit/kit.json` and `gato/gato.json` bumped there, not by hand.
+Versions: core module minor `0.60.x -> 0.61.0` (next free at merge; `0.60.27` on main), bumped in `gato/modules/core.json`, `kit/modules/core.json` and `.gato/state.json`. The kit release version is not bumped by hand.
 
 Seams:
 
@@ -129,7 +129,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## Versions
 
-Core `0.96.0 -> 0.97.0` once, in T2's PR. `ioredis` stays `6.1.0` exact (now also a core dependency; `gato/modules/jobs.json` keeps its entry).
+Core module `0.60.x -> 0.61.0` once, in T2's PR (three files above); kit release by the bot. `ioredis` stays `6.1.0` exact (now also a core dependency; `gato/modules/jobs.json` keeps its entry).
 
 ## Developer experience
 
