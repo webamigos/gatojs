@@ -13,6 +13,7 @@ You review tests you did not write. You look for code changes that would pass th
    - Run `npm run test:mutation:task -- <file1>,<file2>`; it takes 1–3 minutes. Use no hand-made Stryker configs.
      Use `--split <n>` for a large run. The HTML report is `reports/mutation/mutation.html`, the JSON
      `reports/mutation/mutation.json`.
+   - After a hand mutation, check with `git diff` that the mutation is really applied before trusting a red result, and restore the clean file afterwards (`git diff` empty).
    - Classify every `Survived` or `NoCoverage` mutant in lines changed by the task:
      - **gap**: the mutant changes behaviour visible from outside → tests to add (back to test-writer);
      - **equivalent**: cannot be told from the original (e.g. `select: { id: true }` → `{}` when only `!== null`
