@@ -49,13 +49,13 @@ function deniedError(command: AnyCommand): DomainError {
     return new DomainError(command.deniedMessage);
   }
   return command.failureCode === undefined
-    ? new DomainError(command.failureMessage ?? "")
+    ? new DomainError(command.failureMessage)
     : codedError(command.failureCode);
 }
 
 function fallbackResult(command: AnyCommand): OperationResult<never> {
   return command.failureCode === undefined
-    ? { success: false, error: command.failureMessage ?? "" }
+    ? { success: false, error: command.failureMessage }
     : failure(command.failureCode);
 }
 
@@ -236,7 +236,7 @@ async function runWithErrorHandling(
     return handleCommandError(
       error,
       command.failureCode === undefined
-        ? (command.failureMessage ?? "")
+        ? command.failureMessage
         : { code: command.failureCode },
     );
   }
