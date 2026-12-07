@@ -68,7 +68,7 @@ import {
 import { applyBan, applyUnban } from "../account-write";
 import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
-import { MESSAGES } from "./account-command-fixtures";
+import { FAILURES, MESSAGES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 
 type Ids = { id: string };
@@ -370,7 +370,7 @@ describe("users.ban on real Postgres", () => {
       banUserCommand({ userId: world.target.id, reason: "fraud" }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect((await userRow(world.target.id)).banned).toBe(false);
     expect(await sessionCount(world.target.id)).toBe(1);
     expect(domainEvents).toEqual([]);
@@ -381,10 +381,7 @@ describe("users.ban on real Postgres", () => {
       banUserCommand({ userId: world.superadmin.id, reason: "fraud" }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.superadminTarget.pl,
-    });
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect((await userRow(world.superadmin.id)).banned).toBe(false);
     expect(await sessionCount(world.superadmin.id)).toBe(1);
     expect(domainEvents).toEqual([]);
@@ -414,10 +411,7 @@ describe("users.ban on real Postgres", () => {
       () => banUserCommand({ userId: world.target.id, reason: "fraud" }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.impersonating.pl,
-    });
+    expect(result).toEqual(FAILURES.impersonating.pl);
     expect((await userRow(world.target.id)).banned).toBe(false);
   });
 
@@ -455,10 +449,7 @@ describe("users.ban on real Postgres", () => {
       ),
     );
 
-    expect(second).toEqual({
-      success: false,
-      error: MESSAGES.alreadySuspended.pl,
-    });
+    expect(second).toEqual(FAILURES.alreadySuspended.pl);
     expect((await userRow(world.target.id)).banReason).toBe("first");
     expect(domainEvents).toHaveLength(1);
   });
@@ -508,10 +499,7 @@ describe("users.ban atomicity", () => {
         banUserCommand({ userId: world.target.id, reason: "fraud" }),
       );
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.banFailed.pl,
-      });
+      expect(result).toEqual(FAILURES.banFailed.pl);
     } finally {
       await prisma.$executeRawUnsafe(
         `DROP TRIGGER IF EXISTS fail_session_delete ON "sessions"`,
@@ -634,10 +622,7 @@ describe("users.ban concurrency", () => {
       ).toHaveLength(1);
       expect((await userRow(world.target.id)).banned).toBe(banResult.success);
       if (!banResult.success) {
-        expect(banResult).toEqual({
-          success: false,
-          error: MESSAGES.alreadySuspended.pl,
-        });
+        expect(banResult).toEqual(FAILURES.alreadySuspended.pl);
         expect(
           await prisma.session.count({ where: { id: sessionAfterUnban } }),
         ).toBe(1);
@@ -813,10 +798,7 @@ describe("users.unban on real Postgres", () => {
       unbanUserCommand({ userId: world.target.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.notSuspended.pl);
     expect(domainEvents).toEqual([]);
   });
 
@@ -830,10 +812,7 @@ describe("users.unban on real Postgres", () => {
       unbanUserCommand({ userId: world.target.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.notSuspended.pl,
-    });
+    expect(result).toEqual(FAILURES.notSuspended.pl);
     expect(await userRow(world.target.id)).toMatchObject({
       banned: true,
       banReason: "old",
@@ -848,7 +827,7 @@ describe("users.unban on real Postgres", () => {
       unbanUserCommand({ userId: world.target.id }),
     );
 
-    expect(result).toEqual({ success: false, error: MESSAGES.denied.pl });
+    expect(result).toEqual(FAILURES.denied.pl);
     expect((await userRow(world.target.id)).banned).toBe(true);
     expect(domainEvents).toEqual([]);
   });
@@ -860,10 +839,7 @@ describe("users.unban on real Postgres", () => {
       unbanUserCommand({ userId: world.superadmin.id }),
     );
 
-    expect(result).toEqual({
-      success: false,
-      error: MESSAGES.superadminTarget.pl,
-    });
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect((await userRow(world.superadmin.id)).banned).toBe(true);
   });
 
@@ -906,10 +882,7 @@ describe("users.unban on real Postgres", () => {
         unbanUserCommand({ userId: world.target.id }),
       );
 
-      expect(result).toEqual({
-        success: false,
-        error: MESSAGES.unbanFailed.pl,
-      });
+      expect(result).toEqual(FAILURES.unbanFailed.pl);
     } finally {
       await prisma.$executeRawUnsafe(
         `DROP TRIGGER IF EXISTS fail_user_restore ON "users"`,
