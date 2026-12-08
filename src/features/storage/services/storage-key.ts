@@ -64,6 +64,10 @@ export function storageKey(
   return `${scopePrefix(scope)}/${namespace}/${path}`;
 }
 
+function takeFirst(parts: string[]): [string, string[]] {
+  return [parts.slice(0, 1).join(), parts.slice(1)];
+}
+
 function splitScope(
   parts: string[],
 ): { scope: StorageScope; rest: string[] } | null {
@@ -72,11 +76,8 @@ function splitScope(
     return { scope: globalScope(), rest: afterPrefix };
   }
   if (prefix === ORGANIZATION_PREFIX) {
-    const organizationId = afterPrefix.slice(0, 1).join();
-    return {
-      scope: organizationScope({ organizationId }),
-      rest: afterPrefix.slice(1),
-    };
+    const [organizationId, rest] = takeFirst(afterPrefix);
+    return { scope: organizationScope({ organizationId }), rest };
   }
   return null;
 }
@@ -86,8 +87,8 @@ export function parseStorageKey(raw: string): ParsedStorageKey | null {
   if (!split) {
     return null;
   }
-  const namespace = split.rest.slice(0, 1).join();
-  const path = split.rest.slice(1).join("/");
+  const [namespace, pathSegments] = takeFirst(split.rest);
+  const path = pathSegments.join("/");
   if (!isValidKey(split.scope, namespace, path)) {
     return null;
   }
