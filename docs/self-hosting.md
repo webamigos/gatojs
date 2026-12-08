@@ -678,6 +678,8 @@ Storage:
   Helm keeps the PVC after `helm uninstall`.
 - `storage.provider: s3`: no PVC, any `replicaCount`, rolling updates. Set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`
   and `S3_FORCE_PATH_STYLE` in `env` (the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets)) and the keys in the Secret.
+- More than one replica: set `REDIS_URL` in `env` (a Secret for a password). Without it every replica counts sign-in
+  attempts itself and the limit multiplies by `replicaCount` ([Replicas and the auth rate limit](#replicas-and-the-auth-rate-limit)).
 
 A staging release uses its own values file with `TARGET_ENV: staging` in `env`; the chart's default is `production`
 ([Environment](#environment-target_env)).
@@ -715,6 +717,17 @@ The chart is checked in CI by `.github/workflows/helm.yml`: `helm lint`, the hel
 `deploy/helm/gatojs/tests/`, and `kubeconform` on three renders (defaults, `s3` with two replicas, Ingress on).
 Rendering and validation were verified 2026-11-26 with Helm 4.2.4, helm-unittest 1.2.1 and kubeconform 0.8.0
 against Kubernetes 1.31; an install on a live cluster has not been run (not verified).
+
+## Replicas and the auth rate limit
+
+The sign-in rate limit of better-auth (3 attempts per 10 seconds per IP and path in production) is counted in the memory
+of each app process. With two or more replicas and no `REDIS_URL`, the limit multiplies by the number of replicas.
+
+- Set `REDIS_URL` (`redis://` or `rediss://`) and the replicas share one counter, kept in Redis under the prefix
+  `gato:rate-limit:`. Redis is optional for the core; the `jobs` module requires it anyway.
+- If Redis is unreachable the app does not fail: each replica falls back to its own in-process counter, and logs a
+  warning at most once a minute.
+- A single replica needs no Redis for this.
 
 ## Prove nothing leaves the machine
 

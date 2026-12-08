@@ -13,9 +13,18 @@ async function createClient(url: string): Promise<Redis> {
   });
 }
 
+function configuredUrl(): string | null {
+  const url = process.env.REDIS_URL?.trim();
+  return url === undefined || url === "" ? null : url;
+}
+
+export function isRedisConfigured(): boolean {
+  return configuredUrl() !== null;
+}
+
 export function getRedisClient(): Promise<Redis | null> {
-  const url = process.env.REDIS_URL;
-  if (url === undefined || url === "") {
+  const url = configuredUrl();
+  if (url === null) {
     return Promise.resolve(null);
   }
   clientPromise ??= createClient(url);
