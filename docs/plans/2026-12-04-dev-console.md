@@ -4,12 +4,32 @@ ClickUp DEV-837. Spec: [`2026-11-29-dev-console.md`](../specs/2026-11-29-dev-con
 expands its section 12). Spike: Phase 0 ran on 2026-12-04 in the throwaway project `sample-jobs` (branch `spike/dev-console`, never
 merged); its report is `/Users/patryk/orca/workspaces/wa-kit/sample-jobs/SPIKE-REPORT.md` (a local file, not in this repository; the
 "Spike results" section below carries what the plan needs from it, and T19 turns each finding into a lesson).
-Base: `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `gatoFormat` 13, `next` `16.4.6`, `react` `19.3.1`). The repository runs
+Base: `main` at `92e6a6a1` (GatoJS `0.99.0`, `core` `0.61.4`, `gatoFormat` 14, `next` `16.5.0`, `react` `19.3.1`; written on `94a2267b`, `0.75.0`, `core` `0.59.1`,
+`gatoFormat` 13, `next` `16.4.6`). Revised: 2026-12-08 (owner), see "Revision 2026-12-08" below. The repository runs
 `gato-task` in strict mode (ADR-81, `npm run task:mode`). All code text, test titles and UI source strings are English; the Polish UI
 strings live in `pl.json`. Rules: `CLAUDE.md` (no comments except `// WHY:`, no `any`, no nested ternaries, Zod at every input,
 error class `name` as a string, Prisma only in services).
 
 Owner approval to start the lane: 2026-12-04 (Patryk). This file is the plan only; nothing here is implemented yet.
+
+## Revision 2026-12-08 (owner)
+
+What landed since 2026-12-04 and what the plan now does about it:
+
+- **Integration branch (ADR-87).** All tasks branch from and merge into `feat/devtools` (open it from `main` first). No task bumps a version; the final
+  pull request `feat/devtools` into `main` bumps once (`core` minor, `gato-cli` minor, `gatoFormat` 15, `jobs` minor) and carries the release note. Every
+  "Versions: `core` patch" line below therefore means "no bump in the task, listed for the final bump". CI runs on `feat/**` and on pull requests into integration branches.
+- **`gatoFormat` 14 is taken** (requiresCore, #295). T17a moves 14 to 15.
+- **Command error codes (ADR-88).** `runCommand` results carry `code`; a shared resolver fills `error` with the text for the request locale; commands declare
+  `failureCode`, `deniedCode`, `invalidInputCode`; `checkModuleAccess` is the non-throwing denial path. T2 and T5a record the code, T5b probes `checkModuleAccess`,
+  T12 shows it.
+- **Suspension, last-admin guard (ADR-82, #301, #302).** `users.ban`, `users.unban`, `users.revoke-sessions`, `users.send-password-reset`, `users.set-role` exist;
+  `session-gate.ts` and the closed admin paths affect the e2e flow (T16); new task T20 shows guard state.
+- **ADR numbers.** 79 is free (the dev console's, still next free at merge); 77 is MCP's; 82 and 85 to 90 are taken; 83, 84 and 89 are claimed (auth methods, rate limit).
+  Always take the next free number at merge.
+- **Module compatibility.** Modules declare `requiresCore`; T7 and T14 show it (new).
+- **Later, not tasks:** Redis and S3 connectivity (after the storage module), rate-limit counters (after the Redis limiter).
+- Ratchet (#303 to #305): `mutation-gate.json` additions in T3 follow the ratchet's critical prefixes and entry-age brakes; the floor is never loosened.
 
 ## What is already done (not planned again)
 
@@ -86,7 +106,7 @@ The development Mac has 16 GB and runs several Orca workers.
 | D12 | the second hint of 7.3: "a subscriber of an event no enabled module emits"                              | `registryProblems` in `src/shared/lib/events/event-bus.ts` fails startup with `unknown event: ... (subscriber ...)`                                                                                                                                                 | Dropped; it cannot happen. The one hint is "two contributions with the same priority in one slot".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | D13 | tenant-scope probe records "model and operation per query"                                              | `guardTenantQuery` in `src/shared/lib/tenant-scope/tenant-scope-extension.ts` sees every query                                                                                                                                                                      | Only refusals (`TenantScopeError`, including job-scope reasons) and `withoutTenantScope` bypasses are recorded; per-query data comes from the Prisma `query` entries (T10). Per-query model entries would double the volume for no new information.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | D14 | "`users.invite` with a redacted field" in the dev e2e                                                   | `inviteUserSchema` (`src/features/users/contracts/user-account.schemas.ts`) has no secret-looking field                                                                                                                                                             | The e2e asserts the command, its events and its input; redaction is proven by T1/T6 unit tests.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| D15 | docs in `docs/21*`, ADR-78 and ADR-79                                                                   | ADR-78 is TARGET_ENV (shipped); 79 is free, 82 to 84 are claimed by the user-suspension and auth-methods plans; `docs/19*` is jobs, `20` is unused                                                                                                                  | One ADR (the dev console) takes 79 if still free at merge, else the next free number; docs stay `docs/21-dev-console.md` and `docs/21b-dev-console-usage.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| D15 | docs in `docs/21*`, ADR-78 and ADR-79                                                                   | ADR-78 is TARGET_ENV (shipped); 79 is free, 82 and 85 to 90 are taken, 83, 84 and 89 are claimed (auth methods, rate limit); `docs/19*` is jobs, `20` is unused                                                                                                     | One ADR (the dev console) takes 79 if still free at merge, else the next free number; docs stay `docs/21-dev-console.md` and `docs/21b-dev-console-usage.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## How the console is gated, kept out of production, and proven absent
 
@@ -141,6 +161,7 @@ Exact rules (T3, T4, T8 implement them; T16 proves them on built servers):
 | T17a | `gato-cli`: devtools tab generator and catalog | T3                 | `packages/gato-cli/**`, `gato/gato.json`, `.gato/bin/gato.mjs`                                                                       |
 | T17b | Module tabs runtime                            | T11a, T17a         | `contracts/devtools-tabs.ts`, `client/tabs/module-tabs*`                                                                             |
 | T18  | Jobs tab (milestone 2)                         | T17b               | `src/features/jobs/devtools*`                                                                                                        |
+| T20  | Guard state in the Context tab (new)           | T11b, T12          | `client/tabs/context/guard-state*`, `src/features/devtools/services/guard-state.ts`                                                  |
 | T19  | Docs, ADR, lessons                             | all of milestone 1 | `docs/**`, `AGENTS.md`, skill `gato-extend`                                                                                          |
 
 Readiness waves (three workers at most; pick by the critical path first):
@@ -152,13 +173,12 @@ Readiness waves (three workers at most; pick by the critical path first):
 | 3    | T8, T9, T10, T11a                    | T8 first                                                                                                                                          |
 | 4    | T11b, T17b                           |                                                                                                                                                   |
 | 5    | T12, T13, T14, T15                   | each tab group only replaces its own `client/tabs/<name>/` files; `client/tabs/index.ts` (the registry with nine placeholders) is created by T11a |
-| 6    | T16, T18                             | T18 is milestone 2                                                                                                                                |
+| 6    | T16, T20, T18                        | T18 is milestone 2                                                                                                                                |
 | 7    | T19                                  |                                                                                                                                                   |
 
-Critical path: T3, T6, T8, T11b, T12, T16, T19. The first merge takes `core` minor (T3); every later core task takes the next free
-patch at merge (conflicts in the three version files are resolved by taking the higher number and adding one). A task does not bump
-a version before the tasks it depends on are merged. Other lanes: `docs/user-suspension` and `docs/auth-methods` plans touch
-`src/shared/lib/events/core-events.ts`, `src/shared/lib/auth/index.ts` and new command files, not the files above; the coordinator
+Critical path: T3, T6, T8, T11b, T12, T16, T19 (T20 runs after T12 and before T19). Tasks merge into `feat/devtools` with no version bump (ADR-87); the final pull request bumps once (see "Revision 2026-12-08"). Other lanes:
+the merged suspension and last-admin work (`runCommand`, `command-errors.ts`, `users` commands, `session-gate.ts`), the `docs/auth-methods`, storage and Redis rate-limit plans (`src/shared/lib/auth/index.ts`) touch
+`src/shared/lib/events/core-events.ts`, `src/shared/lib/auth/index.ts`, `src/shared/lib/commands/*` and command files; `run-command.ts` (T5a) and `org-context.ts` and `require-module-access.ts` (T5b) are shared hot files with the error-code work, so rebase `feat/devtools` on `main` before T5a and T5b; the coordinator
 runs `git diff --name-only origin/main...<branch>` against the hot-file column before starting T5a, T5b and T9.
 
 ---
@@ -234,11 +254,11 @@ Seams (the files have no imports at all, so they are client-safe and worker-safe
 - `src/shared/lib/devtools/kinds.ts`: `DEVTOOLS_KINDS = ["command","event","context","permission","query","tenant-scope","request","log","slot","override"] as const`,
   `isCoreKind(kind: string): boolean`, `DevtoolsEntry` (`{ seq: number; at: string; session: string | null; requestId: string | null; page: string | null; kind: string; module: string | null; durationMs: number | null; data: unknown }`)
   and one data interface per core kind, the contract every probe site and every tab uses:
-  - `CommandEntryData { key; module; access: "module" | "global-admin" | "session"; permission: string | null; input: unknown; confirmationPassed: boolean; serviceMode: boolean; steps: { name: string; durationMs: number; changed?: boolean }[]; success: boolean; error: string | null; thrown: { name: string; message: string } | null; failedAt: string | null; organizationId: string | null; userId: string | null }`
+  - `CommandEntryData { key; module; access: "module" | "global-admin" | "session"; permission: string | null; input: unknown; confirmationPassed: boolean; serviceMode: boolean; steps: { name: string; durationMs: number; changed?: boolean }[]; success: boolean; code: string | null; error: string | null; thrown: { name: string; message: string } | null; failedAt: string | null; organizationId: string | null; userId: string | null }`
     (step names: `module-enabled`, `declared`, `session`, `confirmation`, `parse`, `permission`, `hook:<id>`, `reparse`, `organization`, `run`, `event:<name>`);
   - `EventEntryData { name; organizationId; actorUserId; serviceMode; payload: unknown; depth: number; rejected: "unknown-event" | "invalid-payload" | "depth-exceeded" | null; subscribers: { id: string; module: string; durationMs: number; outcome: "ok" | "error" | "queued"; error?: { name: string; message: string }; job?: string }[] }`;
   - `ContextEntryData { outcome: "ok" | "no-organization"; userId: string | null; organizationId: string | null; orgRole: string | null; userRole: string | null; serviceMode: boolean }`;
-  - `PermissionEntryData { source: "can" | "canAccessModule" | "requireModuleAccess"; key: string; userRole: string; orgRole: string | null; allowed: boolean; reason: "global-admin" | "default-roles" | "no-org-role" | "module-public" | "module-roles" | "admin-only" | "multi-org-roles" | "unknown-permission" | "module-unknown" }`;
+  - `PermissionEntryData { source: "can" | "canAccessModule" | "requireModuleAccess" | "checkModuleAccess"; key: string; userRole: string; orgRole: string | null; allowed: boolean; reason: "global-admin" | "default-roles" | "no-org-role" | "module-public" | "module-roles" | "admin-only" | "multi-org-roles" | "unknown-permission" | "module-unknown" }`;
   - `QueryEntryData { sql: string; durationMs: number; target: string | null; params?: unknown }`;
   - `TenantScopeEntryData { model: string; operation: string; outcome: "refused" | "bypass"; reason: string | null }`;
   - `RequestEntryData { method: string; path: string; route: string | null; status: number | null; type: "page" | "rsc" | "action" | "route-handler" | "other"; actionId: string | null }`;
@@ -293,7 +313,7 @@ Seams:
   fixture that hard-codes the module list (lesson `a-new-kit-module-reaches-core-fixtures`: `generated-registries-apply-config.test.ts`,
   `src/__tests__/env-example.test.ts`, `src/__tests__/instrumentation.test.ts`, selfhost and example-env fixtures); the implementer fixes
   non-test fixtures, the test-writer the tests.
-- `mutation-gate.json` `critical` gains `src/features/devtools/services/` and `src/shared/lib/redaction/` (a tightening only; flagged in the PR body for the owner, Q10).
+- `mutation-gate.json` `critical` gains `src/features/devtools/services/` and `src/shared/lib/redaction/` (a tightening only; flagged in the PR body for the owner, Q10). The mutation ratchet (#303 to #305) never loosens the floor and has its own critical prefixes and entry-age brakes: run `npm run test:mutation:gate` after the edit and make no other change to the floor files.
 
 ### Behaviors (`isDevtoolsEnabled`, `NODE_ENV` stubbed with `vi.stubEnv`, module enabled unless stated)
 
@@ -415,9 +435,12 @@ Seams (edits only; no new public API):
 
 ### Behaviors (a recording sink installed; the existing command, event and tenant-scope tests also run unchanged with a throwing sink)
 
+0. Error codes (ADR-88): a command with `failureCode: "acme.rename-failed"` whose `run` throws `DomainError` records `code: "acme.rename-failed"` and `error` the resolved text of the
+   request locale (`"Rename failed"` in `en`); a denial through `deniedCode: "acme.not-allowed"` records `failedAt: "permission"`, `code: "acme.not-allowed"`; a success records `code: null`;
+   a legacy command with `failureMessage` records `code: null` and `error` the message. The returned results equal the ones without a sink.
 1. A test command with one hook `acme.rename` that changes `name`, run successfully, records one `command` entry whose `steps` names are
    `["module-enabled","declared","session","confirmation","parse","permission","hook:acme.rename","reparse","organization","run","event:acme.renamed"]`,
-   `success: true`, `error: null`, the hook step `changed: true`; the command's result is the literal `{ success: true, data: { id: "1" } }` with and
+   `success: true`, `code: null`, `error: null`, the hook step `changed: true`; the command's result is the literal `{ success: true, data: { id: "1" } }` with and
    without a sink.
 2. A hook that throws `DomainError("Nope")`: `failedAt: "hook:acme.rename"`, `success: false`, `error: "Nope"`, `thrown: { name: "DomainError", message: "Nope" }`;
    the returned result equals the one without a sink.
@@ -453,7 +476,8 @@ Versions: `core` patch. Docs: T19 (the usage guide shows these entries).
 Seams (edits only): `getOrgContext` in `src/shared/lib/auth/org-context.ts` records `context` on each return (`outcome: "ok"`) and right before
 `throw new NoOrganizationError()` (`outcome: "no-organization"`); `can` in `permissions.ts` records `permission` (`source: "can"`) with a `reason` and, for an
 unknown key, `reason: "unknown-permission"` before `throw new UnknownPermissionError(key)`; `canAccessModule` records `source: "canAccessModule"`;
-`requireModuleAccess` in `require-module-access.ts` records `source: "requireModuleAccess"` with `key` the module key before calling `notFound()`.
+`requireModuleAccess` in `require-module-access.ts` records `source: "requireModuleAccess"` with `key` the module key before calling `notFound()`;
+`checkModuleAccess` (ADR-88, used by `runCommand` when a command sets `deniedCode`) records `source: "checkModuleAccess"` and returns `null` on a denial without throwing.
 `permissions.ts` also runs in the browser (the client registry imports it): the call is the same, the browser sink is installed by T11b.
 
 ### Behaviors
@@ -466,7 +490,9 @@ unknown key, `reason: "unknown-permission"` before `throw new UnknownPermissionE
 3. `requireModuleAccess("jobs")` as a member (module is `adminOnly`) records `allowed: false` and still calls `notFound()`; as a global admin `allowed: true, reason: "global-admin"`.
 4. `getOrgContext()` for a member records `{ outcome: "ok", userId, organizationId, orgRole, userRole, serviceMode: false }`; for a superadmin without membership
    `serviceMode: true`; with no active organization `{ outcome: "no-organization", organizationId: null }` and the error is still thrown.
-5. The results of all four functions are identical with a recording sink, a throwing sink and no sink (literal comparison); the existing tests pass unchanged.
+5. `checkModuleAccess("jobs")` as a member records `{ source: "checkModuleAccess", key: "jobs", allowed: false, reason: "admin-only" }` and returns `null`; as a global admin
+   `allowed: true, reason: "global-admin"` and returns the context.
+6. The results of all five functions are identical with a recording sink, a throwing sink and no sink (literal comparison); the existing tests pass unchanged.
 
 ### Security rules
 
@@ -476,7 +502,7 @@ called with the session object, only the fields named in `ContextEntryData`.
 ### Mutations to kill
 
 `allowed` recorded inverted; the reason of the global-admin branch swapped with `default-roles`; the unknown-permission record skipped; the record placed after
-the throw; `serviceMode` read from the wrong branch; the sink able to change the return value.
+the throw; the `checkModuleAccess` record skipped or throwing instead of returning `null`; `serviceMode` read from the wrong branch; the sink able to change the return value.
 
 ## T5c. Probe sites: slots and overrides
 
@@ -578,11 +604,21 @@ Also `flags: { MULTI_ORG: boolean; AUTH_PUBLIC_SIGNUP: boolean; ADMIN_IMPERSONAT
 
 1. The real registry's snapshot lists `uploads` with `commands` containing `uploads.delete`, `events` containing `uploads.deleted`, `version` equal to the `uploads` version in `.gato/state.json`, and `devtools` with `version: "0.x"` of core; a project module in
    `projectModules` has `version: null`.
-2. Env presence is a boolean only: with `process.env.API_KEY_PEPPER = "pep"`, `env` holds `{ name: "API_KEY_PEPPER", present: true }`; serialising the whole snapshot contains neither `"pep"` nor any value of `process.env`
+2. Compatibility and environment (new, Revision 2026-12-08): `ModuleSnapshot` gains `requiresCore: string | null` (from the manifest in `.gato/state.json`) and `compatible: boolean`; the snapshot gains
+   `core: { version: string; gatoFormat: number }`, `target: { targetEnv: string; nodeEnv: string }` (`resolveTargetEnv`) and `providers: { mail: string; storage: string; redis: boolean; database: boolean }`
+   (names of the resolved provider, presence for the rest, never an address or a key; the mail provider uses the same resolver as `src/shared/lib/mailer.ts`); `SnapshotHint` gains
+   `{ kind: "core-too-old"; module: string; requiresCore: string; core: string }`. `schemaVersion` becomes `2` before the first release (nothing consumes `1` yet).
+   Behaviors 5 to 8:
+3. Core `0.61.4` and a module with `requiresCore: ">=0.61.0"` gives `compatible: true`; core `0.60.0` gives `compatible: false` and the hint `core-too-old` with `requiresCore: ">=0.61.0"`; a project module has `requiresCore: null`, `compatible: true`.
+4. `target` with `TARGET_ENV=local`, `NODE_ENV=development` is `{ targetEnv: "local", nodeEnv: "development" }`; `core.gatoFormat` equals the `gatoFormat` of `gato/gato.json` (`14` today; the test reads the file).
+5. `providers` with `MAIL_PROVIDER=console`, `STORAGE_PROVIDER=local`, `REDIS_URL` unset is `{ mail: "console", storage: "local", redis: false, database: true }`; with `REDIS_URL=redis://user:secret@host:6379`
+   `redis: true` and `JSON.stringify(snapshot)` contains neither `secret` nor `host`.
+6. `MAIL_PROVIDER` unset and `SMTP_URL` set resolves `mail: "smtp"`; unset with `RESEND_API_KEY` only `mail: "resend"`; neither `mail: "console"`.
+   Env presence is a boolean only: with `process.env.API_KEY_PEPPER = "pep"`, `env` holds `{ name: "API_KEY_PEPPER", present: true }`; serialising the whole snapshot contains neither `"pep"` nor any value of `process.env`
    (property: for generated env maps, no value of length 8 or more appears in `JSON.stringify(snapshot)`). A blank value is `present: false`.
-3. A module disabled in `gatoConfig` has `enabled: false`; its commands are still listed.
-4. Two contributions in `app.root` with priority 1000 produce `{ kind: "same-priority-contribution", slot: "app.root", priority: 1000, ids: [...] }` (ids sorted); different priorities produce no hint.
-5. `access`: a `public` module is `"public"`, `jobs` `"admin-only"`, a module with `roles` `"roles"`.
+7. A module disabled in `gatoConfig` has `enabled: false`; its commands are still listed.
+8. Two contributions in `app.root` with priority 1000 produce `{ kind: "same-priority-contribution", slot: "app.root", priority: 1000, ids: [...] }` (ids sorted); different priorities produce no hint.
+9. `access`: a `public` module is `"public"`, `jobs` `"admin-only"`, a module with `roles` `"roles"`.
 
 ### Security rules
 
@@ -590,7 +626,7 @@ Presence booleans and names only; never values (spec 7.12). No Prisma (D9).
 
 ### Mutations to kill
 
-An env value copied into the snapshot; `present` computed with `!== undefined` (a blank value counts); the hint missing for equal priorities or firing for different ones; `enabled` ignoring the config; `version` of a project module taken from the core.
+`compatible` always `true`; a provider address or key copied into `providers`; `redis` read as `!== undefined` (a blank value counts); `mail` detection order swapped (SMTP before Resend); `gatoFormat` hard-coded; an env value copied into the snapshot; `present` computed with `!== undefined` (a blank value counts); the hint missing for equal priorities or firing for different ones; `enabled` ignoring the config; `version` of a project module taken from the core.
 
 ## T8. Routes, guard and stream
 
@@ -786,6 +822,8 @@ Empty state of Commands says that commands written in the manual pattern (`getOr
 2. Events: a row shows the event name and `2 subscribers, 1 failed`; the details list each subscriber with its outcome and error message; a `rejected: "invalid-payload"` entry shows the badge `rejected`.
 3. Permissions: `{ key: "uploads.delete-others", allowed: false, reason: "default-roles" }` renders `denied` with the reason text from the messages (`pl` and `en`); the context tab shows the latest context entry (`orgRole`, `userRole`, `serviceMode`) and the presence table with `present` as a text badge, not only colour.
 4. Rendered (Testing Library): selecting a row shows the details; the "this page only" filter hides entries of other pages; the filter box narrows by text; the error badge on the tab counts failed commands (`2`); an empty list shows the empty-state text. A tab that throws shows its error inside an error boundary while the other tabs still render.
+   4b. Error codes: a failed command entry `{ code: "users.last-admin", error: "Cannot remove the last active administrator" }` gives a row badge `failed` and a details line `code: users.last-admin` above the text; `commandRow` subtitle for a denial is `denied: users.not-allowed` (`failedAt: "permission"`);
+   a success shows no code line; an entry with `code: null` and an `error` (a legacy command) shows the text only and `legacy error (no code)` as a hint; the code is shown even when the text is translated into the other locale.
 5. Redacted data is displayed as recorded (`[REDACTED]`), never "unredacted by the client".
 
 ### Security rules
@@ -794,7 +832,7 @@ The tabs render collected data as text (React escapes it); the JSON tree never u
 
 ### Mutations to kill
 
-`badge` inverted; step order sorted; the subscriber count counting `ok` ones as failed; the "this page" filter ignored; the error count including successful commands.
+`badge` inverted; the code line shown on success; the legacy hint shown for coded failures; `denied` shown for a non-permission failure; step order sorted; the subscriber count counting `ok` ones as failed; the "this page" filter ignored; the error count including successful commands.
 
 ## T13. Tabs: Database, Requests, Logs
 
@@ -828,6 +866,8 @@ Modules tab: the snapshot's modules with enabled/disabled, version or "project m
 1. `moduleRow` of `uploads` is `{ title: "uploads", subtitle: "v<version> · enabled", badges: [...] }`; a module with `enabled: false` shows `disabled`; a project module shows `project module`; env rows show `set` or `not set` and never a value.
 2. A `same-priority-contribution` hint appears in the Modules tab as a warning with the contribution ids.
 3. Slots view model: a slot entry with a hidden `adminOnly` contribution shows `hidden: not-visible`; an override entry with `outcome: "fallback"` shows `fell back to core`; `applied` shows the source.
+   3b. Compatibility and environment (from the T7 snapshot): `moduleRow` of a module with `compatible: false` shows the badge `needs core >=0.61.0` and the `core-too-old` hint as a warning; the header of the Modules tab shows
+   `core 0.61.4 · gatoFormat 14 · local (development)`; a providers row shows `mail: console`, `storage: local`, `redis: not configured` (a text badge, not only colour); no value is shown for any of them.
 4. Hovering a row calls `outlineSlot` and un-hovering removes the outline (jsdom: the outline style is applied to the matching element and removed after); a slot with no DOM element is a no-op, not an error.
 5. A development render of `Slot` wraps its output in `data-gato-slot="<id>"` with `display: contents`; with `NODE_ENV=production` there is no wrapper (the wrapper is behind the same constant).
 
@@ -837,7 +877,7 @@ Env presence only; the outline is cosmetic and reads no data.
 
 ### Mutations to kill
 
-`enabled` shown inverted; env value rendered; the production wrapper not removed; the outline left after un-hover; hidden reasons mixed up.
+`enabled` shown inverted; `compatible` ignored in the badge; the provider address rendered; env value rendered; the production wrapper not removed; the outline left after un-hover; hidden reasons mixed up.
 
 ## T15. Pop-out
 
@@ -881,7 +921,7 @@ Seams:
 1. Production servers (`core-auth` on 3000, `multi-org` on 3001, both with `GATO_DEVTOOLS=true`): `/sign-in` has zero `[data-gato-devtools-button]`; the HTML contains neither `gato-devtools` nor `__GATO_DEVTOOLS_`; `GET /api/gato/devtools/snapshot`, `GET /api/gato/devtools/stream`, `GET /api/gato/devtools/entries`,
    `POST /api/gato/devtools/session` and `GET /gato-devtools` are all `404` (the API ones with `Sec-Fetch-Site: same-origin` as a browser sends it, and without).
 2. Dev server (`TARGET_ENV=local`): after signing in as `E2E_ADMIN`, `/dashboard` shows `[data-gato-devtools-button]` at the bottom right (its box right edge is 16 px from the viewport's); clicking opens a panel whose height is about 33 % of the viewport (within 2 px);
-   inviting a user from the users page makes the Commands tab list `users.invite` with a step list ending in `event:users.invited` and the Events tab list `users.invited` with its subscribers; a failed invite (an invalid email rejected by the command) shows the `failed` badge and the button's red dot.
+   inviting a user from the users page makes the Commands tab list `users.invite` with a step list ending in `event:users.invited` and the Events tab list `users.invited` with its subscribers; a failed invite (an invalid email rejected by the command) shows the `failed` badge and the button's red dot. Re-verify the flow against `session-gate.ts` (the admin's session is authoritative on `/admin/*` paths) and the closed admin paths (`/admin/set-role`, `/admin/remove-user`): the e2e uses only `users.invite` and the users page, never a closed endpoint. A second case bans a throwaway user through `users.ban` and the Commands tab shows `code: users.ban-...` for a refused self-ban (the literal code from `users` i18n), proving the code line on a real command.
 3. Pop-out: clicking pop-out opens one new page named `gato-devtools` (a second click does not add one) and the docked panel closes; an entry created in the app tab appears in the pop-out. Playwright's headless Chromium does not block popups by default, so the "blocked" branch stays a unit test (T15).
 4. Hostile dev: with `GATO_DEVTOOLS=false` set on the dev server (a second, short project run, or a unit-level assertion) the button is absent and `snapshot` is `404`.
 5. All servers started by the run are stopped at the end; the report says which ports were used.
@@ -898,7 +938,7 @@ Gates: `npm run test:e2e` (builds once; both servers), `npm run test:e2e:dev-con
 
 ## T17a. `gato-cli`: devtools tab generator and catalog
 
-**Branch:** `feat/devtools-tabs-generator` · **Depends on:** T3 · **Parallel with:** T4 to T10 · **Versions:** `gato-cli` minor, `gatoFormat` 13 to 14, `create-gato-app` pin, `core` patch. Spec section 9 and ADR-59: a new generated file and detection needs a format bump.
+**Branch:** `feat/devtools-tabs-generator` · **Depends on:** T3 · **Parallel with:** T4 to T10 · **Versions:** `gato-cli` minor, `gatoFormat` 14 to 15, `create-gato-app` pin, `core` patch. Spec section 9 and ADR-59: a new generated file and detection needs a format bump.
 
 Seams (`packages/gato-cli/src/generate/`, own gate `npm run verify --prefix packages/gato-cli`, mutation gate `npm run test:mutation:task --prefix packages/gato-cli -- <files>`):
 
@@ -906,7 +946,7 @@ Seams (`packages/gato-cli/src/generate/`, own gate `npm run verify --prefix pack
   `export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "jobs", value: jobsDevtoolsTabs }], gatoConfig)` with the same header and config import as the other registries (`emptyGatoConfig` when the project has no `src/gato.config.ts`); an empty list when no module has tabs (`never[]`).
 - `index.ts`: `GENERATED_FILES` gains `src/devtools.generated.ts`; `gato/gato.json` `generatedFiles` the same; `.prettierignore` and the `globalIgnores` in `eslint.config.mjs` (lesson `a-new-generated-file-needs-the-lint-ignores`); `packages/gato-cli/src/doctor/files.ts` and the protect hook treat it as generated.
 - `extension-points.ts`: a "Dev console tabs" section (heading, table of `devtools.tabs` keys from each module's `extension-points.json` `devtoolsTabs` block, labelled `experimental`) in `EXTENSION_POINTS.md` and `src/extension-points.generated.ts`.
-- `gato/gato.json` and `.gato/state.json` `gatoFormat` 14; a migration entry in `packages/gato-cli/src/migrate/` for projects on 13 (the file is only generated, the migration regenerates and adds the ignore lines); `.gato/bin/gato.mjs` rebuilt with `npm run build --prefix packages/gato-cli` and committed with the change (`gato/CLAUDE.md`); `packages/create-gato-app` pin and `gato-cli` version raised together.
+- `gato/gato.json` and `.gato/state.json` `gatoFormat` 15; a migration entry in `packages/gato-cli/src/migrate/` for projects on 13 (the file is only generated, the migration regenerates and adds the ignore lines); `.gato/bin/gato.mjs` rebuilt with `npm run build --prefix packages/gato-cli` and committed with the change (`gato/CLAUDE.md`); `packages/create-gato-app` pin and `gato-cli` version raised together.
 - `src/devtools.generated.ts` is created in the repository (no module has tabs yet, so it is the empty list) and imported nowhere until T17b.
 
 ### Behaviors
@@ -914,7 +954,7 @@ Seams (`packages/gato-cli/src/generate/`, own gate `npm run verify --prefix pack
 1. `renderRegistry` with no module having `devtools.ts` renders `export const moduleDevtoolsTabs: never[] = [];` in `src/devtools.generated.ts`; with `jobs` having it, the file imports `devtoolsTabs as jobsDevtoolsTabs` from `@/features/jobs/devtools` and lists `{ module: "jobs", value: jobsDevtoolsTabs }` wrapped by `enabledEntries(..., gatoConfig)`.
 2. `gato generate` is idempotent (a second run changes nothing) and CI's `git diff --exit-code` stays clean; the file is in `GENERATED_FILES` and in `doctor --files`'s generated list.
 3. The catalog: a module's `extension-points.json` with `"devtoolsTabs": { "jobs.queues": { "stability": "experimental", "description": "..." } }` produces a "Dev console tabs" section row; a module without the block adds none.
-4. A project at `gatoFormat` 13 updated by `gato update` ends with 14 and the new file present; a fresh `gato create` project has the file; `gato list`/`doctor` accept 14.
+4. A project at `gatoFormat` 14 updated by `gato update` ends with 15 and the new file present; a fresh `gato create` project has the file; `gato list`/`doctor` accept 15.
 5. `npm run build --prefix packages/gato-cli` leaves `.gato/bin/gato.mjs` equal to what is committed (CI's `git diff --exit-code -- .gato/bin/gato.mjs`).
 
 ### Mutations to kill
@@ -982,37 +1022,82 @@ The probe recording before the enqueue succeeds; `via` swapped; the service-mode
 
 Gates add `npm run test:integration` (the overview action against real Redis and Postgres is covered by the existing jobs integration setup) and `npm run verify:modules`.
 
+## T20. Guard state in the Context tab (new)
+
+**Branch:** `feat/devtools-guard-state` · **Depends on:** T11b, T12 · **Versions:** none in the task (ADR-87). Spec 7.5 (Context tab) gains a "Guard state" block.
+
+Why: after ADR-82 and #301/#302 a developer asking "why can't I sign in or change this role" needs the suspension, session-gate and last-admin facts in one place.
+The console routes carry no user session (D9), so the data comes from a server action, like T18.
+
+Seams:
+
+- `src/features/devtools/services/guard-state.ts` (`"use server"`): `devtoolsGuardState(confirmation?: unknown): Promise<OperationResult<GuardState>>` where
+  `GuardState = { suspended: boolean; banExpires: string | null; sessionGate: { authoritative: boolean; path: string }; activeAdmins: number; isLastActiveAdmin: boolean }`.
+  First statements: `isDevtoolsEnabled()` (not enabled: `notFound()`), `getOrgContext()`, `assertServiceModeConfirmed(context, confirmation)`; then Prisma. The tab calls it through `useServiceModeAction().run`.
+- `suspended` and `banExpires` of the current user use `isSuspended` from `src/shared/lib/auth/account-status.ts`; `sessionGate.authoritative` is `requiresAuthoritativeSession(path)` from `session-gate.ts` for the page's path;
+  `activeAdmins` counts users whose stored role is `admin` or `superadmin` and who are not suspended at `now`, the definition of ADR-82 D3 (`remainingActiveAdmins` is `users`-owned: devtools does not import another module, it repeats the query in `services/`).
+  This is a read of `User` (no `organizationId`), allowed through `getOrgContext()`; it returns only counts and booleans, no other user's id, email or name.
+- `client/tabs/context/guard-state.tsx` renders the block; `contracts/views/context.ts` gains `guardRows(state): { label: string; value: string; tone: "ok" | "warn" }[]`.
+
+### Behaviors
+
+1. A signed-in non-suspended admin on `/pl/admin/users`, two active admins: `{ suspended: false, banExpires: null, sessionGate: { authoritative: true, path: "/admin/users" }, activeAdmins: 2, isLastActiveAdmin: false }`;
+   the same user as the only active admin gives `activeAdmins: 1, isLastActiveAdmin: true`; a suspended second admin (`banned: true`, `banExpires: null`) is not counted.
+2. A ban that expired yesterday (`banExpires` in the past) is not suspended and is counted; `banExpires` equal to now is suspended (`>=`, ADR-82 D2).
+3. `/dashboard` gives `sessionGate.authoritative: false`; the locale prefix is stripped before the check.
+4. Service mode without confirmation returns the service-mode error and no Prisma query ran; with the console disabled the action is `notFound()`; with no organization it throws `NoOrganizationError` as `getOrgContext()` does.
+5. Isolation (integration, two organizations): the counts do not change with the active organization (admins are global), and the result contains no email, name or id of another user (the serialised result is compared to a literal).
+6. `guardRows` renders `activeAdmins: 1` as `{ label: "Active admins", value: "1", tone: "warn" }` with the text `last active admin` and `2` as `tone: "ok"`; a suspended user shows `suspended until <date>` or `suspended (no end)`.
+
+### Security rules
+
+Counts and booleans only; no list of admins; the action is behind `isDevtoolsEnabled()`, the session and the service-mode guard; the architecture test `server-entrypoints-guard` passes without an exception.
+
+### Mutations to kill
+
+A suspended admin counted; `>` instead of `>=` on `banExpires`; the locale prefix not stripped; the service-mode assertion removed; the module-enabled check removed; `isLastActiveAdmin` computed as `activeAdmins <= 2`; another user's email in the result.
+
+Gates add `npm run test:integration`.
+
 ## T19. Docs, ADR, lessons
 
-**Branch:** `docs/devtools` · **Depends on:** all of milestone 1 (T1 to T17b, T16) · **Versions:** none (docs are `gatoOnly`), `AGENTS.md` and the skill are core files: `core` patch.
+**Branch:** `docs/devtools` · **Depends on:** all of milestone 1 (T1 to T17b, T16, T20) · **Versions:** none (docs are `gatoOnly`), `AGENTS.md` and the skill are core files: `core` patch.
 
 Deliverables (all English):
 
-- `docs/adrs/79-the-dev-console-is-development-only-and-the-production-build-replaces-its-client-with-a-stub.md` (the next free number at merge; copy `docs/adrs/TEMPLATE.md`; rejected alternatives from the spec: a runtime flag in the client bundle, a workspace package with export conditions, shadow DOM, an iframe panel, a portal pop-out, entries in the database; enforcement: the three layers above), and its row in `docs/adrs/README.md`.
+- `docs/adrs/79-the-dev-console-is-development-only-and-the-production-build-replaces-its-client-with-a-stub.md` (79 is free today; 82 and 85 to 90 are taken; the next free number at merge; copy `docs/adrs/TEMPLATE.md`; rejected alternatives from the spec: a runtime flag in the client bundle, a workspace package with export conditions, shadow DOM, an iframe panel, a portal pop-out, entries in the database; enforcement: the three layers above), and its row in `docs/adrs/README.md`.
 - `docs/21-dev-console.md` (what it shows, turning it off with `GATO_DEVTOOLS=false` or `modules.devtools.enabled: false`, why it is never in production and how that is checked, privacy: what is never collected and the redaction rules, the shortcut and the pop-out) and `docs/21b-dev-console-usage.md` (reading a command's timeline, finding a tenant-scope refusal, N+1 hints, a module tab with `devtools.ts` and `devtoolsProbe.record`, the page-versus-action request grouping of the spike).
 - Updates: the environment variable docs (`GATO_DEVTOOLS`, `GATO_DEVTOOLS_SQL_PARAMS`), `docs/self-hosting.md` (the console is absent from the image), `AGENTS.md` Task Router row "See what a request did: the dev console, `docs/21-dev-console.md`" (check `src/__tests__/architecture/agent-instructions-fit-the-budget.test.ts` first and shorten another row if the budget is exceeded; `AGENTS.md` may cite only paths that exist, `cited-paths-exist.test.ts`),
   `.agents/skills/gato-extend/SKILL.md` (module tabs), the testing guide (`check:devtools-stripped`, the `dev-console` e2e project), `EXTENSION_POINTS.md` (generated).
 - Lessons in `docs/lessons/` (and the `docs/lessons.md` index), one per spike finding: a webpack alias that does not apply to an `@/` specifier; a stub marker that is tree-shaken; a page render and its action are two traces; editing `next.config.ts` restarts the dev server and drops an in-memory buffer; `headers()` is async so a synchronous probe cannot read the cookie (D7).
-- Release note for the core minor: the console, `GATO_DEVTOOLS*`, the jobs registry check now flagging `hashedKey`, `privateKey` and `api-key` (D10), `gatoFormat` 14 and `gato-cli` (T17a).
+- Release note for the core minor: the console, `GATO_DEVTOOLS*`, the jobs registry check now flagging `hashedKey`, `privateKey` and `api-key` (D10), `gatoFormat` 15 and `gato-cli` (T17a).
 - Follow-ups after the milestone merges (separate PRs, merged after the release that ships them): `webamigos/gatojs-docs` (pages for the console, the env variables, the `gato-cli` generated-files list, the extension-points catalog) and `webamigos/gatojs-website` (a feature mention with a screenshot of the panel; the logo asset already lives there).
 
 Gates: `npm run verify`; `prettier --check` on the new Markdown; the links resolve.
 
 ---
 
+## Later (not tasks)
+
+Recorded so they are not lost; each needs its prerequisite to ship first and gets its own plan then.
+
+- Redis and S3 connectivity in the Modules tab: after the storage module (`docs/plans/2026-12-04-storage-module.md`); a connectivity probe needs the provider contract it defines.
+- Rate-limit counters from Redis: after the Redis limiter (`docs/plans/2026-12-07-auth-rate-limit-redis.md`); the counters' key layout is defined there.
+- Ratchet floor and mutation status: not planned (repository CI, not a runtime concern).
+
 ## Versions, manifests and generated files: summary
 
-| Item                                                                                 | Change                                                                                                                                                                                                                      | Task     |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `core` (`gato/modules/core.json`, `kit/modules/core.json`, `.gato/state.json`)       | `0.59.1` to a minor at the first merge; a patch at each later merge; `files` gains `src/features/devtools/**`, `src/app/api/gato/devtools/**`, `src/app/[locale]/gato-devtools/**`, `.github/workflows/e2e-dev-console.yml` | T3, T16  |
-| generated registries and `EXTENSION_POINTS.md`                                       | regenerate with the `devtools` module (and later the tab section)                                                                                                                                                           | T3, T17a |
-| `src/devtools.generated.ts`                                                          | new generated file (empty list until a module has tabs)                                                                                                                                                                     | T17a     |
-| `gatoFormat`                                                                         | 13 to 14 (`gato/gato.json`, `.gato/state.json`, CLI)                                                                                                                                                                        | T17a     |
-| `gato-cli` and `create-gato-app`                                                     | minor and the exact pin, bundle `.gato/bin/gato.mjs` rebuilt                                                                                                                                                                | T17a     |
-| `jobs`                                                                               | next minor                                                                                                                                                                                                                  | T18      |
-| `mutation-gate.json`                                                                 | `critical` gains `src/features/devtools/services/`, `src/shared/lib/redaction/` (human approval, no `allowed` entries by agents)                                                                                            | T3       |
-| `package.json`, `Dockerfile`, `next.config.ts`                                       | `check:devtools-stripped`, the builder-stage check, the phase function                                                                                                                                                      | T4       |
-| `@gatojs/env`, `@gatojs/observability`, Prisma schema, `.env.selfhost.example`, Helm | no change                                                                                                                                                                                                                   | none     |
+| Item                                                                                 | Change                                                                                                                                                                                                                                                              | Task     |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `core` (`gato/modules/core.json`, `kit/modules/core.json`, `.gato/state.json`)       | `0.61.4` to a minor in the final pull request `feat/devtools` into `main` (one bump, ADR-87); no task bumps; `files` gains `src/features/devtools/**`, `src/app/api/gato/devtools/**`, `src/app/[locale]/gato-devtools/**`, `.github/workflows/e2e-dev-console.yml` | T3, T16  |
+| generated registries and `EXTENSION_POINTS.md`                                       | regenerate with the `devtools` module (and later the tab section)                                                                                                                                                                                                   | T3, T17a |
+| `src/devtools.generated.ts`                                                          | new generated file (empty list until a module has tabs)                                                                                                                                                                                                             | T17a     |
+| `gatoFormat`                                                                         | 14 to 15 (`gato/gato.json`, `.gato/state.json`, CLI)                                                                                                                                                                                                                | T17a     |
+| `gato-cli` and `create-gato-app`                                                     | minor and the exact pin, bundle `.gato/bin/gato.mjs` rebuilt                                                                                                                                                                                                        | T17a     |
+| `jobs`                                                                               | next minor                                                                                                                                                                                                                                                          | T18      |
+| `mutation-gate.json`                                                                 | `critical` gains `src/features/devtools/services/`, `src/shared/lib/redaction/` (human approval, no `allowed` entries by agents)                                                                                                                                    | T3       |
+| `package.json`, `Dockerfile`, `next.config.ts`                                       | `check:devtools-stripped`, the builder-stage check, the phase function                                                                                                                                                                                              | T4       |
+| `@gatojs/env`, `@gatojs/observability`, Prisma schema, `.env.selfhost.example`, Helm | no change                                                                                                                                                                                                                                                           | none     |
 
 ## Risks and open questions (owner decides later; the plan assumes every recommendation)
 
