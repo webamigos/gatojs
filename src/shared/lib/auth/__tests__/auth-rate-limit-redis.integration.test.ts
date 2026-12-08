@@ -16,6 +16,9 @@ const { headerStore } = vi.hoisted(() => ({
   headerStore: { current: new Headers() },
 }));
 
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Acme", slug: "acme" },
+}));
 vi.mock("@/server-registry.generated", async () => ({
   gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
@@ -141,7 +144,7 @@ describe("sign-in rate limit shared through Redis", () => {
       401, 401, 401, 429,
     ]);
     expect(responses[3]?.headers.get("x-retry-after")).toMatch(/^([1-9]|10)$/);
-    const key = "gato:rate-limit:gato-project:198.51.100.2|/sign-in/email";
+    const key = "gato:rate-limit:acme:198.51.100.2|/sign-in/email";
     expect(await redis?.keys("gato:rate-limit:*198.51.100.2*")).toEqual([key]);
     expect(await redis?.get(key)).toBe("4");
     const ttl = (await redis?.pttl(key)) ?? 0;

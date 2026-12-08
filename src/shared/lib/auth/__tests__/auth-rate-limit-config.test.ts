@@ -12,6 +12,9 @@ const { evalMock, mockEnv } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Acme", slug: "acme" },
+}));
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/server-registry.generated", () => ({
   gatoConfig: {},
@@ -112,7 +115,7 @@ describe("auth rate limit with REDIS_URL set", () => {
     expect(evalMock).toHaveBeenCalledWith(
       expect.any(String),
       1,
-      "gato:rate-limit:gato-project:203.0.113.7/sign-in/email",
+      "gato:rate-limit:acme:203.0.113.7/sign-in/email",
       "10000",
     );
   });

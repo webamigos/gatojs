@@ -4,6 +4,9 @@ const { getRedisClientMock } = vi.hoisted(() => ({
   getRedisClientMock: vi.fn(),
 }));
 
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Acme", slug: "acme" },
+}));
 vi.mock("@/shared/lib/redis/client", () => ({
   getRedisClient: getRedisClientMock,
 }));
@@ -100,7 +103,7 @@ describe("createSharedRateLimitStorage", () => {
     expect(evalMock).toHaveBeenCalledWith(
       expect.any(String),
       1,
-      "gato:rate-limit:gato-project:203.0.113.7/sign-in/email",
+      "gato:rate-limit:acme:203.0.113.7/sign-in/email",
       "10000",
     );
   });

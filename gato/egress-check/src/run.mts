@@ -276,11 +276,19 @@ function storageValues(storage: Storage): Record<string, string> {
 }
 
 const LOOPBACK_REDIS_URL = "redis://127.0.0.1:6379";
+const ACTIVE_REDIS_URL_LINE = /^REDIS_URL=/;
 
-function environmentValues(
-  storage: Storage,
-  jobs: boolean,
-): Record<string, string> {
+function withoutRedisHost(env: string, jobs: boolean): string {
+  if (jobs) {
+    return env;
+  }
+  const kept = env
+    .split("\n")
+    .filter((line) => !ACTIVE_REDIS_URL_LINE.test(line));
+  return [...kept, `REDIS_URL=${LOOPBACK_REDIS_URL}`].join("\n");
+}
+
+function environmentValues(storage: Storage): Record<string, string> {
   const kit = JSON.parse(
     readFileSync(path.join(REPO, ".gato/state.json"), "utf8"),
   ) as KitFile;
@@ -294,7 +302,6 @@ function environmentValues(
     SMTP_PORT: "1025",
     ...generatedSecrets(kit),
     ...storageValues(storage),
-    ...(jobs ? {} : { REDIS_URL: LOOPBACK_REDIS_URL }),
   };
 }
 
@@ -397,7 +404,10 @@ function writeSealedProject(
   );
   writeFileSync(
     path.join(workdir, ".env.selfhost"),
-    fillEnv(example, environmentValues(options.storage, options.jobs)),
+    withoutRedisHost(
+      fillEnv(example, environmentValues(options.storage)),
+      options.jobs,
+    ),
   );
   const compose = parse(
     readFileSync(path.join(REPO, "docker-compose.selfhost.yml"), "utf8"),
