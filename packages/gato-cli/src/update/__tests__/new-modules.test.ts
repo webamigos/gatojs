@@ -134,6 +134,33 @@ describe("newRequiredModules", () => {
     );
   });
 
+  it("names the first missing name in sorted order across installed modules regardless of input order", () => {
+    const manifests = [
+      manifest("zed", ["zghost"]),
+      manifest("alpha", ["mghost"]),
+    ];
+    const message =
+      "Module alpha in GatoJS 2.0.0 requires mghost, which does not exist in that version";
+    expect(() => newModules(["zed", "alpha"], manifests)).toThrow(
+      new Error(message),
+    );
+    expect(() => newModules(["alpha", "zed"], manifests)).toThrow(
+      new Error(message),
+    );
+    expect(() =>
+      newModules(["zed", "alpha"], [...manifests].reverse()),
+    ).toThrow(new Error(message));
+  });
+
+  it("an installed module absent from the manifests contributes no requirements", () => {
+    expect(
+      newModules(
+        ["gone", "uploads"],
+        [manifest("uploads", ["storage"]), manifest("storage")],
+      ),
+    ).toEqual(["storage"]);
+  });
+
   it("throws for an absent module required by a newly required module", () => {
     expect(() =>
       newModules(

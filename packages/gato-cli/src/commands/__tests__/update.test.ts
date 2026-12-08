@@ -1722,8 +1722,8 @@ describe("update: modules newly required by installed modules", () => {
     await run(setup);
 
     expect(runner).toHaveBeenCalled();
-    expect(await read(setup.dir, "src/modules.generated.ts")).toContain(
-      "storage",
+    expect(await read(setup.dir, "src/server-registry.generated.ts")).toContain(
+      'import storageModule from "@/features/storage/module";',
     );
   });
 
@@ -1901,7 +1901,9 @@ describe("update: modules newly required by installed modules", () => {
     expect(await run(setup)).toEqual({ exitCode: 1 });
 
     expect(lines()).toEqual(
-      expect.arrayContaining([`  conflict       ${STORE_PATH}`]),
+      expect.arrayContaining([
+        `  conflict       ${STORE_PATH} (project file at the path of a new kit file)`,
+      ]),
     );
     expect(await read(setup.dir, STORE_PATH)).toContain("export const mine");
   });
