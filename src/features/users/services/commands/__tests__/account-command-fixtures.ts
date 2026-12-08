@@ -54,9 +54,17 @@ export const MESSAGES = {
     pl: "Nie udało się zmienić roli",
     en: "Could not change the role",
   },
+  removeFailed: {
+    pl: "Nie udało się usunąć użytkownika",
+    en: "Could not remove the user",
+  },
+  lastOwner: {
+    pl: "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
+    en: "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
+  },
   lastAdmin: {
-    pl: "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
-    en: "You cannot suspend or demote the last active administrator",
+    pl: "Nie możesz zawiesić, zdegradować ani usunąć ostatniego aktywnego administratora",
+    en: "You cannot suspend, demote or remove the last active administrator",
   },
 } as const;
 
@@ -226,12 +234,39 @@ export const FAILURES = {
       success: false,
       code: "users.last-admin",
       error:
-        "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+        "Nie możesz zawiesić, zdegradować ani usunąć ostatniego aktywnego administratora",
     },
     en: {
       success: false,
       code: "users.last-admin",
-      error: "You cannot suspend or demote the last active administrator",
+      error:
+        "You cannot suspend, demote or remove the last active administrator",
+    },
+  },
+  removeFailed: {
+    pl: {
+      success: false,
+      code: "users.remove-failed",
+      error: "Nie udało się usunąć użytkownika",
+    },
+    en: {
+      success: false,
+      code: "users.remove-failed",
+      error: "Could not remove the user",
+    },
+  },
+  lastOwner: {
+    pl: {
+      success: false,
+      code: "users.last-owner",
+      error:
+        "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
+    },
+    en: {
+      success: false,
+      code: "users.last-owner",
+      error:
+        "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
     },
   },
   setRoleFailed: {

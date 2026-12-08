@@ -16,6 +16,7 @@ describe("users extension points", () => {
     "users.unbanned",
     "users.password-reset-sent",
     "users.sessions-revoked",
+    "users.removed",
   ])("lists %s as a stable event with a description", (name) => {
     expect(manifest.events[name]?.stability).toBe("stable");
     expect(manifest.events[name]?.description.length).toBeGreaterThan(0);
@@ -27,6 +28,7 @@ describe("users extension points", () => {
     "users.unban",
     "users.send-password-reset",
     "users.revoke-sessions",
+    "users.remove",
   ])("lists the command %s as stable with a description", (key) => {
     expect(manifest.commands[key]?.stability).toBe("stable");
     expect(manifest.commands[key]?.description.length).toBeGreaterThan(0);
@@ -42,10 +44,11 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the six commands", () => {
+  it("lists exactly the seven commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
+      "users.remove",
       "users.revoke-sessions",
       "users.send-password-reset",
       "users.set-role",
@@ -55,8 +58,8 @@ describe("users extension points", () => {
 });
 
 describe("users module", () => {
-  it("declares exactly the six commands in this order", () => {
-    expect(usersModule.commands).toEqual([
+  it("declares exactly the seven commands, the first six in their existing order", () => {
+    expect(usersModule.commands?.slice(0, 6)).toEqual([
       "users.invite",
       "users.ban",
       "users.unban",
@@ -64,5 +67,7 @@ describe("users module", () => {
       "users.send-password-reset",
       "users.revoke-sessions",
     ]);
+    expect(usersModule.commands).toHaveLength(7);
+    expect(usersModule.commands).toContain("users.remove");
   });
 });
