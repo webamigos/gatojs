@@ -101,7 +101,7 @@ describe("auth rate limit with REDIS_URL set", () => {
     expect(optionsOf(auth).rateLimit).not.toHaveProperty("storage");
   });
 
-  it("counts in Redis under the gato:rate-limit: prefix with the window in milliseconds", async () => {
+  it("counts in Redis under the gato:rate-limit:<project slug>: prefix with the window in milliseconds", async () => {
     evalMock.mockResolvedValue([1, 10000]);
     const auth = await loadAuth();
 
@@ -112,7 +112,7 @@ describe("auth rate limit with REDIS_URL set", () => {
     expect(evalMock).toHaveBeenCalledWith(
       expect.any(String),
       1,
-      "gato:rate-limit:203.0.113.7/sign-in/email",
+      "gato:rate-limit:gato-project:203.0.113.7/sign-in/email",
       "10000",
     );
   });

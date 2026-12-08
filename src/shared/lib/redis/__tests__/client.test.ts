@@ -142,3 +142,67 @@ describe("getRedisClient with a blank REDIS_URL", () => {
     expect(isRedisConfigured()).toBe(true);
   });
 });
+
+describe("getRedisClient authentication", () => {
+  const originalUrl = process.env.REDIS_URL;
+  const originalPassword = process.env.REDIS_PASSWORD;
+
+  function restore(name: string, value: string | undefined) {
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
+  }
+
+  afterEach(() => {
+    vi.doUnmock("ioredis");
+    restore("REDIS_URL", originalUrl);
+    restore("REDIS_PASSWORD", originalPassword);
+  });
+
+  async function optionsFor(url: string, password: string | undefined) {
+    process.env.REDIS_URL = url;
+    restore("REDIS_PASSWORD", password);
+    mockIoredis();
+    const { getRedisClient } = await loadClient();
+    await getRedisClient();
+    return constructed[0]?.options as { password?: string };
+  }
+
+  it("passes REDIS_PASSWORD as the password when the URL has none", async () => {
+    const options = await optionsFor("redis://localhost:6390", "s3cret-pass");
+
+    expect(options.password).toBe("s3cret-pass");
+  });
+
+  it("lets a password in the URL win over REDIS_PASSWORD", async () => {
+    const options = await optionsFor(
+      "redis://:url-secret@localhost:6390",
+      "s3cret-pass",
+    );
+
+    expect(options.password).toBeUndefined();
+  });
+
+  it("passes no password when REDIS_PASSWORD is unset", async () => {
+    const options = await optionsFor("redis://localhost:6390", undefined);
+
+    expect(options.password).toBeUndefined();
+  });
+
+  it.each(["", "   "])(
+    "passes no password for a blank REDIS_PASSWORD %j",
+    async (blank) => {
+      const options = await optionsFor("redis://localhost:6390", blank);
+
+      expect(options.password).toBeUndefined();
+    },
+  );
+
+  it("still passes the URL untouched, without the password in it", async () => {
+    await optionsFor("rediss://cache.example.com:6380", "s3cret-pass");
+
+    expect(constructed[0]?.url).toBe("rediss://cache.example.com:6380");
+  });
+});

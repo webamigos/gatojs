@@ -90,4 +90,18 @@ describe("createSharedRateLimitStorage", () => {
 
     expect(await storage.consume(KEY, RULE)).toEqual(BLOCKED);
   });
+
+  it("keys the Redis counter by app identity: gato:rate-limit:<project slug>:<key>", async () => {
+    const evalMock = vi.fn().mockResolvedValue([1, 10000]);
+    getRedisClientMock.mockResolvedValue({ eval: evalMock });
+
+    await createSharedRateLimitStorage().consume(KEY, RULE);
+
+    expect(evalMock).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      "gato:rate-limit:gato-project:203.0.113.7/sign-in/email",
+      "10000",
+    );
+  });
 });
