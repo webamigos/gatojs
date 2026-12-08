@@ -23,9 +23,15 @@ import {
   IGNORE,
   makeTaggedKit,
   makeTempDir,
+  OLD_STORE_PATH,
+  prepareSplitProject,
   removeTempDirs,
   snapshotDir,
+  STORE_PATH,
+  STORE_SOURCE,
+  writeKitModule,
 } from "../../__tests__/helpers.js";
+import { checkGatoFiles } from "../../doctor/files.js";
 import { cloneSourceVersion } from "../../source/fetch.js";
 import { readState, writeState } from "../../manifest/state.js";
 import { spawnRunner } from "../../process/runner.js";
@@ -1019,44 +1025,6 @@ describe("update: kontrole przed zapisem", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("needs-demo w v0.2.0 wymaga niezainstalowanych modułów: błąd z listą, projekt bez zmian", async () => {
-    const setup = await prepare({
-      modules: ["needs-demo"],
-      kit: async (kitDir) => {
-        await changeAuthModule(kitDir);
-        for (const name of ["extra", "zeta"]) {
-          await put(
-            kitDir,
-            ["src/features", name, "module.ts"].join("/"),
-            `export default { key: "${name}" };\n`,
-          );
-          const manifest = {
-            name,
-            version: "0.1.0",
-            description: name,
-            files: [["src/features", name, "**"].join("/")],
-          };
-          await writeFile(
-            join(kitDir, "gato/modules", `${name}.json`),
-            `${JSON.stringify(manifest, null, 2)}\n`,
-          );
-        }
-        await editJson(kitDir, "gato/modules/needs-demo.json", (json) => {
-          json.version = "0.5.0";
-          json.requires = ["zeta", "demo", "extra"];
-        });
-      },
-    });
-    const before = await snapshotDir(setup.dir, IGNORE);
-
-    await expect(run(setup)).rejects.toThrow(
-      "Module needs-demo in GatoJS 0.2.0 requires modules that are not installed: extra, zeta",
-    );
-
-    expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
-    expect(runner).not.toHaveBeenCalled();
-  });
-
   it("src/shared jako symlink do katalogu poza projektem: błąd ścieżki, nic nie zapisane w projekcie ani poza nim", async () => {
     const outside = await makeTempDir("wa-kit-outside-");
     const setup = await prepare({
@@ -1692,5 +1660,291 @@ describe("update: kitFormat, ejected and seed files", () => {
     expect((await rawState(setup.dir)).modules.core?.files[LOCALE_CONFIG]).toBe(
       "seed",
     );
+  });
+});
+
+describe("update: modules newly required by installed modules", () => {
+  const ADDED_STORE = `  added          ${STORE_PATH}`;
+  const REMOVED_OLD_STORE = `  removed        ${OLD_STORE_PATH}`;
+  const ADDED_INDEX = "  added          src/features/uploads/index.ts";
+  const INSTALLING_STORAGE = "Installing module storage (required by uploads)";
+
+  const installingLines = () =>
+    lines().filter((line) => line.startsWith("Installing module"));
+
+  const gitStatus = async (dir: string) =>
+    (await exec("git", ["-C", dir, "status", "--porcelain"])).stdout;
+
+  it("installs the required module, moves the file and records both modules in the state", async () => {
+    const setup = await prepareSplitProject({});
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(lines()).toEqual(expect.arrayContaining([INSTALLING_STORAGE]));
+    expect(lines()).toEqual(
+      expect.arrayContaining([ADDED_STORE, REMOVED_OLD_STORE, ADDED_INDEX]),
+    );
+    expect(await read(setup.dir, STORE_PATH)).toBe(STORE_SOURCE);
+    expect(existsSync(join(setup.dir, OLD_STORE_PATH))).toBe(false);
+    const state = await rawState(setup.dir);
+    expect(state.modules.storage?.version).toBe("0.1.0");
+    expect(state.modules.uploads?.version).toBe("0.2.0");
+    expect(Object.keys(state.modules.uploads?.files ?? {})).not.toContain(
+      OLD_STORE_PATH,
+    );
+    expect(Object.keys(state.modules.uploads?.files ?? {})).toContain(
+      "src/features/uploads/index.ts",
+    );
+    expect(Object.keys(state.modules.storage?.files ?? {})).toContain(
+      STORE_PATH,
+    );
+    expect(state.modules.storage?.files[STORE_PATH]).toBe(sha256(STORE_SOURCE));
+  });
+
+  it("prints the Installing module line before the file lines", async () => {
+    const setup = await prepareSplitProject({});
+
+    await run(setup);
+
+    const all = lines();
+    expect(all.indexOf(INSTALLING_STORAGE)).toBeGreaterThanOrEqual(0);
+    expect(all.indexOf(INSTALLING_STORAGE)).toBeLessThan(
+      all.indexOf(ADDED_STORE),
+    );
+    expect(all.indexOf(INSTALLING_STORAGE)).toBeLessThan(
+      all.indexOf(REMOVED_OLD_STORE),
+    );
+  });
+
+  it("runs generate and npm install after installing the new module", async () => {
+    const setup = await prepareSplitProject({});
+
+    await run(setup);
+
+    expect(runner).toHaveBeenCalled();
+    expect(await read(setup.dir, "src/modules.generated.ts")).toContain(
+      "storage",
+    );
+  });
+
+  it("dry run prints the plan and the Installing module line and changes nothing", async () => {
+    const setup = await prepareSplitProject({});
+    const before = await snapshotDir(setup.dir, IGNORE);
+
+    expect(await run(setup, { dryRun: true })).toEqual({ exitCode: 0 });
+
+    expect(lines()).toEqual(
+      expect.arrayContaining([
+        INSTALLING_STORAGE,
+        ADDED_STORE,
+        REMOVED_OLD_STORE,
+        ADDED_INDEX,
+      ]),
+    );
+    expect(await gitStatus(setup.dir)).toBe("");
+    expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
+    expect((await rawState(setup.dir)).modules.storage).toBeUndefined();
+    expect((await rawState(setup.dir)).modules.uploads?.version).toBe("0.1.0");
+  });
+
+  it("a project-edited file deleted in the kit needs a decision, stays on disk, and the new module is still installed", async () => {
+    const edited = "export const store = new Map(); // mine\n";
+    const setup = await prepareSplitProject({
+      project: async (dir) => {
+        await writeFile(join(dir, OLD_STORE_PATH), edited);
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 1 });
+
+    expect(lines()).toEqual(
+      expect.arrayContaining([
+        `  needs decision ${OLD_STORE_PATH} (changed in the project, deleted in the kit)`,
+        ADDED_STORE,
+      ]),
+    );
+    expect(await read(setup.dir, OLD_STORE_PATH)).toBe(edited);
+    expect((await rawState(setup.dir)).modules.storage?.version).toBe("0.1.0");
+  });
+
+  it("does not install a module that no installed module requires", async () => {
+    const setup = await prepareSplitProject({
+      extra: async (kitDir) => {
+        await writeKitModule(kitDir, {
+          name: "extra",
+          version: "0.1.0",
+          files: { "src/features/extra/index.ts": "export const x = 1;\n" },
+        });
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(existsSync(join(setup.dir, "src/features/extra"))).toBe(false);
+    expect(lines().some((line) => line.includes("extra"))).toBe(false);
+    expect((await rawState(setup.dir)).modules.extra).toBeUndefined();
+    expect(installingLines()).toEqual([INSTALLING_STORAGE]);
+  });
+
+  it("a required module missing from the target version stops the update and leaves the project unchanged", async () => {
+    const setup = await prepareSplitProject({
+      extra: async (kitDir) => {
+        await writeKitModule(kitDir, {
+          name: "uploads",
+          version: "0.2.0",
+          requires: ["ghost"],
+          files: {
+            "src/features/uploads/index.ts": "export const uploads = true;\n",
+          },
+        });
+      },
+    });
+    const before = await snapshotDir(setup.dir, IGNORE);
+
+    await expect(run(setup)).rejects.toThrow(
+      new Error(
+        "Module uploads in GatoJS 0.2.0 requires ghost, which does not exist in that version",
+      ),
+    );
+
+    expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
+    expect(await gitStatus(setup.dir)).toBe("");
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it("a missing required module also stops a dry run", async () => {
+    const setup = await prepareSplitProject({
+      extra: async (kitDir) => {
+        await writeKitModule(kitDir, {
+          name: "uploads",
+          version: "0.2.0",
+          requires: ["ghost"],
+          files: {},
+        });
+      },
+    });
+
+    await expect(run(setup, { dryRun: true })).rejects.toThrow(
+      "Module uploads in GatoJS 0.2.0 requires ghost, which does not exist in that version",
+    );
+  });
+
+  it("installs transitively required modules with one Installing module line each", async () => {
+    const setup = await prepareSplitProject({
+      extra: async (kitDir) => {
+        await writeKitModule(kitDir, {
+          name: "pathing",
+          version: "0.1.0",
+          files: { "src/features/pathing/index.ts": "export const p = 1;\n" },
+        });
+        await writeKitModule(kitDir, {
+          name: "storage",
+          version: "0.1.0",
+          requires: ["pathing"],
+          files: {
+            [STORE_PATH]: STORE_SOURCE,
+            "src/features/storage/module.ts":
+              'export default { key: "storage" };\n',
+          },
+        });
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(installingLines()).toEqual([
+      "Installing module pathing (required by storage)",
+      INSTALLING_STORAGE,
+    ]);
+    const state = await rawState(setup.dir);
+    expect(state.modules.pathing?.version).toBe("0.1.0");
+    expect(state.modules.storage?.version).toBe("0.1.0");
+    expect(await read(setup.dir, "src/features/pathing/index.ts")).toBe(
+      "export const p = 1;\n",
+    );
+  });
+
+  it("an already installed required module prints no Installing module line", async () => {
+    const setup = await prepareSplitProject({
+      modules: ["uploads", "storage"],
+      base: async (kitDir) => {
+        await writeKitModule(kitDir, {
+          name: "storage",
+          version: "0.1.0",
+          files: {
+            "src/features/storage/module.ts":
+              'export default { key: "storage" };\n',
+          },
+        });
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(installingLines()).toEqual([]);
+    expect(lines()).toEqual(
+      expect.arrayContaining([ADDED_STORE, REMOVED_OLD_STORE]),
+    );
+    const state = await rawState(setup.dir);
+    expect(Object.keys(state.modules.storage?.files ?? {})).toContain(
+      STORE_PATH,
+    );
+  });
+
+  it("a different file already at the new module's path is a conflict", async () => {
+    const setup = await prepareSplitProject({
+      project: async (dir) => {
+        await put(dir, STORE_PATH, "export const mine = true;\n");
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 1 });
+
+    expect(lines()).toEqual(
+      expect.arrayContaining([`  conflict       ${STORE_PATH}`]),
+    );
+    expect(await read(setup.dir, STORE_PATH)).toContain("export const mine");
+  });
+
+  it("a file already at the new module's path with the kit's bytes is not a conflict", async () => {
+    const setup = await prepareSplitProject({
+      project: async (dir) => {
+        await put(dir, STORE_PATH, STORE_SOURCE);
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(lines().some((line) => line.includes("conflict"))).toBe(false);
+    expect(await read(setup.dir, STORE_PATH)).toBe(STORE_SOURCE);
+  });
+
+  it("an ejected file the kit moved away is reported as stale by the files check", async () => {
+    const setup = await prepareSplitProject({
+      project: async (dir) => {
+        await editJson(dir, ".gato/state.json", (json) => {
+          json.ejected = {
+            [OLD_STORE_PATH]: {
+              reason: "custom store",
+              ejectedAt: "2026-12-01",
+            },
+          };
+        });
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    const report = await checkGatoFiles({
+      state: await readState(setup.dir),
+      readProject: async (path) => {
+        try {
+          return await readFile(join(setup.dir, path));
+        } catch {
+          return null;
+        }
+      },
+    });
+    expect(report.staleEjected).toEqual([OLD_STORE_PATH]);
   });
 });
