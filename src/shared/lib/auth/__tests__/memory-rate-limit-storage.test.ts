@@ -199,3 +199,80 @@ describe("createMemoryRateLimitStorage", () => {
     },
   );
 });
+
+describe("createMemoryRateLimitStorage memory bound", () => {
+  type Sized = ReturnType<typeof createMemoryRateLimitStorage> & {
+    size(): number;
+  };
+  const options = { window: 10, max: 3 };
+
+  function sized(now: () => number): Sized {
+    return createMemoryRateLimitStorage(now) as Sized;
+  }
+
+  it("starts empty and counts one entry per key seen", async () => {
+    const time = clock();
+    const store = sized(time.now);
+
+    expect(store.size()).toBe(0);
+    await store.consume("203.0.113.1/sign-in/email", options);
+    await store.consume("203.0.113.2/sign-in/email", options);
+    await store.consume("203.0.113.2/sign-in/email", options);
+
+    expect(store.size()).toBe(2);
+  });
+
+  it("drops expired entries of keys never requested again when another key is consumed", async () => {
+    const time = clock();
+    const store = sized(time.now);
+    for (let ip = 1; ip <= 5; ip += 1) {
+      await store.consume(`203.0.113.${ip}/sign-in/email`, options);
+    }
+    expect(store.size()).toBe(5);
+
+    time.advance(10_000);
+    await store.consume("203.0.113.99/sign-in/email", options);
+
+    expect(store.size()).toBe(1);
+  });
+
+  it("keeps entries that have not expired yet", async () => {
+    const time = clock();
+    const store = sized(time.now);
+    await store.consume("203.0.113.1/sign-in/email", options);
+    time.advance(5_000);
+    await store.consume("203.0.113.2/sign-in/email", options);
+
+    time.advance(5_000);
+    await store.consume("203.0.113.3/sign-in/email", options);
+
+    expect(store.size()).toBe(2);
+  });
+
+  it("keeps a blocked key blocked while pruning others", async () => {
+    const time = clock();
+    const store = sized(time.now);
+    for (let i = 0; i < 3; i += 1) {
+      await store.consume(KEY, options);
+    }
+    await store.consume("203.0.113.50/sign-in/email", { window: 1, max: 3 });
+    time.advance(2_000);
+
+    expect(await store.consume(KEY, options)).toEqual({
+      allowed: false,
+      retryAfter: 8,
+    });
+    expect(store.size()).toBe(1);
+  });
+
+  it("respects the window of each entry, not the window of the current call", async () => {
+    const time = clock();
+    const store = sized(time.now);
+    await store.consume("203.0.113.1/sign-in/email", { window: 60, max: 3 });
+    time.advance(20_000);
+
+    await store.consume("203.0.113.2/sign-in/email", options);
+
+    expect(store.size()).toBe(2);
+  });
+});

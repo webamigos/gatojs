@@ -110,3 +110,35 @@ describe("getRedisClient", () => {
     });
   });
 });
+
+describe("getRedisClient with a blank REDIS_URL", () => {
+  const original = process.env.REDIS_URL;
+
+  afterEach(() => {
+    vi.doUnmock("ioredis");
+    if (original === undefined) {
+      delete process.env.REDIS_URL;
+    } else {
+      process.env.REDIS_URL = original;
+    }
+  });
+
+  it.each(["   ", "\t", " \n "])(
+    "returns null and never imports ioredis for %j",
+    async (value) => {
+      process.env.REDIS_URL = value;
+      mockIoredisThatMustNotLoad();
+      const { getRedisClient, isRedisConfigured } = await loadClient();
+
+      await expect(getRedisClient()).resolves.toBeNull();
+      expect(isRedisConfigured()).toBe(false);
+    },
+  );
+
+  it("isRedisConfigured is true for a real URL", async () => {
+    process.env.REDIS_URL = "redis://localhost:6390";
+    const { isRedisConfigured } = await loadClient();
+
+    expect(isRedisConfigured()).toBe(true);
+  });
+});
