@@ -7,21 +7,27 @@ export type RateLimitStorage = {
   consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
 };
 
+export type MemoryRateLimitStorage = RateLimitStorage & { size(): number };
+
 type Entry = { count: number; resetAt: number };
 
 export function createMemoryRateLimitStorage(
   now: () => number = Date.now,
-): RateLimitStorage {
+): MemoryRateLimitStorage {
   const entries = new Map<string, Entry>();
 
   return {
     async consume(key, { window, max }) {
       const current = now();
-      const existing = entries.get(key);
-      const entry =
-        existing !== undefined && existing.resetAt > current
-          ? existing
-          : { count: 0, resetAt: current + window * 1000 };
+      for (const [storedKey, stored] of entries) {
+        if (stored.resetAt <= current) {
+          entries.delete(storedKey);
+        }
+      }
+      const entry = entries.get(key) ?? {
+        count: 0,
+        resetAt: current + window * 1000,
+      };
       entries.set(key, entry);
 
       if (entry.count >= max) {
@@ -33,5 +39,6 @@ export function createMemoryRateLimitStorage(
       entry.count += 1;
       return { allowed: true, retryAfter: null };
     },
+    size: () => entries.size,
   };
 }
