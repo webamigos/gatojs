@@ -30,6 +30,7 @@
     "postinstall": "node .gato/bin/gato.mjs skills link && prisma generate",
     "prepare": "husky",
     "admin:create": "tsx scripts/admin-create.ts",
+    "admin:remove": "tsx scripts/admin-remove.ts",
     "dev:local": "tsx scripts/dev-local.ts",
     "ratchet:next": "tsx scripts/gato/ratchet.ts",
     "task:mode": "tsx scripts/task-mode.ts",

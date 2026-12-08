@@ -1,0 +1,97 @@
+import { parseArgs } from "node:util";
+import { isGlobalAdmin } from "@/shared/lib/auth/roles";
+import { emitEvent } from "@/shared/lib/events";
+import { prisma } from "@/shared/lib/prisma";
+import { applyRemove } from "@/features/users/services/commands/account-write";
+import { hasSecondaryStorage } from "@/features/users/services/commands/has-secondary-storage";
+import messages from "@/features/users/i18n/en.json";
+
+export type AdminRemoveOptions = {
+  email: string;
+  yes: boolean;
+  confirm: (question: string) => Promise<boolean>;
+};
+
+export class AdminRemoveError extends Error {
+  name = "AdminRemoveError";
+}
+
+export function parseAdminRemoveArgs(argv: string[]): {
+  email: string;
+  yes: boolean;
+} {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      email: { type: "string" },
+      yes: { type: "boolean", default: false },
+    },
+  });
+  if (!values.email) {
+    throw new AdminRemoveError("Pass --email");
+  }
+  return { email: values.email, yes: values.yes };
+}
+
+async function emitRemovedEvents(
+  userId: string,
+  organizationIds: string[],
+): Promise<void> {
+  for (const organizationId of organizationIds) {
+    await emitEvent(
+      { organizationId, actorUserId: null, serviceMode: false },
+      "users.removed",
+      { userId },
+    );
+  }
+}
+
+export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
+  const email = options.email.toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    throw new AdminRemoveError(`No user with email ${options.email}`);
+  }
+
+  const approved =
+    options.yes ||
+    (await options.confirm(
+      `Permanently remove ${user.email} and their sessions and memberships? [y/N]`,
+    ));
+  if (!approved) {
+    throw new AdminRemoveError("Aborted");
+  }
+
+  if (await hasSecondaryStorage()) {
+    throw new AdminRemoveError(
+      "Secondary storage keeps sessions; remove the user from the admin panel",
+    );
+  }
+
+  const memberships = await prisma.member.findMany({
+    where: { userId: user.id },
+    select: { organizationId: true },
+  });
+
+  const outcome = await applyRemove({
+    userId: user.id,
+    readRole: user.role,
+    now: new Date(),
+    actorIsSuperadmin: true,
+    targetIsGlobalAdmin: isGlobalAdmin(user.role),
+  });
+  if (outcome === "last-admin") {
+    throw new AdminRemoveError(messages.errors["last-admin"]);
+  }
+  if (outcome === "last-owner") {
+    throw new AdminRemoveError(messages.errors["last-owner"]);
+  }
+  if (outcome === "lost-write") {
+    throw new AdminRemoveError(messages.errors["remove-failed"]);
+  }
+
+  await emitRemovedEvents(
+    user.id,
+    memberships.map((member) => member.organizationId),
+  );
+}

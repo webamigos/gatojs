@@ -65,6 +65,7 @@ npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's
 npm run task:mode            # prints the task mode: light or strict
 npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed since the tests commit
 npm run admin:create -- --email <email>   # first admin + first organization
+npm run admin:remove -- --email <email> [--yes]   # retire an account (server access, no actor)
 npm run gato -- doctor --agents   # agent setup: hooks, phase file, skill links, AGENTS.md size
 npm run gato -- generate   # refresh generated files and the .claude/skills links
 npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
