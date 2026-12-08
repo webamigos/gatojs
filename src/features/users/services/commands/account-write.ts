@@ -1,6 +1,10 @@
 import { USER_ROLES, type UserRole } from "@/shared/lib/auth/roles";
 import { prisma } from "@/shared/lib/prisma";
-import { lockAdminSet, remainingActiveAdmins } from "./last-admin-guard";
+import {
+  lockAdminSet,
+  remainingActiveAdmins,
+  soleOwnerOrganizationCount,
+} from "./last-admin-guard";
 
 export type BanOutcome = "applied" | "lost-write" | "last-admin";
 
@@ -99,5 +103,66 @@ export async function applyRole(input: {
       data: { role: input.role },
     });
     return count === 1 ? "applied" : "lost-write";
+  });
+}
+
+export type RemoveOutcome =
+  "applied" | "lost-write" | "last-admin" | "last-owner";
+
+interface RemoveInput {
+  userId: string;
+  readRole: string;
+  now: Date;
+  actorIsSuperadmin: boolean;
+  targetIsGlobalAdmin: boolean;
+}
+
+class RemoveLostWrite extends Error {
+  name = "RemoveLostWrite";
+}
+
+export async function applyRemove(input: RemoveInput): Promise<RemoveOutcome> {
+  try {
+    return await removeInTransaction(input);
+  } catch (error) {
+    if (error instanceof RemoveLostWrite) {
+      return "lost-write";
+    }
+    throw error;
+  }
+}
+
+async function removeInTransaction(
+  input: RemoveInput,
+): Promise<Exclude<RemoveOutcome, "lost-write">> {
+  return prisma.$transaction(async (tx) => {
+    await lockAdminSet(tx);
+    if (input.targetIsGlobalAdmin) {
+      const remaining = await remainingActiveAdmins(tx, {
+        excludeUserId: input.userId,
+        now: input.now,
+      });
+      if (remaining === 0) {
+        return "last-admin";
+      }
+    }
+    if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
+      return "last-owner";
+    }
+    await tx.session.deleteMany({ where: { userId: input.userId } });
+    const { count } = await tx.user.deleteMany({
+      where: {
+        id: input.userId,
+        role: input.readRole,
+        ...(input.actorIsSuperadmin
+          ? {}
+          : { NOT: { role: { contains: USER_ROLES.SUPERADMIN } } }),
+      },
+    });
+    if (count === 0) {
+      // WHY: throwing rolls back the session purge when the compare-and-set lost
+      throw new RemoveLostWrite();
+    }
+    return "applied";
   });
 }

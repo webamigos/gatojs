@@ -59,6 +59,9 @@ export const coreEvents = defineEvents({
   "users.sessions-revoked": z.object({
     userId: z.string(),
   }),
+  "users.removed": z.object({
+    userId: z.string(),
+  }),
   "auth.signed-up": z.object({
     userId: z.string(),
     email: z.string(),

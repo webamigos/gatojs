@@ -90,13 +90,23 @@ const table: [string, string, string][] = [
   ],
   [
     "last-admin",
-    "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
-    "You cannot suspend or demote the last active administrator",
+    "Nie możesz zawiesić, zdegradować ani usunąć ostatniego aktywnego administratora",
+    "You cannot suspend, demote or remove the last active administrator",
   ],
   [
     "set-role-failed",
     "Nie udało się zmienić roli",
     "Could not change the role",
+  ],
+  [
+    "remove-failed",
+    "Nie udało się usunąć użytkownika",
+    "Could not remove the user",
+  ],
+  [
+    "last-owner",
+    "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
+    "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
   ],
 ];
 
@@ -118,7 +128,7 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the seventeen users codes of the message table", () => {
+  it("has exactly the nineteen users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
@@ -127,9 +137,11 @@ describe("USERS_ERROR_CODES", () => {
       "users.invite-email-exists",
       "users.invite-failed",
       "users.last-admin",
+      "users.last-owner",
       "users.not-suspended",
       "users.reason-required",
       "users.reason-too-long",
+      "users.remove-failed",
       "users.revoke-failed",
       "users.self",
       "users.send-reset-failed",
@@ -153,11 +165,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the seventeen", () => {
+  it("has the same error names in both locale files, exactly the nineteen", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(17);
+    expect(names(pl)).toHaveLength(19);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {
@@ -218,6 +230,13 @@ describe("isUsersErrorCode", () => {
     expect(isUsersErrorCode("toString")).toBe(false);
   });
 
+  it.each(["users.remove-failed", "users.last-owner"])(
+    "accepts the removal code %s",
+    (code) => {
+      expect(isUsersErrorCode(code)).toBe(true);
+    },
+  );
+
   it("accepts the last admin code", () => {
     expect(isUsersErrorCode("users.last-admin")).toBe(true);
   });
@@ -232,7 +251,7 @@ describe("isUsersErrorCode", () => {
 });
 
 describe("ACCOUNT_ACTION_CODES", () => {
-  it("maps exactly the eight refusals to their codes", () => {
+  it("maps exactly the nine refusals to their codes", () => {
     expect(ACCOUNT_ACTION_CODES).toEqual({
       impersonating: "users.impersonating",
       denied: "core.denied",
@@ -242,6 +261,7 @@ describe("ACCOUNT_ACTION_CODES", () => {
       alreadySuspended: "users.already-suspended",
       notSuspended: "users.not-suspended",
       lastAdmin: "users.last-admin",
+      lastOwner: "users.last-owner",
     });
   });
 });

@@ -132,6 +132,46 @@ describe("user suspension audit subscribers", () => {
   );
 });
 
+describe("users.removed audit subscriber", () => {
+  it("has exactly one subscriber with the id audit-logs.user-removed", () => {
+    expect(only("users.removed").id).toBe("audit-logs.user-removed");
+  });
+
+  it("writes user.removed for the removed user with the actor and organization of the origin and no data", async () => {
+    await only("users.removed").run(
+      event("users.removed", { userId: "u9" }, false, "org-origin"),
+    );
+
+    expect(trackAudit).toHaveBeenCalledTimes(1);
+    expect(trackAudit.mock.calls[0][0]).toEqual({
+      organizationId: "org-origin",
+      actorUserId: "a1",
+      serviceMode: false,
+      action: "user.removed",
+      entityType: "user",
+      entityId: "u9",
+    });
+  });
+
+  it("from a service-mode origin writes serviceMode true", async () => {
+    await only("users.removed").run(
+      event("users.removed", { userId: "u9" }, true),
+    );
+
+    expect(trackAudit.mock.calls[0][0]).toMatchObject({ serviceMode: true });
+  });
+
+  it("does not put an email or any payload field except the user id into the audit entry", async () => {
+    await only("users.removed").run(
+      event("users.removed", { userId: "u9", email: "gone@example.com" }),
+    );
+
+    expect(JSON.stringify(trackAudit.mock.calls[0][0])).not.toContain(
+      "gone@example.com",
+    );
+  });
+});
+
 describe("audit-logs module: suspension actions", () => {
   const actions = [
     [

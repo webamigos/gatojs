@@ -33,8 +33,11 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.already-suspended": "Konto jest już zawieszone",
       "errors.not-suspended": "Konto nie jest zawieszone",
       "errors.last-admin":
-        "Nie możesz zawiesić ani zdegradować ostatniego aktywnego administratora",
+        "Nie możesz zawiesić, zdegradować ani usunąć ostatniego aktywnego administratora",
       "errors.set-role-failed": "Nie udało się zmienić roli",
+      "errors.remove-failed": "Nie udało się usunąć użytkownika",
+      "errors.last-owner":
+        "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
     },
   },
   en: {
@@ -64,8 +67,11 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.already-suspended": "The account is already suspended",
       "errors.not-suspended": "The account is not suspended",
       "errors.last-admin":
-        "You cannot suspend or demote the last active administrator",
+        "You cannot suspend, demote or remove the last active administrator",
       "errors.set-role-failed": "Could not change the role",
+      "errors.remove-failed": "Could not remove the user",
+      "errors.last-owner":
+        "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
     },
   },
 };

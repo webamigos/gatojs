@@ -51,6 +51,10 @@
     "users.sessions-revoked": {
       "stability": "stable",
       "description": "An admin ended all sessions of a user"
+    },
+    "users.removed": {
+      "stability": "stable",
+      "description": "An admin removed a user account"
     }
   },
   "commands": {
@@ -77,6 +81,10 @@
     "users.revoke-sessions": {
       "stability": "stable",
       "description": "End all sessions of a user"
+    },
+    "users.remove": {
+      "stability": "stable",
+      "description": "Remove a user account; refused for the last active administrator and the only owner of an organization"
     }
   }
 }

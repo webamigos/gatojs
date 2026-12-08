@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("organizationAuditSubscribers: subscriptions", () => {
-  it("subscribes to exactly the six organization events and the four suspension events", () => {
+  it("subscribes to exactly the six organization events the four suspension events and users.removed", () => {
     expect(Object.keys(organizationAuditSubscribers).sort()).toEqual([
       "organizations.member-removed",
       "organizations.member-role-changed",
@@ -56,6 +56,7 @@ describe("organizationAuditSubscribers: subscriptions", () => {
       "users.invitation-canceled",
       "users.invited",
       "users.password-reset-sent",
+      "users.removed",
       "users.sessions-revoked",
       "users.unbanned",
     ]);

@@ -22,5 +22,6 @@ export default defineModule({
     "users.set-role",
     "users.send-password-reset",
     "users.revoke-sessions",
+    "users.remove",
   ],
 });
