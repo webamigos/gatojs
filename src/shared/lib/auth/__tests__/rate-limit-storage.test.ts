@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRateLimitStorage } from "../memory-rate-limit-storage";
-import { createRedisRateLimitStorage } from "../rate-limit-storage";
+import { logger } from "@/shared/lib/logger";
+import {
+  createRedisRateLimitStorage,
+  createThrottledWarn,
+} from "../rate-limit-storage";
+
+vi.mock("@/shared/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 
 const KEY = "203.0.113.7/sign-in/email";
 const OPTIONS = { window: 10, max: 3 };
@@ -109,5 +115,111 @@ describe("createRedisRateLimitStorage when Redis fails", () => {
       allowed: false,
       retryAfter: 10,
     });
+  });
+});
+
+describe("createRedisRateLimitStorage reply validation", () => {
+  it.each([
+    ["a number and a string", [5, "x"]],
+    ["a string and a number", ["1", 5]],
+    ["a bare number", 5],
+    ["three items", [1, 10, 0]],
+    ["one item", [1]],
+  ])("rejects a reply of %s and uses the fallback", async (_, reply) => {
+    const onError = vi.fn();
+    const storage = createRedisRateLimitStorage({
+      client: { eval: vi.fn().mockResolvedValue(reply) },
+      fallback: fallback(),
+      onError,
+    });
+
+    expect(await storage.consume(KEY, OPTIONS)).toEqual(ALLOWED);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a malformed reply with a descriptive error", async () => {
+    const onError = vi.fn();
+    const storage = createRedisRateLimitStorage({
+      client: { eval: vi.fn().mockResolvedValue("x") },
+      fallback: fallback(),
+      onError,
+    });
+
+    await storage.consume(KEY, OPTIONS);
+
+    const error = onError.mock.calls[0]?.[0] as Error;
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe("Unexpected rate limit script reply");
+  });
+});
+
+describe("createThrottledWarn", () => {
+  const MESSAGE =
+    "[AUTH] Redis rate limit store failed, using in-process limiter";
+
+  beforeEach(() => {
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  it("logs the first error with the message and the error text", () => {
+    const warn = createThrottledWarn(() => 1_000_000);
+
+    warn(new Error("ECONNREFUSED"));
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(MESSAGE, {
+      error: "ECONNREFUSED",
+    });
+  });
+
+  it("logs a plain string error as that string", () => {
+    const warn = createThrottledWarn(() => 1_000_000);
+
+    warn("boom");
+
+    expect(logger.warn).toHaveBeenCalledWith(MESSAGE, { error: "boom" });
+  });
+
+  it("stays silent for a second error within 60 000 ms", () => {
+    let now = 5_000;
+    const warn = createThrottledWarn(() => now);
+    warn(new Error("first"));
+
+    now += 59_999;
+    warn(new Error("second"));
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs again at exactly 60 000 ms", () => {
+    let now = 5_000;
+    const warn = createThrottledWarn(() => now);
+    warn(new Error("first"));
+
+    now += 60_000;
+    warn(new Error("second"));
+
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenLastCalledWith(MESSAGE, { error: "second" });
+  });
+
+  it("measures the interval from the last logged warning, not the last call", () => {
+    let now = 0;
+    const warn = createThrottledWarn(() => now);
+    warn(new Error("a"));
+    now = 30_000;
+    warn(new Error("b"));
+    now = 60_000;
+    warn(new Error("c"));
+
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs the very first error even when the clock reads 0", () => {
+    const warn = createThrottledWarn(() => 0);
+
+    warn(new Error("first"));
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 });
