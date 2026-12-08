@@ -299,6 +299,17 @@ describe("users.remove: what the removal deletes on real Postgres", () => {
     expect(await sessionCount(world.admin.id)).toBe(1);
   });
 
+  it("a user who belongs to no organization is removable", async () => {
+    const loner = await createUser({ email: "loner@x.example" });
+    await createSession({ userId: loner.id, activeOrganizationId: null });
+
+    const result = await remove(world.adminHeaders, loner.id);
+
+    expect(result).toEqual({ success: true, data: { userId: loner.id } });
+    expect(await exists(loner.id)).toBe(false);
+    expect(await sessionCount(loner.id)).toBe(0);
+  });
+
   it("a second removal of the same user finds nobody and emits no second event", async () => {
     await remove(world.adminHeaders, world.target.id);
 
@@ -507,6 +518,20 @@ describe("users.remove: the last active admin on real Postgres", () => {
           second = await createUser({
             email: `round${round}-b@a.example`,
             role: "admin",
+          });
+          await prisma.member.createMany({
+            data: [
+              {
+                userId: first.id,
+                organizationId: world.orgA.id,
+                role: "member",
+              },
+              {
+                userId: second.id,
+                organizationId: world.orgA.id,
+                role: "member",
+              },
+            ],
           });
         }
         const headersOfFirst = await headersFor(first.id, world.orgA.id);
