@@ -1,8 +1,7 @@
 import { InvalidStorageKeyError, StorageScopeError } from "./storage-errors";
 
 export type StorageScope =
-  | { kind: "organization"; organizationId: string }
-  | { kind: "global" };
+  { kind: "organization"; organizationId: string } | { kind: "global" };
 
 export type ParsedStorageKey = {
   scope: StorageScope;
@@ -35,10 +34,23 @@ function scopePrefix(scope: StorageScope): string {
   if (scope.kind === "global") {
     return GLOBAL_PREFIX;
   }
-  if (!isSegment(scope.organizationId)) {
-    throw new InvalidStorageKeyError();
-  }
   return `${ORGANIZATION_PREFIX}/${scope.organizationId}`;
+}
+
+function isValidKey(
+  scope: StorageScope,
+  namespace: string,
+  path: string,
+): boolean {
+  const scopeIsValid =
+    scope.kind === "global" || isSegment(scope.organizationId);
+  return (
+    scopeIsValid &&
+    NAMESPACE.test(namespace) &&
+    path.split("/").every(isSegment) &&
+    Buffer.byteLength(`${scopePrefix(scope)}/${namespace}/${path}`) <=
+      MAX_KEY_BYTES
+  );
 }
 
 export function storageKey(
@@ -46,14 +58,10 @@ export function storageKey(
   namespace: string,
   path: string,
 ): string {
-  if (!NAMESPACE.test(namespace) || !path.split("/").every(isSegment)) {
+  if (!isValidKey(scope, namespace, path)) {
     throw new InvalidStorageKeyError();
   }
-  const key = `${scopePrefix(scope)}/${namespace}/${path}`;
-  if (Buffer.byteLength(key) > MAX_KEY_BYTES) {
-    throw new InvalidStorageKeyError();
-  }
-  return key;
+  return `${scopePrefix(scope)}/${namespace}/${path}`;
 }
 
 function splitScope(
@@ -63,29 +71,25 @@ function splitScope(
   if (prefix === GLOBAL_PREFIX) {
     return { scope: globalScope(), rest: afterPrefix };
   }
-  if (prefix === ORGANIZATION_PREFIX && afterPrefix.length > 0) {
-    const [organizationId, ...rest] = afterPrefix;
-    return { scope: organizationScope({ organizationId }), rest };
+  if (prefix === ORGANIZATION_PREFIX) {
+    const organizationId = afterPrefix.slice(0, 1).join();
+    return {
+      scope: organizationScope({ organizationId }),
+      rest: afterPrefix.slice(1),
+    };
   }
   return null;
 }
 
 export function parseStorageKey(raw: string): ParsedStorageKey | null {
   const split = splitScope(raw.split("/"));
-  if (!split || split.rest.length < 2) {
+  if (!split) {
     return null;
   }
-  const [namespace, ...pathSegments] = split.rest;
-  const path = pathSegments.join("/");
-  try {
-    if (storageKey(split.scope, namespace, path) !== raw) {
-      return null;
-    }
-  } catch (error) {
-    if (error instanceof InvalidStorageKeyError) {
-      return null;
-    }
-    throw error;
+  const namespace = split.rest.slice(0, 1).join();
+  const path = split.rest.slice(1).join("/");
+  if (!isValidKey(split.scope, namespace, path)) {
+    return null;
   }
   return { scope: split.scope, namespace, path };
 }
@@ -95,12 +99,7 @@ export function assertKeyInScope(scope: StorageScope, key: string): void {
   if (!parsed) {
     throw new InvalidStorageKeyError();
   }
-  const sameScope =
-    scope.kind === "global"
-      ? parsed.scope.kind === "global"
-      : parsed.scope.kind === "organization" &&
-        parsed.scope.organizationId === scope.organizationId;
-  if (!sameScope) {
+  if (scopePrefix(parsed.scope) !== scopePrefix(scope)) {
     throw new StorageScopeError();
   }
 }
