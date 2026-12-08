@@ -44,6 +44,8 @@ vi.mock("@/shared/lib/mailer", () => ({
   sendOrganizationInvitationEmail: vi.fn(async () => undefined),
 }));
 
+import { auth } from "@/shared/lib/auth";
+import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -560,5 +562,98 @@ describe("users.set-role: negative cases on real Postgres", () => {
 
     expect(result).toEqual(FAILURES.invalidInput.pl);
     expect(await roleOf(world.target.id)).toBe("user");
+  });
+});
+
+async function cachedCookieFor(userId: string, organizationId: string) {
+  const sessionHeaders = await headersFor(userId, organizationId);
+  const { headers: responseHeaders } = await auth.api.getSession({
+    headers: sessionHeaders,
+    returnHeaders: true,
+  });
+  const cacheCookie = responseHeaders
+    .getSetCookie()
+    .map((line) => line.split(";")[0] ?? "")
+    .find((pair) => pair.includes("session_data"));
+  if (cacheCookie === undefined) {
+    throw new Error("session cache cookie missing");
+  }
+  return new Headers({
+    cookie: `${sessionHeaders.get("cookie") ?? ""}; ${cacheCookie}`,
+  });
+}
+
+async function sessionCountOf(userId: string) {
+  return prisma.session.count({ where: { userId } });
+}
+
+describe("users.set-role: a role change revokes the target's sessions on real Postgres", () => {
+  it("demoting an admin deletes all of their sessions and leaves other users' sessions", async () => {
+    await headersFor(world.otherAdmin.id, world.orgA.id);
+    await headersFor(world.otherAdmin.id, world.orgA.id);
+    expect(await sessionCountOf(world.otherAdmin.id)).toBe(2);
+    expect(await sessionCountOf(world.admin.id)).toBe(1);
+
+    const result = await setRole(
+      world.adminHeaders,
+      world.otherAdmin.id,
+      "user",
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: world.otherAdmin.id, role: "user" },
+    });
+    expect(await sessionCountOf(world.otherAdmin.id)).toBe(0);
+    expect(await sessionCountOf(world.admin.id)).toBe(1);
+  });
+
+  it("promoting a user also deletes their sessions", async () => {
+    await headersFor(world.target.id, world.orgB.id);
+
+    await setRole(world.adminHeaders, world.target.id, "admin");
+
+    expect(await roleOf(world.target.id)).toBe("admin");
+    expect(await sessionCountOf(world.target.id)).toBe(0);
+  });
+
+  it("a same-role request keeps the target's sessions", async () => {
+    await headersFor(world.target.id, world.orgB.id);
+
+    const result = await setRole(world.adminHeaders, world.target.id, "user");
+
+    expect(result.success).toBe(true);
+    expect(await sessionCountOf(world.target.id)).toBe(1);
+  });
+
+  it("a demoted admin's old cookie, cache cookie included, is rejected by the session gate and no longer passes the admin check", async () => {
+    const staleHeaders = await cachedCookieFor(
+      world.otherAdmin.id,
+      world.orgA.id,
+    );
+    const admittedBefore = await as(staleHeaders, () => getAdminUserOrNull());
+    expect(admittedBefore?.id).toBe(world.otherAdmin.id);
+
+    await setRole(world.adminHeaders, world.otherAdmin.id, "user");
+
+    const gated = await auth.handler(
+      new Request("http://localhost:3000/api/auth/list-accounts", {
+        headers: staleHeaders,
+      }),
+    );
+    expect(gated.status).toBe(401);
+    const admittedAfter = await as(staleHeaders, () =>
+      getAdminUserOrNull(),
+    ).catch(() => null);
+    expect(admittedAfter).toBeNull();
+  });
+
+  it("a fresh sign-in after the demotion is not an admin", async () => {
+    await setRole(world.adminHeaders, world.otherAdmin.id, "user");
+    const freshHeaders = await headersFor(world.otherAdmin.id, world.orgA.id);
+
+    const admitted = await as(freshHeaders, () => getAdminUserOrNull());
+
+    expect(admitted).toBeNull();
   });
 });
