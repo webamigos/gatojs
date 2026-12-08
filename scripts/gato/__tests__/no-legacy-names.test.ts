@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it } from "vitest";
-import { findLegacyNames, listTrackedFiles } from "../legacy-names";
+import { ALLOWLIST, findLegacyNames, listTrackedFiles } from "../legacy-names";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -126,20 +126,40 @@ describe("findLegacyNames", () => {
     ]);
   });
 
-  it("allows the compatibility stubs", () => {
-    expect(
-      hitsFor(
-        ".wa/bin/wa.mjs",
-        "npm run wa\n.wa/\nkit/kit.json\nkitOnly\nscripts/kit/\n",
-      ),
-    ).toEqual([]);
-    expect(hitsFor("kit/kit.json", '{ "kitOnly": ["**"] }\n')).toEqual([]);
-    expect(hitsFor("kit/modules/jobs.json", "kitOnly\n")).toEqual([]);
+  it("no longer allows the removed compatibility stub paths", () => {
+    expect(hitsFor("kit/kit.json", '{ "kitOnly": ["**"] }\n')).toEqual([
+      'kit/kit.json:1: { "kitOnly": ["**"] }',
+    ]);
+    expect(hitsFor("kit/modules/jobs.json", "kitOnly\n")).toEqual([
+      "kit/modules/jobs.json:1: kitOnly",
+    ]);
+    expect(hitsFor(".wa/bin/wa.mjs", "npm run wa\n")).toEqual([
+      ".wa/bin/wa.mjs:1: npm run wa",
+    ]);
   });
 
-  it("allows only the stub in .wa and only the kit directory as kit", () => {
+  it.each([
+    "kit",
+    ".wa/bin/wa.mjs",
+    "scripts/gato/ci",
+    ".prettierignore",
+    "gato/CLAUDE.md",
+    "gato/README.md",
+    "gato/gato.json",
+    "gato/release/set-gato-version.mjs",
+    "gato/release/release.config.mjs",
+    "scripts/gato/__tests__/compat-stubs.test.ts",
+    "packages/gato-cli/src/source/__tests__/repository-stubs.test.ts",
+  ])("keeps %s off the allowlist", (allowedPath) => {
+    expect(ALLOWLIST.map((entry) => entry.path)).not.toContain(allowedPath);
+  });
+
+  it("allows nothing in .wa/bin and nothing named kit", () => {
     expect(hitsFor(".wa/bin/other.mjs", "kitOnly\n")).toEqual([
       ".wa/bin/other.mjs:1: kitOnly",
+    ]);
+    expect(hitsFor("kit/kit.json", "kitOnly\n")).toEqual([
+      "kit/kit.json:1: kitOnly",
     ]);
     expect(hitsFor(".wa/kit.json", "x\n")).toEqual([]);
     expect(hitsFor("kitX/kit.json", "kitOnly\n")).toEqual([
@@ -221,12 +241,7 @@ describe("findLegacyNames", () => {
   );
 
   test.prop([
-    fc.constantFrom(
-      "docs/plans/a.md",
-      "docs/specs/b/c.md",
-      ".wa/bin/wa.mjs",
-      "kit/kit.json",
-    ),
+    fc.constantFrom("docs/plans/a.md", "docs/specs/b/c.md"),
     fc.constantFrom("npm run wa", "kitOnly", ".wa/", "scripts/kit/"),
   ])("never reports a planted name in an allowlisted path", (file, name) => {
     expect(hitsFor(file, `a\n${name}\n`)).toEqual([]);

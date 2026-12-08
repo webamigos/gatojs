@@ -23,8 +23,6 @@ describe("the repository's own gato/gato.json", () => {
   });
 
   it.each([
-    "kit/**",
-    ".wa/**",
     "gato/**",
     "scripts/gato/**",
     ".gato/state.json",
@@ -36,12 +34,15 @@ describe("the repository's own gato/gato.json", () => {
     );
   });
 
-  it.each([".gato/**", ".wa/kit.json", ".github/workflows/kit.yml"])(
-    "does not list %s in gatoOnly",
-    async (pattern) => {
-      expect((await readSourceConfig(repositoryRoot)).gatoOnly).not.toContain(
-        pattern,
-      );
-    },
-  );
+  it.each([
+    "kit/**",
+    ".wa/**",
+    ".gato/**",
+    ".wa/kit.json",
+    ".github/workflows/kit.yml",
+  ])("does not list %s in gatoOnly", async (pattern) => {
+    expect((await readSourceConfig(repositoryRoot)).gatoOnly).not.toContain(
+      pattern,
+    );
+  });
 });
