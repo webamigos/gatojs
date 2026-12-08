@@ -36,9 +36,6 @@ export async function soleOwnerOrganizationCount(
     where: { userId, role: ORG_ROLES.OWNER },
     select: { organizationId: true },
   });
-  if (owned.length === 0) {
-    return 0;
-  }
   const withOtherOwners = await tx.member.groupBy({
     by: ["organizationId"],
     where: {
