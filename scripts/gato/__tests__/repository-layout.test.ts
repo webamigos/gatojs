@@ -24,8 +24,6 @@ describe("the repository layout after the rename", () => {
     "scripts/gato/sync-manifest-deps.ts",
     ".github/workflows/gatojs.yml",
     ".github/workflows/gatojs-mutation.yml",
-    "kit/kit.json",
-    "kit/modules/core.json",
   ])("%s exists", (relativePath) => {
     expect(exists(relativePath)).toBe(true);
   });
@@ -35,36 +33,37 @@ describe("the repository layout after the rename", () => {
     "kit/release",
     "kit/egress-check",
     "gato/kit.json",
+    "kit",
+    "kit/kit.json",
+    "kit/modules",
+    ".wa/bin/wa.mjs",
     ".github/workflows/kit.yml",
     ".github/workflows/kit-mutation.yml",
   ])("%s is gone", (relativePath) => {
     expect(exists(relativePath)).toBe(false);
   });
 
-  it("tsconfig.json keeps gato/** and kit/** out of the typecheck", () => {
+  it("tsconfig.json keeps gato/** out of the typecheck", () => {
     const { exclude } = JSON.parse(read("tsconfig.json")) as {
       exclude: string[];
     };
     expect(exclude).toContain("gato/**");
-    expect(exclude).toContain("kit/**");
   });
 
-  it("vitest.config.ts keeps gato/** and kit/** out of the unit project", () => {
+  it("vitest.config.ts keeps gato/** out of the unit project", () => {
     const text = read("vitest.config.ts");
     expect(text).toContain('"gato/**"');
-    expect(text).toContain('"kit/**"');
   });
 
-  it("eslint.config.mjs ignores gato/** and kit/**", () => {
+  it("eslint.config.mjs ignores gato/** and no longer ignores kit/**", () => {
     const text = read("eslint.config.mjs");
     expect(text).toContain('"gato/**"');
-    expect(text).toContain('"kit/**"');
+    expect(text).not.toContain('"kit/**"');
   });
 
-  it(".dockerignore keeps gato and kit out of the image context", () => {
+  it(".dockerignore keeps gato out of the image context", () => {
     const lines = read(".dockerignore").split("\n");
     expect(lines).toContain("gato");
-    expect(lines).toContain("kit");
   });
 
   it("release.yml reads the version from gato/gato.json and runs gato/release", () => {
@@ -79,6 +78,20 @@ describe("the repository layout after the rename", () => {
     const text = read("gato/release/release.config.mjs");
     expect(text).toContain("node gato/release/set-gato-version.mjs");
     expect(text).not.toContain("set-kit-version");
+    expect(text).not.toContain("kit/kit.json");
+    expect(text).not.toContain("kit/modules");
+  });
+
+  it(".prettierignore no longer lists the kit stubs", () => {
+    expect(read(".prettierignore")).not.toContain("kit/");
+  });
+
+  it("gato/gato.json no longer lists kit/** or .wa/** as repository-only", () => {
+    const { gatoOnly } = JSON.parse(read("gato/gato.json")) as {
+      gatoOnly: string[];
+    };
+    expect(gatoOnly).not.toContain("kit/**");
+    expect(gatoOnly).not.toContain(".wa/**");
   });
 
   it("gatojs.yml syncs manifests through scripts/gato", () => {
