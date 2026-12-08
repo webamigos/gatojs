@@ -763,3 +763,101 @@ describe("users.set-role: a before hook", () => {
     },
   );
 });
+
+describe("users.set-role: a role change revokes the target's sessions", () => {
+  beforeEach(() => {
+    mockTx.session.deleteMany.mockImplementation(async () => {
+      timeline.push("purge");
+      return { count: 2 };
+    });
+  });
+
+  it("deletes every session of the target in the same transaction after the role write", async () => {
+    await setUserRoleCommand({ userId: "u1", role: "admin" });
+
+    expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
+    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u1" },
+    });
+    expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
+    expect(timeline).toEqual(["lock", "update", "purge"]);
+  });
+
+  it("deletes the sessions of a demoted admin", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
+
+    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: "a2", role: "user" },
+    });
+    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "a2" },
+    });
+  });
+
+  it("deletes nothing when the role write matched no row", async () => {
+    mockTx.user.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+
+    expect(result).toEqual(FAILURES.setRoleFailed.pl);
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when the role write throws", async () => {
+    mockTx.user.updateMany.mockRejectedValue(new Error("db down"));
+
+    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+
+    expect(result).toEqual(FAILURES.setRoleFailed.pl);
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when demoting the last active admin is refused", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
+    mockTx.user.count.mockResolvedValue(0);
+
+    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+
+    expect(result).toEqual(FAILURES.lastAdmin.pl);
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("a failing session delete fails the command as the set-role failure with no revalidation", async () => {
+    mockTx.session.deleteMany.mockRejectedValue(new Error("purge failed"));
+
+    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+
+    expect(result).toEqual(FAILURES.setRoleFailed.pl);
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when the new role equals the stored one", async () => {
+    const result = await setUserRoleCommand({ userId: "u1", role: "user" });
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: "u1", role: "user" },
+    });
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing for a same-role request on an admin", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
+
+    await setUserRoleCommand({ userId: "a2", role: "admin" });
+
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when the actor targets their own account", async () => {
+    await setUserRoleCommand({ userId: "a1", role: "user" });
+
+    expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
+  });
+});

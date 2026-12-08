@@ -11,6 +11,14 @@ async function readSession() {
   return auth.api.getSession({ headers: await headers() });
 }
 
+async function readAuthoritativeSession() {
+  const { auth } = await import("@/shared/lib/auth");
+  return auth.api.getSession({
+    headers: await headers(),
+    query: { disableCookieCache: true },
+  });
+}
+
 export async function getCurrentUser() {
   const session = await readSession();
   return session?.user ?? null;
@@ -25,7 +33,11 @@ export async function requireUser() {
 }
 
 export async function getAdminUserOrNull() {
-  const user = await requireUser();
+  const session = await readAuthoritativeSession();
+  if (!session) {
+    return redirect({ href: "/sign-in", locale: await getLocale() });
+  }
+  const user = session.user;
   if (isGlobalAdmin(user.role)) {
     return user;
   }

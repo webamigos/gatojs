@@ -102,6 +102,9 @@ export async function applyRole(input: {
       },
       data: { role: input.role },
     });
+    if (count === 1 && input.role !== input.readRole) {
+      await tx.session.deleteMany({ where: { userId: input.userId } });
+    }
     return count === 1 ? "applied" : "lost-write";
   });
 }
