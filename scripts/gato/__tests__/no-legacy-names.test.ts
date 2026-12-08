@@ -128,7 +128,7 @@ describe("findLegacyNames", () => {
 
   it("no longer allows the removed compatibility stub paths", () => {
     expect(hitsFor("kit/kit.json", '{ "kitOnly": ["**"] }\n')).toEqual([
-      'kit/kit.json:1: { "kitOnly": ["**"] }',
+      "kit/kit.json:1: kitOnly",
     ]);
     expect(hitsFor("kit/modules/jobs.json", "kitOnly\n")).toEqual([
       "kit/modules/jobs.json:1: kitOnly",
@@ -193,8 +193,6 @@ describe("findLegacyNames", () => {
     const planted = "wa:modules:start\n";
     for (const allowed of [
       "packages/gato-cli/src/assemble/hash.ts",
-      "gato/release/set-gato-version.mjs",
-      "scripts/gato/__tests__/compat-stubs.test.ts",
       "scripts/gato/__tests__/no-legacy-names.test.ts",
       "scripts/gato/legacy-names.ts",
     ]) {
@@ -209,17 +207,23 @@ describe("findLegacyNames", () => {
     expect(hitsFor("gato/release/other.mjs", planted)).toEqual([
       "gato/release/other.mjs:1: wa:modules:start",
     ]);
+    expect(hitsFor("gato/release/set-gato-version.mjs", planted)).toEqual([
+      "gato/release/set-gato-version.mjs:1: wa:modules:start",
+    ]);
+    expect(
+      hitsFor("scripts/gato/__tests__/compat-stubs.test.ts", planted),
+    ).toEqual([
+      "scripts/gato/__tests__/compat-stubs.test.ts:1: wa:modules:start",
+    ]);
   });
 
-  it("allows the CI scripts by path segment", () => {
+  it("no longer allows the CI scripts directory", () => {
     const planted = "npm run wa -- update\n";
-    expect(hitsFor("scripts/gato/ci/old-clis.sh", planted)).toEqual([]);
-    expect(hitsFor("scripts/gato/ci/deep/x.sh", planted)).toEqual([]);
-    expect(hitsFor("scripts/gato/cix/old.sh", planted)).toEqual([
-      "scripts/gato/cix/old.sh:1: npm run wa",
+    expect(hitsFor("scripts/gato/ci/old-clis.sh", planted)).toEqual([
+      "scripts/gato/ci/old-clis.sh:1: npm run wa",
     ]);
-    expect(hitsFor("scripts/gato/x.sh", planted)).toEqual([
-      "scripts/gato/x.sh:1: npm run wa",
+    expect(hitsFor("scripts/gato/ci/deep/x.sh", planted)).toEqual([
+      "scripts/gato/ci/deep/x.sh:1: npm run wa",
     ]);
   });
 
