@@ -2,8 +2,11 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma } = vi.hoisted(() => ({
+const { mockPrisma, mockApplyRemove, removedEvents } = vi.hoisted(() => ({
+  mockApplyRemove: vi.fn(),
+  removedEvents: [] as unknown[],
   mockPrisma: {
+    member: { findMany: vi.fn() },
     user: { findUnique: vi.fn(), deleteMany: vi.fn() },
     session: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
@@ -14,10 +17,28 @@ vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+vi.mock("@/features/users/services/commands/account-write", () => ({
+  applyRemove: mockApplyRemove,
+}));
+vi.mock("@/features/users/services/commands/has-secondary-storage", () => ({
+  hasSecondaryStorage: async () => false,
+}));
 vi.mock("@/server-registry.generated", () => ({
   gatoConfig: {},
   moduleEvents: [],
-  moduleSubscribers: [],
+  moduleSubscribers: [
+    {
+      module: "probe",
+      value: {
+        "users.removed": {
+          id: "probe.removed",
+          run: (event: unknown) => {
+            removedEvents.push(event);
+          },
+        },
+      },
+    },
+  ],
   moduleCommandHooks: [],
 }));
 
@@ -126,5 +147,64 @@ describe("adminRemove before touching data", () => {
       confirm,
     }).catch(() => undefined);
     expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("adminRemove events", () => {
+  beforeEach(() => {
+    removedEvents.length = 0;
+    mockPrisma.member.findMany.mockReset();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1",
+      email: "old@example.com",
+      role: "user",
+    });
+  });
+
+  it("emits one users.removed per organization id returned by the removal and reads no memberships itself", async () => {
+    mockApplyRemove.mockResolvedValue({
+      outcome: "applied",
+      organizationIds: ["org-a", "org-b"],
+    });
+
+    await adminRemove({
+      email: "old@example.com",
+      yes: true,
+      confirm: async () => false,
+    });
+
+    expect(removedEvents).toEqual([
+      {
+        name: "users.removed",
+        organizationId: "org-a",
+        actorUserId: null,
+        serviceMode: false,
+        payload: { userId: "u1" },
+      },
+      {
+        name: "users.removed",
+        organizationId: "org-b",
+        actorUserId: null,
+        serviceMode: false,
+        payload: { userId: "u1" },
+      },
+    ]);
+    expect(mockPrisma.member.findMany).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the removal is refused", async () => {
+    mockApplyRemove.mockResolvedValue({
+      outcome: "last-owner",
+      organizationIds: [],
+    });
+
+    await expect(
+      adminRemove({
+        email: "old@example.com",
+        yes: true,
+        confirm: async () => false,
+      }),
+    ).rejects.toBeInstanceOf(AdminRemoveError);
+    expect(removedEvents).toEqual([]);
   });
 });
