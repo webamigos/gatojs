@@ -17,6 +17,7 @@ const {
 } = vi.hoisted(() => ({
   mockTx: {
     user: { deleteMany: vi.fn(), count: vi.fn() },
+    member: { findMany: vi.fn() },
     session: { deleteMany: vi.fn() },
     $executeRaw: vi.fn(),
   },
@@ -175,6 +176,8 @@ beforeEach(() => {
     return 0;
   });
   mockTx.user.count.mockResolvedValue(1);
+  mockTx.member.findMany.mockReset();
+  mockTx.member.findMany.mockResolvedValue([{ organizationId: "org-a" }]);
   soleOwnerOrganizationCount.mockReset();
   soleOwnerOrganizationCount.mockResolvedValue(0);
   mockTx.session.deleteMany.mockImplementation(async () => {

@@ -4,6 +4,7 @@ const { mockPrisma, mockTx, soleOwnerOrganizationCount, timeline } = vi.hoisted(
   () => {
     const tx = {
       user: { deleteMany: vi.fn(), count: vi.fn() },
+      member: { findMany: vi.fn() },
       session: { deleteMany: vi.fn() },
       $executeRaw: vi.fn(),
     };
@@ -63,6 +64,7 @@ beforeEach(() => {
     timeline.push("owners");
     return 0;
   });
+  mockTx.member.findMany.mockResolvedValue([]);
   mockTx.session.deleteMany.mockImplementation(async () => {
     timeline.push("purge");
     return { count: 2 };
@@ -73,11 +75,38 @@ beforeEach(() => {
   });
 });
 
+describe("applyRemove: deleted memberships", () => {
+  it("returns the organization ids of the memberships read inside the transaction when applied", async () => {
+    mockTx.member.findMany.mockResolvedValue([
+      { organizationId: "org-a" },
+      { organizationId: "org-b" },
+    ]);
+
+    expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
+      outcome: "applied",
+      organizationIds: ["org-a", "org-b"],
+    });
+    expect(mockTx.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1" } }),
+    );
+  });
+
+  it("returns no organization ids when the removal is refused", async () => {
+    mockTx.member.findMany.mockResolvedValue([{ organizationId: "org-a" }]);
+    soleOwnerOrganizationCount.mockResolvedValue(1);
+
+    expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
+      outcome: "last-owner",
+      organizationIds: [],
+    });
+  });
+});
+
 describe("applyRemove: success", () => {
   it("returns applied after one transaction that purges the sessions and then deletes the user row", async () => {
     const outcome = await applyRemove(ADMIN_REMOVES_PLAIN_USER);
 
-    expect(outcome).toBe("applied");
+    expect(outcome).toEqual({ outcome: "applied", organizationIds: [] });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
     expect(timeline.filter((step) => step !== "lock")).toEqual([
       "owners",
@@ -125,7 +154,7 @@ describe("applyRemove: the last active admin", () => {
 
     const outcome = await applyRemove(ADMIN_REMOVES_PLAIN_USER);
 
-    expect(outcome).toBe("applied");
+    expect(outcome).toEqual({ outcome: "applied", organizationIds: [] });
     expect(mockTx.user.count).not.toHaveBeenCalled();
   });
 
@@ -134,7 +163,7 @@ describe("applyRemove: the last active admin", () => {
 
     const outcome = await applyRemove(ADMIN_REMOVES_ADMIN);
 
-    expect(outcome).toBe("last-admin");
+    expect(outcome).toEqual({ outcome: "last-admin", organizationIds: [] });
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
     expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
   });
@@ -142,7 +171,10 @@ describe("applyRemove: the last active admin", () => {
   it("an admin target is removed when exactly one other active admin remains", async () => {
     mockTx.user.count.mockResolvedValue(1);
 
-    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toBe("applied");
+    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toEqual({
+      outcome: "applied",
+      organizationIds: [],
+    });
     expect(mockTx.user.deleteMany).toHaveBeenCalledTimes(1);
   });
 
@@ -170,7 +202,7 @@ describe("applyRemove: the last active admin", () => {
       actorIsSuperadmin: true,
     });
 
-    expect(outcome).toBe("last-admin");
+    expect(outcome).toEqual({ outcome: "last-admin", organizationIds: [] });
   });
 });
 
@@ -180,7 +212,7 @@ describe("applyRemove: the last owner", () => {
 
     const outcome = await applyRemove(ADMIN_REMOVES_PLAIN_USER);
 
-    expect(outcome).toBe("last-owner");
+    expect(outcome).toEqual({ outcome: "last-owner", organizationIds: [] });
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
     expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
   });
@@ -190,7 +222,10 @@ describe("applyRemove: the last owner", () => {
     async (count) => {
       soleOwnerOrganizationCount.mockResolvedValue(count);
 
-      expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toBe("last-owner");
+      expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
+        outcome: "last-owner",
+        organizationIds: [],
+      });
     },
   );
 
@@ -198,14 +233,20 @@ describe("applyRemove: the last owner", () => {
     mockTx.user.count.mockResolvedValue(0);
     soleOwnerOrganizationCount.mockResolvedValue(1);
 
-    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toBe("last-admin");
+    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toEqual({
+      outcome: "last-admin",
+      organizationIds: [],
+    });
   });
 
   it("an admin target with another admin left but the sole owner of an organization is refused as last owner", async () => {
     mockTx.user.count.mockResolvedValue(1);
     soleOwnerOrganizationCount.mockResolvedValue(1);
 
-    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toBe("last-owner");
+    expect(await applyRemove(ADMIN_REMOVES_ADMIN)).toEqual({
+      outcome: "last-owner",
+      organizationIds: [],
+    });
   });
 
   it("a failing owner lookup rejects and deletes nothing", async () => {
@@ -235,7 +276,7 @@ describe("applyRemove: compare and set", () => {
 
     const outcome = await applyRemove(ADMIN_REMOVES_PLAIN_USER);
 
-    expect(outcome).toBe("lost-write");
+    expect(outcome).toEqual({ outcome: "lost-write", organizationIds: [] });
     expect(seen).toHaveLength(1);
     expect((seen[0] as Error).name).toBe("RemoveLostWrite");
   });
@@ -252,7 +293,10 @@ describe("applyRemove: compare and set", () => {
   it("returns lost-write when the delete matched no row", async () => {
     mockTx.user.deleteMany.mockResolvedValue({ count: 0 });
 
-    expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toBe("lost-write");
+    expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
+      outcome: "lost-write",
+      organizationIds: [],
+    });
   });
 
   it("a failing delete rejects", async () => {
