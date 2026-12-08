@@ -468,6 +468,23 @@ describe("users.remove: compare and set", () => {
 
 describe("users.remove: failures", () => {
   it.each(LOCALES)(
+    "the stored role vanishing after the target was resolved is the remove failure under %s with nothing deleted",
+    async (locale) => {
+      translationState.locale = locale;
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(PLAIN_USER)
+        .mockResolvedValueOnce(null);
+
+      const result = await removeUserCommand({ userId: "u1" });
+
+      expect(result).toEqual(FAILURES.removeFailed[locale]);
+      expect(result).toMatchObject({ code: "users.remove-failed" });
+      expect(writeCalls()).toEqual([]);
+      expect(emitted).toEqual([]);
+    },
+  );
+
+  it.each(LOCALES)(
     "a failing transaction answers the remove failure under %s with no event and no info log",
     async (locale) => {
       translationState.locale = locale;
