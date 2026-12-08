@@ -36,5 +36,6 @@
   "action-user-suspended": "User suspended",
   "action-user-unsuspended": "User restored",
   "action-user-sessions-revoked": "Sessions revoked",
-  "action-user-password-reset-sent": "Password reset link sent"
+  "action-user-password-reset-sent": "Password reset link sent",
+  "action-user-removed": "User removed"
 }

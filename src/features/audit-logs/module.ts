@@ -35,5 +35,6 @@ export default defineModule({
       action: "user.password_reset_sent",
       labelKey: "action-user-password-reset-sent",
     },
+    { action: "user.removed", labelKey: "action-user-removed" },
   ],
 });
