@@ -104,3 +104,38 @@ describe("getAdminUserOrNull", () => {
     });
   });
 });
+
+describe("getAdminUserOrNull: uncached session read", () => {
+  beforeEach(() => {
+    mockGetSession.mockReset();
+  });
+
+  it("reads the session once with the request headers and the cookie cache disabled", async () => {
+    mockUser("admin");
+
+    await getAdminUserOrNull();
+
+    expect(mockGetSession).toHaveBeenCalledTimes(1);
+    const [options] = mockGetSession.mock.calls[0] as [
+      { headers: Headers; query: unknown },
+    ];
+    expect(options.query).toEqual({ disableCookieCache: true });
+    expect(options.headers.get("cookie")).toBe("session=abc");
+    expect(Object.keys(options).sort()).toEqual(["headers", "query"]);
+  });
+
+  it("returns the user for a session with role admin", async () => {
+    mockUser("admin");
+
+    await expect(getAdminUserOrNull()).resolves.toMatchObject({
+      id: "u1",
+      role: "admin",
+    });
+  });
+
+  it("returns null for a session with role user", async () => {
+    mockUser("user");
+
+    await expect(getAdminUserOrNull()).resolves.toBeNull();
+  });
+});
