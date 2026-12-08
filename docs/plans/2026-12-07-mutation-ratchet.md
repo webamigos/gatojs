@@ -105,7 +105,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/gato/ratchet/sou
 
 ## T3. Skill, ADR and docs
 
-**Branch:** `docs/ratchet-skill` · Depends on: T2 · Status: todo
+**Branch:** `docs/ratchet-skill` · Depends on: T2 · Status: done
 
 Versions: none, when `gato.json` `gatoOnly` keeps the skill out of projects (verify first, see spec decision 3); if the skill would ship, bump `gato/modules/core.json` a minor version and say so in the PR.
 
