@@ -17,6 +17,4 @@ EXTENSION_POINTS.md
 reports
 .stryker-tmp
 deploy/helm/*/templates
-kit/kit.json
-kit/modules/*.json
 .worker

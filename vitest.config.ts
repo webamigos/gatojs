@@ -40,7 +40,7 @@ export default defineConfig({
             "scripts/**/*.test.ts",
             "e2e/**/*.test.ts",
           ],
-          exclude: [...SHARED_EXCLUDE, "packages/**", "gato/**", "kit/**"],
+          exclude: [...SHARED_EXCLUDE, "packages/**", "gato/**"],
         },
       },
       {

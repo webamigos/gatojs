@@ -42,13 +42,6 @@ async function cli(args: string[]): Promise<Outcome> {
   }
 }
 
-async function readJson(path: string): Promise<Record<string, unknown>> {
-  return JSON.parse(await readFile(join(dir, path), "utf8")) as Record<
-    string,
-    unknown
-  >;
-}
-
 beforeAll(async () => {
   const outDir = await makeTempDir("gato-bin-bundle-");
   bundle = join(outDir, "gato.mjs");
@@ -84,17 +77,15 @@ afterAll(async () => {
 });
 
 describe("the bundled CLI on a gato/ checkout", () => {
-  it.each([[["state", "sync"]]])(
-    "%j exits 0 and writes the compatibility stubs",
-    async (argv) => {
-      const outcome = await cli(argv);
+  it(
+    "state sync exits 0 and creates no kit/ directory and no .wa/bin/wa.mjs",
+    async () => {
+      const outcome = await cli(["state", "sync"]);
       expect(outcome.code).toBe(0);
-      expect((await readJson("kit/kit.json")).version).toBe("2.0.0");
-      expect((await readJson("kit/kit.json")).kitFormat).toBe(13);
-      expect((await readdir(join(dir, "kit/modules"))).sort()).toEqual([
-        "audit-logs.json",
-        "core.json",
-      ]);
+      await expect(readdir(join(dir, "kit"))).rejects.toThrow(/ENOENT/);
+      await expect(
+        readFile(join(dir, ".wa/bin/wa.mjs"), "utf8"),
+      ).rejects.toThrow(/ENOENT/);
     },
     TIMEOUT,
   );

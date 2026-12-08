@@ -76,7 +76,7 @@ export function setKitVersion(kitJsonText, version) {
   return replaceTopLevelVersion(kitJsonText, version);
 }
 
-const VERSIONED_FILES = ["gato/gato.json", "kit/kit.json"];
+const VERSIONED_FILES = ["gato/gato.json"];
 
 export function setGatoVersion(version, rootDir = process.cwd()) {
   assertValidVersion(version);

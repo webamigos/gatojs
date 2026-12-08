@@ -4,8 +4,6 @@
   "gatoFormat": 14,
   "gatoOnly": [
     "gato/**",
-    "kit/**",
-    ".wa/**",
     "packages/gato-cli/**",
     "packages/create-gato-app/**",
     "scripts/gato/**",

@@ -21,7 +21,7 @@ const floor = {
   strykerBreak: 75,
   critical: ["src/a/"],
   allowedPerFile: { "src/a/x.ts": 2 },
-  legacyAllowlist: ["kit"],
+  legacyAllowlist: ["docs/plans"],
 };
 
 const directories: string[] = [];
@@ -95,7 +95,10 @@ describe("compareToFloor", () => {
 
   it("reports a legacy allowlist path missing from the floor", () => {
     expect(
-      compareToFloor({ ...floor, legacyAllowlist: ["kit", "docs/new"] }, floor),
+      compareToFloor(
+        { ...floor, legacyAllowlist: ["docs/plans", "docs/new"] },
+        floor,
+      ),
     ).toEqual(["legacy allowlist path docs/new is not in the floor"]);
   });
 
@@ -114,7 +117,7 @@ describe("compareToFloor", () => {
       strykerBreak: 70,
       critical: [],
       allowedPerFile: { "src/a/x.ts": 5 },
-      legacyAllowlist: ["kit", "docs/new"],
+      legacyAllowlist: ["docs/plans", "docs/new"],
     };
     expect(compareToFloor(looser, floor)).toHaveLength(4);
   });
@@ -186,9 +189,11 @@ describe("tightenFloor", () => {
 
   it("does not add a legacy allowlist path the floor lacks", () => {
     expect(
-      tightenFloor(floor, { ...floor, legacyAllowlist: ["kit", "docs/new"] })
-        .legacyAllowlist,
-    ).toEqual(["kit"]);
+      tightenFloor(floor, {
+        ...floor,
+        legacyAllowlist: ["docs/plans", "docs/new"],
+      }).legacyAllowlist,
+    ).toEqual(["docs/plans"]);
   });
 
   test.prop([
@@ -289,7 +294,7 @@ describe("readCurrentState", () => {
 
   it("reads the legacy allowlist paths", () => {
     const state = readCurrentState(".");
-    expect(state.legacyAllowlist).toHaveLength(59);
+    expect(state.legacyAllowlist).toHaveLength(48);
     expect(state.legacyAllowlist).toContain("docs/plans");
   });
 });
@@ -315,7 +320,7 @@ describe("ratchet floor of the repository", () => {
       Object.values(parsed.allowedPerFile).reduce((sum, n) => sum + n, 0),
     ).toBe(74);
     expect(Object.keys(parsed.allowedPerFile)).toHaveLength(30);
-    expect(parsed.legacyAllowlist).toHaveLength(59);
+    expect(parsed.legacyAllowlist).toHaveLength(48);
   });
 
   it("is listed as gatoOnly", () => {
