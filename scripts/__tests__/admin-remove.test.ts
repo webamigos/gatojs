@@ -102,10 +102,15 @@ describe("adminRemove before touching data", () => {
       email: "old@example.com",
       role: "superadmin",
     });
-    const confirm = vi.fn(async () => false);
-    await expect(
-      adminRemove({ email: "old@example.com", yes: false, confirm }),
-    ).rejects.toThrow("Aborted");
+    const confirm = vi.fn(async (_question: string) => false);
+    const error = await adminRemove({
+      email: "old@example.com",
+      yes: false,
+      confirm,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AdminRemoveError);
+    expect((error as Error).name).toBe("AdminRemoveError");
+    expect((error as Error).message).toBe("Aborted");
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm.mock.calls[0]?.[0]).toContain("old@example.com");
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
