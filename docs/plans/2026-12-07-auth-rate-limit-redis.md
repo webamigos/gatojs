@@ -89,7 +89,7 @@ Gates: `npm run verify`; `npm run test:integration` with a real Redis on port 63
 
 ## T2. Wire into better-auth, env, docs
 
-**Branch:** `feat/auth-rate-limit-redis` · Depends on: T1 · Status: todo
+**Branch:** `feat/auth-rate-limit-redis` · Depends on: T1 · Status: done
 
 Versions: core module minor next free at merge (currently `0.62.0`; 0.61.0 is taken by the command error codes), bumped in `gato/modules/core.json`, `kit/modules/core.json` and `.gato/state.json`. The kit release version is not bumped by hand.
 
