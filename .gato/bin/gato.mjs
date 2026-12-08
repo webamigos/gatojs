@@ -209,7 +209,7 @@ var require_lib = __commonJS({
 // src/bin.ts
 import { dirname as dirname9, join as join19, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
+import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
 
 // src/args.ts
@@ -26788,12 +26788,8 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
 });
 
 // src/commands/state-sync.ts
-import { existsSync as existsSync6 } from "node:fs";
-import { mkdir as mkdir8, readdir as readdir7, readFile as readFile13, rm as rm7, writeFile as writeFile10 } from "node:fs/promises";
+import { readFile as readFile13 } from "node:fs/promises";
 import { join as join18 } from "node:path";
-var GATO_CONFIG_PATH2 = "gato/gato.json";
-var STUB_CONFIG_PATH = "kit/kit.json";
-var STUB_MODULES_DIR = "kit/modules";
 async function readOptional2(path2) {
   try {
     return await readFile13(path2, "utf8");
@@ -26835,69 +26831,10 @@ async function writeProjectState(dir, config2, manifests) {
   });
   return before !== await readOptional2(path2);
 }
-function toJson(value) {
-  return `${JSON.stringify(value, null, 2)}
-`;
-}
-async function writeIfDifferent(path2, content) {
-  if (await readOptional2(path2) === content) {
-    return false;
-  }
-  await writeFile10(path2, content);
-  return true;
-}
-function stubConfig(config2) {
-  return toJson({
-    version: config2.version,
-    repo: config2.repo,
-    kitFormat: config2.gatoFormat,
-    kitOnly: ["**"],
-    placeholders: config2.placeholders,
-    placeholderFiles: [],
-    generatedFiles: [],
-    managedFiles: []
-  });
-}
-function stubManifest(manifest) {
-  return toJson({
-    name: manifest.name,
-    version: manifest.version,
-    description: manifest.description,
-    requires: manifest.requires
-  });
-}
-async function writeStubs(dir, config2, manifests) {
-  const modulesDir = join18(dir, STUB_MODULES_DIR);
-  await mkdir8(modulesDir, { recursive: true });
-  const changes = [
-    await writeIfDifferent(join18(dir, STUB_CONFIG_PATH), stubConfig(config2))
-  ];
-  const wanted = new Set(manifests.map(({ name }) => `${name}.json`));
-  for (const fileName of await readdir7(modulesDir)) {
-    if (fileName.endsWith(".json") && !wanted.has(fileName)) {
-      await rm7(join18(modulesDir, fileName));
-      changes.push(true);
-    }
-  }
-  for (const manifest of manifests) {
-    changes.push(
-      await writeIfDifferent(
-        join18(modulesDir, `${manifest.name}.json`),
-        stubManifest(manifest)
-      )
-    );
-  }
-  return changes.includes(true);
-}
 async function stateSync(dir) {
   const config2 = await readSourceConfig(dir);
   const manifests = await readSourceManifests(dir);
-  const stateChanged = await writeProjectState(dir, config2, manifests);
-  if (!existsSync6(join18(dir, GATO_CONFIG_PATH2))) {
-    return { changed: stateChanged };
-  }
-  const stubsChanged = await writeStubs(dir, config2, manifests);
-  return { changed: stateChanged || stubsChanged };
+  return { changed: await writeProjectState(dir, config2, manifests) };
 }
 
 // src/commands/list.ts
@@ -27038,7 +26975,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.25.1"
+  version: "0.25.2"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
@@ -27061,7 +26998,7 @@ async function listCommand(kit) {
     }
     list({ state, available, availableError, log: console.log });
   } finally {
-    await rm8(tmpDir, { recursive: true });
+    await rm7(tmpDir, { recursive: true });
   }
 }
 async function ejectCommand(argv) {
@@ -27088,7 +27025,7 @@ async function ejectCommand(argv) {
       log: console.log
     });
   } finally {
-    await rm8(tmpDir, { recursive: true });
+    await rm7(tmpDir, { recursive: true });
   }
 }
 function printSkillLinks(report) {

@@ -32,16 +32,6 @@ export const ALLOWLIST: AllowEntry[] = [
   { path: "docs/specs", kind: "directory", reason: "historical specs" },
   { path: "docs/lessons.md", kind: "file", reason: "lesson index" },
   {
-    path: "kit",
-    kind: "directory",
-    reason: "compatibility stubs for old CLIs",
-  },
-  {
-    path: ".wa/bin/wa.mjs",
-    kind: "file",
-    reason: "compatibility stub for old CLIs",
-  },
-  {
     path: "packages/gato-cli/src/migrate",
     kind: "directory",
     reason: "migrates the .wa/ and kit/ layout, with its tests",
@@ -52,16 +42,6 @@ export const ALLOWLIST: AllowEntry[] = [
     reason: "legacy-aware stripRegions",
   },
   {
-    path: "gato/release/set-gato-version.mjs",
-    kind: "file",
-    reason: "writes the kit/kit.json stub",
-  },
-  {
-    path: "scripts/gato/__tests__/compat-stubs.test.ts",
-    kind: "file",
-    reason: "asserts the compatibility stubs",
-  },
-  {
     path: "scripts/gato/__tests__/no-legacy-names.test.ts",
     kind: "file",
     reason: "the check's own test names legacy patterns",
@@ -70,11 +50,6 @@ export const ALLOWLIST: AllowEntry[] = [
     path: "scripts/gato/legacy-names.ts",
     kind: "file",
     reason: "the check's own patterns",
-  },
-  {
-    path: "scripts/gato/ci",
-    kind: "directory",
-    reason: "CI scripts that run the old CLIs against the stubs",
   },
   {
     path: "packages/gato-cli/src/__tests__/fixtures",
@@ -90,36 +65,6 @@ export const ALLOWLIST: AllowEntry[] = [
     path: ".gato/bin/gato.mjs",
     kind: "file",
     reason: "bundle built from the legacy-aware CLI source",
-  },
-  {
-    path: ".prettierignore",
-    kind: "file",
-    reason: "keeps the kit/kit.json stub out of formatting",
-  },
-  {
-    path: "gato/CLAUDE.md",
-    kind: "file",
-    reason: "documents the compatibility stubs",
-  },
-  {
-    path: "gato/README.md",
-    kind: "file",
-    reason: "documents the compatibility stubs",
-  },
-  {
-    path: "gato/gato.json",
-    kind: "file",
-    reason: "gatoOnly keeps the .wa/ stub out of projects",
-  },
-  {
-    path: "gato/release/__tests__/set-gato-version.test.mjs",
-    kind: "file",
-    reason: "tests the release script that writes the stub",
-  },
-  {
-    path: "gato/release/release.config.mjs",
-    kind: "file",
-    reason: "commits the kit/kit.json stub on release",
   },
   {
     path: "packages/create-gato-app/src/__tests__/cli.test.ts",
@@ -227,11 +172,6 @@ export const ALLOWLIST: AllowEntry[] = [
     reason: "reads the legacy stub and passes kitOnly to assembly",
   },
   {
-    path: "packages/gato-cli/src/commands/state-sync.ts",
-    kind: "file",
-    reason: "writes the kit/kit.json stub",
-  },
-  {
     path: "packages/gato-cli/src/generate/__tests__/generate-layout.test.ts",
     kind: "file",
     reason: "tests legacy region layouts",
@@ -277,11 +217,6 @@ export const ALLOWLIST: AllowEntry[] = [
     reason: "tests the legacy layout",
   },
   {
-    path: "packages/gato-cli/src/source/__tests__/repository-stubs.test.ts",
-    kind: "file",
-    reason: "tests the kit stubs",
-  },
-  {
     path: "packages/gato-cli/src/source/config.ts",
     kind: "file",
     reason: "legacy branch of the source reader",
@@ -295,6 +230,16 @@ export const ALLOWLIST: AllowEntry[] = [
     path: "src/__tests__/architecture/cited-paths-exist.test.ts",
     kind: "file",
     reason: "cites the stub path in a documentation fixture",
+  },
+  {
+    path: "gato/release/__tests__/set-gato-version.test.mjs",
+    kind: "file",
+    reason: "tests the release script that writes the stub",
+  },
+  {
+    path: "packages/gato-cli/src/commands/state-sync.ts",
+    kind: "file",
+    reason: "writes the kit/kit.json stub",
   },
 ];
 
