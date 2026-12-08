@@ -112,6 +112,15 @@ export async function applyRole(input: {
 export type RemoveOutcome =
   "applied" | "lost-write" | "last-admin" | "last-owner";
 
+export interface RemoveResult {
+  outcome: RemoveOutcome;
+  organizationIds: string[];
+}
+
+type RemoveTransactionResult =
+  | { outcome: "applied"; organizationIds: string[] }
+  | { outcome: "last-admin" | "last-owner"; organizationIds: [] };
+
 interface RemoveInput {
   userId: string;
   readRole: string;
@@ -124,12 +133,12 @@ class RemoveLostWrite extends Error {
   name = "RemoveLostWrite";
 }
 
-export async function applyRemove(input: RemoveInput): Promise<RemoveOutcome> {
+export async function applyRemove(input: RemoveInput): Promise<RemoveResult> {
   try {
     return await removeInTransaction(input);
   } catch (error) {
     if (error instanceof RemoveLostWrite) {
-      return "lost-write";
+      return { outcome: "lost-write", organizationIds: [] };
     }
     throw error;
   }
@@ -137,7 +146,7 @@ export async function applyRemove(input: RemoveInput): Promise<RemoveOutcome> {
 
 async function removeInTransaction(
   input: RemoveInput,
-): Promise<Exclude<RemoveOutcome, "lost-write">> {
+): Promise<RemoveTransactionResult> {
   return prisma.$transaction(async (tx) => {
     await lockAdminSet(tx);
     if (input.targetIsGlobalAdmin) {
@@ -146,12 +155,15 @@ async function removeInTransaction(
         now: input.now,
       });
       if (remaining === 0) {
-        return "last-admin";
+        return { outcome: "last-admin", organizationIds: [] };
       }
     }
     if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
-      return "last-owner";
+      return { outcome: "last-owner", organizationIds: [] };
     }
+    const memberships = await tx.member.findMany({
+      where: { userId: input.userId },
+    });
     await tx.session.deleteMany({ where: { userId: input.userId } });
     const { count } = await tx.user.deleteMany({
       where: {
@@ -166,6 +178,9 @@ async function removeInTransaction(
       // WHY: throwing rolls back the session purge when the compare-and-set lost
       throw new RemoveLostWrite();
     }
-    return "applied";
+    return {
+      outcome: "applied",
+      organizationIds: memberships.map((member) => member.organizationId),
+    };
   });
 }

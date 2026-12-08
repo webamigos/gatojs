@@ -46,7 +46,7 @@ const removeUser = defineCommand({
     if (stored === null) {
       return failure("users.remove-failed");
     }
-    const outcome = await applyRemove({
+    const { outcome } = await applyRemove({
       userId,
       readRole: stored.role,
       now: new Date(),

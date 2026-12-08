@@ -68,12 +68,7 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
     );
   }
 
-  const memberships = await prisma.member.findMany({
-    where: { userId: user.id },
-    select: { organizationId: true },
-  });
-
-  const outcome = await applyRemove({
+  const { outcome, organizationIds } = await applyRemove({
     userId: user.id,
     readRole: user.role,
     now: new Date(),
@@ -90,8 +85,5 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
     throw new AdminRemoveError(messages.errors["remove-failed"]);
   }
 
-  await emitRemovedEvents(
-    user.id,
-    memberships.map((member) => member.organizationId),
-  );
+  await emitRemovedEvents(user.id, organizationIds);
 }
