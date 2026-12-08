@@ -1,3 +1,4 @@
+import { project } from "@/shared/config/project";
 import { getRedisClient } from "@/shared/lib/redis/client";
 import {
   createMemoryRateLimitStorage,
@@ -22,6 +23,7 @@ export function createSharedRateLimitStorage(): RateLimitStorage {
           client,
           fallback,
           onError,
+          prefix: `gato:rate-limit:${project.slug}:`,
         }).consume(key, options);
       } catch (error) {
         onError(error);

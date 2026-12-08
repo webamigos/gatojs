@@ -275,7 +275,12 @@ function storageValues(storage: Storage): Record<string, string> {
   return { STORAGE_PROVIDER: "local" };
 }
 
-function environmentValues(storage: Storage): Record<string, string> {
+const LOOPBACK_REDIS_URL = "redis://127.0.0.1:6379";
+
+function environmentValues(
+  storage: Storage,
+  jobs: boolean,
+): Record<string, string> {
   const kit = JSON.parse(
     readFileSync(path.join(REPO, ".gato/state.json"), "utf8"),
   ) as KitFile;
@@ -289,6 +294,7 @@ function environmentValues(storage: Storage): Record<string, string> {
     SMTP_PORT: "1025",
     ...generatedSecrets(kit),
     ...storageValues(storage),
+    ...(jobs ? {} : { REDIS_URL: LOOPBACK_REDIS_URL }),
   };
 }
 
@@ -391,7 +397,7 @@ function writeSealedProject(
   );
   writeFileSync(
     path.join(workdir, ".env.selfhost"),
-    fillEnv(example, environmentValues(options.storage)),
+    fillEnv(example, environmentValues(options.storage, options.jobs)),
   );
   const compose = parse(
     readFileSync(path.join(REPO, "docker-compose.selfhost.yml"), "utf8"),
