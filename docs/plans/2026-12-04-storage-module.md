@@ -1,8 +1,9 @@
 # A `storage` module extracted from `uploads`: execution plan
 
 Spec: [`2026-12-04-storage-module.md`](../specs/2026-12-04-storage-module.md) (decisions D1..D14, open questions Q1..Q20; the owner took every recommendation on 2026-12-05, and this plan assumes them).
-Base: `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `uploads` `0.8.2`). The GatoJS repository runs `gato-task` in strict mode
-(ADR-81, `npm run task:mode`). All code text, test titles and source strings are English. Rules: `CLAUDE.md` (no comments except
+Status: refreshed 2026-12-08 for `main` at `fe359f2e` (GatoJS `0.102.0`, `core` `0.62.3`, `uploads` `0.9.1`, `gato-cli` `0.25.2`, `create-gato-app` `0.4.8`; `storage` absent); first written against `94a2267b` (`0.75.0`). Owner decisions of 2026-12-08 are in spec section 12 (R1..R3).
+Base: `main` at `fe359f2e`. The GatoJS repository runs `gato-task` in strict mode
+(ADR-81, `npm run task:mode`). All code text, test titles and source strings are English. Rules: `CLAUDE.md` (no comments in code except
 `// WHY:`, no `any`, no nested ternaries, Zod at every external input, an error class sets `name` as a string).
 
 ## Process per task
@@ -12,13 +13,14 @@ Base: `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `uploads` `0.8.2`)
 2. `.gato/phase` = `implement` in the implementer's worktree; a different agent makes the tests green and reports a wrong test.
 3. Phase file removed; `test-reviewer` runs its checklist and `npm run test:mutation:task -- <changed files>`
    (`src/features/uploads/services/` is `critical` today and `src/features/storage/services/` becomes `critical` in T2: every surviving
-   mutant is killed or proposed to a human for `mutation-gate.json`; an agent never adds an `allowed` entry).
+   mutant is killed; an agent never adds an `allowed` entry, a new survivor is removed by a code change; moved entries follow the re-keying rule in T2).
+   Errors: user-visible failures are codes with en and pl `errors.*` keys (ADR-88); CLI messages stay English literals.
 4. Gates: `npm run verify`; `npm run test:integration` for data and storage code (needs `docker compose up -d db` and a MinIO, see T4);
    `npm run verify --prefix packages/gato-cli` for T1 and T8; `gato-code-review`.
 
 ## Branching
 
-All tasks land on the integration branch `feat/storage-module` (task PRs target it) and it merges to `main` once, after T5 (spec 10.2):
+All tasks land on the integration branch `feat/storage-module` (ADR-87: task PRs target it and bump no version) and it merges to `main` once, after T5 and the version PR (spec 10.2):
 the transient raw API in `api.ts` (T2..T4) and the CLI change must not release separately. T6..T9 may merge to `main` afterwards.
 This is decision 18 (Q20) taken by the owner: T2..T5 are developed on the integration branch as separate reviewable PRs with their own gates, and
 they ship together in one merge. Independent shippability of each of T2..T4 is not a goal, so the tasks are not combined.
@@ -40,21 +42,19 @@ before `putObject` is called.
 | 4 | T5 | needs T4 |
 | 5 (parallel) | T6, T7 | both need T5: T6 edits the same files as T5 (`uploads/services/read-upload.ts`, `storage/api.ts`), T7 replaces the test helper `uploads/services/jobs/__tests__/in-memory-storage.ts` that T5's orphan-job tests import; T6 and T7 share no file |
 | 6 | T8 | needs T2, T5, T7 |
-| 7 | T9 | docs, ADR-82 (provisional number); needs all |
+| 7 | T9 | docs, ADR-91; needs all |
+| 8 | version PR | one PR on `feat/storage-module` (see Versions), then the merge to `main` |
 
 ## Versions
 
-Bumped the way `347b18f9` did: `gato/modules/*.json`, `kit/modules/*.json`, `.gato/state.json`, then
-`npm run gato -- state sync && npm run gato -- generate`; update version literals in the locked manifest and package tests.
-`storage` `0.1.0` (new, T2); `uploads` `0.8.2` -> `0.9.0` (T2; later tasks that touch `uploads` files take the next free patch at merge);
-`core` the next free patch at merge, only in the task that edits core-owned fixtures (T2, T8); `packages/gato-cli` and
-`packages/create-gato-app` per their release convention (T1, T8). Do not bump in a task that is not merged first; take the next free number
-at merge. Each manifest change is made in both `gato/modules` and `kit/modules`; `gato/gato.json` `placeholderFiles` follows the renamed
-`docker/` and `ci/` files.
+Decided by: owner, 2026-12-08 (spec R1, ADR-87). No task PR bumps a version. One version PR on `feat/storage-module`, before the merge to `main`:
+`storage` `0.1.0` (new); `uploads` next minor after `0.9.1`; `packages/gato-cli` minor; `packages/create-gato-app` patch; `core` patch only if core fixtures changed
+(T2, T8). The PR edits `gato/modules/*.json` (there is no `kit/modules` any more), then `npm run gato -- state sync && npm run gato -- generate`, and the
+version literals in the locked manifest and package tests. `gato/gato.json` `placeholderFiles` follows the renamed `docker/` and `ci/` files in T2.
 
 ## T1. `gato update` installs modules newly required by installed modules
 
-**Branch:** `feat/storage-update-requires` · **Depends on:** none · **Versions:** `packages/gato-cli` minor. · **Status:** todo
+**Branch:** `feat/storage-update-requires` · **Depends on:** none · **Versions:** none (version PR). · **Status:** todo
 
 Verified starting point (spec section 5): `update()` reads only `Object.keys(state.modules)`, `assertRequirementsInstalled` throws on a
 missing requirement, `nextState` reads `state.modules[manifest.name].files` unguarded, `add` cannot install a module that does not exist
@@ -112,17 +112,17 @@ new modules (then `added` becomes `unchanged` and the removed old paths are not 
 
 ## T2. Extract `storage` (mechanical move, no behaviour change)
 
-**Branch:** `feat/storage-extract` · **Depends on:** T1 (merged on the integration branch) · **Versions:** `storage` `0.1.0`, `uploads` `0.9.0`, `core` patch if fixtures change. · **Status:** todo
+**Branch:** `feat/storage-extract` · **Depends on:** T1 (merged on the integration branch) · **Versions:** none (version PR). · **Status:** todo
 
 Seams:
 
-- `gato/modules/storage.json` and `kit/modules/storage.json` (stub shape copied from `kit/modules/uploads.json`): name `storage`, `0.1.0`, description
+- `gato/modules/storage.json` (shape copied from `gato/modules/uploads.json`): name `storage`, `0.1.0` (set by the version PR), `requiresCore` `>=0.61.0` (as `uploads`), description
   "Object storage for other modules: local disk or S3, no UI", `requires: []`, `files`: `src/features/storage/**`, `docker/storage.compose.yml`,
-  `docker/storage.selfhost.compose.yml`, `ci/storage.integration-steps.yml`; `dependencies`: `@aws-sdk/client-s3` (`^3.1174.0`, same literal);
+  `docker/storage.selfhost.compose.yml`, `ci/storage.integration-steps.yml`; `dependencies`: `@aws-sdk/client-s3` (`^3.1184.0`, the literal `uploads` has today);
   the nine env entries moved verbatim (`STORAGE_PROVIDER`, `STORAGE_LOCAL_PATH`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`,
   `S3_SECRET_ACCESS_KEY`, `S3_SESSION_TOKEN`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, with their `example` and `selfhostExample`);
   `compose`, `selfhostCompose`, `ciSteps` pointing at the renamed files; `schemaRelations: []`, `workspaces: []`.
-- `uploads` manifests: `0.9.0`, `requires: ["storage"]`, `files` without the three renamed paths, `dependencies` without `@aws-sdk/client-s3`,
+- `uploads` manifest: `requires: ["storage"]`, `files` without the three renamed paths, `dependencies` without `@aws-sdk/client-s3`,
   `env: []`, `compose`/`selfhostCompose`/`ciSteps` null.
 - `git mv` (history follows): `services/{storage-env,local-storage,s3-storage,path-inside,content-disposition}.ts`, `contracts/storage.types.ts`,
   `env.ts`, the tests of those files (`storage-env.test.ts`, `storage-local-env.test.ts`, `storage.test.ts`, `storage-list.test.ts`,
@@ -141,8 +141,10 @@ Seams:
 - Core fixtures that list modules or build a valid env (lesson `a-new-kit-module-reaches-core-fixtures`), found by running the core tests:
   fix only what fails (`generated-registries-apply-config`, `selfhost-stack`, `env-example-passes-validation` are the candidates); every new
   case that needs `storage` is guarded with `isModuleInstalled("storage")`.
-- `mutation-gate.json`: proposed edit for a human: add `src/features/storage/services/` to `critical`; change the `file` of the 4 `local-storage.ts`
-  and 1 `s3-storage.ts` `allowed` entries to the new paths, verbatim otherwise. The 13 `jobs/*` entries stay.
+- `mutation-gate.json` and `ratchet-floor.json` (ADR-90: the floor fails on anything looser, and a moved file breaks it unless re-keyed). Decided by: owner, 2026-12-08
+  (spec R2): the agent edits them in this PR, flagged for owner approval: add `src/features/storage/services/` to `critical` in both (only tightens); change the `file` of the 4 `local-storage.ts`
+  and 1 `s3-storage.ts` `allowed` entries to the new paths, verbatim otherwise (same count, same mutants); re-key the `allowedPerFile` keys
+  `local-storage.ts` (4) and `s3-storage.ts` (1) to `src/features/storage/services/`. The `jobs/*` entries stay in T2 (T5 re-checks them). No new `allowed` entry.
 
 ### Behaviors
 
@@ -158,7 +160,7 @@ Seams:
 5. Ownership (`packages/gato-cli/src/source/__tests__/ownership.test.ts`): no unowned and no multi-owned file, `@aws-sdk/client-s3` owned by `storage` only.
 6. Assemble: `gato create --modules uploads` -> state lists `storage` and `uploads`; `--modules storage` -> only `storage` (and `core`); in the
    storage-only project `npm run verify` passes (spec acceptance) and `npm run test:integration` passes against MinIO.
-7. Upgrade proof (uses T1): a project assembled from `v0.75.0` with `uploads`, updated to this branch with `gato update --from-source <checkout>`:
+7. Upgrade proof (uses T1): a project assembled from `v0.102.0` with `uploads`, updated to this branch with `gato update --from-source <checkout>`:
    exit code 0, `storage` in state, `git diff` shows the moved files as renames-by-content, `.env` untouched, `npm run verify` passes.
 8. `uploads` behaviour: all `src/features/uploads/**` and `src/app/api/uploads/**` tests unchanged and green.
 
@@ -167,13 +169,13 @@ Seams:
 None added (code is moved, not changed); the gate entry move keeps every existing `allowed` entry resolvable, and a stale entry stops the gate.
 
 **Files:** manifests, `gato/gato.json`, `src/features/storage/**`, `docker/storage*.yml`, `ci/storage.integration-steps.yml`, `src/features/uploads/**` imports,
-`.gato/state.json` and the generated files (regenerated), core fixtures, `mutation-gate.json` (proposal), and `.github/workflows/gatojs.yml` limited to the path of the preset-store
+`.gato/state.json` and the generated files (regenerated), core fixtures, `mutation-gate.json` and `ratchet-floor.json` (re-keyed, for owner approval), and `.github/workflows/gatojs.yml` limited to the path of the preset-store
 integration test (`src/features/uploads/services/__tests__/storage.integration.test.ts` -> `src/features/storage/services/__tests__/storage.integration.test.ts`), so the file move never leaves the job pointing at a missing path.
-**Gates:** `npm run verify`, `npm run test:integration`, `npm run verify --prefix packages/gato-cli` (ownership), `npm run test:mutation:gate`, `gato-code-review`.
+**Gates:** `npm run verify`, `npm run test:integration`, `npm run verify --prefix packages/gato-cli` (ownership), `npm run test:mutation:gate`, the ratchet floor test (`scripts/gato/__tests__/ratchet-floor.test.ts`), `gato-code-review`.
 
 ## T3. Key and scope rules (pure)
 
-**Branch:** `feat/storage-keys` · **Depends on:** none (new files only; rebased on T2 before merge) · **Versions:** none beyond `storage` patch. · **Status:** todo
+**Branch:** `feat/storage-keys` · **Depends on:** none (new files only; rebased on T2 before merge) · **Versions:** none. · **Status:** todo
 
 Seams (all in `src/features/storage/`):
 
@@ -214,7 +216,7 @@ the round-trip losing a path segment; either error class losing its `name`.
 
 ## T4. Scoped API, `withoutStorageScope`, isolation suite
 
-**Branch:** `feat/storage-scoped-api` · **Depends on:** T2, T3 · **Versions:** `storage` patch. · **Status:** todo
+**Branch:** `feat/storage-scoped-api` · **Depends on:** T2, T3 · **Versions:** none. · **Status:** todo
 
 Seams:
 
@@ -269,7 +271,7 @@ the empty-reason check removed or `trim()` dropped; the scope validation removed
 
 ## T5. `uploads` runs on the scoped API; orphan cleanup stops owning other namespaces
 
-**Branch:** `feat/uploads-on-storage` · **Depends on:** T4 · **Versions:** `uploads` patch (`0.9.1`), `storage` patch; **merge of the integration branch to `main` happens after this task.** · **Status:** todo
+**Branch:** `feat/uploads-on-storage` · **Depends on:** T4 · **Versions:** none (version PR); **the integration branch merges to `main` after this task and the version PR.** · **Status:** todo
 
 Seams:
 
@@ -284,6 +286,8 @@ Seams:
   `withoutStorageScope("uploads: sweep storage of deleted organizations", (provider) => ...)`; behaviour unchanged.
 - `uploads/services/upload-purposes.ts`: `listUploadPurposes()` reads definitions from `@/modules.data.generated` (worker-safe) instead of `@/modules.generated`, and throws
   `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`. Both are thrown by a new `validateUploadPurposes()` (run by an architecture-style test `src/features/uploads/__tests__/upload-purposes-registry.test.ts` over the real registry); `listUploadPurposes()` itself returns only valid purposes and logs one `error` naming each skipped key, so one bad purpose never fails `maxUploadBytes()`, `resolveUploadPurpose()` or the orphan job.
+- Mutation files: re-check the `jobs/*` `allowed` entries and the `ratchet-floor.json` `allowedPerFile` counts for `delete-orphaned-uploads.ts` (6) and `dispatch-orphan-cleanup.ts` (7) after the rewrite; entries whose mutant no longer exists are re-keyed or removed in the same PR, flagged for owner approval (spec R2); a new survivor is removed by a code change, never allowed.
+- User-visible failures (spec R3): a new failure of the upload route handler (an unknown or nonconforming purpose key) returns `{ error: "<code>" }` in the body, like `not_found`, `too_large`, and the code gets `errors.*` keys in `uploads/i18n/en.json` and `pl.json`. The 403 of an unconfirmed service-mode request is translated through `resolveCommandResult(codedFailure(...))` (ADR-88), so tests assert the code, not a Polish message. Decided by: owner, 2026-12-08.
 - `storage/api.ts`: the transient raw exports are removed; `uploads` no longer imports `listObjectPrefixes` (the sweep uses the provider handed out by `withoutStorageScope`).
 
 ### Behaviors
@@ -292,7 +296,7 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
 
 1. `createUpload` for org `aaaa…` with purpose `editor-image` and a 1x1 PNG writes exactly one object whose key matches `orgs/aaaaaaaaaaaaaaaaaaaaaaaa/editor-image/<uuid>.png`
    and stores the same string in `Upload.key` (existing assertions unchanged); a failing record write deletes that key (existing assertion unchanged).
-2. Unconfirmed service-mode request: `createUpload` returns status 403 with the existing message and the provider has 0 calls.
+2. Unconfirmed service-mode request: `createUpload` returns status 403 with the existing code-resolved error (assert the code, ADR-88) and the provider has 0 calls.
 3. `readUploadForDownload` for an `Upload` row `{ organizationId: "aaaa…", visibility: "PUBLIC", key: "orgs/bbbbbbbbbbbbbbbbbbbbbbbb/editor-image/x.png" }` (a forged key) -> `{ status: 404 }`,
    one `error` log with the upload id, and the provider has 0 `get` calls. A consistent row returns the same 200 headers as before (existing tests).
 4. Orphan job for org `aaaa…`, grace 24 h, `now` fixed: with `orgs/aaaa…/editor-image/old.png` (48 h old, no row), `orgs/aaaa…/editor-image/kept.png` (48 h old, row exists),
@@ -305,7 +309,7 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
    `orgs/aaaa…/...` (existing) and `global/avatars/u1.png` stay; a prefix `orgs/not-an-id/` is ignored (pattern `^[a-z0-9]{20,32}$`).
 7a. `readUploadForDownload` for an `Upload` row `{ organizationId: "aaaa…", key: "orgs/aaaaaaaaaaaaaaaaaaaaaaaa/profile_image/x.png" }` -> `{ status: 404 }`, one `error` log with the upload id.
 8. `listUploadPurposes()` with a module `{ key: "exports", uploadPurposes: [{ key: "exports", ... }] }` throws `Upload purpose key exports collides with module key exports`; the shipped
-   `editor-image` does not; `validateUploadPurposes()` with a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`, while `listUploadPurposes()` with the same module returns the other purposes, logs one `error` naming `profile_image`, and `maxUploadBytes()` still returns the largest valid `maxBytes`; `createUpload` for purpose `profile_image` returns the existing unknown-purpose 400 and `valid-purpose` uploads succeed; the orphan job lists no `profile_image` prefix and does not fail. The registry test fails the build for a project whose installed modules declare a nonconforming key.
+   `editor-image` does not; `validateUploadPurposes()` with a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`, while `listUploadPurposes()` with the same module returns the other purposes, logs one `error` naming `profile_image`, and `maxUploadBytes()` still returns the largest valid `maxBytes`; `createUpload` for purpose `profile_image` returns the existing unknown-purpose 400 (a code in `body.error`, with en and pl `errors.*` keys) and `valid-purpose` uploads succeed; the orphan job lists no `profile_image` prefix and does not fail. The registry test fails the build for a project whose installed modules declare a nonconforming key.
 9. Worker safety: importing `services/jobs/delete-orphaned-uploads.ts` and `dispatch-orphan-cleanup.ts` in a test that fails on any import of `react`, `next/*` or `@/modules.generated`
    passes (the job modules and `upload-purposes.ts` import only worker-safe code).
 10. Integration (two organizations): upload through `createUpload` as `aaaa…`, then `readUploadForDownload` of that id with the active organization `bbbb…` for an `ORGANIZATION` file -> 404
@@ -321,11 +325,11 @@ trailing `/` (a purpose `a` matching `ab`).
 
 **Files:** the `uploads` files above and their tests, `uploads/__tests__/upload-purposes-registry.test.ts`, `storage/api.ts`, and the upgrade note for nonconforming purpose keys (in the squash commit body of the task's PR, so the release note carries it; T9 repeats it in the docs).
 **Gates:** `npm run verify`, `npm run test:integration`, strict mutation on every changed source file (`uploads/services/` and `storage/services/` are critical), `npm run test:mutation:gate`,
-`gato-code-review`, then the integration branch merges to `main`.
+`gato-code-review`; the integration branch merges to `main` after the version PR.
 
 ## T6. Shared download headers
 
-**Branch:** `feat/storage-download-headers` · **Depends on:** T5 (both edit `uploads/services/read-upload.ts` and `storage/api.ts`; serialized) · **Versions:** `storage` patch, `uploads` patch. · **Status:** todo
+**Branch:** `feat/storage-download-headers` · **Depends on:** T5 (both edit `uploads/services/read-upload.ts` and `storage/api.ts`; serialized) · **Versions:** none. · **Status:** todo
 
 Seams: `storage/services/download-headers.ts`: `downloadHeaders(input: { fileName: string; contentType: string; disposition?: "inline" | "attachment"; cacheability?: "private" | "public-immutable" }): Record<string, string>`
 (defaults `attachment`, `private`); `contentDisposition` (moved in T2) is used by it and stays exported from `api.ts`. `uploads/services/read-upload.ts` builds its headers with
@@ -349,7 +353,7 @@ Seams: `storage/services/download-headers.ts`: `downloadHeaders(input: { fileNam
 
 ## T7. In-memory provider and a storage-only fixture module
 
-**Branch:** `feat/storage-testing` · **Depends on:** T5 (replaces the helper imported by the orphan-job tests T5 changes; uses T4 for the scoped calls) · **Versions:** `storage` patch. · **Status:** todo
+**Branch:** `feat/storage-testing` · **Depends on:** T5 (replaces the helper imported by the orphan-job tests T5 changes; uses T4 for the scoped calls) · **Versions:** none. · **Status:** todo
 
 Seams: `storage/testing/in-memory-storage.ts`: `createInMemoryStorage(options?: { pageSize?: number }): ObjectStorage & { seed(key: string, lastModified: Date): void; keys(): string[] }`
 (default page size 2); `storage/testing/index.ts`: `useInMemoryStorage(storage?: ReturnType<typeof createInMemoryStorage>): { storage: ...; reset(): void }`;
@@ -378,7 +382,7 @@ Cursor off by one or repeated items; unsorted listing; `contentType` dropped; th
 
 ## T8. CI, wizard, README, gate and filters
 
-**Branch:** `feat/storage-release-plumbing` · **Depends on:** T2, T5, T7 · **Versions:** `packages/create-gato-app` patch, `core` patch only if a core test file changes. · **Status:** todo
+**Branch:** `feat/storage-release-plumbing` · **Depends on:** T2, T5, T7 · **Versions:** none (version PR). · **Status:** todo
 
 Seams:
 
@@ -386,7 +390,8 @@ Seams:
   `all` lists `storage` explicitly; the two MinIO steps' `if` becomes `contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')`; a step copies the `reports-module`
   fixture and runs `generate`, `typecheck`, `npm test` for the `storage` and `all` combos; (the preset-store job path already moved in T2)
   `src/__tests__/gatojs-workflow-matrix.test.ts` updated by the test-writer.
-- `.github/workflows/egress-check.yml`: path filter gets `src/features/storage/**` next to `src/features/uploads/**`.
+- `.github/workflows/packages.yml` (line 75, `modules: "audit-logs,api-keys,uploads"`): confirm `storage` is pulled in through `requires`, otherwise add it.
+- `.github/workflows/egress-check.yml` (line 13): path filter gets `src/features/storage/**` next to `src/features/uploads/**`.
 - `packages/create-gato-app/src/questions.ts`: `askStorage` keys on `"storage"` (constant `STORAGE = "storage"`); the prompt text "File storage"; `args.ts` help for `--storage`:
   "file storage when a module that stores files is chosen"; `source-modules.ts` needs no change (`withRequired` already follows `requires`).
 - README (seed file) and `src/__tests__/readme-modules.test.ts`: the line about `docker compose --profile s3 up -d` is conditional on `storage`, not `uploads`.
@@ -412,7 +417,7 @@ The wizard condition left on `uploads`; the README condition inverted. (CI confi
 
 **Branch:** `docs/storage-module-final` · **Depends on:** T1..T8 merged · **Versions:** none. · **Status:** todo
 
-- `docs/adrs/82-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md` (the number is the next free one at merge; 82 is provisional) from
+- `docs/adrs/91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md` (ADR-91, fixed by the owner 2026-12-08; the highest used is 90) from
   `docs/adrs/TEMPLATE.md`: decisions D1..D13 with the final answers to Q1..Q20; row in `docs/adrs/README.md`.
 - Amendments: ADR-47 (`gato update` installs modules newly required by installed modules; the "no `requires` on a module new in the same release" consequence is retired); ADR-49
   (owner module is `storage`, text unchanged); ADR-44 (the key layout is built by `storage`; the orphan cleanup lists only declared purposes).
@@ -440,5 +445,6 @@ The wizard condition left on `uploads`; the README condition inverted. (CI confi
 - The storage API is scoped: every call carries a scope and a mismatch throws (Q3); cross-scope access only through `withoutStorageScope(reason, ...)`.
 - The `uploads` orphan job lists only declared purposes, which stops it deleting other modules' objects (H1) and leaves objects under undeclared purposes uncollected.
 - `signedUrl` and streaming are deferred (Q7, Q8); the `/app/volumes/uploads` path and the `uploads` volume keep their names (Q11).
-- ADR number 82 is provisional and collides with the user-suspension plan's reservation; the second PR to merge takes the next free number.
-- `mutation-gate.json` edits (new `critical` path, moved `allowed` entries) are proposals for a human.
+- ADR-91 is the owner-fixed number for this work.
+- `mutation-gate.json` and `ratchet-floor.json` edits (new `critical` path, re-keyed moved entries, same count) are made by the agent and flagged for owner approval (spec R2).
+- Versions: one version PR on the integration branch (ADR-87), no bump in task PRs (spec R1).
