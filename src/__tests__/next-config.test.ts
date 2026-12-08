@@ -11,4 +11,16 @@ describe("next.config.ts", () => {
 
     expect(config.serverExternalPackages).toEqual(["bullmq", "ioredis"]);
   });
+
+  it("turns off agent upgrade reminders so next dev leaves AGENTS.md alone", async () => {
+    const { default: config } = await import("../../next.config");
+
+    expect(config.experimental?.agentUpgrade).toBe(false);
+  });
+
+  it("keeps agent rules turned off", async () => {
+    const { default: config } = await import("../../next.config");
+
+    expect(config.agentRules).toBe(false);
+  });
 });
