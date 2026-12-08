@@ -124,6 +124,17 @@ export const organizationAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "users.removed": {
+    id: "audit-logs.user-removed",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "user.removed",
+        entityType: "user",
+        entityId: event.payload.userId,
+      });
+    },
+  },
   "users.password-reset-sent": {
     id: "audit-logs.user-password-reset-sent",
     run: async (event) => {

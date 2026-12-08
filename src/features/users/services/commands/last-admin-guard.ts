@@ -1,5 +1,5 @@
 import type { prisma } from "@/shared/lib/prisma";
-import { USER_ROLES } from "@/shared/lib/auth/roles";
+import { ORG_ROLES, USER_ROLES } from "@/shared/lib/auth/roles";
 
 type TransactionClient = Parameters<
   Parameters<typeof prisma.$transaction>[0]
@@ -26,4 +26,25 @@ export async function remainingActiveAdmins(
       ],
     },
   });
+}
+
+export async function soleOwnerOrganizationCount(
+  tx: TransactionClient,
+  userId: string,
+): Promise<number> {
+  const owned = await tx.member.findMany({
+    where: { userId, role: ORG_ROLES.OWNER },
+    select: { organizationId: true },
+  });
+  const organizationIds = owned.map((member) => member.organizationId);
+  await tx.$queryRaw`SELECT id FROM members WHERE organization_id = ANY(${organizationIds}) AND role = ${ORG_ROLES.OWNER} ORDER BY id FOR UPDATE`;
+  const withOtherOwners = await tx.member.groupBy({
+    by: ["organizationId"],
+    where: {
+      organizationId: { in: organizationIds },
+      role: ORG_ROLES.OWNER,
+      userId: { not: userId },
+    },
+  });
+  return owned.length - withOtherOwners.length;
 }
