@@ -28,6 +28,20 @@ function fullSchema(moduleSchemas: readonly z.ZodType[]): z.ZodType<CoreEnv> {
   );
 }
 
+function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
+  const seen = new Set<string>();
+  const unique: EnvIssue[] = [];
+  for (const issue of issues) {
+    const name = issue.path.join(".") || "(env)";
+    const key = `${name}\u0000${issue.message}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push({ name, message: issue.message });
+    }
+  }
+  return unique;
+}
+
 export function checkEnv(
   source: EnvSource,
   moduleSchemas: readonly z.ZodType[],
@@ -36,13 +50,7 @@ export function checkEnv(
   if (result.success) {
     return { ok: true, env: result.data };
   }
-  return {
-    ok: false,
-    issues: result.error.issues.map((issue) => ({
-      name: issue.path.join(".") || "(env)",
-      message: issue.message,
-    })),
-  };
+  return { ok: false, issues: uniqueIssues(result.error.issues) };
 }
 
 export function formatEnvReport(issues: readonly EnvIssue[]): string {

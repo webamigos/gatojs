@@ -29,6 +29,8 @@ import {
   roleFromStored,
   targetRoleOf,
 } from "./admin-guard";
+import { isRedisConfigured } from "@/shared/lib/redis/client";
+import { createSharedRateLimitStorage } from "./rate-limit-config";
 import { USER_ROLES } from "./roles";
 import { requiresAuthoritativeSession } from "./session-gate";
 import {
@@ -59,6 +61,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  ...(isRedisConfigured()
+    ? { rateLimit: { customStorage: createSharedRateLimitStorage() } }
+    : {}),
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,

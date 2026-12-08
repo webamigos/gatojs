@@ -678,6 +678,10 @@ Storage:
   Helm keeps the PVC after `helm uninstall`.
 - `storage.provider: s3`: no PVC, any `replicaCount`, rolling updates. Set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`
   and `S3_FORCE_PATH_STYLE` in `env` (the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets)) and the keys in the Secret.
+- More than one replica: set `REDIS_URL` in the Secret (not in `env`: chart `env` values are literal, so a password there is
+  stored in plain text in the release). Put the complete authenticated URL in the Secret, for example
+  `redis://:<password>@redis.example:6379`. Without it every replica counts sign-in
+  attempts itself and the limit multiplies by `replicaCount` ([Replicas and the auth rate limit](#replicas-and-the-auth-rate-limit)).
 
 A staging release uses its own values file with `TARGET_ENV: staging` in `env`; the chart's default is `production`
 ([Environment](#environment-target_env)).
@@ -715,6 +719,34 @@ The chart is checked in CI by `.github/workflows/helm.yml`: `helm lint`, the hel
 `deploy/helm/gatojs/tests/`, and `kubeconform` on three renders (defaults, `s3` with two replicas, Ingress on).
 Rendering and validation were verified 2026-11-26 with Helm 4.2.4, helm-unittest 1.2.1 and kubeconform 0.8.0
 against Kubernetes 1.31; an install on a live cluster has not been run (not verified).
+
+## Replicas and the auth rate limit
+
+The sign-in rate limit of better-auth (3 attempts per 10 seconds per IP and path in production) is counted in the memory
+of each app process. With two or more replicas and no `REDIS_URL`, the limit multiplies by the number of replicas.
+
+- Set `REDIS_URL` (`redis://` or `rediss://`) and the replicas share one counter, kept in Redis under the prefix
+  `gato:rate-limit:`. Redis is optional for the core; the `jobs` module requires it anyway.
+- If Redis is unreachable the app does not fail: each replica falls back to its own in-process counter, and logs a
+  warning at most once a minute.
+- A single replica needs no Redis for this.
+- Put the complete URL, password included, in `REDIS_URL` (`redis://:<password>@host:6379`). `REDIS_PASSWORD` is
+  used only when the URL carries no password; a password in the URL wins.
+- Counters are keyed per app: `gato:rate-limit:<project slug>:<ip>/<path>`, so several apps can share one Redis.
+
+### Client IP behind a proxy
+
+The limit is per client IP. better-auth reads it from `X-Forwarded-For` and trusts it only when the header holds a single
+address or when `advanced.ipAddress.trustedProxies` lists the proxies that appended to it. When no trustworthy address
+can be resolved, every request falls into one shared bucket (`no-trusted-ip`) per path, so unrelated users block each
+other and a warning is logged.
+
+- Configure the reverse proxy or ingress to replace `X-Forwarded-For` with the real client address (one value, never
+  the client-supplied header appended to).
+- If your proxy appends to the chain, set `advanced.ipAddress.trustedProxies` (addresses or CIDR ranges of your
+  proxies) in the better-auth configuration; the app does not expose it as an environment variable, so it is a
+  project change to `src/shared/lib/auth/index.ts` (a Gato file: `gato eject` with a reason).
+- Check the logs for "falling back to a single shared per-path bucket" after the first deploy behind a proxy.
 
 ## Prove nothing leaves the machine
 

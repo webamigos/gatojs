@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { blankAsUndefined, flag, httpUrl } from "./fragments";
+import { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
 import { MAIL_PROVIDERS, mailRules } from "./mail";
 import {
   EXAMPLE_VALUE_REFUSED_MESSAGE,
@@ -12,12 +12,25 @@ import {
 const SECRET_MIN_LENGTH = 32;
 const DEFAULT_SMTP_PORT = 587;
 const MAX_PORT = 65535;
+const REDIS_URL_SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
 
 export const EXAMPLE_BETTER_AUTH_SECRET =
   "change-me-to-a-random-string-of-at-least-32-chars";
 
 function optionalString() {
   return blankAsUndefined(z.string().optional());
+}
+
+function optionalRedisUrl() {
+  return blankAsUndefined(
+    z
+      .string()
+      .refine(
+        (value) => redisUrl().safeParse(value).success,
+        REDIS_URL_SCHEME_MESSAGE,
+      )
+      .optional(),
+  );
 }
 
 function mailProvider() {
@@ -73,6 +86,7 @@ const coreEnvObject = z
     ADMIN_PASSWORD: optionalString(),
     LOG_LEVEL: optionalString(),
     OTEL_EXPORTER_OTLP_ENDPOINT: blankAsUndefined(httpUrl().optional()),
+    REDIS_URL: optionalRedisUrl(),
   })
   .refine(
     (value) =>

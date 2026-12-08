@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.61.4",
+  "version": "0.62.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -126,6 +126,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "dotenv": "^17.3.1",
+    "ioredis": "6.1.1",
     "lucide-react": "^0.577.0",
     "next": "16.5.0",
     "next-intl": "^4.16.3",
