@@ -219,6 +219,36 @@ describe("applyRemove: the last owner", () => {
 });
 
 describe("applyRemove: compare and set", () => {
+  it("the lost write travels as an error named RemoveLostWrite out of the transaction and is answered as lost-write", async () => {
+    const seen: unknown[] = [];
+    mockPrisma.$transaction.mockImplementation(
+      async (work: (tx: typeof mockTx) => Promise<unknown>) => {
+        try {
+          return await work(mockTx);
+        } catch (error) {
+          seen.push(error);
+          throw error;
+        }
+      },
+    );
+    mockTx.user.deleteMany.mockResolvedValue({ count: 0 });
+
+    const outcome = await applyRemove(ADMIN_REMOVES_PLAIN_USER);
+
+    expect(outcome).toBe("lost-write");
+    expect(seen).toHaveLength(1);
+    expect((seen[0] as Error).name).toBe("RemoveLostWrite");
+  });
+
+  it("an unrelated error from the transaction is not turned into lost-write", async () => {
+    mockTx.user.deleteMany.mockRejectedValue(new Error("db down"));
+
+    await expect(applyRemove(ADMIN_REMOVES_PLAIN_USER)).rejects.toMatchObject({
+      name: "Error",
+      message: "db down",
+    });
+  });
+
   it("returns lost-write when the delete matched no row", async () => {
     mockTx.user.deleteMany.mockResolvedValue({ count: 0 });
 

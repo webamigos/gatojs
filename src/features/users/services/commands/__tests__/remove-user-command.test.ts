@@ -8,6 +8,7 @@ const {
   mockGetSession,
   mockGetOrgContext,
   mockLogger,
+  mockRevalidatePath,
   authOptions,
   hookStore,
   emitted,
@@ -27,6 +28,7 @@ const {
   mockGetSession: vi.fn(),
   mockGetOrgContext: vi.fn(),
   mockLogger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+  mockRevalidatePath: vi.fn(),
   authOptions: { secondaryStorage: undefined as unknown },
   hookStore: { entries: [] as RegisteredCommandHook[] },
   emitted: [] as unknown[],
@@ -46,7 +48,7 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 vi.mock(
   "next-intl/server",
   async () =>
@@ -139,6 +141,7 @@ function writeCalls(): unknown[] {
 }
 
 function expectNothingHappened() {
+  expect(mockRevalidatePath).not.toHaveBeenCalled();
   expect(writeCalls()).toEqual([]);
   expect(emitted).toEqual([]);
   expect(mockLogger.info).not.toHaveBeenCalled();
@@ -290,6 +293,75 @@ describe("users.remove: success", () => {
 
     expect(second).toEqual(FAILURES.userNotFound.pl);
     expect(emitted).toHaveLength(1);
+  });
+});
+
+describe("users.remove: who may delete which role", () => {
+  it("an admin actor's delete excludes superadmin rows", async () => {
+    await removeUserCommand({ userId: "u1" });
+
+    expect(mockTx.user.deleteMany.mock.calls[0]?.[0]?.where).toMatchObject({
+      NOT: { role: { contains: "superadmin" } },
+    });
+  });
+
+  it("a superadmin actor removing another superadmin deletes without the exclusion and succeeds", async () => {
+    signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
+    mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
+
+    const result = await removeUserCommand({ userId: "s2" });
+
+    expect(result).toEqual({ success: true, data: { userId: "s2" } });
+    expect(mockTx.user.deleteMany).toHaveBeenCalledWith({
+      where: { id: "s2", role: "superadmin" },
+    });
+  });
+
+  it("an admin actor removing a superadmin is refused and nothing is deleted", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
+
+    const result = await removeUserCommand({ userId: "s2" });
+
+    expect(result).toEqual(FAILURES.superadminTarget.pl);
+    expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("users.remove: revalidation and logs", () => {
+  it("revalidates the users page exactly once on success", async () => {
+    await removeUserCommand({ userId: "u1" });
+
+    expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
+  });
+
+  it.each([
+    [
+      "a refusal as last owner",
+      () => soleOwnerOrganizationCount.mockResolvedValue(1),
+    ],
+    [
+      "a lost write",
+      () => mockTx.user.deleteMany.mockResolvedValue({ count: 0 }),
+    ],
+  ])("does not revalidate after %s", async (_label, arrange) => {
+    arrange();
+
+    await removeUserCommand({ userId: "u1" });
+
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("a configured secondary storage logs exactly one error with the exact message and only the user id", async () => {
+    authOptions.secondaryStorage = { get: vi.fn(), set: vi.fn() };
+
+    await removeUserCommand({ userId: "u1" });
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[USERS] Remove refused: secondary storage keeps sessions",
+      { userId: "u1" },
+    );
   });
 });
 
