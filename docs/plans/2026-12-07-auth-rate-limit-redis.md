@@ -44,7 +44,7 @@ No user-visible messages: better-auth's own `429` response and `Retry-After` hea
 
 ## T1. Redis client helper and rate-limit store
 
-**Branch:** `feat/auth-rate-limit-redis-store` · Depends on: none · Status: todo
+**Branch:** `feat/auth-rate-limit-redis-store` · Depends on: none · Status: done
 
 Versions: none until T2 (the single bump is in T2's PR; a task that adds a dependency and runs alone still ships with T2).
 
