@@ -14,7 +14,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { UpdateArgs } from "../args.js";
 import { fileHash } from "../assemble/hash.js";
-import { readSourceConfig } from "../source/config.js";
+import { readSourceConfig, readSourceManifests } from "../source/config.js";
 import { assertSupportedGatoFormat } from "../source/format.js";
 import {
   assertStateNotIgnored,
@@ -42,6 +42,7 @@ import {
 } from "../manifest/state.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
+import { installingLines, newRequiredModules } from "../update/new-modules.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, UpdatePlan } from "../update/plan.js";
 import { planReport, successHints } from "../update/report.js";
@@ -111,22 +112,6 @@ export async function assertCleanTree(projectDir: string): Promise<void> {
     throw new Error(
       "Uncommitted changes in the project; commit or stash them before updating",
     );
-  }
-}
-
-function assertRequirementsInstalled(
-  state: GatoState,
-  target: SourceSnapshot,
-): void {
-  for (const manifest of target.manifests) {
-    const missing = manifest.requires
-      .filter((name) => !(name in state.modules))
-      .sort(compareCodePoint);
-    if (missing.length > 0) {
-      throw new Error(
-        `Module ${manifest.name} in GatoJS ${target.version} requires modules that are not installed: ${missing.join(", ")}`,
-      );
-    }
   }
 }
 
@@ -248,7 +233,9 @@ function nextState(
   const paths = [...target.files.keys()];
   const modules = Object.fromEntries(
     target.manifests.map((manifest) => {
-      const managed = Object.entries(state.modules[manifest.name].files).filter(
+      const managed = Object.entries(
+        state.modules[manifest.name]?.files ?? {},
+      ).filter(
         ([path, hash]) =>
           hash === MANAGED && target.config.managedFiles.includes(path),
       );
@@ -462,14 +449,23 @@ export async function update(
   const base = inGatoLayout(
     await readSourceSnapshot(options.baseKitDir, modules, names),
   );
-  const target = await readSourceSnapshot(options.targetKitDir, modules, names);
+  const targetConfig = await readSourceConfig(options.targetKitDir);
+  const added = newRequiredModules({
+    installed: modules,
+    manifests: await readSourceManifests(options.targetKitDir),
+    version: targetConfig.version,
+  });
+  const target = await readSourceSnapshot(
+    options.targetKitDir,
+    [...modules, ...added],
+    names,
+  );
   if (target.version !== version) {
     throw new Error(
       `Target GatoJS checkout has version ${target.version}, expected ${version}`,
     );
   }
   assertTargetFormat(target);
-  assertRequirementsInstalled(state, target);
   const targetCoreVersion = (
     target.manifests.find(
       (manifest) => manifest.name === "core",
@@ -504,8 +500,9 @@ export async function update(
     to: version,
     dryRun: options.dryRun,
   });
+  const installing = installingLines(added, target.manifests);
   if (options.dryRun) {
-    [...migrationSteps, ...report].forEach((line) => log(line));
+    [...migrationSteps, ...installing, ...report].forEach((line) => log(line));
     return { exitCode: 0 };
   }
 
@@ -549,7 +546,7 @@ export async function update(
     migrating,
     log,
   });
-  [...migrationSteps, ...report].forEach((line) => log(line));
+  [...migrationSteps, ...installing, ...report].forEach((line) => log(line));
   const undoLines = migrating
     ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)]
     : [UNDO_LINE];

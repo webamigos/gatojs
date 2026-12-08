@@ -24029,6 +24029,45 @@ function legacyTargetMessage(version2) {
   return `GatoJS ${version2} uses the .wa/ layout; update to ${FIRST_GATO_VERSION} or later`;
 }
 
+// src/update/new-modules.ts
+function newRequiredModules(input2) {
+  const byName = new Map(
+    input2.manifests.map((manifest) => [manifest.name, manifest])
+  );
+  const known = new Set(input2.installed);
+  const pending = [...input2.installed].sort(compareModuleNames);
+  const added = [];
+  for (const name of pending) {
+    const required2 = [...byName.get(name)?.requires ?? []].sort(
+      compareModuleNames
+    );
+    for (const requiredName of required2) {
+      if (!byName.has(requiredName)) {
+        throw new Error(
+          `Module ${name} in GatoJS ${input2.version} requires ${requiredName}, which does not exist in that version`
+        );
+      }
+      if (!known.has(requiredName)) {
+        known.add(requiredName);
+        added.push(requiredName);
+        pending.push(requiredName);
+      }
+    }
+  }
+  return added.sort(compareModuleNames);
+}
+function installingLines(added, manifests) {
+  const sorted = [...manifests].sort(
+    (a, b) => compareModuleNames(a.name, b.name)
+  );
+  return added.map((name) => {
+    const requirer = sorted.find(
+      (manifest) => manifest.requires.includes(name)
+    );
+    return `Installing module ${name} (required by ${requirer?.name})`;
+  });
+}
+
 // src/update/merge.ts
 import { execFile as execFile3 } from "node:child_process";
 import { mkdtemp as mkdtemp2, rm as rm4, writeFile as writeFile7 } from "node:fs/promises";
@@ -24338,16 +24377,6 @@ async function assertCleanTree(projectDir) {
     );
   }
 }
-function assertRequirementsInstalled(state, target) {
-  for (const manifest of target.manifests) {
-    const missing = manifest.requires.filter((name) => !(name in state.modules)).sort(compareCodePoint);
-    if (missing.length > 0) {
-      throw new Error(
-        `Module ${manifest.name} in GatoJS ${target.version} requires modules that are not installed: ${missing.join(", ")}`
-      );
-    }
-  }
-}
 async function readIfExists5(path2) {
   try {
     return await readFile12(path2);
@@ -24432,7 +24461,9 @@ function nextState(state, target, undecided2) {
   const paths = [...target.files.keys()];
   const modules = Object.fromEntries(
     target.manifests.map((manifest) => {
-      const managed = Object.entries(state.modules[manifest.name].files).filter(
+      const managed = Object.entries(
+        state.modules[manifest.name]?.files ?? {}
+      ).filter(
         ([path2, hash2]) => hash2 === MANAGED2 && target.config.managedFiles.includes(path2)
       );
       const files = Object.fromEntries([
@@ -24600,14 +24631,23 @@ async function update(options) {
   const base = inGatoLayout(
     await readSourceSnapshot(options.baseKitDir, modules, names)
   );
-  const target = await readSourceSnapshot(options.targetKitDir, modules, names);
+  const targetConfig = await readSourceConfig(options.targetKitDir);
+  const added = newRequiredModules({
+    installed: modules,
+    manifests: await readSourceManifests(options.targetKitDir),
+    version: targetConfig.version
+  });
+  const target = await readSourceSnapshot(
+    options.targetKitDir,
+    [...modules, ...added],
+    names
+  );
   if (target.version !== version2) {
     throw new Error(
       `Target GatoJS checkout has version ${target.version}, expected ${version2}`
     );
   }
   assertTargetFormat(target);
-  assertRequirementsInstalled(state, target);
   const targetCoreVersion = target.manifests.find(
     (manifest) => manifest.name === "core"
   ).version;
@@ -24638,8 +24678,9 @@ async function update(options) {
     to: version2,
     dryRun: options.dryRun
   });
+  const installing2 = installingLines(added, target.manifests);
   if (options.dryRun) {
-    [...migrationSteps, ...report].forEach((line) => log(line));
+    [...migrationSteps, ...installing2, ...report].forEach((line) => log(line));
     return { exitCode: 0 };
   }
   for (const path2 of [
@@ -24678,7 +24719,7 @@ async function update(options) {
     migrating,
     log
   });
-  [...migrationSteps, ...report].forEach((line) => log(line));
+  [...migrationSteps, ...installing2, ...report].forEach((line) => log(line));
   const undoLines = migrating ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)] : [UNDO_LINE];
   const installLine = overlay.cliDependencyChanged ? [
     `Run npm install: package.json now asks for gato-cli ^${options.cliVersion} and package-lock.json does not yet`
