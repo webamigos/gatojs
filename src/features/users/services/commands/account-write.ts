@@ -111,7 +111,7 @@ export type RemoveOutcome =
 
 interface RemoveInput {
   userId: string;
-  readRole: UserRole;
+  readRole: string;
   now: Date;
   actorIsSuperadmin: boolean;
   targetIsGlobalAdmin: boolean;

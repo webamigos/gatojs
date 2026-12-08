@@ -6,6 +6,7 @@ import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { logger } from "@/shared/lib/logger";
+import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import {
   ACCOUNT_ACTION_CODES,
@@ -38,9 +39,16 @@ const removeUser = defineCommand({
       });
       return failure("users.remove-failed");
     }
+    const stored = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (stored === null) {
+      return failure("users.remove-failed");
+    }
     const outcome = await applyRemove({
       userId,
-      readRole: resolved.target.role,
+      readRole: stored.role,
       now: new Date(),
       actorIsSuperadmin: context.userRole === USER_ROLES.SUPERADMIN,
       targetIsGlobalAdmin: isGlobalAdmin(resolved.target.role),

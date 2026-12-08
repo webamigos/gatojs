@@ -36,10 +36,12 @@ export async function soleOwnerOrganizationCount(
     where: { userId, role: ORG_ROLES.OWNER },
     select: { organizationId: true },
   });
+  const organizationIds = owned.map((member) => member.organizationId);
+  await tx.$queryRaw`SELECT id FROM members WHERE organization_id = ANY(${organizationIds}) AND role = ${ORG_ROLES.OWNER} ORDER BY id FOR UPDATE`;
   const withOtherOwners = await tx.member.groupBy({
     by: ["organizationId"],
     where: {
-      organizationId: { in: owned.map((member) => member.organizationId) },
+      organizationId: { in: organizationIds },
       role: ORG_ROLES.OWNER,
       userId: { not: userId },
     },
