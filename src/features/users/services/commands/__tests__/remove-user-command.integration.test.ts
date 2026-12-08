@@ -70,6 +70,7 @@ import { FAILURES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 
 type Ids = { id: string };
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 let world: {
   admin: Ids;
@@ -140,6 +141,23 @@ async function suspend(userId: string, banExpires: Date | null = null) {
 
 async function sessionCount(userId: string): Promise<number> {
   return prisma.session.count({ where: { userId } });
+}
+
+async function waitForBlockedLocks(
+  lockType: "advisory" | "transactionid",
+  expected: number,
+): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const rows = await prisma.$queryRaw<{ waiting: bigint }[]>`
+      SELECT count(*) AS waiting FROM pg_locks
+      WHERE locktype = ${lockType} AND NOT granted`;
+    if (Number(rows[0]?.waiting ?? 0) >= expected) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`expected ${expected} blocked ${lockType} locks`);
 }
 
 async function activeAdminCount(): Promise<number> {
@@ -310,6 +328,21 @@ describe("users.remove: what the removal deletes on real Postgres", () => {
     expect(await sessionCount(loner.id)).toBe(0);
   });
 
+  it.each(["admin,user", "user,admin"])(
+    "a user with the stored role %s is removable",
+    async (storedRole) => {
+      await setRoleOf(world.target.id, storedRole);
+
+      const result = await remove(world.adminHeaders, world.target.id);
+
+      expect(result).toEqual({
+        success: true,
+        data: { userId: world.target.id },
+      });
+      expect(await exists(world.target.id)).toBe(false);
+    },
+  );
+
   it("a second removal of the same user finds nobody and emits no second event", async () => {
     await remove(world.adminHeaders, world.target.id);
 
@@ -461,7 +494,6 @@ describe("users.remove: the last active admin on real Postgres", () => {
 
   describe("concurrency", () => {
     const ADMIN_SET_LOCK_KEY = 8_204_117_302;
-    const HOLD_MILLISECONDS = 1500;
     const ROUND_LOCALES = [
       "pl",
       "en",
@@ -498,9 +530,6 @@ describe("users.remove: the last active admin on real Postgres", () => {
         },
       };
     }
-
-    const sleep = (milliseconds: number) =>
-      new Promise((resolve) => setTimeout(resolve, milliseconds));
 
     it("two admins who are the only active admins removing each other at once: exactly one wins, one event, one active admin remains", async () => {
       await setRoleOf(world.superadmin.id, "user");
@@ -576,7 +605,7 @@ describe("users.remove: the last active admin on real Postgres", () => {
         remove(headersOfA, world.otherAdmin.id),
         remove(headersOfB, world.admin.id),
       ]);
-      await sleep(HOLD_MILLISECONDS);
+      await waitForBlockedLocks("advisory", 2);
       const stillThereWhileHeld = [
         await exists(world.admin.id),
         await exists(world.otherAdmin.id),
@@ -606,7 +635,7 @@ describe("users.remove: the last active admin on real Postgres", () => {
           return banUserCommand({ userId: world.admin.id, reason: "race" });
         }),
       ]);
-      await sleep(HOLD_MILLISECONDS);
+      await waitForBlockedLocks("advisory", 2);
       await lock.release();
       const [removal, suspension] = await racing;
 
@@ -620,7 +649,7 @@ describe("users.remove: the last active admin on real Postgres", () => {
       const lock = await holdAdminSetLock();
 
       const removal = remove(world.adminHeaders, world.target.id);
-      await sleep(HOLD_MILLISECONDS);
+      await waitForBlockedLocks("advisory", 1);
       await setRoleOf(world.target.id, "superadmin");
       await lock.release();
       const result = await removal;
@@ -636,7 +665,7 @@ describe("users.remove: the last active admin on real Postgres", () => {
       const lock = await holdAdminSetLock();
 
       const removal = remove(world.adminHeaders, world.target.id);
-      await sleep(HOLD_MILLISECONDS);
+      await waitForBlockedLocks("advisory", 1);
       await prisma.user.delete({ where: { id: world.target.id } });
       await lock.release();
       const result = await removal;
@@ -784,6 +813,69 @@ describe("users.remove: the last owner on real Postgres", () => {
     expect(await exists(world.target.id)).toBe(false);
     expect(await exists(world.ownerA.id)).toBe(true);
     expect(await exists(world.ownerB.id)).toBe(true);
+  });
+
+  describe.each([
+    [
+      "demoted to member",
+      (tx: Tx, memberId: string) =>
+        tx.member.update({ where: { id: memberId }, data: { role: "member" } }),
+    ],
+    [
+      "removed from the organization",
+      (tx: Tx, memberId: string) =>
+        tx.member.delete({ where: { id: memberId } }),
+    ],
+  ])("the other owner concurrently %s", (_label, change) => {
+    it("the removal waits for the row lock of the other owner, then sees the change and refuses as last owner: the organization keeps an owner", async () => {
+      const shared = await createOrganization({
+        name: "Org Race",
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+        members: [
+          { userId: world.target.id, role: "owner" },
+          { userId: world.bystander.id, role: "owner" },
+        ],
+      });
+      const otherOwner = await prisma.member.findFirstOrThrow({
+        where: { organizationId: shared.id, userId: world.bystander.id },
+      });
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked: () => void = () => undefined;
+      const lockTaken = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      const holder = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM members WHERE id = ${otherOwner.id} FOR UPDATE`;
+          locked();
+          await gate;
+          await change(tx, otherOwner.id);
+        },
+        { timeout: 30_000, maxWait: 30_000 },
+      );
+      await lockTaken;
+
+      const removal = remove(world.adminHeaders, world.target.id);
+      try {
+        await waitForBlockedLocks("transactionid", 1);
+      } finally {
+        release();
+        await holder;
+      }
+      const result = await removal;
+
+      expect(result).toEqual(FAILURES.lastOwner.pl);
+      expect(await exists(world.target.id)).toBe(true);
+      expect(
+        await prisma.member.count({
+          where: { organizationId: shared.id, role: "owner" },
+        }),
+      ).toBe(1);
+      expect(domainEvents).toEqual([]);
+    });
   });
 
   it("the sole owner who is also the last admin gets the last admin refusal", async () => {
