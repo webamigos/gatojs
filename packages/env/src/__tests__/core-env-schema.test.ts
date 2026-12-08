@@ -534,3 +534,58 @@ describe("parseEnv: OTEL_EXPORTER_OTLP_ENDPOINT", () => {
     expect(parseCore(validCore).OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
   });
 });
+
+describe("coreEnvSchema: REDIS_URL", () => {
+  const SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
+
+  function redisUrlIssues(value: string) {
+    const result = coreEnvSchema.safeParse({ ...validCore, REDIS_URL: value });
+    return result.success ? [] : result.error.issues;
+  }
+
+  it("is optional: a core configuration without it parses with REDIS_URL undefined", () => {
+    const parsed: Record<string, unknown> = coreEnvSchema.parse(validCore);
+
+    expect(parsed.REDIS_URL).toBeUndefined();
+  });
+
+  it.each(["", "   ", "\t"])("%j is treated as unset", (value) => {
+    const parsed: Record<string, unknown> = coreEnvSchema.parse({
+      ...validCore,
+      REDIS_URL: value,
+    });
+
+    expect(parsed.REDIS_URL).toBeUndefined();
+  });
+
+  it.each([
+    "redis://localhost:6379",
+    "rediss://cache.example.com:6380",
+    "redis://:secret@localhost:6379/2",
+  ])("accepts %s unchanged", (value) => {
+    const parsed: Record<string, unknown> = coreEnvSchema.parse({
+      ...validCore,
+      REDIS_URL: value,
+    });
+
+    expect(parsed.REDIS_URL).toBe(value);
+  });
+
+  it.each(["http://x", "https://cache.example.com", "localhost:6379", "redis"])(
+    "rejects %s with the scheme message on REDIS_URL",
+    (value) => {
+      expect(redisUrlIssues(value)).toEqual([
+        expect.objectContaining({
+          path: ["REDIS_URL"],
+          message: SCHEME_MESSAGE,
+        }),
+      ]);
+    },
+  );
+
+  it("parseEnv reports REDIS_URL: must be a redis:// or rediss:// URL for http://x", () => {
+    expect(() => parseCore({ ...validCore, REDIS_URL: "http://x" })).toThrow(
+      "Invalid environment variables: REDIS_URL: must be a redis:// or rediss:// URL",
+    );
+  });
+});

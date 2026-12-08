@@ -380,3 +380,47 @@ describe("startup report with the jobs module", () => {
     });
   });
 });
+
+describe("REDIS_URL shared with the core schema", () => {
+  const core = {
+    DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/wa",
+    BETTER_AUTH_SECRET: "s".repeat(32),
+    APP_URL: "http://localhost:3000",
+    EMAIL_FROM: "Gato Project <noreply@example.com>",
+  };
+
+  it("jobs still requires REDIS_URL although core treats it as optional", () => {
+    const result = checkEnv(core, [envSchema]);
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [{ name: "REDIS_URL", message: REQUIRED_MESSAGE }],
+    });
+  });
+
+  it("an empty REDIS_URL still gives the single jobs required message", () => {
+    const result = checkEnv({ ...core, REDIS_URL: "" }, [envSchema]);
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [{ name: "REDIS_URL", message: REQUIRED_MESSAGE }],
+    });
+  });
+
+  it("an http:// REDIS_URL is rejected with the scheme message and nothing else", () => {
+    const result = checkEnv({ ...core, REDIS_URL: "http://x" }, [envSchema]);
+
+    expect(result.ok).toBe(false);
+    const issues = result.ok ? [] : result.issues;
+    expect(issues.length).toBeGreaterThan(0);
+    for (const issue of issues) {
+      expect(issue).toEqual({ name: "REDIS_URL", message: SCHEME_MESSAGE });
+    }
+  });
+
+  it("a valid REDIS_URL passes with core and jobs together", () => {
+    const result = checkEnv({ ...core, REDIS_URL }, [envSchema]);
+
+    expect(result.ok).toBe(true);
+  });
+});
