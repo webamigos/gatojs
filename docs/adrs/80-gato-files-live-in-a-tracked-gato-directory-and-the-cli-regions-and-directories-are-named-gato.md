@@ -56,8 +56,6 @@ they create a project from, so a rename without a plan would make them build bro
 
 ## Enforcement
 
-- The compatibility-stub test in `packages/gato-cli/src/source/__tests__/repository-stubs.test.ts`: the stubs match
-  `gato/gato.json` and `gato/modules/*.json`.
 - The legacy-name check (task T7) over `git ls-files` with an allowlist and a reason per entry (spec 11.3).
 - The `.gitignore` test for the five `.gato/` lines; `src/__tests__/architecture/region-markers-use-the-gato-token.test.ts`.
 - CI jobs `old-clis-stop` and `migrate-0-59` in `.github/workflows/gatojs.yml` (added with the guards and the release, tasks T7 and T8 of the plan).
@@ -66,3 +64,9 @@ they create a project from, so a rename without a plan would make them build bro
 
 - Spec [2026-12-01-gato-rename.md](../specs/2026-12-01-gato-rename.md) and plan [2026-12-01-gato-rename.md](../plans/2026-12-01-gato-rename.md).
 - If another lane merged an ADR with this number first, the later one renumbers (`docs/adrs/README.md`).
+
+## Amendment
+
+2026-12-08, owner: the stubs (`kit/kit.json`, `kit/modules/*.json`, `.wa/bin/wa.mjs`) are removed before 1.0. Old `gato-cli` versions
+(pre-rename) now fail on a missing `kit/kit.json` instead of printing the upgrade message. `create-gato-app` 0.4.0 and later already
+refuses GatoJS older than 0.60.0. `gato-cli` still reads old sources and migrates old projects.

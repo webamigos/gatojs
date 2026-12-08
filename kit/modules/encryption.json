@@ -1,6 +1,0 @@
-{
-  "name": "encryption",
-  "version": "0.3.1",
-  "description": "Per-organization envelope encryption (AES-256-GCM) with data keys wrapped by a master key",
-  "requires": []
-}

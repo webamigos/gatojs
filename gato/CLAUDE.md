@@ -144,8 +144,3 @@ Single-context: `GLOSSARY.md` at the root (created lazily), decisions as ADR fil
 - After a nontrivial correction or a non-obvious gotcha, add or extend a lesson in `docs/lessons/` and its line in `docs/lessons.md` (format in that file).
 
 - One mutation ratchet step (a stricter gate in one small PR): skill `gato-ratchet` (`.agents/skills/gato-ratchet/SKILL.md`, `gatoOnly`), `npm run ratchet:next`; ADR-90.
-
-## Stuby zgodności
-
-- `kit/kit.json`, `kit/modules/*.json` i `.wa/bin/wa.mjs` to stuby dla starych CLI (do 1.0, ADR-80): stary CLI czyta te ścieżki z repozytorium źródłowego i bez nich zbudowałby zepsuty projekt. Są w `gatoOnly`, nie trafiają do projektów; test zgodności pilnuje, żeby zgadzały się z `gato/gato.json` i `gato/modules/*.json`.
-- Stary npmowy `gato kit sync` zapisuje nieśledzony `.wa/kit.json`; usuń go. `gato update` migruje projekt z `.wa/` do `.gato/` jednorazowo.

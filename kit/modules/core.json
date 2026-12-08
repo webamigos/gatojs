@@ -1,6 +1,0 @@
-{
-  "name": "core",
-  "version": "0.62.0",
-  "description": "GatoJS core: auth, organizations, users, account, dashboard",
-  "requires": []
-}
