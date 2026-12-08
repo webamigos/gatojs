@@ -29,6 +29,10 @@ updates:
       # together with @opentelemetry/api, which better-auth also pins.
       - dependency-name: "@opentelemetry/*"
         update-types: [version-update:semver-minor]
+      # WHY: 6.3.1 needs @rolldown/plugin-babel, whose peer @babel/core 8 conflicts
+      # with our tree (npm ERESOLVE); later versions are still proposed.
+      - dependency-name: "@vitejs/plugin-react"
+        versions: ["6.3.1"]
 
   - package-ecosystem: github-actions
     directory: /
