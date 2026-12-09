@@ -1,5 +1,6 @@
 # Sprawdzenia startowe modułów i prawo zapisu dla `local` — plan implementacji
 
+> Pointer (2026-12-09): read "module `uploads`" as `storage` for the provider side (ADR-91). This plan is not implemented.
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Serwer z providerem `local` modułu `uploads`, który nie może pisać do katalogu magazynu, kończy się przy starcie raportem na konsoli i kodem 1, zamiast zwracać 500 `storage_failed` przy pierwszym uploadzie.
@@ -63,6 +64,7 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 ### Task 1: Generator dopisuje `startup-check.ts` do rejestru (rdzeń)
 
 **Files:**
+
 - Modify: `kit/cli/src/generate/registry.ts` (pole `hasStartupCheck` w `RegistryModule`, import i tablica `startupChecks` w `renderRegistry`)
 - Modify: `kit/cli/src/generate/index.ts` (`detectFeature`)
 - Build: `.wa/bin/wa.mjs` (`npm run build --prefix kit/cli`)
@@ -72,9 +74,11 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 - Docs (listy plików czytanych przez generator): `docs/02-architektura.md` (drzewo feature i zdanie pod nim), `docs/02b-rejestr-i-generator.md` (tabela plików, lista zdarzeń wymagających `generate`, opis wykrywania), `docs/09b-implementacja-i-bramki.md`, `docs/11-praca-z-kitem.md`, `docs/decyzje.md` (tabela w D03 i punkt w D04) oraz `AGENTS.md` (zdanie „opcjonalnie …” w „Moduły i pliki generowane”).
 
 **Interfaces:**
+
 - Produces: `RegistryModule.hasStartupCheck: boolean`, ustawiane w `detectFeature` przez `exists(join(base, "startup-check.ts"))`; rejestr serwerowy w formacie z Global Constraints.
 
 **Zachowania** (`base` z `registry.test.ts`, `BOTH` = `["pl", "en"]`):
+
 - `renderRegistry([{ name: "uploads", ...base, hasStartupCheck: true }], BOTH).server.split("\n")` zawiera `'import { startupCheck as uploadsStartupCheck } from "@/features/uploads/startup-check";'` i `'export const startupChecks = [{ key: "uploads", check: uploadsStartupCheck }];'`.
 - `name: "audit-logs"` z `hasStartupCheck: true` → linia `'export const startupChecks = [{ key: "audit-logs", check: auditLogsStartupCheck }];'`.
 - `alpha` i `beta` z `hasStartupCheck: true`, w tej kolejności → linia `'export const startupChecks = [{ key: "alpha", check: alphaStartupCheck }, { key: "beta", check: betaStartupCheck }];'`, a import `alpha` stoi przed importem `beta`.
@@ -98,6 +102,7 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 ### Task 2: Uruchamianie sprawdzeń w `register()` (rdzeń)
 
 **Files:**
+
 - Create: `src/shared/lib/startup-checks.ts`
 - Modify: `src/shared/lib/env.ts` (`verifyEnvOnStartup` zwraca zweryfikowane `env` albo `null`)
 - Modify: `src/instrumentation.ts`
@@ -114,11 +119,15 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
   - `docs/16b-rozwoj-kitu.md`, krok 1 „Szew w rdzeniu”: szew `startupChecks` (zmiana CLI z podbiciem `core`, sha z Task 1).
 
 **Interfaces:**
+
 - Consumes: `startupChecks` z `@/modules.generated` (Task 1); `CoreEnv` i `processStartupIo` z `@/shared/lib/env`.
 - Produces (`src/shared/lib/startup-checks.ts`):
   ```ts
   export type StartupCheck = (env: CoreEnv) => Promise<string[]>;
-  export interface ModuleStartupCheck { key: string; check: StartupCheck }
+  export interface ModuleStartupCheck {
+    key: string;
+    check: StartupCheck;
+  }
   export async function verifyStartupChecks(
     env: CoreEnv,
     io: { error: (message: string) => void; exit: (code: number) => void },
@@ -137,6 +146,7 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
   ```
 
 **Zachowania** (`startup-checks.test.ts`; `env` to literał `CoreEnv` z poprawnymi zmiennymi rdzenia; `io` z `vi.fn`):
+
 - `verifyStartupChecks(env, io, [])` → `io.error` i `io.exit` bez wywołań.
 - `[{ key: "demo", check }]`, gdzie `check` zwraca `[]` → `io` bez wywołań; `check` wywołane raz, z tym samym obiektem `env` (`toBe`).
 - `check` zwraca `["katalog nie do zapisu"]` → `io.error` raz z `"Sprawdzenia startowe modułów nie przeszły (1):\n- demo: katalog nie do zapisu"`, `io.exit` raz z `1`, `io.error` przed `io.exit` (`mock.invocationCallOrder`).
@@ -146,11 +156,13 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 - Bez trzeciego argumentu, z mockiem rejestru `startupChecks: [{ key: "z-rejestru", check: async () => ["x"] }]` → `io.error` z `"Sprawdzenia startowe modułów nie przeszły (1):\n- z-rejestru: x"`.
 
 **Zachowania** (`env-startup.test.ts`, istniejące `validCore`, `brokenEnv` i `createIo`):
+
 - `verifyEnvOnStartup(validCore, io)` → obiekt z `DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/wa"` i `DEMO_TOKEN: "t"` (`toMatchObject`).
 - `verifyEnvOnStartup(brokenEnv, io)`, gdzie `io.exit` nie kończy procesu → `null`.
 - `verifyEnvOnStartup({ NEXT_PHASE: "phase-production-build" }, io)` → `null`.
 
 **Zachowania** (`instrumentation-startup-checks.test.ts`; `process.exit` i `console.error` szpiegowane z pustą implementacją; sprawdzenie `demo` to `vi.fn`):
+
 - Poprawne `env`, `demo` zwraca `["zły katalog"]` → `console.error` z `"Sprawdzenia startowe modułów nie przeszły (1):\n- demo: zły katalog"`, `process.exit` z `1`; `demo` wywołane raz z obiektem zawierającym `DATABASE_URL` ze `stubEnv`.
 - Poprawne `env`, `demo` zwraca `[]` → bez `process.exit` i bez `console.error`.
 - `DATABASE_URL=""` → `demo` bez wywołań; `process.exit` wywołane z `1` dokładnie raz.
@@ -171,6 +183,7 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 ### Task 3: Sprawdzenie zapisu w `uploads` (moduł)
 
 **Files:**
+
 - Create: `src/features/uploads/services/storage-startup-check.ts`
 - Create: `src/features/uploads/startup-check.ts`
 - Generate: `src/modules.generated.ts` (import `uploadsStartupCheck` i `export const startupChecks = [{ key: "uploads", check: uploadsStartupCheck }];`)
@@ -178,11 +191,15 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 - Test: Create `src/features/uploads/services/__tests__/storage-startup-check.test.ts` i `src/features/uploads/__tests__/startup-check.test.ts`. Oba z `// @vitest-environment node`. Katalogi z `mkdtemp(join(tmpdir(), "wa-startup-check-"))`, sprzątane w `afterEach` (przed `rm` przywróć `chmod 0o755`). Pierwszy plik ma częściowe mocki `node:crypto` (`randomUUID: vi.fn(actual.randomUUID)`) i `node:fs/promises` (`rm: vi.fn(actual.rm)`), które domyślnie wołają prawdziwe funkcje.
 
 **Interfaces:**
+
 - Consumes: `CoreEnv` z `@/shared/lib/env`, `StorageEnv` z `src/features/uploads/contracts/storage.types.ts`, konwencja szwu (Task 1) i uruchamianie (Task 2).
 - Produces:
   ```ts
   // src/features/uploads/services/storage-startup-check.ts
-  export async function checkStorageOnStartup(config: StorageEnv, uid: number | undefined): Promise<string[]>;
+  export async function checkStorageOnStartup(
+    config: StorageEnv,
+    uid: number | undefined,
+  ): Promise<string[]>;
   // src/features/uploads/startup-check.ts
   export async function startupCheck(env: CoreEnv): Promise<string[]>;
   ```
@@ -190,18 +207,20 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 - `checkStorageOnStartup`: przy `s3` zwraca `[]` bez żadnej operacji na dysku. Przy `local` wykonuje kroki z Global Constraints w jednym `try`, a każdy błąd daje jeden komunikat.
 
 **Zachowania** (`storage-startup-check.test.ts`; `D` to katalog tymczasowy; `HINT` to stała testu `. Na Railway ustaw RAILWAY_RUN_UID=0 albo przejdź na Railway Bucket (STORAGE_PROVIDER=s3). W Dockerze podepnij nowy wolumen pod /app/volumes/uploads albo nadaj użytkownikowi procesu prawo zapisu do tego katalogu.`):
+
 - `{ STORAGE_PROVIDER: "s3", S3_ENDPOINT: "http://localhost:9000", S3_REGION: "auto", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s", S3_BUCKET: "b", S3_FORCE_PATH_STYLE: true }`, `1001` → `[]`; `randomUUID` i `rm` bez wywołań.
 - `local`, pusty `D`, `1001` → `[]`; `readdir(D)` → `[]`.
 - `local`, `D` z plikiem `orgs/o1/editor-image/a.png` o treści `"obraz"` → `[]`; `readdir(D)` → `["orgs"]`; plik ma treść `"obraz"`.
 - `local`, `join(D, "a", "b", "uploads")`, którego nie ma → `[]`; katalog istnieje i jest pusty.
-- `local`, `join(D, "plik", "uploads")`, gdzie `D/plik` to zwykły plik, `1001` → `` [`nie można zapisać pliku w katalogu ${join(D, "plik", "uploads")} (ENOTDIR), proces działa z UID 1001${HINT}`] ``.
-- To samo z `uid` równym `undefined` → `` [`nie można zapisać pliku w katalogu ${join(D, "plik", "uploads")} (ENOTDIR)${HINT}`] ``.
+- `local`, `join(D, "plik", "uploads")`, gdzie `D/plik` to zwykły plik, `1001` → ``[`nie można zapisać pliku w katalogu ${join(D, "plik", "uploads")} (ENOTDIR), proces działa z UID 1001${HINT}`]``.
+- To samo z `uid` równym `undefined` → ``[`nie można zapisać pliku w katalogu ${join(D, "plik", "uploads")} (ENOTDIR)${HINT}`]``.
 - `local`, `join(D, "plik")`, zwykły plik o treści `"x"` → jeden komunikat zawierający `(EEXIST)`; plik ma treść `"x"`.
 - `local`, `D` po `chmod 0o555` (przypadek pominięty, gdy `process.getuid?.() === 0`) → jeden komunikat zawierający `(EACCES)`; `readdir(D)` → `[]`.
 - `randomUUID` zwraca raz `"00000000-0000-4000-8000-000000000000"`, a w `D` istnieje `.write-check-00000000-0000-4000-8000-000000000000` o treści `"obcy"` → jeden komunikat zawierający `(EEXIST)`; plik ma treść `"obcy"`.
 - `rm` odrzuca raz błędem z `code: "EPERM"` → jeden komunikat zawierający `(EPERM)`.
 
 **Zachowania** (`startup-check.test.ts`; `coreEnv` to literał z poprawnymi zmiennymi rdzenia):
+
 - `startupCheck({ ...coreEnv, STORAGE_PROVIDER: "local", STORAGE_LOCAL_PATH: join(D, "nowy") } as CoreEnv)` → `[]`; katalog `D/nowy` istnieje.
 - `STORAGE_LOCAL_PATH: join(D, "plik", "uploads")`, gdzie `D/plik` to zwykły plik → jeden komunikat zaczynający się od `` `nie można zapisać pliku w katalogu ${join(D, "plik", "uploads")} (ENOTDIR), proces działa z UID ${process.getuid()}` `` (przypadek tylko na POSIX).
 - `STORAGE_PROVIDER: "s3"` z pełnymi `S3_*` → `[]`.
@@ -222,6 +241,7 @@ Jedna gałąź `claude/kind-goldberg-a73811` i jeden PR po Task 4, otwarty na pr
 ### Task 4: Dokumentacja modułu, decyzja D50 i bramki końcowe
 
 **Files:**
+
 - `docs/decyzje.md`:
   - nowa decyzja D50 „Sprawdzenia startowe modułów; prawo zapisu dla `local` w `uploads`”: kontekst (D49, D15, recenzja PR #15), decyzja (szew, raport, kolejność względem `env` i OTel, plik próbny zamiast `access`, tylko katalog główny), odrzucone alternatywy (pole w `defineModule` przez D05, sprawdzenie w schemacie `env`, `access(W_OK)`, sprawdzenie S3 w tym zadaniu z kierunkiem na później), konsekwencje (`core` `0.6.0`, `uploads` `0.3.0`, zgodność ze starszym `core`), egzekwowanie (testy z Task 1–3, `critical`);
   - odsyłacz do D50 w konsekwencjach D48 i D49 oraz wpis w spisie decyzji.

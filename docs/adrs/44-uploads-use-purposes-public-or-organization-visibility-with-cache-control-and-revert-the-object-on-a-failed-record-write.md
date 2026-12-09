@@ -39,3 +39,7 @@ Projects need thumbnails, images in editors and attachments. A private organizat
 ## Sources
 
 - [Plan 3 spec](../specs/2026-10-28-wa-kit-plan-3-modules-design.md) §2 and §7; [plan 3](../plans/2026-10-29-wa-kit-plan-3-modules.md), "Review Focus" items 1 and 2; commits `c6c26c4`, `2199cea`, `19d18d6`, `0b5c91d`, `2e557c3`.
+
+## Amendment (key layout and orphan cleanup, 2026-12-09)
+
+Recorded in [ADR-91](91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md). The key `orgs/<organizationId>/<purpose>/<uuid>.<ext>` is built by `storage` (`storageKey(scope, namespace, path)`), byte-identical to before. The orphan cleanup lists only `orgs/<id>/<purpose>/` for purposes declared by modules, never the whole organization prefix, so it cannot delete another module's objects.
