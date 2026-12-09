@@ -79,6 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   removeDevtoolsSink();
 });
 
@@ -290,6 +291,63 @@ describe("event bus probe: delivery", () => {
 
     expect(ran).toEqual(["acme.notify"]);
     expect(recorded).toEqual([]);
+  });
+});
+
+describe("event bus probe: durations", () => {
+  it("a subscriber that takes 30 ms is recorded with a 30 ms duration", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              vi.advanceTimersByTime(30);
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      { id: "acme.notify", module: "acme", durationMs: 30, outcome: "ok" },
+    ]);
+  });
+
+  it("a failing subscriber that took 15 ms is recorded with a 15 ms duration", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              vi.advanceTimersByTime(15);
+              throw new Error("boom");
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "acme.notify",
+        module: "acme",
+        durationMs: 15,
+        outcome: "error",
+        error: { name: "Error", message: "boom" },
+      },
+    ]);
   });
 });
 

@@ -10,8 +10,16 @@ import type * as RunCommandModule from "../run-command";
 import type * as ProbeModule from "@/shared/lib/devtools/probe";
 import type { CommandHook, RegisteredCommandHook } from "../define-command";
 
-const { mockGetOrgContext, mockLogger, hookStore } = vi.hoisted(() => ({
+const {
+  mockGetOrgContext,
+  mockGetAdminUser,
+  mockRequireModuleAccess,
+  mockLogger,
+  hookStore,
+} = vi.hoisted(() => ({
   mockGetOrgContext: vi.fn(),
+  mockGetAdminUser: vi.fn(),
+  mockRequireModuleAccess: vi.fn(),
   mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   hookStore: { entries: [] as RegisteredCommandHook[] },
 }));
@@ -49,10 +57,10 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
   getOrgContext: () => mockGetOrgContext(),
 }));
 vi.mock("@/shared/lib/auth/helpers", () => ({
-  getAdminUserOrNull: vi.fn(async () => null),
+  getAdminUserOrNull: () => mockGetAdminUser(),
 }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
-  requireModuleAccess: vi.fn(),
+  requireModuleAccess: (key: string) => mockRequireModuleAccess(key),
   checkModuleAccess: vi.fn(),
 }));
 vi.mock("@/server-registry.generated", async () => {
@@ -84,6 +92,8 @@ vi.mock("@/modules.client.generated", () => ({
         "acme.silent",
         "acme.denied",
         "acme.failing",
+        "acme.module-cmd",
+        "acme.admin-cmd",
       ],
       permissions: {
         "acme.manage": { defaultRoles: ["owner"], labelKey: "manage" },
@@ -150,6 +160,7 @@ function registerRenameHook(before: CommandHook["before"]): void {
 }
 
 function renameCommand(extra: Record<string, unknown> = {}) {
+  const events = (extra.events as string[] | undefined) ?? ["acme.renamed"];
   return defineCommand({
     key: "acme.rename",
     module: "acme",
@@ -157,15 +168,28 @@ function renameCommand(extra: Record<string, unknown> = {}) {
     input: INPUT,
     permission: "acme.manage",
     failureMessage: "Rename failed legacy",
-    events: ["acme.renamed" as never],
+    events: events as never,
     run: async (_input, _context, emit) => {
-      (emit as unknown as (name: string, payload: unknown) => void)(
-        "acme.renamed",
-        { id: "1" },
-      );
+      if (events.length > 0) {
+        (emit as unknown as (name: string, payload: unknown) => void)(
+          "acme.renamed",
+          { id: "1" },
+        );
+      }
       return SUCCESS as OperationResult<unknown>;
     },
     ...extra,
+  });
+}
+
+function accessCommand(key: string, access: "module" | "global-admin") {
+  return defineCommand({
+    key,
+    module: "acme",
+    access,
+    input: INPUT,
+    failureMessage: "Access failed",
+    run: async () => SUCCESS as OperationResult<unknown>,
   });
 }
 
@@ -183,9 +207,14 @@ beforeEach(async () => {
   onSinkError.mockReset();
   mockGetOrgContext.mockReset();
   mockGetOrgContext.mockImplementation(async () => ownerContext());
+  mockGetAdminUser.mockReset();
+  mockGetAdminUser.mockResolvedValue({ id: "user-1", role: "admin" });
+  mockRequireModuleAccess.mockReset();
+  mockRequireModuleAccess.mockImplementation(async () => ownerContext());
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   removeDevtoolsSink();
 });
 
@@ -266,7 +295,9 @@ describe("runCommand probe: a successful command with a hook", () => {
   it("passes the hooked input, not the recorded copy, to run", async () => {
     registerRenameHook((input) => ({ ...input, name: "Renamed" }));
     installCapturingSink();
-    const run = vi.fn(async () => SUCCESS as OperationResult<unknown>);
+    const run = vi.fn<(input: unknown) => Promise<OperationResult<unknown>>>(
+      async () => SUCCESS as OperationResult<unknown>,
+    );
 
     await runCommand(renameCommand({ run, events: [] }), RUN_INPUT, undefined);
 
@@ -325,9 +356,15 @@ describe("runCommand probe: failures", () => {
       thrown: { name: "DomainError", message: "Nope" },
     });
     const names = entry.data.steps.map((step) => step.name);
-    expect(names).not.toContain("run");
-    expect(names).not.toContain("reparse");
-    expect(names).toContain("permission");
+    expect(names).toEqual([
+      "module-enabled",
+      "declared",
+      "session",
+      "confirmation",
+      "parse",
+      "permission",
+      "hook:acme.rename",
+    ]);
   });
 
   it("run throwing an unexpected error records failedAt run with the thrown error", async () => {
@@ -471,6 +508,8 @@ describe("runCommand probe: failures", () => {
     expect(commandEntries()[0]).toMatchObject({
       data: {
         failedAt: "session",
+        serviceMode: false,
+        confirmationPassed: false,
         success: false,
         thrown: { name: "Error", message: "no session" },
         organizationId: null,
@@ -649,6 +688,117 @@ describe("runCommand probe: a failing sink", () => {
     await expect(runCommand(command, RUN_INPUT, undefined)).resolves.toEqual({
       success: false,
       error: "Rename failed legacy",
+    });
+  });
+});
+
+describe("runCommand probe: durations", () => {
+  it("a hook that takes 25 ms is recorded with a 25 ms step and the others take 0", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    registerRenameHook((input) => {
+      vi.advanceTimersByTime(25);
+      return { ...input, name: "Renamed" };
+    });
+    installCapturingSink();
+
+    await runCommand(renameCommand({ events: [] }), RUN_INPUT, undefined);
+
+    const [entry] = commandEntries() as {
+      data: { steps: { name: string; durationMs: number }[] };
+    }[];
+    expect(
+      entry.data.steps.map((step) => [step.name, step.durationMs]),
+    ).toEqual([
+      ["module-enabled", 0],
+      ["declared", 0],
+      ["session", 0],
+      ["confirmation", 0],
+      ["parse", 0],
+      ["permission", 0],
+      ["hook:acme.rename", 25],
+      ["reparse", 0],
+      ["organization", 0],
+      ["run", 0],
+    ]);
+  });
+
+  it("a run that takes 40 ms is recorded as a 40 ms run step, also when it throws", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    installCapturingSink();
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        vi.advanceTimersByTime(40);
+        throw new Error("boom");
+      },
+    });
+
+    await runCommand(command, RUN_INPUT, undefined);
+
+    const [entry] = commandEntries() as {
+      data: { steps: { name: string; durationMs: number }[] };
+    }[];
+    expect(entry.data.steps.at(-1)).toEqual({
+      name: "run",
+      durationMs: 40,
+      changed: undefined,
+    });
+  });
+});
+
+describe("runCommand probe: access mapping", () => {
+  it("a member command is recorded with access session", async () => {
+    installCapturingSink();
+
+    await runCommand(renameCommand({ events: [] }), RUN_INPUT, undefined);
+
+    expect(commandEntries()[0]).toMatchObject({ data: { access: "session" } });
+  });
+
+  it("a module command is recorded with access module", async () => {
+    installCapturingSink();
+
+    const result = await runCommand(
+      accessCommand("acme.module-cmd", "module"),
+      RUN_INPUT,
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: { id: "1" } });
+    expect(mockRequireModuleAccess).toHaveBeenCalledWith("acme");
+    expect(commandEntries()[0]).toMatchObject({
+      data: { access: "module", key: "acme.module-cmd", success: true },
+    });
+  });
+
+  it("a global-admin command is recorded with access global-admin", async () => {
+    installCapturingSink();
+
+    const result = await runCommand(
+      accessCommand("acme.admin-cmd", "global-admin"),
+      RUN_INPUT,
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: { id: "1" } });
+    expect(commandEntries()[0]).toMatchObject({
+      data: { access: "global-admin", key: "acme.admin-cmd", success: true },
+    });
+  });
+
+  it("a global-admin command called by a non-admin is recorded as failed at session", async () => {
+    mockGetAdminUser.mockResolvedValue(null);
+    installCapturingSink();
+
+    const result = await runCommand(
+      accessCommand("acme.admin-cmd", "global-admin"),
+      RUN_INPUT,
+      undefined,
+    );
+
+    expect(result).toEqual({ success: false, error: "Access failed" });
+    expect(commandEntries()[0]).toMatchObject({
+      data: { access: "global-admin", failedAt: "session", success: false },
     });
   });
 });
