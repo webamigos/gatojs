@@ -74,7 +74,8 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("@/features/storage/services/storage", () => ({
+vi.mock("@/features/storage/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/storage/api")>()),
   deleteObject: mockDeleteObject,
 }));
 vi.mock("next-intl/server", async () => {

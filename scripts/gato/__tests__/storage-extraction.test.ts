@@ -305,15 +305,33 @@ describe("uploads call sites", () => {
     "src/features/uploads/services/jobs/delete-orphaned-uploads.ts",
     "src/features/uploads/services/jobs/dispatch-orphan-cleanup.ts",
     "src/features/uploads/services/read-upload.ts",
-  ])(
-    "%s imports the raw provider from @/features/storage/services/storage until T5",
-    (file) => {
-      const source = read(file);
-      expect(source).toContain('from "@/features/storage/services/storage"');
-      expect(source).not.toContain('from "@/features/storage/api"');
-      expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
-    },
-  );
+  ])("%s imports the scoped storage api and not the raw provider", (file) => {
+    const source = read(file);
+    expect(source).toContain('from "@/features/storage/api"');
+    expect(source).not.toContain('from "@/features/storage/services/storage"');
+    expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
+  });
+
+  it.each([
+    "putObject",
+    "getObject",
+    "deleteObject",
+    "listObjects",
+    "listObjectPrefixes",
+  ])("storage/services/storage.ts has no export of %s in any form", (name) => {
+    const source = read("src/features/storage/services/storage.ts");
+    const exportStatements = source
+      .split(/(?=^export\b)/m)
+      .filter((statement) => statement.startsWith("export"));
+    const word = new RegExp(`\\b${name}\\b`);
+    const declaring = exportStatements.map((statement) => {
+      const head = statement.split(/[({=;]/)[0] ?? "";
+      const braces =
+        statement.match(/^export\s*(type\s*)?\{[^}]*\}/)?.[0] ?? "";
+      return `${head}${braces}`;
+    });
+    expect(declaring.filter((text) => word.test(text))).toEqual([]);
+  });
 
   it("read-upload takes contentDisposition from the storage feature", () => {
     expect(read("src/features/uploads/services/read-upload.ts")).not.toContain(

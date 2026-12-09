@@ -27,14 +27,30 @@ const table: [string, string, string][] = [
   ],
 ];
 
+const routeTable: [string, string, string][] = [
+  [
+    "unknown_purpose",
+    "Nieznany cel przesyłania pliku",
+    "Unknown upload purpose",
+  ],
+];
+
 describe("uploads error messages", () => {
   it.each(table)("%s reads %s in pl and %s in en", (key, pl, en) => {
     expect(readErrors("pl")[key]).toBe(pl);
     expect(readErrors("en")[key]).toBe(en);
   });
 
-  it("the errors objects hold exactly the table keys in both locales", () => {
-    const keys = table.map(([key]) => key).sort();
+  it.each(routeTable)(
+    "route error code %s reads %s in pl and %s in en",
+    (key, pl, en) => {
+      expect(readErrors("pl")[key]).toBe(pl);
+      expect(readErrors("en")[key]).toBe(en);
+    },
+  );
+
+  it("the errors objects hold exactly the command and route keys in both locales", () => {
+    const keys = [...table, ...routeTable].map(([key]) => key).sort();
 
     expect(Object.keys(readErrors("pl")).sort()).toEqual(keys);
     expect(Object.keys(readErrors("en")).sort()).toEqual(keys);

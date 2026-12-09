@@ -12,20 +12,20 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/env", () => ({
-  env: {
-    STORAGE_PROVIDER: "s3",
-    S3_ENDPOINT: "http://localhost:9100",
-    S3_REGION: "auto",
-    S3_ACCESS_KEY_ID: "key",
-    S3_SECRET_ACCESS_KEY: "secret",
-    S3_BUCKET: "bucket",
-    S3_FORCE_PATH_STYLE: true,
-  },
-}));
 
 import { NoSuchKey } from "@aws-sdk/client-s3";
-import { deleteObject, getObject, putObject } from "../storage";
+import { createObjectStorage } from "../storage";
+
+const storage = createObjectStorage({
+  STORAGE_PROVIDER: "s3",
+  S3_ENDPOINT: "http://localhost:9100",
+  S3_REGION: "auto",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "secret",
+  S3_BUCKET: "bucket",
+  S3_FORCE_PATH_STYLE: true,
+});
+const { get: getObject, put: putObject, delete: deleteObject } = storage;
 
 function errorNamed(name: string): Error {
   const error = new Error("boom");

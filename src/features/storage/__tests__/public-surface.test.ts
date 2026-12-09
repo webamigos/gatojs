@@ -6,8 +6,6 @@ import { describe, expect, it } from "vitest";
 const SRC = path.resolve(__dirname, "../../..");
 const STORAGE = path.join(SRC, "features/storage");
 const ALLOWED_OUTSIDE_IMPORTS = ["api", "testing"];
-const UPLOADS_RAW_PROVIDER_UNTIL_T5 = (entry: string) =>
-  entry.startsWith("features/uploads/") && entry.endsWith("@services/storage");
 const KNOWN_EXCEPTIONS = new Set([
   "features/uploads/services/read-upload.ts@services/content-disposition",
   "shared/lib/modules/__tests__/generated-registries-apply-config.test.ts@env",
@@ -80,8 +78,7 @@ describe("storage public surface", () => {
           .filter((target) => !ALLOWED_OUTSIDE_IMPORTS.includes(target))
           .map((target) => `${relative(file)}@${target}`),
       )
-      .filter((entry) => !KNOWN_EXCEPTIONS.has(entry))
-      .filter((entry) => !UPLOADS_RAW_PROVIDER_UNTIL_T5(entry));
+      .filter((entry) => !KNOWN_EXCEPTIONS.has(entry));
 
     expect(offenders).toEqual([]);
   });
