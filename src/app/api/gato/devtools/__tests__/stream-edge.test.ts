@@ -7,7 +7,6 @@ import {
   parseServerEvents,
   stubDevelopment,
 } from "@/features/devtools/services/__tests__/request-helpers";
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { GET } from "../stream/route";
 
 const COLLECTOR_KEY = Symbol.for("gatojs.devtools.collector");
@@ -431,34 +430,14 @@ describe("writes after close", () => {
   it("writes nothing for a late collector entry after the request aborts", async () => {
     const collector = getCollector();
     const sessionId = collector.openSession();
-    let lateListener: ((entry: DevtoolsEntry) => void) | null = null;
-    const original = collector.subscribe.bind(collector);
-    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
-      lateListener = listener;
-      const stop = original(listener);
-      return () => {
-        stop();
-      };
-    });
     const stream = await open(sessionId);
     await vi.advanceTimersByTimeAsync(100);
     stream.abort();
     await vi.advanceTimersByTimeAsync(0);
     const atClose = stream.text();
 
-    expect(lateListener).not.toBeNull();
-    (lateListener as unknown as (entry: DevtoolsEntry) => void)({
-      seq: 99,
-      at: "2023-11-14T22:13:20.000Z",
-      session: sessionId,
-      requestId: null,
-      page: null,
-      kind: "command",
-      module: null,
-      durationMs: null,
-      data: { marker: "late" },
-    });
-    await vi.advanceTimersByTimeAsync(100);
+    insertAt(collector.reserve(), sessionId, "late");
+    await vi.advanceTimersByTimeAsync(300);
 
     expect(stream.text()).toBe(atClose);
     expect(stream.text()).not.toContain("late");
@@ -483,31 +462,16 @@ describe("writes after close", () => {
   it("writes nothing for a late collector entry after the body is cancelled", async () => {
     const collector = getCollector();
     const sessionId = collector.openSession();
-    let lateListener: ((entry: DevtoolsEntry) => void) | null = null;
-    const original = collector.subscribe.bind(collector);
-    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
-      lateListener = listener;
-      return original(listener);
-    });
     const stream = await open(sessionId);
     await vi.advanceTimersByTimeAsync(100);
     await stream.reader.cancel();
     const atCancel = stream.text();
 
-    (lateListener as unknown as (entry: DevtoolsEntry) => void)({
-      seq: 99,
-      at: "2023-11-14T22:13:20.000Z",
-      session: sessionId,
-      requestId: null,
-      page: null,
-      kind: "command",
-      module: null,
-      durationMs: null,
-      data: { marker: "late" },
-    });
-    await vi.advanceTimersByTimeAsync(100);
+    insertAt(collector.reserve(), sessionId, "late");
+    await vi.advanceTimersByTimeAsync(300);
 
     expect(stream.text()).toBe(atCancel);
+    expect(stream.text()).not.toContain("late");
   });
 });
 
