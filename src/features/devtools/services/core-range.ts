@@ -8,12 +8,7 @@ function parseVersion(text: string): Version | null {
 }
 
 function compare(left: Version, right: Version): number {
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) {
-      return left[index] - right[index];
-    }
-  }
-  return 0;
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
 function caretCeiling([major, minor, patch]: Version): Version {
@@ -23,7 +18,11 @@ function caretCeiling([major, minor, patch]: Version): Version {
   return minor > 0 ? [0, minor + 1, 0] : [0, 0, patch + 1];
 }
 
-function holds(operator: string, bound: Version, version: Version): boolean {
+function holds(
+  operator: string | undefined,
+  bound: Version,
+  version: Version,
+): boolean {
   const order = compare(version, bound);
   switch (operator) {
     case ">=":
@@ -49,7 +48,7 @@ function comparatorHolds(comparator: string, version: Version): boolean {
     return false;
   }
   const bound: Version = [Number(match[2]), Number(match[3]), Number(match[4])];
-  return holds(match[1] ?? "=", bound, version);
+  return holds(match[1], bound, version);
 }
 
 export function satisfiesCoreRange(version: string, range: string): boolean {

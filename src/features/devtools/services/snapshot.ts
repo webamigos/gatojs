@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { resolveMailConfig, resolveTargetEnv } from "@gatojs/env";
+import {
+  CORE_ENV_NAMES,
+  resolveMailConfig,
+  resolveTargetEnv,
+} from "@gatojs/env";
 import { moduleSlots } from "@/modules.generated";
 import { modules } from "@/modules.data.generated";
 import {
@@ -9,7 +13,6 @@ import {
   moduleSubscribers,
 } from "@/server-registry.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
-import { CORE_ENV_NAMES } from "../contracts/core-env-names";
 import type {
   DevtoolsSnapshot,
   ModuleAccess,
@@ -80,7 +83,7 @@ function moduleSnapshot(
   const envNames =
     installed === undefined
       ? input.coreEnvNames
-      : (installed.manifest.env ?? []).map((entry) => entry.name);
+      : installed.manifest.env.map((entry) => entry.name);
   let version: string | null = coreVersion;
   if (installed !== undefined) {
     version = installed.version;
@@ -153,10 +156,10 @@ function coreTooOldHints(
   snapshots: readonly ModuleSnapshot[],
   core: string,
 ): SnapshotHint[] {
-  return snapshots.flatMap(({ key, compatible, requiresCore }) =>
-    compatible || requiresCore === null
-      ? []
-      : [{ kind: "core-too-old" as const, module: key, requiresCore, core }],
+  return snapshots.flatMap(({ key, requiresCore }) =>
+    requiresCore !== null && !satisfiesCoreRange(core, requiresCore)
+      ? [{ kind: "core-too-old" as const, module: key, requiresCore, core }]
+      : [],
   );
 }
 

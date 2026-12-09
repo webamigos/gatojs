@@ -63,12 +63,15 @@ export interface DevtoolsSnapshot {
 export interface SnapshotManifest {
   name: string;
   requiresCore?: string;
-  env?: readonly { name: string }[];
+}
+
+export interface InstalledManifest extends SnapshotManifest {
+  env: readonly { name: string }[];
 }
 
 export interface SnapshotState {
   gatoFormat: number;
-  modules: Record<string, { version: string; manifest: SnapshotManifest }>;
+  modules: Record<string, { version: string; manifest: InstalledManifest }>;
   projectModules: Record<string, { manifest: SnapshotManifest }>;
 }
 
