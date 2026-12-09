@@ -97,7 +97,10 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("../../storage", () => ({ deleteObject: mockDeleteObject }));
+vi.mock("@/features/storage/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/storage/api")>()),
+  deleteObject: mockDeleteObject,
+}));
 vi.mock("next-intl/server", async () => {
   const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
   return createUploadsIntlMock(intlState);
@@ -140,6 +143,10 @@ vi.mock("@/server-registry.generated", async () => {
 });
 
 import { DomainError } from "@/shared/utils/error-handling";
+import {
+  InvalidStorageKeyError,
+  StorageScopeError,
+} from "@/features/storage/api";
 import { deleteUploadCommand } from "../upload-commands";
 
 const MEMBER_CONTEXT = {
@@ -237,6 +244,7 @@ describe("deleteUploadCommand", () => {
     expect(remainingIds()).toEqual([FOREIGN_ID, OTHER_ORG_ID]);
     expect(mockDeleteObject).toHaveBeenCalledTimes(1);
     expect(mockDeleteObject).toHaveBeenCalledWith(
+      { kind: "organization", organizationId: "org-1" },
       "orgs/org-1/editor-image/own.jpg",
     );
     expect(mockTrackAudit).toHaveBeenCalledTimes(1);
@@ -268,6 +276,7 @@ describe("deleteUploadCommand", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/foreign.jpg",
       );
       expect(mockTrackAudit).toHaveBeenCalledWith(
@@ -311,6 +320,7 @@ describe("deleteUploadCommand", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/foreign.jpg",
       );
     },
@@ -421,6 +431,63 @@ describe("deleteUploadCommand", () => {
         key: "orgs/org-1/editor-image/own.jpg",
       },
     );
+  });
+
+  it.each([
+    ["InvalidStorageKeyError", () => new InvalidStorageKeyError()],
+    ["StorageScopeError", () => new StorageScopeError()],
+  ])(
+    "keeps the row and fails with uploads.delete-failed when storage rejects the key with %s",
+    async (_name, makeError) => {
+      uploadStore.rows[0]!.key = "orgs/org-1/profile_image/own.jpg";
+      const rejection = makeError();
+      mockDeleteObject.mockRejectedValue(rejection);
+
+      const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+      expect(result).toEqual(DELETE_FAILED_ERROR);
+      expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+      expect(emittedEvents).toEqual([]);
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "upload key rejected by storage scope",
+        { uploadId: UPLOAD_ID, err: rejection },
+      );
+    },
+  );
+
+  it("reports the rejected key failure as uploads.delete-failed in English", async () => {
+    intlState.locale = "en";
+    mockDeleteObject.mockRejectedValue(new StorageScopeError());
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.delete-failed",
+      error: "Could not delete the file",
+    });
+    expect(remainingIds()).toContain(UPLOAD_ID);
+  });
+
+  it("deletes the row, audits and emits the event when the provider fails with an unrelated error", async () => {
+    mockDeleteObject.mockRejectedValue(new Error("storage down"));
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual({ success: true });
+    expect(remainingIds()).toEqual([FOREIGN_ID, OTHER_ORG_ID]);
+    expect(mockTrackAudit).toHaveBeenCalledTimes(1);
+    expect(emittedEvents).toEqual([
+      {
+        name: "uploads.deleted",
+        organizationId: "org-1",
+        actorUserId: "user-1",
+        serviceMode: false,
+        payload: { uploadId: UPLOAD_ID },
+      },
+    ]);
   });
 
   it("podwójne wywołanie: drugie zwraca błąd i nie woła deleteObject ponownie", async () => {
@@ -562,6 +629,7 @@ describe("deleteUploadCommand on an upload whose uploader was removed", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/orphan.jpg",
       );
     },

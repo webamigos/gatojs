@@ -13,6 +13,7 @@ const {
   mockRedirect,
   mockLoggerError,
   prepareFailure,
+  intlState,
 } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
   mockMemberFindFirst: vi.fn(),
@@ -26,6 +27,11 @@ const {
   }),
   mockLoggerError: vi.fn(),
   prepareFailure: { value: null as Error | null },
+  intlState: {
+    locale: "pl" as "pl" | "en",
+    failTranslations: false,
+    translationCalls: 0,
+  },
 }));
 
 vi.mock("../../prepare-upload-body", async (importOriginal) => {
@@ -49,11 +55,7 @@ vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next-intl/server", async () => {
   const { createIntlMock } =
     await import("@/shared/lib/commands/__tests__/intl-fixture");
-  return createIntlMock({
-    locale: "pl",
-    failTranslations: false,
-    translationCalls: 0,
-  });
+  return createIntlMock(intlState);
 });
 vi.mock("@/i18n/routing", () => ({ redirect: mockRedirect }));
 vi.mock("@/shared/lib/auth", () => ({
@@ -66,7 +68,8 @@ vi.mock("@/shared/lib/prisma", () => ({
     upload: { create: mockUploadCreate },
   },
 }));
-vi.mock("../../storage", () => ({
+vi.mock("@/features/storage/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/storage/api")>()),
   putObject: mockPutObject,
   deleteObject: mockDeleteObject,
 }));
@@ -77,7 +80,7 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
 vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: mockLoggerError, info: vi.fn() },
 }));
-vi.mock("@/modules.generated", () => ({
+vi.mock("@/modules.data.generated", () => ({
   modules: [
     {
       key: "uploads",
@@ -96,6 +99,12 @@ vi.mock("@/modules.generated", () => ({
           mimeTypes: ["image/png"],
           maxBytes: 5 * 1024 * 1024,
           visibility: "organization",
+        },
+        {
+          key: "profile_image",
+          mimeTypes: ["image/png"],
+          maxBytes: 5 * 1024 * 1024,
+          visibility: "public",
         },
       ],
     },
@@ -165,7 +174,10 @@ function signIn(input: {
   mockOrganizationFindUnique.mockResolvedValue({ id: "org-a", timezone: null });
 }
 
+const ORG_SCOPE_A = { kind: "organization", organizationId: "org-a" };
+
 beforeEach(() => {
+  intlState.failTranslations = false;
   prepareFailure.value = null;
   mockPutObject.mockResolvedValue(undefined);
   mockDeleteObject.mockResolvedValue(undefined);
@@ -383,7 +395,8 @@ describe("createUpload zapis", () => {
     expect(result.body.fileName).toBe("photo.png");
     expect(result.body.mimeType).toBe("image/jpeg");
     expect(mockPutObject).toHaveBeenCalledTimes(1);
-    const [key, body, contentType] = mockPutObject.mock.calls[0]!;
+    const [scope, key, body, contentType] = mockPutObject.mock.calls[0]!;
+    expect(scope).toEqual(ORG_SCOPE_A);
     expect(key).toBe(`orgs/org-a/editor-image/${id}.jpg`);
     expect(contentType).toBe("image/jpeg");
     expect((body as Uint8Array).length).toBe(result.body.size);
@@ -438,7 +451,7 @@ describe("createUpload zapis", () => {
     expect(mockUploadCreate.mock.calls[0]![0].data.organizationId).toBe(
       "org-a",
     );
-    expect(mockPutObject.mock.calls[0]![0]).toMatch(/^orgs\/org-a\//);
+    expect(mockPutObject.mock.calls[0]![1]).toMatch(/^orgs\/org-a\//);
   });
 
   it("ustawia widoczność ORGANIZATION i zachowuje png dla celu organizacyjnego bez resize", async () => {
@@ -460,7 +473,8 @@ describe("createUpload tryb serwisowy", () => {
   const confirmation = (organizationId: string) =>
     JSON.stringify({ serviceModeConfirmed: true, organizationId });
 
-  it("zwraca 403 z komunikatem bez potwierdzenia i nic nie zapisuje", async () => {
+  it("returns 403 with the service mode confirmation code and writes nothing without a confirmation", async () => {
+    intlState.failTranslations = true;
     asSuperadmin();
 
     const result = await createUpload(
@@ -469,9 +483,10 @@ describe("createUpload tryb serwisowy", () => {
 
     expect(result).toEqual({
       status: 403,
-      body: { error: "Potwierdź zmianę w trybie serwisowym" },
+      body: { error: "core.service-mode-confirmation-required" },
     });
     expect(mockPutObject).not.toHaveBeenCalled();
+    expect(mockDeleteObject).not.toHaveBeenCalled();
     expect(mockUploadCreate).not.toHaveBeenCalled();
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -535,8 +550,9 @@ describe("createUpload awarie zależności", () => {
     expect(typeof (result.body as { error: string }).error).toBe("string");
     expect(mockPutObject).toHaveBeenCalledTimes(1);
     expect(mockDeleteObject).toHaveBeenCalledTimes(1);
-    expect(mockDeleteObject.mock.calls[0]![0]).toBe(
-      mockPutObject.mock.calls[0]![0],
+    expect(mockDeleteObject.mock.calls[0]![0]).toEqual(ORG_SCOPE_A);
+    expect(mockDeleteObject.mock.calls[0]![1]).toBe(
+      mockPutObject.mock.calls[0]![1],
     );
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -551,7 +567,7 @@ describe("createUpload awarie zależności", () => {
     );
 
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
-    const key = mockPutObject.mock.calls[0]![0] as string;
+    const key = mockPutObject.mock.calls[0]![1] as string;
     expect(key).toMatch(/^.+\.jpg$/);
     expect(mockLoggerError).toHaveBeenCalledWith("upload rollback failed", {
       err: cleanupError,
@@ -714,5 +730,62 @@ describe("createUpload potwierdzenie i awarie przygotowania", () => {
     ).rejects.toThrow("sharp boom");
     expect(mockPutObject).not.toHaveBeenCalled();
     expect(mockUploadCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("createUpload on the scoped storage api", () => {
+  const ORG_24 = "aaaaaaaaaaaaaaaaaaaaaaaa";
+
+  it("writes one object under the organization purpose namespace and stores the same key on the record", async () => {
+    signIn({ organizationId: ORG_24 });
+
+    const result = await createUpload(
+      formWith({ file: await makePng(1, 1), purpose: "editor-image" }),
+    );
+
+    expect(result.status).toBe(201);
+    expect(mockPutObject).toHaveBeenCalledTimes(1);
+    const [scope, key] = mockPutObject.mock.calls[0]!;
+    expect(scope).toEqual({ kind: "organization", organizationId: ORG_24 });
+    expect(key).toMatch(
+      /^orgs\/aaaaaaaaaaaaaaaaaaaaaaaa\/editor-image\/[0-9a-f-]{36}\.[a-z]+$/,
+    );
+    expect(mockUploadCreate.mock.calls[0]![0].data.key).toBe(key);
+  });
+
+  it("deletes through the same organization scope and key when the record write fails", async () => {
+    signIn({ organizationId: ORG_24 });
+    mockUploadCreate.mockRejectedValue(new Error("db down"));
+
+    await createUpload(
+      formWith({ file: await makePng(1, 1), purpose: "editor-image" }),
+    );
+
+    expect(mockDeleteObject).toHaveBeenCalledTimes(1);
+    expect(mockDeleteObject.mock.calls[0]![0]).toEqual({
+      kind: "organization",
+      organizationId: ORG_24,
+    });
+    expect(mockDeleteObject.mock.calls[0]![1]).toBe(
+      mockPutObject.mock.calls[0]![1],
+    );
+  });
+
+  it("returns the unknown_purpose code for a purpose key that is not a valid storage namespace and writes nothing", async () => {
+    const result = await createUpload(
+      formWith({ file: await makePng(), purpose: "profile_image" }),
+    );
+
+    expect(result).toEqual({ status: 400, body: { error: "unknown_purpose" } });
+    expect(mockPutObject).not.toHaveBeenCalled();
+    expect(mockUploadCreate).not.toHaveBeenCalled();
+  });
+
+  it("still accepts a valid purpose while a nonconforming one is registered", async () => {
+    const result = await createUpload(
+      formWith({ file: await makePng(), purpose: "private-scan" }),
+    );
+
+    expect(result.status).toBe(201);
   });
 });

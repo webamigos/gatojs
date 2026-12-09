@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import {
   cp,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -11,6 +12,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { spawnRunner } from "../process/runner.js";
+import { cloneSourceVersion } from "../source/fetch.js";
 
 const run = promisify(execFile);
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -69,8 +72,10 @@ async function tag(dir: string, version: string): Promise<void> {
 
 export async function makeTaggedKit(
   changes: (kitDir: string) => Promise<void>,
+  firstVersion?: (kitDir: string) => Promise<void>,
 ): Promise<string> {
   const kitDir = await makeKitRepo("source");
+  if (firstVersion) await firstVersion(kitDir);
   await commitAll(kitDir, "v0.1.0");
   await tag(kitDir, "0.1.0");
   await changes(kitDir);
@@ -139,4 +144,107 @@ async function createFromKit(
     log: () => {},
   });
   return target;
+}
+
+export const STORE_SOURCE = "export const store = new Map();\n";
+export const STORE_PATH = "src/features/storage/store.ts";
+export const OLD_STORE_PATH = "src/features/uploads/store.ts";
+
+export async function writeKitModule(
+  kitDir: string,
+  module: {
+    name: string;
+    version: string;
+    requires?: string[];
+    files: Record<string, string>;
+  },
+): Promise<void> {
+  const manifest = {
+    name: module.name,
+    version: module.version,
+    description: module.name,
+    requires: module.requires ?? [],
+    files: [`src/features/${module.name}/**`],
+  };
+  await mkdir(join(kitDir, "gato/modules"), { recursive: true });
+  await writeFile(
+    join(kitDir, "gato/modules", `${module.name}.json`),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+  for (const [path, content] of Object.entries(module.files)) {
+    await mkdir(dirname(join(kitDir, path)), { recursive: true });
+    await writeFile(join(kitDir, path), content);
+  }
+}
+
+export async function makeSplitKit(
+  extra?: (kitDir: string) => Promise<void>,
+  base?: (kitDir: string) => Promise<void>,
+): Promise<string> {
+  return makeTaggedKit(
+    async (kitDir) => {
+      await rm(join(kitDir, OLD_STORE_PATH));
+      await writeKitModule(kitDir, {
+        name: "storage",
+        version: "0.1.0",
+        files: {
+          [STORE_PATH]: STORE_SOURCE,
+          "src/features/storage/module.ts":
+            'export default { key: "storage" };\n',
+        },
+      });
+      await writeKitModule(kitDir, {
+        name: "uploads",
+        version: "0.2.0",
+        requires: ["storage"],
+        files: {
+          "src/features/uploads/index.ts": "export const uploads = true;\n",
+        },
+      });
+      if (extra) await extra(kitDir);
+    },
+    async (kitDir) => {
+      await writeKitModule(kitDir, {
+        name: "uploads",
+        version: "0.1.0",
+        files: {
+          [OLD_STORE_PATH]: STORE_SOURCE,
+          "src/features/uploads/module.ts":
+            'export default { key: "uploads" };\n',
+        },
+      });
+      if (base) await base(kitDir);
+    },
+  );
+}
+
+export async function prepareSplitProject(input: {
+  extra?: (kitDir: string) => Promise<void>;
+  base?: (kitDir: string) => Promise<void>;
+  modules?: string[];
+  project?: (dir: string) => Promise<void>;
+}): Promise<{ dir: string; baseKitDir: string; targetKitDir: string }> {
+  const kitDir = await makeSplitKit(input.extra, input.base);
+  const dir = await createProjectFromTag(
+    kitDir,
+    "app",
+    input.modules ?? ["uploads"],
+  );
+  if (input.project) {
+    await input.project(dir);
+    await commitAll(dir, "zmiana");
+  }
+  const clone = async (version: string) =>
+    cloneSourceVersion({
+      source: kitDir,
+      version,
+      runner: spawnRunner,
+      tmpDir: await makeTempDir("wa-kit-tag-"),
+      name: "kit",
+    });
+  return {
+    dir,
+    baseKitDir: await clone("0.1.0"),
+    targetKitDir: await clone("0.2.0"),
+  };
 }

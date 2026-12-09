@@ -1,24 +1,22 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-const mockEnv = vi.hoisted(() => ({
-  STORAGE_PROVIDER: "s3",
+import { createObjectStorage } from "../storage";
+import { project } from "@/shared/config/project";
+
+const s3Config = {
+  STORAGE_PROVIDER: "s3" as const,
   S3_ENDPOINT: process.env.INTEGRATION_S3_ENDPOINT ?? "http://localhost:9000",
   S3_REGION: "auto",
   S3_ACCESS_KEY_ID: process.env.INTEGRATION_S3_ACCESS_KEY_ID ?? "minioadmin",
   S3_SECRET_ACCESS_KEY:
     process.env.INTEGRATION_S3_SECRET_ACCESS_KEY ?? "minioadmin",
-  S3_BUCKET: "",
+  S3_BUCKET: process.env.INTEGRATION_S3_BUCKET ?? `${project.slug}-uploads`,
   S3_FORCE_PATH_STYLE: true,
-}));
-
-vi.mock("@/env", async () => {
-  const { project } = await import("@/shared/config/project");
-  mockEnv.S3_BUCKET =
-    process.env.INTEGRATION_S3_BUCKET ?? `${project.slug}-uploads`;
-  return { env: mockEnv };
-});
-
-import { deleteObject, getObject, putObject } from "../storage";
+};
+const storage = createObjectStorage(s3Config);
+const putObject = storage.put.bind(storage);
+const getObject = storage.get.bind(storage);
+const deleteObject = storage.delete.bind(storage);
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const writtenKeys: string[] = [];
@@ -142,12 +140,11 @@ describe("storage S3", () => {
   });
 
   it("odrzuca obietnicę przy błędzie innym niż NoSuchKey", async () => {
-    const original = mockEnv.S3_BUCKET;
-    mockEnv.S3_BUCKET = "no-such-bucket-wa-kit";
-    try {
-      await expect(getObject("orgs/o1/test/a.txt")).rejects.toThrow();
-    } finally {
-      mockEnv.S3_BUCKET = original;
-    }
+    const broken = createObjectStorage({
+      ...s3Config,
+      S3_BUCKET: "no-such-bucket-wa-kit",
+    });
+
+    await expect(broken.get("orgs/o1/test/a.txt")).rejects.toThrow();
   });
 });

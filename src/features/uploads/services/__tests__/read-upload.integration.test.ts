@@ -38,13 +38,24 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { readUploadForDownload } from "../read-upload";
 import { deleteUploadCommand } from "../commands/upload-commands";
-import { deleteObject, getObject, putObject } from "../storage";
+import { withoutStorageScope } from "@/features/storage/api";
 import {
   createOrganization,
   createSession,
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+
+const putObject = (key: string, body: Uint8Array, contentType: string) =>
+  withoutStorageScope("test setup", (provider) =>
+    provider.put(key, body, contentType),
+  );
+
+const getObject = (key: string) =>
+  withoutStorageScope("test assertion", (provider) => provider.get(key));
+
+const deleteObject = (key: string) =>
+  withoutStorageScope("test cleanup", (provider) => provider.delete(key));
 
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
 const PAYLOAD = new Uint8Array([10, 20, 30, 40, 50]);
