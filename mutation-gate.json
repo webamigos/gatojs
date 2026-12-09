@@ -16,6 +16,7 @@
     "src/features/audit-logs/services/",
     "src/features/api-keys/services/",
     "src/features/uploads/services/",
+    "src/features/storage/services/",
     "packages/crypto/src/",
     "src/features/encryption/services/",
     "scripts/lib/task-mode.ts",
@@ -233,28 +234,28 @@
       "reason": "equivalent: AES-256-GCM's default tag is 16 bytes, so seal returns the same bytes; open always passes a 16-byte tag sliced from the end and callers reject shorter input, so decryption behaves the same"
     },
     {
-      "file": "src/features/uploads/services/local-storage.ts",
+      "file": "src/features/storage/services/local-storage.ts",
       "mutator": "BlockStatement",
       "original": "{\n        return 0;\n      }",
       "replacement": "{}",
       "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
     },
     {
-      "file": "src/features/uploads/services/local-storage.ts",
+      "file": "src/features/storage/services/local-storage.ts",
       "mutator": "ConditionalExpression",
       "original": "left === right",
       "replacement": "false",
       "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
     },
     {
-      "file": "src/features/uploads/services/local-storage.ts",
+      "file": "src/features/storage/services/local-storage.ts",
       "mutator": "EqualityOperator",
       "original": "left < right",
       "replacement": "left <= right",
       "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
     },
     {
-      "file": "src/features/uploads/services/local-storage.ts",
+      "file": "src/features/storage/services/local-storage.ts",
       "mutator": "ConditionalExpression",
       "original": "last !== undefined",
       "replacement": "true",
@@ -352,7 +353,7 @@
       "reason": "message/log only: the text of an error or log line, behavior is unchanged"
     },
     {
-      "file": "src/features/uploads/services/s3-storage.ts",
+      "file": "src/features/storage/services/s3-storage.ts",
       "mutator": "ArrayDeclaration",
       "original": "[]",
       "replacement": "[\"Stryker was here\"]",

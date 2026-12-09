@@ -1,0 +1,74 @@
+{
+  "name": "storage",
+  "version": "0.1.0",
+  "description": "Object storage for other modules: local disk or S3, no UI",
+  "requiresCore": ">=0.61.0",
+  "requires": [],
+  "files": [
+    "src/features/storage/**",
+    "docker/storage.compose.yml",
+    "docker/storage.selfhost.compose.yml",
+    "ci/storage.integration-steps.yml"
+  ],
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0"
+  },
+  "devDependencies": {},
+  "env": [
+    {
+      "name": "STORAGE_PROVIDER",
+      "example": "local",
+      "required": false
+    },
+    {
+      "name": "STORAGE_LOCAL_PATH",
+      "example": "./volumes/uploads",
+      "required": false,
+      "selfhostExample": "/app/volumes/uploads"
+    },
+    {
+      "name": "S3_ENDPOINT",
+      "example": "http://localhost:9000",
+      "required": false,
+      "selfhostExample": "http://minio:9000"
+    },
+    {
+      "name": "S3_REGION",
+      "example": "auto",
+      "required": false,
+      "selfhostExample": "us-east-1"
+    },
+    {
+      "name": "S3_ACCESS_KEY_ID",
+      "example": "minioadmin",
+      "required": false,
+      "selfhostExample": ""
+    },
+    {
+      "name": "S3_SECRET_ACCESS_KEY",
+      "example": "minioadmin",
+      "required": false,
+      "selfhostExample": ""
+    },
+    {
+      "name": "S3_SESSION_TOKEN",
+      "example": "",
+      "required": false
+    },
+    {
+      "name": "S3_BUCKET",
+      "example": "{{projectSlug}}-uploads",
+      "required": false
+    },
+    {
+      "name": "S3_FORCE_PATH_STYLE",
+      "example": "true",
+      "required": false
+    }
+  ],
+  "schemaRelations": [],
+  "compose": "docker/storage.compose.yml",
+  "selfhostCompose": "docker/storage.selfhost.compose.yml",
+  "ciSteps": "ci/storage.integration-steps.yml",
+  "workspaces": []
+}

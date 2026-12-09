@@ -929,7 +929,7 @@ describe("checkSelfhostEnvExample", () => {
           "JOBS_DASHBOARD_READ_ONLY=true",
         ]
       : []),
-    ...(isModuleInstalled("uploads")
+    ...(isModuleInstalled("storage")
       ? [
           "STORAGE_PROVIDER=local",
           "STORAGE_LOCAL_PATH=/app/volumes/uploads",
@@ -1219,7 +1219,7 @@ describe("checkSelfhostEnvExample", () => {
     },
   );
 
-  it.skipIf(!isModuleInstalled("uploads"))(
+  it.skipIf(!isModuleInstalled("storage"))(
     "reports a relative STORAGE_LOCAL_PATH, which production rejects",
     () => {
       writeEnv(
@@ -1283,7 +1283,7 @@ describe("self-hosted stack in the repository", () => {
       );
     });
 
-    it.skipIf(!isModuleInstalled("uploads"))(
+    it.skipIf(!isModuleInstalled("storage"))(
       "points uploads at the container volume and the in-stack MinIO without default credentials",
       () => {
         const region = moduleRegion();
@@ -1363,7 +1363,7 @@ describe("self-hosted stack in the repository", () => {
       );
     });
 
-    it.skipIf(!isModuleInstalled("uploads"))(
+    it.skipIf(!isModuleInstalled("storage"))(
       "adds minio and minio-init in the module region behind the s3 profile without published ports",
       () => {
         const region = regionOf(
@@ -1381,7 +1381,7 @@ describe("self-hosted stack in the repository", () => {
       },
     );
 
-    it.skipIf(!isModuleInstalled("uploads"))(
+    it.skipIf(!isModuleInstalled("storage"))(
       "keeps minio-init running with a healthcheck, so up --wait waits for the bucket",
       () => {
         const minioInit = readCompose().services["minio-init"];
