@@ -102,39 +102,18 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
       }
 
       let lastSent = resume.since;
-      let changed = true;
-      let flushing = false;
       const flush = async (): Promise<void> => {
-        if (flushing || !changed) {
-          return;
-        }
-        flushing = true;
-        changed = false;
         await collector.settled();
-        flushing = false;
-        if (!open) {
-          return;
-        }
-        const batchResult = collector.entriesFor(request.sessionId, {
+        const result = collector.entriesFor(request.sessionId, {
           since: lastSent,
           limit: Number.MAX_SAFE_INTEGER,
           loopback: request.loopback,
         });
-        const fresh = batchResult.entries
-          .filter((entry) => entry.seq > lastSent)
-          .sort((left, right) => left.seq - right.seq);
-        fresh.forEach(sendEntry);
-        lastSent = Math.max(lastSent, batchResult.lastSeq);
+        lastSent = result.lastSeq;
+        result.entries.forEach(sendEntry);
       };
 
-      unsubscribe = collector.subscribe((entry) => {
-        if (
-          entry.session === request.sessionId ||
-          (entry.session === null && request.loopback)
-        ) {
-          changed = true;
-        }
-      });
+      unsubscribe = collector.subscribe(() => undefined);
       batch = setInterval(() => {
         void flush();
       }, BATCH_MS);
