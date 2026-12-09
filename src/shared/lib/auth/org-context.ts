@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { gatoConfig } from "@/server-registry.generated";
 import { prisma } from "@/shared/lib/prisma";
 import { resolveTimezone } from "@/shared/lib/timezone";
@@ -56,37 +57,88 @@ async function findOrganizationTimezone(
   });
 }
 
+function recordContext(
+  outcome: "ok" | "no-organization",
+  fields: {
+    userId: string;
+    organizationId: string | null;
+    orgRole: OrgRole | null;
+    userRole: UserRole;
+    serviceMode: boolean;
+  },
+): void {
+  devtoolsProbe.record("context", () => ({
+    outcome,
+    userId: fields.userId,
+    organizationId: fields.organizationId,
+    orgRole: fields.orgRole,
+    userRole: fields.userRole,
+    serviceMode: fields.serviceMode,
+  }));
+}
+
+function refuseWithoutOrganization(
+  userId: string,
+  organizationId: string | null,
+  userRole: UserRole,
+): NoOrganizationError {
+  recordContext("no-organization", {
+    userId,
+    organizationId,
+    orgRole: null,
+    userRole,
+    serviceMode: false,
+  });
+  return new NoOrganizationError();
+}
+
 export async function getOrgContext(): Promise<OrgContext> {
   const session = await readSession();
   if (!session?.user) {
     return redirect({ href: "/sign-in", locale: await getLocale() });
   }
   const organizationId = session.session.activeOrganizationId ?? null;
-  if (!organizationId) {
-    throw new NoOrganizationError();
-  }
+  const userId = session.user.id;
   const userRole = toUserRole(session.user.role);
+  if (!organizationId) {
+    throw refuseWithoutOrganization(userId, null, userRole);
+  }
   const member = await prisma.member.findFirst({
-    where: { organizationId, userId: session.user.id },
+    where: { organizationId, userId },
     select: { role: true, organization: { select: { timezone: true } } },
   });
   if (member) {
-    return {
-      userId: session.user.id,
+    const orgRole = toOrgRole(member.role);
+    recordContext("ok", {
+      userId,
       organizationId,
-      orgRole: toOrgRole(member.role),
+      orgRole,
+      userRole,
+      serviceMode: false,
+    });
+    return {
+      userId,
+      organizationId,
+      orgRole,
       userRole,
       serviceMode: false,
       timezone: effectiveTimezone(member.organization.timezone),
     };
   }
   if (userRole !== USER_ROLES.SUPERADMIN) {
-    throw new NoOrganizationError();
+    throw refuseWithoutOrganization(userId, organizationId, userRole);
   }
   const enteredOrganization = await findOrganizationTimezone(organizationId);
   if (enteredOrganization) {
+    recordContext("ok", {
+      userId,
+      organizationId,
+      orgRole: ORG_ROLES.OWNER,
+      userRole,
+      serviceMode: true,
+    });
     return {
-      userId: session.user.id,
+      userId,
       organizationId,
       orgRole: ORG_ROLES.OWNER,
       userRole,
@@ -94,5 +146,5 @@ export async function getOrgContext(): Promise<OrgContext> {
       timezone: effectiveTimezone(enteredOrganization.timezone),
     };
   }
-  throw new NoOrganizationError();
+  throw refuseWithoutOrganization(userId, organizationId, userRole);
 }

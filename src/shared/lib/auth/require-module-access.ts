@@ -7,7 +7,12 @@ import {
   NoOrganizationError,
   type OrgContext,
 } from "./org-context";
-import { canAccessModule, moduleByKey } from "./permissions";
+import {
+  decideModuleAccess,
+  moduleByKey,
+  recordPermission,
+  type ModuleDecision,
+} from "./permissions";
 
 async function resolveOrgContext(): Promise<OrgContext> {
   try {
@@ -20,26 +25,41 @@ async function resolveOrgContext(): Promise<OrgContext> {
   }
 }
 
+interface ModuleAccessResult {
+  context: OrgContext;
+  decision: ModuleDecision;
+}
+
+async function evaluateModuleAccess(
+  moduleKey: string,
+): Promise<ModuleAccessResult> {
+  const context = await resolveOrgContext();
+  const moduleDef = moduleByKey(moduleKey);
+  const decision: ModuleDecision =
+    moduleDef === null
+      ? { allowed: false, reason: "module-unknown" }
+      : decideModuleAccess(moduleDef, {
+          userRole: context.userRole,
+          orgRole: context.orgRole,
+          multiOrg: env.MULTI_ORG,
+        });
+  return { context, decision };
+}
+
 export async function checkModuleAccess(
   moduleKey: string,
 ): Promise<OrgContext | null> {
-  const context = await resolveOrgContext();
-  const moduleDef = moduleByKey(moduleKey);
-  const allowed =
-    moduleDef !== null &&
-    canAccessModule(moduleDef, {
-      userRole: context.userRole,
-      orgRole: context.orgRole,
-      multiOrg: env.MULTI_ORG,
-    });
-  return allowed ? context : null;
+  const { context, decision } = await evaluateModuleAccess(moduleKey);
+  recordPermission("checkModuleAccess", moduleKey, context, decision);
+  return decision.allowed ? context : null;
 }
 
 export async function requireModuleAccess(
   moduleKey: string,
 ): Promise<OrgContext> {
-  const context = await checkModuleAccess(moduleKey);
-  if (context === null) {
+  const { context, decision } = await evaluateModuleAccess(moduleKey);
+  recordPermission("requireModuleAccess", moduleKey, context, decision);
+  if (!decision.allowed) {
     notFound();
   }
   return context;
