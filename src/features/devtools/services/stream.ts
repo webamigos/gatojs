@@ -46,7 +46,6 @@ function event(name: string, data: unknown, id?: string): string {
 export function createDevtoolsStream(request: StreamRequest): ReadableStream {
   const collector = getCollector();
   const encoder = new TextEncoder();
-  let unsubscribe = (): void => undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let batch: ReturnType<typeof setInterval> | undefined;
   let open = true;
@@ -58,7 +57,6 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
     open = false;
     clearInterval(heartbeat);
     clearInterval(batch);
-    unsubscribe();
     return true;
   }
 
@@ -113,7 +111,6 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
         result.entries.forEach(sendEntry);
       };
 
-      unsubscribe = collector.subscribe(() => undefined);
       batch = setInterval(() => {
         void flush();
       }, BATCH_MS);
