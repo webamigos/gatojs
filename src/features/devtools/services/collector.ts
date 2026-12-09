@@ -43,7 +43,7 @@ export interface Collector {
   track(pending: Promise<void>): void;
   entriesFor(sessionId: string, query: EntriesQuery): EntriesResult;
   clear(sessionId: string, loopback: boolean): void;
-  bindRequest(requestId: string, sessionId: string): void;
+  bindRequest(requestId: string | null, sessionId: string | null): void;
   sessionOfRequest(requestId: string | null): string | null;
   sweep(): void;
   subscribe(listener: (entry: DevtoolsEntry) => void): () => void;
@@ -78,7 +78,7 @@ export function createCollector(options: {
   };
   const epoch = options.random();
   const sessions = new Map<string, SessionState>();
-  const unattributed = new Array<DevtoolsEntry>();
+  const unattributed = Array.of<DevtoolsEntry>();
   const requestSessions = new Map<string | null, string>();
   const listeners = new Set<(entry: DevtoolsEntry) => void>();
   const pending = new Set<Promise<void>>();
@@ -218,7 +218,9 @@ export function createCollector(options: {
     },
 
     bindRequest(requestId, sessionId) {
-      requestSessions.set(requestId, sessionId);
+      if (requestId !== null && sessions.has(String(sessionId))) {
+        requestSessions.set(requestId, String(sessionId));
+      }
     },
 
     sessionOfRequest(requestId) {

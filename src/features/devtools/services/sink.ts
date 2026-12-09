@@ -17,12 +17,6 @@ export interface SinkDeps {
   onUnknownKind: (kind: string) => void;
 }
 
-const UNATTRIBUTED: Attribution = {
-  session: null,
-  page: null,
-  requestId: null,
-};
-
 function moduleOfKind(kind: string): string | null {
   const dot = kind.indexOf(".");
   return dot === -1 ? null : kind.slice(0, dot);
@@ -59,7 +53,7 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
     try {
       return await deps.attribute();
     } catch {
-      return UNATTRIBUTED;
+      return { session: null, page: null, requestId: null };
     }
   }
 

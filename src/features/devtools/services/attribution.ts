@@ -4,42 +4,35 @@ import type { Attribution } from "./sink";
 
 export const DEVTOOLS_COOKIE = "gato_devtools";
 
-const NO_ATTRIBUTION: Attribution = {
-  session: null,
-  page: null,
-  requestId: null,
-};
-
 let requestIdResolver: () => string | null = () => null;
 
 export function setRequestIdResolver(resolver: () => string | null): void {
   requestIdResolver = resolver;
 }
 
-async function readHeaders(): Promise<Headers | null> {
+async function readHeaders(): Promise<Headers> {
   try {
     return await headers();
   } catch {
-    return null;
+    return new Headers();
   }
 }
 
-function cookieValue(cookieHeader: string, name: string): string | null {
-  for (const part of cookieHeader.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator !== -1 && part.slice(0, separator).trim() === name) {
-      return part.slice(separator + 1).trim();
-    }
-  }
-  return null;
+function cookieValue(cookieHeader: string, name: string): string {
+  const cookie = cookieHeader
+    .split(";")
+    .filter((part) => part.includes("="))
+    .map((part) => part.split("="))
+    .find(([key]) => key.trim() === name);
+  return String(cookie?.slice(1).toString().trim());
 }
 
 function openSessionOf(requestHeaders: Headers): string | null {
   const value = cookieValue(
-    requestHeaders.get("cookie") ?? "",
+    String(requestHeaders.get("cookie")),
     DEVTOOLS_COOKIE,
   );
-  return value !== null && getCollector().hasSession(value) ? value : null;
+  return getCollector().hasSession(value) ? value : null;
 }
 
 function pageOf(requestHeaders: Headers): string | null {
@@ -53,9 +46,6 @@ function pageOf(requestHeaders: Headers): string | null {
 
 export async function attribute(): Promise<Attribution> {
   const requestHeaders = await readHeaders();
-  if (!requestHeaders) {
-    return NO_ATTRIBUTION;
-  }
   return {
     session: openSessionOf(requestHeaders),
     page: pageOf(requestHeaders),
@@ -65,9 +55,8 @@ export async function attribute(): Promise<Attribution> {
 
 export async function bindRequestToSession(): Promise<void> {
   const requestHeaders = await readHeaders();
-  const requestId = requestIdResolver();
-  const session = requestHeaders ? openSessionOf(requestHeaders) : null;
-  if (session !== null && requestId !== null) {
-    getCollector().bindRequest(requestId, session);
-  }
+  getCollector().bindRequest(
+    requestIdResolver(),
+    openSessionOf(requestHeaders),
+  );
 }
