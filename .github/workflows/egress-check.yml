@@ -10,6 +10,7 @@ on:
       - src/shared/lib/mailer.ts
       - docker/worker.Dockerfile
       - docker/jobs.selfhost.compose.yml
+      - "src/features/storage/**"
       - "src/features/uploads/**"
       - "src/features/jobs/**"
       - "src/shared/lib/jobs/**"

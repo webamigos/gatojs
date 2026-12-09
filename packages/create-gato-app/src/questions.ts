@@ -86,7 +86,7 @@ export type Answers = {
   setup: boolean;
 };
 
-const UPLOADS = "uploads";
+const STORAGE = "storage";
 const HTTP_URL = /^https?:\/\/\S+$/;
 
 export function isHttpUrl(value: string): boolean {
@@ -231,7 +231,7 @@ async function askStorage(
   context: Context,
   modules: string[],
 ): Promise<StorageAnswer | null> {
-  if (!modules.includes(UPLOADS)) {
+  if (!modules.includes(STORAGE)) {
     return null;
   }
   const { args, prompter, ask } = context;
@@ -239,7 +239,7 @@ async function askStorage(
   if (provider === null) {
     provider = ask
       ? await prompter.select<StorageProvider>({
-          message: "File storage for uploads",
+          message: "File storage",
           options: [
             {
               value: "local",
