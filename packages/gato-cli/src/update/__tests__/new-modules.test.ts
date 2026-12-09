@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { moduleManifestSchema } from "../../manifest/schema.js";
 import type { ModuleManifest } from "../../manifest/schema.js";
-import { newRequiredModules } from "../new-modules.js";
+import { installingLines, newRequiredModules } from "../new-modules.js";
 
 function manifest(name: string, requires: string[] = []): ModuleManifest {
   return moduleManifestSchema.parse({
@@ -244,4 +244,46 @@ describe("newRequiredModules", () => {
       }
     },
   );
+});
+
+describe("installingLines", () => {
+  it("names the alphabetically first requirer whatever the manifest order", () => {
+    expect(
+      installingLines(
+        ["storage"],
+        [manifest("zeta", ["storage"]), manifest("alpha", ["storage"])],
+      ),
+    ).toEqual(["Installing module storage (required by alpha)"]);
+    expect(
+      installingLines(
+        ["storage"],
+        [manifest("alpha", ["storage"]), manifest("zeta", ["storage"])],
+      ),
+    ).toEqual(["Installing module storage (required by alpha)"]);
+  });
+
+  it("names core first when core is among the requirers", () => {
+    expect(
+      installingLines(
+        ["storage"],
+        [manifest("alpha", ["storage"]), manifest("core", ["storage"])],
+      ),
+    ).toEqual(["Installing module storage (required by core)"]);
+  });
+
+  it("returns one line per added module in the given order, skipping non-requirers", () => {
+    expect(
+      installingLines(
+        ["pathing", "storage"],
+        [
+          manifest("uploads", ["storage"]),
+          manifest("storage", ["pathing"]),
+          manifest("extra"),
+        ],
+      ),
+    ).toEqual([
+      "Installing module pathing (required by storage)",
+      "Installing module storage (required by uploads)",
+    ]);
+  });
 });
