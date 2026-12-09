@@ -90,4 +90,36 @@ describe("sink when attribution fails", () => {
     ).toEqual([[1, { n: 1 }, null]]);
     expect(read(harness, false)).toEqual([]);
   });
+
+  it("stores session, page and request id all as null", async () => {
+    const harness = await setup(async () => {
+      throw new Error("headers unavailable");
+    });
+
+    harness.sink.record("command", { n: 1 });
+    await harness.collector.settled();
+
+    const [entry] = read(harness, true);
+    expect(entry.session).toBeNull();
+    expect(entry.page).toBeNull();
+    expect(entry.requestId).toBeNull();
+    expect(entry.kind).toBe("command");
+  });
+
+  it("does the same when attribute throws synchronously", async () => {
+    const harness = await setup(() => {
+      throw new Error("sync failure");
+    });
+
+    harness.sink.record("command", { n: 1 });
+    await harness.collector.settled();
+
+    const [entry] = read(harness, true);
+    expect([entry.session, entry.page, entry.requestId]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(read(harness, false)).toEqual([]);
+  });
 });

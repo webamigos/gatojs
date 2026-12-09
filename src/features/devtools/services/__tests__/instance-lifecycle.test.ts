@@ -134,7 +134,9 @@ describe("logging", () => {
     await collector.settled();
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.any(String), { kind: "nope" });
+    expect(warn).toHaveBeenCalledWith("Dev console dropped an unknown kind", {
+      kind: "nope",
+    });
   });
 
   it("warns with the kind when the sink fails", async () => {
@@ -147,7 +149,9 @@ describe("logging", () => {
     });
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.any(String), { kind: "command" });
+    expect(warn).toHaveBeenCalledWith("Dev console sink failed", {
+      kind: "command",
+    });
   });
 
   it("does not warn for a normal entry", async () => {

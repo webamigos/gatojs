@@ -196,3 +196,32 @@ describe("request bindings follow their session", () => {
     expect(collector.sessionOfRequest(null)).toBeNull();
   });
 });
+
+describe("unattributed buffer boundary", () => {
+  it("keeps exactly 500 unattributed entries and drops the oldest at 501", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    for (let index = 0; index < 500; index += 1) {
+      addEntry(collector, null);
+    }
+    const atLimit = seqsFor(collector, a, true);
+    addEntry(collector, null);
+    const overLimit = seqsFor(collector, a, true);
+
+    expect(atLimit).toHaveLength(500);
+    expect(atLimit[0]).toBe(1);
+    expect(overLimit).toHaveLength(500);
+    expect(overLimit[0]).toBe(2);
+    expect(overLimit[499]).toBe(501);
+  });
+
+  it("honours an unattributedMax override of 3", async () => {
+    const { collector } = await makeCollector({ unattributedMax: 3 });
+    const a = collector.openSession();
+    for (let index = 0; index < 4; index += 1) {
+      addEntry(collector, null);
+    }
+
+    expect(seqsFor(collector, a, true)).toEqual([2, 3, 4]);
+  });
+});

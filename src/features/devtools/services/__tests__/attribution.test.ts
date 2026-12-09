@@ -331,3 +331,43 @@ describe("request id resolver", () => {
     expect(DEVTOOLS_COOKIE).toBe("gato_devtools");
   });
 });
+
+describe("attribute cookie parts without a pair", () => {
+  it("gives no session for a gato_devtools part without an equals sign", async () => {
+    const { attribute, collector } = await load();
+    collector.openSession();
+    headersMock.mockResolvedValue(requestHeaders({ cookie: "gato_devtools" }));
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("gives no session for a header whose parts have no separator at all", async () => {
+    const { attribute, collector } = await load();
+    collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: "alpha; beta; gato_devtools" }),
+    );
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("still finds the session after parts without a separator", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({
+        cookie: `alpha; gato_devtools; gato_devtools=${session}`,
+      }),
+    );
+
+    expect((await attribute()).session).toBe(session);
+  });
+
+  it("gives no session for an empty gato_devtools value", async () => {
+    const { attribute, collector } = await load();
+    collector.openSession();
+    headersMock.mockResolvedValue(requestHeaders({ cookie: "gato_devtools=" }));
+
+    expect((await attribute()).session).toBeNull();
+  });
+});
