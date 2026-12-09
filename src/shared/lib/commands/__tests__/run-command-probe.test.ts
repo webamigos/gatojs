@@ -746,6 +746,68 @@ describe("runCommand probe: durations", () => {
   });
 });
 
+describe("runCommand probe: non-error throws and a late clock", () => {
+  it("a run that throws a string is recorded as an Error with that message", async () => {
+    installCapturingSink();
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw "boom";
+      },
+    });
+
+    const result = await runCommand(command, RUN_INPUT, undefined);
+
+    expect(result).toEqual({ success: false, error: "Rename failed legacy" });
+    expect(commandEntries()[0]).toMatchObject({
+      data: {
+        failedAt: "run",
+        thrown: { name: "Error", message: "boom" },
+      },
+    });
+  });
+
+  it("step durations are measured from the step start when the clock is already at 1000", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    vi.advanceTimersByTime(1000);
+    registerRenameHook((input) => {
+      vi.advanceTimersByTime(25);
+      return input;
+    });
+    installCapturingSink();
+
+    await runCommand(
+      renameCommand({
+        events: [],
+        run: async () => {
+          vi.advanceTimersByTime(40);
+          throw new Error("boom");
+        },
+      }),
+      RUN_INPUT,
+      undefined,
+    );
+
+    const [entry] = commandEntries() as {
+      data: { steps: { name: string; durationMs: number }[] };
+    }[];
+    expect(
+      entry.data.steps.map((step) => [step.name, step.durationMs]),
+    ).toEqual([
+      ["module-enabled", 0],
+      ["declared", 0],
+      ["session", 0],
+      ["confirmation", 0],
+      ["parse", 0],
+      ["permission", 0],
+      ["hook:acme.rename", 25],
+      ["reparse", 0],
+      ["organization", 0],
+      ["run", 40],
+    ]);
+  });
+});
+
 describe("runCommand probe: access mapping", () => {
   it("a member command is recorded with access session", async () => {
     installCapturingSink();

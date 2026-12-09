@@ -351,6 +351,80 @@ describe("event bus probe: durations", () => {
   });
 });
 
+describe("event bus probe: durations from a non-zero clock", () => {
+  it("ok and error subscribers are measured from their own start, not added to it", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    vi.advanceTimersByTime(1000);
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": [
+            {
+              id: "acme.first",
+              run: () => {
+                vi.advanceTimersByTime(30);
+              },
+            },
+            {
+              id: "acme.second",
+              run: () => {
+                vi.advanceTimersByTime(15);
+                throw new Error("boom");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      { id: "acme.first", module: "acme", durationMs: 30, outcome: "ok" },
+      {
+        id: "acme.second",
+        module: "acme",
+        durationMs: 15,
+        outcome: "error",
+        error: { name: "Error", message: "boom" },
+      },
+    ]);
+  });
+
+  it("a subscriber that throws a string is recorded as an Error with that message", async () => {
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              throw "boom";
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "acme.notify",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "error",
+        error: { name: "Error", message: "boom" },
+      },
+    ]);
+  });
+});
+
 describe("event bus probe: rejected emits", () => {
   it("an unknown event is recorded as rejected and still throws", async () => {
     const bus = busWith([]);
