@@ -210,7 +210,7 @@ describe("checkEnvExample", () => {
     },
   );
 
-  it.skipIf(!isModuleInstalled("uploads"))(
+  it.skipIf(!isModuleInstalled("storage"))(
     "validates module variables too: STORAGE_PROVIDER=s3 without S3_BUCKET reports that variable",
     () => {
       writeEnvExample(

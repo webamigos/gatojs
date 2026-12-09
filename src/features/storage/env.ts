@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { StorageEnv } from "./contracts/storage.types";
 import { resolveStorageEnv } from "./services/storage-env";
 
 const optionalText = z.string().optional();
@@ -29,5 +28,3 @@ export const envSchema = z
     }
     return z.NEVER;
   });
-
-export type UploadsEnv = StorageEnv;

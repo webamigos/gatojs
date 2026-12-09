@@ -1,4 +1,5 @@
-import { modules } from "@/modules.generated";
+import { modules } from "@/modules.data.generated";
+import { logger } from "@/shared/lib/logger";
 import type {
   ModuleDef,
   ModuleUploadPurpose,
@@ -12,7 +13,9 @@ export const FORBIDDEN_MIME_TYPES: readonly string[] = [
   "text/xml",
 ];
 
-export function listUploadPurposes(): ModuleUploadPurpose[] {
+const NAMESPACE_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
+
+function collectPurposes(): ModuleUploadPurpose[] {
   const purposes: ModuleUploadPurpose[] = [];
   const seenKeys = new Set<string>();
   const definitions: readonly ModuleDef[] = modules;
@@ -36,19 +39,49 @@ export function listUploadPurposes(): ModuleUploadPurpose[] {
   return purposes;
 }
 
+function assertNoModuleKeyCollision(purposeKey: string): void {
+  const definitions: readonly ModuleDef[] = modules;
+  if (definitions.some((definition) => definition.key === purposeKey)) {
+    throw new Error(
+      `Upload purpose key ${purposeKey} collides with module key ${purposeKey}`,
+    );
+  }
+}
+
+function assertNamespaceShape(purposeKey: string): void {
+  if (!NAMESPACE_PATTERN.test(purposeKey)) {
+    throw new Error(
+      `Upload purpose key ${purposeKey} is not a valid storage namespace`,
+    );
+  }
+}
+
+export function validateUploadPurposes(): void {
+  for (const purpose of collectPurposes()) {
+    assertNoModuleKeyCollision(purpose.key);
+    assertNamespaceShape(purpose.key);
+  }
+}
+
+export function listUploadPurposes(): ModuleUploadPurpose[] {
+  const valid: ModuleUploadPurpose[] = [];
+  for (const purpose of collectPurposes()) {
+    assertNoModuleKeyCollision(purpose.key);
+    if (NAMESPACE_PATTERN.test(purpose.key)) {
+      valid.push(purpose);
+    } else {
+      logger.error("Upload purpose skipped: not a valid storage namespace", {
+        purposeKey: purpose.key,
+      });
+    }
+  }
+  return valid;
+}
+
 export function resolveUploadPurpose(key: string): ModuleUploadPurpose | null {
   return listUploadPurposes().find((purpose) => purpose.key === key) ?? null;
 }
 
 export function maxUploadBytes(): number {
   return Math.max(...listUploadPurposes().map((purpose) => purpose.maxBytes));
-}
-
-export function objectKey(input: {
-  organizationId: string;
-  purpose: string;
-  id: string;
-  extension: string;
-}): string {
-  return `orgs/${input.organizationId}/${input.purpose}/${input.id}.${input.extension}`;
 }

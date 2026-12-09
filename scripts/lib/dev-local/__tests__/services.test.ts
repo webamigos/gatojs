@@ -11,19 +11,19 @@ describe("servicesFor", () => {
     expect(servicesFor(["jobs"], {})).toEqual(["db", "mail", "redis"]);
   });
 
-  it("leaves minio out when uploads use local storage", () => {
-    expect(servicesFor(["uploads"], { STORAGE_PROVIDER: "local" })).toEqual([
+  it("leaves minio out when storage uses local storage", () => {
+    expect(servicesFor(["storage"], { STORAGE_PROVIDER: "local" })).toEqual([
       "db",
       "mail",
     ]);
   });
 
   it("leaves minio out when the storage provider is unset", () => {
-    expect(servicesFor(["uploads"], {})).toEqual(["db", "mail"]);
+    expect(servicesFor(["storage"], {})).toEqual(["db", "mail"]);
   });
 
-  it("adds minio and minio-init for uploads on s3", () => {
-    expect(servicesFor(["uploads"], { STORAGE_PROVIDER: "s3" })).toEqual([
+  it("adds minio and minio-init for a storage-only project on s3", () => {
+    expect(servicesFor(["storage"], { STORAGE_PROVIDER: "s3" })).toEqual([
       "db",
       "mail",
       "minio",
@@ -31,16 +31,29 @@ describe("servicesFor", () => {
     ]);
   });
 
-  it("leaves minio out on s3 when uploads is not installed", () => {
+  it("adds minio and minio-init when uploads and its required storage are installed on s3", () => {
+    expect(
+      servicesFor(["storage", "uploads"], { STORAGE_PROVIDER: "s3" }),
+    ).toEqual(["db", "mail", "minio", "minio-init"]);
+  });
+
+  it("leaves minio out on s3 when storage is not installed", () => {
     expect(servicesFor(["api-keys"], { STORAGE_PROVIDER: "s3" })).toEqual([
       "db",
       "mail",
     ]);
   });
 
-  it("combines jobs and uploads on s3", () => {
+  it("leaves minio out on s3 when only uploads is listed without storage", () => {
+    expect(servicesFor(["uploads"], { STORAGE_PROVIDER: "s3" })).toEqual([
+      "db",
+      "mail",
+    ]);
+  });
+
+  it("combines jobs and storage on s3", () => {
     expect(
-      servicesFor(["jobs", "uploads"], { STORAGE_PROVIDER: "s3" }),
+      servicesFor(["jobs", "storage"], { STORAGE_PROVIDER: "s3" }),
     ).toEqual(["db", "mail", "redis", "minio", "minio-init"]);
   });
 });

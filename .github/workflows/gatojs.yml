@@ -473,7 +473,7 @@ jobs:
             amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb "s3://$INTEGRATION_S3_BUCKET"
 
       - name: Storage integration test
-        run: npx vitest run --config vitest.integration.config.ts src/features/uploads/services/__tests__/storage.integration.test.ts
+        run: npx vitest run --config vitest.integration.config.ts src/features/storage/services/__tests__/storage.integration.test.ts
 
   # A project created from the previous release's tree is moved to this tree by this tree's CLI; no network beyond npm.
   update-from-previous-release:

@@ -16,6 +16,7 @@
     "src/features/audit-logs/services/",
     "src/features/api-keys/services/",
     "src/features/uploads/services/",
+    "src/features/storage/services/",
     "packages/crypto/src/",
     "src/features/encryption/services/",
     "scripts/lib/task-mode.ts",
@@ -233,34 +234,6 @@
       "reason": "equivalent: AES-256-GCM's default tag is 16 bytes, so seal returns the same bytes; open always passes a 16-byte tag sliced from the end and callers reject shorter input, so decryption behaves the same"
     },
     {
-      "file": "src/features/uploads/services/local-storage.ts",
-      "mutator": "BlockStatement",
-      "original": "{\n        return 0;\n      }",
-      "replacement": "{}",
-      "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
-    },
-    {
-      "file": "src/features/uploads/services/local-storage.ts",
-      "mutator": "ConditionalExpression",
-      "original": "left === right",
-      "replacement": "false",
-      "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
-    },
-    {
-      "file": "src/features/uploads/services/local-storage.ts",
-      "mutator": "EqualityOperator",
-      "original": "left < right",
-      "replacement": "left <= right",
-      "reason": "equivalent: listed keys are unique paths, so the comparator never sees equal keys"
-    },
-    {
-      "file": "src/features/uploads/services/local-storage.ts",
-      "mutator": "ConditionalExpression",
-      "original": "last !== undefined",
-      "replacement": "true",
-      "reason": "equivalent: the branch runs only when more than LIST_PAGE_SIZE entries exist, so the page slice is never empty"
-    },
-    {
       "file": "src/features/uploads/services/jobs/delete-orphaned-uploads.ts",
       "mutator": "ObjectLiteral",
       "original": "{ key: true }",
@@ -350,13 +323,6 @@
       "original": "\"Purged storage of deleted organizations\"",
       "replacement": "\"\"",
       "reason": "message/log only: the text of an error or log line, behavior is unchanged"
-    },
-    {
-      "file": "src/features/uploads/services/s3-storage.ts",
-      "mutator": "ArrayDeclaration",
-      "original": "[]",
-      "replacement": "[\"Stryker was here\"]",
-      "reason": "equivalent: the fallback array is only iterated for entries with a Key/Prefix; a string entry has neither, so it is skipped"
     },
     {
       "file": "src/shared/lib/jobs/enqueue.ts",

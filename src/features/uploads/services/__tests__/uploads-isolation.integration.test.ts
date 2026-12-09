@@ -38,13 +38,24 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { createUpload } from "../commands/create-upload";
 import { deleteUploadCommand } from "../commands/upload-commands";
-import { deleteObject, getObject } from "../storage";
+import {
+  withoutStorageScope,
+  getObject as getScopedObject,
+  organizationScope,
+  StorageScopeError,
+} from "@/features/storage/api";
 import {
   createOrganization,
   createSession,
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+
+const getObject = (key: string) =>
+  withoutStorageScope("test assertion", (provider) => provider.get(key));
+
+const deleteObject = (key: string) =>
+  withoutStorageScope("test cleanup", (provider) => provider.delete(key));
 
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -147,6 +158,23 @@ describe("izolacja uploadów między organizacjami", () => {
     const stored = await getObject(rowsA[0]!.key);
     expect(stored).not.toBeNull();
     expect(stored!.contentType).toBe("image/jpeg");
+  });
+
+  it("an object written for A is unreachable through the scoped api with B's scope", async () => {
+    await signInAs(world.alice, world.orgA);
+    await createUpload(await pngForm());
+    const row = await prisma.upload.findFirstOrThrow({
+      where: { organizationId: world.orgA.id },
+    });
+    writtenKeys.push(row.key);
+
+    await expect(
+      getScopedObject(
+        organizationScope({ organizationId: world.orgB.id }),
+        row.key,
+      ),
+    ).rejects.toBeInstanceOf(StorageScopeError);
+    expect(await getObject(row.key)).not.toBeNull();
   });
 
   it("ignoruje organizationId z formularza i nie zapisuje w B", async () => {

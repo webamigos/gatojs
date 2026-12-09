@@ -80,48 +80,38 @@ function keyOf(realRoot: string, absolutePath: string): string {
   return path.relative(realRoot, absolutePath).split(path.sep).join("/");
 }
 
-async function collectObjects(
+async function collectKeys(
   realRoot: string,
   directory: string,
   prefix: string,
-  into: StoredObjectInfo[],
+  into: string[],
 ): Promise<void> {
   const entries = await readdir(directory, { withFileTypes: true });
   for (const entry of entries) {
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      await collectObjects(realRoot, entryPath, prefix, into);
+      await collectKeys(realRoot, entryPath, prefix, into);
     } else if (entry.isFile()) {
       const key = keyOf(realRoot, entryPath);
       if (key.startsWith(prefix)) {
-        const info = await stat(entryPath);
-        into.push({ key, lastModified: info.mtime });
+        into.push(key);
       }
     }
   }
 }
 
-function pageAfter<T>(
-  entries: T[],
-  keyOfEntry: (entry: T) => string,
+function pageAfter(
+  keys: string[],
   cursor: string | undefined,
-): { slice: T[]; cursor?: string } {
-  const sorted = entries
-    .filter((entry) => cursor === undefined || keyOfEntry(entry) > cursor)
-    .sort((a, b) => {
-      const left = keyOfEntry(a);
-      const right = keyOfEntry(b);
-      if (left === right) {
-        return 0;
-      }
-      return left < right ? -1 : 1;
-    });
-  const slice = sorted.slice(0, LIST_PAGE_SIZE);
-  const last = slice[slice.length - 1];
-  if (sorted.length > LIST_PAGE_SIZE && last !== undefined) {
-    return { slice, cursor: keyOfEntry(last) };
-  }
-  return { slice };
+): { slice: string[]; cursor: string | undefined } {
+  const sorted = keys
+    .filter((key) => cursor === undefined || key > cursor)
+    .sort();
+  const hasMore = sorted.length > LIST_PAGE_SIZE;
+  return {
+    slice: sorted.slice(0, LIST_PAGE_SIZE),
+    cursor: hasMore ? sorted[LIST_PAGE_SIZE - 1] : undefined,
+  };
 }
 
 async function listObjectsUnder(
@@ -133,10 +123,15 @@ async function listObjectsUnder(
   if (location === null) {
     return { items: [] };
   }
-  const found: StoredObjectInfo[] = [];
-  await collectObjects(location.realRoot, location.directory, prefix, found);
-  const { slice, cursor: next } = pageAfter(found, (item) => item.key, cursor);
-  return next === undefined ? { items: slice } : { items: slice, cursor: next };
+  const keys: string[] = [];
+  await collectKeys(location.realRoot, location.directory, prefix, keys);
+  const { slice, cursor: next } = pageAfter(keys, cursor);
+  const items: StoredObjectInfo[] = [];
+  for (const key of slice) {
+    const info = await stat(path.join(location.realRoot, key));
+    items.push({ key, lastModified: info.mtime });
+  }
+  return next === undefined ? { items } : { items, cursor: next };
 }
 
 async function listPrefixesUnder(
@@ -153,7 +148,7 @@ async function listPrefixesUnder(
     .filter((entry) => entry.isDirectory())
     .map((entry) => `${directoryPartOf(prefix)}${entry.name}/`)
     .filter((candidate) => candidate.startsWith(prefix));
-  const { slice, cursor: next } = pageAfter(found, (value) => value, cursor);
+  const { slice, cursor: next } = pageAfter(found, cursor);
   return next === undefined
     ? { prefixes: slice }
     : { prefixes: slice, cursor: next };
