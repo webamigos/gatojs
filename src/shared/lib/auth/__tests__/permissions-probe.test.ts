@@ -444,6 +444,25 @@ describe("canAccessModule probe", () => {
     });
   });
 
+  it("records an adminOnly module without multiOrgRoles under multiOrg as denied", () => {
+    const records = captureRecords();
+
+    const result = canAccessModule(
+      { key: "audit", nav: [], routePrefixes: ["/audit"], adminOnly: true },
+      { userRole: "user", orgRole: "owner", multiOrg: true },
+    );
+
+    expect(result).toBe(false);
+    expect(records[0]?.data).toEqual({
+      source: "canAccessModule",
+      key: "audit",
+      userRole: "user",
+      orgRole: "owner",
+      allowed: false,
+      reason: "multi-org-roles",
+    });
+  });
+
   it("denies a user without an organization role on a non-public module", () => {
     const records = captureRecords();
 
@@ -454,7 +473,14 @@ describe("canAccessModule probe", () => {
     });
 
     expect(result).toBe(false);
-    expect(records[0]?.data).toMatchObject({ allowed: false, orgRole: null });
+    expect(records[0]?.data).toEqual({
+      source: "canAccessModule",
+      key: "billing",
+      userRole: "user",
+      orgRole: null,
+      allowed: false,
+      reason: "no-org-role",
+    });
   });
 
   it("returns identical decisions with a recording sink, a throwing sink and no sink", () => {

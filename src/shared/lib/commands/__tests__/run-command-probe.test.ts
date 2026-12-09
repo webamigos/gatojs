@@ -649,7 +649,7 @@ describe("runCommand probe: error codes", () => {
 });
 
 describe("runCommand probe: a failing sink", () => {
-  it("never changes the result and reports the failure once", async () => {
+  it("never changes the result and reports the failure once per kind", async () => {
     installDevtoolsSink(
       {
         record: () => {
@@ -665,8 +665,11 @@ describe("runCommand probe: a failing sink", () => {
 
     expect(first).toEqual({ success: true, data: { id: "1" } });
     expect(second).toEqual({ success: true, data: { id: "1" } });
-    expect(onSinkError).toHaveBeenCalledTimes(1);
-    expect(onSinkError).toHaveBeenCalledWith("command");
+    expect(onSinkError).toHaveBeenCalledTimes(2);
+    expect(onSinkError.mock.calls.map(([kind]) => kind).sort()).toEqual([
+      "command",
+      "permission",
+    ]);
   });
 
   it("does not turn a failed command into a thrown error", async () => {
