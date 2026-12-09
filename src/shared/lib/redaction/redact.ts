@@ -1,0 +1,168 @@
+import { isSensitiveKey } from "./sensitive-keys";
+
+export const REDACTED = "[REDACTED]";
+
+export const REDACTION_LIMITS = {
+  maxDepth: 6,
+  maxArrayItems: 50,
+  maxStringLength: 2000,
+  maxEntryBytes: 32768,
+} as const;
+
+const MINIMUM_SECRET_LENGTH = 8;
+const JWT_PATTERN = /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g;
+const URL_USER_INFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
+
+export type RedactOptions = {
+  secretValues?: ReadonlyMap<string, string>;
+};
+
+export function secretValuesFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Map<string, string> {
+  const secrets = new Map<string, string>();
+  for (const [name, value] of Object.entries(env)) {
+    const isSecretName = isSensitiveKey(name) || name === "DATABASE_URL";
+    if (isSecretName && (value?.length ?? 0) >= MINIMUM_SECRET_LENGTH) {
+      secrets.set(value as string, name);
+    }
+  }
+  return secrets;
+}
+
+function escapeForPattern(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function secretValuePattern(
+  secretValues: ReadonlyMap<string, string>,
+): RegExp | null {
+  const values = [...secretValues.keys()]
+    .filter((value) => value.length > 0)
+    .sort((left, right) => right.length - left.length);
+  if (values.length === 0) {
+    return null;
+  }
+  return new RegExp(values.map(escapeForPattern).join("|"), "g");
+}
+
+function truncateString(text: string): string {
+  const overflow = text.length - REDACTION_LIMITS.maxStringLength;
+  if (overflow <= 0) {
+    return text;
+  }
+  return `${text.slice(0, REDACTION_LIMITS.maxStringLength)}[TRUNCATED ${overflow}]`;
+}
+
+function isContainer(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
+function toIsoString(date: Date): string {
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : date.toISOString();
+}
+
+export function redact(value: unknown, options: RedactOptions = {}): unknown {
+  const secretValues = options.secretValues ?? new Map<string, string>();
+  const secretPattern = secretValuePattern(secretValues);
+  const ancestors = new Set<object>();
+
+  function redactString(text: string): string {
+    const withoutSecrets = secretPattern
+      ? text.replace(
+          secretPattern,
+          (match) => `[REDACTED:${secretValues.get(match)}]`,
+        )
+      : text;
+    return truncateString(
+      withoutSecrets
+        .replace(JWT_PATTERN, "[REDACTED:JWT]")
+        .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@"),
+    );
+  }
+
+  function redactArray(
+    items: unknown[],
+    visitChild: (child: unknown) => unknown,
+  ): unknown[] {
+    const kept = items.slice(0, REDACTION_LIMITS.maxArrayItems).map(visitChild);
+    const dropped = items.length - kept.length;
+    return dropped > 0 ? [...kept, `[TRUNCATED ${dropped}]`] : kept;
+  }
+
+  function redactRecord(
+    entries: [string, unknown][],
+    visitChild: (child: unknown) => unknown,
+  ): Record<string, unknown> {
+    return Object.fromEntries(
+      entries.map(([key, entry]) => [
+        key,
+        isSensitiveKey(key) ? REDACTED : visitChild(entry),
+      ]),
+    );
+  }
+
+  function redactContainer(item: object, depth: number): unknown {
+    const visitChild = (child: unknown) => visit(child, depth + 1);
+    if (item instanceof Date) {
+      return toIsoString(item);
+    }
+    if (item instanceof Error) {
+      return redactRecord(
+        [
+          ["name", item.name],
+          ["message", item.message],
+        ],
+        visitChild,
+      );
+    }
+    if (item instanceof Set) {
+      return redactArray([...item], visitChild);
+    }
+    if (Array.isArray(item)) {
+      return redactArray(item, visitChild);
+    }
+    const entries =
+      item instanceof Map
+        ? [...item.entries()].map(([key, entry]): [string, unknown] => [
+            String(key),
+            entry,
+          ])
+        : Object.entries(item);
+    return redactRecord(entries, visitChild);
+  }
+
+  function visit(item: unknown, depth: number): unknown {
+    if (typeof item === "string") {
+      return redactString(item);
+    }
+    if (typeof item === "bigint") {
+      return item.toString();
+    }
+    if (typeof item === "function") {
+      return "[Function]";
+    }
+    if (!isContainer(item)) {
+      return item;
+    }
+    if (depth > REDACTION_LIMITS.maxDepth) {
+      return "[MAX_DEPTH]";
+    }
+    if (ancestors.has(item)) {
+      return "[Circular]";
+    }
+    ancestors.add(item);
+    try {
+      return redactContainer(item, depth);
+    } finally {
+      ancestors.delete(item);
+    }
+  }
+
+  return visit(value, 0);
+}
+
+export function capEntryBytes(value: unknown): unknown {
+  const bytes = new TextEncoder().encode(String(JSON.stringify(value))).length;
+  return bytes > REDACTION_LIMITS.maxEntryBytes ? "[TRUNCATED]" : value;
+}
