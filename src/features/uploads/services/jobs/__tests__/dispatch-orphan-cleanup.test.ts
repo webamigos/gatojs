@@ -14,7 +14,7 @@ const { storage, organizations, events, hooks, enqueueJob, logger } =
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   }));
 
-vi.mock("@/features/storage/api", () => ({
+vi.mock("@/features/storage/services/storage", () => ({
   listObjects: (prefix: string, cursor?: string) =>
     storage.current!.listObjects(prefix, cursor),
   listObjectPrefixes: async (prefix: string, cursor?: string) => {

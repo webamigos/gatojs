@@ -27,7 +27,7 @@ vi.mock("@/shared/lib/jobs/enqueue-job", () => ({ enqueueJob }));
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
-import { getObject, putObject } from "@/features/storage/api";
+import { getObject, putObject } from "@/features/storage/services/storage";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
 
 const DELETED_ID = "deletedorg00000000000001";

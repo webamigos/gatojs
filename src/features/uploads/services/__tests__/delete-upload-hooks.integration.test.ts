@@ -43,7 +43,7 @@ vi.mock("@/server-registry.generated", async (importOriginal) => ({
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { deleteUploadCommand } from "../commands/upload-commands";
-import { deleteObject, getObject, putObject } from "@/features/storage/api";
+import { deleteObject, getObject, putObject } from "@/features/storage/services/storage";
 import {
   createOrganization,
   createSession,
