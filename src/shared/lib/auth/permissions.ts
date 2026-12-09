@@ -63,7 +63,7 @@ export function decideModuleAccess(
   if (moduleDef.adminOnly) {
     return {
       allowed:
-        context.multiOrg && (moduleDef.multiOrgRoles ?? []).includes(orgRole),
+        context.multiOrg && moduleDef.multiOrgRoles?.includes(orgRole) === true,
       reason: context.multiOrg ? "multi-org-roles" : "admin-only",
     };
   }
