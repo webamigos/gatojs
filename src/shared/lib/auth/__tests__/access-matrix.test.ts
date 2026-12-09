@@ -290,11 +290,12 @@ function registryModule(key: ModuleKey) {
 }
 
 describe("macierz dostępu do modułów", () => {
-  it("moduły rdzenia to dokładnie 5 modułów z macierzy", () => {
+  it("moduły rdzenia to 5 modułów z macierzy i moduł devtools bez wpisów nawigacji", () => {
     expect(CORE_MODULE_KEYS).toEqual([
       "account",
       "auth",
       "dashboard",
+      "devtools",
       "organizations",
       "users",
     ]);
@@ -302,6 +303,7 @@ describe("macierz dostępu do modułów", () => {
       "account",
       "auth",
       "dashboard",
+      "devtools",
       "organizations",
       "users",
     ]);

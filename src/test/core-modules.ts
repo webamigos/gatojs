@@ -4,6 +4,7 @@ export const CORE_MODULE_KEYS = [
   "account",
   "auth",
   "dashboard",
+  "devtools",
   "organizations",
   "users",
 ] as const;
