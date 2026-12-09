@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@/generated/prisma/client";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import { currentOrganizationScope } from "./organization-scope";
 import {
@@ -12,6 +13,7 @@ import {
   TenantScopeError,
   isTenantScopeSatisfied,
   isTenantScoped,
+  type TenantScopeViolation,
 } from "./tenant-scope";
 
 const RAW_QUERY_MODEL = "$raw";
@@ -53,6 +55,30 @@ export async function withoutTenantScope<T>(
   return bypassStorage.run({ reason }, async () => await fn());
 }
 
+function recordTenantScope(
+  model: string,
+  operation: string,
+  outcome: "refused" | "bypass",
+  reason: string | null,
+): void {
+  devtoolsProbe.record("tenant-scope", () => ({
+    model,
+    operation,
+    outcome,
+    reason,
+  }));
+}
+
+function refusal(
+  model: string,
+  operation: string,
+  violation?: TenantScopeViolation,
+): TenantScopeError {
+  const error = new TenantScopeError(model, operation, violation);
+  recordTenantScope(model, operation, "refused", violation ?? null);
+  return error;
+}
+
 interface TenantQueryParams<T> {
   model: string;
   operation: string;
@@ -75,7 +101,7 @@ function guardOrganizationJobQuery<T>(
       organizationId,
     )
   ) {
-    throw new TenantScopeError(model, operation, "outside-job-organization");
+    throw refusal(model, operation, "outside-job-organization");
   }
   return query(args);
 }
@@ -98,13 +124,14 @@ export async function guardTenantQuery<T>(
   }
   const bypass = bypassStorage.getStore();
   if (bypass === undefined) {
-    throw new TenantScopeError(model, operation);
+    throw refusal(model, operation);
   }
   logger.debug("Query without organization filter inside withoutTenantScope", {
     model,
     operation,
     reason: bypass.reason,
   });
+  recordTenantScope(model, operation, "bypass", bypass.reason);
   return query(args);
 }
 
@@ -114,7 +141,7 @@ export async function guardRawQuery<T>(
   query: (args: unknown) => Promise<T>,
 ): Promise<T> {
   if (currentOrganizationScope() !== undefined) {
-    throw new TenantScopeError(RAW_QUERY_MODEL, operation, "raw-query-in-job");
+    throw refusal(RAW_QUERY_MODEL, operation, "raw-query-in-job");
   }
   return query(args);
 }
