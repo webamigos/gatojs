@@ -76,16 +76,17 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
           MaxKeys: LIST_PAGE_SIZE,
         }),
       );
-      const items = (result.Contents ?? []).flatMap((entry) =>
-        entry.Key === undefined
-          ? []
-          : [
-              {
-                key: entry.Key,
-                lastModified: entry.LastModified ?? new Date(0),
-              },
-            ],
-      );
+      const items =
+        result.Contents?.flatMap((entry) =>
+          entry.Key === undefined
+            ? []
+            : [
+                {
+                  key: entry.Key,
+                  lastModified: entry.LastModified ?? new Date(0),
+                },
+              ],
+        ) ?? [];
       return {
         items,
         ...(result.NextContinuationToken === undefined
@@ -103,9 +104,10 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
           MaxKeys: LIST_PAGE_SIZE,
         }),
       );
-      const prefixes = (result.CommonPrefixes ?? []).flatMap((entry) =>
-        entry.Prefix === undefined ? [] : [entry.Prefix],
-      );
+      const prefixes =
+        result.CommonPrefixes?.flatMap((entry) =>
+          entry.Prefix === undefined ? [] : [entry.Prefix],
+        ) ?? [];
       return {
         prefixes,
         ...(result.NextContinuationToken === undefined
