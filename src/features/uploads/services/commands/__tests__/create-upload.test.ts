@@ -66,7 +66,7 @@ vi.mock("@/shared/lib/prisma", () => ({
     upload: { create: mockUploadCreate },
   },
 }));
-vi.mock("../../storage", () => ({
+vi.mock("@/features/storage/api", () => ({
   putObject: mockPutObject,
   deleteObject: mockDeleteObject,
 }));

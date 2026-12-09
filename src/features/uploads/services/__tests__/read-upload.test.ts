@@ -71,7 +71,7 @@ vi.mock("@/shared/lib/prisma", () => ({
     upload: uploadQueries,
   },
 }));
-vi.mock("../storage", () => ({ getObject: mockGetObject }));
+vi.mock("@/features/storage/api", () => ({ getObject: mockGetObject }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));

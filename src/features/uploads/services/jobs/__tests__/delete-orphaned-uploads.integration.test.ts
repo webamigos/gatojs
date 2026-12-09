@@ -28,7 +28,7 @@ import {
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
-import { getObject, putObject } from "../../storage";
+import { getObject, putObject } from "@/features/storage/api";
 import { deleteOrphanedUploads } from "../delete-orphaned-uploads";
 
 const ENQUEUED_AT = new Date("2026-06-02T12:00:00.000Z");
