@@ -25,16 +25,20 @@ export function removeDevtoolsSink(): void {
   delete holder[DEVTOOLS_SINK_KEY];
 }
 
+function attempt(run: () => void, onFailure?: () => void): void {
+  try {
+    run();
+  } catch {
+    onFailure?.();
+  }
+}
+
 function reportOnce(installed: InstalledSink, kind: string): void {
   if (installed.reportedKinds.has(kind)) {
     return;
   }
   installed.reportedKinds.add(kind);
-  try {
-    installed.onError(kind);
-  } catch {
-    return;
-  }
+  attempt(() => installed.onError(kind));
 }
 
 export const devtoolsProbe = {
@@ -46,10 +50,9 @@ export const devtoolsProbe = {
     if (!installed) {
       return;
     }
-    try {
-      installed.sink.record(kind, build());
-    } catch {
-      reportOnce(installed, kind);
-    }
+    attempt(
+      () => installed.sink.record(kind, build()),
+      () => reportOnce(installed, kind),
+    );
   },
 };
