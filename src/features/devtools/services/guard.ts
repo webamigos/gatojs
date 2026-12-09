@@ -59,16 +59,44 @@ function passesBrowserChecks(request: Request, host: string): boolean {
   return isSameHostOrigin(origin, host);
 }
 
-const COOKIE_PAIR = /^\s*([^=;\s]+)\s*=\s*(.*?)\s*$/;
-
 export function readDevtoolsCookie(headers: Headers): string | null {
   for (const part of String(headers.get("cookie")).split(";")) {
-    const pair = COOKIE_PAIR.exec(part);
-    if (pair !== null && pair[1] === DEVTOOLS_COOKIE_NAME) {
-      return pair[2];
+    const separator = part.indexOf("=");
+    if (
+      separator !== -1 &&
+      part.slice(0, separator).trim() === DEVTOOLS_COOKIE_NAME
+    ) {
+      return part.slice(separator + 1).trim();
     }
   }
   return null;
+}
+
+function refuseUnlessLocal(request: Request): GuardRefusal | null {
+  const host = String(request.headers.get("host"));
+  if (
+    !isDevtoolsEnabled() ||
+    !isAllowedHost(host) ||
+    !passesBrowserChecks(request, host)
+  ) {
+    return { ok: false, response: devtoolsNotFound() };
+  }
+  return null;
+}
+
+function passFor(request: Request): GuardPass<string | null> {
+  const cookie = readDevtoolsCookie(request.headers);
+  return {
+    ok: true,
+    sessionId: getCollector().hasSession(String(cookie)) ? cookie : null,
+    loopback: isLoopbackRequest(request.headers),
+  };
+}
+
+export function guardDevtoolsSessionOpening(
+  request: Request,
+): GuardPass<string | null> | GuardRefusal {
+  return refuseUnlessLocal(request) ?? passFor(request);
 }
 
 export async function guardDevtoolsRequest(
@@ -83,22 +111,13 @@ export async function guardDevtoolsRequest(
   request: Request,
   options: { requireSession: boolean },
 ): Promise<GuardPass<string | null> | GuardRefusal> {
-  const host = String(request.headers.get("host"));
-  if (
-    !isDevtoolsEnabled() ||
-    !isAllowedHost(host) ||
-    !passesBrowserChecks(request, host)
-  ) {
-    return { ok: false, response: devtoolsNotFound() };
+  const refusal = refuseUnlessLocal(request);
+  if (refusal !== null) {
+    return refusal;
   }
-  const cookie = readDevtoolsCookie(request.headers);
-  const sessionId = getCollector().hasSession(String(cookie)) ? cookie : null;
-  if (options.requireSession && sessionId === null) {
+  const pass = passFor(request);
+  if (options.requireSession && pass.sessionId === null) {
     return { ok: false, response: devtoolsNoStore(401) };
   }
-  return {
-    ok: true,
-    sessionId,
-    loopback: isLoopbackRequest(request.headers),
-  };
+  return pass;
 }

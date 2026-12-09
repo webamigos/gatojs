@@ -1,7 +1,7 @@
 import {
   devtoolsNoStore,
   devtoolsNotFound,
-  guardDevtoolsRequest,
+  guardDevtoolsSessionOpening,
 } from "@/features/devtools/services/guard";
 import { getCollector } from "@/features/devtools/services/instance";
 import {
@@ -16,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!isModuleEnabled("devtools")) {
     return devtoolsNotFound();
   }
-  const guard = await guardDevtoolsRequest(request, { requireSession: false });
+  const guard = guardDevtoolsSessionOpening(request);
   if (!guard.ok) {
     return guard.response;
   }
