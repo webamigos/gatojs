@@ -312,13 +312,25 @@ describe("uploads call sites", () => {
     expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
   });
 
-  it("the storage services module no longer exports the raw object functions", () => {
+  it.each([
+    "putObject",
+    "getObject",
+    "deleteObject",
+    "listObjects",
+    "listObjectPrefixes",
+  ])("storage/services/storage.ts has no export of %s in any form", (name) => {
     const source = read("src/features/storage/services/storage.ts");
-    expect(source).not.toMatch(/export (async )?function putObject\b/);
-    expect(source).not.toMatch(/export (async )?function getObject\b/);
-    expect(source).not.toMatch(/export (async )?function deleteObject\b/);
-    expect(source).not.toMatch(/export (async )?function listObjects\b/);
-    expect(source).not.toMatch(/export (async )?function listObjectPrefixes\b/);
+    const exportStatements = source
+      .split(/(?=^export\b)/m)
+      .filter((statement) => statement.startsWith("export"));
+    const word = new RegExp(`\\b${name}\\b`);
+    const declaring = exportStatements.map((statement) => {
+      const head = statement.split(/[({=;]/)[0] ?? "";
+      const braces =
+        statement.match(/^export\s*(type\s*)?\{[^}]*\}/)?.[0] ?? "";
+      return `${head}${braces}`;
+    });
+    expect(declaring.filter((text) => word.test(text))).toEqual([]);
   });
 
   it("read-upload takes contentDisposition from the storage feature", () => {
