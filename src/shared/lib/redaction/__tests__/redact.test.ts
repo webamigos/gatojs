@@ -166,6 +166,36 @@ describe("redact secret values", () => {
   });
 });
 
+describe("redact edge cases", () => {
+  it("redacts a secret value with regex metacharacters exactly", () => {
+    const secretValues = new Map([["a.b+c(d)", "WEIRD"]]);
+    expect(redact("x a.b+c(d) y", { secretValues })).toBe(
+      "x [REDACTED:WEIRD] y",
+    );
+    expect(redact("x aXbbbc(d) y a.b+cd y", { secretValues })).toBe(
+      "x aXbbbc(d) y a.b+cd y",
+    );
+  });
+
+  it("does not redact anything for an empty secret value", () => {
+    const secretValues = new Map([["", "EMPTY"]]);
+    expect(redact("plain text", { secretValues })).toBe("plain text");
+    expect(redact({ a: "" }, { secretValues })).toEqual({ a: "" });
+  });
+
+  it("redacts a shared non-circular reference in both places", () => {
+    const shared = { password: "p-1", name: "n" };
+    expect(redact({ a: shared, b: shared })).toEqual({
+      a: { password: "[REDACTED]", name: "n" },
+      b: { password: "[REDACTED]", name: "n" },
+    });
+  });
+
+  it("turns an invalid Date into Invalid Date", () => {
+    expect(redact(new Date("invalid"))).toBe("Invalid Date");
+  });
+});
+
 describe("secretValuesFromEnv", () => {
   it("keeps sensitive variables and DATABASE_URL with values of 8 characters or more", () => {
     expect(
@@ -248,7 +278,7 @@ describe("redact value types", () => {
   });
 
   it("turns a bigint into its decimal string", () => {
-    expect(redact({ n: 12345678901234567890n })).toEqual({
+    expect(redact({ n: BigInt("12345678901234567890") })).toEqual({
       n: "12345678901234567890",
     });
   });
@@ -308,7 +338,7 @@ describe("redact value types", () => {
   it("returns output that survives JSON round trip", () => {
     const output = redact({
       at: new Date("2024-01-02T03:04:05.000Z"),
-      n: 1n,
+      n: BigInt(1),
       e: new Error("x"),
     });
     expect(JSON.parse(JSON.stringify(output))).toEqual(output);
@@ -316,6 +346,10 @@ describe("redact value types", () => {
 });
 
 describe("capEntryBytes", () => {
+  it("returns undefined for undefined", () => {
+    expect(capEntryBytes(undefined)).toBeUndefined();
+  });
+
   it("truncates a value above the byte limit", () => {
     expect(capEntryBytes({ text: "x".repeat(40000) })).toBe("[TRUNCATED]");
   });
