@@ -6,7 +6,6 @@ import type {
   StorageEnv,
   StoredObject,
 } from "../contracts/storage.types";
-import type { UploadsEnv } from "../env";
 import { createLocalStorage } from "./local-storage";
 import { createS3Storage } from "./s3-storage";
 
@@ -22,7 +21,7 @@ export function createObjectStorage(config: StorageEnv): ObjectStorage {
 let cachedStorage: ObjectStorage | undefined;
 
 function storage(): ObjectStorage {
-  cachedStorage ??= createObjectStorage(env as CoreEnv & UploadsEnv);
+  cachedStorage ??= createObjectStorage(env as CoreEnv & StorageEnv);
   return cachedStorage;
 }
 

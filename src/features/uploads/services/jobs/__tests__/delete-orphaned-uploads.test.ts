@@ -9,7 +9,7 @@ const { storage, uploadRows, findMany, logger } = vi.hoisted(() => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("../../storage", () => ({
+vi.mock("@/features/storage/api", () => ({
   listObjects: (prefix: string, cursor?: string) =>
     storage.current!.listObjects(prefix, cursor),
   listObjectPrefixes: (prefix: string, cursor?: string) =>

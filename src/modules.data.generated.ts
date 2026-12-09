@@ -11,6 +11,7 @@ import auditLogsModule from "@/features/audit-logs/module";
 import encryptionModule from "@/features/encryption/module";
 import jobsModule from "@/features/jobs/module";
 import legalModule from "@/features/legal/module";
+import storageModule from "@/features/storage/module";
 import uploadsModule from "@/features/uploads/module";
 
-export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, uploadsModule], gatoConfig);
+export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, storageModule, uploadsModule], gatoConfig);

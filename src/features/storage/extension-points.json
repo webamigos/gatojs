@@ -1,0 +1,4 @@
+{
+  "stability": "experimental",
+  "description": "Object storage for other modules: local disk or S3"
+}

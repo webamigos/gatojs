@@ -92,10 +92,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.62.3",
+      "version": "0.62.4",
       "manifest": {
         "name": "core",
-        "version": "0.62.3",
+        "version": "0.62.4",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -464,26 +464,22 @@
       },
       "files": {}
     },
-    "uploads": {
-      "version": "0.9.1",
+    "storage": {
+      "version": "0.1.0",
       "manifest": {
-        "name": "uploads",
-        "version": "0.9.1",
-        "description": "Organization files on disk or in S3 storage",
+        "name": "storage",
+        "version": "0.1.0",
+        "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
         "requiresCore": ">=0.61.0",
         "files": [
-          "prisma/schema/uploads.prisma",
-          "src/features/uploads/**",
-          "src/app/api/uploads/**",
-          "docker/uploads.compose.yml",
-          "docker/uploads.selfhost.compose.yml",
-          "ci/uploads.integration-steps.yml"
+          "src/features/storage/**",
+          "docker/storage.compose.yml",
+          "docker/storage.selfhost.compose.yml",
+          "ci/storage.integration-steps.yml"
         ],
         "dependencies": {
-          "@aws-sdk/client-s3": "^3.1184.0",
-          "file-type": "^22.3.0",
-          "sharp": "^0.35.5"
+          "@aws-sdk/client-s3": "^3.1184.0"
         },
         "devDependencies": {},
         "env": [
@@ -538,6 +534,37 @@
             "required": false
           }
         ],
+        "schemaRelations": [],
+        "compose": "docker/storage.compose.yml",
+        "selfhostCompose": "docker/storage.selfhost.compose.yml",
+        "ciSteps": "ci/storage.integration-steps.yml",
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "uploads": {
+      "version": "0.9.1",
+      "manifest": {
+        "name": "uploads",
+        "version": "0.9.1",
+        "description": "Organization files on disk or in S3 storage",
+        "requires": [
+          "storage"
+        ],
+        "requiresCore": ">=0.61.0",
+        "files": [
+          "prisma/schema/uploads.prisma",
+          "src/features/uploads/**",
+          "src/app/api/uploads/**"
+        ],
+        "dependencies": {
+          "file-type": "^22.3.0",
+          "sharp": "^0.35.5"
+        },
+        "devDependencies": {},
+        "env": [],
         "schemaRelations": [
           {
             "model": "User",
@@ -548,9 +575,9 @@
             "field": "uploads Upload[]"
           }
         ],
-        "compose": "docker/uploads.compose.yml",
-        "selfhostCompose": "docker/uploads.selfhost.compose.yml",
-        "ciSteps": "ci/uploads.integration-steps.yml",
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
         "workspaces": [],
         "scripts": {},
         "verify": null

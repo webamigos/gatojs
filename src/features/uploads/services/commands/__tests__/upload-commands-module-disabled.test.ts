@@ -74,7 +74,7 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("../../storage", () => ({ deleteObject: mockDeleteObject }));
+vi.mock("@/features/storage/api", () => ({ deleteObject: mockDeleteObject }));
 vi.mock("next-intl/server", async () => {
   const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
   return createUploadsIntlMock({
