@@ -3,7 +3,11 @@ import { JobFailure } from "@/shared/lib/jobs";
 import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
-import { deleteObject, listObjectPrefixes, listObjects } from "../storage";
+import {
+  deleteObject,
+  listObjectPrefixes,
+  listObjects,
+} from "@/features/storage/api";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
 const ORGANIZATION_ID_PATTERN = /^[a-z0-9]{20,32}$/;
