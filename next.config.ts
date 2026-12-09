@@ -7,6 +7,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   output: "standalone",
   agentRules: false,
+  experimental: { agentUpgrade: false },
   serverExternalPackages: ["bullmq", "ioredis"],
   transpilePackages: ["@gatojs/env", "@gatojs/observability"],
   async headers() {
