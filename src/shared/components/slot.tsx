@@ -4,7 +4,11 @@ import { moduleSlots } from "@/modules.generated";
 import { SlotErrorBoundary } from "@/shared/components/slot-error-boundary";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { logger } from "@/shared/lib/logger";
-import { visibleContributions } from "@/shared/lib/modules/slot-access";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
+import {
+  slotEntryData,
+  visibleContributions,
+} from "@/shared/lib/modules/slot-access";
 import type {
   ServerSlotId,
   SlotComponentProps,
@@ -33,6 +37,18 @@ export async function Slot<Id extends ServerSlotId>({
   const props: SlotComponentProps = context;
   const settled = await Promise.allSettled(
     contributions.map((contribution) => contribution.component()),
+  );
+  devtoolsProbe.record("slot", () =>
+    slotEntryData(
+      moduleSlots,
+      id,
+      viewer,
+      new Set(
+        contributions
+          .filter((_, index) => settled[index].status === "rejected")
+          .map((contribution) => contribution.id),
+      ),
+    ),
   );
   const loaded = settled.flatMap((result, index): LoadedContribution[] => {
     const contributionId = contributions[index].id;
