@@ -34,8 +34,10 @@ vi.mock(
     (await import("./users-translations-double")).nextIntlServerDouble,
 );
 vi.mock("@/i18n/routing", () => ({
-  redirect: vi.fn(() => {
-    throw new Error("NEXT_REDIRECT");
+  redirect: vi.fn(({ href }: { href: string }) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: `NEXT_REDIRECT;replace;${href};307;`,
+    });
   }),
 }));
 vi.mock("@/shared/lib/mailer", () => ({
@@ -195,18 +197,30 @@ describe("users.set-role: concurrency on real Postgres", () => {
       const headersOfA = await headersFor(world.admin.id, world.orgA.id);
       const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
 
-      const [aDemotesB, bDemotesA] = await Promise.all([
+      const settled = await Promise.allSettled([
         setRole(headersOfA, world.otherAdmin.id, "user"),
         setRole(headersOfB, world.admin.id, "user"),
       ]);
 
-      const results = [aDemotesB, bDemotesA];
-      expect(results.filter((result) => result.success)).toHaveLength(1);
-      const loser = results.find((result) => !result.success);
-      expect([
-        FAILURES.lastAdmin[locale],
-        FAILURES.denied[locale],
-      ]).toContainEqual(loser);
+      const winners = settled.filter(
+        (outcome) => outcome.status === "fulfilled" && outcome.value.success,
+      );
+      expect(winners).toHaveLength(1);
+      const [aOutcome, bOutcome] = settled;
+      const loser = settled.find((outcome) => !winners.includes(outcome));
+      // WHY: the winner purges the loser session mid-request, so the loser may
+      // redirect to sign-in or fail inside the auth session lookup (generic code).
+      if (loser?.status === "rejected") {
+        expect(loser.reason).toMatchObject({
+          digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+        });
+      } else {
+        expect([
+          FAILURES.lastAdmin[locale],
+          FAILURES.denied[locale],
+          FAILURES.setRoleFailed[locale],
+        ]).toContainEqual(loser?.value);
+      }
       const roles = [
         await roleOf(world.admin.id),
         await roleOf(world.otherAdmin.id),
@@ -214,10 +228,10 @@ describe("users.set-role: concurrency on real Postgres", () => {
       expect(roles.filter((role) => role === "admin")).toHaveLength(1);
       expect(roles.filter((role) => role === "user")).toHaveLength(1);
       expect(await roleOf(world.otherAdmin.id)).toBe(
-        aDemotesB.success ? "user" : "admin",
+        winners.includes(aOutcome) ? "user" : "admin",
       );
       expect(await roleOf(world.admin.id)).toBe(
-        bDemotesA.success ? "user" : "admin",
+        winners.includes(bOutcome) ? "user" : "admin",
       );
     }
   });
@@ -528,11 +542,14 @@ describe("users.set-role: negative cases on real Postgres", () => {
   });
 
   it("a request without a session fails without a stored change", async () => {
-    const result = await as(new Headers(), () =>
-      setUserRoleCommand({ userId: world.target.id, role: "admin" }),
-    );
+    await expect(
+      as(new Headers(), () =>
+        setUserRoleCommand({ userId: world.target.id, role: "admin" }),
+      ),
+    ).rejects.toMatchObject({
+      digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+    });
 
-    expect(result.success).toBe(false);
     expect(await roleOf(world.target.id)).toBe("user");
   });
 
