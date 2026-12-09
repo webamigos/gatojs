@@ -1,0 +1,138 @@
+export const DEVTOOLS_KINDS = [
+  "command",
+  "event",
+  "context",
+  "permission",
+  "query",
+  "tenant-scope",
+  "request",
+  "log",
+  "slot",
+  "override",
+] as const;
+
+export type DevtoolsCoreKind = (typeof DEVTOOLS_KINDS)[number];
+
+export function isCoreKind(kind: string): kind is DevtoolsCoreKind {
+  return (DEVTOOLS_KINDS as readonly string[]).includes(kind);
+}
+
+export interface DevtoolsEntry {
+  seq: number;
+  at: string;
+  session: string | null;
+  requestId: string | null;
+  page: string | null;
+  kind: string;
+  module: string | null;
+  durationMs: number | null;
+  data: unknown;
+}
+
+export interface CommandEntryData {
+  key: string;
+  module: string;
+  access: "module" | "global-admin" | "session";
+  permission: string | null;
+  input: unknown;
+  confirmationPassed: boolean;
+  serviceMode: boolean;
+  steps: { name: string; durationMs: number; changed?: boolean }[];
+  success: boolean;
+  code: string | null;
+  error: string | null;
+  thrown: { name: string; message: string } | null;
+  failedAt: string | null;
+  organizationId: string | null;
+  userId: string | null;
+}
+
+export interface EventEntryData {
+  name: string;
+  organizationId: string | null;
+  actorUserId: string | null;
+  serviceMode: boolean;
+  payload: unknown;
+  depth: number;
+  rejected: "unknown-event" | "invalid-payload" | "depth-exceeded" | null;
+  subscribers: {
+    id: string;
+    module: string;
+    durationMs: number;
+    outcome: "ok" | "error" | "queued";
+    error?: { name: string; message: string };
+    job?: string;
+  }[];
+}
+
+export interface ContextEntryData {
+  outcome: "ok" | "no-organization";
+  userId: string | null;
+  organizationId: string | null;
+  orgRole: string | null;
+  userRole: string | null;
+  serviceMode: boolean;
+}
+
+export interface PermissionEntryData {
+  source:
+    "can" | "canAccessModule" | "requireModuleAccess" | "checkModuleAccess";
+  key: string;
+  userRole: string;
+  orgRole: string | null;
+  allowed: boolean;
+  reason:
+    | "global-admin"
+    | "default-roles"
+    | "no-org-role"
+    | "module-public"
+    | "module-roles"
+    | "admin-only"
+    | "multi-org-roles"
+    | "unknown-permission"
+    | "module-unknown";
+}
+
+export interface QueryEntryData {
+  sql: string;
+  durationMs: number;
+  target: string | null;
+  params?: unknown;
+}
+
+export interface TenantScopeEntryData {
+  model: string;
+  operation: string;
+  outcome: "refused" | "bypass";
+  reason: string | null;
+}
+
+export interface RequestEntryData {
+  method: string;
+  path: string;
+  route: string | null;
+  status: number | null;
+  type: "page" | "rsc" | "action" | "route-handler" | "other";
+  actionId: string | null;
+}
+
+export interface LogEntryData {
+  level: "debug" | "info" | "warn" | "error";
+  message: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface SlotEntryData {
+  slot: string;
+  contributions: {
+    id: string;
+    rendered: boolean;
+    reason: "module-disabled" | "not-visible" | "roles" | "load-failed" | null;
+  }[];
+}
+
+export interface OverrideEntryData {
+  handle: string;
+  source: string | null;
+  outcome: "applied" | "core" | "fallback";
+}
