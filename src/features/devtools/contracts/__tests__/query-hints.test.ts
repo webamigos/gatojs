@@ -50,6 +50,13 @@ describe("normalizeSqlShape", () => {
     );
   });
 
+  it("replaces a decimal literal with one placeholder", () => {
+    expect(normalizeSqlShape("SELECT 1.25")).toBe("SELECT ?");
+    expect(normalizeSqlShape("SELECT * FROM T WHERE X > 10.125")).toBe(
+      "SELECT * FROM T WHERE X > ?",
+    );
+  });
+
   it("gives two queries differing only in literals the same shape", () => {
     expect(
       normalizeSqlShape('SELECT * FROM "a" WHERE "x" = \'one\' AND "y" = 7'),
