@@ -9,17 +9,8 @@ const { storageRoot } = await vi.hoisted(async () => {
   return { storageRoot: mkdtempSync(`${tmpdir()}/gato-orphans-`) };
 });
 
-vi.mock("@/env", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/env")>();
-  return {
-    ...original,
-    env: {
-      ...original.env,
-      STORAGE_PROVIDER: "local",
-      STORAGE_LOCAL_PATH: storageRoot,
-    },
-  };
-});
+vi.stubEnv("STORAGE_PROVIDER", "local");
+vi.stubEnv("STORAGE_LOCAL_PATH", storageRoot);
 
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
@@ -28,7 +19,12 @@ import {
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
-import { getObject, putObject } from "../../storage";
+import {
+  getObject,
+  organizationScope,
+  putObject,
+  withoutStorageScope,
+} from "@/features/storage/api";
 import { deleteOrphanedUploads } from "../delete-orphaned-uploads";
 
 const ENQUEUED_AT = new Date("2026-06-02T12:00:00.000Z");
@@ -40,7 +36,9 @@ let orgA: { id: string };
 let orgB: { id: string };
 
 async function putAt(key: string, modifiedAt: Date): Promise<void> {
-  await putObject(key, new TextEncoder().encode("x"), "text/plain");
+  await withoutStorageScope("test setup", (provider) =>
+    provider.put(key, new TextEncoder().encode("x"), "text/plain"),
+  );
   await utimes(path.join(storageRoot, key), modifiedAt, modifiedAt);
 }
 
@@ -61,7 +59,10 @@ function addRow(organizationId: string, key: string): Promise<unknown> {
 }
 
 async function exists(key: string): Promise<boolean> {
-  return (await getObject(key)) !== null;
+  return withoutStorageScope(
+    "test assertion",
+    async (provider) => (await provider.get(key)) !== null,
+  );
 }
 
 function runFor(organizationId: string, maxObjectsPerRun = 100) {
@@ -95,7 +96,7 @@ afterAll(async () => {
 
 describe("deleteOrphanedUploads with Postgres and local storage", () => {
   it("deletes only the old object without a row and keeps referenced, young and boundary objects", async () => {
-    const prefix = `orgs/${orgA.id}`;
+    const prefix = `orgs/${orgA.id}/editor-image`;
     await putAt(`${prefix}/orphan.txt`, OLD);
     await putAt(`${prefix}/referenced.txt`, OLD);
     await putAt(`${prefix}/young.txt`, YOUNG);
@@ -111,23 +112,23 @@ describe("deleteOrphanedUploads with Postgres and local storage", () => {
   });
 
   it("leaves every object of another organization and of a longer sibling id untouched", async () => {
-    await putAt(`orgs/${orgA.id}/orphan.txt`, OLD);
-    await putAt(`orgs/${orgA.id}/young.txt`, YOUNG);
-    await putAt(`orgs/${orgA.id}x/orphan.txt`, OLD);
-    await putAt(`orgs/${orgB.id}/orphan.txt`, OLD);
-    await putAt(`orgs/${orgB.id}/young.txt`, YOUNG);
+    await putAt(`orgs/${orgA.id}/editor-image/orphan.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/young.txt`, YOUNG);
+    await putAt(`orgs/${orgA.id}x/editor-image/orphan.txt`, OLD);
+    await putAt(`orgs/${orgB.id}/editor-image/orphan.txt`, OLD);
+    await putAt(`orgs/${orgB.id}/editor-image/young.txt`, YOUNG);
 
     await runFor(orgA.id);
 
-    expect(await exists(`orgs/${orgA.id}/orphan.txt`)).toBe(false);
-    expect(await exists(`orgs/${orgA.id}/young.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgA.id}x/orphan.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgB.id}/orphan.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgB.id}/young.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}/editor-image/orphan.txt`)).toBe(false);
+    expect(await exists(`orgs/${orgA.id}/editor-image/young.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}x/editor-image/orphan.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgB.id}/editor-image/orphan.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgB.id}/editor-image/young.txt`)).toBe(true);
   });
 
   it("deletes an old object of the organization whose key has a row only in another organization", async () => {
-    const key = `orgs/${orgA.id}/shared.txt`;
+    const key = `orgs/${orgA.id}/editor-image/shared.txt`;
     await putAt(key, OLD);
     await addRow(orgB.id, key);
 
@@ -137,27 +138,41 @@ describe("deleteOrphanedUploads with Postgres and local storage", () => {
   });
 
   it("deletes nothing and fails without retry when planned deletions exceed the limit", async () => {
-    await putAt(`orgs/${orgA.id}/1.txt`, OLD);
-    await putAt(`orgs/${orgA.id}/2.txt`, OLD);
-    await putAt(`orgs/${orgA.id}/3.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/1.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/2.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/3.txt`, OLD);
 
     await expect(runFor(orgA.id, 2)).rejects.toMatchObject({
       name: "JobFailure",
       retryable: false,
     });
 
-    expect(await exists(`orgs/${orgA.id}/1.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgA.id}/2.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgA.id}/3.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}/editor-image/1.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}/editor-image/2.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}/editor-image/3.txt`)).toBe(true);
   });
 
   it("deletes both orphans when their count equals the limit", async () => {
-    await putAt(`orgs/${orgA.id}/1.txt`, OLD);
-    await putAt(`orgs/${orgA.id}/2.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/1.txt`, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/2.txt`, OLD);
 
     await runFor(orgA.id, 2);
 
-    expect(await exists(`orgs/${orgA.id}/1.txt`)).toBe(false);
-    expect(await exists(`orgs/${orgA.id}/2.txt`)).toBe(false);
+    expect(await exists(`orgs/${orgA.id}/editor-image/1.txt`)).toBe(false);
+    expect(await exists(`orgs/${orgA.id}/editor-image/2.txt`)).toBe(false);
+  });
+
+  it("leaves an object another module wrote through the storage api in its own namespace", async () => {
+    const scope = organizationScope({ organizationId: orgA.id });
+    const key = `orgs/${orgA.id}/exports/r.csv`;
+    await putObject(scope, key, new TextEncoder().encode("x"), "text/csv");
+    await utimes(path.join(storageRoot, key), OLD, OLD);
+    await putAt(`orgs/${orgA.id}/editor-image/orphan.png`, OLD);
+
+    await runFor(orgA.id);
+
+    expect(await exists(key)).toBe(true);
+    expect(await exists(`orgs/${orgA.id}/editor-image/orphan.png`)).toBe(false);
+    expect(await getObject(scope, key)).not.toBeNull();
   });
 });

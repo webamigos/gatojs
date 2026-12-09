@@ -8,11 +8,15 @@ const { storageRoot } = await vi.hoisted(async () => {
   return { storageRoot: mkdtempSync(`${tmpdir()}/gato-storage-list-`) };
 });
 
-vi.mock("@/env", () => ({
-  env: { STORAGE_PROVIDER: "local", STORAGE_LOCAL_PATH: storageRoot },
-}));
+import { createObjectStorage } from "../storage";
 
-import { listObjectPrefixes, listObjects, putObject } from "../storage";
+const storage = createObjectStorage({
+  STORAGE_PROVIDER: "local",
+  STORAGE_LOCAL_PATH: storageRoot,
+});
+const putObject = storage.put.bind(storage);
+const listObjects = storage.list.bind(storage);
+const listObjectPrefixes = storage.listPrefixes.bind(storage);
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 

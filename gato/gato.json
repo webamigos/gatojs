@@ -1,5 +1,5 @@
 {
-  "version": "0.102.0",
+  "version": "0.103.0",
   "repo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 14,
   "gatoOnly": [
@@ -55,9 +55,9 @@
     "src/test/integration/__tests__/database-url.test.ts",
     "README.md",
     "docker/jobs.selfhost.compose.yml",
-    "docker/uploads.compose.yml",
-    "docker/uploads.selfhost.compose.yml",
-    "ci/uploads.integration-steps.yml",
+    "docker/storage.compose.yml",
+    "docker/storage.selfhost.compose.yml",
+    "ci/storage.integration-steps.yml",
     "deploy/helm/gatojs/Chart.yaml",
     "deploy/helm/gatojs/values.yaml"
   ],

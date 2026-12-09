@@ -7,8 +7,11 @@ import {
   IGNORE,
   makeTaggedKit,
   makeTempDir,
+  OLD_STORE_PATH,
+  prepareSplitProject,
   removeTempDirs,
   snapshotDir,
+  STORE_PATH,
 } from "../../__tests__/helpers.js";
 import { cloneSourceVersion } from "../../source/fetch.js";
 import { spawnRunner } from "../../process/runner.js";
@@ -259,5 +262,30 @@ describe("update: błąd zapisu cofa wszystkie zmiany", () => {
     expect((await stat(join(dir, BIN))).mode & 0o777).toBe(0o644);
     expect(await snapshotDir(dir, IGNORE)).toEqual(before);
     expect(cleanupWarnings()).toEqual([]);
+  });
+});
+
+describe("update: a failed write rolls back a newly installed module", () => {
+  it("state write fails with ENOSPC: the new module's files and directory are gone, the old file is back, the state is as before", async () => {
+    const setup = await prepareSplitProject({});
+    const before = await snapshotDir(setup.dir, IGNORE);
+    failures.halfWritePath = join(setup.dir, ".gato/state.json");
+
+    await expect(run(setup)).rejects.toThrow(
+      `brak miejsca na dysku\n${UNDO_HINT}`,
+    );
+
+    expect(existsSync(join(setup.dir, STORE_PATH))).toBe(false);
+    expect(existsSync(join(setup.dir, "src/features/storage"))).toBe(false);
+    expect(await readFile(join(setup.dir, OLD_STORE_PATH), "utf8")).toBe(
+      "export const store = new Map();\n",
+    );
+    expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
+    expect(
+      JSON.parse(await readFile(join(setup.dir, ".gato/state.json"), "utf8"))
+        .modules.storage,
+    ).toBeUndefined();
+    expect(cleanupWarnings()).toEqual([]);
+    expect(runner).not.toHaveBeenCalled();
   });
 });

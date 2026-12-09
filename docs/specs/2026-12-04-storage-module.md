@@ -1,9 +1,8 @@
 # A `storage` module extracted from `uploads`
 
-Date: 2026-12-04, against `main` at `94a2267b` (GatoJS `0.75.0`, `core` `0.59.1`, `uploads` `0.8.2`). Drafted by an agent for Patryk.
-Status: **accepted; the owner took the recommendations of section 11 on 2026-12-05.**
-The plan is [`2026-12-04-storage-module.md`](../plans/2026-12-04-storage-module.md). The ADR number used below, ADR-82, is provisional:
-the user-suspension plan also names 82 as "next free at merge", so whichever merges second takes the next free number.
+Date: 2026-12-04, refreshed 2026-12-08 against `main` at `fe359f2e` (GatoJS `0.102.0`, `core` `0.62.3`, `uploads` `0.9.1`, `gato-cli` `0.25.2`, `create-gato-app` `0.4.8`; `storage` does not exist yet). First drafted against `94a2267b` (GatoJS `0.75.0`). Drafted by an agent for Patryk.
+Status: **accepted; the owner took the recommendations of section 11 on 2026-12-05; refreshed for `main` `0.102.0` with three owner decisions on 2026-12-08 (section 12).**
+The plan is [`2026-12-04-storage-module.md`](../plans/2026-12-04-storage-module.md). The ADR number is ADR-91 (fixed by the owner on 2026-12-08; ADR-82 is now account suspension and the highest used number is 90).
 
 ## 1. Owner brief (ClickUp DEV-917)
 
@@ -34,7 +33,7 @@ Acceptance: a project with only `storage` passes `verify` and can write and read
 - `src/features/uploads/**` (all of `module.ts`, `env.ts`, `events.ts`, `jobs.ts`, `extension-points.json`, `contracts/storage.types.ts`,
   `services/{storage,storage-env,local-storage,s3-storage,path-inside,content-disposition,read-upload,upload-purposes}.ts`,
   `services/commands/{create-upload,upload-commands}.ts`, `services/jobs/*.ts` and the test file list), `src/app/api/uploads/**`.
-- `gato/modules/*.json`, `kit/modules/*.json`, `gato/gato.json`, `kit/kit.json`, `.gato/state.json`, `mutation-gate.json`,
+- `gato/modules/*.json`, `gato/gato.json`, `.gato/state.json`, `mutation-gate.json`,
   `src/server-registry.generated.ts`, `src/modules.data.generated.ts`, `src/modules.generated.ts`, `src/instrumentation.ts`,
   `src/shared/lib/modules/{require-module-enabled,define-module,gato-config}.ts`, `src/shared/lib/tenant-scope/`,
   `.github/workflows/gatojs.yml`, `.env.example`, `Dockerfile`, `docker-compose.selfhost.yml`, `deploy/helm/gatojs/templates/worker-deployment.yaml`.
@@ -82,12 +81,12 @@ Non-goals (v1, `storage` `0.1.0`):
 
 ## 5. What exists today (facts)
 
-- `uploads` `0.8.2` (`gato/modules/uploads.json`) owns, in one manifest: `prisma/schema/uploads.prisma`, `src/features/uploads/**`,
+- `uploads` `0.9.1` (`gato/modules/uploads.json`, `requiresCore` `>=0.61.0`) owns, in one manifest: `prisma/schema/uploads.prisma`, `src/features/uploads/**`,
   `src/app/api/uploads/**`, `docker/uploads.compose.yml`, `docker/uploads.selfhost.compose.yml`, `ci/uploads.integration-steps.yml`;
   the dependencies `@aws-sdk/client-s3`, `file-type`, `sharp`; the nine env variables `STORAGE_PROVIDER`, `STORAGE_LOCAL_PATH`,
   `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_SESSION_TOKEN`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`; `requires: []`.
-  `kit/modules/uploads.json` is the compatibility stub (`requires` only), and both directories carry every module, so every manifest
-  change is made twice (`gato/modules`, `kit/modules`); `packages/gato-cli/src/source/config.ts` reads `gato/modules` first.
+  The `kit/` directory no longer exists (#311, ADR-80 amended): manifests live only in `gato/modules`; `packages/gato-cli/src/source/config.ts`
+  keeps a legacy `kit/modules` read for old sources, which this work does not touch. `@aws-sdk/client-s3` is `^3.1184.0`.
 - The storage layer is already separable. `src/features/uploads/services/storage.ts` builds one cached `ObjectStorage` from `@/env`
   (`createObjectStorage(config)`, `cachedStorage`) and exports `putObject`, `getObject`, `deleteObject`, `listObjects`,
   `listObjectPrefixes`, all taking a **raw key string**. `local-storage.ts` rejects a key with a NUL, an absolute path, or a `..`
@@ -142,7 +141,7 @@ Numbered; open ones refer to section 11.
 
 ### 6.1 Identity, files and dependency direction
 
-**D1.** New module `storage` (`gato/modules/storage.json`, `kit/modules/storage.json`), version `0.1.0`, stability `experimental`
+**D1.** New module `storage` (`gato/modules/storage.json`, with `requiresCore` `>=0.61.0` like `uploads`), version `0.1.0`, stability `experimental`
 (Q15). `src/features/storage/module.ts`: `defineModule({ key: "storage", nav: [], routePrefixes: [] })`, like `encryption`. No
 `prisma`, no `src/app/**`, no `i18n` (it has no user-visible text), no events and no commands.
 
@@ -349,7 +348,7 @@ leaves its objects until the `uploads` deleted-organization sweep (or a module's
 
 ### 10.1 What `gato update` does today and what must change (Q1)
 
-For a project on `0.75.0` with `uploads` `0.8.2`, updating to the release with `storage` today stops: `assertRequirementsInstalled`
+For a project on `0.75.0` with `uploads` `0.8.2` (the case this work was first written for; a project on `0.102.0` with `uploads` `0.9.1` behaves the same), updating to the release with `storage` today stops: `assertRequirementsInstalled`
 throws because `uploads` now `requires` `storage` and `storage` is not in `state.modules`. Without that requirement the update would
 **delete** the moved files (target snapshot built from `uploads` only has no `src/features/storage/**`, so the old paths read as
 removed). So a CLI change ships in the same release (the target bundle runs the update):
@@ -375,11 +374,12 @@ stale entry in `state.ejected` that `doctor --files` reports as `staleEjected`. 
 
 ### 10.2 Versions and release
 
-`storage` `0.1.0`; `uploads` `0.8.2` -> `0.9.0` (new `requires`, files and env leave the manifest); `core` a patch only if a core fixture test
-changes (the lesson `a-new-kit-module-reaches-core-fixtures`: hard-coded module lists, `selfhost-stack`, `env-example-passes-validation`);
-`packages/gato-cli` (the update change) and `packages/create-gato-app` (the wizard condition) per their conventions. The bundle
-`.gato/bin/gato.mjs` is rebuilt in the CLI commit. Because every merge to `main` can release, the tasks land on an integration branch
-`feat/storage-module` and merge to `main` once after T5 (the raw API in `api.ts` and the CLI change must not release separately).
+Decided by: owner, 2026-12-08. The integration branch `feat/storage-module` follows ADR-87: task PRs merge into it with no version bump, and one
+version PR on the branch, before the merge to `main`, bumps everything once: `storage` `0.1.0`; `uploads` the next minor after `0.9.1` (new `requires`,
+files and env leave the manifest); `packages/gato-cli` a minor (the update change); `packages/create-gato-app` a patch (the wizard condition);
+`core` a patch only if a core fixture test changed (lesson `a-new-kit-module-reaches-core-fixtures`: hard-coded module lists, `selfhost-stack`,
+`env-example-passes-validation`). The bundle `.gato/bin/gato.mjs` is rebuilt in the CLI commit. The branch merges to `main` once after T5 and the
+version PR (the raw API in `api.ts` and the CLI change must not release separately).
 
 ### 10.3 CI assemble matrix (`.github/workflows/gatojs.yml`, `src/__tests__/gatojs-workflow-matrix.test.ts`)
 
@@ -409,7 +409,7 @@ providers) are part of T4 (AGENTS.md: every new query or command on domain data 
 ### 10.6 Docs and website
 
 In this repository: `docs/self-hosting.md` (wording: "files (`uploads`)" -> "`storage`, used by `uploads`"; volume and backup commands
-unchanged), `docs/19-jobs-module.md` (the storage note names `storage`), the new ADR-82 (provisional number), a lesson, the startup-check spec pointer.
+unchanged), `docs/19-jobs-module.md` (the storage note names `storage`), the new ADR-91, a lesson, the startup-check spec pointer.
 Follow-ups (not in this PR): gatojs-docs `modules/storage` (new: API, scopes, key rules, headers, testing helper, env, providers),
 `modules/uploads` (now "built on storage", migration note), the configuration reference (variables page: owner module), the upgrade
 guide; gatojs-website module list and the AI prompt.
@@ -443,7 +443,7 @@ guide; gatojs-website module list and the AI prompt.
     (job names and schedule settings are stable), **B** as a follow-up so storage-only projects get retention.
 14. **In-memory provider for other modules' tests?** Recommend **yes**, `@/features/storage/testing`, gated to `NODE_ENV=test`.
 15. **Versions and stability.** Recommend `storage` `0.1.0` with stability `experimental` (the API is new and unproven by a second
-    consumer), `uploads` `0.9.0`; promote to `stable` after the first non-`uploads` module ships on it.
+    consumer), `uploads` the next minor (see 10.2); promote to `stable` after the first non-`uploads` module ships on it.
 16. **Compatibility shim for `@/features/uploads/services/storage`?** Recommend **no**: it is not an extension point, a raw-key shim would
     reopen the isolation hole, and the release note names the new import.
 17. **CI.** Recommend the `storage` combo, the `uploads` combo asserting both modules, the `reports` fixture for storage-only and `all`.
@@ -465,4 +465,14 @@ quotas and usage per organization; an avatars feature on `global/avatars/`; a mi
 4. **P4 `uploads` on `storage`:** scoped calls, orphan job narrowed, worker safety, headers helper (T5, T6).
 5. **P5 Helpers and proof:** in-memory provider, storage-only fixture (T7).
 6. **P6 Release plumbing:** CI, wizard, gate, README (T8).
-7. **P7 Docs:** ADR-82 (provisional number), lessons, docs, follow-ups (T9).
+7. **P7 Docs:** ADR-91, lessons, docs, follow-ups (T9).
+
+## 12. Owner decisions of 2026-12-08 (refresh for `main` 0.102.0)
+
+- **R1. Versions.** Decided by: owner, 2026-12-08. ADR-87 mode: no version bump in a task PR; one version PR on `feat/storage-module` before the merge to `main` (section 10.2).
+- **R2. Moved gate entries.** Decided by: owner, 2026-12-08. Agents re-key the existing `mutation-gate.json` `allowed` entries and the `ratchet-floor.json`
+  `allowedPerFile` and `critical` entries to the new paths in the same PR (same count, same mutants), flagged for owner approval in the PR. No new `allowed`
+  entry is added; a new surviving mutant is removed by a code change. Adding `src/features/storage/services/` to `critical` only tightens the floor.
+- **R3. User-visible upload failures.** Decided by: owner, 2026-12-08. A new failure of the `uploads` route handler returns `{ error: "<code>" }` in the body
+  (ADR-88 style, like `not_found`, `too_large`) and the code has `errors.*` keys in `uploads/i18n/{en,pl}.json`. Command results use `failure(code)` / `codedError`.
+  `storage` has no user-visible text; its error messages are internal English.
