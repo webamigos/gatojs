@@ -1,6 +1,6 @@
 {
   "name": "uploads",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Organization files on disk or in S3 storage",
   "requiresCore": ">=0.61.0",
   "requires": ["storage"],
