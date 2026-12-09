@@ -1,5 +1,10 @@
 import type { CommandEntryData } from "@/shared/lib/devtools/kinds";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
+import {
+  snapshot,
+  summarizeThrown,
+  type ThrownSummary,
+} from "@/shared/lib/devtools/safe-copy";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { OperationResult } from "@/shared/types/common";
 import type { Command, CommandInput, CommandSchema } from "./define-command";
@@ -45,19 +50,13 @@ function timedStep(
   return { name, durationMs: performance.now() - startedAt, changed };
 }
 
-function thrownSummary(error: unknown): { name: string; message: string } {
-  return error instanceof Error
-    ? { name: error.name, message: error.message }
-    : { name: "Error", message: String(error) };
-}
-
 export function createCommandTrace(command: TracedCommand): CommandTrace {
   const steps: RecordedStep[] = [];
   let session: OrgContext | null = null;
   let confirmationPassed = false;
-  let input: CommandInput | null = null;
+  let input: unknown = null;
   let failedAt: string | null = null;
-  let thrown: { name: string; message: string } | null = null;
+  let thrown: ThrownSummary | null = null;
 
   return {
     async step(name, run, changedBy) {
@@ -79,13 +78,13 @@ export function createCommandTrace(command: TracedCommand): CommandTrace {
       confirmationPassed = true;
     },
     parsed(parsedInput) {
-      input = parsedInput;
+      input = snapshot(parsedInput);
     },
     rejectedAt(step) {
       failedAt = step;
     },
     thrown(error) {
-      thrown = thrownSummary(error);
+      thrown = summarizeThrown(error);
     },
     record(result) {
       devtoolsProbe.record("command", () => ({

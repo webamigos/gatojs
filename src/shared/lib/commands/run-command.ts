@@ -270,12 +270,17 @@ async function runWithErrorHandling(
     return await execute(command, input, confirmation, trace);
   } catch (error) {
     trace.thrown(error);
-    return handleCommandError(
-      error,
-      command.failureCode === undefined
-        ? command.failureMessage
-        : { code: command.failureCode },
-    );
+    try {
+      return handleCommandError(
+        error,
+        command.failureCode === undefined
+          ? command.failureMessage
+          : { code: command.failureCode },
+      );
+    } catch (rethrown) {
+      trace.record({ success: false });
+      throw rethrown;
+    }
   }
 }
 

@@ -5,6 +5,7 @@ import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
 import { jobOrigin } from "@/shared/lib/jobs/origin";
 import type { EventEntryData } from "@/shared/lib/devtools/kinds";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
+import { snapshot, summarizeThrown } from "@/shared/lib/devtools/safe-copy";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import {
@@ -178,8 +179,14 @@ function subscribersByEvent(
 
 type SubscriberRecord = EventEntryData["subscribers"][number];
 
+interface EventIdentity {
+  organizationId: string;
+  actorUserId: string | null;
+  serviceMode?: boolean;
+}
+
 interface EmittedEvent {
-  origin: EventOrigin;
+  identity: EventIdentity;
   name: string;
   payload: unknown;
   depth: number;
@@ -192,20 +199,14 @@ function recordEvent(
 ): void {
   devtoolsProbe.record("event", () => ({
     name: emitted.name,
-    organizationId: emitted.origin.organizationId,
-    actorUserId: emitted.origin.actorUserId,
-    serviceMode: emitted.origin.serviceMode === true,
-    payload: emitted.payload,
+    organizationId: emitted.identity.organizationId,
+    actorUserId: emitted.identity.actorUserId,
+    serviceMode: emitted.identity.serviceMode === true,
+    payload: snapshot(emitted.payload),
     depth: emitted.depth,
     rejected,
     subscribers: [...subscribers],
   }));
-}
-
-function thrownSummary(error: unknown): { name: string; message: string } {
-  return error instanceof Error
-    ? { name: error.name, message: error.message }
-    : { name: "Error", message: String(error) };
 }
 
 function canonical(value: unknown): unknown {
@@ -266,12 +267,20 @@ export function createEventBus(input: EventBusInput): EventBus {
       const depth = depthStorage.getStore() ?? 0;
       const schema = schemas.get(name);
       if (schema === undefined) {
-        recordEvent({ origin, name, payload, depth }, "unknown-event", []);
+        recordEvent(
+          { identity: origin, name, payload, depth },
+          "unknown-event",
+          [],
+        );
         throw new EventError(`unknown event: ${name}`);
       }
       const parsed = schema.safeParse(payload);
       if (!parsed.success) {
-        recordEvent({ origin, name, payload, depth }, "invalid-payload", []);
+        recordEvent(
+          { identity: origin, name, payload, depth },
+          "invalid-payload",
+          [],
+        );
         throw new EventError(`invalid payload for ${name}`, {
           cause: parsed.error,
         });
@@ -283,7 +292,7 @@ export function createEventBus(input: EventBusInput): EventBus {
         serviceMode: origin.serviceMode === true,
         payload: deepFreeze(parsed.data),
       });
-      const emitted = { origin, name, payload: event.payload, depth };
+      const emitted = { identity: event, name, payload: event.payload, depth };
       if (depth >= MAX_EVENT_DEPTH) {
         recordEvent(emitted, "depth-exceeded", []);
         logger.error("Event depth exceeded", {
@@ -294,33 +303,38 @@ export function createEventBus(input: EventBusInput): EventBus {
         });
         return;
       }
+      const recording = devtoolsProbe.isActive();
       const delivered: SubscriberRecord[] = [];
       for (const { module, subscriber } of subscribers.get(name) ?? []) {
-        const startedAt = performance.now();
-        const queuedJob = isQueuedSubscriber(subscriber)
-          ? subscriber.queued.job
-          : undefined;
+        const startedAt = recording ? performance.now() : 0;
+        const record = (
+          outcome: () => Omit<SubscriberRecord, "id" | "module" | "durationMs">,
+        ) => {
+          if (recording) {
+            delivered.push({
+              id: subscriber.id,
+              module,
+              durationMs: performance.now() - startedAt,
+              ...outcome(),
+            });
+          }
+        };
         try {
           await depthStorage.run(depth + 1, () =>
             isQueuedSubscriber(subscriber)
               ? deliverQueued(input.enqueueJob, subscriber, event)
               : subscriber.run(event),
           );
-          delivered.push({
-            id: subscriber.id,
-            module,
-            durationMs: performance.now() - startedAt,
-            outcome: queuedJob === undefined ? "ok" : "queued",
-            job: queuedJob,
-          });
+          record(() =>
+            isQueuedSubscriber(subscriber)
+              ? { outcome: "queued", job: subscriber.queued.job }
+              : { outcome: "ok" },
+          );
         } catch (error) {
-          delivered.push({
-            id: subscriber.id,
-            module,
-            durationMs: performance.now() - startedAt,
+          record(() => ({
             outcome: "error",
-            error: thrownSummary(error),
-          });
+            error: summarizeThrown(error),
+          }));
           logger.error("Event subscriber failed", {
             event: name,
             subscriber: subscriber.id,
