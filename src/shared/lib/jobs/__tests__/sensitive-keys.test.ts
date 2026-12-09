@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fc, test } from "@fast-check/vitest";
 import { isSensitiveKey, SENSITIVE_KEY_PATTERN } from "@/shared/lib/jobs";
+import { isSensitiveKey as sharedIsSensitiveKey } from "@/shared/lib/redaction/sensitive-keys";
 
 const SENSITIVE_WORDS = [
   "password",
@@ -23,6 +24,14 @@ describe("SENSITIVE_KEY_PATTERN", () => {
 });
 
 describe("isSensitiveKey", () => {
+  it("is the shared redaction predicate", () => {
+    expect(isSensitiveKey).toBe(sharedIsSensitiveKey);
+  });
+
+  it.each(["hashedKey", "api-key", "privateKey"])("%s is sensitive", (key) => {
+    expect(isSensitiveKey(key)).toBe(true);
+  });
+
   it.each([
     "password",
     "PASSWORD",

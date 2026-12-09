@@ -336,6 +336,9 @@ describe("createJobRegistry: payload joba", () => {
     "clientSecret",
     "authorization",
     "Cookie",
+    "hashedKey",
+    "api-key",
+    "privateKey",
   ])("klucz payloadu %s wygląda na wrażliwy", (key) => {
     expect(
       jobProblems({
