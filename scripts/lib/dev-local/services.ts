@@ -18,7 +18,7 @@ export function servicesFor(
   if (modules.includes("jobs")) {
     services.push("redis");
   }
-  if (modules.includes("uploads") && env.STORAGE_PROVIDER === "s3") {
+  if (modules.includes("storage") && env.STORAGE_PROVIDER === "s3") {
     services.push("minio", "minio-init");
   }
   return services;

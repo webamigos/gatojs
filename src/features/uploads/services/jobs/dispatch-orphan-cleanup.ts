@@ -3,7 +3,8 @@ import { JobFailure } from "@/shared/lib/jobs";
 import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
-import { deleteObject, listObjectPrefixes, listObjects } from "../storage";
+import { withoutStorageScope } from "@/features/storage/api";
+import type { ObjectStorage } from "@/features/storage/api";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
 const ORGANIZATION_ID_PATTERN = /^[a-z0-9]{20,32}$/;
@@ -15,11 +16,13 @@ interface OrphanSettings {
   purgeDeletedOrganizations: boolean;
 }
 
-async function listOrganizationIdsInStorage(): Promise<string[]> {
+async function listOrganizationIdsInStorage(
+  provider: ObjectStorage,
+): Promise<string[]> {
   const ids: string[] = [];
   let cursor: string | undefined;
   do {
-    const page = await listObjectPrefixes(ORGANIZATIONS_PREFIX, cursor);
+    const page = await provider.listPrefixes(ORGANIZATIONS_PREFIX, cursor);
     for (const prefix of page.prefixes) {
       const id = prefix.slice(ORGANIZATIONS_PREFIX.length, -1);
       if (ORGANIZATION_ID_PATTERN.test(id)) {
@@ -31,13 +34,16 @@ async function listOrganizationIdsInStorage(): Promise<string[]> {
   return ids;
 }
 
-async function purgePrefix(prefix: string): Promise<number> {
+async function purgePrefix(
+  provider: ObjectStorage,
+  prefix: string,
+): Promise<number> {
   let deleted = 0;
   let cursor: string | undefined;
   do {
-    const page = await listObjects(prefix, cursor);
+    const page = await provider.list(prefix, cursor);
     for (const item of page.items) {
-      await deleteObject(item.key);
+      await provider.delete(item.key);
       deleted += 1;
     }
     cursor = page.cursor;
@@ -53,7 +59,23 @@ async function purgeDeletedOrganizations(
   if (organizationCount === 0) {
     return;
   }
-  const idsInStorage = await listOrganizationIdsInStorage();
+  await withoutStorageScope(
+    "uploads: sweep storage of deleted organizations",
+    (provider) =>
+      purgeOrganizationsMissingFromDatabase(
+        provider,
+        maxOrganizationsPerRun,
+        ctx,
+      ),
+  );
+}
+
+async function purgeOrganizationsMissingFromDatabase(
+  provider: ObjectStorage,
+  maxOrganizationsPerRun: number,
+  ctx: JobContext<JobScope>,
+): Promise<void> {
+  const idsInStorage = await listOrganizationIdsInStorage(provider);
   const existing = await prisma.organization.findMany({
     where: { id: { in: idsInStorage } },
     select: { id: true },
@@ -73,7 +95,10 @@ async function purgeDeletedOrganizations(
   let deletedObjects = 0;
   for (const id of planned) {
     ctx.signal.throwIfAborted();
-    deletedObjects += await purgePrefix(`${ORGANIZATIONS_PREFIX}${id}/`);
+    deletedObjects += await purgePrefix(
+      provider,
+      `${ORGANIZATIONS_PREFIX}${id}/`,
+    );
   }
   if (planned.length > 0) {
     logger.info("Purged storage of deleted organizations", {

@@ -1,33 +1,35 @@
 // @vitest-environment node
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-
-const mockEnv = vi.hoisted((): Record<string, unknown> => ({}));
-
-vi.mock("@/env", () => ({ env: mockEnv }));
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { InvalidStorageKeyError } from "../local-storage";
-import { deleteObject, getObject, putObject } from "../storage";
+import { createObjectStorage } from "../storage";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 let dir: string;
+let putObject: ReturnType<typeof createObjectStorage>["put"];
+let getObject: ReturnType<typeof createObjectStorage>["get"];
+let deleteObject: ReturnType<typeof createObjectStorage>["delete"];
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "wa-uploads-"));
-  Object.assign(mockEnv, {
+  const storage = createObjectStorage({
     STORAGE_PROVIDER: "local",
     STORAGE_LOCAL_PATH: dir,
   });
+  putObject = storage.put.bind(storage);
+  getObject = storage.get.bind(storage);
+  deleteObject = storage.delete.bind(storage);
 });
 
 afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-describe("storage przy STORAGE_PROVIDER=local z env", () => {
+describe("local storage rooted at STORAGE_LOCAL_PATH", () => {
   it("putObject zapisuje plik w katalogu STORAGE_LOCAL_PATH z env", async () => {
     await putObject("orgs/o1/test/a.txt", bytes("hi"), "text/plain");
 
@@ -52,26 +54,6 @@ describe("storage przy STORAGE_PROVIDER=local z env", () => {
     await expect(stat(join(dir, "orgs/o1/test/a.txt"))).rejects.toMatchObject({
       code: "ENOENT",
     });
-  });
-
-  it("magazyn powstaje raz na proces: zmiana env po pierwszym użyciu nie przenosi plików do innego katalogu", async () => {
-    await putObject("orgs/o1/test/first.txt", bytes("1"), "text/plain");
-    const moved = await mkdtemp(join(tmpdir(), "wa-uploads-"));
-    mockEnv.STORAGE_LOCAL_PATH = moved;
-    try {
-      await putObject("orgs/o1/test/second.txt", bytes("2"), "text/plain");
-
-      expect(await readFile(join(dir, "orgs/o1/test/second.txt"), "utf8")).toBe(
-        "2",
-      );
-      expect(await readdir(moved)).toEqual([]);
-      expect(
-        Array.from((await getObject("orgs/o1/test/first.txt"))!.body),
-      ).toEqual([49]);
-    } finally {
-      mockEnv.STORAGE_LOCAL_PATH = dir;
-      await rm(moved, { recursive: true, force: true });
-    }
   });
 
   it.each<[string, () => Promise<unknown>]>([

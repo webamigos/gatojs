@@ -1,75 +1,20 @@
 {
   "name": "uploads",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Organization files on disk or in S3 storage",
   "requiresCore": ">=0.61.0",
-  "requires": [],
+  "requires": ["storage"],
   "files": [
     "prisma/schema/uploads.prisma",
     "src/features/uploads/**",
-    "src/app/api/uploads/**",
-    "docker/uploads.compose.yml",
-    "docker/uploads.selfhost.compose.yml",
-    "ci/uploads.integration-steps.yml"
+    "src/app/api/uploads/**"
   ],
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1184.0",
     "file-type": "^22.3.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {},
-  "env": [
-    {
-      "name": "STORAGE_PROVIDER",
-      "example": "local",
-      "required": false
-    },
-    {
-      "name": "STORAGE_LOCAL_PATH",
-      "example": "./volumes/uploads",
-      "required": false,
-      "selfhostExample": "/app/volumes/uploads"
-    },
-    {
-      "name": "S3_ENDPOINT",
-      "example": "http://localhost:9000",
-      "required": false,
-      "selfhostExample": "http://minio:9000"
-    },
-    {
-      "name": "S3_REGION",
-      "example": "auto",
-      "required": false,
-      "selfhostExample": "us-east-1"
-    },
-    {
-      "name": "S3_ACCESS_KEY_ID",
-      "example": "minioadmin",
-      "required": false,
-      "selfhostExample": ""
-    },
-    {
-      "name": "S3_SECRET_ACCESS_KEY",
-      "example": "minioadmin",
-      "required": false,
-      "selfhostExample": ""
-    },
-    {
-      "name": "S3_SESSION_TOKEN",
-      "example": "",
-      "required": false
-    },
-    {
-      "name": "S3_BUCKET",
-      "example": "{{projectSlug}}-uploads",
-      "required": false
-    },
-    {
-      "name": "S3_FORCE_PATH_STYLE",
-      "example": "true",
-      "required": false
-    }
-  ],
+  "env": [],
   "schemaRelations": [
     {
       "model": "User",
@@ -80,8 +25,8 @@
       "field": "uploads Upload[]"
     }
   ],
-  "compose": "docker/uploads.compose.yml",
-  "selfhostCompose": "docker/uploads.selfhost.compose.yml",
-  "ciSteps": "ci/uploads.integration-steps.yml",
+  "compose": null,
+  "selfhostCompose": null,
+  "ciSteps": null,
   "workspaces": []
 }

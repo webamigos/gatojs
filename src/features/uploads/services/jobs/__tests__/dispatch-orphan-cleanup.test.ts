@@ -1,30 +1,36 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInMemoryStorage } from "./in-memory-storage";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-const { storage, organizations, events, hooks, enqueueJob, logger } =
-  vi.hoisted(() => ({
-    storage: {
-      current: null as null | ReturnType<typeof createInMemoryStorage>,
-    },
+const { fake, organizations, events, enqueueJob, logger } = await vi.hoisted(
+  async () => ({
+    fake: (await import("./storage-fixture")).createStorageFixture(),
     organizations: [] as { id: string; createdAt: Date }[],
     events: [] as string[],
-    hooks: { afterListPrefixes: null as null | (() => void) },
     enqueueJob: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  }));
+  }),
+);
 
-vi.mock("../../storage", () => ({
-  listObjects: (prefix: string, cursor?: string) =>
-    storage.current!.listObjects(prefix, cursor),
-  listObjectPrefixes: async (prefix: string, cursor?: string) => {
-    events.push("listPrefixes");
-    const result = await storage.current!.listObjectPrefixes(prefix, cursor);
-    hooks.afterListPrefixes?.();
-    return result;
-  },
-  deleteObject: (key: string) => storage.current!.deleteObject(key),
+vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/modules.data.generated", () => ({
+  modules: [
+    { key: "storage", nav: [], routePrefixes: [] },
+    { key: "uploads", nav: [], routePrefixes: [] },
+  ],
 }));
+vi.mock("@/features/storage/api", async (importOriginal) =>
+  fake.storageApi(
+    await importOriginal<typeof import("@/features/storage/api")>(),
+  ),
+);
 vi.mock("@/shared/lib/prisma", () => {
   type Args = {
     where?: { id?: { in: string[] } };
@@ -61,9 +67,6 @@ vi.mock("@/shared/lib/logger", () => ({ logger }));
 import { JobFailure } from "@/shared/lib/jobs";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
-
-const fake = createInMemoryStorage();
-storage.current = fake;
 
 const ALIVE = "aliveorg000000000000001";
 const ALIVE_TWO = "aliveorg000000000000002";
@@ -102,11 +105,21 @@ function dispatch(overrides: Partial<typeof settings> = {}) {
   );
 }
 
+beforeAll(() => {
+  fake.open();
+});
+
+afterAll(() => {
+  fake.close();
+});
+
 beforeEach(() => {
   fake.reset();
   organizations.length = 0;
   events.length = 0;
-  hooks.afterListPrefixes = null;
+  fake.hooks.afterListPrefixes = () => {
+    events.push("listPrefixes");
+  };
   enqueueJob.mockReset();
   enqueueJob.mockResolvedValue({ outboxId: "outbox-1", duplicate: false });
   logger.info.mockReset();
@@ -279,7 +292,8 @@ describe("dispatchOrphanCleanup purge of deleted organizations", () => {
     seedObject(ALIVE);
     seedObject(GONE);
     seedObject(ALIVE_TWO);
-    hooks.afterListPrefixes = () => {
+    fake.hooks.afterListPrefixes = () => {
+      events.push("listPrefixes");
       if (!organizations.some((row) => row.id === ALIVE_TWO)) {
         addOrganization(ALIVE_TWO, new Date("2026-12-01T00:00:00.000Z"));
       }
@@ -382,5 +396,45 @@ describe("dispatchOrphanCleanup circuit breaker", () => {
       `orgs/${UPPER_CASE}/a.txt`,
       "orgs/not-an-id/a.txt",
     ]);
+  });
+});
+
+describe("dispatchOrphanCleanup storage scope", () => {
+  it("purges every namespace of a deleted organization and leaves existing organizations, global objects and foreign prefixes", async () => {
+    addOrganization(ALIVE);
+    fake.seed(`orgs/${GONE}/editor-image/a.png`, OLD);
+    fake.seed(`orgs/${GONE}/exports/r.csv`, OLD);
+    fake.seed(`orgs/${ALIVE}/editor-image/a.png`, OLD);
+    fake.seed("global/avatars/u1.png", OLD);
+    fake.seed("orgs/not-an-id/editor-image/a.png", OLD);
+
+    await dispatch();
+
+    expect(fake.keys()).toEqual([
+      "global/avatars/u1.png",
+      `orgs/${ALIVE}/editor-image/a.png`,
+      "orgs/not-an-id/editor-image/a.png",
+    ]);
+  });
+
+  it("runs the sweep of deleted organizations inside withoutStorageScope with a reason", async () => {
+    addOrganization(ALIVE);
+    seedObject(GONE);
+
+    await dispatch();
+
+    expect([...new Set(fake.reasons)]).toEqual([
+      "uploads: sweep storage of deleted organizations",
+    ]);
+  });
+
+  it("does not leave the storage scope at all when purging is disabled", async () => {
+    addOrganization(ALIVE);
+    seedObject(GONE);
+
+    await dispatch({ purgeDeletedOrganizations: false });
+
+    expect(fake.reasons).toEqual([]);
+    expect(fake.keys()).toEqual([`orgs/${GONE}/a.txt`]);
   });
 });

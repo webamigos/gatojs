@@ -13,7 +13,7 @@ const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const SCANNED_DIRECTORIES = ["src", "packages/env/src"];
 
 const ALLOWED_NODE_ENV_SWITCHES = [
-  "src/features/uploads/services/storage-env.ts",
+  "src/features/storage/services/storage-env.ts",
   "src/shared/lib/commands/run-command.ts",
   "src/shared/lib/logger.ts",
   "packages/env/src/target-env.ts",
@@ -160,7 +160,7 @@ describe("environmentSwitchViolations on fixtures", () => {
   });
 
   it.each([
-    "src/features/uploads/services/storage-env.ts",
+    "src/features/storage/services/storage-env.ts",
     "src/shared/lib/commands/run-command.ts",
     "src/shared/lib/logger.ts",
     "packages/env/src/target-env.ts",
@@ -233,34 +233,34 @@ describe("missingAllowlistedFiles on fixtures", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it("a project without the uploads module does not need the uploads file", () => {
+  it("a project without the storage module does not need the storage file", () => {
     writeKitState(["core"]);
     writeCoreAllowlistedFiles();
 
     expect(missingAllowlistedFiles(root)).toEqual([]);
   });
 
-  it("a project with the uploads module installed but its file missing reports it", () => {
-    writeKitState(["core", "uploads"]);
+  it("a project with the storage module installed but its file missing reports it", () => {
+    writeKitState(["core", "storage"]);
     writeCoreAllowlistedFiles();
 
     expect(missingAllowlistedFiles(root)).toEqual([
-      "src/features/uploads/services/storage-env.ts",
+      "src/features/storage/services/storage-env.ts",
     ]);
   });
 
-  it("uploads registered as a project module also requires its file", () => {
+  it("storage registered as a project module also requires its file", () => {
     write(
       ".gato/state.json",
       JSON.stringify({
         modules: { core: {} },
-        projectModules: { uploads: {} },
+        projectModules: { storage: {} },
       }),
     );
     writeCoreAllowlistedFiles();
 
     expect(missingAllowlistedFiles(root)).toEqual([
-      "src/features/uploads/services/storage-env.ts",
+      "src/features/storage/services/storage-env.ts",
     ]);
   });
 
