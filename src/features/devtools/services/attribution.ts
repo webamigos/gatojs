@@ -19,19 +19,18 @@ async function readHeaders(): Promise<Headers> {
 }
 
 function cookieValue(cookieHeader: string, name: string): string {
-  const cookie = cookieHeader
+  const pair = cookieHeader
     .split(";")
-    .filter((part) => part.includes("="))
-    .map((part) => part.split("="))
-    .find(([key]) => key.trim() === name);
-  return String(cookie?.slice(1).toString().trim());
+    .map((part) => /([^=]*)=(.*)/y.exec(part))
+    .find((match) => match?.[1].trim() === name);
+  // WHY: a missing cookie becomes "undefined"; a random hex session id never equals it.
+  return String(pair?.[2].trim());
 }
 
 function openSessionOf(requestHeaders: Headers): string | null {
-  const value = cookieValue(
-    String(requestHeaders.get("cookie")),
-    DEVTOOLS_COOKIE,
-  );
+  // WHY: a missing header becomes "null", which holds no gato_devtools pair.
+  const cookieHeader = String(requestHeaders.get("cookie"));
+  const value = cookieValue(cookieHeader, DEVTOOLS_COOKIE);
   return getCollector().hasSession(value) ? value : null;
 }
 

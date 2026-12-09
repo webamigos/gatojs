@@ -218,6 +218,7 @@ export function createCollector(options: {
     },
 
     bindRequest(requestId, sessionId) {
+      // WHY: a null session becomes "null", which no random hex session id equals.
       if (requestId !== null && sessions.has(String(sessionId))) {
         requestSessions.set(requestId, String(sessionId));
       }
