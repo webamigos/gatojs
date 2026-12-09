@@ -1,7 +1,7 @@
 import { clientModules } from "@/modules.client.generated";
 import {
   can,
-  canAccessModule,
+  decideModuleAccess,
   type AccessContext,
 } from "@/shared/lib/auth/permissions";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
@@ -26,7 +26,7 @@ export function getNavEntries(
 ): NavEntry[] {
   const showMembersLabel = context.multiOrg && !isGlobalAdmin(context.userRole);
   return modules
-    .filter((moduleDef) => canAccessModule(moduleDef, context))
+    .filter((moduleDef) => decideModuleAccess(moduleDef, context).allowed)
     .flatMap((moduleDef) =>
       moduleDef.nav
         .filter((item) => canSeeItem(item, context))

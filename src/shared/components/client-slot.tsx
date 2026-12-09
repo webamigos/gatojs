@@ -11,7 +11,11 @@ import {
 import { clientModuleSlots } from "@/modules.client.generated";
 import { SlotErrorBoundary } from "@/shared/components/slot-error-boundary";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
-import { visibleContributions } from "@/shared/lib/modules/slot-access";
+import { useDevtoolsRecordOnce } from "@/shared/lib/devtools/use-record-once";
+import {
+  slotEntryData,
+  visibleContributions,
+} from "@/shared/lib/modules/slot-access";
 import type {
   ClientSlotId,
   RegisteredContribution,
@@ -66,6 +70,9 @@ export function ClientSlot<Id extends ClientSlotId>({
   viewer,
   fallback = null,
 }: ClientSlotProps<Id>): ReactNode {
+  useDevtoolsRecordOnce("slot", () =>
+    slotEntryData(clientModuleSlots, id, viewer),
+  );
   const contributions = visibleContributions(clientModuleSlots, id, viewer);
   if (contributions.length === 0) {
     return fallback;
