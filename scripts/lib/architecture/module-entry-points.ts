@@ -38,6 +38,7 @@ const KIT_FILE = ".gato/state.json";
 const CORE_MODULE = "core";
 const APP_DIRECTORY = "src/app/";
 const FEATURE_FILE = /^src\/features\/([^/]+)\//;
+const GATO_ROUTE_FILE = /^src\/app\/api\/gato\/([^/]+)\//;
 const ROUTE_FILE = /\/route\.tsx?$/;
 const SOURCE_FILE = /\.tsx?$/;
 const TEST_FILE = /\.test\.tsx?$/;
@@ -112,6 +113,7 @@ function ownerResolver(root: string): OwnerOf {
   const patterns = moduleFilePatterns(root);
   return (file) =>
     FEATURE_FILE.exec(file)?.[1] ??
+    GATO_ROUTE_FILE.exec(file)?.[1] ??
     patterns.find(([, globs]) => globs.some((glob) => glob.test(file)))?.[0];
 }
 

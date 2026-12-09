@@ -90,6 +90,7 @@
     "src/app/[locale]/(auth)/**",
     "src/app/[locale]/accept-invitation/**",
     "src/app/[locale]/no-organization/**",
+    "src/app/api/gato/devtools/**",
     "src/components/ui/**",
     "src/env.ts",
     "src/features/account/**",
