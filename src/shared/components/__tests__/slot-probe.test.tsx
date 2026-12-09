@@ -344,4 +344,12 @@ describe("Slot probe", () => {
 
     expect(readsWithoutSink).toBeLessThan(readsWithSink);
   });
+
+  it("emits only the slot entry for a slot with hidden and visible contributions, no permission entries", async () => {
+    installCapturingSink();
+
+    await renderSlot("dashboard.sections");
+
+    expect(recorded.map((entry) => entry.kind)).toEqual(["slot"]);
+  });
 });
