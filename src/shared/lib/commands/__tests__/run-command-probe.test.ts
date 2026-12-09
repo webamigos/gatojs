@@ -979,3 +979,43 @@ describe("runCommand probe: review findings", () => {
     });
   });
 });
+
+describe("runCommand probe: safe-copy fallbacks", () => {
+  it("records the uncopyable marker as the input when the input holds a function", async () => {
+    const callbackInput = z.object({
+      id: z.string(),
+      name: z.string(),
+      callback: z.any(),
+    });
+    installCapturingSink();
+
+    const result = await runCommand(
+      renameCommand({ events: [], input: callbackInput }),
+      { id: "1", name: "Old", callback: () => undefined },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: { id: "1" } });
+    expect(commandEntries()[0]).toMatchObject({
+      data: { input: "[uncopyable]", success: true },
+    });
+  });
+
+  it("records the unreadable marker when a run throws an object without a prototype", async () => {
+    installCapturingSink();
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw Object.create(null);
+      },
+    });
+
+    await runCommand(command, RUN_INPUT, undefined);
+
+    expect(commandEntries()[0]).toMatchObject({
+      data: {
+        thrown: { name: "Error", message: "[unreadable thrown value]" },
+      },
+    });
+  });
+});

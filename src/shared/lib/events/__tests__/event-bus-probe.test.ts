@@ -732,3 +732,48 @@ describe("event bus probe: review findings", () => {
     clock.mockRestore();
   });
 });
+
+describe("event bus probe: safe-copy fallbacks", () => {
+  it("records the uncopyable marker as the payload of a rejected event holding a function", async () => {
+    const bus = busWith([]);
+    installCapturingSink();
+
+    await bus
+      .emit(ORIGIN, "nope", { id: "1", callback: () => undefined })
+      .catch(() => undefined);
+
+    expect(eventEntries()[0].data).toMatchObject({
+      rejected: "unknown-event",
+      payload: "[uncopyable]",
+    });
+  });
+
+  it("records the unreadable marker when a subscriber throws an object without a prototype", async () => {
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              throw Object.create(null);
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "acme.notify",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "error",
+        error: { name: "Error", message: "[unreadable thrown value]" },
+      },
+    ]);
+  });
+});
