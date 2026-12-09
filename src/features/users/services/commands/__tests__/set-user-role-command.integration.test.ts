@@ -248,14 +248,24 @@ describe("users.set-role: concurrency on real Postgres", () => {
       const headersOfA = await headersFor(world.admin.id, world.orgA.id);
       const headersOfB = await headersFor(world.otherAdmin.id, world.orgA.id);
 
-      const [demotion, suspension] = await Promise.all([
+      const settled = await Promise.allSettled([
         setRole(headersOfA, world.otherAdmin.id, "user"),
         as(headersOfB, () =>
           banUserCommand({ userId: world.admin.id, reason: "race" }),
         ),
       ]);
 
-      expect([demotion.success, suspension.success]).not.toEqual([true, true]);
+      const landed = settled.filter(
+        (outcome) => outcome.status === "fulfilled" && outcome.value.success,
+      );
+      expect(landed.length).toBeLessThanOrEqual(1);
+      for (const outcome of settled) {
+        if (outcome.status === "rejected") {
+          expect(outcome.reason).toMatchObject({
+            digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+          });
+        }
+      }
       const activeAdmins = await prisma.user.count({
         where: { role: "admin", banned: false },
       });
