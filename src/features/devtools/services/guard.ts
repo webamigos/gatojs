@@ -59,15 +59,13 @@ function passesBrowserChecks(request: Request, host: string): boolean {
   return isSameHostOrigin(origin, host);
 }
 
+const COOKIE_PAIR = /^\s*([^=;\s]+)\s*=\s*(.*?)\s*$/;
+
 export function readDevtoolsCookie(headers: Headers): string | null {
-  const cookies = (headers.get("cookie") ?? "").split(";");
-  for (const cookie of cookies) {
-    const separator = cookie.indexOf("=");
-    if (
-      separator !== -1 &&
-      cookie.slice(0, separator).trim() === DEVTOOLS_COOKIE_NAME
-    ) {
-      return cookie.slice(separator + 1).trim();
+  for (const part of String(headers.get("cookie")).split(";")) {
+    const pair = COOKIE_PAIR.exec(part);
+    if (pair !== null && pair[1] === DEVTOOLS_COOKIE_NAME) {
+      return pair[2];
     }
   }
   return null;
@@ -94,8 +92,7 @@ export async function guardDevtoolsRequest(
     return { ok: false, response: devtoolsNotFound() };
   }
   const cookie = readDevtoolsCookie(request.headers);
-  const sessionId =
-    cookie !== null && getCollector().hasSession(cookie) ? cookie : null;
+  const sessionId = getCollector().hasSession(String(cookie)) ? cookie : null;
   if (options.requireSession && sessionId === null) {
     return { ok: false, response: devtoolsNoStore(401) };
   }

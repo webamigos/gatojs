@@ -4,8 +4,8 @@ import { ensureSinkInstalled, getCollector } from "./instance";
 export function openOrRenewSession(existing: string | null): string {
   ensureSinkInstalled();
   const collector = getCollector();
-  if (existing !== null && collector.renewSession(existing)) {
-    return existing;
+  if (collector.renewSession(String(existing))) {
+    return String(existing);
   }
   return collector.openSession();
 }

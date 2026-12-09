@@ -50,11 +50,13 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
   let open = true;
 
   function stop(): boolean {
-    const wasOpen = open;
+    if (!open) {
+      return false;
+    }
     open = false;
     clearInterval(heartbeat);
     unsubscribe();
-    return wasOpen;
+    return true;
   }
 
   return new ReadableStream({
