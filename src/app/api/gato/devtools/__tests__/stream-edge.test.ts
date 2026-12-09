@@ -217,7 +217,7 @@ describe("closing the stream", () => {
 });
 
 describe("delivery rules", () => {
-  it("does not resend an entry whose seq is not above the last one sent", async () => {
+  it("sends entries inserted out of order within one batch in seq order, each once", async () => {
     const collector = getCollector();
     const sessionId = collector.openSession();
     const first = collector.reserve();
@@ -227,13 +227,38 @@ describe("delivery rules", () => {
 
     insertAt(second, sessionId, "two");
     insertAt(first, sessionId, "one");
-    insertAt(second, sessionId, "two again");
     await vi.advanceTimersByTimeAsync(100);
 
-    expect(entryIds(stream.text())).toEqual([`${collector.epoch}:2`]);
-    expect(stream.text()).toContain('"marker":"two"');
-    expect(stream.text()).not.toContain("two again");
-    expect(stream.text()).not.toContain('"marker":"one"');
+    expect(entryIds(stream.text())).toEqual([
+      `${collector.epoch}:1`,
+      `${collector.epoch}:2`,
+    ]);
+    expect(stream.text().indexOf('"marker":"one"')).toBeLessThan(
+      stream.text().indexOf('"marker":"two"'),
+    );
+    stream.abort();
+  });
+
+  it("never resends an entry that was already sent", async () => {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    const first = collector.reserve();
+    const second = collector.reserve();
+    const stream = await open(sessionId);
+    await vi.advanceTimersByTimeAsync(100);
+    insertAt(second, sessionId, "two");
+    insertAt(first, sessionId, "one");
+    await vi.advanceTimersByTimeAsync(100);
+
+    insertAt(second, sessionId, "two again");
+    insertAt(first, sessionId, "one again");
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(entryIds(stream.text())).toEqual([
+      `${collector.epoch}:1`,
+      `${collector.epoch}:2`,
+    ]);
+    expect(stream.text()).not.toContain("again");
     stream.abort();
   });
 
