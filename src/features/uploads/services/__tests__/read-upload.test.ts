@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -33,6 +33,7 @@ const {
   mockMemberFindFirst,
   mockOrganizationFindUnique,
   mockLoggerError,
+  providerFailure,
   uploadStore,
   uploadQueries,
 } = vi.hoisted(() => {
@@ -51,6 +52,7 @@ const {
     mockMemberFindFirst: vi.fn(),
     mockOrganizationFindUnique: vi.fn(),
     mockLoggerError: vi.fn(),
+    providerFailure: { error: null as Error | null },
     uploadStore,
     uploadQueries: {
       findFirst: find,
@@ -82,6 +84,17 @@ vi.mock("@/shared/lib/prisma", () => ({
     upload: uploadQueries,
   },
 }));
+vi.mock("@/features/storage/api", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/storage/api")>();
+  return {
+    ...actual,
+    getObject: (...args: Parameters<typeof actual.getObject>) =>
+      providerFailure.error
+        ? Promise.reject(providerFailure.error)
+        : actual.getObject(...args),
+  };
+});
 vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: mockLoggerError, info: vi.fn() },
 }));
@@ -132,6 +145,7 @@ beforeEach(async () => {
   await seedObject(`orgs/${ORG_A}/editor-image/pub.jpg`);
   await seedObject(`orgs/${ORG_A}/private-scan/priv.pdf`);
   mockLoggerError.mockClear();
+  providerFailure.error = null;
   uploadStore.rows = [
     {
       id: PUBLIC_ID,
@@ -314,11 +328,10 @@ describe("readUploadForDownload", () => {
   });
 
   it("rethrows a provider error that is not a scope or key error instead of answering 404", async () => {
-    await chmod(join(storageRoot, `orgs/${ORG_A}/editor-image/pub.jpg`), 0);
+    const failure = new Error("disk failure");
+    providerFailure.error = failure;
 
-    await expect(readUploadForDownload(PUBLIC_ID)).rejects.toMatchObject({
-      code: "EACCES",
-    });
+    await expect(readUploadForDownload(PUBLIC_ID)).rejects.toBe(failure);
     expect(mockLoggerError).not.toHaveBeenCalled();
   });
 });
