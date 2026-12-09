@@ -2,6 +2,7 @@ import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { getCollector } from "./instance";
 
 const HEARTBEAT_MS = 5000;
+const BATCH_MS = 100;
 const RETRY_MS = 1000;
 const LAST_EVENT_ID = /^([^:]+):(\d+)$/;
 
@@ -47,6 +48,7 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
   const encoder = new TextEncoder();
   let unsubscribe = (): void => undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let batch: ReturnType<typeof setInterval> | undefined;
   let open = true;
 
   function stop(): boolean {
@@ -55,6 +57,7 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
     }
     open = false;
     clearInterval(heartbeat);
+    clearInterval(batch);
     unsubscribe();
     return true;
   }
@@ -85,14 +88,10 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
         request.since,
         collector.epoch,
       );
-      const query = {
-        since: resume.since,
+      const everything = collector.entriesFor(request.sessionId, {
+        since: 0,
         limit: Number.MAX_SAFE_INTEGER,
         loopback: request.loopback,
-      };
-      const everything = collector.entriesFor(request.sessionId, {
-        ...query,
-        since: 0,
       });
       send(`retry: ${RETRY_MS}\n\n`);
       send(
@@ -101,19 +100,44 @@ export function createDevtoolsStream(request: StreamRequest): ReadableStream {
       if (resume.reset) {
         send(event("reset", { epoch: collector.epoch }));
       }
-      const replay = collector.entriesFor(request.sessionId, query);
-      replay.entries.forEach(sendEntry);
-      let lastSent = replay.lastSeq;
+
+      let lastSent = resume.since;
+      let changed = true;
+      let flushing = false;
+      const flush = async (): Promise<void> => {
+        if (flushing || !changed) {
+          return;
+        }
+        flushing = true;
+        changed = false;
+        await collector.settled();
+        flushing = false;
+        if (!open) {
+          return;
+        }
+        const batchResult = collector.entriesFor(request.sessionId, {
+          since: lastSent,
+          limit: Number.MAX_SAFE_INTEGER,
+          loopback: request.loopback,
+        });
+        const fresh = batchResult.entries
+          .filter((entry) => entry.seq > lastSent)
+          .sort((left, right) => left.seq - right.seq);
+        fresh.forEach(sendEntry);
+        lastSent = Math.max(lastSent, batchResult.lastSeq);
+      };
 
       unsubscribe = collector.subscribe((entry) => {
-        const visible =
+        if (
           entry.session === request.sessionId ||
-          (entry.session === null && request.loopback);
-        if (visible && entry.seq > lastSent) {
-          lastSent = entry.seq;
-          sendEntry(entry);
+          (entry.session === null && request.loopback)
+        ) {
+          changed = true;
         }
       });
+      batch = setInterval(() => {
+        void flush();
+      }, BATCH_MS);
       heartbeat = setInterval(() => {
         if (!collector.renewSession(request.sessionId)) {
           finish();
