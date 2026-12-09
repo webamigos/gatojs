@@ -1,0 +1,434 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+const { mockLogger } = vi.hoisted(() => ({
+  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+
+import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
+import {
+  installDevtoolsSink,
+  removeDevtoolsSink,
+} from "@/shared/lib/devtools/probe";
+import { coreEvents } from "../core-events";
+import { EventError } from "../define-events";
+import { createEventBus, type EventBus } from "../event-bus";
+
+const ORIGIN = { organizationId: "org-a", actorUserId: "u1" };
+
+const ACME_EVENTS = [
+  {
+    module: "acme",
+    value: {
+      "acme.renamed": z.object({ id: z.string() }),
+      "acme.loop": z.object({}),
+    },
+  },
+];
+
+interface Recorded {
+  kind: string;
+  data: unknown;
+}
+
+const recorded: Recorded[] = [];
+const onSinkError = vi.fn<(kind: string) => void>();
+
+function installCapturingSink(): void {
+  installDevtoolsSink(
+    {
+      record: (kind, data) => {
+        recorded.push({ kind, data });
+      },
+    },
+    onSinkError,
+  );
+}
+
+function eventEntries(): { kind: string; data: Record<string, unknown> }[] {
+  return recorded.filter((entry) => entry.kind === "event") as {
+    kind: string;
+    data: Record<string, unknown>;
+  }[];
+}
+
+function busWith(
+  subscribers: { module: string; value: Record<string, unknown> }[],
+  enqueueJob?: EnqueueJob,
+): EventBus {
+  return createEventBus({
+    core: coreEvents,
+    events: ACME_EVENTS as unknown as Parameters<
+      typeof createEventBus
+    >[0]["events"],
+    subscribers: subscribers as unknown as Parameters<
+      typeof createEventBus
+    >[0]["subscribers"],
+    enqueueJob,
+  });
+}
+
+beforeEach(() => {
+  removeDevtoolsSink();
+  recorded.length = 0;
+  onSinkError.mockReset();
+  mockLogger.error.mockReset();
+});
+
+afterEach(() => {
+  removeDevtoolsSink();
+});
+
+describe("event bus probe: delivery", () => {
+  it("records one event entry after the subscribers ran, with the stripped parsed payload", async () => {
+    const seenWhileRunning: number[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              seenWhileRunning.push(recorded.length);
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1", extra: "dropped" });
+
+    expect(seenWhileRunning).toEqual([0]);
+    expect(eventEntries()).toEqual([
+      {
+        kind: "event",
+        data: {
+          name: "acme.renamed",
+          organizationId: "org-a",
+          actorUserId: "u1",
+          serviceMode: false,
+          payload: { id: "1" },
+          depth: 0,
+          rejected: null,
+          subscribers: [
+            {
+              id: "acme.notify",
+              module: "acme",
+              durationMs: expect.any(Number),
+              outcome: "ok",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("records the service mode of the origin", async () => {
+    const bus = busWith([]);
+    installCapturingSink();
+
+    await bus.emit(
+      { organizationId: "org-b", actorUserId: null, serviceMode: true },
+      "acme.renamed",
+      { id: "9" },
+    );
+
+    expect(eventEntries()[0].data).toMatchObject({
+      organizationId: "org-b",
+      actorUserId: null,
+      serviceMode: true,
+      payload: { id: "9" },
+      subscribers: [],
+    });
+  });
+
+  it("a failing subscriber is recorded as an error, the next one still runs and the emit resolves", async () => {
+    const ran: string[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": [
+            {
+              id: "acme.notify",
+              run: () => {
+                throw new Error("boom");
+              },
+            },
+            {
+              id: "acme.zeta",
+              run: () => {
+                ran.push("acme.zeta");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+
+    expect(ran).toEqual(["acme.zeta"]);
+    expect(eventEntries()).toHaveLength(1);
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "acme.notify",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "error",
+        error: { name: "Error", message: "boom" },
+      },
+      {
+        id: "acme.zeta",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "ok",
+      },
+    ]);
+  });
+
+  it("a queued subscriber is recorded as queued with its job", async () => {
+    const enqueueJob = vi.fn<EnqueueJob>(async () => ({
+      outboxId: "outbox-1",
+      duplicate: false,
+    }));
+    const bus = busWith(
+      [
+        {
+          module: "invoices",
+          value: {
+            "acme.renamed": {
+              id: "invoices.sync",
+              queued: {
+                job: "invoices.sync-job",
+                payload: (event: { payload: { id: string } }) => ({
+                  id: event.payload.id,
+                }),
+              },
+            },
+          },
+        },
+      ],
+      enqueueJob,
+    );
+    installCapturingSink();
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(enqueueJob).toHaveBeenCalledTimes(1);
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "invoices.sync",
+        module: "invoices",
+        durationMs: expect.any(Number),
+        outcome: "queued",
+        job: "invoices.sync-job",
+      },
+    ]);
+  });
+
+  it("a queued subscriber without an enqueuer is recorded as an error", async () => {
+    const bus = busWith([
+      {
+        module: "invoices",
+        value: {
+          "acme.renamed": {
+            id: "invoices.sync",
+            queued: {
+              job: "invoices.sync-job",
+              payload: () => ({}),
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "invoices.sync",
+        module: "invoices",
+        durationMs: expect.any(Number),
+        outcome: "error",
+        error: {
+          name: "EventError",
+          message: "no job enqueuer for queued subscriber invoices.sync",
+        },
+      },
+    ]);
+  });
+
+  it("records no entry and still delivers without a sink", async () => {
+    const ran: string[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              ran.push("acme.notify");
+            },
+          },
+        },
+      },
+    ]);
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+    installCapturingSink();
+
+    expect(ran).toEqual(["acme.notify"]);
+    expect(recorded).toEqual([]);
+  });
+});
+
+describe("event bus probe: rejected emits", () => {
+  it("an unknown event is recorded as rejected and still throws", async () => {
+    const bus = busWith([]);
+    installCapturingSink();
+
+    const failure = await bus
+      .emit(ORIGIN, "nope", { id: "1" })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(EventError);
+    expect((failure as Error).message).toBe("unknown event: nope");
+    expect(eventEntries()).toHaveLength(1);
+    expect(eventEntries()[0].data).toMatchObject({
+      name: "nope",
+      organizationId: "org-a",
+      actorUserId: "u1",
+      rejected: "unknown-event",
+      subscribers: [],
+    });
+  });
+
+  it("an invalid payload is recorded as rejected, never reaches a subscriber and still throws", async () => {
+    const run = vi.fn();
+    const bus = busWith([
+      {
+        module: "acme",
+        value: { "acme.renamed": { id: "acme.notify", run } },
+      },
+    ]);
+    installCapturingSink();
+
+    const failure = await bus
+      .emit(ORIGIN, "acme.renamed", { id: 5 })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(EventError);
+    expect((failure as Error).message).toBe("invalid payload for acme.renamed");
+    expect(run).not.toHaveBeenCalled();
+    expect(eventEntries()).toHaveLength(1);
+    expect(eventEntries()[0].data).toMatchObject({
+      name: "acme.renamed",
+      rejected: "invalid-payload",
+      subscribers: [],
+    });
+  });
+
+  it("nesting 9 deep records the ninth emit as depth-exceeded and the others with their depth", async () => {
+    let runs = 0;
+    const bus: EventBus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.loop": {
+            id: "acme.again",
+            run: async () => {
+              runs += 1;
+              if (runs < 20) {
+                await bus.emit(ORIGIN, "acme.loop", {});
+              }
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await expect(bus.emit(ORIGIN, "acme.loop", {})).resolves.toBeUndefined();
+
+    expect(runs).toBe(8);
+    const entries = eventEntries();
+    expect(entries.map((entry) => entry.data.depth)).toEqual([
+      8, 7, 6, 5, 4, 3, 2, 1, 0,
+    ]);
+    expect(entries.map((entry) => entry.data.rejected)).toEqual([
+      "depth-exceeded",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(entries[0].data.subscribers).toEqual([]);
+  });
+});
+
+describe("event bus probe: a failing sink", () => {
+  it("never changes delivery or the emit result and reports the failure once", async () => {
+    const ran: string[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              ran.push("acme.notify");
+            },
+          },
+        },
+      },
+    ]);
+    installDevtoolsSink(
+      {
+        record: () => {
+          throw new Error("sink down");
+        },
+      },
+      onSinkError,
+    );
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+    await bus.emit(ORIGIN, "acme.renamed", { id: "2" });
+
+    expect(ran).toEqual(["acme.notify", "acme.notify"]);
+    expect(onSinkError).toHaveBeenCalledTimes(1);
+    expect(onSinkError).toHaveBeenCalledWith("event");
+  });
+
+  it("a rejected emit still throws the EventError when the sink throws", async () => {
+    const bus = busWith([]);
+    installDevtoolsSink(
+      {
+        record: () => {
+          throw new Error("sink down");
+        },
+      },
+      onSinkError,
+    );
+
+    await expect(bus.emit(ORIGIN, "nope", {})).rejects.toThrow(
+      "unknown event: nope",
+    );
+  });
+});
