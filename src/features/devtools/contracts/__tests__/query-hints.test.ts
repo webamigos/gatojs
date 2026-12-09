@@ -42,6 +42,14 @@ describe("normalizeSqlShape", () => {
     );
   });
 
+  it("ignores surrounding whitespace", () => {
+    expect(normalizeSqlShape("  SELECT 1  ")).toBe("SELECT ?");
+    expect(normalizeSqlShape("\n\nSELECT 1\n")).toBe("SELECT ?");
+    expect(normalizeSqlShape("\n\nSELECT 1\n")).toBe(
+      normalizeSqlShape("SELECT 1"),
+    );
+  });
+
   it("gives two queries differing only in literals the same shape", () => {
     expect(
       normalizeSqlShape('SELECT * FROM "a" WHERE "x" = \'one\' AND "y" = 7'),
