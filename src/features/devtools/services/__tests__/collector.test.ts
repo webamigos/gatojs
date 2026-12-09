@@ -118,6 +118,78 @@ describe("collector entries per session", () => {
     expect(result.epoch).toBe(collector.epoch);
   });
 
+  it("keeps lastSeq per session: another session's entries do not move it", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    const b = collector.openSession();
+    addEntry(collector, a);
+    addEntry(collector, b);
+    addEntry(collector, b);
+    addEntry(collector, a);
+    addEntry(collector, b);
+
+    const forA = collector.entriesFor(a, {
+      since: 0,
+      limit: 100,
+      loopback: false,
+    });
+    const forB = collector.entriesFor(b, {
+      since: 0,
+      limit: 100,
+      loopback: false,
+    });
+
+    expect(forA.entries.map((entry) => entry.seq)).toEqual([1, 4]);
+    expect(forA.lastSeq).toBe(4);
+    expect(forB.lastSeq).toBe(5);
+  });
+
+  it("does not let unattributed entries move lastSeq of a non-loopback read", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    addEntry(collector, a);
+    addEntry(collector, null);
+    addEntry(collector, null);
+
+    const result = collector.entriesFor(a, {
+      since: 0,
+      limit: 100,
+      loopback: false,
+    });
+
+    expect(result.lastSeq).toBe(1);
+  });
+
+  it("returns since as lastSeq when nothing is returned", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    const b = collector.openSession();
+    addEntry(collector, a);
+    addEntry(collector, b);
+    addEntry(collector, b);
+
+    const caughtUp = collector.entriesFor(a, {
+      since: 1,
+      limit: 100,
+      loopback: false,
+    });
+    const stranger = collector.entriesFor("f".repeat(32), {
+      since: 7,
+      limit: 100,
+      loopback: false,
+    });
+    const fresh = collector.entriesFor(collector.openSession(), {
+      since: 0,
+      limit: 100,
+      loopback: false,
+    });
+
+    expect(caughtUp.entries).toEqual([]);
+    expect(caughtUp.lastSeq).toBe(1);
+    expect(stranger.lastSeq).toBe(7);
+    expect(fresh.lastSeq).toBe(0);
+  });
+
   it("stamps entries with the clock's time and the attribution it was given", async () => {
     const { collector } = await makeCollector();
     const a = collector.openSession();
