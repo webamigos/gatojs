@@ -1,6 +1,6 @@
 {
   "name": "storage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Object storage for other modules: local disk or S3, no UI",
   "requiresCore": ">=0.61.0",
   "requires": [],
