@@ -2,19 +2,22 @@ import { test } from "@fast-check/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fc from "fast-check";
 
-const { mockModules } = vi.hoisted(() => ({
+const { mockModules, mockLogger } = vi.hoisted(() => ({
   mockModules: [] as unknown[],
+  mockLogger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("@/modules.generated", () => ({ modules: mockModules }));
+vi.mock("@/modules.data.generated", () => ({ modules: mockModules }));
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 
 import {
   FORBIDDEN_MIME_TYPES,
   listUploadPurposes,
   maxUploadBytes,
-  objectKey,
   resolveUploadPurpose,
+  validateUploadPurposes,
 } from "../upload-purposes";
+import * as uploadPurposesModule from "../upload-purposes";
 
 const editorImage = {
   key: "editor-image",
@@ -173,29 +176,144 @@ describe("maxUploadBytes", () => {
   });
 });
 
-describe("objectKey", () => {
-  it("składa klucz orgs/<org>/<cel>/<id>.<rozszerzenie>", () => {
-    expect(
-      objectKey({
-        organizationId: "o1",
-        purpose: "editor-image",
-        id: "u1",
-        extension: "jpg",
-      }),
-    ).toBe("orgs/o1/editor-image/u1.jpg");
+describe("upload purpose registry validation", () => {
+  const purpose = (key: string, maxBytes = 10) => ({
+    key,
+    mimeTypes: ["image/png"],
+    maxBytes,
+    visibility: "public",
   });
 
-  test.prop([fc.uuid(), fc.uuid(), fc.constantFrom("jpg", "png", "webp")])(
-    "zaczyna się od orgs/<organizationId>/ i nie zawiera ..",
-    (organizationId, id, extension) => {
-      const key = objectKey({
-        organizationId,
-        purpose: "editor-image",
-        id,
-        extension,
-      });
-      expect(key.startsWith(`orgs/${organizationId}/`)).toBe(true);
-      expect(key).not.toContain("..");
+  beforeEach(() => {
+    mockLogger.error.mockClear();
+  });
+
+  it("throws when a purpose key equals the key of an installed module", () => {
+    mockModules.length = 0;
+    mockModules.push({
+      key: "exports",
+      nav: [],
+      routePrefixes: [],
+      uploadPurposes: [purpose("exports")],
+    });
+
+    expect(() => listUploadPurposes()).toThrow(
+      "Upload purpose key exports collides with module key exports",
+    );
+    expect(() => validateUploadPurposes()).toThrow(
+      "Upload purpose key exports collides with module key exports",
+    );
+  });
+
+  it("detects a collision with the key of another module", () => {
+    mockModules.length = 0;
+    mockModules.push(
+      { key: "exports", nav: [], routePrefixes: [] },
+      {
+        key: "reports",
+        nav: [],
+        routePrefixes: [],
+        uploadPurposes: [purpose("exports")],
+      },
+    );
+
+    expect(() => validateUploadPurposes()).toThrow(
+      "Upload purpose key exports collides with module key exports",
+    );
+  });
+
+  it("does not throw for the shipped editor-image purpose", () => {
+    setModules([editorImage]);
+
+    expect(() => validateUploadPurposes()).not.toThrow();
+    expect(listUploadPurposes().map((entry) => entry.key)).toEqual([
+      "editor-image",
+    ]);
+  });
+
+  it("validateUploadPurposes throws for a key that is not a valid storage namespace", () => {
+    setModules([purpose("profile_image")]);
+
+    expect(() => validateUploadPurposes()).toThrow(
+      "Upload purpose key profile_image is not a valid storage namespace",
+    );
+  });
+
+  it.each([
+    "",
+    "Editor",
+    "1abc",
+    "a_b",
+    "a/b",
+    "a.b",
+    "-a",
+    "a b",
+    "a".repeat(64),
+    "ünï",
+  ])("validateUploadPurposes rejects the key %j", (key) => {
+    setModules([purpose(key)]);
+
+    expect(() => validateUploadPurposes()).toThrow(
+      `Upload purpose key ${key} is not a valid storage namespace`,
+    );
+  });
+
+  it.each(["a", "editor-image", "a-", "a1", "a".repeat(63)])(
+    "validateUploadPurposes accepts the key %j",
+    (key) => {
+      setModules([purpose(key)]);
+
+      expect(() => validateUploadPurposes()).not.toThrow();
+      expect(listUploadPurposes().map((entry) => entry.key)).toEqual([key]);
     },
   );
+
+  it("listUploadPurposes skips a nonconforming purpose, returns the others and logs one error naming the key", () => {
+    setModules([purpose("profile_image"), purpose("valid-purpose")]);
+
+    expect(listUploadPurposes().map((entry) => entry.key)).toEqual([
+      "valid-purpose",
+    ]);
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(mockLogger.error.mock.calls[0])).toContain(
+      "profile_image",
+    );
+  });
+
+  it("logs one error for each skipped purpose", () => {
+    setModules([purpose("Bad_One"), purpose("Bad_Two"), purpose("good")]);
+
+    listUploadPurposes();
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("maxUploadBytes ignores a nonconforming purpose with the largest limit", () => {
+    setModules([
+      purpose("profile_image", 99999),
+      purpose("valid-purpose", 700),
+    ]);
+
+    expect(maxUploadBytes()).toBe(700);
+  });
+
+  it("resolveUploadPurpose returns null for a nonconforming purpose key", () => {
+    setModules([purpose("profile_image")]);
+
+    expect(resolveUploadPurpose("profile_image")).toBeNull();
+  });
+
+  test.prop([
+    fc
+      .stringMatching(/^[a-z][a-z0-9-]{0,62}$/)
+      .filter((key) => key !== "m0" && key !== "bez-celow"),
+  ])("accepts every key that matches the namespace shape", (key) => {
+    setModules([purpose(key)]);
+
+    expect(() => validateUploadPurposes()).not.toThrow();
+  });
+
+  it("no longer exports objectKey", () => {
+    expect("objectKey" in uploadPurposesModule).toBe(false);
+  });
 });

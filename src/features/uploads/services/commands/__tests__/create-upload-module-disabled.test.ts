@@ -24,7 +24,8 @@ vi.mock("../../api-org-context", () => ({
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { upload: { create: mockUploadCreate } },
 }));
-vi.mock("@/features/storage/services/storage", () => ({
+vi.mock("@/features/storage/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/storage/api")>()),
   putObject: mockPutObject,
   deleteObject: mockDeleteObject,
 }));

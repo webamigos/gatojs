@@ -305,15 +305,21 @@ describe("uploads call sites", () => {
     "src/features/uploads/services/jobs/delete-orphaned-uploads.ts",
     "src/features/uploads/services/jobs/dispatch-orphan-cleanup.ts",
     "src/features/uploads/services/read-upload.ts",
-  ])(
-    "%s imports the raw provider from @/features/storage/services/storage until T5",
-    (file) => {
-      const source = read(file);
-      expect(source).toContain('from "@/features/storage/services/storage"');
-      expect(source).not.toContain('from "@/features/storage/api"');
-      expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
-    },
-  );
+  ])("%s imports the scoped storage api and not the raw provider", (file) => {
+    const source = read(file);
+    expect(source).toContain('from "@/features/storage/api"');
+    expect(source).not.toContain('from "@/features/storage/services/storage"');
+    expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
+  });
+
+  it("the storage services module no longer exports the raw object functions", () => {
+    const source = read("src/features/storage/services/storage.ts");
+    expect(source).not.toMatch(/export (async )?function putObject\b/);
+    expect(source).not.toMatch(/export (async )?function getObject\b/);
+    expect(source).not.toMatch(/export (async )?function deleteObject\b/);
+    expect(source).not.toMatch(/export (async )?function listObjects\b/);
+    expect(source).not.toMatch(/export (async )?function listObjectPrefixes\b/);
+  });
 
   it("read-upload takes contentDisposition from the storage feature", () => {
     expect(read("src/features/uploads/services/read-upload.ts")).not.toContain(

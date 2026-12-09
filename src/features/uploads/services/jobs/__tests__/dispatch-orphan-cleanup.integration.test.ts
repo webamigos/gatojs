@@ -11,23 +11,14 @@ const { storageRoot, enqueueJob } = await vi.hoisted(async () => {
   };
 });
 
-vi.mock("@/env", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/env")>();
-  return {
-    ...original,
-    env: {
-      ...original.env,
-      STORAGE_PROVIDER: "local",
-      STORAGE_LOCAL_PATH: storageRoot,
-    },
-  };
-});
+vi.stubEnv("STORAGE_PROVIDER", "local");
+vi.stubEnv("STORAGE_LOCAL_PATH", storageRoot);
 vi.mock("@/shared/lib/jobs/enqueue-job", () => ({ enqueueJob }));
 
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
-import { getObject, putObject } from "@/features/storage/services/storage";
+import { withoutStorageScope } from "@/features/storage/api";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
 
 const DELETED_ID = "deletedorg00000000000001";
@@ -42,11 +33,16 @@ let orgA: { id: string };
 let orgB: { id: string };
 
 async function put(key: string): Promise<void> {
-  await putObject(key, new TextEncoder().encode("x"), "text/plain");
+  await withoutStorageScope("test setup", (provider) =>
+    provider.put(key, new TextEncoder().encode("x"), "text/plain"),
+  );
 }
 
 async function exists(key: string): Promise<boolean> {
-  return (await getObject(key)) !== null;
+  return withoutStorageScope(
+    "test assertion",
+    async (provider) => (await provider.get(key)) !== null,
+  );
 }
 
 beforeEach(async () => {
@@ -93,39 +89,53 @@ describe("dispatchOrphanCleanup with Postgres and local storage", () => {
   });
 
   it("purges the objects of a deleted organization and keeps those of existing ones", async () => {
-    await put(`orgs/${orgA.id}/a.txt`);
-    await put(`orgs/${orgB.id}/b.txt`);
-    await put(`orgs/${DELETED_ID}/gone.txt`);
-    await put(`orgs/${DELETED_ID}/nested/gone-too.txt`);
+    await put(`orgs/${orgA.id}/editor-image/a.txt`);
+    await put(`orgs/${orgB.id}/editor-image/b.txt`);
+    await put(`orgs/${DELETED_ID}/editor-image/gone.txt`);
+    await put(`orgs/${DELETED_ID}/exports/gone-too.txt`);
     await put("orgs/not-an-id/keep.txt");
 
     await dispatchOrphanCleanup(settings, createTestJobContext());
 
-    expect(await exists(`orgs/${DELETED_ID}/gone.txt`)).toBe(false);
-    expect(await exists(`orgs/${DELETED_ID}/nested/gone-too.txt`)).toBe(false);
-    expect(await exists(`orgs/${orgA.id}/a.txt`)).toBe(true);
-    expect(await exists(`orgs/${orgB.id}/b.txt`)).toBe(true);
+    expect(await exists(`orgs/${DELETED_ID}/editor-image/gone.txt`)).toBe(
+      false,
+    );
+    expect(await exists(`orgs/${DELETED_ID}/exports/gone-too.txt`)).toBe(false);
+    expect(await exists(`orgs/${orgA.id}/editor-image/a.txt`)).toBe(true);
+    expect(await exists(`orgs/${orgB.id}/editor-image/b.txt`)).toBe(true);
     expect(await exists("orgs/not-an-id/keep.txt")).toBe(true);
   });
 
+  it("leaves global objects alone while purging a deleted organization", async () => {
+    await put(`orgs/${DELETED_ID}/editor-image/gone.png`);
+    await put("global/avatars/u1.png");
+
+    await dispatchOrphanCleanup(settings, createTestJobContext());
+
+    expect(await exists(`orgs/${DELETED_ID}/editor-image/gone.png`)).toBe(
+      false,
+    );
+    expect(await exists("global/avatars/u1.png")).toBe(true);
+  });
+
   it("leaves the deleted organization's objects when purging is disabled", async () => {
-    await put(`orgs/${DELETED_ID}/gone.txt`);
+    await put(`orgs/${DELETED_ID}/editor-image/gone.txt`);
 
     await dispatchOrphanCleanup(
       { ...settings, purgeDeletedOrganizations: false },
       createTestJobContext(),
     );
 
-    expect(await exists(`orgs/${DELETED_ID}/gone.txt`)).toBe(true);
+    expect(await exists(`orgs/${DELETED_ID}/editor-image/gone.txt`)).toBe(true);
   });
 
   it("purges nothing when the Organization table is empty", async () => {
-    await put(`orgs/${DELETED_ID}/gone.txt`);
+    await put(`orgs/${DELETED_ID}/editor-image/gone.txt`);
     await prisma.organization.deleteMany({});
 
     await dispatchOrphanCleanup(settings, createTestJobContext());
 
-    expect(await exists(`orgs/${DELETED_ID}/gone.txt`)).toBe(true);
+    expect(await exists(`orgs/${DELETED_ID}/editor-image/gone.txt`)).toBe(true);
   });
 
   it("deletes nothing and fails without retry when deleted prefixes exceed the limit", async () => {

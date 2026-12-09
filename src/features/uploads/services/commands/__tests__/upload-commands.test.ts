@@ -97,7 +97,8 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("@/features/storage/services/storage", () => ({
+vi.mock("@/features/storage/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/storage/api")>()),
   deleteObject: mockDeleteObject,
 }));
 vi.mock("next-intl/server", async () => {
@@ -239,6 +240,7 @@ describe("deleteUploadCommand", () => {
     expect(remainingIds()).toEqual([FOREIGN_ID, OTHER_ORG_ID]);
     expect(mockDeleteObject).toHaveBeenCalledTimes(1);
     expect(mockDeleteObject).toHaveBeenCalledWith(
+      { kind: "organization", organizationId: "org-1" },
       "orgs/org-1/editor-image/own.jpg",
     );
     expect(mockTrackAudit).toHaveBeenCalledTimes(1);
@@ -270,6 +272,7 @@ describe("deleteUploadCommand", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/foreign.jpg",
       );
       expect(mockTrackAudit).toHaveBeenCalledWith(
@@ -313,6 +316,7 @@ describe("deleteUploadCommand", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/foreign.jpg",
       );
     },
@@ -564,6 +568,7 @@ describe("deleteUploadCommand on an upload whose uploader was removed", () => {
       expect(result).toEqual({ success: true });
       expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
       expect(mockDeleteObject).toHaveBeenCalledWith(
+        { kind: "organization", organizationId: "org-1" },
         "orgs/org-1/editor-image/orphan.jpg",
       );
     },
