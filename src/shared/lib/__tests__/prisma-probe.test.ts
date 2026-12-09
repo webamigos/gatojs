@@ -1,0 +1,182 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  installDevtoolsSink,
+  removeDevtoolsSink,
+} from "@/shared/lib/devtools/probe";
+
+const mocks = vi.hoisted(() => {
+  const baseClient = { $on: vi.fn(), $extends: vi.fn() };
+  return {
+    baseClient,
+    PrismaClient: vi.fn(),
+    PrismaPg: vi.fn(),
+  };
+});
+
+vi.mock("@/generated/prisma/client", () => ({
+  PrismaClient: mocks.PrismaClient,
+}));
+vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
+vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
+  tenantScopeExtension: { name: "tenant-scope-sentinel" },
+}));
+
+const globalHolder = globalThis as unknown as { prisma?: unknown };
+
+type QueryHandler = (event: {
+  query: string;
+  duration: number;
+  target: string;
+  params: string;
+}) => void;
+
+async function loadPrisma(nodeEnv: string) {
+  vi.stubEnv("NODE_ENV", nodeEnv);
+  vi.resetModules();
+  delete globalHolder.prisma;
+  return import("../prisma");
+}
+
+function registeredQueryHandler(): QueryHandler {
+  const call = mocks.baseClient.$on.mock.calls.find(
+    ([eventName]) => eventName === "query",
+  );
+  expect(call).toBeDefined();
+  return call![1] as QueryHandler;
+}
+
+beforeEach(() => {
+  mocks.baseClient.$on.mockReset();
+  mocks.baseClient.$extends.mockReset().mockReturnValue({ extended: true });
+  mocks.PrismaClient.mockReset().mockImplementation(function () {
+    return mocks.baseClient;
+  });
+  mocks.PrismaPg.mockReset().mockImplementation(function () {
+    return { adapterName: "pg" };
+  });
+});
+
+afterEach(() => {
+  removeDevtoolsSink();
+  vi.unstubAllEnvs();
+  delete globalHolder.prisma;
+});
+
+describe("prisma client creation", () => {
+  it("creates the client with exactly the adapter in production", async () => {
+    await loadPrisma("production");
+
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
+    expect(mocks.PrismaClient).toHaveBeenCalledWith({
+      adapter: { adapterName: "pg" },
+    });
+    expect(mocks.baseClient.$on).not.toHaveBeenCalled();
+  });
+
+  it("creates the client with exactly the adapter under test", async () => {
+    await loadPrisma("test");
+
+    expect(mocks.PrismaClient).toHaveBeenCalledWith({
+      adapter: { adapterName: "pg" },
+    });
+    expect(mocks.baseClient.$on).not.toHaveBeenCalled();
+  });
+
+  it("emits query events as events in development", async () => {
+    await loadPrisma("development");
+
+    expect(mocks.PrismaClient).toHaveBeenCalledWith({
+      adapter: { adapterName: "pg" },
+      log: [{ emit: "event", level: "query" }],
+    });
+  });
+
+  it("listens on the base client before extending it with the tenant scope", async () => {
+    const { prisma } = await loadPrisma("development");
+
+    expect(mocks.baseClient.$on).toHaveBeenCalledWith(
+      "query",
+      expect.any(Function),
+    );
+    expect(mocks.baseClient.$extends).toHaveBeenCalledWith({
+      name: "tenant-scope-sentinel",
+    });
+    expect(prisma).toEqual({ extended: true });
+    expect(mocks.baseClient.$on.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.baseClient.$extends.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("reuses the cached client instead of creating another", async () => {
+    await loadPrisma("development");
+    vi.resetModules();
+    await import("../prisma");
+
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("prisma query event recording", () => {
+  it("records a query entry with sql, duration, target and params", async () => {
+    await loadPrisma("development");
+    const record = vi.fn();
+    installDevtoolsSink({ record }, () => undefined);
+
+    registeredQueryHandler()({
+      query: 'SELECT "id" FROM "organizations" WHERE "id" = $1',
+      duration: 7,
+      target: "quaint::connector::metrics",
+      params: '["x"]',
+    });
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith("query", {
+      sql: 'SELECT "id" FROM "organizations" WHERE "id" = $1',
+      durationMs: 7,
+      target: "quaint::connector::metrics",
+      params: '["x"]',
+    });
+  });
+
+  it("does nothing and reads nothing from the event without a sink", async () => {
+    await loadPrisma("development");
+    const event = {
+      get query(): string {
+        throw new Error("event read without a sink");
+      },
+      get duration(): number {
+        throw new Error("event read without a sink");
+      },
+      get target(): string {
+        throw new Error("event read without a sink");
+      },
+      get params(): string {
+        throw new Error("event read without a sink");
+      },
+    };
+
+    expect(() => registeredQueryHandler()(event)).not.toThrow();
+  });
+
+  it("does not throw when the sink throws", async () => {
+    await loadPrisma("development");
+    installDevtoolsSink(
+      {
+        record: () => {
+          throw new Error("sink failed");
+        },
+      },
+      () => undefined,
+    );
+
+    expect(() =>
+      registeredQueryHandler()({
+        query: "SELECT 1",
+        duration: 1,
+        target: "t",
+        params: "[]",
+      }),
+    ).not.toThrow();
+  });
+});
