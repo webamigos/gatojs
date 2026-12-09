@@ -451,18 +451,11 @@ describe("mutation gate and ratchet floor re-keying", () => {
     );
   });
 
-  it("the 4 local-storage and 1 s3-storage allowed entries point at the storage paths", () => {
+  it("has no allowed entries for the storage services or for the old provider paths", () => {
     const files = gate().allowed.map((entry) => entry.file);
     expect(
-      files.filter(
-        (file) => file === "src/features/storage/services/local-storage.ts",
-      ),
-    ).toHaveLength(4);
-    expect(
-      files.filter(
-        (file) => file === "src/features/storage/services/s3-storage.ts",
-      ),
-    ).toHaveLength(1);
+      files.filter((file) => file.startsWith("src/features/storage/services/")),
+    ).toEqual([]);
     expect(files).not.toContain(
       "src/features/uploads/services/local-storage.ts",
     );
@@ -487,10 +480,13 @@ describe("mutation gate and ratchet floor re-keying", () => {
     ).toHaveLength(7);
   });
 
-  it("allowedPerFile counts moved with the files and the jobs counts stayed", () => {
+  it("allowedPerFile has no storage provider entries and the jobs counts stayed", () => {
     const perFile = floor().allowedPerFile;
-    expect(perFile["src/features/storage/services/local-storage.ts"]).toBe(4);
-    expect(perFile["src/features/storage/services/s3-storage.ts"]).toBe(1);
+    expect(
+      Object.keys(perFile).filter((file) =>
+        file.startsWith("src/features/storage/services/"),
+      ),
+    ).toEqual([]);
     expect(perFile).not.toHaveProperty(
       "src/features/uploads/services/local-storage.ts",
     );
