@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { CORE_ENV_NAMES } from "@gatojs/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readSnapshot } from "../snapshot";
 
@@ -27,6 +28,26 @@ describe("readSnapshot over the assembled registry", () => {
     expect(readSnapshot().core).toEqual({
       version: state.modules.core.version,
       gatoFormat: state.gatoFormat,
+    });
+  });
+
+  it("lists the core variable names on a core module", () => {
+    const dashboard = readSnapshot().modules.find(
+      (entry) => entry.key === "dashboard",
+    );
+    expect(dashboard?.env.map((entry) => entry.name)).toEqual([
+      ...CORE_ENV_NAMES,
+    ]);
+  });
+
+  it("marks DATABASE_URL present on a core module when it is set", () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@h:5432/d");
+    const dashboard = readSnapshot().modules.find(
+      (entry) => entry.key === "dashboard",
+    );
+    expect(dashboard?.env).toContainEqual({
+      name: "DATABASE_URL",
+      present: true,
     });
   });
 
