@@ -287,17 +287,14 @@ describe("the storage module definition", () => {
     });
   });
 
-  it("re-exports the raw storage functions from api.ts", () => {
+  it("api.ts exports only the scoped surface, not the raw functions", () => {
     const source = read("src/features/storage/api.ts");
-    for (const name of [
-      "putObject",
-      "getObject",
-      "deleteObject",
-      "listObjects",
-      "listObjectPrefixes",
-    ]) {
-      expect(source).toMatch(new RegExp(`\\b${name}\\b`));
-    }
+    expect(source).toMatch(/\bwithoutStorageScope\b/);
+    expect(source).toMatch(/\blistObjects\b/);
+    expect(source).not.toMatch(/\blistObjectPrefixes\b/);
+    expect(source).not.toMatch(
+      /export \{[^}]*\} from "\.\/services\/storage";/,
+    );
   });
 });
 
@@ -308,11 +305,15 @@ describe("uploads call sites", () => {
     "src/features/uploads/services/jobs/delete-orphaned-uploads.ts",
     "src/features/uploads/services/jobs/dispatch-orphan-cleanup.ts",
     "src/features/uploads/services/read-upload.ts",
-  ])("%s imports storage from @/features/storage/api", (file) => {
-    const source = read(file);
-    expect(source).toContain('from "@/features/storage/api"');
-    expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
-  });
+  ])(
+    "%s imports the raw provider from @/features/storage/services/storage until T5",
+    (file) => {
+      const source = read(file);
+      expect(source).toContain('from "@/features/storage/services/storage"');
+      expect(source).not.toContain('from "@/features/storage/api"');
+      expect(source).not.toMatch(/from "(\.\.\/)*\.?\/?storage"/);
+    },
+  );
 
   it("read-upload takes contentDisposition from the storage feature", () => {
     expect(read("src/features/uploads/services/read-upload.ts")).not.toContain(
