@@ -13,3 +13,11 @@ export class StorageScopeError extends Error {
     super("Object key is outside the storage scope");
   }
 }
+
+export class InvalidStorageConfigError extends Error {
+  name = "InvalidStorageConfigError";
+
+  constructor(message: string) {
+    super(message);
+  }
+}

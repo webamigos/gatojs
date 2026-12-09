@@ -9,7 +9,7 @@ import { codedError, failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";
-import { deleteObject } from "@/features/storage/api";
+import { deleteObject } from "@/features/storage/services/storage";
 
 const deleteUpload = defineCommand({
   key: "uploads.delete",

@@ -3,7 +3,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { readOrgContextForApi } from "./api-org-context";
 import { contentDisposition } from "@/features/storage/services/content-disposition";
-import { getObject } from "@/features/storage/api";
+import { getObject } from "@/features/storage/services/storage";
 
 const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const ORGANIZATION_CACHE_CONTROL = "private, no-store";

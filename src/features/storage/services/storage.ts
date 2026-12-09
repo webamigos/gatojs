@@ -1,4 +1,5 @@
 import { env, type CoreEnv } from "@/env";
+import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import type {
   ObjectPage,
   ObjectStorage,
@@ -8,6 +9,8 @@ import type {
 } from "../contracts/storage.types";
 import { createLocalStorage } from "./local-storage";
 import { createS3Storage } from "./s3-storage";
+import { InvalidStorageConfigError } from "./storage-errors";
+import { resolveStorageEnv } from "./storage-env";
 
 export type { StoredObject } from "../contracts/storage.types";
 
@@ -20,9 +23,30 @@ export function createObjectStorage(config: StorageEnv): ObjectStorage {
 
 let cachedStorage: ObjectStorage | undefined;
 
-function storage(): ObjectStorage {
-  cachedStorage ??= createObjectStorage(env as CoreEnv & StorageEnv);
+export function getStorageProvider(): ObjectStorage {
+  if (cachedStorage) {
+    return cachedStorage;
+  }
+  if (!isModuleEnabled("storage")) {
+    throw new InvalidStorageConfigError("storage module is disabled");
+  }
+  const resolved = resolveStorageEnv(process.env, process.cwd());
+  if (!resolved.ok) {
+    throw new InvalidStorageConfigError(
+      resolved.issues
+        .map((issue) => `${issue.name}: ${issue.message}`)
+        .join("; "),
+    );
+  }
+  cachedStorage = createObjectStorage(resolved.env);
   return cachedStorage;
+}
+
+let cachedRawStorage: ObjectStorage | undefined;
+
+function rawStorage(): ObjectStorage {
+  cachedRawStorage ??= createObjectStorage(env as CoreEnv & StorageEnv);
+  return cachedRawStorage;
 }
 
 export async function putObject(
@@ -30,27 +54,27 @@ export async function putObject(
   body: Uint8Array,
   contentType: string,
 ): Promise<void> {
-  await storage().put(key, body, contentType);
+  await rawStorage().put(key, body, contentType);
 }
 
 export async function getObject(key: string): Promise<StoredObject | null> {
-  return storage().get(key);
+  return rawStorage().get(key);
 }
 
 export async function deleteObject(key: string): Promise<void> {
-  await storage().delete(key);
+  await rawStorage().delete(key);
 }
 
 export async function listObjects(
   prefix: string,
   cursor?: string,
 ): Promise<ObjectPage> {
-  return storage().list(prefix, cursor);
+  return rawStorage().list(prefix, cursor);
 }
 
 export async function listObjectPrefixes(
   prefix: string,
   cursor?: string,
 ): Promise<PrefixPage> {
-  return storage().listPrefixes(prefix, cursor);
+  return rawStorage().listPrefixes(prefix, cursor);
 }

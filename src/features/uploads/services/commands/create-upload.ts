@@ -15,7 +15,7 @@ import { uploadFormSchema } from "../../contracts/upload.schemas";
 import type { CreateUploadResult } from "../../contracts/upload.types";
 import { readOrgContextForApi } from "../api-org-context";
 import { InvalidImageError, prepareUploadBody } from "../prepare-upload-body";
-import { deleteObject, putObject } from "@/features/storage/api";
+import { deleteObject, putObject } from "@/features/storage/services/storage";
 import { objectKey, resolveUploadPurpose } from "../upload-purposes";
 import { validateUpload } from "../validate-upload";
 

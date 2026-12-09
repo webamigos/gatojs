@@ -53,6 +53,19 @@ function isValidKey(
   );
 }
 
+export function namespacePrefix(
+  scope: StorageScope,
+  namespace: string,
+): string {
+  if (scope.kind === "organization" && !isSegment(scope.organizationId)) {
+    throw new StorageScopeError();
+  }
+  if (!NAMESPACE.test(namespace)) {
+    throw new InvalidStorageKeyError();
+  }
+  return `${scopePrefix(scope)}/${namespace}/`;
+}
+
 export function storageKey(
   scope: StorageScope,
   namespace: string,
