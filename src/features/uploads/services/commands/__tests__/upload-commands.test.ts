@@ -440,7 +440,8 @@ describe("deleteUploadCommand", () => {
     "keeps the row and fails with uploads.delete-failed when storage rejects the key with %s",
     async (_name, makeError) => {
       uploadStore.rows[0]!.key = "orgs/org-1/profile_image/own.jpg";
-      mockDeleteObject.mockRejectedValue(makeError());
+      const rejection = makeError();
+      mockDeleteObject.mockRejectedValue(rejection);
 
       const result = await deleteUploadCommand({ id: UPLOAD_ID });
 
@@ -448,6 +449,11 @@ describe("deleteUploadCommand", () => {
       expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
       expect(mockTrackAudit).not.toHaveBeenCalled();
       expect(emittedEvents).toEqual([]);
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "upload key rejected by storage scope",
+        { uploadId: UPLOAD_ID, err: rejection },
+      );
     },
   );
 
