@@ -1,0 +1,108 @@
+import type {
+  ObjectPage,
+  ObjectStorage,
+  PrefixPage,
+  StoredObject,
+} from "../contracts/storage.types";
+
+const DEFAULT_PAGE_SIZE = 2;
+
+type Entry = { object: StoredObject; lastModified: Date };
+
+export type InMemoryStorage = ObjectStorage & {
+  seed(key: string, lastModified: Date): void;
+  keys(): string[];
+};
+
+function paginate<T>(
+  sorted: T[],
+  pageSize: number,
+  cursor: string | undefined,
+  cursorOf: (item: T) => string,
+): { page: T[]; cursor?: string } {
+  const remaining =
+    cursor === undefined
+      ? sorted
+      : sorted.filter((item) => cursorOf(item) > cursor);
+  const page = remaining.slice(0, pageSize);
+  const last = page.at(-1);
+  if (remaining.length > pageSize && last !== undefined) {
+    return { page, cursor: cursorOf(last) };
+  }
+  return { page };
+}
+
+export function createInMemoryStorage(options?: {
+  pageSize?: number;
+}): InMemoryStorage {
+  const pageSize = options?.pageSize ?? DEFAULT_PAGE_SIZE;
+  const entries = new Map<string, Entry>();
+
+  function sortedKeys(): string[] {
+    return [...entries.keys()].sort();
+  }
+
+  return {
+    async put(key, body, contentType) {
+      entries.set(key, {
+        object: { body: new Uint8Array(body), contentType },
+        lastModified: new Date(),
+      });
+    },
+    async get(key) {
+      const entry = entries.get(key);
+      if (!entry) {
+        return null;
+      }
+      return {
+        body: new Uint8Array(entry.object.body),
+        contentType: entry.object.contentType,
+      };
+    },
+    async delete(key) {
+      entries.delete(key);
+    },
+    async list(prefix, cursor): Promise<ObjectPage> {
+      const keys = sortedKeys().filter((key) => key.startsWith(prefix));
+      const { page, cursor: next } = paginate(
+        keys,
+        pageSize,
+        cursor,
+        (key) => key,
+      );
+      return {
+        items: page.map((key) => ({
+          key,
+          lastModified: entries.get(key)!.lastModified,
+        })),
+        cursor: next,
+      };
+    },
+    async listPrefixes(prefix, cursor): Promise<PrefixPage> {
+      const prefixes = new Set<string>();
+      for (const key of sortedKeys()) {
+        if (!key.startsWith(prefix)) {
+          continue;
+        }
+        const slash = key.indexOf("/", prefix.length);
+        if (slash !== -1) {
+          prefixes.add(key.slice(0, slash + 1));
+        }
+      }
+      const { page, cursor: next } = paginate(
+        [...prefixes].sort(),
+        pageSize,
+        cursor,
+        (item) => item,
+      );
+      return { prefixes: page, cursor: next };
+    },
+    seed(key, lastModified) {
+      entries.set(key, {
+        object: { body: new Uint8Array(), contentType: undefined },
+        lastModified,
+      });
+    },
+    keys: sortedKeys,
+  };
+}
