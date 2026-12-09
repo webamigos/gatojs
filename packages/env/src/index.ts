@@ -10,6 +10,7 @@ export {
   type StartupIo,
 } from "./check-env";
 export {
+  CORE_ENV_NAMES,
   coreEnvSchema,
   EXAMPLE_BETTER_AUTH_SECRET,
   type CoreEnv,

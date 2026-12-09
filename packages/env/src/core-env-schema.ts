@@ -101,4 +101,29 @@ const coreEnvObject = z
 
 export const coreEnvSchema = z.intersection(coreEnvObject, rawMailRules);
 
+export const CORE_ENV_NAMES: readonly string[] = [
+  "NODE_ENV",
+  "TARGET_ENV",
+  "DATABASE_URL",
+  "BETTER_AUTH_SECRET",
+  "APP_URL",
+  "MAIL_PROVIDER",
+  "RESEND_API_KEY",
+  "SMTP_URL",
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "SMTP_SECURE",
+  "EMAIL_FROM",
+  "AUTH_PUBLIC_SIGNUP",
+  "MULTI_ORG",
+  "ADMIN_IMPERSONATION",
+  "ADMIN_EMAIL",
+  "ADMIN_PASSWORD",
+  "LOG_LEVEL",
+  "OTEL_EXPORTER_OTLP_ENDPOINT",
+  "REDIS_URL",
+];
+
 export type CoreEnv = z.infer<typeof coreEnvSchema>;
