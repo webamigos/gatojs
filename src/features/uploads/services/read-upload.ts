@@ -2,8 +2,15 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { readOrgContextForApi } from "./api-org-context";
+import { logger } from "@/shared/lib/logger";
 import { contentDisposition } from "@/features/storage/services/content-disposition";
-import { getObject } from "@/features/storage/services/storage";
+import {
+  getObject,
+  InvalidStorageKeyError,
+  organizationScope,
+  StorageScopeError,
+  type StoredObject,
+} from "@/features/storage/api";
 
 const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const ORGANIZATION_CACHE_CONTROL = "private, no-store";
@@ -23,6 +30,31 @@ async function canReadOrganizationFile(
   return access.ok && access.context.organizationId === organizationId;
 }
 
+async function readStoredObject(upload: {
+  id: string;
+  organizationId: string;
+  key: string;
+}): Promise<StoredObject | null> {
+  try {
+    return await getObject(
+      organizationScope({ organizationId: upload.organizationId }),
+      upload.key,
+    );
+  } catch (error) {
+    if (
+      error instanceof StorageScopeError ||
+      error instanceof InvalidStorageKeyError
+    ) {
+      logger.error("upload key rejected by storage scope", {
+        err: error,
+        uploadId: upload.id,
+      });
+      return null;
+    }
+    throw error;
+  }
+}
+
 export async function readUploadForDownload(
   id: string,
 ): Promise<ReadUploadResult> {
@@ -40,7 +72,7 @@ export async function readUploadForDownload(
   if (!isPublic && !(await canReadOrganizationFile(upload.organizationId))) {
     return NOT_FOUND;
   }
-  const stored = await getObject(upload.key);
+  const stored = await readStoredObject(upload);
   if (!stored) {
     return NOT_FOUND;
   }

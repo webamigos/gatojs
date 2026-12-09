@@ -15,8 +15,13 @@ import { uploadFormSchema } from "../../contracts/upload.schemas";
 import type { CreateUploadResult } from "../../contracts/upload.types";
 import { readOrgContextForApi } from "../api-org-context";
 import { InvalidImageError, prepareUploadBody } from "../prepare-upload-body";
-import { deleteObject, putObject } from "@/features/storage/services/storage";
-import { objectKey, resolveUploadPurpose } from "../upload-purposes";
+import {
+  deleteObject,
+  organizationScope,
+  putObject,
+  storageKey,
+} from "@/features/storage/api";
+import { resolveUploadPurpose } from "../upload-purposes";
 import { validateUpload } from "../validate-upload";
 
 function readConfirmation(formData: FormData): unknown {
@@ -90,14 +95,10 @@ export async function createUpload(
   }
 
   const id = randomUUID();
-  const key = objectKey({
-    organizationId: context.organizationId,
-    purpose: purpose.key,
-    id,
-    extension: prepared.extension,
-  });
+  const scope = organizationScope(context);
+  const key = storageKey(scope, purpose.key, `${id}.${prepared.extension}`);
   try {
-    await putObject(key, prepared.bytes, prepared.mimeType);
+    await putObject(scope, key, prepared.bytes, prepared.mimeType);
   } catch (error) {
     logger.error("upload putObject failed", { err: error });
     return failure(500, "storage_failed");
@@ -119,7 +120,7 @@ export async function createUpload(
     });
   } catch (error) {
     logger.error("upload record create failed", { err: error });
-    await deleteObject(key).catch((cleanupError: unknown) => {
+    await deleteObject(scope, key).catch((cleanupError: unknown) => {
       logger.error("upload rollback failed", { err: cleanupError, key });
     });
     return failure(500, "storage_failed");

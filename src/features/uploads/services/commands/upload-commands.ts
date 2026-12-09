@@ -9,7 +9,7 @@ import { codedError, failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";
-import { deleteObject } from "@/features/storage/services/storage";
+import { deleteObject, organizationScope } from "@/features/storage/api";
 
 const deleteUpload = defineCommand({
   key: "uploads.delete",
@@ -31,12 +31,14 @@ const deleteUpload = defineCommand({
     if (!allowed) {
       throw codedError("uploads.delete-denied");
     }
-    await deleteObject(upload.key).catch((error: unknown) => {
-      logger.error("upload deleteObject failed", {
-        err: error,
-        key: upload.key,
-      });
-    });
+    await deleteObject(organizationScope(context), upload.key).catch(
+      (error: unknown) => {
+        logger.error("upload deleteObject failed", {
+          err: error,
+          key: upload.key,
+        });
+      },
+    );
     await prisma.upload.deleteMany({
       where: { id: upload.id, organizationId: context.organizationId },
     });

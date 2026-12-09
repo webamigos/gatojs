@@ -8,6 +8,7 @@
   "permission-delete-others": "Usuwanie plików innych osób",
   "errors": {
     "delete-failed": "Nie udało się usunąć pliku",
-    "delete-denied": "Brak uprawnień do usunięcia pliku"
+    "delete-denied": "Brak uprawnień do usunięcia pliku",
+    "unknown_purpose": "Nieznany cel przesyłania pliku"
   }
 }
