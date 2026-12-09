@@ -155,6 +155,32 @@ describe("devtoolsProbe failures never reach the caller", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
+  it("never lets a throwing onError escape and keeps recording other kinds", async () => {
+    const { devtoolsProbe, installDevtoolsSink } = await loadProbe();
+    const received: string[] = [];
+    installDevtoolsSink(
+      {
+        record: (kind) => {
+          if (kind === "command") {
+            throw new Error("sink broke");
+          }
+          received.push(kind);
+        },
+      },
+      () => {
+        throw new Error("onError broke");
+      },
+    );
+
+    expect(() => {
+      devtoolsProbe.record("command", () => 1);
+      devtoolsProbe.record("command", () => 2);
+    }).not.toThrow();
+    devtoolsProbe.record("event", () => 3);
+
+    expect(received).toEqual(["event"]);
+  });
+
   it("reports a thunk error of another kind separately", async () => {
     const { devtoolsProbe, installDevtoolsSink } = await loadProbe();
     const onError = vi.fn();
