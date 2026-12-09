@@ -24064,7 +24064,7 @@ function installingLines(added, manifests) {
     const requirer = sorted.find(
       (manifest) => manifest.requires.includes(name)
     );
-    return `Installing module ${name} (required by ${requirer?.name})`;
+    return `Installing module ${name} (required by ${requirer.name})`;
   });
 }
 

@@ -42,7 +42,7 @@ export function installingLines(
   return added.map((name) => {
     const requirer = sorted.find((manifest) =>
       manifest.requires.includes(name),
-    );
-    return `Installing module ${name} (required by ${requirer?.name})`;
+    ) as ModuleManifest;
+    return `Installing module ${name} (required by ${requirer.name})`;
   });
 }
