@@ -15,6 +15,8 @@ export {
   parseStorageKey,
   storageKey,
 } from "./services/storage-key";
+export { downloadHeaders } from "./services/download-headers";
+export type { DownloadHeadersInput } from "./services/download-headers";
 export type { ParsedStorageKey, StorageScope } from "./services/storage-key";
 export {
   InvalidStorageKeyError,
