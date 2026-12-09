@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
 import { jobOrigin } from "@/shared/lib/jobs/origin";
+import type { EventEntryData } from "@/shared/lib/devtools/kinds";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import {
@@ -166,12 +168,44 @@ function registryProblems(
 
 function subscribersByEvent(
   registered: readonly RegisteredSubscriber[],
-): Map<string, AnySubscriber[]> {
-  const byEvent = new Map<string, AnySubscriber[]>();
-  for (const { event, subscriber } of registered) {
-    byEvent.set(event, [...(byEvent.get(event) ?? []), subscriber]);
+): Map<string, RegisteredSubscriber[]> {
+  const byEvent = new Map<string, RegisteredSubscriber[]>();
+  for (const entry of registered) {
+    byEvent.set(entry.event, [...(byEvent.get(entry.event) ?? []), entry]);
   }
   return byEvent;
+}
+
+type SubscriberRecord = EventEntryData["subscribers"][number];
+
+interface EmittedEvent {
+  origin: EventOrigin;
+  name: string;
+  payload: unknown;
+  depth: number;
+}
+
+function recordEvent(
+  emitted: EmittedEvent,
+  rejected: EventEntryData["rejected"],
+  subscribers: readonly SubscriberRecord[],
+): void {
+  devtoolsProbe.record("event", () => ({
+    name: emitted.name,
+    organizationId: emitted.origin.organizationId,
+    actorUserId: emitted.origin.actorUserId,
+    serviceMode: emitted.origin.serviceMode === true,
+    payload: emitted.payload,
+    depth: emitted.depth,
+    rejected,
+    subscribers: [...subscribers],
+  }));
+}
+
+function thrownSummary(error: unknown): { name: string; message: string } {
+  return error instanceof Error
+    ? { name: error.name, message: error.message }
+    : { name: "Error", message: String(error) };
 }
 
 function canonical(value: unknown): unknown {
@@ -229,12 +263,15 @@ export function createEventBus(input: EventBusInput): EventBus {
 
   return {
     async emit(origin, name, payload) {
+      const depth = depthStorage.getStore() ?? 0;
       const schema = schemas.get(name);
       if (schema === undefined) {
+        recordEvent({ origin, name, payload, depth }, "unknown-event", []);
         throw new EventError(`unknown event: ${name}`);
       }
       const parsed = schema.safeParse(payload);
       if (!parsed.success) {
+        recordEvent({ origin, name, payload, depth }, "invalid-payload", []);
         throw new EventError(`invalid payload for ${name}`, {
           cause: parsed.error,
         });
@@ -246,8 +283,9 @@ export function createEventBus(input: EventBusInput): EventBus {
         serviceMode: origin.serviceMode === true,
         payload: deepFreeze(parsed.data),
       });
-      const depth = depthStorage.getStore() ?? 0;
+      const emitted = { origin, name, payload: event.payload, depth };
       if (depth >= MAX_EVENT_DEPTH) {
+        recordEvent(emitted, "depth-exceeded", []);
         logger.error("Event depth exceeded", {
           event: name,
           error: new EventError(
@@ -256,14 +294,33 @@ export function createEventBus(input: EventBusInput): EventBus {
         });
         return;
       }
-      for (const subscriber of subscribers.get(name) ?? []) {
+      const delivered: SubscriberRecord[] = [];
+      for (const { module, subscriber } of subscribers.get(name) ?? []) {
+        const startedAt = performance.now();
+        const queuedJob = isQueuedSubscriber(subscriber)
+          ? subscriber.queued.job
+          : undefined;
         try {
           await depthStorage.run(depth + 1, () =>
             isQueuedSubscriber(subscriber)
               ? deliverQueued(input.enqueueJob, subscriber, event)
               : subscriber.run(event),
           );
+          delivered.push({
+            id: subscriber.id,
+            module,
+            durationMs: performance.now() - startedAt,
+            outcome: queuedJob === undefined ? "ok" : "queued",
+            job: queuedJob,
+          });
         } catch (error) {
+          delivered.push({
+            id: subscriber.id,
+            module,
+            durationMs: performance.now() - startedAt,
+            outcome: "error",
+            error: thrownSummary(error),
+          });
           logger.error("Event subscriber failed", {
             event: name,
             subscriber: subscriber.id,
@@ -271,6 +328,7 @@ export function createEventBus(input: EventBusInput): EventBus {
           });
         }
       }
+      recordEvent(emitted, null, delivered);
     },
   };
 }
