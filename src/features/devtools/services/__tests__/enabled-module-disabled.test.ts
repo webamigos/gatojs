@@ -1,12 +1,24 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
-vi.mock("@/shared/lib/modules/gato-config", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/shared/lib/modules/gato-config")
-  >()),
-  emptyGatoConfig: { modules: { devtools: { enabled: false } } },
-}));
+vi.mock("@/modules.data.generated", async () => {
+  const { applyGatoConfig } = await import("@/shared/lib/modules/gato-config");
+  const modules: ModuleDef[] = [
+    { key: "dashboard", nav: [], routePrefixes: ["/dashboard"] },
+    {
+      key: "devtools",
+      public: true,
+      nav: [],
+      routePrefixes: ["/gato-devtools"],
+    },
+  ];
+  return {
+    modules: applyGatoConfig(modules, {
+      modules: { devtools: { enabled: false } },
+    }),
+  };
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
