@@ -22,7 +22,7 @@ export type QueryHint =
     };
 
 const SQL_TOKEN =
-  /("(?:[^"]|"")*")|('(?:[^']|'')*'|\$\d+|\b\d+(?:\.\d+)?\b)|(\s+)|([^"'\s$\d]+)|[\s\S]/g;
+  /("(?:[^"]|"")*")|('(?:[^']|'')*'|\$\d+|\b\d+(?:\.\d+)?\b)|(\s+)|([^"'\s$\d])/g;
 
 export function normalizeSqlShape(sql: string): string {
   return sql
@@ -30,10 +30,9 @@ export function normalizeSqlShape(sql: string): string {
       SQL_TOKEN,
       (
         token: string,
-        _identifier: string | undefined,
+        identifier: string | undefined,
         literal: string | undefined,
         space: string | undefined,
-        text: string | undefined,
       ) => {
         if (literal !== undefined) {
           return "?";
@@ -41,10 +40,10 @@ export function normalizeSqlShape(sql: string): string {
         if (space !== undefined) {
           return " ";
         }
-        if (text !== undefined) {
-          return token.toUpperCase();
+        if (identifier !== undefined) {
+          return token;
         }
-        return token;
+        return token.toUpperCase();
       },
     )
     .trim();
