@@ -159,6 +159,9 @@ describe("APP_URL host", () => {
     "xdev.example.test:3000",
     "dev.example.testx:3000",
     "example.test",
+    ":3000dev.example.test",
+    ":80dev.example.test",
+    "dev.example.test:3000:3000",
   ])("refuses %s", async (host) => {
     expect(await passes(devtoolsRequest("entries", { host }))).toBe(false);
   });

@@ -7,6 +7,7 @@ import {
   parseServerEvents,
   stubDevelopment,
 } from "@/features/devtools/services/__tests__/request-helpers";
+import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { GET } from "../stream/route";
 
 const COLLECTOR_KEY = Symbol.for("gatojs.devtools.collector");
@@ -410,6 +411,120 @@ describe("event framing", () => {
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(stream.text().endsWith(": heartbeat\n\n")).toBe(true);
+    stream.abort();
+  });
+});
+
+describe("writes after close", () => {
+  it("writes nothing for a late collector entry after the request aborts", async () => {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    let lateListener: ((entry: DevtoolsEntry) => void) | null = null;
+    const original = collector.subscribe.bind(collector);
+    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
+      lateListener = listener;
+      const stop = original(listener);
+      return () => {
+        stop();
+      };
+    });
+    const stream = await open(sessionId);
+    await vi.advanceTimersByTimeAsync(100);
+    stream.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    const atClose = stream.text();
+
+    expect(lateListener).not.toBeNull();
+    (lateListener as unknown as (entry: DevtoolsEntry) => void)({
+      seq: 99,
+      at: "2023-11-14T22:13:20.000Z",
+      session: sessionId,
+      requestId: null,
+      page: null,
+      kind: "command",
+      module: null,
+      durationMs: null,
+      data: { marker: "late" },
+    });
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(stream.text()).toBe(atClose);
+    expect(stream.text()).not.toContain("late");
+    expect(stream.isDone()).toBe(true);
+  });
+
+  it("writes nothing for a heartbeat that fires after the request aborts", async () => {
+    const sessionId = getCollector().openSession();
+    const stream = await open(sessionId);
+    await vi.advanceTimersByTimeAsync(100);
+    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => undefined);
+    stream.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    const atClose = stream.text();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(stream.text()).toBe(atClose);
+    expect(stream.text()).not.toContain(": heartbeat");
+  });
+
+  it("writes nothing for a late collector entry after the body is cancelled", async () => {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    let lateListener: ((entry: DevtoolsEntry) => void) | null = null;
+    const original = collector.subscribe.bind(collector);
+    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
+      lateListener = listener;
+      return original(listener);
+    });
+    const stream = await open(sessionId);
+    await vi.advanceTimersByTimeAsync(100);
+    await stream.reader.cancel();
+    const atCancel = stream.text();
+
+    (lateListener as unknown as (entry: DevtoolsEntry) => void)({
+      seq: 99,
+      at: "2023-11-14T22:13:20.000Z",
+      session: sessionId,
+      requestId: null,
+      page: null,
+      kind: "command",
+      module: null,
+      durationMs: null,
+      data: { marker: "late" },
+    });
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(stream.text()).toBe(atCancel);
+  });
+});
+
+describe("Last-Event-ID prefix", () => {
+  it.each([
+    (epoch: string) => `junk:${epoch}:3`,
+    (epoch: string) => `:${epoch}:3`,
+    (epoch: string) => `1:${epoch}:3`,
+    (epoch: string) => `x${epoch}:3`,
+  ])("resets when a prefix precedes a valid epoch and seq", async (build) => {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    for (let index = 0; index < 5; index += 1) {
+      addEntry(sessionId);
+    }
+
+    const stream = await open(sessionId, {
+      lastEventId: build(collector.epoch),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(stream.text()).toContain("event: reset");
+    expect(entryIds(stream.text())).toEqual([
+      `${collector.epoch}:1`,
+      `${collector.epoch}:2`,
+      `${collector.epoch}:3`,
+      `${collector.epoch}:4`,
+      `${collector.epoch}:5`,
+    ]);
     stream.abort();
   });
 });
