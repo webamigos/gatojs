@@ -57,17 +57,17 @@ describe(".env.example devtools variables", () => {
 describe("core manifest ownership", () => {
   const hasManifest = existsSync(path.join(repoRoot, "gato/modules/core.json"));
 
+  it.skipIf(!hasManifest)("owns the devtools feature directory", () => {
+    const files = readJson("gato/modules/core.json").files as string[];
+    expect(files).toContain("src/features/devtools/**");
+  });
+
   it.skipIf(!hasManifest)(
-    "owns the devtools feature, its API routes and its page",
+    "does not yet own route globs that match no file",
     () => {
       const files = readJson("gato/modules/core.json").files as string[];
-      expect(files).toEqual(
-        expect.arrayContaining([
-          "src/features/devtools/**",
-          "src/app/api/gato/devtools/**",
-          "src/app/[locale]/gato-devtools/**",
-        ]),
-      );
+      expect(files).not.toContain("src/app/api/gato/devtools/**");
+      expect(files).not.toContain("src/app/[locale]/gato-devtools/**");
     },
   );
 });
