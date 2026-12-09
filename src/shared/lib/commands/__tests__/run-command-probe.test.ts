@@ -864,3 +864,118 @@ describe("runCommand probe: access mapping", () => {
     });
   });
 });
+
+describe("runCommand probe: review findings", () => {
+  it("a run that throws an object without a prototype still returns the declared failure with a sink", async () => {
+    installCapturingSink();
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw Object.create(null);
+      },
+    });
+
+    const result = await runCommand(command, RUN_INPUT, undefined);
+
+    expect(result).toEqual({ success: false, error: "Rename failed legacy" });
+    expect(commandEntries()).toHaveLength(1);
+    expect(commandEntries()[0]).toMatchObject({
+      data: { failedAt: "run", success: false, thrown: { name: "Error" } },
+    });
+  });
+
+  it("a run that throws an object without a prototype still returns the declared failure without a sink", async () => {
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw Object.create(null);
+      },
+    });
+
+    const result = await runCommand(command, RUN_INPUT, undefined);
+
+    expect(result).toEqual({ success: false, error: "Rename failed legacy" });
+  });
+
+  it("records the first parse result even when a hook mutates a nested field in place and returns nothing", async () => {
+    const nestedInput = z.object({
+      id: z.string(),
+      name: z.string(),
+      tags: z.object({ label: z.string() }),
+    });
+    registerRenameHook((input) => {
+      (input.tags as { label: string }).label = "mutated";
+    });
+    installCapturingSink();
+
+    await runCommand(
+      renameCommand({ events: [], input: nestedInput }),
+      { id: "1", name: "Old", tags: { label: "original" } },
+      undefined,
+    );
+
+    expect(commandEntries()[0]).toMatchObject({
+      data: {
+        input: { id: "1", name: "Old", tags: { label: "original" } },
+        success: true,
+      },
+    });
+  });
+
+  it("a rethrown redirect records one command entry and is rethrown unchanged", async () => {
+    installCapturingSink();
+    const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+    });
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw redirect;
+      },
+    });
+
+    const failure = await runCommand(command, RUN_INPUT, undefined).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBe(redirect);
+    expect(commandEntries()).toHaveLength(1);
+    expect(commandEntries()[0]).toMatchObject({
+      data: {
+        failedAt: "run",
+        success: false,
+        thrown: { name: "Error", message: "NEXT_REDIRECT" },
+      },
+    });
+  });
+
+  it("a rethrown WorkerUnavailableError records one command entry and is rethrown unchanged", async () => {
+    installCapturingSink();
+    const { WorkerUnavailableError } =
+      await import("@/shared/lib/jobs/worker-unavailable-error");
+    const unavailable = new WorkerUnavailableError("queue");
+    const command = renameCommand({
+      events: [],
+      run: async () => {
+        throw unavailable;
+      },
+    });
+
+    const failure = await runCommand(command, RUN_INPUT, undefined).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBe(unavailable);
+    expect(commandEntries()).toHaveLength(1);
+    expect(commandEntries()[0]).toMatchObject({
+      data: {
+        failedAt: "run",
+        success: false,
+        thrown: {
+          name: "WorkerUnavailableError",
+          message: "queue is not available in the worker",
+        },
+      },
+    });
+  });
+});

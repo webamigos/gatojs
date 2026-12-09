@@ -564,3 +564,171 @@ describe("event bus probe: a failing sink", () => {
     );
   });
 });
+
+describe("event bus probe: review findings", () => {
+  it("a rejected unknown-event payload is recorded as a copy", async () => {
+    const bus = busWith([]);
+    installCapturingSink();
+    const payload = { id: "1", nested: { label: "a" } };
+
+    await bus.emit(ORIGIN, "nope", payload).catch(() => undefined);
+    payload.id = "changed";
+    payload.nested.label = "changed";
+
+    expect(eventEntries()[0].data.payload).toEqual({
+      id: "1",
+      nested: { label: "a" },
+    });
+  });
+
+  it("a rejected invalid payload is recorded as a copy", async () => {
+    const bus = busWith([]);
+    installCapturingSink();
+    const payload = { id: 5, nested: { label: "a" } };
+
+    await bus.emit(ORIGIN, "acme.renamed", payload).catch(() => undefined);
+    payload.id = 6;
+    payload.nested.label = "changed";
+
+    expect(eventEntries()[0].data.payload).toEqual({
+      id: 5,
+      nested: { label: "a" },
+    });
+  });
+
+  it("a subscriber throwing an object without a prototype does not stop delivery, with a sink", async () => {
+    const ran: string[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": [
+            {
+              id: "acme.a-first",
+              run: () => {
+                throw Object.create(null);
+              },
+            },
+            {
+              id: "acme.b-second",
+              run: () => {
+                ran.push("acme.b-second");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+
+    expect(ran).toEqual(["acme.b-second"]);
+    expect(eventEntries()).toHaveLength(1);
+    expect(eventEntries()[0].data.subscribers).toEqual([
+      {
+        id: "acme.a-first",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "error",
+        error: { name: "Error", message: expect.any(String) },
+      },
+      {
+        id: "acme.b-second",
+        module: "acme",
+        durationMs: expect.any(Number),
+        outcome: "ok",
+      },
+    ]);
+  });
+
+  it("a subscriber throwing an object without a prototype does not stop delivery, without a sink", async () => {
+    const ran: string[] = [];
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": [
+            {
+              id: "acme.a-first",
+              run: () => {
+                throw Object.create(null);
+              },
+            },
+            {
+              id: "acme.b-second",
+              run: () => {
+                ran.push("acme.b-second");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    await expect(
+      bus.emit(ORIGIN, "acme.renamed", { id: "1" }),
+    ).resolves.toBeUndefined();
+
+    expect(ran).toEqual(["acme.b-second"]);
+  });
+
+  it("records the identity frozen into the event, not an origin mutated during delivery", async () => {
+    const origin = { organizationId: "org-a", actorUserId: "u1" } as {
+      organizationId: string;
+      actorUserId: string | null;
+      serviceMode?: boolean;
+    };
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": {
+            id: "acme.notify",
+            run: () => {
+              origin.organizationId = "org-evil";
+              origin.actorUserId = "intruder";
+              origin.serviceMode = true;
+            },
+          },
+        },
+      },
+    ]);
+    installCapturingSink();
+
+    await bus.emit(origin, "acme.renamed", { id: "1" });
+
+    expect(eventEntries()[0].data).toMatchObject({
+      organizationId: "org-a",
+      actorUserId: "u1",
+      serviceMode: false,
+    });
+  });
+
+  it("reads no clock while delivering when no sink is installed", async () => {
+    const clock = vi.spyOn(performance, "now");
+    const bus = busWith([
+      {
+        module: "acme",
+        value: {
+          "acme.renamed": [
+            { id: "acme.a", run: () => undefined },
+            {
+              id: "acme.b",
+              run: () => {
+                throw new Error("boom");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    await bus.emit(ORIGIN, "acme.renamed", { id: "1" });
+
+    expect(clock).not.toHaveBeenCalled();
+    clock.mockRestore();
+  });
+});
