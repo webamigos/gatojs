@@ -275,6 +275,9 @@ describe("upload purpose registry validation", () => {
       "valid-purpose",
     ]);
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error.mock.calls[0]![0]).toBe(
+      "Upload purpose skipped: not a valid storage namespace",
+    );
     expect(JSON.stringify(mockLogger.error.mock.calls[0])).toContain(
       "profile_image",
     );

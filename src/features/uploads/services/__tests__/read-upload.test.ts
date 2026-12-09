@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -278,6 +278,9 @@ describe("readUploadForDownload", () => {
 
     expect(result).toEqual({ status: 404 });
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
+    expect(mockLoggerError.mock.calls[0]![0]).toBe(
+      "upload key rejected by storage scope",
+    );
     expect(JSON.stringify(mockLoggerError.mock.calls[0])).toContain(PUBLIC_ID);
   });
 
@@ -307,6 +310,15 @@ describe("readUploadForDownload", () => {
 
     await readUploadForDownload(PUBLIC_ID);
 
+    expect(mockLoggerError).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a provider error that is not a scope or key error instead of answering 404", async () => {
+    await chmod(join(storageRoot, `orgs/${ORG_A}/editor-image/pub.jpg`), 0);
+
+    await expect(readUploadForDownload(PUBLIC_ID)).rejects.toMatchObject({
+      code: "EACCES",
+    });
     expect(mockLoggerError).not.toHaveBeenCalled();
   });
 });
