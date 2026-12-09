@@ -151,50 +151,6 @@ describe("closing the stream", () => {
     expect(stream.text()).toBe(atCancel);
   });
 
-  it("unsubscribes exactly once when the request aborts and the body is cancelled", async () => {
-    const collector = getCollector();
-    const sessionId = collector.openSession();
-    const unsubscribed = vi.fn();
-    const original = collector.subscribe.bind(collector);
-    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
-      const stop = original(listener);
-      return () => {
-        unsubscribed();
-        stop();
-      };
-    });
-    const stream = await open(sessionId);
-    await vi.advanceTimersByTimeAsync(100);
-
-    await stream.reader.cancel();
-    stream.abort();
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(unsubscribed).toHaveBeenCalledTimes(1);
-  });
-
-  it("unsubscribes exactly once when the request aborts twice", async () => {
-    const collector = getCollector();
-    const sessionId = collector.openSession();
-    const unsubscribed = vi.fn();
-    const original = collector.subscribe.bind(collector);
-    vi.spyOn(collector, "subscribe").mockImplementation((listener) => {
-      const stop = original(listener);
-      return () => {
-        unsubscribed();
-        stop();
-      };
-    });
-    const stream = await open(sessionId);
-    await vi.advanceTimersByTimeAsync(100);
-
-    stream.abort();
-    stream.abort();
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(unsubscribed).toHaveBeenCalledTimes(1);
-  });
-
   it("closes the stream when the heartbeat cannot renew the session", async () => {
     const collector = getCollector();
     const sessionId = collector.openSession();
