@@ -120,3 +120,49 @@ describe("satisfiesCoreRange compound and invalid input", () => {
     },
   );
 });
+
+describe("satisfiesCoreRange multi-digit components and trailing characters", () => {
+  it.each([
+    ["0.62.10", ">=0.62.9", true],
+    ["0.62.9", ">=0.62.10", false],
+    ["0.100.0", ">=0.62.9", true],
+    ["0.100.0", "^0.100.0", true],
+    ["0.100.5", "^0.100.0", true],
+    ["0.101.0", "^0.100.0", false],
+    ["0.99.9", "^0.100.0", false],
+    ["10.0.0", ">=9.9.9", true],
+    ["10.0.0", "<10.0.0", false],
+    ["9.99.99", "<10.0.0", true],
+    ["10.2.3", "^10.2.3", true],
+    ["10.9.0", "^10.2.3", true],
+    ["11.0.0", "^10.2.3", false],
+    ["0.62.19", "~0.62.10", true],
+    ["0.63.0", "~0.62.10", false],
+    ["12.34.56", "=12.34.56", true],
+    ["12.34.57", "=12.34.56", false],
+    ["0.1.100", "<0.1.1000", true],
+  ])("%s against %s is %s", (version, range, expected) => {
+    expect(satisfiesCoreRange(version, range)).toBe(expected);
+  });
+
+  it.each([
+    [">=0.61.0x"],
+    [">=0.61.0 extra"],
+    [">=0.61.0-beta"],
+    ["x>=0.61.0"],
+    [">=0.61.0."],
+    ["^0.61.0x"],
+    ["0.61.4x"],
+  ])("treats the range %j as not satisfied", (range) => {
+    expect(satisfiesCoreRange("0.61.4", range)).toBe(false);
+  });
+
+  it("reads the leading numeric version of a core version with a suffix", () => {
+    expect(satisfiesCoreRange("0.62.10-beta.1", ">=0.62.10")).toBe(true);
+    expect(satisfiesCoreRange("0.62.10-beta.1", "<0.62.10")).toBe(false);
+  });
+
+  it("rejects a core version with leading characters", () => {
+    expect(satisfiesCoreRange("x0.62.10", ">=0.0.0")).toBe(false);
+  });
+});
