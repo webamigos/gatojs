@@ -262,6 +262,37 @@ describe("delivery rules", () => {
     stream.abort();
   });
 
+  it("delivers each entry once when settling stays pending across several batches", async () => {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    const stream = await open(sessionId);
+    await vi.advanceTimersByTimeAsync(100);
+    let release: () => void = () => undefined;
+    collector.track(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+
+    insertAt(collector.reserve(), sessionId, "one");
+    await vi.advanceTimersByTimeAsync(100);
+    insertAt(collector.reserve(), sessionId, "two");
+    await vi.advanceTimersByTimeAsync(100);
+    insertAt(collector.reserve(), sessionId, "three");
+    await vi.advanceTimersByTimeAsync(100);
+    const whilePending = entryIds(stream.text());
+    release();
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(whilePending).toEqual([]);
+    expect(entryIds(stream.text())).toEqual([
+      `${collector.epoch}:1`,
+      `${collector.epoch}:2`,
+      `${collector.epoch}:3`,
+    ]);
+    stream.abort();
+  });
+
   it("does not resend a replayed entry that arrives again live", async () => {
     const collector = getCollector();
     const sessionId = collector.openSession();
