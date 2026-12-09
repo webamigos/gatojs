@@ -19,7 +19,9 @@
     "packages/crypto/src/",
     "src/features/encryption/services/",
     "scripts/lib/task-mode.ts",
-    "scripts/gato/ratchet/"
+    "scripts/gato/ratchet/",
+    "src/features/devtools/services/",
+    "src/shared/lib/redaction/"
   ],
   "allowed": [
     {

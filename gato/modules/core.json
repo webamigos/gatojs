@@ -95,6 +95,7 @@
     "src/features/account/**",
     "src/features/auth/**",
     "src/features/dashboard/**",
+    "src/features/devtools/**",
     "src/features/organizations/**",
     "src/features/users/**",
     "src/i18n/**",
