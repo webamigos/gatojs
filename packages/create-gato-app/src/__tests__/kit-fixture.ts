@@ -70,11 +70,18 @@ export const KIT_MODULE_FILES: Record<string, unknown> = {
     description: "Core",
     requires: [],
   },
+  "storage.json": {
+    name: "storage",
+    version: "0.1.0",
+    description: "Object storage on local disk or in S3",
+    requires: [],
+    files: ["src/features/storage/**"],
+  },
   "uploads.json": {
     name: "uploads",
     version: "0.2.7",
     description: "Organization files on local disk or in S3 storage",
-    requires: [],
+    requires: ["storage"],
     files: ["src/features/uploads/**"],
   },
   "api-keys.json": {

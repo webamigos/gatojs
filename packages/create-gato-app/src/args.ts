@@ -54,7 +54,7 @@ export const USAGE = [
   "  --locales <pl|pl,en>         app locales (pl is required)",
   "  --title <text>               display name",
   "  --admin-email <email>        first admin's email",
-  "  --storage <local|s3>         file storage when the uploads module is chosen",
+  "  --storage <local|s3>         file storage when a module that stores files is chosen",
   "  --s3-endpoint <url>          S3 endpoint (default http://localhost:9000, local MinIO)",
   "  --s3-access-key-id <id>      S3 access key id",
   "  --s3-secret-access-key <key> S3 secret access key",
