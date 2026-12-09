@@ -1,5 +1,5 @@
 import {
-  canAccessModule,
+  decideModuleAccess,
   moduleByKey,
   type AccessContext,
 } from "@/shared/lib/auth/permissions";
@@ -15,7 +15,7 @@ export function moduleVisibleTo(
   viewer: AccessContext,
 ): boolean {
   const moduleDef = moduleByKey(module);
-  return moduleDef !== null && canAccessModule(moduleDef, viewer);
+  return moduleDef !== null && decideModuleAccess(moduleDef, viewer).allowed;
 }
 
 export function visibleContributions(
@@ -46,7 +46,7 @@ function hiddenReason(
   if (moduleDef === null) {
     return "module-disabled";
   }
-  if (!canAccessModule(moduleDef, viewer)) {
+  if (!decideModuleAccess(moduleDef, viewer).allowed) {
     return "not-visible";
   }
   return roleAllows(contribution, viewer) ? null : "roles";
