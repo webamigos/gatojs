@@ -92,10 +92,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.62.4",
+      "version": "0.62.5",
       "manifest": {
         "name": "core",
-        "version": "0.62.4",
+        "version": "0.62.5",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -545,10 +545,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.9.1",
+      "version": "0.10.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.9.1",
+        "version": "0.10.0",
         "description": "Organization files on disk or in S3 storage",
         "requires": [
           "storage"
