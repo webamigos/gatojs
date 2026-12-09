@@ -163,7 +163,6 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
 }
 
 export function capEntryBytes(value: unknown): unknown {
-  const serialized = JSON.stringify(value) ?? "";
-  const bytes = new TextEncoder().encode(serialized).length;
+  const bytes = new TextEncoder().encode(String(JSON.stringify(value))).length;
   return bytes > REDACTION_LIMITS.maxEntryBytes ? "[TRUNCATED]" : value;
 }
