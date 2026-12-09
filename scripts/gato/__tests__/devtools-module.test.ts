@@ -18,11 +18,15 @@ describe("core manifest ownership", () => {
     expect(files).toContain("src/features/devtools/**");
   });
 
+  it.skipIf(!hasManifest)("owns the devtools route handlers", () => {
+    const files = readJson("gato/modules/core.json").files as string[];
+    expect(files).toContain("src/app/api/gato/devtools/**");
+  });
+
   it.skipIf(!hasManifest)(
-    "does not yet own route globs that match no file",
+    "does not yet own the console page glob that matches no file",
     () => {
       const files = readJson("gato/modules/core.json").files as string[];
-      expect(files).not.toContain("src/app/api/gato/devtools/**");
       expect(files).not.toContain("src/app/[locale]/gato-devtools/**");
     },
   );
