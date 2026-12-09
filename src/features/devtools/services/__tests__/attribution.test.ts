@@ -159,3 +159,175 @@ describe("bindRequestToSession", () => {
     await expect(bindRequestToSession()).resolves.toBeUndefined();
   });
 });
+
+describe("attribute cookie parsing", () => {
+  it("tolerates whitespace around the cookie pair", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `a=1;   gato_devtools=${session}  ; b=2` }),
+    );
+
+    expect((await attribute()).session).toBe(session);
+  });
+
+  it("finds the cookie after another cookie whose value contains an equals sign", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `x=a=b; gato_devtools=${session}` }),
+    );
+
+    expect((await attribute()).session).toBe(session);
+  });
+
+  it("does not accept a value that continues past the session id with an equals sign", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `gato_devtools=${session}=extra` }),
+    );
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("gives no session when there is no cookie header at all", async () => {
+    const { attribute, collector } = await load();
+    collector.openSession();
+    headersMock.mockResolvedValue(requestHeaders({ "next-url": "/x" }));
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("ignores a cookie whose name only starts with gato_devtools", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `gato_devtools_x=${session}` }),
+    );
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("ignores a cookie whose name only ends with gato_devtools", async () => {
+    const { attribute, collector } = await load();
+    const session = collector.openSession();
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `xgato_devtools=${session}` }),
+    );
+
+    expect((await attribute()).session).toBeNull();
+  });
+
+  it("gives a null page for an empty referer", async () => {
+    const { attribute } = await load();
+    headersMock.mockResolvedValue(requestHeaders({ referer: "" }));
+
+    expect((await attribute()).page).toBeNull();
+  });
+
+  it("gives a null page for a referer that is not a URL", async () => {
+    const { attribute } = await load();
+    headersMock.mockResolvedValue(requestHeaders({ referer: "not a url" }));
+
+    expect((await attribute()).page).toBeNull();
+  });
+
+  it("uses the referer path when next-url is empty", async () => {
+    const { attribute } = await load();
+    headersMock.mockResolvedValue(
+      requestHeaders({
+        "next-url": "",
+        referer: "http://localhost:3000/billing",
+      }),
+    );
+
+    expect((await attribute()).page).toBe("/billing");
+  });
+});
+
+describe("request id resolver", () => {
+  it("is reported by attribute once set", async () => {
+    const { attribute } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    setRequestIdResolver(() => "req-5");
+    headersMock.mockResolvedValue(requestHeaders({}));
+
+    expect((await attribute()).requestId).toBe("req-5");
+  });
+
+  it("binds the current request to the cookie's open session", async () => {
+    const { bindRequestToSession, collector } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    const session = collector.openSession();
+    setRequestIdResolver(() => "req-1");
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `gato_devtools=${session}` }),
+    );
+
+    await bindRequestToSession();
+
+    expect(collector.sessionOfRequest("req-1")).toBe(session);
+  });
+
+  it("binds nothing when the resolver has no request id", async () => {
+    const { bindRequestToSession, collector } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    const session = collector.openSession();
+    setRequestIdResolver(() => null);
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `gato_devtools=${session}` }),
+    );
+
+    await bindRequestToSession();
+
+    expect(collector.sessionOfRequest("req-1")).toBeNull();
+    expect(collector.sessionOfRequest(null)).toBeNull();
+  });
+
+  it("binds nothing without the cookie", async () => {
+    const { bindRequestToSession, collector } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    collector.openSession();
+    setRequestIdResolver(() => "req-2");
+    headersMock.mockResolvedValue(requestHeaders({}));
+
+    await bindRequestToSession();
+
+    expect(collector.sessionOfRequest("req-2")).toBeNull();
+  });
+
+  it("binds nothing for a cookie that is not an open session", async () => {
+    const { bindRequestToSession, collector } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    collector.openSession();
+    setRequestIdResolver(() => "req-3");
+    headersMock.mockResolvedValue(
+      requestHeaders({ cookie: `gato_devtools=${"9".repeat(32)}` }),
+    );
+
+    await bindRequestToSession();
+
+    expect(collector.sessionOfRequest("req-3")).toBeNull();
+  });
+
+  it("binds nothing outside a request scope", async () => {
+    const { bindRequestToSession, collector } = await load();
+    const { setRequestIdResolver } = await import("../attribution");
+    collector.openSession();
+    setRequestIdResolver(() => "req-4");
+    headersMock.mockImplementation(() => {
+      throw new Error("outside a request scope");
+    });
+
+    await bindRequestToSession();
+
+    expect(collector.sessionOfRequest("req-4")).toBeNull();
+  });
+
+  it("exports the cookie name", async () => {
+    const { DEVTOOLS_COOKIE } = await import("../attribution");
+
+    expect(DEVTOOLS_COOKIE).toBe("gato_devtools");
+  });
+});
