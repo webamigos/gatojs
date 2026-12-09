@@ -216,3 +216,34 @@ describe("isDevtoolsEnabled outside a development server", () => {
     ).toBe(false);
   });
 });
+
+describe("isDevtoolsEnabled with an invalid TARGET_ENV", () => {
+  it.each(["bogus", "demo"])(
+    "returns false without throwing for TARGET_ENV=%s with GATO_DEVTOOLS=true",
+    (targetEnv) => {
+      expect(
+        enabledWith({ nodeEnv: "development", targetEnv, devtools: "true" }),
+      ).toBe(false);
+    },
+  );
+
+  it("returns false without throwing for TARGET_ENV=bogus with GATO_DEVTOOLS unset", () => {
+    expect(
+      enabledWith({
+        nodeEnv: "development",
+        targetEnv: "bogus",
+        devtools: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it("returns false without throwing for TARGET_ENV=bogus with GATO_DEVTOOLS=false", () => {
+    expect(
+      enabledWith({
+        nodeEnv: "development",
+        targetEnv: "bogus",
+        devtools: "false",
+      }),
+    ).toBe(false);
+  });
+});
