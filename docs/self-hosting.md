@@ -17,7 +17,7 @@ committed `init` migration, each in a fresh clone with its own `COMPOSE_PROJECT_
   2026-11-25);
 - [First administrator](#first-administrator): the `tools` profile creates the administrator, who signs in through
   `POST /api/auth/sign-in/email` at `APP_URL` (verified 2026-11-25);
-- [Files](#files-uploads): a file uploaded to the local volume downloads with the same checksum after
+- [Files](#files-storage-used-by-uploads): a file uploaded to the local volume downloads with the same checksum after
   `dc down && dc up --wait` (verified 2026-11-25); with `--profile s3` and `STORAGE_PROVIDER=s3` the file lands in
   the MinIO bucket and not in the volume (verified 2026-11-25). `dc --profile s3 up -d --build --wait` exits 0 now that
   `minio-init` stays up and healthy after it makes the bucket (verified 2026-11-25; before that change `--wait` failed
@@ -48,21 +48,21 @@ committed `init` migration, each in a fresh clone with its own `COMPOSE_PROJECT_
 
 The TLS examples and the upgrade path have not been run (not verified).
 
-| Section                                                               | State                                                                                                                                                                                               |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Requirements](#requirements)                                         | written                                                                                                                                                                                             |
-| [Install](#install)                                                   | written, verified 2026-11-25                                                                                                                                                                        |
-| [First administrator](#first-administrator)                           | written, verified 2026-11-25                                                                                                                                                                        |
-| [Mail](#mail)                                                         | written                                                                                                                                                                                             |
-| [Environment (`TARGET_ENV`)](#environment-target_env)                 | written                                                                                                                                                                                             |
-| [Files (`uploads`)](#files-uploads)                                   | written, local volume and `s3` profile verified 2026-11-25                                                                                                                                          |
-| [TLS](#tls)                                                           | written, examples not run                                                                                                                                                                           |
-| [Back up](#back-up) and [restore](#restore)                           | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
-| [Upgrade](#upgrade)                                                   | written                                                                                                                                                                                             |
-| [Published images](#published-images)                                 | written, not run (the first publish happens on `main` after merge)                                                                                                                                  |
-| [Railway](#railway)                                                   | written, not deployed                                                                                                                                                                               |
-| [Kubernetes (Helm)](#kubernetes-helm)                                 | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified                                                                                           |
-| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine) | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI                                                                                                                           |
+| Section                                                                | State                                                                                                                                                                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Requirements](#requirements)                                          | written                                                                                                                                                                                             |
+| [Install](#install)                                                    | written, verified 2026-11-25                                                                                                                                                                        |
+| [First administrator](#first-administrator)                            | written, verified 2026-11-25                                                                                                                                                                        |
+| [Mail](#mail)                                                          | written                                                                                                                                                                                             |
+| [Environment (`TARGET_ENV`)](#environment-target_env)                  | written                                                                                                                                                                                             |
+| [Files (`storage`, used by `uploads`)](#files-storage-used-by-uploads) | written, local volume and `s3` profile verified 2026-11-25                                                                                                                                          |
+| [TLS](#tls)                                                            | written, examples not run                                                                                                                                                                           |
+| [Back up](#back-up) and [restore](#restore)                            | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
+| [Upgrade](#upgrade)                                                    | written                                                                                                                                                                                             |
+| [Published images](#published-images)                                  | written, not run (the first publish happens on `main` after merge)                                                                                                                                  |
+| [Railway](#railway)                                                    | written, not deployed                                                                                                                                                                               |
+| [Kubernetes (Helm)](#kubernetes-helm)                                  | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified                                                                                           |
+| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine)  | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI                                                                                                                           |
 
 ## What runs
 
@@ -72,7 +72,7 @@ The TLS examples and the upgrade path have not been run (not verified).
 | `migrate`             | the app image (`build: .`, or a published one from `APP_IMAGE`) | `prisma migrate deploy` once per start, after `db` is healthy.                                                                                                                   |
 | `app`                 | the app image                                                   | The Next.js server on port 3000 inside, `${APP_PORT:-3000}` on the host. Starts after `migrate` exits 0. Healthcheck on `/api/healthcheck`. Files in the named volume `uploads`. |
 | `tools`               | the `builder` stage                                             | Profile `tools`, for one-off commands such as `npm run admin:create`.                                                                                                            |
-| `minio`, `minio-init` | from the `uploads` module                                       | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `uploads`.                                                                                            |
+| `minio`, `minio-init` | from the `storage` module                                       | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `storage` (`uploads` requires it).                                                                    |
 
 There is no mail relay in the stack (see [Mail](#mail)). Modules add their services and variables through the regions
 `# gato:services:start/end` and `# gato:modules:start/end`, which `npm run gato -- generate` fills from the manifests.
@@ -113,7 +113,7 @@ Fill every empty value. One command per secret:
 | `POSTGRES_PASSWORD`                                                                     | `openssl rand -hex 24`                         | Read by PostgreSQL only when it creates the `postgres-data` volume; set it before the first start. Hex, so it needs no escaping in `DATABASE_URL`. |
 | `API_KEY_PEPPER` (`api-keys`)                                                           | `openssl rand -base64 32`                      | Manifest kind `secret-32`. Changing it invalidates every API key.                                                                                  |
 | `ENCRYPTION_MASTER_KEY` (`encryption`)                                                  | `openssl rand -hex 32`                         | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup.                                               |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`uploads`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password.                                                                                |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`storage`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password.                                                                                |
 
 The `generate` field of a variable in `.gato/state.json` (`modules.<name>.manifest.env`) names its kind: `secret-32` and
 `secret-64` are random strings of that many bytes, `hex-32` is 32 bytes written as 64 hex characters.
@@ -209,7 +209,7 @@ What it changes:
 reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
 `npm run gato -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
 
-## Files (`uploads`)
+## Files (`storage`, used by `uploads`)
 
 - **Local volume** (default, `STORAGE_PROVIDER=local`): files live in the named volume `uploads` at
   `/app/volumes/uploads`, which is `STORAGE_LOCAL_PATH` in `.env.selfhost.example`. One `app` instance only.

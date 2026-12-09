@@ -2,6 +2,8 @@
 
 Data: 2026-11-05. Burza mózgów z Jakubem.
 
+> Pointer (2026-12-09): the provider side of the module `uploads` is now the module `storage` (ADR-91). The startup check is not implemented; when built it belongs in `src/features/storage/startup-check.ts`.
+
 Źródła:
 
 - rekomendacja z recenzji końcowej gałęzi `feat/uploads-storage-provider` (PR [webamigos/wa-kit#15](https://github.com/webamigos/wa-kit/pull/15)): sprawdzenie zapisu przy starcie jako osobne zadanie;
@@ -72,6 +74,7 @@ Moje decyzje (do sprawdzenia przy czytaniu):
   ```
 
   `key` to nazwa katalogu feature, tak jak w `moduleMessages`. Bez modułów ze sprawdzeniem generator zapisuje `export const startupChecks: never[] = [];`. Rejestr kliencki się nie zmienia.
+
 - **Kontrakt.** Typ w rdzeniu to `StartupCheck = (env: CoreEnv) => Promise<string[]>`. Sprawdzenie dostaje zweryfikowane `env`, czyli wynik tego samego `checkEnv`, którego używa walidacja przy starcie, razem z polami modułów. Zwraca listę komunikatów o problemach, a pusta lista oznacza, że wszystko jest w porządku. W rozmowie opisałem sprawdzenie bez argumentów i to zmieniam: gdyby sprawdzenie czytało `env` samo, `startup-check.ts` importowałby `src/shared/lib/env.ts`, który importuje `src/modules.generated.ts`, który importuje `startup-check.ts`. Powstałby cykl importów, a wyliczanie konfiguracji drugi raz z `process.env` dodałoby gałąź, która po udanej walidacji nigdy się nie wykona.
 - **Uruchamianie.** Nowa funkcja rdzenia w `src/shared/lib/` obok `verifyEnvOnStartup` działa tak:
   - w fazie `next build` (`NEXT_PHASE` równe `PHASE_PRODUCTION_BUILD`) nic nie robi, tak jak walidacja `env`;
@@ -96,11 +99,13 @@ Moje decyzje (do sprawdzenia przy czytaniu):
   3. usuwa ten plik.
 
   Błąd w którymkolwiek kroku daje jeden komunikat o problemie. Plik próbny zamiast `access(W_OK)` wybrałem, bo próba wykonuje tę samą operację, która pada przy uploadzie, czyli utworzenie pliku w katalogu. Widzi więc każdą przyczynę tak samo jak upload: prawa, system plików tylko do odczytu, mapowanie UID w montowaniach sieciowych. `access` sprawdza tylko bity uprawnień po stronie procesu. Kod jest tak samo krótki.
+
 - **Komunikat.** Zawiera bezwzględną ścieżkę katalogu, kod błędu systemu (`code`, na przykład `EACCES`, `EROFS`, `ENOTDIR`) albo treść błędu, gdy kodu nie ma, UID procesu, gdy istnieje `process.getuid`, oraz podpowiedź: na Railway `RAILWAY_RUN_UID=0` albo Railway Bucket (`STORAGE_PROVIDER=s3`), w Dockerze nowy nazwany wolumen pod `/app/volumes/uploads` albo prawo zapisu dla UID procesu. Przykładowa linia raportu:
 
   ```
   - uploads: proces (UID 1001) nie może zapisać pliku w katalogu /app/volumes/uploads (EACCES): na Railway ustaw RAILWAY_RUN_UID=0 albo przejdź na Railway Bucket (STORAGE_PROVIDER=s3); w Dockerze podepnij nowy wolumen pod /app/volumes/uploads albo daj temu UID prawo zapisu
   ```
+
 - **Tylko katalog główny.** Podkatalogi `orgs/…` należące do roota w katalogu, do którego da się pisać, przechodzą start, a upload do takiej organizacji kończy się błędem jak dziś. To trafia do znanych ograniczeń.
 - **Nieudane usunięcie pliku próbnego** też jest problemem, bo tak samo nie udałoby się usuwanie plików uploadu. Plik próbny może wtedy zostać w katalogu.
 
