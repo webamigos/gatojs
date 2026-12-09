@@ -38,7 +38,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { createUpload } from "../commands/create-upload";
 import { deleteUploadCommand } from "../commands/upload-commands";
-import { deleteObject, getObject } from "@/features/storage/api";
+import { deleteObject, getObject } from "@/features/storage/services/storage";
 import {
   createOrganization,
   createSession,

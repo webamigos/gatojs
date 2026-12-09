@@ -7,7 +7,7 @@ import {
   deleteObject,
   listObjectPrefixes,
   listObjects,
-} from "@/features/storage/api";
+} from "@/features/storage/services/storage";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
 const ORGANIZATION_ID_PATTERN = /^[a-z0-9]{20,32}$/;

@@ -3,6 +3,7 @@ import { fc, test } from "@fast-check/vitest";
 import {
   assertKeyInScope,
   globalScope,
+  namespacePrefix,
   organizationScope,
   parseStorageKey,
   storageKey,
@@ -319,5 +320,44 @@ describe("assertKeyInScope", () => {
     expect(() => assertKeyInScope(G, "global/avatars/../x")).toThrow(
       InvalidStorageKeyError,
     );
+  });
+});
+
+describe("namespacePrefix", () => {
+  it("builds the organization namespace prefix with a trailing slash", () => {
+    expect(
+      namespacePrefix(organizationScope({ organizationId: "org1" }), "exports"),
+    ).toBe("orgs/org1/exports/");
+  });
+
+  it("builds the global namespace prefix with a trailing slash", () => {
+    expect(namespacePrefix(globalScope(), "avatars")).toBe("global/avatars/");
+  });
+
+  it.each(["org1/exports", "..", "a\\b", "", "org 1", ".org", "a".repeat(129)])(
+    "throws StorageScopeError for the organization id %j",
+    (organizationId) => {
+      expect(() =>
+        namespacePrefix({ kind: "organization", organizationId }, "exports"),
+      ).toThrow(StorageScopeError);
+    },
+  );
+
+  it.each(["Exports", "a/b", "", "1abc", "-x", "a".repeat(64)])(
+    "throws InvalidStorageKeyError for the namespace %j",
+    (namespace) => {
+      expect(() =>
+        namespacePrefix(
+          organizationScope({ organizationId: "org1" }),
+          namespace,
+        ),
+      ).toThrow(InvalidStorageKeyError);
+    },
+  );
+
+  it("reports a bad organization id before a bad namespace", () => {
+    expect(() =>
+      namespacePrefix({ kind: "organization", organizationId: "a/b" }, "Bad"),
+    ).toThrow(StorageScopeError);
   });
 });

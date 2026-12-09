@@ -2,7 +2,7 @@ import type { JobContext, JobScope } from "@/shared/lib/jobs";
 import { JobFailure } from "@/shared/lib/jobs";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
-import { deleteObject, listObjects } from "@/features/storage/api";
+import { deleteObject, listObjects } from "@/features/storage/services/storage";
 
 const MS_PER_HOUR = 3_600_000;
 
