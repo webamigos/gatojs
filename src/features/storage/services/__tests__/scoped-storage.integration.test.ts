@@ -43,9 +43,17 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(localRoot, { recursive: true, force: true });
-  const listed = await s3.send(new ListObjectsV2Command({ Bucket: bucket }));
-  for (const object of listed.Contents ?? []) {
-    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: object.Key }));
+  for (;;) {
+    const listed = await s3.send(new ListObjectsV2Command({ Bucket: bucket }));
+    const objects = listed.Contents ?? [];
+    if (objects.length === 0) {
+      break;
+    }
+    await Promise.all(
+      objects.map((object) =>
+        s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: object.Key })),
+      ),
+    );
   }
   await s3.send(new DeleteBucketCommand({ Bucket: bucket }));
 });

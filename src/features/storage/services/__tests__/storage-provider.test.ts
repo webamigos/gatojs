@@ -1,17 +1,13 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isModuleEnabled, createLocalStorage, createS3Storage } = vi.hoisted(
-  () => ({
-    isModuleEnabled: vi.fn(),
-    createLocalStorage: vi.fn(),
-    createS3Storage: vi.fn(),
-  }),
-);
-
-vi.mock("@/shared/lib/modules/require-module-enabled", () => ({
-  isModuleEnabled,
+const { registry, createLocalStorage, createS3Storage } = vi.hoisted(() => ({
+  registry: [] as { key: string; nav: never[]; routePrefixes: never[] }[],
+  createLocalStorage: vi.fn(),
+  createS3Storage: vi.fn(),
 }));
+
+vi.mock("@/modules.data.generated", () => ({ modules: registry }));
 vi.mock("../local-storage", () => ({ createLocalStorage }));
 vi.mock("../s3-storage", () => ({ createS3Storage }));
 vi.mock("@/env", () => ({ env: {} }));
@@ -24,6 +20,13 @@ const STORAGE_VARIABLES = [
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
 ];
+
+function enableStorage(enabled: boolean): void {
+  registry.length = 0;
+  if (enabled) {
+    registry.push({ key: "storage", nav: [], routePrefixes: [] });
+  }
+}
 
 async function load() {
   vi.resetModules();
@@ -38,7 +41,7 @@ beforeEach(() => {
     vi.stubEnv(name, "");
   }
   vi.stubEnv("NODE_ENV", "test");
-  isModuleEnabled.mockReturnValue(true);
+  enableStorage(true);
   createLocalStorage.mockReturnValue({ kind: "local-provider" });
   createS3Storage.mockReturnValue({ kind: "s3-provider" });
 });
@@ -54,7 +57,6 @@ describe("getStorageProvider", () => {
     expect(getStorageProvider()).toEqual({ kind: "local-provider" });
     expect(createLocalStorage).toHaveBeenCalledTimes(1);
     expect(createS3Storage).not.toHaveBeenCalled();
-    expect(isModuleEnabled).toHaveBeenCalledWith("storage");
   });
 
   it("builds the s3 provider from a valid s3 env", async () => {
@@ -88,7 +90,7 @@ describe("getStorageProvider", () => {
   });
 
   it("throws InvalidStorageConfigError for a disabled module and builds no provider", async () => {
-    isModuleEnabled.mockReturnValue(false);
+    enableStorage(false);
     const { getStorageProvider, errors } = await load();
 
     expect(() => getStorageProvider()).toThrow(
@@ -100,7 +102,7 @@ describe("getStorageProvider", () => {
   });
 
   it("reports the disabled module before validating a broken env", async () => {
-    isModuleEnabled.mockReturnValue(false);
+    enableStorage(false);
     vi.stubEnv("STORAGE_PROVIDER", "gcs");
     const { getStorageProvider } = await load();
 
@@ -108,11 +110,11 @@ describe("getStorageProvider", () => {
   });
 
   it("does not cache a failure: enabling the module afterwards builds the provider", async () => {
-    isModuleEnabled.mockReturnValue(false);
+    enableStorage(false);
     const { getStorageProvider } = await load();
     expect(() => getStorageProvider()).toThrow();
 
-    isModuleEnabled.mockReturnValue(true);
+    enableStorage(true);
 
     expect(getStorageProvider()).toEqual({ kind: "local-provider" });
   });
