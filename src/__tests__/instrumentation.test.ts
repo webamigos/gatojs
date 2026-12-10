@@ -758,6 +758,7 @@ describe("register: dev console telemetry", () => {
 
   it("logger.error with a password attribute inside an active span → a redacted log entry with the span's trace id as request id, console output unchanged", async () => {
     stubDevelopment("local");
+    vi.stubEnv("LOG_LEVEL", "info");
     spyOnStartupOutput();
     const { collector, sessionId } = openConsoleSession();
 
