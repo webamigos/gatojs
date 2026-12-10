@@ -210,4 +210,17 @@ describe("checkDevtoolsStripped", () => {
       problems: [NO_MARKER],
     });
   });
+
+  it("treats a source map whose only source is not a string as clean", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/static/chunks/i.js.map": JSON.stringify({
+        version: 3,
+        sources: [123],
+        mappings: "",
+      }),
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({ ok: true, problems: [] });
+  });
 });
