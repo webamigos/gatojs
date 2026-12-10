@@ -1,13 +1,12 @@
 import { activeTraceContext, type TraceCarrier } from "@gatojs/observability";
 
-const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/;
+const TRACEPARENT_PATTERN = /^[0-9a-f]{2}-([0-9a-f]{32})-/;
 
 export function traceIdOf(carrier: TraceCarrier | null): string | null {
   if (carrier === null) {
     return null;
   }
-  const traceId = carrier.traceparent.split("-")[1] ?? "";
-  return TRACE_ID_PATTERN.test(traceId) ? traceId : null;
+  return TRACEPARENT_PATTERN.exec(carrier.traceparent)?.[1] ?? null;
 }
 
 export function activeRequestId(): string | null {
