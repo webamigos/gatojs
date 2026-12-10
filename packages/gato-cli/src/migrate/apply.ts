@@ -13,6 +13,7 @@ import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
+import { migrateEslintIgnores, migratePrettierIgnore } from "./ignore-lines.js";
 import {
   findLegacyMentions,
   hasConflictMarker,
@@ -213,6 +214,12 @@ function migratePackageJson(
   };
 }
 
+const IGNORE_FILE_MIGRATIONS: readonly [string, (content: string) => string][] =
+  [
+    [".prettierignore", migratePrettierIgnore],
+    ["eslint.config.mjs", migrateEslintIgnores],
+  ];
+
 export function migrateBaseFile(path: string, content: Buffer): Buffer {
   const text = content.toString("utf8");
   if (REGION_FILES.includes(path)) {
@@ -277,6 +284,17 @@ export async function migrationOverlay(
       migrateGitignore(gitignore),
       `migrate: replace the .gato/ line of ${GITIGNORE} with the .gato/ allowlist`,
     );
+  }
+  for (const [path, migrate] of IGNORE_FILE_MIGRATIONS) {
+    const content = await readOptionalText(join(projectDir, path));
+    if (content !== null) {
+      change(
+        path,
+        content,
+        migrate(content),
+        `migrate: add src/devtools.generated.ts to the ignore lines of ${path}`,
+      );
+    }
   }
   return { files, steps, cliDependencyChanged };
 }

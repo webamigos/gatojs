@@ -1,5 +1,6 @@
 export { migrateCliDependency } from "./cli-dependency.js";
 export { migrateGitignore } from "./gitignore.js";
+export { migrateEslintIgnores, migratePrettierIgnore } from "./ignore-lines.js";
 export { findLegacyMentions } from "./leftovers.js";
 export type { ProjectFile } from "./leftovers.js";
 export type { PackageJson, PackageJsonMigration } from "./package-json.js";

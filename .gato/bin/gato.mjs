@@ -23631,6 +23631,44 @@ function migrateGitignore(content) {
   return content.split("\n").map(migrateLine).join("\n");
 }
 
+// src/migrate/ignore-lines.ts
+var DEVTOOLS_FILE2 = "src/devtools.generated.ts";
+var GLOBAL_IGNORES_OPENING = /^(\s*)globalIgnores\(\[\s*(\r?)$/;
+function migratePrettierIgnore(content) {
+  if (content === "") {
+    return `${DEVTOOLS_FILE2}
+`;
+  }
+  const lines = content.split("\n");
+  if (lines.some((line) => line.replace(/\r$/, "") === DEVTOOLS_FILE2)) {
+    return content;
+  }
+  const carriageReturn = content.includes("\r\n") ? "\r" : "";
+  const trailingNewline = content.endsWith("\n");
+  const body = trailingNewline ? lines.slice(0, -1) : lines;
+  const next = [...body, `${DEVTOOLS_FILE2}${carriageReturn}`];
+  return `${next.join("\n")}${trailingNewline ? "\n" : ""}`;
+}
+function migrateEslintIgnores(content) {
+  if (content.includes(`"${DEVTOOLS_FILE2}"`)) {
+    return content;
+  }
+  const lines = content.split("\n");
+  const openingAt = lines.findIndex(
+    (line) => GLOBAL_IGNORES_OPENING.test(line)
+  );
+  if (openingAt === -1) {
+    return content;
+  }
+  const [, indent2 = "", carriageReturn = ""] = GLOBAL_IGNORES_OPENING.exec(lines[openingAt]) ?? [];
+  const entry2 = `${indent2}  "${DEVTOOLS_FILE2}",${carriageReturn}`;
+  return [
+    ...lines.slice(0, openingAt + 1),
+    entry2,
+    ...lines.slice(openingAt + 1)
+  ].join("\n");
+}
+
 // src/migrate/regions.ts
 var LEGACY_REGION_MARKER = /(?<![A-Za-z0-9_-])wa:(relations|modules|services|ci-integration|workspaces):(start|end)(?![A-Za-z0-9_-])/g;
 function hasLegacyRegionMarker(content) {
@@ -23956,6 +23994,10 @@ function migratePackageJson(raw, cliVersion) {
     cliDependencyChanged: dependency.changed
   };
 }
+var IGNORE_FILE_MIGRATIONS = [
+  [".prettierignore", migratePrettierIgnore],
+  ["eslint.config.mjs", migrateEslintIgnores]
+];
 function migrateBaseFile(path2, content) {
   const text = content.toString("utf8");
   if (REGION_FILES.includes(path2)) {
@@ -24010,6 +24052,17 @@ async function migrationOverlay(projectDir, cliVersion) {
       migrateGitignore(gitignore),
       `migrate: replace the .gato/ line of ${GITIGNORE} with the .gato/ allowlist`
     );
+  }
+  for (const [path2, migrate] of IGNORE_FILE_MIGRATIONS) {
+    const content = await readOptionalText(join14(projectDir, path2));
+    if (content !== null) {
+      change(
+        path2,
+        content,
+        migrate(content),
+        `migrate: add src/devtools.generated.ts to the ignore lines of ${path2}`
+      );
+    }
   }
   return { files, steps, cliDependencyChanged };
 }
