@@ -72,7 +72,7 @@ Notes that apply everywhere:
 
 - **Redis.** The chart does not run Redis; give the worker and the web app an external `REDIS_URL` (and
   `REDIS_PASSWORD`). Compose and Railway bring their own Redis.
-- **Storage.** The worker mounts no volume on Helm and Railway. With the `uploads` module and `STORAGE_PROVIDER=s3` it
+- **Storage.** The worker mounts no volume on Helm and Railway. With the `uploads` module (it uses `storage`) and `STORAGE_PROVIDER=s3` it
   needs the same `S3_*` variables as the web app, because the orphan cleanup runs in it; a local volume cannot be
   shared, so use `s3` there. The Compose worker shares the `uploads` volume.
 - **Grace period.** The worker drains on `SIGTERM`: it finishes the jobs in flight for up to `JOBS_SHUTDOWN_TIMEOUT_MS`

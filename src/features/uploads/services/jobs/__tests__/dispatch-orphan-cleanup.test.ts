@@ -1,17 +1,9 @@
 // @vitest-environment node
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fake, organizations, events, enqueueJob, logger } = await vi.hoisted(
   async () => ({
-    fake: (await import("./storage-fixture")).createStorageFixture(),
+    fake: (await import("./storage-recorder")).createStorageRecorder(),
     organizations: [] as { id: string; createdAt: Date }[],
     events: [] as string[],
     enqueueJob: vi.fn(),
@@ -64,6 +56,7 @@ vi.mock("@/shared/lib/prisma", () => {
 vi.mock("@/shared/lib/jobs/enqueue-job", () => ({ enqueueJob }));
 vi.mock("@/shared/lib/logger", () => ({ logger }));
 
+import { useInMemoryStorage } from "@/features/storage/testing";
 import { JobFailure } from "@/shared/lib/jobs";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
@@ -105,16 +98,8 @@ function dispatch(overrides: Partial<typeof settings> = {}) {
   );
 }
 
-beforeAll(() => {
-  fake.open();
-});
-
-afterAll(() => {
-  fake.close();
-});
-
 beforeEach(() => {
-  fake.reset();
+  fake.open(useInMemoryStorage());
   organizations.length = 0;
   events.length = 0;
   fake.hooks.afterListPrefixes = () => {
@@ -124,6 +109,10 @@ beforeEach(() => {
   enqueueJob.mockResolvedValue({ outboxId: "outbox-1", duplicate: false });
   logger.info.mockReset();
   logger.error.mockReset();
+});
+
+afterEach(() => {
+  fake.close();
 });
 
 describe("dispatchOrphanCleanup per-organization jobs", () => {

@@ -120,7 +120,7 @@ npm run gato -- remove <moduł> [--force]   # usuń moduł (--force: także plik
 - `add` i `remove` domyślnie uruchamiają `npm install`; opcja `--no-install` to pomija.
 - Po `add` i `remove` zmienia się schemat bazy: utwórz i zacommituj migrację (`npx prisma migrate dev --name <nazwa>`).
 - Moduły z usługami wymagają osobnego profilu lub dodatkowego procesu:
-  - jeśli masz moduł `uploads` z magazynem S3, uruchom `docker compose --profile s3 up -d`;
+  - jeśli masz moduł `storage` z magazynem S3, uruchom `docker compose --profile s3 up -d`;
   - jeśli masz moduł `jobs`, worker działa jako osobny proces: zbuduj go skryptem `worker:build` i uruchom skryptem `worker:start` w drugim terminalu (oba skrypty są w `package.json` modułu); strona administratora to `/admin/jobs` (globalny admin), a `npm run gato -- doctor --jobs` sprawdza Redisa i workera. Szczegóły: https://docs.gatojs.com/modules/jobs
 - Moduły projektu (funkcje napisane w projekcie) są w `projectModules` w `.gato/state.json`; `remove` ich nie usuwa.
 
