@@ -1,10 +1,16 @@
 // @vitest-environment node
 import fs from "node:fs";
 import path from "node:path";
-import { context, propagation, trace } from "@opentelemetry/api";
+import {
+  context,
+  propagation,
+  trace,
+  type ProxyTracerProvider,
+} from "@opentelemetry/api";
 import { logs } from "@opentelemetry/api-logs";
 import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
+import { createLogger } from "@gatojs/observability";
 import {
   afterEach,
   beforeAll,
@@ -15,10 +21,22 @@ import {
   vi,
 } from "vitest";
 import { register } from "@/instrumentation";
+import { removeDevtoolsSink } from "@/shared/lib/devtools/probe";
+import {
+  ensureSinkInstalled,
+  getCollector,
+} from "@/features/devtools/services/instance";
+
+vi.mock("next/headers", () => ({
+  headers: () => {
+    throw new Error("headers was called outside a request scope");
+  },
+}));
 
 const exporterConfigs = vi.hoisted(() => ({
   logs: [] as unknown[],
   traces: [] as unknown[],
+  exportedSpanNames: [] as string[],
 }));
 
 vi.mock("@opentelemetry/exporter-logs-otlp-http", async (importOriginal) => {
@@ -56,9 +74,12 @@ vi.mock("@opentelemetry/exporter-trace-otlp-http", async (importOriginal) => {
     }
 
     override export(
-      _items: unknown,
+      items: unknown,
       resultCallback: (result: ExportResult) => void,
     ): void {
+      for (const span of items as ReadableSpan[]) {
+        exporterConfigs.exportedSpanNames.push(span.name);
+      }
       resultCallback({ code: ExportResultCode.SUCCESS });
     }
   }
@@ -101,6 +122,7 @@ describe("register: walidacja env przy starcie", () => {
   beforeEach(() => {
     exporterConfigs.logs.length = 0;
     exporterConfigs.traces.length = 0;
+    exporterConfigs.exportedSpanNames.length = 0;
   });
 
   afterEach(() => {
@@ -510,5 +532,291 @@ describe("register: walidacja env przy starcie", () => {
 
     expect(exporterConfigs.logs).toEqual([]);
     expect(exporterConfigs.traces).toEqual([]);
+  });
+});
+
+const COLLECTOR_KEY = Symbol.for("gatojs.devtools.collector");
+const OTLP_ENDPOINT = "http://127.0.0.1:4318";
+
+function stubDevelopment(targetEnv: string) {
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  vi.stubEnv("NEXT_PHASE", undefined);
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("TARGET_ENV", targetEnv);
+  vi.stubEnv("GATO_DEVTOOLS", undefined);
+  vi.stubEnv(
+    "DATABASE_URL",
+    "postgresql://postgres:postgres@localhost:5432/wa",
+  );
+  vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(32));
+  vi.stubEnv("APP_URL", "http://localhost:3000");
+  vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
+  vi.stubEnv("AUTH_PUBLIC_SIGNUP", "");
+  vi.stubEnv("MULTI_ORG", "");
+  vi.stubEnv("ADMIN_IMPERSONATION", "");
+  vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+  vi.stubEnv("API_KEY_PEPPER", "p".repeat(32));
+  vi.stubEnv("STORAGE_PROVIDER", "local");
+  vi.stubEnv("STORAGE_LOCAL_PATH", undefined);
+  vi.stubEnv("ENCRYPTION_PROVIDER", undefined);
+  vi.stubEnv("ENCRYPTION_MASTER_KEY", "ab".repeat(32));
+  vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+  vi.stubEnv("REDIS_PASSWORD", undefined);
+}
+
+function stubProduction() {
+  stubDevelopment("e2e");
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("STORAGE_LOCAL_PATH", "/var/lib/app/uploads");
+  vi.stubEnv("SMTP_URL", "smtp://127.0.0.1:1025");
+  vi.stubEnv("GATO_DEVTOOLS", "true");
+}
+
+function openConsoleSession() {
+  const collector = getCollector();
+  const sessionId = collector.openSession();
+  ensureSinkInstalled();
+  return { collector, sessionId };
+}
+
+function entriesOfKind(
+  collector: ReturnType<typeof getCollector>,
+  sessionId: string,
+  kind: string,
+) {
+  return collector
+    .entriesFor(sessionId, { since: 0, limit: 100, loopback: true })
+    .entries.filter((entry) => entry.kind === kind);
+}
+
+async function flushTraceExporter() {
+  const provider = trace.getTracerProvider() as ProxyTracerProvider;
+  await (
+    provider.getDelegate() as unknown as { forceFlush(): Promise<void> }
+  ).forceFlush();
+}
+
+describe("register: dev console telemetry", () => {
+  beforeAll(async () => {
+    await import("@gatojs/env");
+    await import("@/server-registry.generated");
+  }, 60_000);
+
+  beforeEach(() => {
+    exporterConfigs.logs.length = 0;
+    exporterConfigs.traces.length = 0;
+    exporterConfigs.exportedSpanNames.length = 0;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    removeDevtoolsSink();
+    delete (globalThis as Record<symbol, unknown>)[COLLECTOR_KEY];
+    logs.disable();
+    trace.disable();
+    context.disable();
+    propagation.disable();
+  });
+
+  it("development, TARGET_ENV=local, no endpoint → a span reaches the collector and no OTLP exporter is constructed", async () => {
+    stubDevelopment("local");
+    const output = spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    trace
+      .getTracer("t")
+      .startSpan("GET /api/spike/log", {
+        attributes: { "next.route": "/api/spike/log", "http.status_code": 200 },
+      })
+      .end();
+    await collector.settled();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(exporterConfigs.traces).toEqual([]);
+    expect(exporterConfigs.logs).toEqual([]);
+    expect(
+      entriesOfKind(collector, sessionId, "request").map((entry) => entry.data),
+    ).toEqual([
+      {
+        method: "GET",
+        path: "/api/spike/log",
+        route: "/api/spike/log",
+        status: 200,
+        type: "route-handler",
+        actionId: null,
+      },
+    ]);
+  });
+
+  it("development, TARGET_ENV=local, with an endpoint → the span reaches both the exporter and the collector", async () => {
+    stubDevelopment("local");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", OTLP_ENDPOINT);
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    await flushTraceExporter();
+    await collector.settled();
+
+    expect(exporterConfigs.traces).toEqual([
+      { url: "http://127.0.0.1:4318/v1/traces" },
+    ]);
+    expect(exporterConfigs.exportedSpanNames).toEqual(["GET /api/spike/log"]);
+    expect(entriesOfKind(collector, sessionId, "request")).toHaveLength(1);
+  });
+
+  it("production without an endpoint, every devtools switch on → no tracer provider, no exporter, nothing collected", async () => {
+    stubProduction();
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+    const loggerProviderBefore = logs.getLoggerProvider();
+
+    await register();
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    createLogger("t").error("x", { password: "p" });
+    await collector.settled();
+
+    expect(isSpanRecording()).toBe(false);
+    expect(logs.getLoggerProvider()).toBe(loggerProviderBefore);
+    expect(exporterConfigs.traces).toEqual([]);
+    expect(exporterConfigs.logs).toEqual([]);
+    expect(
+      collector.entriesFor(sessionId, { since: 0, limit: 100, loopback: true })
+        .entries,
+    ).toEqual([]);
+  });
+
+  it("production with an endpoint, every devtools switch on → the exporter gets the span and the collector does not", async () => {
+    stubProduction();
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", OTLP_ENDPOINT);
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    createLogger("t").error("x");
+    await flushTraceExporter();
+    await collector.settled();
+
+    expect(exporterConfigs.exportedSpanNames).toEqual(["GET /api/spike/log"]);
+    expect(
+      collector.entriesFor(sessionId, { since: 0, limit: 100, loopback: true })
+        .entries,
+    ).toEqual([]);
+  });
+
+  it("development with TARGET_ENV=ci and no endpoint → no provider, no exporter and no entries", async () => {
+    stubDevelopment("ci");
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+    const loggerProviderBefore = logs.getLoggerProvider();
+
+    await register();
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    createLogger("t").error("x");
+    await collector.settled();
+
+    expect(isSpanRecording()).toBe(false);
+    expect(logs.getLoggerProvider()).toBe(loggerProviderBefore);
+    expect(exporterConfigs.traces).toEqual([]);
+    expect(exporterConfigs.logs).toEqual([]);
+    expect(
+      collector.entriesFor(sessionId, { since: 0, limit: 100, loopback: true })
+        .entries,
+    ).toEqual([]);
+  });
+
+  it("development with TARGET_ENV=ci and an endpoint → the exporter gets the span and the collector does not", async () => {
+    stubDevelopment("ci");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", OTLP_ENDPOINT);
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    await flushTraceExporter();
+    await collector.settled();
+
+    expect(exporterConfigs.exportedSpanNames).toEqual(["GET /api/spike/log"]);
+    expect(entriesOfKind(collector, sessionId, "request")).toEqual([]);
+  });
+
+  it("development with GATO_DEVTOOLS=false and no endpoint → no provider and no exporter", async () => {
+    stubDevelopment("local");
+    vi.stubEnv("GATO_DEVTOOLS", "false");
+    spyOnStartupOutput();
+
+    await register();
+
+    expect(isSpanRecording()).toBe(false);
+    expect(exporterConfigs.traces).toEqual([]);
+    expect(exporterConfigs.logs).toEqual([]);
+  });
+
+  it("logger.error with a password attribute inside an active span → a redacted log entry with the span's trace id as request id, console output unchanged", async () => {
+    stubDevelopment("local");
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const traceId = trace.getTracer("t").startActiveSpan("GET /x", (span) => {
+      createLogger("t").error("x", { password: "p" });
+      span.end();
+      return span.spanContext().traceId;
+    });
+    await collector.settled();
+
+    const [entry] = entriesOfKind(collector, sessionId, "log");
+    expect(entry.data).toEqual({
+      level: "error",
+      message: "x",
+      attributes: { password: "[REDACTED]" },
+    });
+    expect(entry.requestId).toBe(traceId);
+    expect(consoleError.mock.calls).toEqual([["[ERROR] x", { password: "p" }]]);
+  });
+
+  it("logger.error outside any span → a log entry with a null request id", async () => {
+    stubDevelopment("local");
+    spyOnStartupOutput();
+    const { collector, sessionId } = openConsoleSession();
+
+    await register();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    createLogger("t").error("x");
+    await collector.settled();
+
+    expect(
+      entriesOfKind(collector, sessionId, "log").map(
+        (entry) => entry.requestId,
+      ),
+    ).toEqual([null]);
+  });
+
+  it("no console session → spans and logs are not recorded, also not for a session opened afterwards", async () => {
+    stubDevelopment("local");
+    spyOnStartupOutput();
+    const collector = getCollector();
+    const heard = vi.fn();
+    collector.subscribe(heard);
+
+    await register();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    trace.getTracer("t").startSpan("GET /api/spike/log").end();
+    createLogger("t").error("x");
+    await collector.settled();
+    const { sessionId } = openConsoleSession();
+
+    expect(heard).not.toHaveBeenCalled();
+    expect(
+      collector.entriesFor(sessionId, { since: 0, limit: 100, loopback: true })
+        .entries,
+    ).toEqual([]);
   });
 });
