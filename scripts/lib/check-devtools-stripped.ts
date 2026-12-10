@@ -18,17 +18,22 @@ function filesUnder(directory: string): string[] {
 }
 
 function leakedSourcesOf(mapContent: string): string[] {
-  try {
-    const parsed = JSON.parse(mapContent) as { sources?: unknown };
-    const sources = Array.isArray(parsed.sources) ? parsed.sources : [];
-    return sources.filter(
+  const parsed = JSON.parse(mapContent) as { sources?: unknown[] };
+  return (
+    parsed.sources?.filter(
       (source): source is string =>
         typeof source === "string" &&
         source.includes(CLIENT_SOURCE_DIRECTORY) &&
         !source.endsWith(STUB_SOURCE),
-    );
+    ) ?? []
+  );
+}
+
+function leakedSourcesOrUnreadable(mapContent: string): string[] | null {
+  try {
+    return leakedSourcesOf(mapContent);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -44,14 +49,24 @@ export function checkDevtoolsStripped(buildDir: string): CheckResult {
     if (!isMap && !file.endsWith(".js")) {
       continue;
     }
-    const content = fs.readFileSync(file, "utf8");
+    const content = fs.readFileSync(file);
     const relative = path.relative(buildDir, file).split(path.sep).join("/");
-    if (content.includes(CLIENT_MARKER)) {
-      problems.push(`${relative}: contains ${CLIENT_MARKER}`);
-    } else if (isMap) {
-      for (const source of leakedSourcesOf(content)) {
-        problems.push(`${relative}: lists ${source}`);
+    const hasClientMarker = content.includes(CLIENT_MARKER);
+    if (isMap) {
+      if (hasClientMarker) {
+        problems.push(`${relative}: contains ${CLIENT_MARKER}`);
+      } else {
+        const leaked = leakedSourcesOrUnreadable(content.toString());
+        if (leaked === null) {
+          problems.push(`${relative}: unreadable source map`);
+        } else {
+          problems.push(
+            ...leaked.map((source) => `${relative}: lists ${source}`),
+          );
+        }
       }
+    } else if (hasClientMarker) {
+      problems.push(`${relative}: contains ${CLIENT_MARKER}`);
     }
     stubFound ||= !isMap && content.includes(STUB_MARKER);
   }
