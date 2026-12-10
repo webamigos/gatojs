@@ -42,3 +42,7 @@ CLI gate: `packages/gato-cli/src/commands/__tests__/update.test.ts`, `update-rol
 ## Sources
 
 - The [`wa update` spec](../specs/2026-11-03-wa-update-design.md) (§12: the split of decisions between Jakub and Claude); the [`wa update` plan](../plans/2026-11-03-wa-update.md); commits `de54292..cdf13ba`.
+
+## Amendment (modules required by installed modules, 2026-12-09)
+
+Recorded in [ADR-91](91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md). `gato update` installs a module that an installed module newly `requires` and the project lacks (the plan shows an `Installing module` line; `--dry-run` writes nothing). The consequence above that a release should not add `requires` on a module new in the same release is retired.

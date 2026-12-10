@@ -185,6 +185,8 @@ jobs:
             modules: "audit-logs"
           - name: api-keys
             modules: "api-keys"
+          - name: storage
+            modules: "storage"
           - name: uploads
             modules: "uploads"
           - name: encryption
@@ -196,7 +198,7 @@ jobs:
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
           - name: all
-            modules: "audit-logs,api-keys,uploads,encryption,legal,jobs"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs"
     services:
       postgres:
         image: postgres:16
@@ -285,8 +287,31 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run verify
 
-      - name: Start MinIO
+      - name: Uploads requires storage
         if: contains(matrix.combo.modules, 'uploads')
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: node -e 'const m = JSON.parse(require("node:fs").readFileSync(".gato/state.json", "utf8")).modules; if (!m.uploads || !m.storage) { console.error("uploads and storage must both be installed"); process.exit(1); }'
+
+      - name: Reports project module stores files through storage
+        if: matrix.combo.name == 'storage' || matrix.combo.name == 'all'
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          FIXTURE: ${{ github.workspace }}/packages/gato-cli/src/__tests__/fixtures/reports-module
+        run: |
+          cp -R "$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures/reports-module/src" .
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync(process.env.FIXTURE + "/manifest.json", "utf8"));
+            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
+            state.projectModules = { ...state.projectModules, reports: { manifest } };
+            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
+          '
+          npm run gato -- generate
+          npm run typecheck
+          npm test
+
+      - name: Start MinIO
+        if: contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')
         run: |
           docker run -d --name minio -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
@@ -299,7 +324,7 @@ jobs:
           exit 1
 
       - name: Create MinIO bucket
-        if: contains(matrix.combo.modules, 'uploads')
+        if: contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')
         run: |
           docker run --rm --network host \
             -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \

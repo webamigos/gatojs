@@ -3,17 +3,14 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { readOrgContextForApi } from "./api-org-context";
 import { logger } from "@/shared/lib/logger";
-import { contentDisposition } from "@/features/storage/services/content-disposition";
 import {
+  downloadHeaders,
   getObject,
   InvalidStorageKeyError,
   organizationScope,
   StorageScopeError,
   type StoredObject,
 } from "@/features/storage/api";
-
-const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
-const ORGANIZATION_CACHE_CONTROL = "private, no-store";
 
 const uploadIdSchema = z.uuid();
 
@@ -79,14 +76,11 @@ export async function readUploadForDownload(
   return {
     status: 200,
     body: stored.body,
-    headers: {
-      "Content-Type": upload.mimeType,
-      "Content-Disposition": contentDisposition(upload.fileName, "inline"),
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "sandbox; default-src 'none'",
-      "Cache-Control": isPublic
-        ? PUBLIC_CACHE_CONTROL
-        : ORGANIZATION_CACHE_CONTROL,
-    },
+    headers: downloadHeaders({
+      fileName: upload.fileName,
+      contentType: upload.mimeType,
+      disposition: "inline",
+      cacheability: isPublic ? "public-immutable" : "private",
+    }),
   };
 }

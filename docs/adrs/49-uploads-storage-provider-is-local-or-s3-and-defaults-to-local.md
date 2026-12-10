@@ -49,3 +49,7 @@ The `uploads` module in version `0.1.0` stored files only in an S3-compatible st
 ## Sources
 
 - [Storage provider spec](../specs/2026-11-04-uploads-storage-provider-design.md) §1-§6; [plan](../plans/2026-11-04-uploads-storage-provider.md), Tasks 2-6; commits `787fb39`, `c3b0a86`, `b435fda`, `cc7c13b`, `22bd604`, `a08b121`, `734391b` and `6c05f1f` (ruling R19); Ragen's `storage` package and ADR-27, and the Railway documentation ([volumes](https://docs.railway.com/volumes/reference), [Storage Buckets](https://docs.railway.com/storage-buckets)), as described in the spec.
+
+## Amendment (owner module, 2026-12-09)
+
+Recorded in [ADR-91](91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md). The providers, the `STORAGE_*` and `S3_*` variables and the Compose profile `s3` belong to the module `storage`; `uploads` requires it. The decision text is unchanged, and so are the variable names, the volume `uploads` and `/app/volumes/uploads`. Paths named above under `src/features/uploads/` now live under `src/features/storage/`.
