@@ -122,6 +122,7 @@ describe("generate", () => {
       "EXTENSION_POINTS.md",
       "docker-compose.yml",
       "prisma/schema/auth.prisma",
+      "src/devtools.generated.ts",
       "src/extension-points.generated.ts",
       "src/i18n/locales.generated.ts",
       "src/modules.client.generated.ts",
@@ -718,6 +719,7 @@ describe("generate: src/gato.config.ts", () => {
     (await read(dir, path)).split("\n")[1];
 
   const REGISTRY_FILES = [
+    "src/devtools.generated.ts",
     "src/modules.client.generated.ts",
     "src/modules.data.generated.ts",
     "src/modules.generated.ts",
@@ -789,7 +791,7 @@ describe("generate: src/gato.config.ts", () => {
     expect(await snapshotDir(dir)).toEqual(snap);
   });
 
-  it("adding src/gato.config.ts and generating again changes exactly the four registries", async () => {
+  it("adding src/gato.config.ts and generating again changes exactly the five registries", async () => {
     const dir = await copyFixture("minimal");
     await generate(dir);
     await addGatoConfig(dir);
@@ -855,6 +857,7 @@ describe("generate: extension points catalog", () => {
         "  permissions: [],",
         "  jobs: [],",
         "  schedules: [],",
+        "  devtoolsTabs: [],",
         "} as const satisfies Record<string, readonly ExtensionPoint[]>;",
         "",
         'export type ModuleKey = "auth" | "demo";',
@@ -942,9 +945,10 @@ describe("generate: extension points catalog", () => {
 const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
 
 describe("GENERATED_FILES", () => {
-  it("lists the registries, the locales file and both catalog files", () => {
+  it("lists the registries, the devtools tabs file, the locales file and both catalog files", () => {
     expect([...GENERATED_FILES].sort()).toEqual([
       "EXTENSION_POINTS.md",
+      "src/devtools.generated.ts",
       "src/extension-points.generated.ts",
       "src/i18n/locales.generated.ts",
       "src/modules.client.generated.ts",

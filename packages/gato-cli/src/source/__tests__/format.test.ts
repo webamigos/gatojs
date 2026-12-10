@@ -15,12 +15,12 @@ const unsupported = (format: number) =>
 
 describe("supported formats", () => {
   it("a project state and a target source may be format 13 or 14", () => {
-    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14]);
+    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14, 15]);
   });
 
-  it("a base source of update may be any format from 1 to 14", () => {
+  it("a base source of update may be any format from 1 to 15", () => {
     expect(SUPPORTED_BASE_FORMATS).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
   });
 
@@ -47,8 +47,16 @@ const repositoryRoot = findRepositoryRoot(import.meta.dirname);
 const gatoJson = join(repositoryRoot ?? "", "gato/gato.json");
 
 describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
-  it("declares gatoFormat 14", () => {
-    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(14);
+  it("declares gatoFormat 15", () => {
+    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(15);
+  });
+});
+
+const stateJson = join(repositoryRoot ?? "", ".gato/state.json");
+
+describe.skipIf(!existsSync(stateJson))(".gato/state.json", () => {
+  it("declares gatoFormat 15", () => {
+    expect(JSON.parse(readFileSync(stateJson, "utf8")).gatoFormat).toBe(15);
   });
 });
 
@@ -67,9 +75,13 @@ describe("assertSupportedGatoFormat", () => {
     expect(() => assertSupportedGatoFormat(14)).not.toThrow();
   });
 
-  it("rejects format 15, the first one after the supported range", () => {
-    expect(() => assertSupportedGatoFormat(15)).toThrow(
-      new Error(unsupported(15)),
+  it("accepts format 15, the one that adds src/devtools.generated.ts", () => {
+    expect(() => assertSupportedGatoFormat(15)).not.toThrow();
+  });
+
+  it("rejects format 16, the first one after the supported range", () => {
+    expect(() => assertSupportedGatoFormat(16)).toThrow(
+      new Error(unsupported(16)),
     );
   });
 
@@ -80,8 +92,10 @@ describe("assertSupportedGatoFormat", () => {
   });
 
   test.prop([
-    fc.integer({ min: -1000, max: 1000 }).filter((n) => n !== 13 && n !== 14),
-  ])("rejects every format other than 13 and 14 and names it", (format) => {
+    fc
+      .integer({ min: -1000, max: 1000 })
+      .filter((n) => n !== 13 && n !== 14 && n !== 15),
+  ])("rejects every format other than 13, 14 and 15 and names it", (format) => {
     expect(() => assertSupportedGatoFormat(format)).toThrow(
       new Error(unsupported(format)),
     );
