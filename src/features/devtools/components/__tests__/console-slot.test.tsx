@@ -3,13 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const moduleEnabled = vi.hoisted(() => vi.fn());
 const bindRequestToSession = vi.hoisted(() => vi.fn());
-const enabled = vi.hoisted(() => vi.fn());
 
 vi.mock("@/shared/lib/modules/require-module-enabled", () => ({
   isModuleEnabled: moduleEnabled,
-}));
-vi.mock("../../services/enabled", () => ({
-  isDevtoolsEnabled: enabled,
 }));
 vi.mock("../../services/attribution", () => ({ bindRequestToSession }));
 
@@ -20,12 +16,6 @@ async function render(locale: string) {
 
 beforeEach(() => {
   moduleEnabled.mockReturnValue(true);
-  enabled.mockImplementation(
-    () =>
-      process.env.NODE_ENV === "development" &&
-      moduleEnabled() === true &&
-      process.env.GATO_DEVTOOLS !== "false",
-  );
   bindRequestToSession.mockResolvedValue(undefined);
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("TARGET_ENV", "local");
@@ -83,11 +73,15 @@ describe("ConsoleSlot", () => {
     expect(bindRequestToSession).not.toHaveBeenCalled();
   });
 
-  it("returns null in production even when the enabled check says yes", async () => {
-    enabled.mockReturnValue(true);
-    vi.stubEnv("NODE_ENV", "production");
+  it("returns null when TARGET_ENV is production in a development server", async () => {
+    vi.stubEnv("TARGET_ENV", "production");
 
     expect(await render("pl")).toBeNull();
-    expect(bindRequestToSession).not.toHaveBeenCalled();
+  });
+
+  it("returns null when TARGET_ENV is not a known environment", async () => {
+    vi.stubEnv("TARGET_ENV", "bogus");
+
+    expect(await render("pl")).toBeNull();
   });
 });

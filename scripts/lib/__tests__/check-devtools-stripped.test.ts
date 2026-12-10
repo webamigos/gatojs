@@ -223,4 +223,40 @@ describe("checkDevtoolsStripped", () => {
 
     expect(checkDevtoolsStripped(root)).toEqual({ ok: true, problems: [] });
   });
+
+  it("ignores the client marker left by next dev and the build cache", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/dev/x.js": "__GATO_DEVTOOLS_CLIENT__",
+      ".next/cache/y.js": "__GATO_DEVTOOLS_CLIENT__",
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({ ok: true, problems: [] });
+  });
+
+  it("still reports the client marker under server and static next to dev leftovers", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/dev/x.js": "__GATO_DEVTOOLS_CLIENT__",
+      ".next/server/s.js": "__GATO_DEVTOOLS_CLIENT__",
+      ".next/static/t.js": "__GATO_DEVTOOLS_CLIENT__",
+    });
+
+    expect(checkDevtoolsStripped(root).problems.sort()).toEqual([
+      ".next/server/s.js: contains __GATO_DEVTOOLS_CLIENT__",
+      ".next/static/t.js: contains __GATO_DEVTOOLS_CLIENT__",
+    ]);
+  });
+
+  it("does not count a stub marker found only under .next/dev", () => {
+    const root = fixture({
+      ".next/static/chunks/a.js": "console.log(1)",
+      ".next/dev/z.js": "__GATO_DEVTOOLS_STUB__",
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({
+      ok: false,
+      problems: [NO_MARKER],
+    });
+  });
 });
