@@ -34,6 +34,8 @@
     "dev:local": "tsx scripts/dev-local.ts",
     "ratchet:next": "tsx scripts/gato/ratchet.ts",
     "task:mode": "tsx scripts/task-mode.ts",
+    "check:devtools-stripped": "tsx scripts/check-devtools-stripped.ts",
+    "postbuild": "npm run check:devtools-stripped",
     "task:guard": "tsx scripts/task-guard.ts",
     "setup:organizations": "tsx scripts/setup-organizations.ts",
     "test:e2e": "npm run build && rm -rf .next/standalone/.next/static && cp -R .next/static .next/standalone/.next/static && playwright test",
