@@ -529,7 +529,7 @@ describe("createDevtoolsLogProcessor", () => {
     ensureSinkInstalled();
     logs.setGlobalLoggerProvider(
       new LoggerProvider({
-        processors: [createDevtoolsLogProcessor(collector)],
+        processors: [createDevtoolsLogProcessor()],
       }),
     );
     return { collector, sessionId };
@@ -587,7 +587,7 @@ describe("createDevtoolsLogProcessor", () => {
     collector.subscribe(heard);
     logs.setGlobalLoggerProvider(
       new LoggerProvider({
-        processors: [createDevtoolsLogProcessor(collector)],
+        processors: [createDevtoolsLogProcessor()],
       }),
     );
 
@@ -600,7 +600,7 @@ describe("createDevtoolsLogProcessor", () => {
   });
 
   it("resolves forceFlush and shutdown of the log processor", async () => {
-    const processor = createDevtoolsLogProcessor(getCollector());
+    const processor = createDevtoolsLogProcessor();
 
     await expect(processor.forceFlush()).resolves.toBeUndefined();
     await expect(processor.shutdown()).resolves.toBeUndefined();
