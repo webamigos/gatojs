@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -227,4 +227,35 @@ describe("update from format 14 to 15: ignore files owned by Gato", () => {
       ),
     ).toBe(1);
   });
+});
+
+describe("update from format 14 to 15: a recorded ignore file missing from the project", () => {
+  const exists = (path: string) =>
+    access(path).then(
+      () => true,
+      () => false,
+    );
+
+  it.each([PRETTIER, ESLINT])(
+    "does not throw and does not create or migrate a missing %s",
+    async (missing) => {
+      const { dir, kitDir } = await projectOnBase({
+        prettier: PRETTIER_V1,
+        eslint: ESLINT_V1,
+      });
+      const state = await readState(dir);
+      const recorded = Object.values(state.modules).flatMap((entry) =>
+        Object.keys(entry.files),
+      );
+      expect(recorded).toContain(missing);
+      await rm(join(dir, missing));
+      await commitAll(dir, "delete ignore file");
+
+      await expect(runUpdate(dir, kitDir)).resolves.toEqual({ exitCode: 0 });
+
+      expect(await exists(join(dir, missing))).toBe(false);
+      const other = missing === PRETTIER ? ESLINT : PRETTIER;
+      expect(await exists(join(dir, other))).toBe(true);
+    },
+  );
 });
