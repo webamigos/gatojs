@@ -4,10 +4,19 @@ import type { Attribution } from "./sink";
 
 export const DEVTOOLS_COOKIE = "gato_devtools";
 
-let requestIdResolver: () => string | null = () => null;
+const RESOLVER_KEY = Symbol.for("gatojs.devtools.requestIdResolver");
 
-export function setRequestIdResolver(resolver: () => string | null): void {
-  requestIdResolver = resolver;
+type RequestIdResolver = () => string | null;
+type ResolverHolder = { [RESOLVER_KEY]?: RequestIdResolver };
+
+const holder = globalThis as ResolverHolder;
+
+export function setRequestIdResolver(resolver: RequestIdResolver): void {
+  holder[RESOLVER_KEY] = resolver;
+}
+
+function requestIdResolver(): string | null {
+  return holder[RESOLVER_KEY]?.() ?? null;
 }
 
 async function readHeaders(): Promise<Headers> {

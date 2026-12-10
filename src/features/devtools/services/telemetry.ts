@@ -183,9 +183,7 @@ function levelOf(
   return "debug";
 }
 
-export const createDevtoolsLogProcessor: (
-  collector: Collector,
-) => LogRecordProcessor = () => {
+export function createDevtoolsLogProcessor(): LogRecordProcessor {
   return {
     onEmit(record: SdkLogRecord) {
       const data: LogEntryData = {
@@ -198,7 +196,7 @@ export const createDevtoolsLogProcessor: (
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),
   };
-};
+}
 
 export async function installDevtoolsTelemetry(): Promise<{
   spanProcessors: SpanProcessor[];
@@ -211,6 +209,6 @@ export async function installDevtoolsTelemetry(): Promise<{
   setRequestIdResolver(activeRequestId);
   return {
     spanProcessors: [createDevtoolsSpanProcessor(collector)],
-    logProcessors: [createDevtoolsLogProcessor(collector)],
+    logProcessors: [createDevtoolsLogProcessor()],
   };
 }
