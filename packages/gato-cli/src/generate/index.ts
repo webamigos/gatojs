@@ -21,6 +21,7 @@ const SERVER_ONLY_REGISTRY = "src/server-registry.generated.ts";
 const SERVER_REGISTRY = "src/modules.generated.ts";
 const CLIENT_REGISTRY = "src/modules.client.generated.ts";
 const PACKAGE_JSON = "package.json";
+const DEVTOOLS_FILE = "src/devtools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
 export const GENERATED_FILES: readonly string[] = [
@@ -28,6 +29,7 @@ export const GENERATED_FILES: readonly string[] = [
   SERVER_ONLY_REGISTRY,
   SERVER_REGISTRY,
   CLIENT_REGISTRY,
+  DEVTOOLS_FILE,
   LOCALES_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD,
@@ -80,6 +82,7 @@ async function detectFeature(
     hasSetup: await exists(join(base, "setup.ts")),
     hasJobs: await exists(join(base, "jobs.ts")),
     hasJobRuntime: await exists(join(base, "job-runtime.ts")),
+    hasDevtoolsTabs: await exists(join(base, "devtools.ts")),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,
@@ -135,6 +138,7 @@ export async function generate(
     [SERVER_ONLY_REGISTRY, registry.serverRegistry],
     [SERVER_REGISTRY, registry.server],
     [CLIENT_REGISTRY, registry.client],
+    [DEVTOOLS_FILE, registry.devtools],
     [LOCALES_FILE, renderLocales(state.locales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],

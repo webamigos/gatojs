@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14];
+var SUPPORTED_GATO_FORMATS = [13, 14, 15];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1267,7 +1267,8 @@ var SUPPORTED_BASE_FORMATS = [
   11,
   12,
   13,
-  14
+  14,
+  15
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21192,6 +21193,7 @@ var EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GATO
 var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 var COMMANDS_MODULE = "@/shared/lib/commands/define-command";
+var DEVTOOLS_TAB_TYPE_IMPORT = 'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";';
 var DATA_MODULES_IMPORT = 'import { modules } from "@/modules.data.generated";';
 function entry(module, value) {
   return `{ module: "${module.name}", value: ${value} }`;
@@ -21259,6 +21261,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const withJobs = modules.filter((m) => m.hasJobs);
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
+  const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
@@ -21445,7 +21448,28 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
     ""
   ].join("\n");
-  return { data, serverRegistry, server, client };
+  const devtoolsImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: withDevtoolsTabs.length > 0,
+      enabledModuleEntries: false,
+      gatoBrandingOf: false
+    })
+  );
+  const devtools = [
+    header,
+    devtoolsImports.config,
+    ...devtoolsImports.helpers,
+    ...withDevtoolsTabs.length > 0 ? [DEVTOOLS_TAB_TYPE_IMPORT] : [],
+    ...withDevtoolsTabs.map(
+      (m) => `import { devtoolsTabs as ${identifier(m.name, "DevtoolsTabs")} } from "@/features/${m.name}/devtools";`
+    ),
+    "",
+    withDevtoolsTabs.length === 0 ? "export const moduleDevtoolsTabs: never[] = [];" : `export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>(${array2(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
+    ""
+  ].join("\n");
+  return { data, serverRegistry, server, client, devtools };
 }
 
 // src/generate/extension-points.ts
@@ -21459,7 +21483,8 @@ var CATALOG_KINDS = [
   "authPaths",
   "permissions",
   "jobs",
-  "schedules"
+  "schedules",
+  "devtoolsTabs"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
 var EXTENSION_POINTS_TS = "src/extension-points.generated.ts";
@@ -21475,7 +21500,8 @@ var FILE_KEY_TO_KIND = {
   authPaths: "authPaths",
   permissions: "permissions",
   jobs: "jobs",
-  schedules: "schedules"
+  schedules: "schedules",
+  devtoolsTabs: "devtoolsTabs"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
   error: 'expected "stable" or "experimental"'
@@ -21498,7 +21524,8 @@ var pointFields = {
   authPaths: pointsSchema,
   permissions: pointsSchema,
   jobs: pointsSchema,
-  schedules: pointsSchema
+  schedules: pointsSchema,
+  devtoolsTabs: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
   stability: stabilitySchema.optional(),
@@ -21564,7 +21591,8 @@ function emptyCatalog() {
     authPaths: [],
     permissions: [],
     jobs: [],
-    schedules: []
+    schedules: [],
+    devtoolsTabs: []
   };
 }
 function compareRows(a, b) {
@@ -21709,6 +21737,11 @@ var MARKDOWN_SECTIONS = [
     "schedules",
     "Schedules",
     "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron."
+  ],
+  [
+    "devtoolsTabs",
+    "Dev console tabs",
+    "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs."
   ]
 ];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
@@ -21748,6 +21781,7 @@ var SERVER_ONLY_REGISTRY = "src/server-registry.generated.ts";
 var SERVER_REGISTRY = "src/modules.generated.ts";
 var CLIENT_REGISTRY = "src/modules.client.generated.ts";
 var PACKAGE_JSON = "package.json";
+var DEVTOOLS_FILE = "src/devtools.generated.ts";
 var LOCALES_FILE = "src/i18n/locales.generated.ts";
 var GATO_CONFIG_FILE = "src/gato.config.ts";
 var GENERATED_FILES = [
@@ -21755,6 +21789,7 @@ var GENERATED_FILES = [
   SERVER_ONLY_REGISTRY,
   SERVER_REGISTRY,
   CLIENT_REGISTRY,
+  DEVTOOLS_FILE,
   LOCALES_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD
@@ -21799,6 +21834,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasSetup: await exists(join6(base, "setup.ts")),
     hasJobs: await exists(join6(base, "jobs.ts")),
     hasJobRuntime: await exists(join6(base, "job-runtime.ts")),
+    hasDevtoolsTabs: await exists(join6(base, "devtools.ts")),
     version: version2,
     hasComponents: await exists(join6(base, "components.ts")),
     locales
@@ -21843,6 +21879,7 @@ async function generate(projectDir) {
     [SERVER_ONLY_REGISTRY, registry2.serverRegistry],
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
+    [DEVTOOLS_FILE, registry2.devtools],
     [LOCALES_FILE, renderLocales(state.locales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]

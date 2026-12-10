@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     "src/modules.data.generated.ts",
     "src/server-registry.generated.ts",
     "src/modules.client.generated.ts",
+    "src/devtools.generated.ts",
     "src/i18n/locales.generated.ts",
   ]),
 ]);

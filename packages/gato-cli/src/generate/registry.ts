@@ -13,6 +13,7 @@ export type RegistryModule = {
   hasSetup: boolean;
   hasJobs: boolean;
   hasJobRuntime: boolean;
+  hasDevtoolsTabs: boolean;
   version: string;
   hasComponents: boolean;
   locales: string[];
@@ -45,6 +46,8 @@ const EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GA
 const SLOTS_MODULE = "@/shared/lib/modules/slots";
 const COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 const COMMANDS_MODULE = "@/shared/lib/commands/define-command";
+const DEVTOOLS_TAB_TYPE_IMPORT =
+  'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";';
 const DATA_MODULES_IMPORT =
   'import { modules } from "@/modules.data.generated";';
 
@@ -138,6 +141,7 @@ export function renderRegistry(
   serverRegistry: string;
   server: string;
   client: string;
+  devtools: string;
 } {
   const header = generatedHeader();
   const withModule = modules.filter((m) => m.hasModuleTs);
@@ -154,6 +158,7 @@ export function renderRegistry(
   const withJobs = modules.filter((m) => m.hasJobs);
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
+  const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const moduleImports = withModule.map(
     (m) =>
       `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
@@ -370,5 +375,31 @@ export function renderRegistry(
     "",
   ].join("\n");
 
-  return { data, serverRegistry, server, client };
+  const devtoolsImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: withDevtoolsTabs.length > 0,
+      enabledModuleEntries: false,
+      gatoBrandingOf: false,
+    }),
+  );
+
+  const devtools = [
+    header,
+    devtoolsImports.config,
+    ...devtoolsImports.helpers,
+    ...(withDevtoolsTabs.length > 0 ? [DEVTOOLS_TAB_TYPE_IMPORT] : []),
+    ...withDevtoolsTabs.map(
+      (m) =>
+        `import { devtoolsTabs as ${identifier(m.name, "DevtoolsTabs")} } from "@/features/${m.name}/devtools";`,
+    ),
+    "",
+    withDevtoolsTabs.length === 0
+      ? "export const moduleDevtoolsTabs: never[] = [];"
+      : `export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>(${array(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
+    "",
+  ].join("\n");
+
+  return { data, serverRegistry, server, client, devtools };
 }
