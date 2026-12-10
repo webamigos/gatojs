@@ -64,6 +64,14 @@ describe("traceIdOf properties and literals", () => {
     ).toBeNull();
   });
 
+  it("returns null for a traceparent with a garbage version prefix", () => {
+    expect(
+      traceIdOf({
+        traceparent: "x00-abc49025d3c04a1f8a1c5c1d3a9f0e11-00f067aa0ba902b7-01",
+      }),
+    ).toBeNull();
+  });
+
   it("returns null for a trace id with a garbage suffix", () => {
     expect(
       traceIdOf({
