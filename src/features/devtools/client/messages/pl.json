@@ -1,0 +1,45 @@
+{
+  "button": {
+    "open": "Otwórz konsolę deweloperską GatoJS"
+  },
+  "panel": {
+    "label": "Konsola deweloperska GatoJS",
+    "tablist": "Sekcje konsoli deweloperskiej",
+    "close": "Zamknij konsolę",
+    "maximize": "Maksymalizuj konsolę",
+    "restore": "Przywróć rozmiar konsoli",
+    "resize": "Zmień wysokość konsoli"
+  },
+  "tabs": {
+    "commands": "Komendy",
+    "events": "Zdarzenia",
+    "context": "Kontekst",
+    "permissions": "Uprawnienia",
+    "database": "Baza danych",
+    "requests": "Żądania",
+    "logs": "Logi",
+    "modules": "Moduły",
+    "slots": "Sloty",
+    "settings": "Ustawienia"
+  },
+  "empty": {
+    "title": "Nie ma tu jeszcze nic do pokazania",
+    "hint": "Ta sekcja wypełni się, gdy konsola dostanie kolejne funkcje."
+  },
+  "settings": {
+    "shortcut": {
+      "label": "Skrót klawiszowy",
+      "description": "Naciśnij nową kombinację klawiszy, aby ją zmienić. Działa wszędzie poza polami formularzy.",
+      "placeholder": "Naciśnij kombinację klawiszy",
+      "reset": "Przywróć"
+    },
+    "hideButton": {
+      "label": "Ukryj pływający przycisk",
+      "description": "Do przeładowania strony. Skrót nadal otwiera konsolę."
+    },
+    "thisPageOnly": {
+      "label": "Tylko ta strona",
+      "description": "Pokazuj tylko wpisy zarejestrowane na oglądanej stronie."
+    }
+  }
+}
