@@ -40,7 +40,7 @@ Two jobs: a visual check by you (the agent) and evidence for the human who judge
      ]
    }
    ```
-   `name` is lowercase kebab-case. Shots are logged in unless `anonymous` is true. Action types: `click`, `fill` (with `value`), `press` (with `value`), `hover`, `waitFor`, `wait` (with `ms`). `fullPage` defaults to true. The app locale is `pl`; set `SHOT_LOCALE=en` to capture English too when the change adds i18n.
+   `name` is lowercase kebab-case. Shots are logged in unless `anonymous` is true. Action types: `click`, `fill` (with `value`), `press` (with `value`), `hover`, `waitFor`, `wait` (with `ms`). `fullPage` defaults to true. Screenshots are taken in English by default. The app's default locale is `pl` with `localePrefix: "as-needed"`, so Polish lives at `/users` and English at `/en/users`: write every `url` with the `/en` prefix (`/en/sign-in`, `/en/users`). Read `AGENTS.project.md` first: a line such as `Screenshot locale: pl` sets another language; for `pl` drop the prefix, for any other locale use `/<locale>/...`, and set `SHOT_LOCALE` to the same value (default `en`, it only sets the browser language).
 4. **Capture.**
    ```bash
    SHOT_BASE_URL=http://localhost:<port> SHOT_EMAIL=<email> SHOT_PASSWORD=<password> \
