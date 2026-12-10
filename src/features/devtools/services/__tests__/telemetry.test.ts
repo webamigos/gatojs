@@ -344,6 +344,59 @@ describe("createDevtoolsSpanProcessor details", () => {
     ]);
   });
 
+  it("records the 2.5 s duration of a root span measured as an hrtime pair", async () => {
+    const { collector, sessionId, tracer } = setup();
+
+    tracer
+      .startSpan("GET /api/spike/log", { startTime: [1000, 0] })
+      .end([1002, 500_000_000]);
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.durationMs)).toEqual([
+      2500,
+    ]);
+  });
+
+  it("ignores a non-render child span when deriving route and type", async () => {
+    const { collector, sessionId, tracer } = setup();
+
+    const root = startRoot(tracer, "GET /pl/dashboard");
+    tracer
+      .startSpan("prisma:query", {}, trace.setSpan(ROOT_CONTEXT, root))
+      .end();
+    root.end();
+    const rendered = startRoot(tracer, "GET /pl/home");
+    tracer
+      .startSpan("prisma:query", {}, trace.setSpan(ROOT_CONTEXT, rendered))
+      .end();
+    endChild(tracer, rendered);
+    rendered.end();
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.data)).toMatchObject([
+      { path: "/pl/dashboard", route: null, type: "other" },
+      { path: "/pl/home", route: "/[locale]/dashboard", type: "page" },
+    ]);
+  });
+
+  it("takes the route of the first render route child when there are two", async () => {
+    const { collector, sessionId, tracer } = setup();
+
+    const root = startRoot(tracer, "GET /pl/dashboard");
+    for (const name of [
+      "render route (app) /[locale]/first",
+      "render route (app) /[locale]/second",
+    ]) {
+      tracer.startSpan(name, {}, trace.setSpan(ROOT_CONTEXT, root)).end();
+    }
+    root.end();
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.data)).toMatchObject([
+      { route: "/[locale]/first", type: "page" },
+    ]);
+  });
+
   it("records a root span without a route or render child as type other", async () => {
     const { collector, sessionId, tracer } = setup();
 
