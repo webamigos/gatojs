@@ -19,11 +19,9 @@ export async function register() {
         ).installDevtoolsTelemetry()
       : { spanProcessors: [], logProcessors: [] };
 
-  if (
-    !endpoint &&
-    devtools.spanProcessors.length === 0 &&
-    devtools.logProcessors.length === 0
-  ) {
+  const hasDevtools = devtools.spanProcessors.length > 0;
+
+  if (!endpoint && !hasDevtools) {
     return;
   }
 

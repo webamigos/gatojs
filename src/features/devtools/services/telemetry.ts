@@ -68,10 +68,7 @@ function requestTypeOf(
   return routeAttribute === null ? "other" : "route-handler";
 }
 
-export function spanToRequestEntry(span: SpanSummary): RequestSpanEntry | null {
-  if (span.parentSpanId !== null) {
-    return null;
-  }
+function rootSpanToEntry(span: SpanSummary): RequestSpanEntry {
   const separator = span.name.indexOf(" ");
   const method = separator === -1 ? span.name : span.name.slice(0, separator);
   const path = separator === -1 ? "" : span.name.slice(separator + 1);
@@ -92,6 +89,14 @@ export function spanToRequestEntry(span: SpanSummary): RequestSpanEntry | null {
   };
 }
 
+export function spanToRequestEntry(span: SpanSummary): RequestSpanEntry | null {
+  return span.parentSpanId === null ? rootSpanToEntry(span) : null;
+}
+
+function isDefined(value: string | undefined): value is string {
+  return value !== undefined;
+}
+
 function durationMsOf(span: ReadableSpan): number {
   return span.duration[0] * 1000 + span.duration[1] / 1_000_000;
 }
@@ -99,15 +104,19 @@ function durationMsOf(span: ReadableSpan): number {
 export function createDevtoolsSpanProcessor(
   collector: Collector,
 ): SpanProcessor {
-  const childNamesByTrace = new Map<string, string[]>();
+  const renderRouteByTrace = new Map<string, string>();
 
   function rememberChild(traceId: string, name: string): void {
-    const names = childNamesByTrace.get(traceId) ?? [];
-    names.push(name);
-    childNamesByTrace.set(traceId, names);
-    if (childNamesByTrace.size > MAX_TRACKED_TRACES) {
-      const oldest = childNamesByTrace.keys().next().value as string;
-      childNamesByTrace.delete(oldest);
+    if (
+      !name.startsWith(RENDER_ROUTE_PREFIX) ||
+      renderRouteByTrace.has(traceId)
+    ) {
+      return;
+    }
+    renderRouteByTrace.set(traceId, name);
+    if (renderRouteByTrace.size > MAX_TRACKED_TRACES) {
+      const oldest = renderRouteByTrace.keys().next().value as string;
+      renderRouteByTrace.delete(oldest);
     }
   }
 
@@ -135,49 +144,50 @@ export function createDevtoolsSpanProcessor(
         rememberChild(traceId, span.name);
         return;
       }
-      const childNames = childNamesByTrace.get(traceId) ?? [];
-      childNamesByTrace.delete(traceId);
+      const childNames = Array.of(renderRouteByTrace.get(traceId)).filter(
+        isDefined,
+      );
+      renderRouteByTrace.delete(traceId);
       if (collector.sessionCount() === 0) {
         return;
       }
-      const entry = spanToRequestEntry({
-        name: span.name,
-        traceId,
-        parentSpanId,
-        attributes: { ...span.attributes },
-        durationMs: durationMsOf(span),
-        childNames,
-      });
-      if (entry !== null) {
-        record(entry);
-      }
+      record(
+        rootSpanToEntry({
+          name: span.name,
+          traceId,
+          parentSpanId,
+          attributes: { ...span.attributes },
+          durationMs: durationMsOf(span),
+          childNames,
+        }),
+      );
     },
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),
   };
 }
 
-function levelOf(severity: SeverityNumber | undefined): LogEntryData["level"] {
-  if (severity !== undefined && severity >= SeverityNumber.ERROR) {
+function levelOf(
+  severityNumber: SeverityNumber | undefined,
+): LogEntryData["level"] {
+  const severity = severityNumber ?? 0;
+  if (severity >= SeverityNumber.ERROR) {
     return "error";
   }
-  if (severity !== undefined && severity >= SeverityNumber.WARN) {
+  if (severity >= SeverityNumber.WARN) {
     return "warn";
   }
-  if (severity !== undefined && severity >= SeverityNumber.INFO) {
+  if (severity >= SeverityNumber.INFO) {
     return "info";
   }
   return "debug";
 }
 
-export function createDevtoolsLogProcessor(
+export const createDevtoolsLogProcessor: (
   collector: Collector,
-): LogRecordProcessor {
+) => LogRecordProcessor = () => {
   return {
     onEmit(record: SdkLogRecord) {
-      if (collector.sessionCount() === 0) {
-        return;
-      }
       const data: LogEntryData = {
         level: levelOf(record.severityNumber),
         message: String(record.body),
@@ -188,7 +198,7 @@ export function createDevtoolsLogProcessor(
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),
   };
-}
+};
 
 export async function installDevtoolsTelemetry(): Promise<{
   spanProcessors: SpanProcessor[];
