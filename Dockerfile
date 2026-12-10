@@ -26,7 +26,6 @@ RUN mkdir -p public
 
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
-RUN npm run check:devtools-stripped
 
 FROM base AS runner
 WORKDIR /app

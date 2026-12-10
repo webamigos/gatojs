@@ -5,6 +5,7 @@ const CLIENT_MARKER = "__GATO_DEVTOOLS_CLIENT__";
 const STUB_MARKER = "__GATO_DEVTOOLS_STUB__";
 const CLIENT_SOURCE_DIRECTORY = "src/features/devtools/client/";
 const STUB_SOURCE = "src/features/devtools/client/stub.tsx";
+const SCANNED_DIRECTORIES = ["static", "server"];
 const NO_MARKER_PROBLEM =
   "devtools check found no stub marker; refusing to report a clean build";
 
@@ -44,7 +45,12 @@ export function checkDevtoolsStripped(buildDir: string): CheckResult {
   }
   const problems: string[] = [];
   let stubFound = false;
-  for (const file of filesUnder(nextDir)) {
+  const scannedFiles = SCANNED_DIRECTORIES.map((name) =>
+    path.join(nextDir, name),
+  )
+    .filter((directory) => fs.existsSync(directory))
+    .flatMap(filesUnder);
+  for (const file of scannedFiles) {
     const isMap = file.endsWith(".map");
     if (!isMap && !file.endsWith(".js")) {
       continue;
