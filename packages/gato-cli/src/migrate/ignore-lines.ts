@@ -26,11 +26,12 @@ export function migrateEslintIgnores(content: string): string {
   const openingAt = lines.findIndex((line) =>
     GLOBAL_IGNORES_OPENING.test(line),
   );
-  const match = GLOBAL_IGNORES_OPENING.exec(lines[openingAt] ?? "");
-  if (match === null) {
+  if (openingAt === -1) {
     return content;
   }
-  const [, indent, carriageReturn] = match;
+  const [, indent, carriageReturn] = GLOBAL_IGNORES_OPENING.exec(
+    lines[openingAt] as string,
+  ) as RegExpExecArray;
   const entry = `${indent}  "${DEVTOOLS_FILE}",${carriageReturn}`;
   return [
     ...lines.slice(0, openingAt + 1),

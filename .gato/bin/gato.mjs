@@ -23657,11 +23657,12 @@ function migrateEslintIgnores(content) {
   const openingAt = lines.findIndex(
     (line) => GLOBAL_IGNORES_OPENING.test(line)
   );
-  const match = GLOBAL_IGNORES_OPENING.exec(lines[openingAt] ?? "");
-  if (match === null) {
+  if (openingAt === -1) {
     return content;
   }
-  const [, indent2, carriageReturn] = match;
+  const [, indent2, carriageReturn] = GLOBAL_IGNORES_OPENING.exec(
+    lines[openingAt]
+  );
   const entry2 = `${indent2}  "${DEVTOOLS_FILE2}",${carriageReturn}`;
   return [
     ...lines.slice(0, openingAt + 1),
@@ -24057,9 +24058,11 @@ async function migrationOverlay(projectDir, cliVersion, state) {
   }
   for (const [path2, migrate] of IGNORE_FILE_MIGRATIONS) {
     const content = await readOptionalText(join14(projectDir, path2));
-    const recordedHash = gatoHashes?.get(path2);
-    const projectOwns = state === void 0 || recordedHash === void 0 || state.ejected[path2] !== void 0 || content !== null && contentHash(path2, Buffer.from(content)) !== recordedHash;
-    if (content !== null && projectOwns) {
+    if (content === null) {
+      continue;
+    }
+    const projectOwns = state?.ejected[path2] !== void 0 || contentHash(path2, Buffer.from(content)) !== gatoHashes?.get(path2);
+    if (projectOwns) {
       change(
         path2,
         content,

@@ -291,14 +291,13 @@ export async function migrationOverlay(
   }
   for (const [path, migrate] of IGNORE_FILE_MIGRATIONS) {
     const content = await readOptionalText(join(projectDir, path));
-    const recordedHash = gatoHashes?.get(path);
+    if (content === null) {
+      continue;
+    }
     const projectOwns =
-      state === undefined ||
-      recordedHash === undefined ||
-      state.ejected[path] !== undefined ||
-      (content !== null &&
-        contentHash(path, Buffer.from(content)) !== recordedHash);
-    if (content !== null && projectOwns) {
+      state?.ejected[path] !== undefined ||
+      contentHash(path, Buffer.from(content)) !== gatoHashes?.get(path);
+    if (projectOwns) {
       change(
         path,
         content,
