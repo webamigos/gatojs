@@ -60,6 +60,17 @@ describe("request id resolver across module copies", () => {
     expect(seen.actual).toMatch(/^[0-9a-f]{32}$/);
   });
 
+  it("setRequestIdResolver stores the resolver on globalThis under Symbol.for gatojs.devtools.requestIdResolver", async () => {
+    const { setRequestIdResolver } = await import("../attribution");
+    const resolver = () => "stored-request-id";
+
+    setRequestIdResolver(resolver);
+
+    expect(
+      Reflect.get(globalThis, Symbol.for("gatojs.devtools.requestIdResolver")),
+    ).toBe(resolver);
+  });
+
   it("a fresh copy reports a null request id when no resolver was ever set", async () => {
     const fresh = await import("../attribution");
 
