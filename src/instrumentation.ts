@@ -11,22 +11,47 @@ export async function register() {
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-  if (!endpoint) {
+
+  const devtools =
+    process.env.NODE_ENV === "development"
+      ? await (
+          await import("@/features/devtools/services/telemetry")
+        ).installDevtoolsTelemetry()
+      : { spanProcessors: [], logProcessors: [] };
+
+  const hasDevtools = devtools.spanProcessors.length > 0;
+
+  if (!endpoint && !hasDevtools) {
     return;
   }
 
-  const normalizedEndpoint = endpoint.replace(/\/$/, "");
-
-  const { OTLPLogExporter } =
-    await import("@opentelemetry/exporter-logs-otlp-http");
   const { LoggerProvider, BatchLogRecordProcessor } =
     await import("@opentelemetry/sdk-logs");
   const { resourceFromAttributes } = await import("@opentelemetry/resources");
   const { logs } = await import("@opentelemetry/api-logs");
-  const { OTLPTraceExporter } =
-    await import("@opentelemetry/exporter-trace-otlp-http");
   const { NodeTracerProvider, BatchSpanProcessor } =
     await import("@opentelemetry/sdk-trace-node");
+
+  const logProcessors = [...devtools.logProcessors];
+  const spanProcessors = [...devtools.spanProcessors];
+
+  if (endpoint) {
+    const normalizedEndpoint = endpoint.replace(/\/$/, "");
+    const { OTLPLogExporter } =
+      await import("@opentelemetry/exporter-logs-otlp-http");
+    const { OTLPTraceExporter } =
+      await import("@opentelemetry/exporter-trace-otlp-http");
+    logProcessors.unshift(
+      new BatchLogRecordProcessor(
+        new OTLPLogExporter({ url: `${normalizedEndpoint}/v1/logs` }),
+      ),
+    );
+    spanProcessors.unshift(
+      new BatchSpanProcessor(
+        new OTLPTraceExporter({ url: `${normalizedEndpoint}/v1/traces` }),
+      ),
+    );
+  }
 
   const resource = resourceFromAttributes({
     "service.name": process.env.OTEL_SERVICE_NAME?.trim() || project.slug,
@@ -34,25 +59,9 @@ export async function register() {
     "deployment.environment.name": resolveTargetEnv(process.env),
   });
 
-  const loggerProvider = new LoggerProvider({
-    resource,
-    processors: [
-      new BatchLogRecordProcessor(
-        new OTLPLogExporter({ url: `${normalizedEndpoint}/v1/logs` }),
-      ),
-    ],
-  });
+  logs.setGlobalLoggerProvider(
+    new LoggerProvider({ resource, processors: logProcessors }),
+  );
 
-  logs.setGlobalLoggerProvider(loggerProvider);
-
-  const tracerProvider = new NodeTracerProvider({
-    resource,
-    spanProcessors: [
-      new BatchSpanProcessor(
-        new OTLPTraceExporter({ url: `${normalizedEndpoint}/v1/traces` }),
-      ),
-    ],
-  });
-
-  tracerProvider.register();
+  new NodeTracerProvider({ resource, spanProcessors }).register();
 }

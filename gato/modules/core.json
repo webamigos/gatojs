@@ -66,6 +66,7 @@
     "src/__tests__/env-example.test.ts",
     "src/__tests__/eslint-error-name.test.ts",
     "src/__tests__/eslint-shared-config.test.ts",
+    "src/__tests__/instrumentation-production.test.ts",
     "src/__tests__/instrumentation.test.ts",
     "src/__tests__/next-config.test.ts",
     "src/__tests__/proxy-matcher.test.ts",
