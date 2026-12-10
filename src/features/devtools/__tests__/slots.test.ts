@@ -12,4 +12,13 @@ describe("devtools slots", () => {
     });
     expect(typeof slots[0]?.component).toBe("function");
   });
+
+  it("loads the console slot component lazily", async () => {
+    const loaded = await (
+      slots[0]?.component as unknown as () => Promise<{ default: unknown }>
+    )();
+    const { default: ConsoleSlot } = await import("../components/console-slot");
+
+    expect(loaded.default).toBe(ConsoleSlot);
+  });
 });

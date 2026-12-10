@@ -148,4 +148,66 @@ describe("checkDevtoolsStripped", () => {
       problems: [".next not found; run next build first"],
     });
   });
+
+  it("keeps a source map with only unrelated sources clean", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/static/chunks/f.js.map": mapOf("../../../src/app/page.tsx"),
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({ ok: true, problems: [] });
+  });
+
+  it("still reports the client source when sources also hold a non-string entry", () => {
+    const root = fixture(STUB_JS);
+    const absolute = path.join(
+      root,
+      "src/features/devtools/client/dev-console.tsx",
+    );
+    fs.writeFileSync(
+      path.join(root, ".next/static/chunks/g.js.map"),
+      JSON.stringify({ version: 3, sources: [123, absolute], mappings: "" }),
+    );
+
+    const result = checkDevtoolsStripped(root);
+
+    expect(result.ok).toBe(false);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain(".next/static/chunks/g.js.map");
+  });
+
+  it("reports a malformed source map as unreadable instead of skipping it", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/static/chunks/h.js.map": "{not json",
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({
+      ok: false,
+      problems: [".next/static/chunks/h.js.map: unreadable source map"],
+    });
+  });
+
+  it("ignores the client marker in files that are neither js nor map", () => {
+    const root = fixture({
+      ...STUB_JS,
+      ".next/static/notes.txt": "__GATO_DEVTOOLS_CLIENT__",
+      ".next/server/manifest.json": '{"m":"__GATO_DEVTOOLS_CLIENT__"}',
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({ ok: true, problems: [] });
+  });
+
+  it("does not count a stub marker found only in a non-js file", () => {
+    const root = fixture({
+      ".next/static/chunks/a.js": "console.log(1)",
+      ".next/static/notes.txt": "__GATO_DEVTOOLS_STUB__",
+      ".next/server/manifest.json": '{"m":"__GATO_DEVTOOLS_STUB__"}',
+    });
+
+    expect(checkDevtoolsStripped(root)).toEqual({
+      ok: false,
+      problems: [NO_MARKER],
+    });
+  });
 });
