@@ -15,8 +15,19 @@ export function createObjectStorage(config: StorageEnv): ObjectStorage {
 }
 
 let cachedStorage: ObjectStorage | undefined;
+let overriddenStorage: ObjectStorage | undefined;
+
+export function overrideStorage(provider: ObjectStorage | undefined): void {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("overrideStorage is only available when NODE_ENV is test");
+  }
+  overriddenStorage = provider;
+}
 
 export function getStorageProvider(): ObjectStorage {
+  if (overriddenStorage) {
+    return overriddenStorage;
+  }
   if (cachedStorage) {
     return cachedStorage;
   }

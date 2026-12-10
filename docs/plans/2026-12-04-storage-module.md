@@ -34,16 +34,16 @@ before `putObject` is called.
 
 ## Waves and dependencies
 
-| Wave | Tasks | Notes |
-| --- | --- | --- |
-| 1 (parallel) | T1, T3 | T1 CLI; T3 pure key and scope code, no module wiring needed beyond the new directory |
-| 2 | T2 | extraction; needs T1 merged on the branch (the assemble check upgrades a fixture project) |
-| 3 | T4 | scoped API; needs T2 and T3 |
-| 4 | T5 | needs T4 |
-| 5 (parallel) | T6, T7 | both need T5: T6 edits the same files as T5 (`uploads/services/read-upload.ts`, `storage/api.ts`), T7 replaces the test helper `uploads/services/jobs/__tests__/in-memory-storage.ts` that T5's orphan-job tests import; T6 and T7 share no file |
-| 6 | T8 | needs T2, T5, T7 |
-| 7 | T9 | docs, ADR-91; needs all |
-| 8 | version PR | one PR on `feat/storage-module` (see Versions), then the merge to `main` |
+| Wave         | Tasks      | Notes                                                                                                                                                                                                                                            |
+| ------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 (parallel) | T1, T3     | T1 CLI; T3 pure key and scope code, no module wiring needed beyond the new directory                                                                                                                                                             |
+| 2            | T2         | extraction; needs T1 merged on the branch (the assemble check upgrades a fixture project)                                                                                                                                                        |
+| 3            | T4         | scoped API; needs T2 and T3                                                                                                                                                                                                                      |
+| 4            | T5         | needs T4                                                                                                                                                                                                                                         |
+| 5 (parallel) | T6, T7     | both need T5: T6 edits the same files as T5 (`uploads/services/read-upload.ts`, `storage/api.ts`), T7 replaces the test helper `uploads/services/jobs/__tests__/in-memory-storage.ts` that T5's orphan-job tests import; T6 and T7 share no file |
+| 6            | T8         | needs T2, T5, T7                                                                                                                                                                                                                                 |
+| 7            | T9         | docs, ADR-91; needs all                                                                                                                                                                                                                          |
+| 8            | version PR | one PR on `feat/storage-module` (see Versions), then the merge to `main`                                                                                                                                                                         |
 
 ## Versions
 
@@ -247,9 +247,9 @@ Unit (a fake provider records calls; `O1`, `O2`, `G` as in T3):
    `provider.list("global/avatars/", undefined)`; `listObjects(O1, "Exports")` rejects `InvalidStorageKeyError`.
 5. `withoutStorageScope("", run)` and `withoutStorageScope("   ", run)` reject `withoutStorageScope needs a reason` and `run` is not called;
    `withoutStorageScope("sweep deleted organizations", run)` calls `run` with the provider and returns its value.
-5a. `listObjects({ kind: "organization", organizationId: "org1/exports" }, "a")` and the same with `"org1/../org2"` reject `StorageScopeError` and the provider has 0 calls.
+   5a. `listObjects({ kind: "organization", organizationId: "org1/exports" }, "a")` and the same with `"org1/../org2"` reject `StorageScopeError` and the provider has 0 calls.
 6. `InvalidStorageConfigError` for `{ STORAGE_PROVIDER: "gcs" }` with message containing `allowed values: local, s3`.
-6a. With `isModuleEnabled("storage")` false and an empty env, provider construction throws `InvalidStorageConfigError` (message `storage module is disabled`) and builds no provider; with it true and an empty env it builds the `local` provider.
+   6a. With `isModuleEnabled("storage")` false and an empty env, provider construction throws `InvalidStorageConfigError` (message `storage module is disabled`) and builds no provider; with it true and an empty env it builds the `local` provider.
 
 Integration (`*.integration.test.ts`, run for **both** providers: a temporary directory for `local`, MinIO for `s3`; the S3 variant reuses the setup of today's
 `storage.integration.test.ts`); two organizations `org1`, `org2`:
@@ -307,7 +307,7 @@ Organization ids below are 24-character lowercase ids (`aaaaaaaaaaaaaaaaaaaaaaaa
 6. `maxObjectsPerRun` behaviour unchanged: 3 orphans with limit 2 -> `JobFailure` (not retryable) and nothing deleted (existing test).
 7. Dispatch with `purgeDeletedOrganizations: true`, organization `bbbb…` absent from the database: `orgs/bbbb…/editor-image/a.png` and `orgs/bbbb…/exports/r.csv` are deleted;
    `orgs/aaaa…/...` (existing) and `global/avatars/u1.png` stay; a prefix `orgs/not-an-id/` is ignored (pattern `^[a-z0-9]{20,32}$`).
-7a. `readUploadForDownload` for an `Upload` row `{ organizationId: "aaaa…", key: "orgs/aaaaaaaaaaaaaaaaaaaaaaaa/profile_image/x.png" }` -> `{ status: 404 }`, one `error` log with the upload id.
+   7a. `readUploadForDownload` for an `Upload` row `{ organizationId: "aaaa…", key: "orgs/aaaaaaaaaaaaaaaaaaaaaaaa/profile_image/x.png" }` -> `{ status: 404 }`, one `error` log with the upload id.
 8. `listUploadPurposes()` with a module `{ key: "exports", uploadPurposes: [{ key: "exports", ... }] }` throws `Upload purpose key exports collides with module key exports`; the shipped
    `editor-image` does not; `validateUploadPurposes()` with a purpose `{ key: "profile_image" }` throws `Upload purpose key profile_image is not a valid storage namespace`, while `listUploadPurposes()` with the same module returns the other purposes, logs one `error` naming `profile_image`, and `maxUploadBytes()` still returns the largest valid `maxBytes`; `createUpload` for purpose `profile_image` returns the existing unknown-purpose 400 (a code in `body.error`, with en and pl `errors.*` keys) and `valid-purpose` uploads succeed; the orphan job lists no `profile_image` prefix and does not fail. The registry test fails the build for a project whose installed modules declare a nonconforming key.
 9. Worker safety: importing `services/jobs/delete-orphaned-uploads.ts` and `dispatch-orphan-cleanup.ts` in a test that fails on any import of `react`, `next/*` or `@/modules.generated`
@@ -329,7 +329,7 @@ trailing `/` (a purpose `a` matching `ab`).
 
 ## T6. Shared download headers
 
-**Branch:** `feat/storage-download-headers` · **Depends on:** T5 (both edit `uploads/services/read-upload.ts` and `storage/api.ts`; serialized) · **Versions:** none. · **Status:** todo
+**Branch:** `feat/storage-download-headers` · **Depends on:** T5 (both edit `uploads/services/read-upload.ts` and `storage/api.ts`; serialized) · **Versions:** none. · **Status:** done
 
 Seams: `storage/services/download-headers.ts`: `downloadHeaders(input: { fileName: string; contentType: string; disposition?: "inline" | "attachment"; cacheability?: "private" | "public-immutable" }): Record<string, string>`
 (defaults `attachment`, `private`); `contentDisposition` (moved in T2) is used by it and stays exported from `api.ts`. `uploads/services/read-upload.ts` builds its headers with
@@ -353,7 +353,7 @@ Seams: `storage/services/download-headers.ts`: `downloadHeaders(input: { fileNam
 
 ## T7. In-memory provider and a storage-only fixture module
 
-**Branch:** `feat/storage-testing` · **Depends on:** T5 (replaces the helper imported by the orphan-job tests T5 changes; uses T4 for the scoped calls) · **Versions:** none. · **Status:** todo
+**Branch:** `feat/storage-testing` · **Depends on:** T5 (replaces the helper imported by the orphan-job tests T5 changes; uses T4 for the scoped calls) · **Versions:** none. · **Status:** done
 
 Seams: `storage/testing/in-memory-storage.ts`: `createInMemoryStorage(options?: { pageSize?: number }): ObjectStorage & { seed(key: string, lastModified: Date): void; keys(): string[] }`
 (default page size 2); `storage/testing/index.ts`: `useInMemoryStorage(storage?: ReturnType<typeof createInMemoryStorage>): { storage: ...; reset(): void }`;
@@ -382,7 +382,7 @@ Cursor off by one or repeated items; unsorted listing; `contentType` dropped; th
 
 ## T8. CI, wizard, README, gate and filters
 
-**Branch:** `feat/storage-release-plumbing` · **Depends on:** T2, T5, T7 · **Versions:** none (version PR). · **Status:** todo
+**Branch:** `feat/storage-release-plumbing` · **Depends on:** T2, T5, T7 · **Versions:** none (version PR). · **Status:** done
 
 Seams:
 
@@ -415,7 +415,7 @@ The wizard condition left on `uploads`; the README condition inverted. (CI confi
 
 ## T9. Docs, ADR, lessons, release note
 
-**Branch:** `docs/storage-module-final` · **Depends on:** T1..T8 merged · **Versions:** none. · **Status:** todo
+**Branch:** `docs/storage-module-final` · **Depends on:** T1..T8 merged · **Versions:** none. · **Status:** done
 
 - `docs/adrs/91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md` (ADR-91, fixed by the owner 2026-12-08; the highest used is 90) from
   `docs/adrs/TEMPLATE.md`: decisions D1..D13 with the final answers to Q1..Q20; row in `docs/adrs/README.md`.

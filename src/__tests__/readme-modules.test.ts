@@ -22,8 +22,12 @@ describe("README module notes", () => {
     expect(readme).toContain(literal);
   });
 
-  it("writes the uploads line conditionally", () => {
-    expect(lineContaining("--profile s3")).toContain("jeśli");
+  it("writes the S3 profile line only for projects with the storage module", () => {
+    const line = lineContaining("--profile s3");
+
+    expect(line).toContain("jeśli masz moduł `storage`");
+    expect(line).not.toContain("`uploads`");
+    expect(line).not.toContain("jeśli nie masz");
   });
 
   it("writes the jobs line conditionally", () => {

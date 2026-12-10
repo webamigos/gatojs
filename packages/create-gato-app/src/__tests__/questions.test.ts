@@ -20,7 +20,7 @@ const M_MODULES = "Modules (space to toggle, enter to confirm)";
 const M_ENGLISH = "Add English? Polish is always included.";
 const M_TITLE = "Display name";
 const M_EMAIL = "First admin's email (empty to skip)";
-const M_STORAGE = "File storage for uploads";
+const M_STORAGE = "File storage";
 const M_ENDPOINT =
   "S3 endpoint (http://localhost:9000 = local MinIO started with Docker)";
 const M_SETUP =
@@ -34,7 +34,8 @@ const MODULES: KitModule[] = [
   { name: "api-keys", description: "API keys", requires: [] },
   { name: "demo", description: "Demo", requires: [] },
   { name: "needs-demo", description: "Needs demo", requires: ["demo"] },
-  { name: "uploads", description: "Files", requires: [] },
+  { name: "storage", description: "File storage", requires: [] },
+  { name: "uploads", description: "Files", requires: ["storage"] },
 ];
 
 const BASE: CreateCliArgs = {
@@ -133,7 +134,7 @@ describe("collectAnswers z --yes", () => {
   it("z uploads przyjmuje lokalny magazyn plików", async () => {
     const { answers } = ask({ yes: true, modules: ["uploads"] }, []);
     await expect(answers).resolves.toMatchObject({
-      modules: ["uploads"],
+      modules: ["storage", "uploads"],
       storage: { provider: "local" },
     });
   });
@@ -148,7 +149,7 @@ describe("collectAnswers z --yes", () => {
   it("nieznany moduł z flagi odrzuca z listą dostępnych", async () => {
     const { answers } = ask({ yes: true, modules: ["nope"] }, []);
     await expect(answers).rejects.toThrow(
-      'Unknown module "nope". Available: api-keys, demo, needs-demo, uploads.',
+      'Unknown module "nope". Available: api-keys, demo, needs-demo, storage, uploads.',
     );
   });
 
@@ -204,6 +205,31 @@ describe("collectAnswers z --yes", () => {
     });
   });
 
+  it("--storage s3 with --modules storage alone sets local MinIO storage", async () => {
+    const { answers } = ask(
+      { yes: true, modules: ["storage"], storage: "s3" },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["storage"],
+      storage: {
+        provider: "s3",
+        endpoint: "http://localhost:9000",
+        accessKeyId: "minioadmin",
+        secretAccessKey: "minioadmin",
+        localMinio: true,
+      },
+    });
+  });
+
+  it("--modules storage alone takes local storage by default", async () => {
+    const { answers } = ask({ yes: true, modules: ["storage"] }, []);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["storage"],
+      storage: { provider: "local" },
+    });
+  });
+
   it("flagi tytułu, języków i e-maila mają pierwszeństwo przed wartościami domyślnymi", async () => {
     const { answers } = ask(
       { yes: true, title: "Sklep", locales: ["pl"], adminEmail: "a@b.co" },
@@ -252,7 +278,7 @@ describe("collectAnswers interaktywnie", () => {
   it("asks modules, English, name, email, storage, mail and setup in this order", async () => {
     const { answers, calls } = ask({}, FULL_SCRIPT);
     await expect(answers).resolves.toStrictEqual({
-      modules: ["uploads"],
+      modules: ["storage", "uploads"],
       locales: ["pl", "en"],
       title: "Acme Shop",
       adminEmail: null,
@@ -295,6 +321,7 @@ describe("collectAnswers interaktywnie", () => {
       { value: "api-keys", label: "api-keys", hint: "API keys" },
       { value: "demo", label: "demo", hint: "Demo" },
       { value: "needs-demo", label: "needs-demo", hint: "Needs demo" },
+      { value: "storage", label: "storage", hint: "File storage" },
       { value: "uploads", label: "uploads", hint: "Files" },
     ]);
     expect(multiselect.input.initialValues).toEqual([]);
@@ -344,6 +371,39 @@ describe("collectAnswers interaktywnie", () => {
       setup: false,
     });
     expect(messages(calls)).not.toContain(M_STORAGE);
+  });
+
+  it("asks the storage question when storage alone is chosen", async () => {
+    const { answers, calls } = ask({}, [
+      { method: "multiselect", answer: ["storage"] },
+      { method: "confirm", answer: true },
+      { method: "text", answer: "Acme Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "local" },
+      MAIL_CONSOLE,
+      { method: "confirm", answer: false },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["storage"],
+      storage: { provider: "local" },
+    });
+    expect(messages(calls)).toContain(M_STORAGE);
+  });
+
+  it("asks the storage question when uploads pulls storage in", async () => {
+    const { answers, calls } = ask({ modules: ["uploads"] }, [
+      { method: "confirm", answer: true },
+      { method: "text", answer: "Acme Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "local" },
+      MAIL_CONSOLE,
+      { method: "confirm", answer: false },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["storage", "uploads"],
+      storage: { provider: "local" },
+    });
+    expect(messages(calls)).toContain(M_STORAGE);
   });
 
   it("odpowiedź nie na angielski zostawia tylko polski", async () => {
@@ -702,7 +762,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
       [{ method: "confirm", answer: true }],
     );
     await expect(answers).resolves.toStrictEqual({
-      modules: ["uploads"],
+      modules: ["storage", "uploads"],
       locales: ["pl"],
       title: "Sklep",
       adminEmail: "a@b.co",
