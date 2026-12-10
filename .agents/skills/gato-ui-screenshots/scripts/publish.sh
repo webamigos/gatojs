@@ -22,8 +22,10 @@ fi
 mkdir -p "$work/pr-$pr"
 cp "$dir"/*.png "$work/pr-$pr/"
 git -C "$work" add "pr-$pr"
-git -C "$work" commit -m "chore: screenshots for pr $pr" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" >/dev/null
-git -C "$work" push origin "HEAD:refs/heads/$branch"
+if ! git -C "$work" diff --cached --quiet; then
+  git -C "$work" commit -m "chore: screenshots for pr $pr" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" >/dev/null
+  git -C "$work" push origin "HEAD:refs/heads/$branch"
+fi
 sha="$(git -C "$work" rev-parse HEAD)"
 
 body="$marker"$'\n'"### UI screenshots"$'\n\n'"| Screen | Light | Dark |"$'\n'"| --- | --- | --- |"$'\n'
