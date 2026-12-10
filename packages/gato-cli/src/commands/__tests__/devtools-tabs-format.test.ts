@@ -11,6 +11,8 @@ import {
 } from "../../__tests__/helpers.js";
 import { cloneSourceVersion } from "../../source/fetch.js";
 import { spawnRunner } from "../../process/runner.js";
+import { checkGatoFiles } from "../../doctor/files.js";
+import { readState } from "../../manifest/state.js";
 import { update } from "../update.js";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -121,5 +123,94 @@ describe("create with a format 15 source", () => {
     expect(
       (await readFile(join(dir, DEVTOOLS_FILE), "utf8")).split("\n"),
     ).toContain(EMPTY_LIST);
+  });
+});
+
+const PRETTIERIGNORE_BEFORE = "node_modules\nsrc/modules.generated.ts\n";
+const ESLINT_BEFORE = `import { defineConfig, globalIgnores } from "eslint/config";
+
+const eslintConfig = defineConfig([
+  globalIgnores([
+    "src/modules.generated.ts",
+    "src/i18n/locales.generated.ts",
+  ]),
+]);
+
+export default eslintConfig;
+`;
+
+describe("update adds the devtools ignore lines to project-owned files", () => {
+  it.each([13, 14])(
+    "a project on gatoFormat %i ends with src/devtools.generated.ts in .prettierignore and in the eslint globalIgnores",
+    async (baseFormat) => {
+      const kitDir = await makeTaggedKit(
+        async (dir) => {
+          await setFormat(dir, 15, DEVTOOLS_FILE);
+        },
+        async (dir) => {
+          await setFormat(dir, baseFormat);
+        },
+      );
+      const dir = await createProjectFromTag(kitDir, "app", []);
+      await writeFile(join(dir, ".prettierignore"), PRETTIERIGNORE_BEFORE);
+      await writeFile(join(dir, "eslint.config.mjs"), ESLINT_BEFORE);
+      await exec("git", ["-C", dir, "add", "-A"]);
+      await exec("git", [
+        "-C",
+        dir,
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        "project ignore files",
+      ]);
+
+      await update({
+        projectDir: dir,
+        version: "0.2.0",
+        baseKitDir: await cloneTag(kitDir, "0.1.0"),
+        targetKitDir: await cloneTag(kitDir, "0.2.0"),
+        dryRun: false,
+        install: false,
+        runner: async () => {},
+        log: () => {},
+      });
+
+      const prettier = (
+        await readFile(join(dir, ".prettierignore"), "utf8")
+      ).split("\n");
+      expect(prettier).toContain("src/devtools.generated.ts");
+      expect(
+        prettier.filter((line) => line === "src/devtools.generated.ts"),
+      ).toHaveLength(1);
+      expect(prettier).toContain("src/modules.generated.ts");
+      const eslint = await readFile(join(dir, "eslint.config.mjs"), "utf8");
+      expect(eslint.split('"src/devtools.generated.ts"').length - 1).toBe(1);
+      expect(eslint).toContain('"src/i18n/locales.generated.ts"');
+    },
+  );
+});
+
+describe("doctor --files and src/devtools.generated.ts", () => {
+  it("a created project does not record the generated file as a Gato file, so doctor reports nothing for it", async () => {
+    const kitDir = await makeTaggedKit(
+      async () => {},
+      async (dir) => {
+        await setFormat(dir, 15, DEVTOOLS_FILE);
+      },
+    );
+    const dir = await createProjectFromTag(kitDir, "app", []);
+    const state = await readState(dir);
+    const recorded = Object.values(state.modules).flatMap((entry) =>
+      Object.keys(entry.files),
+    );
+    expect(recorded).not.toContain(DEVTOOLS_FILE);
+    await writeFile(join(dir, DEVTOOLS_FILE), "export const edited = true;\n");
+    const report = await checkGatoFiles({
+      state,
+      readProject: async (path) => readFile(join(dir, path)).catch(() => null),
+    });
+    expect(report.modified).toEqual([]);
+    expect(report.deleted).toEqual([]);
   });
 });

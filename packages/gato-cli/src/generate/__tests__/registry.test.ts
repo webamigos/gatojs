@@ -3313,6 +3313,19 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     expect(lines).toContain("export const moduleDevtoolsTabs: never[] = [];");
     expect(devtools).not.toContain("enabledEntries");
     expect(devtools).not.toContain("@/features/jobs/devtools");
+    expect(devtools).not.toContain("DevtoolsTabDefinition");
+  });
+
+  it("the empty file is exactly the header, the empty config import, a blank line and the empty list", () => {
+    expect(renderRegistry([], BOTH).devtools).toBe(
+      `${HEADER}\n${EMPTY_CONFIG_IMPORT}\n\nexport const moduleDevtoolsTabs: never[] = [];\n`,
+    );
+  });
+
+  it("with hasGatoConfig the empty file is exactly the header, the project config import, a blank line and the empty list", () => {
+    expect(renderRegistry([], BOTH, { hasGatoConfig: true }).devtools).toBe(
+      `${HEADER}\n${CONFIG_IMPORT}\n\nexport const moduleDevtoolsTabs: never[] = [];\n`,
+    );
   });
 
   it("with no modules at all it declares an empty list", () => {
@@ -3328,6 +3341,9 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     expect(lines[0]).toBe(HEADER);
     expect(lines).toContain(EMPTY_CONFIG_IMPORT);
     expect(lines).toContain(ENABLED_IMPORT);
+    expect(lines).toContain(
+      'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";',
+    );
     expect(lines).toContain(
       'import { devtoolsTabs as jobsDevtoolsTabs } from "@/features/jobs/devtools";',
     );

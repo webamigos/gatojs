@@ -1320,6 +1320,9 @@ describe("devtoolsTabs catalog", () => {
     expect(lines.filter((line) => line.startsWith("## ")).at(-1)).toBe(
       "## Dev console tabs",
     );
+    expect(lines[headingAt + 2]).toBe(
+      "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.",
+    );
     expect(lines[headingAt + 4]).toBe("| Key | Module | Label | Description |");
     expect(lines[headingAt + 6]).toBe(
       "| `jobs.queues` | jobs | experimental | Queue depth and failed runs |",
