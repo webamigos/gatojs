@@ -301,6 +301,167 @@ describe("createDevtoolsSpanProcessor", () => {
   });
 });
 
+describe("createDevtoolsSpanProcessor details", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    removeDevtoolsSink();
+    delete (globalThis as Record<symbol, unknown>)[COLLECTOR_KEY];
+  });
+
+  function setup() {
+    const collector = getCollector();
+    const sessionId = collector.openSession();
+    const processor = createDevtoolsSpanProcessor(collector);
+    const provider = new BasicTracerProvider({ spanProcessors: [processor] });
+    return { collector, sessionId, processor, tracer: provider.getTracer("t") };
+  }
+
+  function startRoot(tracer: ReturnType<typeof setup>["tracer"], name: string) {
+    return tracer.startSpan(name, { root: true });
+  }
+
+  function endChild(
+    tracer: ReturnType<typeof setup>["tracer"],
+    root: ReturnType<typeof startRoot>,
+  ) {
+    tracer
+      .startSpan(
+        "render route (app) /[locale]/dashboard",
+        {},
+        trace.setSpan(ROOT_CONTEXT, root),
+      )
+      .end();
+  }
+
+  it("records the 4 ms duration of a root span", async () => {
+    const { collector, sessionId, tracer } = setup();
+
+    tracer.startSpan("GET /api/spike/log", { startTime: 1000 }).end(1004);
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.durationMs)).toEqual([
+      4,
+    ]);
+  });
+
+  it("records a root span without a route or render child as type other", async () => {
+    const { collector, sessionId, tracer } = setup();
+
+    tracer.startSpan("GET /pl/other").end();
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.data)).toEqual([
+      {
+        method: "GET",
+        path: "/pl/other",
+        route: null,
+        status: null,
+        type: "other",
+        actionId: null,
+      },
+    ]);
+  });
+
+  it("splits a root span name without a space into the whole name as method and an empty path", () => {
+    expect(
+      spanToRequestEntry(rootSummary({ name: "GET", attributes: {} }))?.data,
+    ).toEqual({
+      method: "GET",
+      path: "",
+      route: null,
+      status: null,
+      type: "other",
+      actionId: null,
+    });
+  });
+
+  it("redacts a secret env value that appears in the request data", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "zq9-secret-value-0123456789abcdef");
+    const { collector, sessionId, tracer } = setup();
+
+    tracer
+      .startSpan("GET /api/zq9-secret-value-0123456789abcdef", {
+        attributes: { "next.route": "/api/zq9-secret-value-0123456789abcdef" },
+      })
+      .end();
+    await collector.settled();
+
+    const serialized = JSON.stringify(requestEntries(sessionId));
+    expect(serialized).not.toContain("zq9-secret-value");
+    expect(serialized).toContain("/api/[REDACTED:BETTER_AUTH_SECRET]");
+  });
+
+  it("keeps the child names of 200 traces in flight, evicts the oldest at 201", async () => {
+    const { collector, sessionId, tracer } = setup();
+    const roots = Array.from({ length: 200 }, (_unused, index) =>
+      startRoot(tracer, `GET /p${index}`),
+    );
+    for (const root of roots) {
+      endChild(tracer, root);
+    }
+    roots[0].end();
+    await collector.settled();
+    const atCap = requestEntries(sessionId).map((entry) => entry.data);
+
+    const extra = startRoot(tracer, "GET /p200");
+    endChild(tracer, extra);
+    roots[1].end();
+    await collector.settled();
+    const afterCap = requestEntries(sessionId).map((entry) => entry.data);
+
+    expect(atCap).toMatchObject([{ path: "/p0", type: "page" }]);
+    expect(afterCap).toMatchObject([
+      { path: "/p0", type: "page" },
+      { path: "/p1", type: "page" },
+    ]);
+  });
+
+  it("evicts the oldest trace's child names once 201 traces are in flight", async () => {
+    const { collector, sessionId, tracer } = setup();
+    const roots = Array.from({ length: 201 }, (_unused, index) =>
+      startRoot(tracer, `GET /p${index}`),
+    );
+    for (const root of roots) {
+      endChild(tracer, root);
+    }
+    roots[0].end();
+    roots[1].end();
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.data)).toMatchObject([
+      { path: "/p0", type: "other", route: null },
+      { path: "/p1", type: "page", route: "/[locale]/dashboard" },
+    ]);
+  });
+
+  it("deletes the child names of a finished trace so they do not count towards the cap", async () => {
+    const { collector, sessionId, tracer } = setup();
+    const roots = Array.from({ length: 200 }, (_unused, index) =>
+      startRoot(tracer, `GET /p${index}`),
+    );
+    for (const root of roots) {
+      endChild(tracer, root);
+    }
+    roots[199].end();
+    const extra = startRoot(tracer, "GET /p200");
+    endChild(tracer, extra);
+    roots[0].end();
+    await collector.settled();
+
+    expect(requestEntries(sessionId).map((entry) => entry.data)).toMatchObject([
+      { path: "/p199", type: "page" },
+      { path: "/p0", type: "page" },
+    ]);
+  });
+
+  it("resolves forceFlush and shutdown of the span processor", async () => {
+    const { processor } = setup();
+
+    await expect(processor.forceFlush()).resolves.toBeUndefined();
+    await expect(processor.shutdown()).resolves.toBeUndefined();
+  });
+});
+
 describe("createDevtoolsLogProcessor", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -383,6 +544,13 @@ describe("createDevtoolsLogProcessor", () => {
 
     expect(heard).not.toHaveBeenCalled();
     expect(logEntries(sessionId)).toEqual([]);
+  });
+
+  it("resolves forceFlush and shutdown of the log processor", async () => {
+    const processor = createDevtoolsLogProcessor(getCollector());
+
+    await expect(processor.forceFlush()).resolves.toBeUndefined();
+    await expect(processor.shutdown()).resolves.toBeUndefined();
   });
 
   it("accepts the severity number of an emitted record directly", async () => {

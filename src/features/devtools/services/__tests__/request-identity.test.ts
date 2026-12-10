@@ -46,6 +46,56 @@ describe("traceIdOf", () => {
   });
 });
 
+describe("traceIdOf properties and literals", () => {
+  it("returns null for a 33-hex-character trace id", () => {
+    expect(
+      traceIdOf({
+        traceparent: "00-abc49025d3c04a1f8a1c5c1d3a9f0e110-00f067aa0ba902b7-01",
+      }),
+    ).toBeNull();
+  });
+
+  it("returns null for a trace id with a garbage prefix", () => {
+    expect(
+      traceIdOf({
+        traceparent:
+          "00-xyzabc49025d3c04a1f8a1c5c1d3a9f0e11-00f067aa0ba902b7-01",
+      }),
+    ).toBeNull();
+  });
+
+  it("returns null for a trace id with a garbage suffix", () => {
+    expect(
+      traceIdOf({
+        traceparent:
+          "00-abc49025d3c04a1f8a1c5c1d3a9f0e11zz-00f067aa0ba902b7-01",
+      }),
+    ).toBeNull();
+  });
+
+  fcTest.prop([
+    fc.stringMatching(/^[0-9a-f]{2}$/),
+    fc.stringMatching(/^[0-9a-f]{32}$/),
+    fc.stringMatching(/^[0-9a-f]{16}-[0-9a-f]{2}$/),
+  ])("returns any 32-hex second segment", (version, traceId, rest) => {
+    expect(traceIdOf({ traceparent: `${version}-${traceId}-${rest}` })).toBe(
+      traceId,
+    );
+  });
+
+  fcTest.prop([
+    fc
+      .string()
+      .filter(
+        (segment) => !segment.includes("-") && !/^[0-9a-f]{32}$/.test(segment),
+      ),
+  ])("returns null for any other second segment", (segment) => {
+    expect(
+      traceIdOf({ traceparent: `00-${segment}-00f067aa0ba902b7-01` }),
+    ).toBeNull();
+  });
+});
+
 describe("activeRequestId", () => {
   afterEach(() => {
     trace.disable();

@@ -21,6 +21,7 @@ import {
   vi,
 } from "vitest";
 import { register } from "@/instrumentation";
+import { project } from "@/shared/config/project";
 import { removeDevtoolsSink } from "@/shared/lib/devtools/probe";
 import {
   ensureSinkInstalled,
@@ -595,6 +596,56 @@ async function flushTraceExporter() {
     provider.getDelegate() as unknown as { forceFlush(): Promise<void> }
   ).forceFlush();
 }
+
+describe("register: resource attributes", () => {
+  beforeAll(async () => {
+    await import("@gatojs/env");
+    await import("@/server-registry.generated");
+  }, 60_000);
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    removeDevtoolsSink();
+    delete (globalThis as Record<symbol, unknown>)[COLLECTOR_KEY];
+    logs.disable();
+    trace.disable();
+    context.disable();
+    propagation.disable();
+  });
+
+  function resourceAttribute(key: string): unknown {
+    const span = trace.getTracer("x").startSpan("probe");
+    span.end();
+    return (span as unknown as ReadableSpan).resource.attributes[key];
+  }
+
+  it("trims OTEL_SERVICE_NAME and takes GIT_COMMIT_SHA as the service version", async () => {
+    stubDevelopment("ci");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", OTLP_ENDPOINT);
+    vi.stubEnv("OTEL_SERVICE_NAME", "  my-service  ");
+    vi.stubEnv("GIT_COMMIT_SHA", "abc123");
+    spyOnStartupOutput();
+
+    await register();
+
+    expect(resourceAttribute("service.name")).toBe("my-service");
+    expect(resourceAttribute("service.version")).toBe("abc123");
+  });
+
+  it("falls back to the project slug for a blank OTEL_SERVICE_NAME and to dev without GIT_COMMIT_SHA", async () => {
+    stubDevelopment("ci");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", OTLP_ENDPOINT);
+    vi.stubEnv("OTEL_SERVICE_NAME", "   ");
+    vi.stubEnv("GIT_COMMIT_SHA", undefined);
+    spyOnStartupOutput();
+
+    await register();
+
+    expect(resourceAttribute("service.name")).toBe(project.slug);
+    expect(resourceAttribute("service.version")).toBe("dev");
+  });
+});
 
 describe("register: dev console telemetry", () => {
   beforeAll(async () => {
