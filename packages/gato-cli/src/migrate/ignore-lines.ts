@@ -1,5 +1,5 @@
 const DEVTOOLS_FILE = "src/devtools.generated.ts";
-const GLOBAL_IGNORES_OPENING = /^(\s*)globalIgnores\(\[\s*(\r?)$/;
+const GLOBAL_IGNORES_OPENING = /^(\s*)globalIgnores\(\[[ \t]*(\r?)$/;
 
 export function migratePrettierIgnore(content: string): string {
   if (content === "") {
@@ -9,11 +9,9 @@ export function migratePrettierIgnore(content: string): string {
   if (lines.some((line) => line.replace(/\r$/, "") === DEVTOOLS_FILE)) {
     return content;
   }
-  const carriageReturn = content.includes("\r\n") ? "\r" : "";
-  const trailingNewline = content.endsWith("\n");
-  const body = trailingNewline ? lines.slice(0, -1) : lines;
-  const next = [...body, `${DEVTOOLS_FILE}${carriageReturn}`];
-  return `${next.join("\n")}${trailingNewline ? "\n" : ""}`;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const separator = content.endsWith("\n") ? "" : eol;
+  return `${content}${separator}${DEVTOOLS_FILE}${content.endsWith("\n") ? eol : ""}`;
 }
 
 export function migrateEslintIgnores(content: string): string {

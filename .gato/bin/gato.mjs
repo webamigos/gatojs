@@ -23633,7 +23633,7 @@ function migrateGitignore(content) {
 
 // src/migrate/ignore-lines.ts
 var DEVTOOLS_FILE2 = "src/devtools.generated.ts";
-var GLOBAL_IGNORES_OPENING = /^(\s*)globalIgnores\(\[\s*(\r?)$/;
+var GLOBAL_IGNORES_OPENING = /^(\s*)globalIgnores\(\[[ \t]*(\r?)$/;
 function migratePrettierIgnore(content) {
   if (content === "") {
     return `${DEVTOOLS_FILE2}
@@ -23643,11 +23643,9 @@ function migratePrettierIgnore(content) {
   if (lines.some((line) => line.replace(/\r$/, "") === DEVTOOLS_FILE2)) {
     return content;
   }
-  const carriageReturn = content.includes("\r\n") ? "\r" : "";
-  const trailingNewline = content.endsWith("\n");
-  const body = trailingNewline ? lines.slice(0, -1) : lines;
-  const next = [...body, `${DEVTOOLS_FILE2}${carriageReturn}`];
-  return `${next.join("\n")}${trailingNewline ? "\n" : ""}`;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const separator = content.endsWith("\n") ? "" : eol;
+  return `${content}${separator}${DEVTOOLS_FILE2}${content.endsWith("\n") ? eol : ""}`;
 }
 function migrateEslintIgnores(content) {
   if (content.includes(`"${DEVTOOLS_FILE2}"`)) {
