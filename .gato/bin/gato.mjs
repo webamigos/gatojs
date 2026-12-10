@@ -23640,7 +23640,9 @@ function migratePrettierIgnore(content) {
 `;
   }
   const lines = content.split("\n");
-  if (lines.some((line) => line.replace(/\r$/, "") === DEVTOOLS_FILE2)) {
+  if (lines.some(
+    (line) => line === DEVTOOLS_FILE2 || line === `${DEVTOOLS_FILE2}\r`
+  )) {
     return content;
   }
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
@@ -23655,10 +23657,11 @@ function migrateEslintIgnores(content) {
   const openingAt = lines.findIndex(
     (line) => GLOBAL_IGNORES_OPENING.test(line)
   );
-  if (openingAt === -1) {
+  const match = GLOBAL_IGNORES_OPENING.exec(lines[openingAt] ?? "");
+  if (match === null) {
     return content;
   }
-  const [, indent2 = "", carriageReturn = ""] = GLOBAL_IGNORES_OPENING.exec(lines[openingAt]) ?? [];
+  const [, indent2, carriageReturn] = match;
   const entry2 = `${indent2}  "${DEVTOOLS_FILE2}",${carriageReturn}`;
   return [
     ...lines.slice(0, openingAt + 1),

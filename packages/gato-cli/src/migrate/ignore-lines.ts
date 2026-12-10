@@ -6,7 +6,11 @@ export function migratePrettierIgnore(content: string): string {
     return `${DEVTOOLS_FILE}\n`;
   }
   const lines = content.split("\n");
-  if (lines.some((line) => line.replace(/\r$/, "") === DEVTOOLS_FILE)) {
+  if (
+    lines.some(
+      (line) => line === DEVTOOLS_FILE || line === `${DEVTOOLS_FILE}\r`,
+    )
+  ) {
     return content;
   }
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
@@ -22,11 +26,11 @@ export function migrateEslintIgnores(content: string): string {
   const openingAt = lines.findIndex((line) =>
     GLOBAL_IGNORES_OPENING.test(line),
   );
-  if (openingAt === -1) {
+  const match = GLOBAL_IGNORES_OPENING.exec(lines[openingAt] ?? "");
+  if (match === null) {
     return content;
   }
-  const [, indent = "", carriageReturn = ""] =
-    GLOBAL_IGNORES_OPENING.exec(lines[openingAt] as string) ?? [];
+  const [, indent, carriageReturn] = match;
   const entry = `${indent}  "${DEVTOOLS_FILE}",${carriageReturn}`;
   return [
     ...lines.slice(0, openingAt + 1),
