@@ -99,7 +99,11 @@ describe("withDevtoolsStripped webpack hook", () => {
 
   it("calls the previous hook with the same arguments and returns its result", () => {
     const previousResult = { plugins: ["from-previous"] };
-    const previous = vi.fn(() => previousResult);
+    const previous = vi.fn((config: unknown, options: unknown) => {
+      void config;
+      void options;
+      return previousResult;
+    });
 
     const { result, webpackConfig } = runWebpackHook(previous as never);
 
