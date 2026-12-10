@@ -528,7 +528,7 @@ describe("run: katalog docelowy i terminal", () => {
       ),
     ).resolves.toBe(1);
     expect(output(h)).toContain(
-      'Unknown module "nope". Available: api-keys, uploads.',
+      'Unknown module "nope". Available: api-keys, storage, uploads.',
     );
     expect(steps(h)).toEqual([]);
   });
@@ -803,7 +803,9 @@ describe("run: pełna konfiguracja z --yes", () => {
     expect(steps(h)).toContain("docker compose --profile s3 up -d --wait");
     expect(steps(h)).not.toContain(COMPOSE_UP);
     expect(h.probed).toEqual(expect.arrayContaining([5432, 9000, 9001]));
-    expect(callNamed(h, GATO_CREATE).args).toContain("--modules=uploads");
+    expect(callNamed(h, GATO_CREATE).args).toContain(
+      "--modules=storage,uploads",
+    );
     const env = await projectEnv(h);
     expect(env).toContain("STORAGE_PROVIDER=s3");
     expect(env).toContain("S3_ENDPOINT=http://localhost:9000");
@@ -1083,7 +1085,7 @@ describe("run: pytania interaktywne", () => {
       "--yes",
       "--no-install",
       "--no-git",
-      "--modules=uploads",
+      "--modules=storage,uploads",
       "--locales=pl",
       "--title=Sklep",
       `--source=${h.kitDir}`,

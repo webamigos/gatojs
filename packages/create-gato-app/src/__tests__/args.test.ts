@@ -803,6 +803,13 @@ describe("USAGE", () => {
     }
   });
 
+  it("describes --storage as file storage for any module that stores files", () => {
+    expect(USAGE).toContain(
+      "file storage when a module that stores files is chosen",
+    );
+    expect(USAGE).not.toContain("when the uploads module is chosen");
+  });
+
   it("opisuje polecenie i wszystkie flagi kreatora", () => {
     expect(USAGE).toContain("create-gato-app <dir>");
     for (const flag of [

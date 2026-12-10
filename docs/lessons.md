@@ -30,6 +30,7 @@ After a nontrivial correction or a non-obvious gotcha:
 
 ### process
 
+- [`gato update` reads only the installed modules, so a module split that adds `requires` on a new module needs `update` to install it](lessons/a-module-split-needs-update-to-install-the-new-module.md)
 - [A Mac that goes to sleep stops every local Orca worker; the screen turning off is harmless, system sleep is not](lessons/a-sleeping-mac-stops-orca-workers.md)
 - [A Claude Code permission rule ending in `*` accepts any arguments, so `npm test *` also allows the integration config that truncates the test database](lessons/a-wildcard-permission-rule-reaches-the-integration-suite.md)
 - [The commit hook's lint-staged backs up into the git stash, which every worktree of the repo shares](lessons/lint-staged-stashes-into-the-shared-git-stack.md)
@@ -62,6 +63,7 @@ After a nontrivial correction or a non-obvious gotcha:
 
 ### architecture
 
+- [An orphan sweep that lists a whole organization prefix deletes the objects of the next module that writes there; list only the prefixes you own](lessons/an-orphan-sweep-that-owns-a-whole-prefix-deletes-the-next-writer.md)
 - [A side effect written inside a nested call (better-auth sign-up, a database hook) lands before the command's deferred events and under the nested actor; emit it from the command or gate it on the scope](lessons/a-write-inside-a-nested-call-lands-before-the-commands-deferred-events.md)
 - [A lazy `import()` in a file the client registry imports still ships its target to the browser; server-only contributions go in files only the server registry imports](lessons/a-lazy-import-in-the-client-registry-still-ships-to-the-browser.md)
 - [A ban deletes the sessions, but the 5-minute cookie cache keeps `getSession` answering; only authoritative reads stop at once](lessons/a-ban-deletes-sessions-but-the-cookie-cache-keeps-get-session-answering.md)
