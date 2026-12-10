@@ -27,7 +27,7 @@ src/generated/
 test-results/
 playwright-report/
 blob-report/
-reports/
+/reports/
 .stryker-tmp/
 packages/gato-cli/reports/
 packages/gato-cli/.stryker-tmp/

@@ -50,8 +50,8 @@ describe("create-gato-app pins gato-cli", () => {
 });
 
 describe("create-gato-app version", () => {
-  it("is 0.4.9", async () => {
-    expect((await creator()).version).toBe("0.4.9");
+  it("is 0.4.10", async () => {
+    expect((await creator()).version).toBe("0.4.10");
   });
 });
 

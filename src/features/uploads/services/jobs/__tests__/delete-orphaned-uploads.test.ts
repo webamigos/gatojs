@@ -1,17 +1,9 @@
 // @vitest-environment node
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fake, uploadRows, findMany, logger, registry } = await vi.hoisted(
   async () => ({
-    fake: (await import("./storage-fixture")).createStorageFixture(),
+    fake: (await import("./storage-recorder")).createStorageRecorder(),
     uploadRows: [] as { organizationId: string; key: string }[],
     findMany: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -41,6 +33,7 @@ vi.mock("@/features/storage/api", async (importOriginal) =>
 vi.mock("@/shared/lib/prisma", () => ({ prisma: { upload: { findMany } } }));
 vi.mock("@/shared/lib/logger", () => ({ logger }));
 
+import { useInMemoryStorage } from "@/features/storage/testing";
 import { JobFailure } from "@/shared/lib/jobs";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { deleteOrphanedUploads } from "../delete-orphaned-uploads";
@@ -75,14 +68,6 @@ function run(graceHours = 24, maxObjectsPerRun = 100, organizationId = ORG) {
   );
 }
 
-beforeAll(() => {
-  fake.open();
-});
-
-afterAll(() => {
-  fake.close();
-});
-
 beforeEach(() => {
   registry.modules.splice(
     0,
@@ -99,7 +84,7 @@ beforeEach(() => {
       uploadPurposes: [EDITOR_IMAGE],
     },
   );
-  fake.reset();
+  fake.open(useInMemoryStorage());
   uploadRows.length = 0;
   findMany.mockReset();
   findMany.mockImplementation(async (args: FindArgs) =>
@@ -117,6 +102,10 @@ beforeEach(() => {
   );
   logger.info.mockReset();
   logger.error.mockReset();
+});
+
+afterEach(() => {
+  fake.close();
 });
 
 describe("deleteOrphanedUploads grace period", () => {

@@ -1,0 +1,14 @@
+{
+  "name": "reports",
+  "version": "0.1.0",
+  "description": "Monthly reports stored as CSV files",
+  "requires": ["storage"],
+  "files": ["src/features/reports/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [],
+  "compose": null,
+  "ciSteps": null,
+  "workspaces": []
+}
