@@ -22,6 +22,10 @@ describe("request id resolver across module copies", () => {
     context.disable();
     propagation.disable();
     delete (globalThis as Record<symbol, unknown>)[COLLECTOR_KEY];
+    Reflect.deleteProperty(
+      globalThis,
+      Symbol.for("gatojs.devtools.requestIdResolver"),
+    );
   });
 
   it("a resolver set through one copy of attribution.ts is used by a freshly loaded copy", async () => {
