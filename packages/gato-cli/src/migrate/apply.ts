@@ -9,6 +9,8 @@ import {
   SUPPORTED_BASE_FORMATS,
   SUPPORTED_GATO_FORMATS,
 } from "../source/format.js";
+import { contentHash } from "../assemble/hash.js";
+import { gatoFileHashes } from "../doctor/files.js";
 import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
@@ -241,7 +243,9 @@ export function migrateBaseFile(path: string, content: Buffer): Buffer {
 export async function migrationOverlay(
   projectDir: string,
   cliVersion: string | undefined,
+  state?: GatoState,
 ): Promise<MigrationOverlay> {
+  const gatoHashes = state === undefined ? null : gatoFileHashes(state);
   const files = new Map<string, Buffer>();
   const steps: string[] = [];
   const change = (
@@ -287,7 +291,14 @@ export async function migrationOverlay(
   }
   for (const [path, migrate] of IGNORE_FILE_MIGRATIONS) {
     const content = await readOptionalText(join(projectDir, path));
-    if (content !== null) {
+    const recordedHash = gatoHashes?.get(path);
+    const projectOwns =
+      state === undefined ||
+      recordedHash === undefined ||
+      state.ejected[path] !== undefined ||
+      (content !== null &&
+        contentHash(path, Buffer.from(content)) !== recordedHash);
+    if (content !== null && projectOwns) {
       change(
         path,
         content,

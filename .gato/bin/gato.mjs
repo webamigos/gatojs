@@ -24015,7 +24015,8 @@ function migrateBaseFile(path2, content) {
   return scripts?.changed === true ? Buffer.from(`${JSON.stringify(scripts.pkg, null, 2)}
 `) : content;
 }
-async function migrationOverlay(projectDir, cliVersion) {
+async function migrationOverlay(projectDir, cliVersion, state) {
+  const gatoHashes = state === void 0 ? null : gatoFileHashes(state);
   const files = /* @__PURE__ */ new Map();
   const steps = [];
   const change = (path2, before, after, step) => {
@@ -24056,7 +24057,9 @@ async function migrationOverlay(projectDir, cliVersion) {
   }
   for (const [path2, migrate] of IGNORE_FILE_MIGRATIONS) {
     const content = await readOptionalText(join14(projectDir, path2));
-    if (content !== null) {
+    const recordedHash = gatoHashes?.get(path2);
+    const projectOwns = state === void 0 || recordedHash === void 0 || state.ejected[path2] !== void 0 || content !== null && contentHash(path2, Buffer.from(content)) !== recordedHash;
+    if (content !== null && projectOwns) {
       change(
         path2,
         content,
@@ -24710,7 +24713,7 @@ async function update(options) {
   if (!options.dryRun) {
     await assertCleanTree(projectDir);
   }
-  const overlay = await migrationOverlay(projectDir, options.cliVersion);
+  const overlay = await migrationOverlay(projectDir, options.cliVersion, state);
   const migrationSteps = [...project.steps, ...overlay.steps];
   const migrating = migrationSteps.length > 0;
   const names = {
