@@ -18,7 +18,7 @@ const spec = JSON.parse(readFileSync(specPath, "utf8"));
 const baseUrl = process.env.SHOT_BASE_URL ?? spec.baseUrl;
 const email = process.env.SHOT_EMAIL;
 const password = process.env.SHOT_PASSWORD;
-const locale = process.env.SHOT_LOCALE ?? "pl";
+const locale = process.env.SHOT_LOCALE ?? "en";
 const shots = spec.shots ?? spec;
 
 if (!baseUrl) {
