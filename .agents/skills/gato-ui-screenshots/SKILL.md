@@ -23,6 +23,7 @@ Two jobs: a visual check by you (the agent) and evidence for the human who judge
    - Schema: `npx prisma migrate deploy` when `prisma/migrations` has migrations, else `npx prisma db push` (the same rule as `e2e/global-setup.ts`).
    - Account: `npx tsx scripts/admin-create.ts --email <email> --password <password> --name Admin --yes`, as `e2e/global-setup.ts` does. Seed the data the changed screens need through the app or Prisma in the agent's own database.
    - App: `npx next dev -p <port>` (fast) or `npm run build` plus `node .next/standalone/server.js` when the change depends on production behaviour. The capture script hides the Next.js dev badge.
+   - The capture script waits for `load`, fonts and 500 ms, not `networkidle`: the dev console keeps an SSE connection open, so the network never goes idle.
 3. **Write the spec.** A JSON file outside the repo (scratchpad):
    ```json
    {
