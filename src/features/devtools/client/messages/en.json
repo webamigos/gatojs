@@ -175,5 +175,58 @@
       "warn": "Warn and above",
       "error": "Error only"
     }
+  },
+  "modules": {
+    "loading": "Loading the snapshot…",
+    "loadError": "Could not load the snapshot",
+    "header": "core {version} · gatoFormat {format} · {targetEnv} ({nodeEnv})",
+    "subtitle": "{version} · {state}",
+    "version": "v{version}",
+    "projectModule": "project module",
+    "state": {
+      "enabled": "enabled",
+      "disabled": "disabled"
+    },
+    "needsCore": "needs core {range}",
+    "env": {
+      "set": "set",
+      "notSet": "not set"
+    },
+    "providers": {
+      "mail": "mail: {value}",
+      "storage": "storage: {value}",
+      "redisConfigured": "redis: configured",
+      "redisNotConfigured": "redis: not configured"
+    },
+    "hints": {
+      "samePriority": "Contributions to {slot} share priority {priority}: {ids}",
+      "coreTooOld": "{module} needs core {requiresCore}, but this app runs core {core}"
+    },
+    "sections": {
+      "routePrefixes": "Route prefixes",
+      "navigation": "Navigation",
+      "subscribers": "Subscribers",
+      "commands": "Commands",
+      "events": "Events",
+      "slots": "Slots",
+      "permissions": "Permissions",
+      "env": "Environment"
+    },
+    "access": "Access: {access}",
+    "slotItem": "{slot} · {id} (priority {priority})",
+    "subscriberItem": "{event} · {id}",
+    "permissionItem": "{key} · {roles}",
+    "none": "none"
+  },
+  "slots": {
+    "empty": "No slots or overrides recorded yet.",
+    "rendered": "rendered",
+    "hidden": "hidden: {reason}",
+    "fellBack": "fell back to core",
+    "applied": "applied: {source}",
+    "core": "core",
+    "unknownSource": "unknown",
+    "slotKind": "Slot",
+    "overrideKind": "Override"
   }
 }
