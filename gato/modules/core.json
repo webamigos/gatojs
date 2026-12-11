@@ -16,6 +16,7 @@
     ".env.selfhost.example",
     ".github/workflows/ci.yml",
     ".github/workflows/docker-publish.yml",
+    ".github/workflows/e2e-dev-console.yml",
     ".github/workflows/e2e.yml",
     ".github/workflows/helm.yml",
     ".github/workflows/mutation.yml",
