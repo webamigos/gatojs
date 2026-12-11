@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/en.json";
 import { ConsolePanel } from "../panel";
@@ -26,7 +26,7 @@ const tabsOf = (count: number) =>
   }));
 
 const panelWith = (tabCount: number) => (
-  <NextIntlClientProvider locale="en" messages={{ panel: messages.panel }}>
+  <TestIntlProvider locale="en" messages={{ panel: messages.panel }}>
     <ConsolePanel
       height={300}
       viewportHeight={900}
@@ -40,7 +40,7 @@ const panelWith = (tabCount: number) => (
     >
       content
     </ConsolePanel>
-  </NextIntlClientProvider>
+  </TestIntlProvider>
 );
 
 const strip = () => screen.getByRole("tablist");
