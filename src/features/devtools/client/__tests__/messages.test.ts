@@ -36,3 +36,40 @@ describe("dev console messages", () => {
     expect(emptyKeys(en)).toEqual([]);
   });
 });
+
+describe("dev console stream messages", () => {
+  const expected = {
+    en: {
+      "button.statusError": "New errors",
+      "button.statusHint": "New hints",
+      "panel.pause": "Pause collecting",
+      "panel.resume": "Resume collecting",
+      "panel.clear": "Clear entries",
+      "panel.thisPageOnly": "This page only",
+    },
+    pl: {
+      "button.statusError": "Nowe błędy",
+      "button.statusHint": "Nowe podpowiedzi",
+      "panel.pause": "Wstrzymaj zbieranie",
+      "panel.resume": "Wznów zbieranie",
+      "panel.clear": "Wyczyść wpisy",
+      "panel.thisPageOnly": "Tylko ta strona",
+    },
+  };
+
+  const valueAt = (messages: unknown, path: string): unknown =>
+    path
+      .split(".")
+      .reduce<unknown>(
+        (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+        messages,
+      );
+
+  it.each(Object.entries(expected.en))("en %s", (path, text) => {
+    expect(valueAt(en, path)).toBe(text);
+  });
+
+  it.each(Object.entries(expected.pl))("pl %s", (path, text) => {
+    expect(valueAt(pl, path)).toBe(text);
+  });
+});

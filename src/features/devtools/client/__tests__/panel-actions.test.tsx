@@ -1,0 +1,226 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import { DevConsole } from "../dev-console";
+import { devtoolsEntryStore } from "../entry-store-instance";
+import { useEntries } from "../use-entries";
+import { installConsoleEnvironment, seedSettings } from "./console-test-kit";
+
+vi.mock("../tabs", () => {
+  function ProbeTab() {
+    const entries = useEntries();
+    return (
+      <ul data-testid="probe-entries">
+        {entries.map((item) => (
+          <li key={item.seq}>{`${item.seq}:${item.page}`}</li>
+        ))}
+      </ul>
+    );
+  }
+  return { CORE_TABS: [{ id: "commands", component: ProbeTab }] };
+});
+
+installConsoleEnvironment();
+
+const entry = (seq: number, page: string | null): DevtoolsEntry => ({
+  seq,
+  at: "2026-12-11T10:00:00.000Z",
+  session: "s1",
+  requestId: null,
+  page,
+  kind: "command",
+  module: null,
+  durationMs: null,
+  data: {},
+});
+
+const shown = () =>
+  Array.from(screen.getByTestId("probe-entries").querySelectorAll("li")).map(
+    (item) => item.textContent,
+  );
+
+const append = (...entries: DevtoolsEntry[]) =>
+  act(() => devtoolsEntryStore.append(entries));
+
+const fetchMock = vi.fn();
+
+const mountOpen = (locale = "en") => {
+  seedSettings({ open: true });
+  return render(<DevConsole targetEnv="local" locale={locale} />);
+};
+
+beforeEach(() => {
+  devtoolsEntryStore.reset("t1");
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  Object.defineProperty(window, "fetch", {
+    configurable: true,
+    writable: true,
+    value: fetchMock,
+  });
+  window.history.pushState({}, "", "/pl/users");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("panel header: clear", () => {
+  it("sends DELETE to the entries route and empties the store", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+    expect(shown()).toEqual(["1:/pl/users", "2:/pl/users"]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/gato/devtools/entries",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(shown()).toEqual([]);
+    expect(devtoolsEntryStore.snapshot().entries).toEqual([]);
+  });
+
+  it("keeps the server cursor after clearing", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+
+    expect(devtoolsEntryStore.snapshot().lastSeq).toBe(2);
+  });
+
+  it("survives a failing DELETE without breaking the panel", async () => {
+    fetchMock.mockRejectedValue(new TypeError("network down"));
+    mountOpen();
+    append(entry(1, "/pl/users"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+
+    expect(screen.getByRole("region")).toBeTruthy();
+  });
+
+  it("is named in Polish", () => {
+    mountOpen("pl");
+
+    expect(screen.getByRole("button", { name: "Wyczyść wpisy" })).toBeTruthy();
+  });
+});
+
+describe("panel header: pause", () => {
+  it("stops showing new entries while paused and resumes after", () => {
+    mountOpen();
+    append(entry(1, "/pl/users"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause collecting" }));
+    append(entry(2, "/pl/users"));
+    expect(shown()).toEqual(["1:/pl/users"]);
+    expect(
+      screen.queryByRole("button", { name: "Pause collecting" }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume collecting" }));
+    append(entry(3, "/pl/users"));
+    expect(shown()).toContain("3:/pl/users");
+    expect(
+      screen.getByRole("button", { name: "Pause collecting" }),
+    ).toBeTruthy();
+  });
+
+  it("shows entries normally when never paused", () => {
+    mountOpen();
+
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+
+    expect(shown()).toEqual(["1:/pl/users", "2:/pl/users"]);
+  });
+
+  it("is named in Polish and swaps its name while paused", () => {
+    mountOpen("pl");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Wstrzymaj zbieranie" }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Wznów zbieranie" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("panel header: this page only", () => {
+  it("shows every page by default", () => {
+    mountOpen();
+
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+
+    expect(shown()).toEqual(["1:/pl/users", "2:/en/accounts"]);
+    expect(
+      screen
+        .getByRole("button", { name: "This page only" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("keeps only entries of the current page, ignoring the locale prefix", () => {
+    mountOpen();
+    append(
+      entry(1, "/pl/users"),
+      entry(2, "/en/accounts"),
+      entry(3, "/users"),
+      entry(4, "/pl/accounts"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+
+    expect(shown()).toEqual(["1:/pl/users", "3:/users"]);
+    expect(
+      screen
+        .getByRole("button", { name: "This page only" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("filters entries that arrive after it was turned on", () => {
+    mountOpen();
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+
+    expect(shown()).toEqual(["1:/pl/users"]);
+  });
+
+  it("shows everything again when turned off", () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+
+    expect(shown()).toEqual(["1:/pl/users", "2:/en/accounts"]);
+  });
+
+  it("starts on when the stored setting says so", () => {
+    seedSettings({ open: true, thisPageOnly: true });
+    render(<DevConsole targetEnv="local" locale="en" />);
+
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+
+    expect(shown()).toEqual(["1:/pl/users"]);
+  });
+
+  it("is named in Polish", () => {
+    mountOpen("pl");
+
+    expect(
+      screen.getByRole("button", { name: "Tylko ta strona" }),
+    ).toBeTruthy();
+  });
+});
