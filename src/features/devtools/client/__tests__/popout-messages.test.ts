@@ -10,7 +10,7 @@ describe("pop-out messages", () => {
   });
 
   it("has the polish literals", () => {
-    expect(pl.popout.blocked).toBe("Okno zablokowane");
+    expect(pl.popout.blocked).toBe("Wyskakujące okno zablokowane");
     expect(pl.panel.popout).toBe("Wyświetl konsolę w osobnym oknie");
     expect(pl.button.poppedOut).toBe("Konsola GatoJS jest w osobnym oknie");
   });

@@ -120,7 +120,7 @@ describe("pop-out from the docked panel", () => {
     expect(screen.queryByText("Pop-up blocked")).toBeNull();
   });
 
-  it("a second click opens with the same name, focuses the window and keeps the panel closed", () => {
+  it("a second click focuses the stored window without opening again and keeps the panel closed", () => {
     const win = popup();
     const open = stubOpen(win);
     const { container } = mount();
@@ -129,12 +129,7 @@ describe("pop-out from the docked panel", () => {
 
     fireEvent.click(consoleButton(container) as HTMLElement);
 
-    expect(open).toHaveBeenCalledTimes(2);
-    expect(open.mock.calls[1]).toEqual([
-      "/en/gato-devtools",
-      "gato-devtools",
-      FEATURES,
-    ]);
+    expect(open).toHaveBeenCalledTimes(1);
     expect(win.focus).toHaveBeenCalledTimes(1);
     expect(region()).toBeNull();
     expect(

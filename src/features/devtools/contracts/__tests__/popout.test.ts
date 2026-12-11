@@ -264,3 +264,28 @@ describe("parseChannelMessage entry fields", () => {
     ).toBeNull();
   });
 });
+
+describe("parseChannelMessage kind and data", () => {
+  const message = (overrides: Record<string, unknown>) => ({
+    v: 1,
+    epoch: "e1",
+    entry: { ...slotEntry, ...overrides },
+  });
+
+  it("rejects an unknown kind", () => {
+    expect(parseChannelMessage(message({ kind: "bogus" }), "e1")).toBeNull();
+  });
+
+  it("rejects data that is not a plain object", () => {
+    expect(parseChannelMessage(message({ data: null }), "e1")).toBeNull();
+    expect(parseChannelMessage(message({ data: [] }), "e1")).toBeNull();
+    expect(parseChannelMessage(message({ data: "x" }), "e1")).toBeNull();
+    expect(parseChannelMessage(message({ data: undefined }), "e1")).toBeNull();
+  });
+
+  it("accepts every known kind with an object data", () => {
+    for (const kind of ["command", "event", "tenant-scope", "override"]) {
+      expect(parseChannelMessage(message({ kind }), "e1")?.kind).toBe(kind);
+    }
+  });
+});
