@@ -62,17 +62,18 @@ class FakeBroadcastChannel {
   constructor(public name: string) {
     FakeBroadcastChannel.instances.push(this);
   }
-  addEventListener(
-    _type: string,
-    listener: (event: { data: unknown }) => void,
-  ) {
-    this.listeners.push(listener);
+  addEventListener(type: string, listener: (event: { data: unknown }) => void) {
+    if (type === "message") {
+      this.listeners.push(listener);
+    }
   }
   removeEventListener(
-    _type: string,
+    type: string,
     listener: (event: { data: unknown }) => void,
   ) {
-    this.listeners = this.listeners.filter((l) => l !== listener);
+    if (type === "message") {
+      this.listeners = this.listeners.filter((l) => l !== listener);
+    }
   }
   postMessage() {}
   close() {
@@ -141,6 +142,14 @@ afterEach(() => {
   cleanup();
   removeDevtoolsSink();
   vi.unstubAllGlobals();
+});
+
+describe("pop-out marker", () => {
+  it("keeps its display name for the production bundle check", () => {
+    expect(DevConsolePopout.displayName).toBe(
+      "__GATO_DEVTOOLS_CLIENT_POPOUT__",
+    );
+  });
 });
 
 describe("pop-out tabs", () => {
