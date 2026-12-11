@@ -72,4 +72,35 @@ describe("releaseCapture", () => {
 
     expect(() => releaseCapture(element, 7)).not.toThrow();
   });
+
+  it("reports true when it released", () => {
+    const withCapture = elementWith({
+      hasPointerCapture: () => true,
+      releasePointerCapture: vi.fn(),
+    });
+    const withoutProbe = elementWith({ releasePointerCapture: vi.fn() });
+
+    expect(releaseCapture(withCapture, 7)).toBe(true);
+    expect(releaseCapture(withoutProbe, 7)).toBe(true);
+  });
+
+  it("reports false when the capture was already lost", () => {
+    const element = elementWith({
+      hasPointerCapture: () => false,
+      releasePointerCapture: vi.fn(),
+    });
+
+    expect(releaseCapture(element, 7)).toBe(false);
+  });
+
+  it("reports false when the release threw", () => {
+    const element = elementWith({
+      hasPointerCapture: () => true,
+      releasePointerCapture: () => {
+        throw new DOMException("no capture", "NotFoundError");
+      },
+    });
+
+    expect(releaseCapture(element, 7)).toBe(false);
+  });
 });
