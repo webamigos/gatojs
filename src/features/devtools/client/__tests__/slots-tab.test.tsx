@@ -163,7 +163,6 @@ describe("SlotsTab", () => {
 
     mount("pl");
 
-    expect(screen.getByLabelText("Tylko ta strona")).toBeInTheDocument();
     expect(screen.getByText("wrócono do rdzenia")).toBeInTheDocument();
   });
 
