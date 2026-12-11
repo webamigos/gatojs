@@ -1,6 +1,6 @@
-# Release note: the dev console (squash body for `feat(devtools)`, `feat(gato-cli)`, `feat(jobs)`)
+# Release note: the dev console (squash body for `feat(devtools)`, `feat(gato-cli)`)
 
-GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so this text is the body of the squash merge of `feat/devtools` into `main` and the source for the GitHub release. Versions are bumped once, in that pull request (ADR-87): `core` minor, `gato-cli` minor, `gatoFormat` 14 to 15, `jobs` minor (milestone 2).
+GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so this text is the body of the squash merge of `feat/devtools` into `main` and the source for the GitHub release. Versions are bumped once, in that pull request (ADR-87): `core` 0.62.6 to 0.63.0, `gato-cli` 0.26.0 to 0.27.0 (with `create-gato-app` 0.4.10 to 0.4.11, pinned to it), `gatoFormat` 14 to 15. The `jobs` module is unchanged here; its minor comes with the Jobs tab (milestone 2).
 
 ## What changed
 

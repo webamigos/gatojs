@@ -92,10 +92,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.62.6",
+      "version": "0.63.0",
       "manifest": {
         "name": "core",
-        "version": "0.62.6",
+        "version": "0.63.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
