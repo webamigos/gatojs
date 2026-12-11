@@ -6,6 +6,7 @@ import type { DevtoolsSnapshot } from "../../../contracts/snapshot.types";
 import { contextSummary } from "../../../contracts/views/context";
 import { useEntries } from "../../use-entries";
 import { EmptyState } from "../empty-state";
+import { GuardStateBlock } from "./guard-state";
 import { useSnapshot, type SnapshotStatus } from "./use-snapshot";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -140,5 +141,12 @@ export function ContextTab({
 
 export function ContextTabRoute() {
   const { status, snapshot } = useSnapshot();
-  return <ContextTab status={status} snapshot={snapshot} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="mx-auto w-full max-w-3xl">
+        <GuardStateBlock />
+      </div>
+      <ContextTab status={status} snapshot={snapshot} />
+    </div>
+  );
 }

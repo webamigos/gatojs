@@ -137,7 +137,21 @@
     "loading": "Wczytywanie…",
     "failed": "Nie udało się wczytać migawki",
     "yes": "tak",
-    "no": "nie"
+    "no": "nie",
+    "guard": {
+      "title": "Stan zabezpieczeń",
+      "activeAdmins": "Aktywni administratorzy",
+      "lastActiveAdmin": "Ostatni aktywny administrator",
+      "suspension": "Zawieszenie",
+      "notSuspended": "niezawieszony",
+      "suspendedUntil": "zawieszony do {date}",
+      "suspendedNoEnd": "zawieszony (bez końca)",
+      "sessionGate": "Bramka sesji",
+      "authoritative": "autorytatywna (baza danych)",
+      "cookieCache": "pamięć podręczna ciasteczka",
+      "path": "Strona",
+      "failed": "Stan zabezpieczeń niedostępny"
+    }
   },
   "database": {
     "empty": "Brak zapisanych zapytań",

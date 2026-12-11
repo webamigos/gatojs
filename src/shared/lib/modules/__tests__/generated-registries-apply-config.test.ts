@@ -70,6 +70,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "account",
         "auth",
         "dashboard",
+        "devtools",
         "organizations",
         "users",
         "jobs",

@@ -137,7 +137,21 @@
     "loading": "Loading…",
     "failed": "Could not load the snapshot",
     "yes": "yes",
-    "no": "no"
+    "no": "no",
+    "guard": {
+      "title": "Guard state",
+      "activeAdmins": "Active admins",
+      "lastActiveAdmin": "Last active admin",
+      "suspension": "Suspension",
+      "notSuspended": "not suspended",
+      "suspendedUntil": "suspended until {date}",
+      "suspendedNoEnd": "suspended (no end)",
+      "sessionGate": "Session gate",
+      "authoritative": "authoritative (database)",
+      "cookieCache": "cookie cache",
+      "path": "Page",
+      "failed": "Guard state unavailable"
+    }
   },
   "database": {
     "empty": "No queries recorded yet",
