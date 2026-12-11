@@ -568,3 +568,233 @@ describe("groupByRequest", () => {
     expect(groupByRequest([])).toEqual([]);
   });
 });
+
+describe("entry store epoch and append listeners", () => {
+  it("adopts an epoch without touching entries or lastSeq and notifies", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: 4 })]);
+    const before = store.snapshot();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.adoptEpoch("e7");
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(before.epoch).toBeNull();
+    expect(store.snapshot()).toEqual({
+      epoch: "e7",
+      entries: [entry({ seq: 4 })],
+      lastSeq: 4,
+      counts: { command: 1 },
+    });
+  });
+
+  it("calls append listeners with the incoming entries only", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    const listener = vi.fn();
+    store.onAppend(listener);
+
+    store.append([entry({ seq: 1 })]);
+    store.reset("e2");
+    store.clear();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith([entry({ seq: 1 })]);
+  });
+
+  it("stops calling an append listener after its unsubscribe", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    const removed = vi.fn();
+    const kept = vi.fn();
+    const unsubscribe = store.onAppend(removed);
+    store.onAppend(kept);
+
+    unsubscribe();
+    store.append([entry({ seq: 1 })]);
+
+    expect(removed).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("filterEntries edges", () => {
+  const onPage = (page: string | null) => entry({ seq: 1, page });
+
+  it("treats a bare locale path as the root", () => {
+    const bare = onPage("/pl");
+
+    expect(filterEntries([bare], { text: "", page: "/" })).toEqual([bare]);
+    expect(filterEntries([onPage("/")], { text: "", page: "/pl" })).toEqual([
+      onPage("/"),
+    ]);
+  });
+
+  it("does not strip a trailing two-letter segment", () => {
+    const deep = onPage("/dashboard/ab");
+
+    expect(filterEntries([deep], { text: "", page: "/dashboard" })).toEqual([]);
+    expect(filterEntries([deep], { text: "", page: "/dashboard/ab" })).toEqual([
+      deep,
+    ]);
+  });
+
+  it("does not strip a longer first segment that starts like a locale", () => {
+    const plugins = onPage("/plugins");
+
+    expect(filterEntries([plugins], { text: "", page: "/plugins" })).toEqual([
+      plugins,
+    ]);
+    expect(filterEntries([plugins], { text: "", page: "/ugins" })).toEqual([]);
+  });
+
+  it("excludes an entry without a page when a page filter is set", () => {
+    expect(filterEntries([onPage(null)], { text: "", page: "/users" })).toEqual(
+      [],
+    );
+  });
+
+  it("keeps an entry without a page when no page filter is set", () => {
+    expect(filterEntries([onPage(null)], { text: "", page: null })).toEqual([
+      onPage(null),
+    ]);
+  });
+});
+
+describe("unseenSeverity edges", () => {
+  const withData = (kind: string, data: unknown) =>
+    entry({ seq: 5, kind, data });
+
+  it.each(["command", "event", "tenant-scope", "log", "query"])(
+    "does not throw and is null for %s with null, string or number data",
+    (kind) => {
+      expect(unseenSeverity([withData(kind, null)], 0)).toBeNull();
+      expect(unseenSeverity([withData(kind, "failure")], 0)).toBeNull();
+      expect(unseenSeverity([withData(kind, 42)], 0)).toBeNull();
+    },
+  );
+
+  it("is null for an event without a rejected field and with ok subscribers", () => {
+    const quiet = withData("event", {
+      name: "x.y",
+      subscribers: [{ id: "a", outcome: "ok" }],
+    });
+
+    expect(unseenSeverity([quiet], 0)).toBeNull();
+  });
+
+  it("is null for an event without subscribers or rejection", () => {
+    expect(unseenSeverity([withData("event", {})], 0)).toBeNull();
+  });
+
+  it("is null for a module kind that looks like a failure", () => {
+    const foreign = withData("acme.import", {
+      success: false,
+      level: "error",
+      outcome: "refused",
+    });
+
+    expect(unseenSeverity([foreign], 0)).toBeNull();
+  });
+
+  it("is null for a slow successful command", () => {
+    const slow = entry({
+      seq: 5,
+      kind: "command",
+      durationMs: 900,
+      data: { key: "a.b", success: true },
+    });
+
+    expect(unseenSeverity([slow], 0)).toBeNull();
+  });
+
+  it("is null for five commands of one request", () => {
+    const commands = [1, 2, 3, 4, 5].map((seq) =>
+      entry({
+        seq,
+        kind: "command",
+        requestId: "r1",
+        durationMs: 1,
+        data: { key: "a.b", success: true },
+      }),
+    );
+
+    expect(unseenSeverity(commands, 0)).toBeNull();
+  });
+
+  it("takes the duration of a query from its data over the entry", () => {
+    const slowData = entry({
+      seq: 5,
+      kind: "query",
+      requestId: "r1",
+      durationMs: 1,
+      data: { sql: "SELECT 1", durationMs: 150 },
+    });
+
+    expect(unseenSeverity([slowData], 0)).toBe("hint");
+  });
+
+  it("falls back to the entry duration when the data has none", () => {
+    const slowEntry = entry({
+      seq: 5,
+      kind: "query",
+      requestId: "r1",
+      durationMs: 150,
+      data: { sql: "SELECT 1" },
+    });
+
+    expect(unseenSeverity([slowEntry], 0)).toBe("hint");
+  });
+
+  it("ignores a non-number data duration and uses the entry duration", () => {
+    const fastEntry = entry({
+      seq: 5,
+      kind: "query",
+      requestId: "r1",
+      durationMs: 1,
+      data: { sql: "SELECT 1", durationMs: "500" },
+    });
+
+    expect(unseenSeverity([fastEntry], 0)).toBeNull();
+  });
+
+  it("is null for a query with no duration at all", () => {
+    const unknownDuration = entry({
+      seq: 5,
+      kind: "query",
+      requestId: "r1",
+      durationMs: null,
+      data: { sql: "SELECT 1" },
+    });
+
+    expect(unseenSeverity([unknownDuration], 0)).toBeNull();
+  });
+
+  it("does not throw for queries whose sql is missing or not a string", () => {
+    const odd = [undefined, 42, null].map((sql, index) =>
+      entry({
+        seq: index + 1,
+        kind: "query",
+        requestId: "r1",
+        durationMs: 1,
+        data: { sql },
+      }),
+    );
+
+    expect(unseenSeverity(odd, 0)).toBeNull();
+  });
+
+  it("treats different sql shapes of one request as different", () => {
+    const tables = ["User", "Member", "Invitation", "Session", "Account"];
+    const queries = tables.map((table, index) =>
+      entry({
+        seq: index + 1,
+        kind: "query",
+        requestId: "r1",
+        durationMs: 1,
+        data: { sql: `SELECT * FROM "${table}"`, durationMs: 1 },
+      }),
+    );
+
+    expect(unseenSeverity(queries, 0)).toBeNull();
+  });
+});
