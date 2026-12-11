@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  useEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -23,6 +21,24 @@ import { GatoEye } from "./gato-eye";
 
 // WHY: one below the button, so a toast (sonner, 999999999) covers both.
 export const PANEL_Z_INDEX = 999999997;
+
+function markOverflow(strip: HTMLElement) {
+  strip.dataset.fadeEnd = String(shouldFadeTabStrip(strip));
+}
+
+function watchOverflow(instance: HTMLElement | null) {
+  const strip = instance as HTMLElement;
+  const measure = () => markOverflow(strip);
+  measure();
+  window.addEventListener("resize", measure);
+  return () => window.removeEventListener("resize", measure);
+}
+
+function scrollTabIntoView(instance: HTMLElement | null) {
+  const tab = instance as HTMLElement;
+  tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  return () => undefined;
+}
 
 export type PanelTab = { id: string; label: string };
 
@@ -53,29 +69,6 @@ export function ConsolePanel({
 }: ConsolePanelProps) {
   const t = useTranslations("panel");
   const dragging = useRef(false);
-  const tablist = useRef<HTMLDivElement>(null);
-  const selectedTab = useRef<HTMLButtonElement>(null);
-  const [fadeEnd, setFadeEnd] = useState(false);
-
-  const measureOverflow = () => {
-    const strip = tablist.current;
-    if (strip !== null) {
-      setFadeEnd(shouldFadeTabStrip(strip));
-    }
-  };
-
-  useEffect(() => {
-    selectedTab.current?.scrollIntoView?.({
-      block: "nearest",
-      inline: "nearest",
-    });
-  }, [activeTab]);
-
-  useEffect(() => {
-    measureOverflow();
-    window.addEventListener("resize", measureOverflow);
-    return () => window.removeEventListener("resize", measureOverflow);
-  }, [tabs.length]);
 
   const startResize = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -141,10 +134,9 @@ export function ConsolePanel({
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface-2 pr-2 pl-3">
         <GatoEye variant="brand" className="size-5 shrink-0" />
         <div
-          ref={tablist}
+          ref={(strip) => watchOverflow(strip)}
           role="tablist"
-          data-fade-end={fadeEnd}
-          onScroll={measureOverflow}
+          onScroll={(event) => markOverflow(event.currentTarget)}
           aria-label={t("tablist")}
           className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto data-[fade-end=true]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:data-[fade-end=true]:[mask-image:none]"
         >
@@ -153,7 +145,7 @@ export function ConsolePanel({
             return (
               <button
                 key={tab.id}
-                ref={selected ? selectedTab : undefined}
+                ref={selected ? scrollTabIntoView : undefined}
                 type="button"
                 role="tab"
                 id={`gato-devtools-tab-${tab.id}`}
