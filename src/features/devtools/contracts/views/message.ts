@@ -5,8 +5,8 @@ export type ViewMessage = {
 
 export type RowBadge = "ok" | "failed" | "rejected" | "denied" | "allowed";
 
-export function durationLabel(durationMs: number | null): string {
-  return durationMs === null ? "-" : `${Math.round(durationMs)} ms`;
+export function durationLabel(durationMs: unknown): string {
+  return typeof durationMs === "number" ? `${Math.round(durationMs)} ms` : "-";
 }
 
 export type DataRecord = Record<string, unknown>;
