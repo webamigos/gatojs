@@ -47,5 +47,48 @@
       "label": "Tylko ta strona",
       "description": "Pokazuj tylko wpisy zarejestrowane na oglądanej stronie."
     }
+  },
+  "database": {
+    "empty": "Brak zapisanych zapytań",
+    "refusedCount": "Odmowy: {count}",
+    "badge": {
+      "possible-n-plus-one": "możliwe N+1",
+      "slow": "wolne",
+      "refused": "odmowa",
+      "bypass": "bypass"
+    }
+  },
+  "requests": {
+    "empty": "Brak zapisanych żądań",
+    "noRelated": "Brak powiązanych wpisów",
+    "detail": {
+      "action": "akcja {id}"
+    },
+    "statusLabel": "Kod {status}",
+    "kinds": {
+      "command": "Komenda",
+      "event": "Zdarzenie",
+      "permission": "Uprawnienie",
+      "query": "Zapytanie",
+      "log": "Log",
+      "tenant-scope": "Zakres organizacji"
+    }
+  },
+  "logs": {
+    "empty": "Brak zapisanych logów",
+    "noMatch": "Brak logów na tym poziomie",
+    "level": "Poziom",
+    "levelBadge": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Ostrzeżenie",
+      "error": "Błąd"
+    },
+    "thresholds": {
+      "debug": "Wszystkie poziomy",
+      "info": "Info i wyżej",
+      "warn": "Ostrzeżenia i wyżej",
+      "error": "Tylko błędy"
+    }
   }
 }
