@@ -37,9 +37,10 @@ function createSnapshotStore() {
   };
 
   const load = () => {
-    controller = new AbortController();
+    const request = new AbortController();
+    controller = request;
     publish(LOADING);
-    fetch(SNAPSHOT_URL, { signal: controller.signal })
+    fetch(SNAPSHOT_URL, { signal: request.signal })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error("snapshot request failed");
@@ -47,7 +48,11 @@ function createSnapshotStore() {
         return (await response.json()) as DevtoolsSnapshot;
       })
       .then((snapshot) => publish({ status: "ready", snapshot }))
-      .catch(() => publish({ status: "error" }));
+      .catch(() => {
+        if (controller === request) {
+          publish({ status: "error" });
+        }
+      });
   };
 
   return {
