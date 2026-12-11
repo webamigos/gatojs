@@ -144,11 +144,8 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
       {module.subscribes.length > 0 && (
         <Section title={t("sections.subscribers")}>
           <ul className="space-y-0.5 text-xs">
-            {module.subscribes.map((subscriber) => (
-              <li
-                key={`${subscriber.event}:${subscriber.id}`}
-                className="font-mono"
-              >
+            {module.subscribes.map((subscriber, index) => (
+              <li key={index} className="font-mono">
                 {t("subscriberItem", {
                   event: subscriber.event,
                   id: subscriber.id,
