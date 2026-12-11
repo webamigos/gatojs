@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -12,12 +18,20 @@ import {
   togglePanel,
   type PanelState,
 } from "../contracts/layout";
+import { unseenSeverity } from "../contracts/entry-store";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
+import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { ConsoleButton } from "./button";
+import { clearServerEntries } from "./clear-entries";
+import { ConsoleViewContext } from "./console-view-context";
+import { devtoolsEntryStore } from "./entry-store-instance";
 import { createSettingsStore } from "./settings-store";
 import { messagesForLocale } from "./messages";
 import { ConsolePanel } from "./panel";
+import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
+import { useNarrowPupil } from "./use-pupil";
+import { useStoreSnapshot } from "./use-entries";
 import { CORE_TABS } from "./tabs";
 import { SettingsTab } from "./tabs/settings-tab";
 
@@ -68,9 +82,16 @@ function ConsoleShell() {
   const previouslyOpen = useRef(settings.open);
   const [focusRequest, setFocusRequest] = useState(0);
   const [buttonHidden, setButtonHidden] = useState(false);
+  const [seenAt, setSeenAt] = useState<string | null>(null);
+  const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
+  const narrowPupil = useNarrowPupil();
+  const entrySnapshot = useStoreSnapshot();
 
   useEffect(() => {
     if (!settings.open && previouslyOpen.current) {
+      // WHY: every way of closing the panel passes through this transition,
+      // so the seen marker is set in exactly one place.
+      setSeenAt(new Date().toISOString());
       const remembered = returnFocus.current;
       returnFocus.current = null;
       const target = remembered?.isConnected
@@ -126,7 +147,24 @@ function ConsoleShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [shortcut, store, updateSettings]);
 
+  const clearEntries = async () => {
+    if (await clearServerEntries()) {
+      devtoolsEntryStore.clear();
+      setFrozen((current) => (current === null ? null : []));
+    }
+  };
+  const togglePause = () =>
+    setFrozen((current) =>
+      current === null ? devtoolsEntryStore.snapshot().entries : null,
+    );
+  const view = useMemo(
+    () => ({ frozen, thisPageOnly: settings.thisPageOnly }),
+    [frozen, settings.thisPageOnly],
+  );
+
   useReservedPageSpace(settings.open, panelHeight);
+  useWindowSink();
+  useDevtoolsStream();
 
   if (viewportHeight === null) {
     return null;
@@ -148,6 +186,8 @@ function ConsoleShell() {
       <ConsoleButton
         bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
         viewportHeight={viewportHeight}
+        status={unseenSeverity(entrySnapshot.entries, seenAt)}
+        narrowPupil={narrowPupil}
         onOpen={() => {
           setFocusRequest((count) => count + 1);
           applyPanel(togglePanel(panel));
@@ -173,6 +213,17 @@ function ConsoleShell() {
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
       onClose={() => applyPanel(togglePanel(panel))}
       focusRequest={focusRequest}
+      actions={{
+        paused: frozen !== null,
+        onTogglePause: togglePause,
+        onClear: () => void clearEntries(),
+        thisPageOnly: settings.thisPageOnly,
+        onToggleThisPageOnly: () =>
+          updateSettings((current) => ({
+            ...current,
+            thisPageOnly: !current.thisPageOnly,
+          })),
+      }}
     >
       {ActiveCoreTab === undefined ? (
         <SettingsTab
@@ -188,7 +239,9 @@ function ConsoleShell() {
           onButtonHiddenChange={setButtonHidden}
         />
       ) : (
-        <ActiveCoreTab />
+        <ConsoleViewContext.Provider value={view}>
+          <ActiveCoreTab />
+        </ConsoleViewContext.Provider>
       )}
     </ConsolePanel>
   );

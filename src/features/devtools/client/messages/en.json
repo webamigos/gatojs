@@ -1,6 +1,8 @@
 {
   "button": {
-    "open": "Open GatoJS dev console"
+    "open": "Open GatoJS dev console",
+    "statusError": "New errors",
+    "statusHint": "New hints"
   },
   "panel": {
     "label": "GatoJS dev console",
@@ -8,7 +10,11 @@
     "close": "Close the console",
     "maximize": "Maximize the console",
     "restore": "Restore the console size",
-    "resize": "Resize the console"
+    "resize": "Resize the console",
+    "pause": "Pause view",
+    "resume": "Resume view",
+    "clear": "Clear entries",
+    "thisPageOnly": "This page only"
   },
   "tabs": {
     "commands": "Commands",

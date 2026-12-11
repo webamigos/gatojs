@@ -7,7 +7,15 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { MaximizeIcon, MinimizeIcon, XIcon } from "lucide-react";
+import {
+  FileIcon,
+  MaximizeIcon,
+  MinimizeIcon,
+  PauseIcon,
+  PlayIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -39,7 +47,16 @@ function watchOverflow(instance: HTMLElement | null) {
 
 export type PanelTab = { id: string; label: string };
 
+export type PanelActions = {
+  paused: boolean;
+  onTogglePause: () => void;
+  onClear: () => void;
+  thisPageOnly: boolean;
+  onToggleThisPageOnly: () => void;
+};
+
 export type ConsolePanelProps = {
+  actions?: PanelActions;
   height: number;
   viewportHeight: number;
   maximized: boolean;
@@ -63,6 +80,7 @@ export function ConsolePanel({
   onResize,
   onToggleMaximize,
   onClose,
+  actions,
   focusRequest = 0,
   children,
 }: ConsolePanelProps) {
@@ -196,6 +214,38 @@ export function ConsolePanel({
             );
           })}
         </div>
+        {actions === undefined ? null : (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={actions.paused ? t("resume") : t("pause")}
+              title={actions.paused ? t("resume") : t("pause")}
+              onClick={actions.onTogglePause}
+            >
+              {actions.paused ? <PlayIcon /> : <PauseIcon />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("clear")}
+              title={t("clear")}
+              onClick={actions.onClear}
+            >
+              <Trash2Icon />
+            </Button>
+            <Button
+              variant={actions.thisPageOnly ? "secondary" : "ghost"}
+              size="icon-sm"
+              aria-label={t("thisPageOnly")}
+              title={t("thisPageOnly")}
+              aria-pressed={actions.thisPageOnly}
+              onClick={actions.onToggleThisPageOnly}
+            >
+              <FileIcon />
+            </Button>
+          </>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
