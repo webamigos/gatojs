@@ -88,7 +88,10 @@ export function ConsolePanel({
   const dragging = useRef(false);
   const tabButtons = useRef<Record<string, HTMLButtonElement>>({});
 
+  const activeTabId = useRef(activeTab);
+
   useEffect(() => {
+    activeTabId.current = activeTab;
     tabButtons.current[activeTab].scrollIntoView?.({
       block: "nearest",
       inline: "nearest",
@@ -97,9 +100,9 @@ export function ConsolePanel({
 
   useEffect(() => {
     if (focusRequest > 0) {
-      tabButtons.current[activeTab].focus();
+      tabButtons.current[activeTabId.current].focus();
     }
-  }, [focusRequest, activeTab]);
+  }, [focusRequest]);
 
   const moveBetweenTabs = (
     event: KeyboardEvent<HTMLButtonElement>,
