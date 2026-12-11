@@ -115,6 +115,60 @@ describe("copy as JSON feedback", () => {
     fireEvent.click(row(/users\.invite/));
   };
 
+  it("shows no status before anything was copied", () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn(async () => undefined) },
+    });
+    open();
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.queryByText("Copy failed")).toBeNull();
+  });
+
+  it("shows no status before anything was copied in Polish", () => {
+    open("pl");
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Skopiowano")).toBeNull();
+    expect(screen.queryByText("Nie udało się skopiować")).toBeNull();
+  });
+
+  it("shows the visible failure text after a rejected write", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: vi.fn(async () => {
+          throw new Error("denied");
+        }),
+      },
+    });
+    open();
+
+    fireEvent.click(copyButton());
+
+    expect(await screen.findByText("Copy failed")).toBeTruthy();
+    expect(screen.queryByText("Copied")).toBeNull();
+  });
+
+  it("shows the Polish failure text after a rejected write", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: vi.fn(async () => {
+          throw new Error("denied");
+        }),
+      },
+    });
+    open("pl");
+
+    fireEvent.click(screen.getByRole("button", { name: "Kopiuj jako JSON" }));
+
+    expect(await screen.findByText("Nie udało się skopiować")).toBeTruthy();
+    expect(screen.queryByText("Skopiowano")).toBeNull();
+  });
+
   it("confirms a successful copy", async () => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,

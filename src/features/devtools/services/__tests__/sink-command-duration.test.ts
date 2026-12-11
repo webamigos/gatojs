@@ -10,28 +10,21 @@ vi.mock("@/modules.data.generated", () => {
   return { modules };
 });
 
-async function recordCommand(data: unknown) {
+async function recordEntry(kind: string, data: unknown) {
   const { createCollector } = await import("../collector");
   const { createSink } = await import("../sink");
   const collector = createCollector({
     now: createClock().now,
     random: createHexRandom(),
   });
-  const sink = createSink(collector, {
-    secretValues: () => new Map(),
-    attribute: async () => ({ session: null, page: null, requestId: null }),
-    sqlParams: () => false,
-    onUnknownKind: vi.fn(),
-  });
   const session = collector.openSession();
-  const attributed = createSink(collector, {
+  const sink = createSink(collector, {
     secretValues: () => new Map(),
     attribute: async () => ({ session, page: null, requestId: null }),
     sqlParams: () => false,
     onUnknownKind: vi.fn(),
   });
-  void sink;
-  attributed.record("command", data);
+  sink.record(kind, data);
   await collector.settled();
   return collector.entriesFor(session, {
     since: 0,
@@ -39,6 +32,8 @@ async function recordCommand(data: unknown) {
     loopback: true,
   }).entries;
 }
+
+const recordCommand = (data: unknown) => recordEntry("command", data);
 
 describe("command entry duration", () => {
   it("is the total of the recorded step durations", async () => {
@@ -62,5 +57,48 @@ describe("command entry duration", () => {
     });
 
     expect(entry.durationMs).toBe(0);
+  });
+
+  it.each([null, undefined, "text", 42, true, []])(
+    "is 0 and does not throw for command data %j",
+    async (data) => {
+      const [entry] = await recordCommand(data);
+
+      expect(entry.durationMs).toBe(0);
+    },
+  );
+
+  it("counts only numeric durations of well-formed steps", async () => {
+    const [entry] = await recordCommand({
+      key: "acme.rename",
+      steps: [
+        null,
+        "run",
+        7,
+        { name: "no-duration" },
+        { name: "string-duration", durationMs: "5" },
+        { name: "parse", durationMs: 4 },
+        { name: "run", durationMs: 1.5 },
+      ],
+      success: true,
+    });
+
+    expect(entry.durationMs).toBe(5.5);
+  });
+
+  it("is 0 when steps is not an array", async () => {
+    const [entry] = await recordCommand({ steps: "nope" });
+
+    expect(entry.durationMs).toBe(0);
+  });
+
+  it("stays null for an entry of another kind that happens to have steps", async () => {
+    const [entry] = await recordEntry("event", {
+      name: "acme.renamed",
+      steps: [{ name: "x", durationMs: 3 }],
+      subscribers: [],
+    });
+
+    expect(entry.durationMs).toBeNull();
   });
 });

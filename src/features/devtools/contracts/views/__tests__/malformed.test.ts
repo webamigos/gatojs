@@ -66,4 +66,93 @@ describe("view models with malformed entries", () => {
       ).map((step) => step.name),
     ).toEqual(["run"]);
   });
+
+  it("shows a dash for a non-numeric entry duration", () => {
+    expect(
+      commandRow({
+        ...entryWith("command", { key: "a.b", success: true }),
+        durationMs: "5" as never,
+      }).durationLabel,
+    ).toBe("-");
+  });
+
+  it("shows a dash for a non-numeric step duration", () => {
+    expect(
+      commandSteps(
+        entryWith("command", {
+          key: "a.b",
+          success: true,
+          steps: [
+            { name: "run", durationMs: "5" },
+            { name: "parse" },
+            { name: "commit", durationMs: 3 },
+          ],
+        }),
+      ).map((step) => step.durationLabel),
+    ).toEqual(["-", "-", "3 ms"]);
+  });
+
+  it("shows a dash for a non-numeric subscriber duration", () => {
+    expect(
+      eventSubscribers(
+        entryWith("event", {
+          name: "a.b",
+          subscribers: [
+            { id: "x", module: "m", durationMs: "5", outcome: "ok" },
+            { id: "y", module: "m", outcome: "ok" },
+            { id: "z", module: "m", durationMs: 2, outcome: "ok" },
+          ],
+        }),
+      ).map((subscriber) => subscriber.durationLabel),
+    ).toEqual(["-", "-", "2 ms"]);
+  });
+
+  it("does not treat an event without a rejected field as rejected", () => {
+    expect(
+      eventRow(entryWith("event", { name: "a.b", subscribers: [] })).badge,
+    ).toBe("ok");
+    expect(
+      eventRow(
+        entryWith("event", { name: "a.b", rejected: null, subscribers: [] }),
+      ).badge,
+    ).toBe("ok");
+    expect(
+      eventRow(
+        entryWith("event", {
+          name: "a.b",
+          rejected: "invalid-payload",
+          subscribers: [],
+        }),
+      ).badge,
+    ).toBe("rejected");
+  });
+
+  it("does not mark a step failed when the command succeeded", () => {
+    expect(
+      commandSteps(
+        entryWith("command", {
+          key: "a.b",
+          success: true,
+          failedAt: "run",
+          steps: [{ name: "run", durationMs: 1 }],
+        }),
+      ).map((step) => step.failed),
+    ).toEqual([false]);
+  });
+
+  it("marks no step failed when none matches the failing step", () => {
+    expect(
+      commandSteps(
+        entryWith("command", {
+          key: "a.b",
+          success: false,
+          failedAt: "hook:x",
+          steps: [
+            { name: "parse", durationMs: 1 },
+            { name: "run", durationMs: 1 },
+          ],
+        }),
+      ).map((step) => step.failed),
+    ).toEqual([false, false]);
+  });
 });
