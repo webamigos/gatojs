@@ -105,6 +105,15 @@ describe("request page store", () => {
     expect(pageOfRequest(null)).toBeNull();
   });
 
+  it("a null request id never matches a page recorded under an empty id", async () => {
+    const { rememberRequestPage, pageOfRequest } =
+      await import("../request-pages");
+
+    rememberRequestPage("", "/x");
+
+    expect(pageOfRequest(null)).toBeNull();
+  });
+
   it("does not store a null page and keeps the mapping of another request", async () => {
     const { rememberRequestPage, pageOfRequest } =
       await import("../request-pages");
