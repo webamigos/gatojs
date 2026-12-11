@@ -187,7 +187,11 @@ describe("createDevtoolsTabRegistry", () => {
     ]);
   });
 
-  test.prop([fc.shuffle(["jobs.a", "jobs.b", "jobs.c", "jobs.d"])])(
+  test.prop([
+    fc.shuffledSubarray(["jobs.a", "jobs.b", "jobs.c", "jobs.d"], {
+      minLength: 4,
+    }),
+  ])(
     "orders tabs of equal priority the same way for any input order",
     (ids) => {
       const registry = createDevtoolsTabRegistry([
