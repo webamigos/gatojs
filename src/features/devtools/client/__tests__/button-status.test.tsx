@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { describe, expect, it, vi } from "vitest";
 import { ConsoleButton, type ConsoleButtonProps } from "../button";
 import { messagesForLocale } from "../messages";
 
 const mount = (props: Partial<ConsoleButtonProps> = {}) =>
   render(
-    <NextIntlClientProvider locale="en" messages={messagesForLocale("en")}>
+    <TestIntlProvider locale="en" messages={messagesForLocale("en")}>
       <ConsoleButton
         bottom={100}
         viewportHeight={900}
@@ -14,7 +14,7 @@ const mount = (props: Partial<ConsoleButtonProps> = {}) =>
         onMove={vi.fn()}
         {...props}
       />
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 
 describe("console button status", () => {

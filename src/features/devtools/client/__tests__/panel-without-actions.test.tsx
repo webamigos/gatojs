@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { TestIntlProvider } from "@/test/intl";
 import { describe, expect, it, vi } from "vitest";
 import { messagesForLocale } from "../messages";
 import { ConsolePanel } from "../panel";
 
 const mount = () =>
   render(
-    <NextIntlClientProvider locale="en" messages={messagesForLocale("en")}>
+    <TestIntlProvider locale="en" messages={messagesForLocale("en")}>
       <ConsolePanel
         height={300}
         viewportHeight={900}
@@ -20,7 +20,7 @@ const mount = () =>
       >
         <p>body</p>
       </ConsolePanel>
-    </NextIntlClientProvider>,
+    </TestIntlProvider>,
   );
 
 describe("console panel without actions", () => {
