@@ -48,7 +48,6 @@ function isEntry(value: unknown): value is DevtoolsEntry {
   return (
     typeof entry.seq === "number" &&
     typeof entry.at === "string" &&
-    typeof entry.kind === "string" &&
     isCoreKind(entry.kind) &&
     isPlainObject(entry.data) &&
     isNullableString(entry.session) &&

@@ -13,8 +13,8 @@ export const DEVTOOLS_KINDS = [
 
 export type DevtoolsCoreKind = (typeof DEVTOOLS_KINDS)[number];
 
-export function isCoreKind(kind: string): kind is DevtoolsCoreKind {
-  return (DEVTOOLS_KINDS as readonly string[]).includes(kind);
+export function isCoreKind(kind: unknown): kind is DevtoolsCoreKind {
+  return (DEVTOOLS_KINDS as readonly unknown[]).includes(kind);
 }
 
 export interface DevtoolsEntry {
