@@ -75,6 +75,7 @@ const base = {
   hasSetup: false,
   hasJobs: false,
   hasJobRuntime: false,
+  hasDevtoolsTabs: false,
   version: "1.0.0",
   locales: [],
 };
@@ -95,6 +96,7 @@ const moduleRecord = fc.record({
   hasSetup: fc.boolean(),
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
+  hasDevtoolsTabs: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -115,6 +117,7 @@ const moduleRecordWithLocales = fc.record({
   hasSetup: fc.boolean(),
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
+  hasDevtoolsTabs: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });
@@ -139,6 +142,7 @@ describe("renderRegistry", () => {
           hasSetup: false,
           hasJobs: false,
           hasJobRuntime: false,
+          hasDevtoolsTabs: false,
           version: "1.0.0",
           locales: ["pl", "en"],
         },
@@ -258,6 +262,7 @@ describe("renderRegistry", () => {
     hasSetup: false,
     hasJobs: false,
     hasJobRuntime: false,
+    hasDevtoolsTabs: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -375,6 +380,7 @@ describe("renderRegistry", () => {
           hasSetup: false,
           hasJobs: false,
           hasJobRuntime: false,
+          hasDevtoolsTabs: false,
           version: "1.0.0",
           locales: [],
         },
@@ -823,6 +829,7 @@ describe("renderRegistry: modules.generated re-exports the server registry", () 
           hasSetup: true,
           hasJobs: true,
           hasJobRuntime: true,
+          hasDevtoolsTabs: false,
           hasSlots: true,
         },
       ],
@@ -954,6 +961,7 @@ describe("renderRegistry: the server registry exports gatoConfig", () => {
             hasComponents: true,
             hasJobs: true,
             hasJobRuntime: true,
+            hasDevtoolsTabs: false,
           },
         ],
         BOTH,
@@ -1122,6 +1130,7 @@ describe("renderRegistry: gato.config", () => {
     hasSetup: false,
     hasJobs: false,
     hasJobRuntime: false,
+    hasDevtoolsTabs: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1220,20 +1229,20 @@ describe("renderRegistry: gato.config", () => {
     ).toEqual([HEADER, EMPTY_CONFIG_IMPORT, ...FULL_CLIENT_BODY].join("\n"));
   });
 
-  it("without options line 2 of both files is the emptyGatoConfig import", () => {
+  it("without options line 2 of every file is the emptyGatoConfig import", () => {
     const files = Object.values(renderRegistry([full], BOTH));
-    expect(files).toHaveLength(4);
+    expect(files).toHaveLength(5);
     for (const file of files) {
       expect(file.split("\n")[1]).toBe(EMPTY_CONFIG_IMPORT);
       expect(file).not.toContain("@/gato.config");
     }
   });
 
-  it("with hasGatoConfig neither file mentions emptyGatoConfig", () => {
+  it("with hasGatoConfig no file mentions emptyGatoConfig", () => {
     const files = Object.values(
       renderRegistry([full], BOTH, { hasGatoConfig: true }),
     );
-    expect(files).toHaveLength(4);
+    expect(files).toHaveLength(5);
     for (const file of files) {
       expect(file).not.toContain("emptyGatoConfig");
       expect(file.split("\n")[1]).toBe(CONFIG_IMPORT);
@@ -1639,6 +1648,7 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     hasSetup: false,
     hasJobs: false,
     hasJobRuntime: false,
+    hasDevtoolsTabs: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -2342,6 +2352,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
             hasEnv: true,
             hasJobs: true,
             hasJobRuntime: true,
+            hasDevtoolsTabs: false,
           },
           { name: "invoices", ...base, hasModuleTs: true, hasJobs: true },
         ],
@@ -2435,6 +2446,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
           hasModuleTs: true,
           hasJobs: true,
           hasJobRuntime: true,
+          hasDevtoolsTabs: false,
         },
       ],
       BOTH,
@@ -3274,4 +3286,149 @@ describe("renderRegistry: moduleCommandHooks", () => {
       expect(hooksLine.split("{ module: ").length - 1).toBe(imported.length);
     },
   );
+});
+
+describe("renderRegistry: src/devtools.generated.ts", () => {
+  const withTabs = (name: string) => ({
+    ...base,
+    name,
+    hasModuleTs: true,
+    hasDevtoolsTabs: true,
+  });
+  const withoutTabs = (name: string) => ({
+    ...base,
+    name,
+    hasModuleTs: true,
+    hasDevtoolsTabs: false,
+  });
+
+  it("with no module having devtools.ts it declares an empty list and imports no helper", () => {
+    const { devtools } = renderRegistry(
+      [withoutTabs("jobs"), withoutTabs("storage")],
+      BOTH,
+    );
+    const lines = devtools.split("\n");
+    expect(lines[0]).toBe(HEADER);
+    expect(lines).toContain(EMPTY_CONFIG_IMPORT);
+    expect(lines).toContain("export const moduleDevtoolsTabs: never[] = [];");
+    expect(devtools).not.toContain("enabledEntries");
+    expect(devtools).not.toContain("@/features/jobs/devtools");
+    expect(devtools).not.toContain("DevtoolsTabDefinition");
+  });
+
+  it("the empty file is exactly the header, the empty config import, a blank line and the empty list", () => {
+    expect(renderRegistry([], BOTH).devtools).toBe(
+      `${HEADER}\n${EMPTY_CONFIG_IMPORT}\n\nexport const moduleDevtoolsTabs: never[] = [];\n`,
+    );
+  });
+
+  it("with hasGatoConfig the empty file is exactly the header, the project config import, a blank line and the empty list", () => {
+    expect(renderRegistry([], BOTH, { hasGatoConfig: true }).devtools).toBe(
+      `${HEADER}\n${CONFIG_IMPORT}\n\nexport const moduleDevtoolsTabs: never[] = [];\n`,
+    );
+  });
+
+  it("with no modules at all it declares an empty list", () => {
+    const { devtools } = renderRegistry([], BOTH);
+    expect(devtools.split("\n")).toContain(
+      "export const moduleDevtoolsTabs: never[] = [];",
+    );
+  });
+
+  it("a module with devtools.ts is imported and wrapped by enabledEntries", () => {
+    const { devtools } = renderRegistry([withTabs("jobs")], BOTH);
+    const lines = devtools.split("\n");
+    expect(lines[0]).toBe(HEADER);
+    expect(lines).toContain(EMPTY_CONFIG_IMPORT);
+    expect(lines).toContain(ENABLED_IMPORT);
+    expect(lines).toContain(
+      'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";',
+    );
+    expect(lines).toContain(
+      'import { devtoolsTabs as jobsDevtoolsTabs } from "@/features/jobs/devtools";',
+    );
+    expect(lines).toContain(
+      'export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
+    );
+    expect(devtools).not.toContain("never[]");
+  });
+
+  it("with hasGatoConfig the file imports the project config instead of the empty one", () => {
+    const { devtools } = renderRegistry([withTabs("jobs")], BOTH, {
+      hasGatoConfig: true,
+    });
+    const lines = devtools.split("\n");
+    expect(lines).toContain(CONFIG_IMPORT);
+    expect(lines).not.toContain(EMPTY_CONFIG_IMPORT);
+  });
+
+  it("only modules with devtools.ts are listed, in input order, with camel-cased identifiers", () => {
+    const { devtools } = renderRegistry(
+      [withTabs("storage"), withoutTabs("users"), withTabs("api-keys")],
+      BOTH,
+    );
+    const lines = devtools.split("\n");
+    expect(lines).toContain(
+      'import { devtoolsTabs as storageDevtoolsTabs } from "@/features/storage/devtools";',
+    );
+    expect(lines).toContain(
+      'import { devtoolsTabs as apiKeysDevtoolsTabs } from "@/features/api-keys/devtools";',
+    );
+    expect(lines).toContain(
+      'export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "storage", value: storageDevtoolsTabs }, { module: "api-keys", value: apiKeysDevtoolsTabs }], gatoConfig);',
+    );
+    expect(devtools).not.toContain("@/features/users/devtools");
+  });
+
+  it("a module with devtools.ts and no module.ts is still listed", () => {
+    const { devtools } = renderRegistry(
+      [{ ...base, name: "jobs", hasModuleTs: false, hasDevtoolsTabs: true }],
+      BOTH,
+    );
+    expect(devtools).toContain('{ module: "jobs", value: jobsDevtoolsTabs }');
+  });
+
+  it("a module with module.ts and no devtools.ts is not listed", () => {
+    const { devtools } = renderRegistry([withoutTabs("jobs")], BOTH);
+    expect(devtools).not.toContain("jobsDevtoolsTabs");
+  });
+
+  it("devtools tabs never reach the data, server registry, server or client files", () => {
+    const { data, serverRegistry, server, client } = renderRegistry(
+      [withTabs("jobs")],
+      BOTH,
+    );
+    for (const text of [data, serverRegistry, server, client]) {
+      expect(text).not.toContain("DevtoolsTabs");
+      expect(text).not.toContain("/devtools");
+    }
+  });
+
+  test.prop([
+    fc.array(
+      fc.record({
+        name: fc.stringMatching(/^[a-z][a-z0-9]*$/),
+        hasDevtoolsTabs: fc.boolean(),
+      }),
+      { maxLength: 6 },
+    ),
+  ])("lists exactly the modules that have devtools.ts", (entries) => {
+    const unique = entries.filter(
+      (e, i) => entries.findIndex((o) => o.name === e.name) === i,
+    );
+    const { devtools } = renderRegistry(
+      unique.map((e) => ({ ...base, ...e })),
+      BOTH,
+    );
+    const expectedCount = unique.filter((e) => e.hasDevtoolsTabs).length;
+    expect(devtools.split("{ module: ").length - 1).toBe(expectedCount);
+    expect(
+      devtools
+        .split("\n")
+        .filter((line) => line.startsWith("import { devtoolsTabs as ")).length,
+    ).toBe(expectedCount);
+    if (expectedCount === 0) {
+      expect(devtools).toContain("export const moduleDevtoolsTabs: never[]");
+    }
+  });
 });

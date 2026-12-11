@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSourceConfig } from "../config.js";
@@ -18,8 +19,26 @@ function findRepositoryRoot(start: string): string | null {
 describe("the repository's own gato/gato.json", () => {
   const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
-  it("is format 14", async () => {
-    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(14);
+  it("is format 15", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(15);
+  });
+
+  it("lists src/devtools.generated.ts in generatedFiles", async () => {
+    expect((await readSourceConfig(repositoryRoot)).generatedFiles).toContain(
+      "src/devtools.generated.ts",
+    );
+  });
+
+  it("ignores src/devtools.generated.ts in .prettierignore and in the eslint globalIgnores", async () => {
+    const prettierIgnore = (
+      await readFile(join(repositoryRoot, ".prettierignore"), "utf8")
+    ).split("\n");
+    expect(prettierIgnore).toContain("src/devtools.generated.ts");
+    const eslintConfig = await readFile(
+      join(repositoryRoot, "eslint.config.mjs"),
+      "utf8",
+    );
+    expect(eslintConfig).toContain('"src/devtools.generated.ts"');
   });
 
   it.each([

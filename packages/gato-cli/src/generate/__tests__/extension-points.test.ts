@@ -49,6 +49,7 @@ const EMPTY: ExtensionPointCatalog = {
   permissions: [],
   jobs: [],
   schedules: [],
+  devtoolsTabs: [],
 };
 
 const DESCRIPTION_160 =
@@ -122,6 +123,7 @@ describe("readExtensionPoints", () => {
         permissions: { "demo.permission": point("P") },
         jobs: { "demo.job": point("J") },
         schedules: { "demo.schedule": point("H") },
+        devtoolsTabs: { "demo.tab": point("T") },
       },
     });
     const row = (key: string, description: string) => ({
@@ -143,6 +145,7 @@ describe("readExtensionPoints", () => {
       permissions: [row("demo.permission", "P")],
       jobs: [row("demo.job", "J")],
       schedules: [row("demo.schedule", "H")],
+      devtoolsTabs: [row("demo.tab", "T")],
     });
   });
 
@@ -562,6 +565,7 @@ describe("renderExtensionPointsTs", () => {
         "  permissions: [],",
         "  jobs: [],",
         "  schedules: [],",
+        "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -613,6 +617,7 @@ describe("renderExtensionPointsTs", () => {
         "  permissions: [],",
         "  jobs: [],",
         "  schedules: [],",
+        "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -648,6 +653,7 @@ describe("renderExtensionPointsTs", () => {
         permissions: [row("m.permission")],
         jobs: [row("m.job")],
         schedules: [row("m.schedule")],
+        devtoolsTabs: [row("m.tab")],
       }),
     ).toBe(
       [
@@ -681,6 +687,9 @@ describe("renderExtensionPointsTs", () => {
         "  ],",
         "  schedules: [",
         '    { key: "m.schedule", module: "m", stability: "stable", description: "d" },',
+        "  ],",
+        "  devtoolsTabs: [",
+        '    { key: "m.tab", module: "m", stability: "stable", description: "d" },',
         "  ],",
         TS_SATISFIES,
         "",
@@ -730,7 +739,8 @@ describe("renderExtensionPointsTs", () => {
       "  ],",
     ]);
     expect(lines[jobsAt - 1]).toBe("  permissions: [],");
-    expect(lines[jobsAt + 6]).toBe(TS_SATISFIES);
+    expect(lines[jobsAt + 6]).toBe("  devtoolsTabs: [],");
+    expect(lines[jobsAt + 7]).toBe(TS_SATISFIES);
   });
 
   it("joins two job names into one union", () => {
@@ -848,6 +858,12 @@ describe("renderExtensionPointsMarkdown", () => {
       "_None._",
       "",
       "## Schedules",
+      "",
+      expect.stringMatching(/\S/),
+      "",
+      "_None._",
+      "",
+      "## Dev console tabs",
       "",
       expect.stringMatching(/\S/),
       "",
@@ -988,7 +1004,7 @@ describe("renderExtensionPointsMarkdown", () => {
       "| `invoices.nightly` | invoices | stable | Nightly run |",
       "",
     ]);
-    expect(lines.slice(schedulesAt + 8)).toEqual([]);
+    expect(lines[schedulesAt + 8]).toBe("## Dev console tabs");
   });
 
   it("puts each kind under its own heading", () => {
@@ -1009,6 +1025,7 @@ describe("renderExtensionPointsMarkdown", () => {
       permissions: [row("m.permission")],
       jobs: [row("m.job")],
       schedules: [row("m.schedule")],
+      devtoolsTabs: [row("m.tab")],
     }).split("\n");
     const rowAfter = (heading: string) => lines[lines.indexOf(heading) + 6];
     expect(rowAfter("## Modules")).toBe("| `m` | m | stable | d |");
@@ -1025,6 +1042,9 @@ describe("renderExtensionPointsMarkdown", () => {
     );
     expect(rowAfter("## Jobs")).toBe("| `m.job` | m | stable | d |");
     expect(rowAfter("## Schedules")).toBe("| `m.schedule` | m | stable | d |");
+    expect(rowAfter("## Dev console tabs")).toBe(
+      "| `m.tab` | m | stable | d |",
+    );
     expect(lines).not.toContain("_None._");
   });
 
@@ -1196,4 +1216,147 @@ describe("parseExtensionPointsFile: module row needs both fields", () => {
       );
     },
   );
+});
+
+describe("devtoolsTabs catalog", () => {
+  const queues = {
+    "jobs.queues": {
+      stability: "experimental",
+      description: "Queue depth and failed runs",
+    },
+  };
+
+  it("reads devtoolsTabs of a feature file into the devtoolsTabs kind", async () => {
+    const dir = await project({
+      "src/features/jobs/extension-points.json": { devtoolsTabs: queues },
+    });
+    await expect(
+      readExtensionPoints(dir, [{ name: "jobs", hasModuleTs: false }]),
+    ).resolves.toEqual({
+      ...EMPTY,
+      devtoolsTabs: [
+        {
+          key: "jobs.queues",
+          module: "jobs",
+          stability: "experimental",
+          description: "Queue depth and failed runs",
+        },
+      ],
+    });
+  });
+
+  it("a feature file without the devtoolsTabs block adds no devtoolsTabs row", async () => {
+    const dir = await project({
+      [DEMO_FILE]: {
+        slots: { "demo.panel": { stability: "stable", description: "Panel" } },
+      },
+      "src/features/jobs/extension-points.json": { devtoolsTabs: queues },
+    });
+    const catalog = await readExtensionPoints(dir, [
+      { name: "demo", hasModuleTs: false },
+      { name: "jobs", hasModuleTs: false },
+    ]);
+    expect(catalog.devtoolsTabs.map((row) => row.module)).toEqual(["jobs"]);
+  });
+
+  it("a feature without any file adds no devtoolsTabs row", async () => {
+    const dir = await project({});
+    const catalog = await readExtensionPoints(dir, [
+      { name: "demo", hasModuleTs: true },
+    ]);
+    expect(catalog.devtoolsTabs).toEqual([]);
+  });
+
+  it("sorts devtoolsTabs rows by key", async () => {
+    const dir = await project({
+      "src/features/zeta/extension-points.json": {
+        devtoolsTabs: {
+          "zeta.b": { stability: "experimental", description: "B" },
+        },
+      },
+      "src/features/alpha/extension-points.json": {
+        devtoolsTabs: {
+          "alpha.a": { stability: "experimental", description: "A" },
+        },
+      },
+    });
+    const catalog = await readExtensionPoints(dir, [
+      { name: "zeta", hasModuleTs: false },
+      { name: "alpha", hasModuleTs: false },
+    ]);
+    expect(catalog.devtoolsTabs.map((row) => row.key)).toEqual([
+      "alpha.a",
+      "zeta.b",
+    ]);
+  });
+
+  it("rejects a devtoolsTabs entry without a description, naming the path", async () => {
+    const dir = await project({
+      "src/features/jobs/extension-points.json": {
+        devtoolsTabs: { "jobs.queues": { stability: "experimental" } },
+      },
+    });
+    await expect(
+      readExtensionPoints(dir, [{ name: "jobs", hasModuleTs: false }]),
+    ).rejects.toThrow(
+      /^src\/features\/jobs\/extension-points\.json: devtoolsTabs\.jobs\.queues\.description: /,
+    );
+  });
+
+  it("renders the Dev console tabs section last, with the row and its label", () => {
+    const lines = renderExtensionPointsMarkdown({
+      ...EMPTY,
+      devtoolsTabs: [
+        {
+          key: "jobs.queues",
+          module: "jobs",
+          stability: "experimental",
+          description: "Queue depth and failed runs",
+        },
+      ],
+    }).split("\n");
+    const headingAt = lines.indexOf("## Dev console tabs");
+    expect(headingAt).toBeGreaterThan(lines.indexOf("## Schedules"));
+    expect(lines.filter((line) => line.startsWith("## ")).at(-1)).toBe(
+      "## Dev console tabs",
+    );
+    expect(lines[headingAt + 2]).toBe(
+      "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.",
+    );
+    expect(lines[headingAt + 4]).toBe("| Key | Module | Label | Description |");
+    expect(lines[headingAt + 6]).toBe(
+      "| `jobs.queues` | jobs | experimental | Queue depth and failed runs |",
+    );
+  });
+
+  it("renders _None._ under Dev console tabs when no module has tabs", () => {
+    const lines = renderExtensionPointsMarkdown(EMPTY).split("\n");
+    const headingAt = lines.indexOf("## Dev console tabs");
+    expect(headingAt).toBeGreaterThan(-1);
+    expect(lines[headingAt + 4]).toBe("_None._");
+    expect(lines.slice(headingAt + 5)).toEqual([""]);
+  });
+
+  it("renders devtoolsTabs rows in the TS catalog after schedules and none when empty", () => {
+    expect(renderExtensionPointsTs(EMPTY).split("\n")).toContain(
+      "  devtoolsTabs: [],",
+    );
+    const ts = renderExtensionPointsTs({
+      ...EMPTY,
+      devtoolsTabs: [
+        {
+          key: "jobs.queues",
+          module: "jobs",
+          stability: "experimental",
+          description: "Queue depth and failed runs",
+        },
+      ],
+    }).split("\n");
+    const at = ts.indexOf("  devtoolsTabs: [");
+    expect(at).toBeGreaterThan(ts.indexOf("  schedules: [],"));
+    expect(ts[at + 1]).toBe(
+      '    { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Queue depth and failed runs" },',
+    );
+    expect(ts[at + 2]).toBe("  ],");
+  });
 });
