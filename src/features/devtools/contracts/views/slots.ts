@@ -1,4 +1,8 @@
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import type {
+  DevtoolsEntry,
+  OverrideEntryData,
+  SlotEntryData,
+} from "@/shared/lib/devtools/kinds";
 import type { Translate } from "./translate";
 
 export type SlotRow = {
@@ -9,6 +13,49 @@ export type SlotRow = {
   contributions: { id: string; status: string }[];
 };
 
-export function slotRows(_entries: DevtoolsEntry[], _t: Translate): SlotRow[] {
-  throw new Error("not implemented");
+function overrideStatus(data: OverrideEntryData, t: Translate): string {
+  switch (data.outcome) {
+    case "fallback":
+      return t("fellBack");
+    case "applied":
+      return t("applied", { source: data.source ?? t("unknownSource") });
+    case "core":
+      return t("core");
+  }
+}
+
+function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
+  if (entry.kind === "slot") {
+    const data = entry.data as SlotEntryData;
+    return {
+      kind: "slot",
+      title: data.slot,
+      slotId: data.slot,
+      status: null,
+      contributions: data.contributions.map((contribution) => ({
+        id: contribution.id,
+        status: contribution.rendered
+          ? t("rendered")
+          : t("hidden", { reason: contribution.reason ?? "" }),
+      })),
+    };
+  }
+  if (entry.kind === "override") {
+    const data = entry.data as OverrideEntryData;
+    return {
+      kind: "override",
+      title: data.handle,
+      slotId: null,
+      status: overrideStatus(data, t),
+      contributions: [],
+    };
+  }
+  return null;
+}
+
+export function slotRows(entries: DevtoolsEntry[], t: Translate): SlotRow[] {
+  return entries.flatMap((entry) => {
+    const row = rowOf(entry, t);
+    return row === null ? [] : [row];
+  });
 }

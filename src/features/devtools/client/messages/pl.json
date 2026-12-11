@@ -47,5 +47,55 @@
       "label": "Tylko ta strona",
       "description": "Pokazuj tylko wpisy zarejestrowane na oglądanej stronie."
     }
+  },
+  "modules": {
+    "loading": "Wczytywanie migawki…",
+    "loadError": "Nie udało się wczytać migawki",
+    "header": "rdzeń {version} · gatoFormat {format} · {targetEnv} ({nodeEnv})",
+    "subtitle": "{version} · {state}",
+    "version": "v{version}",
+    "projectModule": "moduł projektu",
+    "state": {
+      "enabled": "włączony",
+      "disabled": "wyłączony"
+    },
+    "needsCore": "wymaga rdzenia {range}",
+    "env": {
+      "set": "ustawiona",
+      "notSet": "nie ustawiona"
+    },
+    "providers": {
+      "mail": "mail: {value}",
+      "storage": "storage: {value}",
+      "redisConfigured": "redis: skonfigurowano",
+      "redisNotConfigured": "redis: nie skonfigurowano"
+    },
+    "hints": {
+      "samePriority": "Wkłady do {slot} mają ten sam priorytet {priority}: {ids}",
+      "coreTooOld": "{module} wymaga rdzenia {requiresCore}, a aplikacja działa na rdzeniu {core}"
+    },
+    "sections": {
+      "commands": "Komendy",
+      "events": "Zdarzenia",
+      "slots": "Sloty",
+      "permissions": "Uprawnienia",
+      "env": "Środowisko"
+    },
+    "access": "Dostęp: {access}",
+    "slotItem": "{slot} · {id} (priorytet {priority})",
+    "permissionItem": "{key} · {roles}",
+    "none": "brak"
+  },
+  "slots": {
+    "thisPageOnly": "Tylko ta strona",
+    "empty": "Nie zarejestrowano jeszcze slotów ani nadpisań.",
+    "rendered": "wyrenderowano",
+    "hidden": "ukryte: {reason}",
+    "fellBack": "wrócono do rdzenia",
+    "applied": "zastosowano: {source}",
+    "core": "rdzeń",
+    "unknownSource": "nieznane",
+    "slotKind": "Slot",
+    "overrideKind": "Nadpisanie"
   }
 }
