@@ -1,8 +1,8 @@
 # A ratchet for the mutation gate and exception lists: spec
 
-Status: **implemented** (#286 spec, T1 #303, T2 #304, T3 #305; ADR-90). Checked 2026-12-11.
+Status: **implemented** (#286 spec, T1 #303, T2 #304, T3 #305; ADR-90); accepted.
 
-Date: 2026-12-07 · Status: accepted
+Date: 2026-12-07
 Decided by: owner, 2026-12-07
 
 Source: ClickUp DEV-949, pattern "Ratchet task" from the mattpocock/skills software-factory (each day remove one item from an exception list and open a small PR; the check only gets stricter). Base: `main` at `1253453f` (`core` `0.60.27`). Plan: [`2026-12-07-mutation-ratchet.md`](../plans/2026-12-07-mutation-ratchet.md).

@@ -1,9 +1,7 @@
 # Skip the heavy CI jobs for docs-only pull requests: spec
 
-Status: **implemented** (T1 #254, T2 #256, T3 #257); the spec text still says draft, and no acceptance run on real pull requests (T4) is recorded (inferred). Checked 2026-12-11.
-
 Date: 2026-12-05
-Status: **draft; every decision below is `Decided by: recommendation (owner to confirm)`.**
+Status: **implemented** (T1 #254, T2 #256, T3 #257); no acceptance run on real pull requests (T4) is recorded (inferred); **draft; every decision below is `Decided by: recommendation (owner to confirm)`.**
 
 Base: `main` at `5560d80e` (GatoJS `0.83.0`). Drafted by an agent for Patryk. The plan is [`2026-12-05-ci-docs-only.md`](../plans/2026-12-05-ci-docs-only.md). Source: ClickUp DEV-947 (86bd8qkmk), from the owner.
 

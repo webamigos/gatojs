@@ -1,8 +1,8 @@
 # `wa update`: aktualizacja projektu do nowszej wersji kitu
 
-Status: **implemented** (#14); later extended as `gato update` (#175-#177, #184, #299, #319). Checked 2026-12-11.
+Status: **implemented** (#14); later extended as `gato update` (#175-#177, #184, #299, #319); zatwierdzony przez Jakuba (2026-11-03).
 
-Data: 2026-11-03 · Status: zatwierdzony przez Jakuba (2026-11-03) · Rozmowa: Jakub i Claude (brainstorming)
+Data: 2026-11-03 · Rozmowa: Jakub i Claude (brainstorming)
 
 ## 1. Po co
 

@@ -1,9 +1,7 @@
 # An AI software factory in generated projects
 
-Status: **implemented** (T1 #230, T2 #231, T4 #232, T3 #234, T6 #235, T5 #236, T7 #237; ADR-85); the CLI changes shipped in `gato-cli` 0.24.0 (npm, 2026-12-05); docs gatojs-docs#17 and website gatojs-website#7 merged. Checked 2026-12-11.
-
 Date: 2026-12-04, against `main` at `d4666692` (GatoJS `0.75.0`, `core` `0.59.1`). Drafted by an agent for Patryk.
-Status: **done with exceptions.** T1 to T6 are implemented (PRs 230, 231, 232, 234, 235 and 236). T7 is the pull request that holds the ADR, the lessons and the statuses, plus the draft docs and website pull requests (gatojs-docs#17, gatojs-website#7). The CLI changes (T3, T5) are on main but wait for the owner's npm release. The owner took the recommendations of section 11 on 2026-12-04.
+Status: **implemented** (T1 #230, T2 #231, T4 #232, T3 #234, T6 #235, T5 #236, T7 #237; ADR-85); the CLI changes shipped in `gato-cli` 0.24.0 (npm, 2026-12-05); docs gatojs-docs#17 and website gatojs-website#7 merged; the owner took the recommendations of section 11 on 2026-12-04.
 The plan is [`2026-12-04-software-factory.md`](../plans/2026-12-04-software-factory.md). The ADR number is assigned at merge (the next free one).
 
 ## 1. Owner brief

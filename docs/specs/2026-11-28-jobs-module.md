@@ -1,9 +1,8 @@
 # Background jobs: a `jobs` module on BullMQ, with retention and cleanup as its first consumers
 
-Status: **implemented** (plan tasks 1-19: #143-#217; module marked stable in #242; ADR-73 to ADR-76). Checked 2026-12-11.
+Status: **implemented** (plan tasks 1-19: #143-#217; module marked stable in #242; ADR-73 to ADR-76); every open question answered by the owner (section 17.1); the spec is revised to match and section 17.2 is empty.
 
-Date: 2026-11-28, against `main` at `8244a83` (GatoJS `0.43.0`). Drafted by an agent for Patryk. Status: **every
-open question answered by the owner (section 17.1); the spec is revised to match and section 17.2 is empty.** The
+Date: 2026-11-28, against `main` at `8244a83` (GatoJS `0.43.0`). Drafted by an agent for Patryk. The
 plan is [`2026-11-28-jobs-module.md`](../plans/2026-11-28-jobs-module.md); its Task 0 spike changed section 6
 (decisions 25 to 31).
 

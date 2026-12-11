@@ -1,8 +1,8 @@
 # wa-kit — dokumentacja frameworka
 
-Status: **implemented, then superseded** — the Polish chapters were written in 894860ff; #146 replaced them with links to docs.gatojs.com (user docs now live in the gatojs-docs repository). Checked 2026-12-11.
+Status: **implemented, then superseded** — the Polish chapters were written in 894860ff; #146 replaced them with links to docs.gatojs.com (user docs now live in the gatojs-docs repository); spis treści zaakceptowany przez Jakuba w rozmowie (2026-10-27), dokument do przeglądu.
 
-Data: 2026-10-27 · Status: spis treści zaakceptowany przez Jakuba w rozmowie (2026-10-27), dokument do przeglądu
+Data: 2026-10-27
 
 ## 1. Po co
 
