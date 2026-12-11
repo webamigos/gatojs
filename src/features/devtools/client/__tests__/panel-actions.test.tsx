@@ -284,3 +284,42 @@ describe("panel header: this page only follows navigation", () => {
     expect(shown()).toEqual(["1:/pl/users", "2:/en/accounts"]);
   });
 });
+
+describe("panel header: view edge cases", () => {
+  it("shows every entry, including ones without a page, with no filter and no pause", () => {
+    mountOpen();
+
+    append(entry(1, "/pl/users"), entry(2, null), entry(3, "/en/accounts"));
+
+    expect(shown()).toEqual(["1:/pl/users", "2:null", "3:/en/accounts"]);
+  });
+
+  it("empties the frozen view when clearing while paused", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+    fireEvent.click(screen.getByRole("button", { name: "Pause view" }));
+    append(entry(3, "/pl/users"));
+    expect(shown()).toEqual(["1:/pl/users", "2:/pl/users"]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+
+    expect(shown()).toEqual([]);
+    expect(devtoolsEntryStore.snapshot().entries).toEqual([]);
+  });
+
+  it("shows only entries recorded after the clear once resumed", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"));
+    fireEvent.click(screen.getByRole("button", { name: "Pause view" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume view" }));
+    append(entry(2, "/pl/users"));
+
+    expect(shown()).toEqual(["2:/pl/users"]);
+  });
+});

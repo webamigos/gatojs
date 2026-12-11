@@ -1071,3 +1071,32 @@ describe("unseenSeverity by time", () => {
     expect(unseenSeverityAt([failed(30, 1)], atOf(10))).toBe("error");
   });
 });
+
+describe("entry store seq boundary", () => {
+  it("treats seq 0 as a server entry, not a browser record", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: 0 }), entry({ seq: -1 })]);
+
+    store.reset("e2");
+
+    expect(seqs(store.snapshot().entries)).toEqual([-1]);
+  });
+
+  it("dedupes a repeated seq 0 like any server seq", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([entry({ seq: 0 }), entry({ seq: 0 })]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([0]);
+    expect(store.snapshot().lastSeq).toBe(0);
+  });
+
+  it("keeps a browser record with seq -1 across reset", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: -1 })]);
+
+    store.reset("e2");
+
+    expect(seqs(store.snapshot().entries)).toEqual([-1]);
+  });
+});

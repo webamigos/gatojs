@@ -428,3 +428,37 @@ describe("stream while the console is mounted", () => {
     expect(FakeEventSource.instances[0].closed).toBe(true);
   });
 });
+
+describe("console unseen reset on open", () => {
+  it("shows the dot, then no dot after opening and closing by click", () => {
+    devtoolsEntryStore.append([failedCommand(1)]);
+    const { container } = mount();
+    expect(screen.getByRole("img", { name: "New errors" })).toBeTruthy();
+
+    openByClick(container);
+    expect(screen.getByRole("region")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close the console" }));
+
+    expect(screen.queryByRole("img", { name: "New errors" })).toBeNull();
+  });
+
+  it("clears the dot after opening and closing with the shortcut", () => {
+    devtoolsEntryStore.append([failedCommand(1)]);
+    mount();
+    expect(screen.getByRole("img", { name: "New errors" })).toBeTruthy();
+    const press = () =>
+      fireEvent.keyDown(document.body, {
+        altKey: true,
+        shiftKey: true,
+        code: "KeyG",
+        key: "G",
+      });
+
+    press();
+    expect(screen.getByRole("region")).toBeTruthy();
+    press();
+
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByRole("img", { name: "New errors" })).toBeNull();
+  });
+});
