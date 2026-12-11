@@ -3,13 +3,18 @@ import type { DevtoolsSnapshot } from "../../../contracts/snapshot.types";
 
 const SNAPSHOT_URL = "/api/gato/devtools/snapshot";
 
-type SnapshotState =
-  | { status: "loading" }
-  | { status: "failed" }
-  | { status: "ready"; snapshot: DevtoolsSnapshot };
+export type SnapshotStatus = "loading" | "failed" | "ready";
+
+export type SnapshotState = {
+  status: SnapshotStatus;
+  snapshot: DevtoolsSnapshot | null;
+};
+
+const LOADING: SnapshotState = { status: "loading", snapshot: null };
+const FAILED: SnapshotState = { status: "failed", snapshot: null };
 
 function createSnapshotStore(url: string) {
-  let state: SnapshotState = { status: "loading" };
+  let state = LOADING;
   const listeners = new Set<() => void>();
   const publish = (next: SnapshotState) => {
     state = next;
@@ -21,10 +26,8 @@ function createSnapshotStore(url: string) {
       .then((response) => (response.ok ? response.json() : null))
       .then(
         (snapshot): SnapshotState =>
-          snapshot === null
-            ? { status: "failed" }
-            : { status: "ready", snapshot },
-        (): SnapshotState => ({ status: "failed" }),
+          snapshot === null ? FAILED : { status: "ready", snapshot },
+        (): SnapshotState => FAILED,
       )
       .then((next) => {
         if (!signal.aborted) {
@@ -45,12 +48,11 @@ function createSnapshotStore(url: string) {
   };
 }
 
-export function useSnapshot(): DevtoolsSnapshot | null {
+export function useSnapshot(): SnapshotState {
   const [store] = useState(() => createSnapshotStore(SNAPSHOT_URL));
-  const state = useSyncExternalStore(
+  return useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getSnapshot,
   );
-  return state.status === "ready" ? state.snapshot : null;
 }

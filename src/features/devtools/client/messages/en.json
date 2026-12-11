@@ -124,6 +124,8 @@
     "missing": "missing",
     "on": "on",
     "off": "off",
-    "none": "none"
+    "none": "none",
+    "loading": "Loading…",
+    "failed": "Could not load the snapshot"
   }
 }

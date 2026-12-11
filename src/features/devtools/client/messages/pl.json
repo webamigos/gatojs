@@ -124,6 +124,8 @@
     "missing": "brak",
     "on": "włączona",
     "off": "wyłączona",
-    "none": "brak"
+    "none": "brak",
+    "loading": "Wczytywanie…",
+    "failed": "Nie udało się wczytać migawki"
   }
 }

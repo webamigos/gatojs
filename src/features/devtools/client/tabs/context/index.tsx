@@ -6,7 +6,7 @@ import type { DevtoolsSnapshot } from "../../../contracts/snapshot.types";
 import { contextSummary } from "../../../contracts/views/context";
 import { useEntries } from "../../use-entries";
 import { EmptyState } from "../empty-state";
-import { useSnapshot } from "./use-snapshot";
+import { useSnapshot, type SnapshotStatus } from "./use-snapshot";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -40,9 +40,27 @@ function StatusRow({
   );
 }
 
+function SnapshotNotice({ status }: { status: SnapshotStatus }) {
+  const t = useTranslations("context");
+  if (status === "loading") {
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        {t("loading")}
+      </p>
+    );
+  }
+  return status === "failed" ? (
+    <p role="alert" className="text-xs text-destructive">
+      {t("failed")}
+    </p>
+  ) : null;
+}
+
 export function ContextTab({
+  status,
   snapshot,
 }: {
+  status: SnapshotStatus;
   snapshot: DevtoolsSnapshot | null;
 }) {
   const t = useTranslations("context");
@@ -50,11 +68,17 @@ export function ContextTab({
   const { latest, flags, envPresence } = contextSummary(entries, snapshot);
 
   if (latest === null && snapshot === null) {
-    return <EmptyState title={t("empty.title")} hint={t("empty.hint")} />;
+    return (
+      <div className="flex h-full flex-col gap-2">
+        <SnapshotNotice status={status} />
+        <EmptyState title={t("empty.title")} hint={t("empty.hint")} />
+      </div>
+    );
   }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <SnapshotNotice status={status} />
       <Section title={t("latest")}>
         {latest === null ? (
           <p className="text-xs text-muted-foreground">{t("empty.title")}</p>
@@ -108,5 +132,6 @@ export function ContextTab({
 }
 
 export function ContextTabRoute() {
-  return <ContextTab snapshot={useSnapshot()} />;
+  const { status, snapshot } = useSnapshot();
+  return <ContextTab status={status} snapshot={snapshot} />;
 }
