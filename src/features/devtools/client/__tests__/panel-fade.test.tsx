@@ -25,14 +25,14 @@ const tabsOf = (count: number) =>
     label: `Tab ${index}`,
   }));
 
-const panelWith = (tabCount: number) => (
+const panelWith = (tabCount: number, activeTab = "tab0") => (
   <TestIntlProvider locale="en" messages={{ panel: messages.panel }}>
     <ConsolePanel
       height={300}
       viewportHeight={900}
       maximized={false}
       tabs={tabsOf(tabCount)}
-      activeTab="tab0"
+      activeTab={activeTab}
       onSelectTab={() => undefined}
       onResize={() => undefined}
       onToggleMaximize={() => undefined}
@@ -171,5 +171,28 @@ describe("tab strip fade", () => {
     unmount();
 
     expect(removed).toEqual(expect.arrayContaining(added));
+  });
+});
+
+describe("active tab scrolling", () => {
+  it("scrolls the newly selected tab into view", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(panelWith(5, "tab1"));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      screen.getByRole("tab", { name: "Tab 1" }),
+    );
+
+    rerender(panelWith(5, "tab3"));
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView.mock.contexts[1]).toBe(
+      screen.getByRole("tab", { name: "Tab 3" }),
+    );
+    expect(scrollIntoView).toHaveBeenLastCalledWith({
+      block: "nearest",
+      inline: "nearest",
+    });
   });
 });
