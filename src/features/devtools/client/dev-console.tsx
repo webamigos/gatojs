@@ -60,6 +60,7 @@ function ConsoleShell() {
   const t = useTranslations("tabs");
   const viewportHeight = useViewportHeight();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
   const [buttonHidden, setButtonHidden] = useState(false);
 
   useEffect(() => {
@@ -67,11 +68,14 @@ function ConsoleShell() {
     // must match it; the stored settings are applied right after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSettings(readSettings());
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
-    writeSettings(settings);
-  }, [settings]);
+    if (loaded) {
+      writeSettings(settings);
+    }
+  }, [loaded, settings]);
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(

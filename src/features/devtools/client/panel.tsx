@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -50,6 +52,21 @@ export function ConsolePanel({
 }: ConsolePanelProps) {
   const t = useTranslations("panel");
   const dragging = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const [fadeEnd, setFadeEnd] = useState(false);
+
+  const measureOverflow = () => {
+    const strip = tablist.current;
+    if (strip !== null) {
+      setFadeEnd(strip.scrollWidth - strip.scrollLeft - strip.clientWidth > 1);
+    }
+  };
+
+  useEffect(() => {
+    measureOverflow();
+    window.addEventListener("resize", measureOverflow);
+    return () => window.removeEventListener("resize", measureOverflow);
+  }, [tabs.length]);
 
   const startResize = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -115,9 +132,12 @@ export function ConsolePanel({
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface-2 pr-2 pl-3">
         <GatoEye variant="brand" className="size-5 shrink-0" />
         <div
+          ref={tablist}
           role="tablist"
+          data-fade-end={fadeEnd}
+          onScroll={measureOverflow}
           aria-label={t("tablist")}
-          className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:[mask-image:none]"
+          className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto data-[fade-end=true]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:data-[fade-end=true]:[mask-image:none]"
         >
           {tabs.map((tab) => {
             const selected = tab.id === activeTab;
