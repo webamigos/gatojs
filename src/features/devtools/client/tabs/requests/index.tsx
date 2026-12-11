@@ -95,7 +95,7 @@ function RequestItem({
 export function RequestsTab() {
   const t = useTranslations("requests");
   const entries = useEntries();
-  const rows = useMemo(() => requestRows(entries), [entries]);
+  const rows = requestRows(entries);
   const [openSeq, setOpenSeq] = useState<number | null>(null);
 
   if (rows.length === 0) {

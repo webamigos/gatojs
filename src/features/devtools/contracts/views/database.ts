@@ -97,8 +97,6 @@ export function databaseRows(entries: DevtoolsEntry[]): DatabaseRow[] {
 
 export function refusalCount(entries: DevtoolsEntry[]): number {
   return entries.filter(
-    (entry) =>
-      entry.kind === "tenant-scope" &&
-      dataOf<TenantScopeEntryData>(entry).outcome === "refused",
+    (entry) => dataOf<TenantScopeEntryData>(entry).outcome === "refused",
   ).length;
 }

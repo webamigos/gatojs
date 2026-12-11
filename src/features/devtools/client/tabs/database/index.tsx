@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { databaseRows, refusalCount } from "../../../contracts/views/database";
@@ -17,8 +16,8 @@ const BADGE_VARIANT = {
 export function DatabaseTab() {
   const t = useTranslations("database");
   const entries = useEntries();
-  const rows = useMemo(() => databaseRows(entries), [entries]);
-  const refused = useMemo(() => refusalCount(entries), [entries]);
+  const rows = databaseRows(entries);
+  const refused = refusalCount(entries);
 
   if (rows.length === 0) {
     return <TabEmpty>{t("empty")}</TabEmpty>;
@@ -37,6 +36,7 @@ export function DatabaseTab() {
         {rows.map((row) => (
           <li
             key={row.seq}
+            data-tone={row.tone}
             className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
           >
             <span

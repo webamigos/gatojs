@@ -44,8 +44,11 @@ export function logRows(entries: DevtoolsEntry[], minimum: LogLevel): LogRow[] {
   const floor = LOG_LEVELS.indexOf(minimum);
   return newestFirst(
     entries
-      .filter((entry) => entry.kind === "log")
-      .map(logRow)
-      .filter((row) => LOG_LEVELS.indexOf(row.level) >= floor),
+      .filter(
+        (entry) =>
+          entry.kind === "log" &&
+          LOG_LEVELS.indexOf(dataOf<LogEntryData>(entry).level) >= floor,
+      )
+      .map(logRow),
   );
 }
