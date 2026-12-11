@@ -1,5 +1,7 @@
 # `packages/`: workspace packages for GatoJS tools and shared code
 
+Status: **implemented** (#67, #70, #72, #74, #75, #79, #88; ADR-56): `gato-cli`, `create-gato-app`, `env`, `observability`, `crypto`, `eslint-config`. Checked 2026-12-11.
+
 Date: 2026-11-22. Drafted by Patryk with an agent. Draft for review (CodeRabbit and Patryk); a plan follows acceptance.
 
 Sources:

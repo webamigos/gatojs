@@ -1,5 +1,7 @@
 # Moduł `uploads`: provider storage lokalny dysk albo S3
 
+Status: **implemented** (#15, #100); the providers now live in the `storage` module (ADR-91; #327, #340, #348). Checked 2026-12-11.
+
 Data: 2026-11-04. Burza mózgów z Jakubem. Zadanie w ClickUp: „WA Kit · uploads: provider storage lokalny dysk albo S3”.
 
 Źródła:

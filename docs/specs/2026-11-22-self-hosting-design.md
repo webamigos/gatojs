@@ -1,5 +1,7 @@
 # Self-hosting without external services: mail providers, storage providers, a self-contained stack
 
+Status: **implemented** (plan tasks 1-10: #95, #96, #98, #100, #102, #106, #108, #117, #118, #129; ADR-64 to ADR-67); the offline build bundle stays out of scope as decided. Checked 2026-12-11.
+
 Date: 2026-11-22, refreshed on 2026-11-23 against `main` at `e32ebab` (GatoJS 0.7.0, `@gatojs/env` from PR #74). Drafted by Patryk with an agent. Accepted by Patryk on 2026-11-23 (decisions in sections 8 and 9); a plan follows.
 
 Sources:

@@ -1,6 +1,8 @@
 # wa-kit — dokumentacja, część 2: moduły kitu, warstwa szwów i CLI
 
-Data: 2026-10-30 · Status: do przeglądu przez Jakuba
+Status: **implemented, then superseded** (#9); the Polish chapters were replaced by links to docs.gatojs.com in #146; do przeglądu przez Jakuba.
+
+Data: 2026-10-30
 
 Ten dokument rozszerza [spec części 1](2026-10-27-wa-kit-docs-design.md). Wszystko, czego tu nie zmieniono, obowiązuje z części 1: odbiorca, język, format, źródła prawdy, nagłówek plików, język ponadczasowy, sekcje „Referencja”, fragmenty kodu z repozytorium, linki tylko do plików śledzonych przez git, rejestr decyzji i weryfikacja (§4 i §6 części 1).
 

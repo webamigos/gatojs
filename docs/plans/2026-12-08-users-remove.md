@@ -51,7 +51,7 @@ Keys added to `USERS_ERROR_CODES` (`contracts/error-codes.ts`), `ACCOUNT_ACTION_
 
 ## T1. `users.remove` command
 
-**Branch:** `feat/users-remove-command` · Depends on: none · Status: todo
+**Branch:** `feat/users-remove-command` · Depends on: none · Status: done (#310)
 
 Versions: `gato/modules/core.json` minor-or-patch bump per release rules (a new command: patch is acceptable as no API break), next free version at merge; do not touch the kit release.
 
