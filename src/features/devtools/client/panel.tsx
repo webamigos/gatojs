@@ -3,7 +3,6 @@
 import {
   useEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -27,10 +26,24 @@ import {
   nextHeightByKey,
   shouldFadeTabStrip,
 } from "../contracts/layout";
+import { nextTabIndex } from "../contracts/tabs";
 import { GatoEye } from "./gato-eye";
+import { releaseCapture } from "./pointer-capture";
 
 // WHY: one below the button, so a toast (sonner, 999999999) covers both.
 export const PANEL_Z_INDEX = 999999997;
+
+function markOverflow(strip: HTMLElement) {
+  strip.dataset.fadeEnd = String(shouldFadeTabStrip(strip));
+}
+
+function watchOverflow(instance: HTMLElement | null) {
+  const strip = instance as HTMLElement;
+  const measure = () => markOverflow(strip);
+  measure();
+  window.addEventListener("resize", measure);
+  return () => window.removeEventListener("resize", measure);
+}
 
 export type PanelTab = { id: string; label: string };
 
@@ -53,6 +66,7 @@ export type ConsolePanelProps = {
   onResize: (height: number) => void;
   onToggleMaximize: () => void;
   onClose: () => void;
+  focusRequest?: number;
   children: ReactNode;
 };
 
@@ -67,25 +81,37 @@ export function ConsolePanel({
   onToggleMaximize,
   onClose,
   actions,
+  focusRequest = 0,
   children,
 }: ConsolePanelProps) {
   const t = useTranslations("panel");
   const dragging = useRef(false);
-  const tablist = useRef<HTMLDivElement>(null);
-  const [fadeEnd, setFadeEnd] = useState(false);
-
-  const measureOverflow = () => {
-    const strip = tablist.current;
-    if (strip !== null) {
-      setFadeEnd(shouldFadeTabStrip(strip));
-    }
-  };
+  const tabButtons = useRef<Record<string, HTMLButtonElement>>({});
 
   useEffect(() => {
-    measureOverflow();
-    window.addEventListener("resize", measureOverflow);
-    return () => window.removeEventListener("resize", measureOverflow);
-  }, [tabs.length]);
+    tabButtons.current[activeTab].scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (focusRequest > 0) {
+      tabButtons.current[activeTab].focus();
+    }
+  }, [focusRequest, activeTab]);
+
+  const moveBetweenTabs = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const target = nextTabIndex(index, event.key, tabs.length);
+    if (target !== null) {
+      event.preventDefault();
+      onSelectTab(tabs[target].id);
+      tabButtons.current[tabs[target].id].focus();
+    }
+  };
 
   const startResize = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -102,7 +128,7 @@ export function ConsolePanel({
 
   const endResize = (event: PointerEvent<HTMLDivElement>) => {
     dragging.current = false;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    releaseCapture(event.currentTarget, event.pointerId);
   };
 
   const resizeByKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -151,18 +177,20 @@ export function ConsolePanel({
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface-2 pr-2 pl-3">
         <GatoEye variant="brand" className="size-5 shrink-0" />
         <div
-          ref={tablist}
+          ref={(strip) => watchOverflow(strip)}
           role="tablist"
-          data-fade-end={fadeEnd}
-          onScroll={measureOverflow}
+          onScroll={(event) => markOverflow(event.currentTarget)}
           aria-label={t("tablist")}
           className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto data-[fade-end=true]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:data-[fade-end=true]:[mask-image:none]"
         >
-          {tabs.map((tab) => {
+          {tabs.map((tab, index) => {
             const selected = tab.id === activeTab;
             return (
               <button
                 key={tab.id}
+                ref={(node) => {
+                  tabButtons.current[tab.id] = node as HTMLButtonElement;
+                }}
                 type="button"
                 role="tab"
                 id={`gato-devtools-tab-${tab.id}`}
@@ -170,6 +198,7 @@ export function ConsolePanel({
                 aria-controls="gato-devtools-tabpanel"
                 tabIndex={selected ? 0 : -1}
                 onClick={() => onSelectTab(tab.id)}
+                onKeyDown={(event) => moveBetweenTabs(event, index)}
                 className={cn(
                   "relative shrink-0 cursor-pointer px-3 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:bg-muted",
                   selected

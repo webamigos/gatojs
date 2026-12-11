@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -79,12 +79,29 @@ function ConsoleShell() {
     store.getServerSnapshot,
   );
   const updateSettings = store.update;
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const previouslyOpen = useRef(settings.open);
+  const [focusRequest, setFocusRequest] = useState(0);
   const [buttonHidden, setButtonHidden] = useState(false);
   const [seenAt, setSeenAt] = useState<string | null>(null);
   const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
   const narrowPupil = useNarrowPupil();
   const entrySnapshot = useStoreSnapshot();
-  const markSeen = useCallback(() => setSeenAt(new Date().toISOString()), []);
+
+  useEffect(() => {
+    if (!settings.open && previouslyOpen.current) {
+      // WHY: every way of closing the panel passes through this transition,
+      // so the seen marker is set in exactly one place.
+      setSeenAt(new Date().toISOString());
+      const remembered = returnFocus.current;
+      returnFocus.current = null;
+      const target = remembered?.isConnected
+        ? remembered
+        : document.querySelector<HTMLElement>("[data-gato-devtools-button]");
+      target?.focus();
+    }
+    previouslyOpen.current = settings.open;
+  }, [settings.open]);
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(
@@ -100,17 +117,14 @@ function ConsoleShell() {
     maximized: settings.maximized,
   };
 
-  const applyPanel = useCallback(
-    (next: PanelState) => {
-      updateSettings((current) => ({
-        ...current,
-        open: next.open,
-        height: next.height,
-        maximized: next.maximized,
-      }));
-    },
-    [updateSettings],
-  );
+  const applyPanel = (next: PanelState) => {
+    updateSettings((current) => ({
+      ...current,
+      open: next.open,
+      height: next.height,
+      maximized: next.maximized,
+    }));
+  };
 
   const shortcut = settings.shortcut;
   useEffect(() => {
@@ -121,18 +135,19 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
-        markSeen();
+        const active = document.activeElement;
+        setFocusRequest((count) => count + 1);
+        returnFocus.current =
+          !store.getSnapshot().open && active !== document.body
+            ? (active as HTMLElement)
+            : null;
         updateSettings((current) => ({ ...current, open: !current.open }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut, updateSettings, store, markSeen]);
+  }, [shortcut, store, updateSettings]);
 
-  const closePanel = () => {
-    markSeen();
-    applyPanel(togglePanel(panel));
-  };
   const clearEntries = async () => {
     if (await clearServerEntries()) {
       devtoolsEntryStore.clear();
@@ -178,7 +193,7 @@ function ConsoleShell() {
         status={unseenSeverity(entrySnapshot.entries, seenAt)}
         narrowPupil={narrowPupil}
         onOpen={() => {
-          markSeen();
+          setFocusRequest((count) => count + 1);
           applyPanel(togglePanel(panel));
         }}
         onMove={(buttonOffset) =>
@@ -200,7 +215,8 @@ function ConsoleShell() {
       }
       onResize={(height) => applyPanel(resizePanel(panel, height))}
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
-      onClose={closePanel}
+      onClose={() => applyPanel(togglePanel(panel))}
+      focusRequest={focusRequest}
       actions={{
         paused: frozen !== null,
         onTogglePause: togglePause,
