@@ -54,6 +54,7 @@ export function ConsolePanel({
   const t = useTranslations("panel");
   const dragging = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
+  const selectedTab = useRef<HTMLButtonElement>(null);
   const [fadeEnd, setFadeEnd] = useState(false);
 
   const measureOverflow = () => {
@@ -62,6 +63,13 @@ export function ConsolePanel({
       setFadeEnd(shouldFadeTabStrip(strip));
     }
   };
+
+  useEffect(() => {
+    selectedTab.current?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [activeTab]);
 
   useEffect(() => {
     measureOverflow();
@@ -145,6 +153,7 @@ export function ConsolePanel({
             return (
               <button
                 key={tab.id}
+                ref={selected ? selectedTab : undefined}
                 type="button"
                 role="tab"
                 id={`gato-devtools-tab-${tab.id}`}

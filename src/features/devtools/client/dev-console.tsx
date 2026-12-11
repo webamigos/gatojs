@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -80,17 +80,14 @@ function ConsoleShell() {
     maximized: settings.maximized,
   };
 
-  const applyPanel = useCallback(
-    (next: PanelState) => {
-      updateSettings((current) => ({
-        ...current,
-        open: next.open,
-        height: next.height,
-        maximized: next.maximized,
-      }));
-    },
-    [updateSettings],
-  );
+  const applyPanel = (next: PanelState) => {
+    updateSettings((current) => ({
+      ...current,
+      open: next.open,
+      height: next.height,
+      maximized: next.maximized,
+    }));
+  };
 
   const shortcut = settings.shortcut;
   useEffect(() => {
