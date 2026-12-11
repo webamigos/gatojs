@@ -49,6 +49,7 @@
     ".env.selfhost.example",
     "e2e/env.ts",
     ".github/workflows/e2e.yml",
+    ".github/workflows/e2e-dev-console.yml",
     ".github/workflows/ci.yml",
     ".github/workflows/mutation.yml",
     "src/test/integration/database-url.ts",
