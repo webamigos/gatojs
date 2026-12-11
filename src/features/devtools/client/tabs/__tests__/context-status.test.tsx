@@ -49,18 +49,23 @@ const stubSnapshotFetch = (behaviour: "pending" | "reject" | "not-ok") => {
   });
 };
 
+const tabStatuses = () =>
+  screen
+    .queryAllByRole("status")
+    .filter((node) => node.closest("header") === null);
+
 describe("context tab snapshot status", () => {
   it("shows a loading line while the snapshot loads", () => {
     renderStatus("en", "loading", null);
 
-    expect(screen.getByRole("status").textContent).toBe("Loading…");
+    expect(tabStatuses()[0]?.textContent).toBe("Loading…");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows the loading line in Polish", () => {
     renderStatus("pl", "loading", null);
 
-    expect(screen.getByRole("status").textContent).toBe("Wczytywanie…");
+    expect(tabStatuses()[0]?.textContent).toBe("Wczytywanie…");
   });
 
   it("shows an alert when the snapshot failed", () => {
@@ -69,7 +74,7 @@ describe("context tab snapshot status", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Could not load the snapshot",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(tabStatuses()).toEqual([]);
   });
 
   it("shows the failure alert in Polish", () => {
@@ -83,7 +88,7 @@ describe("context tab snapshot status", () => {
   it("shows neither line once the snapshot is ready", () => {
     renderStatus("en", "ready", readySnapshot);
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(tabStatuses()).toEqual([]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("SMTP_URL")).toBeTruthy();
   });
@@ -94,7 +99,7 @@ describe("context tab route status", () => {
     stubSnapshotFetch("pending");
     mountTab("context", []);
 
-    expect(screen.getByRole("status").textContent).toBe("Loading…");
+    expect(tabStatuses()[0]?.textContent).toBe("Loading…");
   });
 
   it("shows the alert after a rejected request", async () => {
@@ -104,7 +109,7 @@ describe("context tab route status", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not load the snapshot",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(tabStatuses()).toEqual([]);
   });
 
   it("shows the Polish alert after a failed response", async () => {

@@ -107,7 +107,7 @@ describe("pop-out from the docked panel", () => {
 
     fireEvent.click(popOutButton("Wyświetl konsolę w osobnym oknie"));
 
-    expect(screen.getByText("Okno zablokowane")).toBeTruthy();
+    expect(screen.getByText("Wyskakujące okno zablokowane")).toBeTruthy();
   });
 
   it("does not show the blocked message after a successful open", () => {
@@ -210,10 +210,9 @@ describe("pop-out from the docked panel", () => {
     clearInterval.mockRestore();
   });
 
-  it("does not focus anything when re-opening is blocked", () => {
+  it("does not open again when clicking the button of a popped-out console", () => {
     const win = popup();
-    const open = vi.fn().mockReturnValueOnce(win).mockReturnValue(null);
-    vi.stubGlobal("open", open);
+    const open = stubOpen(win);
     const { container } = mount();
     openByClick(container);
     fireEvent.click(popOutButton("Pop out the console"));
@@ -222,8 +221,7 @@ describe("pop-out from the docked panel", () => {
       fireEvent.click(consoleButton(container) as HTMLElement),
     ).not.toThrow();
 
-    expect(open).toHaveBeenCalledTimes(2);
-    expect(win.focus).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
     expect(region()).toBeNull();
   });
 
