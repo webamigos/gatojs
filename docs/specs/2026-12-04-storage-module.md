@@ -1,7 +1,7 @@
 # A `storage` module extracted from `uploads`
 
 Date: 2026-12-04, refreshed 2026-12-08 against `main` at `fe359f2e` (GatoJS `0.102.0`, `core` `0.62.3`, `uploads` `0.9.1`, `gato-cli` `0.25.2`, `create-gato-app` `0.4.8`; `storage` does not exist yet). First drafted against `94a2267b` (GatoJS `0.75.0`). Drafted by an agent for Patryk.
-Status: **accepted; the owner took the recommendations of section 11 on 2026-12-05; refreshed for `main` `0.102.0` with three owner decisions on 2026-12-08 (section 12).**
+Status: **implemented** (T1 #319, T2 #327, T3 #317, T4 #331, T5 #336, T6 #341, T7 #343, T8 #345, T9 #346; integration merge #340, #348; versions #339, #347; ADR-91); **accepted; the owner took the recommendations of section 11 on 2026-12-05; refreshed for `main` `0.102.0` with three owner decisions on 2026-12-08 (section 12).**
 The plan is [`2026-12-04-storage-module.md`](../plans/2026-12-04-storage-module.md). The ADR number is ADR-91 (fixed by the owner on 2026-12-08; ADR-82 is now account suspension and the highest used number is 90).
 
 ## 1. Owner brief (ClickUp DEV-917)

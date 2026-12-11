@@ -1,7 +1,7 @@
 # A security review for projects created with create-gato-app: spec
 
 Date: 2026-12-05
-Status: **accepted; the owner took the recommendations of section "Open questions" on 2026-12-05.**
+Status: **implemented** (T1 #245, T2 #248, T3 #251, T4 #253, T5 #255; ADR-86); plan T6 `gato doctor --security` is deliberately not scheduled; **accepted; the owner took the recommendations of section "Open questions" on 2026-12-05.**
 
 Shipped: #245 (T1, skill and test), #248 (T2, ship step), #251 (T3, code-review pointer), #253 (T4, router row) and the T5 pull request (ADR-86, docs follow-ups, upstream defaults).
 

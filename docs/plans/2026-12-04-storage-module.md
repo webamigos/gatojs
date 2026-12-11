@@ -54,7 +54,7 @@ version literals in the locked manifest and package tests. `gato/gato.json` `pla
 
 ## T1. `gato update` installs modules newly required by installed modules
 
-**Branch:** `feat/storage-update-requires` · **Depends on:** none · **Versions:** none (version PR). · **Status:** todo
+**Branch:** `feat/storage-update-requires` · **Depends on:** none · **Versions:** none (version PR). · **Status:** done (#319)
 
 Verified starting point (spec section 5): `update()` reads only `Object.keys(state.modules)`, `assertRequirementsInstalled` throws on a
 missing requirement, `nextState` reads `state.modules[manifest.name].files` unguarded, `add` cannot install a module that does not exist
@@ -112,7 +112,7 @@ new modules (then `added` becomes `unchanged` and the removed old paths are not 
 
 ## T2. Extract `storage` (mechanical move, no behaviour change)
 
-**Branch:** `feat/storage-extract` · **Depends on:** T1 (merged on the integration branch) · **Versions:** none (version PR). · **Status:** todo
+**Branch:** `feat/storage-extract` · **Depends on:** T1 (merged on the integration branch) · **Versions:** none (version PR). · **Status:** done (#327)
 
 Seams:
 
@@ -175,7 +175,7 @@ integration test (`src/features/uploads/services/__tests__/storage.integration.t
 
 ## T3. Key and scope rules (pure)
 
-**Branch:** `feat/storage-keys` · **Depends on:** none (new files only; rebased on T2 before merge) · **Versions:** none. · **Status:** todo
+**Branch:** `feat/storage-keys` · **Depends on:** none (new files only; rebased on T2 before merge) · **Versions:** none. · **Status:** done (#317)
 
 Seams (all in `src/features/storage/`):
 
@@ -216,7 +216,7 @@ the round-trip losing a path segment; either error class losing its `name`.
 
 ## T4. Scoped API, `withoutStorageScope`, isolation suite
 
-**Branch:** `feat/storage-scoped-api` · **Depends on:** T2, T3 · **Versions:** none. · **Status:** todo
+**Branch:** `feat/storage-scoped-api` · **Depends on:** T2, T3 · **Versions:** none. · **Status:** done (#331)
 
 Seams:
 
@@ -271,7 +271,7 @@ the empty-reason check removed or `trim()` dropped; the scope validation removed
 
 ## T5. `uploads` runs on the scoped API; orphan cleanup stops owning other namespaces
 
-**Branch:** `feat/uploads-on-storage` · **Depends on:** T4 · **Versions:** none (version PR); **the integration branch merges to `main` after this task and the version PR.** · **Status:** todo
+**Branch:** `feat/uploads-on-storage` · **Depends on:** T4 · **Versions:** none (version PR); **the integration branch merges to `main` after this task and the version PR.** · **Status:** done (#336)
 
 Seams:
 
