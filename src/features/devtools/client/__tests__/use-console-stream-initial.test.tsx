@@ -8,8 +8,12 @@ class FakeEventSource {
   close() {}
 }
 
+const rendered: string[] = [];
+
 function Probe() {
-  return <p>{useDevtoolsStream()}</p>;
+  const status = useDevtoolsStream();
+  rendered.push(status);
+  return <p>{status}</p>;
 }
 
 beforeEach(() => {
@@ -30,6 +34,24 @@ afterEach(() => {
 });
 
 describe("useDevtoolsStream before any status event", () => {
+  it("renders connecting on the very first client render", () => {
+    rendered.length = 0;
+
+    render(<Probe />);
+
+    expect(rendered[0]).toBe("connecting");
+  });
+
+  it("renders connecting at first when the browser has no EventSource", () => {
+    Reflect.deleteProperty(window, "EventSource");
+    rendered.length = 0;
+
+    render(<Probe />);
+
+    expect(rendered).toEqual(["connecting"]);
+    expect(screen.getByText("connecting")).toBeTruthy();
+  });
+
   it("reads connecting on the client", () => {
     render(<Probe />);
 

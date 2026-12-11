@@ -369,3 +369,19 @@ describe("panel header: action titles", () => {
     expect(titleOf("Wznów widok")).toBe("Wznów widok");
   });
 });
+
+describe("panel header: clear without pause", () => {
+  it("keeps the view live so entries after the clear show at once", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+    expect(shown()).toEqual([]);
+
+    append(entry(3, "/pl/users"));
+    expect(shown()).toEqual(["3:/pl/users"]);
+    expect(screen.getByRole("button", { name: "Pause view" })).toBeTruthy();
+  });
+});
