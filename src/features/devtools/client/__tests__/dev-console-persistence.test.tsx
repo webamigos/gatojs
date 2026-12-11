@@ -1,0 +1,145 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DevConsole } from "../dev-console";
+import {
+  installConsoleEnvironment,
+  openByClick,
+  pressShortcut,
+  region,
+  seedSettings,
+  storedSettings,
+} from "./console-test-kit";
+
+installConsoleEnvironment();
+
+const mount = () => render(<DevConsole targetEnv="local" locale="en" />);
+
+describe("persistence across remounts", () => {
+  it("keeps the active tab", () => {
+    const first = mount();
+    openByClick(first.container);
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    first.unmount();
+
+    mount();
+
+    expect(region()).not.toBeNull();
+    expect(
+      screen.getByRole("tab", { name: "Events" }).getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("writes the whole state under the storage key on open", () => {
+    const { container } = mount();
+
+    openByClick(container);
+
+    expect(storedSettings()).toEqual({
+      open: true,
+      height: 297,
+      maximized: false,
+      activeTab: "commands",
+      shortcut: "Alt+Shift+G",
+      thisPageOnly: false,
+      buttonOffset: 16,
+      hideButton: false,
+    });
+  });
+
+  it("keeps the button offset, shortcut and page filter", () => {
+    seedSettings({
+      buttonOffset: 140,
+      shortcut: "Ctrl+Shift+K",
+      thisPageOnly: true,
+    });
+    const first = mount();
+    first.unmount();
+
+    const second = mount();
+
+    expect(
+      second.container.querySelector<HTMLElement>(
+        "button[data-gato-devtools-button]",
+      )?.style.bottom,
+    ).toBe("140px");
+    pressShortcut(document.body, {
+      ctrlKey: true,
+      shiftKey: true,
+      code: "KeyK",
+    });
+    expect(region()).not.toBeNull();
+    expect(storedSettings()).toMatchObject({
+      buttonOffset: 140,
+      shortcut: "Ctrl+Shift+K",
+      thisPageOnly: true,
+    });
+  });
+});
+
+describe("keyboard shortcut", () => {
+  it("prevents the browser default when it matches", () => {
+    mount();
+
+    expect(pressShortcut()).toBe(false);
+  });
+
+  it("leaves other keys alone", () => {
+    mount();
+
+    expect(pressShortcut(document.body, { code: "KeyG" })).toBe(true);
+    expect(region()).toBeNull();
+  });
+
+  it("does not prevent the default inside an input", () => {
+    render(
+      <>
+        <input aria-label="field" />
+        <DevConsole targetEnv="local" locale="en" />
+      </>,
+    );
+
+    expect(pressShortcut(screen.getByLabelText("field"))).toBe(true);
+  });
+
+  it("opens with a stored custom shortcut and ignores the default one", () => {
+    seedSettings({ shortcut: "Alt+1" });
+    mount();
+
+    pressShortcut();
+    expect(region()).toBeNull();
+
+    pressShortcut(document.body, { altKey: true, code: "Digit1" });
+    expect(region()).not.toBeNull();
+  });
+
+  it("removes its listener on unmount", () => {
+    const added: EventListenerOrEventListenerObject[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
+    const realAdd = window.addEventListener.bind(window);
+    const realRemove = window.removeEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation(
+      (type: string, listener: unknown, options?: unknown) => {
+        if (type === "keydown") {
+          added.push(listener as EventListener);
+        }
+        realAdd(type, listener as EventListener, options as boolean);
+      },
+    );
+    vi.spyOn(window, "removeEventListener").mockImplementation(
+      (type: string, listener: unknown, options?: unknown) => {
+        if (type === "keydown") {
+          removed.push(listener as EventListener);
+        }
+        realRemove(type, listener as EventListener, options as boolean);
+      },
+    );
+
+    const { unmount } = mount();
+    expect(added.length).toBeGreaterThan(0);
+    unmount();
+
+    expect(removed).toEqual(expect.arrayContaining(added));
+    pressShortcut();
+    expect(region()).toBeNull();
+  });
+});

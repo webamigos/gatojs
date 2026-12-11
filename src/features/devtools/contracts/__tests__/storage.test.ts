@@ -1,6 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { test as propTest, fc } from "@fast-check/vitest";
-import { DEFAULT_SETTINGS, STORAGE_KEY, parseSettings } from "../storage";
+import {
+  DEFAULT_SETTINGS,
+  STORAGE_KEY,
+  parseSettings,
+  readSettings,
+  writeSettings,
+} from "../storage";
+
+const LITERAL_DEFAULTS = {
+  open: false,
+  height: null,
+  maximized: false,
+  activeTab: "commands",
+  shortcut: "Alt+Shift+G",
+  thisPageOnly: false,
+  buttonOffset: 16,
+  hideButton: false,
+};
 
 describe("storage defaults", () => {
   it("uses the versioned key", () => {
@@ -108,4 +125,78 @@ describe("parseSettings", () => {
       expect(parseSettings(JSON.stringify({ height })).height).toBe(height);
     },
   );
+});
+
+describe("parseSettings literal defaults", () => {
+  it("returns the full default object for null", () => {
+    expect(parseSettings(null)).toEqual(LITERAL_DEFAULTS);
+    expect(DEFAULT_SETTINGS).toEqual(LITERAL_DEFAULTS);
+  });
+
+  it("falls back to the default tab for an empty tab name", () => {
+    expect(parseSettings('{"activeTab":""}').activeTab).toBe("commands");
+  });
+
+  it("falls back to the default shortcut for an empty shortcut", () => {
+    expect(parseSettings('{"shortcut":""}').shortcut).toBe("Alt+Shift+G");
+  });
+
+  it("gives a null height for a number that is not finite", () => {
+    expect(parseSettings('{"height":1e999}').height).toBeNull();
+  });
+
+  it("gives the default offset for a number that is not finite", () => {
+    expect(parseSettings('{"buttonOffset":-1e999}').buttonOffset).toBe(16);
+  });
+});
+
+describe("writeSettings and readSettings", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("stores the settings as JSON under the key and reports success", () => {
+    window.localStorage.clear();
+
+    const written = writeSettings({
+      ...LITERAL_DEFAULTS,
+      open: true,
+      height: 412,
+    } as Parameters<typeof writeSettings>[0]);
+
+    expect(written).toBe(true);
+    expect(window.localStorage.getItem("gato.devtools.v1")).toBe(
+      '{"open":true,"height":412,"maximized":false,"activeTab":"commands","shortcut":"Alt+Shift+G","thisPageOnly":false,"buttonOffset":16,"hideButton":false}',
+    );
+  });
+
+  it("reports failure when storing throws", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+
+    expect(writeSettings(DEFAULT_SETTINGS)).toBe(false);
+  });
+
+  it("reads what is stored", () => {
+    window.localStorage.setItem(
+      "gato.devtools.v1",
+      '{"height":412,"activeTab":"events"}',
+    );
+
+    expect(readSettings()).toEqual({
+      ...LITERAL_DEFAULTS,
+      height: 412,
+      activeTab: "events",
+    });
+  });
+
+  it("falls back to the defaults when reading throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    expect(readSettings()).toEqual(LITERAL_DEFAULTS);
+  });
 });

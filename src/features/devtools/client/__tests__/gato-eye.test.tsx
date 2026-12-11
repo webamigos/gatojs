@@ -39,4 +39,12 @@ describe("GatoEye", () => {
     expect(container.innerHTML).not.toContain("#F4B740");
     expect(container.innerHTML).not.toContain("#13111C");
   });
+
+  it("draws the mono eye as the literal ring and pupil path", () => {
+    const { container } = render(<GatoEye variant="mono" />);
+
+    expect(container.querySelector("path")?.getAttribute("d")).toBe(
+      `M16 1a15 15 0 1 0 0 30 15 15 0 1 0 0-30Z${PUPIL}`,
+    );
+  });
 });
