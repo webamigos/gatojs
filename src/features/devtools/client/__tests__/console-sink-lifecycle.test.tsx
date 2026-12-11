@@ -10,6 +10,7 @@ installConsoleEnvironment();
 beforeEach(() => {
   removeDevtoolsSink();
   devtoolsEntryStore.reset("t1");
+  devtoolsEntryStore.clear();
 });
 
 describe("console probe sink lifecycle", () => {

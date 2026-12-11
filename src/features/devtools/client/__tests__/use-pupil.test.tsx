@@ -25,6 +25,7 @@ const advance = (ms: number) =>
 
 beforeEach(() => {
   devtoolsEntryStore.reset("t1");
+  devtoolsEntryStore.clear();
   vi.useFakeTimers();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,

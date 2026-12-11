@@ -81,6 +81,7 @@ const mountOpen = (locale = "en") => {
 
 beforeEach(() => {
   devtoolsEntryStore.reset("t1");
+  devtoolsEntryStore.clear();
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", fetchMock);

@@ -71,6 +71,7 @@ const pupil = (button: HTMLElement | null) =>
 
 beforeEach(() => {
   devtoolsEntryStore.reset("t1");
+  devtoolsEntryStore.clear();
   stubMatchMedia(false);
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-11T10:00:10.000Z"));
