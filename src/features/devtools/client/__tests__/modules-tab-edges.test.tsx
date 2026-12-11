@@ -196,4 +196,35 @@ describe("ModulesTab edges", () => {
     expect(screen.queryByText("Loading the snapshot…")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("shows loading again after a failure and a remount", async () => {
+    setFetch(async () => new Response("{}", { status: 500 }));
+    const first = mount();
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    first.unmount();
+
+    let release: (response: Response) => void = () => undefined;
+    setFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    );
+    mount();
+
+    expect(screen.getByText("Loading the snapshot…")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    release(new Response(JSON.stringify(devtoolsSnapshot()), { status: 200 }));
+    expect(await screen.findByText("uploads")).toBeInTheDocument();
+    expect(screen.queryByText("Loading the snapshot…")).not.toBeInTheDocument();
+  });
+
+  it("shows the loading text before the fetch resolves", () => {
+    setFetch(() => new Promise<Response>(() => undefined));
+
+    mount();
+
+    expect(screen.getByText("Loading the snapshot…")).toBeInTheDocument();
+    expect(screen.queryByText("uploads")).not.toBeInTheDocument();
+  });
 });

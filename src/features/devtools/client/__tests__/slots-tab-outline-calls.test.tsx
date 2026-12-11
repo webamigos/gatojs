@@ -146,4 +146,38 @@ describe("SlotsTab outline calls", () => {
       "users.invite-dialogOverridecore",
     );
   });
+
+  it("has no empty element in a row that has no status", () => {
+    seed([slotEntry()]);
+
+    mount();
+
+    const emptyElements = Array.from(
+      rowOf("app.root").querySelectorAll("*"),
+    ).filter((element) => element.textContent === "");
+    expect(emptyElements).toHaveLength(0);
+    expect(rowOf("app.root").querySelectorAll("span")).toHaveLength(2);
+  });
+
+  it("has one more element in a row that has a status", () => {
+    seed([overrideEntry("core")]);
+
+    mount();
+
+    expect(rowOf("users.invite-dialog").querySelectorAll("span")).toHaveLength(
+      3,
+    );
+  });
+
+  it("leaving a row twice after one hover does not throw", () => {
+    seed([slotEntry()]);
+    mount();
+
+    fireEvent.mouseEnter(screen.getByText("app.root"));
+    fireEvent.mouseLeave(screen.getByText("app.root"));
+
+    expect(() =>
+      fireEvent.mouseLeave(screen.getByText("app.root")),
+    ).not.toThrow();
+  });
 });
