@@ -798,3 +798,45 @@ describe("unseenSeverity edges", () => {
     expect(unseenSeverity(queries, 0)).toBeNull();
   });
 });
+
+describe("unseenSeverity malformed events", () => {
+  const eventWith = (subscribers: unknown) =>
+    entry({
+      seq: 5,
+      kind: "event",
+      data: { name: "x.y", rejected: null, subscribers },
+    });
+
+  it.each([
+    ["a string", "error"],
+    ["an object", { outcome: "error" }],
+    ["null", null],
+    ["a number", 7],
+    ["an array of null and primitives", [null, 5, "error", undefined]],
+  ])(
+    "does not throw or count an error when subscribers is %s",
+    (_label, subscribers) => {
+      expect(() => unseenSeverity([eventWith(subscribers)], 0)).not.toThrow();
+      expect(unseenSeverity([eventWith(subscribers)], 0)).toBeNull();
+    },
+  );
+
+  it("still counts a failed subscriber next to malformed ones", () => {
+    const mixed = eventWith([null, { id: "a", outcome: "error" }]);
+
+    expect(unseenSeverity([mixed], 0)).toBe("error");
+  });
+
+  it("does not throw for a query entry without sql", () => {
+    const noSql = entry({
+      seq: 5,
+      kind: "query",
+      requestId: "r1",
+      durationMs: 1,
+      data: { durationMs: 1 },
+    });
+
+    expect(() => unseenSeverity([noSql], 0)).not.toThrow();
+    expect(unseenSeverity([noSql], 0)).toBeNull();
+  });
+});
