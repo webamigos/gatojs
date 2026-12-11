@@ -1,5 +1,9 @@
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 
+export function hasRecordData(entry: DevtoolsEntry): boolean {
+  return typeof entry.data === "object" && entry.data !== null;
+}
+
 export function dataOf<T>(entry: DevtoolsEntry): T {
   return entry.data as T;
 }

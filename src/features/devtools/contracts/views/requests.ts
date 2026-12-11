@@ -2,7 +2,12 @@ import type {
   DevtoolsEntry,
   RequestEntryData,
 } from "@/shared/lib/devtools/kinds";
-import { dataOf, formatDuration, newestFirst } from "./entry-data";
+import {
+  dataOf,
+  formatDuration,
+  hasRecordData,
+  newestFirst,
+} from "./entry-data";
 
 export interface RequestRow {
   seq: number;
@@ -37,7 +42,9 @@ export function requestRow(entry: DevtoolsEntry): RequestRow {
 
 export function requestRows(entries: DevtoolsEntry[]): RequestRow[] {
   return newestFirst(
-    entries.filter((entry) => entry.kind === "request").map(requestRow),
+    entries
+      .filter((entry) => entry.kind === "request" && hasRecordData(entry))
+      .map(requestRow),
   );
 }
 
@@ -53,6 +60,9 @@ export function requestChildren(
 }
 
 function childLabel(entry: DevtoolsEntry): string {
+  if (!hasRecordData(entry)) {
+    return entry.kind;
+  }
   const data = dataOf<Record<string, unknown>>(entry);
   switch (entry.kind) {
     case "command":

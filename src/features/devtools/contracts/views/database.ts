@@ -9,7 +9,12 @@ import {
   queryHints,
   type QueryHint,
 } from "../query-hints";
-import { dataOf, formatDuration, newestFirst } from "./entry-data";
+import {
+  dataOf,
+  formatDuration,
+  hasRecordData,
+  newestFirst,
+} from "./entry-data";
 
 export type DatabaseBadge =
   "possible-n-plus-one" | "slow" | "refused" | "bypass";
@@ -78,7 +83,12 @@ export function queryRow(
 }
 
 export function databaseRows(entries: DevtoolsEntry[]): DatabaseRow[] {
-  const queries = entries.filter((entry) => entry.kind === "query");
+  const listed = entries.filter(
+    (entry) =>
+      (entry.kind === "query" || entry.kind === "tenant-scope") &&
+      hasRecordData(entry),
+  );
+  const queries = listed.filter((entry) => entry.kind === "query");
   const hints = queryHints(
     queries.map((entry) => ({
       requestId: entry.requestId,
@@ -86,17 +96,13 @@ export function databaseRows(entries: DevtoolsEntry[]): DatabaseRow[] {
       durationMs: dataOf<QueryEntryData>(entry).durationMs,
     })),
   );
-  return newestFirst(
-    entries
-      .filter(
-        (entry) => entry.kind === "query" || entry.kind === "tenant-scope",
-      )
-      .map((entry) => queryRow(entry, hints)),
-  );
+  return newestFirst(listed.map((entry) => queryRow(entry, hints)));
 }
 
 export function refusalCount(entries: DevtoolsEntry[]): number {
   return entries.filter(
-    (entry) => dataOf<TenantScopeEntryData>(entry).outcome === "refused",
+    (entry) =>
+      hasRecordData(entry) &&
+      dataOf<TenantScopeEntryData>(entry).outcome === "refused",
   ).length;
 }

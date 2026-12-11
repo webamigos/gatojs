@@ -1,6 +1,6 @@
 import type { DevtoolsEntry, LogEntryData } from "@/shared/lib/devtools/kinds";
 import { redact } from "@/shared/lib/redaction/redact";
-import { dataOf, newestFirst } from "./entry-data";
+import { dataOf, hasRecordData, newestFirst } from "./entry-data";
 
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 
@@ -48,6 +48,7 @@ export function logRows(entries: DevtoolsEntry[], minimum: LogLevel): LogRow[] {
     entries
       .filter(
         (entry) =>
+          hasRecordData(entry) &&
           LOG_LEVELS.indexOf(dataOf<LogEntryData>(entry).level) >= floor,
       )
       .map(logRow),
