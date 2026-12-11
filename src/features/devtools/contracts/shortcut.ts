@@ -58,8 +58,8 @@ export function matchesShortcut(
     ctrlKey: false,
     metaKey: false,
   };
-  let wantedCode = "";
-  for (const part of shortcut.split("+")) {
+  let wantedCode: string | null = null;
+  for (const part of shortcut.split("+").filter((part) => part !== "")) {
     const modifier = MODIFIER_ALIASES[part.toLowerCase()];
     if (modifier === undefined) {
       wantedCode = codeForKey(part);
@@ -68,7 +68,6 @@ export function matchesShortcut(
     }
   }
   return (
-    wantedCode !== "" &&
     event.code === wantedCode &&
     event.altKey === wanted.altKey &&
     event.shiftKey === wanted.shiftKey &&

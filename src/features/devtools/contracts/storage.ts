@@ -28,19 +28,9 @@ export const DEFAULT_SETTINGS: Settings = {
 type Fields = Record<string, unknown>;
 
 function toFields(raw: string | null): Fields {
-  if (raw === null) {
-    return {};
-  }
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-    ) {
-      return parsed as Fields;
-    }
-    return {};
+    const parsed: Fields | null = JSON.parse(String(raw));
+    return parsed ?? {};
   } catch {
     return {};
   }
@@ -58,7 +48,7 @@ function numberField<T extends number | null>(
   value: unknown,
   fallback: T,
 ): number | T {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  return Number.isFinite(value) ? (value as number) : fallback;
 }
 
 export function parseSettings(raw: string | null): Settings {

@@ -82,7 +82,7 @@ export function ConsoleButton({
         height: `${BUTTON_SIZE}px`,
         zIndex: BUTTON_Z_INDEX,
       }}
-      className="flex cursor-grab touch-none items-center justify-center rounded-full border border-white/15 bg-[#13111C] p-1.5 shadow-lg ring-1 ring-black/10 transition-transform duration-150 outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      className="flex cursor-grab touch-none items-center justify-center rounded-full border border-white/15 bg-[#13111C] p-1.5 shadow-lg ring-1 ring-black/10 dark:border-white/40 dark:ring-white/15 transition-transform duration-150 outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
     >
       <GatoEye variant="brand" className="size-full" />
     </button>

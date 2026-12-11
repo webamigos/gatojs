@@ -117,7 +117,7 @@ export function ConsolePanel({
         <div
           role="tablist"
           aria-label={t("tablist")}
-          className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto"
+          className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:[mask-image:none]"
         >
           {tabs.map((tab) => {
             const selected = tab.id === activeTab;
