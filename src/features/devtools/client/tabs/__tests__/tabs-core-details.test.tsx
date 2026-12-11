@@ -356,6 +356,16 @@ describe("events tab details", () => {
     expect(within(detailsIn("Details")).getByText("Subscribers")).toBeTruthy();
   });
 
+  it("renders only the header line for a subscriber without an error", () => {
+    mountTab("events", [
+      entry("event", eventData({ subscribers: subscribers.slice(0, 1) })),
+    ]);
+    fireEvent.click(row(/users\.invited/));
+
+    const [item] = within(detailsIn("Details")).getAllByRole("listitem");
+    expect(item.children).toHaveLength(1);
+  });
+
   it("lists subscribers in Polish", () => {
     mountTab("events", [entry("event", eventData({ subscribers }))], {
       locale: "pl",
@@ -399,6 +409,7 @@ describe("events tab details", () => {
     expect(text).not.toContain("not declared");
     expect(text).not.toContain("does not match");
     expect(text).not.toContain("too deep");
+    expect(detailsIn("Details").querySelectorAll("p")).toHaveLength(2);
   });
 
   it("shows no queued label for non-queued subscribers", () => {
