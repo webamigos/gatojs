@@ -37,7 +37,7 @@ function CommandDetails({ entry }: { entry: DevtoolsEntry }) {
         <ol className="flex flex-col gap-0.5">
           {steps.map((step, index) => (
             <li
-              key={`${step.name}-${index}`}
+              key={index}
               className="flex items-center justify-between gap-2 font-mono"
             >
               <span className={step.failed ? "text-destructive" : undefined}>
