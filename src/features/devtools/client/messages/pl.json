@@ -203,6 +203,9 @@
       "coreTooOld": "{module} wymaga rdzenia {requiresCore}, a aplikacja działa na rdzeniu {core}"
     },
     "sections": {
+      "routePrefixes": "Prefiksy tras",
+      "navigation": "Nawigacja",
+      "subscribers": "Subskrybenci",
       "commands": "Komendy",
       "events": "Zdarzenia",
       "slots": "Sloty",
@@ -211,6 +214,7 @@
     },
     "access": "Dostęp: {access}",
     "slotItem": "{slot} · {id} (priorytet {priority})",
+    "subscriberItem": "{event} · {id}",
     "permissionItem": "{key} · {roles}",
     "none": "brak"
   },

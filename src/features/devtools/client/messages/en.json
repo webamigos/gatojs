@@ -203,6 +203,9 @@
       "coreTooOld": "{module} needs core {requiresCore}, but this app runs core {core}"
     },
     "sections": {
+      "routePrefixes": "Route prefixes",
+      "navigation": "Navigation",
+      "subscribers": "Subscribers",
       "commands": "Commands",
       "events": "Events",
       "slots": "Slots",
@@ -211,6 +214,7 @@
     },
     "access": "Access: {access}",
     "slotItem": "{slot} · {id} (priority {priority})",
+    "subscriberItem": "{event} · {id}",
     "permissionItem": "{key} · {roles}",
     "none": "none"
   },

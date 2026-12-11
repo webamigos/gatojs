@@ -25,7 +25,14 @@ function overrideStatus(data: OverrideEntryData, t: Translate): string {
   }
 }
 
+function isRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null;
+}
+
 function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
+  if (!isRecord(entry.data)) {
+    return null;
+  }
   if (entry.kind === "slot") {
     const data = entry.data as SlotEntryData;
     return {

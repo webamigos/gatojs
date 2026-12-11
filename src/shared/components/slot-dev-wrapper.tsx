@@ -7,7 +7,9 @@ export function SlotDevWrapper({
   id: string;
   children: ReactNode;
 }): ReactNode {
-  if (process.env.NODE_ENV !== "development") {
+  const isEmpty =
+    children === null || children === undefined || children === false;
+  if (process.env.NODE_ENV !== "development" || isEmpty) {
     return children;
   }
   return (

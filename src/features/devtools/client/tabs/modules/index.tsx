@@ -121,6 +121,16 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
       <p className="text-xs text-muted-foreground">
         {t("access", { access: module.access })}
       </p>
+      {module.routePrefixes.length > 0 && (
+        <Section title={t("sections.routePrefixes")}>
+          <CodeList items={module.routePrefixes} />
+        </Section>
+      )}
+      {module.navIds.length > 0 && (
+        <Section title={t("sections.navigation")}>
+          <CodeList items={module.navIds} />
+        </Section>
+      )}
       {module.commands.length > 0 && (
         <Section title={t("sections.commands")}>
           <CodeList items={module.commands} />
@@ -129,6 +139,23 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
       {module.events.length > 0 && (
         <Section title={t("sections.events")}>
           <CodeList items={module.events} />
+        </Section>
+      )}
+      {module.subscribes.length > 0 && (
+        <Section title={t("sections.subscribers")}>
+          <ul className="space-y-0.5 text-xs">
+            {module.subscribes.map((subscriber) => (
+              <li
+                key={`${subscriber.event}:${subscriber.id}`}
+                className="font-mono"
+              >
+                {t("subscriberItem", {
+                  event: subscriber.event,
+                  id: subscriber.id,
+                })}
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {module.slots.length > 0 && (
