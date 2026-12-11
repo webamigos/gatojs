@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   commandData,
@@ -32,6 +32,20 @@ const eventData = (overrides: Record<string, unknown> = {}) => ({
   subscribers: [],
   ...overrides,
 });
+
+const tabStatuses = () =>
+  screen
+    .queryAllByRole("status")
+    .filter((node) => node.closest("header") === null);
+
+const findTabStatus = () =>
+  waitFor(() => {
+    const [first] = tabStatuses();
+    if (first === undefined) {
+      throw new Error("tab status missing");
+    }
+    return first;
+  });
 
 describe("malformed entries in the tabs", () => {
   it.each([null, "text", 42, []])(
@@ -122,7 +136,7 @@ describe("copy as JSON feedback", () => {
     });
     open();
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(tabStatuses()).toEqual([]);
     expect(screen.queryByText("Copied")).toBeNull();
     expect(screen.queryByText("Copy failed")).toBeNull();
   });
@@ -130,7 +144,7 @@ describe("copy as JSON feedback", () => {
   it("shows no status before anything was copied in Polish", () => {
     open("pl");
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(tabStatuses()).toEqual([]);
     expect(screen.queryByText("Skopiowano")).toBeNull();
     expect(screen.queryByText("Nie udało się skopiować")).toBeNull();
   });
@@ -178,7 +192,7 @@ describe("copy as JSON feedback", () => {
 
     fireEvent.click(copyButton());
 
-    expect((await screen.findByRole("status")).textContent).toBe("Copied");
+    expect((await findTabStatus()).textContent).toBe("Copied");
   });
 
   it("confirms a successful copy in Polish", async () => {
@@ -190,7 +204,7 @@ describe("copy as JSON feedback", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Kopiuj jako JSON" }));
 
-    expect((await screen.findByRole("status")).textContent).toBe("Skopiowano");
+    expect((await findTabStatus()).textContent).toBe("Skopiowano");
   });
 
   it("reports a failed copy when writeText rejects", async () => {
@@ -206,7 +220,7 @@ describe("copy as JSON feedback", () => {
 
     fireEvent.click(copyButton());
 
-    expect((await screen.findByRole("status")).textContent).toBe("Copy failed");
+    expect((await findTabStatus()).textContent).toBe("Copy failed");
   });
 
   it("reports a failed copy when the clipboard is unavailable", async () => {
@@ -218,7 +232,7 @@ describe("copy as JSON feedback", () => {
 
     expect(() => fireEvent.click(copyButton())).not.toThrow();
 
-    expect((await screen.findByRole("status")).textContent).toBe("Copy failed");
+    expect((await findTabStatus()).textContent).toBe("Copy failed");
   });
 
   it("reports a failed copy in Polish", async () => {
@@ -230,9 +244,7 @@ describe("copy as JSON feedback", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Kopiuj jako JSON" }));
 
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "Nie udało się skopiować",
-    );
+    expect((await findTabStatus()).textContent).toBe("Nie udało się skopiować");
   });
 });
 

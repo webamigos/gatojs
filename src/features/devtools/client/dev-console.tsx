@@ -21,6 +21,7 @@ import {
 } from "../contracts/layout";
 import { entriesForView } from "../contracts/console-view";
 import { unseenSeverity } from "../contracts/entry-store";
+import { isPopoutPath, openPopout, popoutUrl } from "../contracts/popout";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
@@ -41,6 +42,7 @@ import { SettingsTab } from "./tabs/settings-tab";
 
 export type DevConsoleProps = { targetEnv: string; locale: string };
 
+const POPOUT_POLL_MS = 1000;
 const SETTINGS_TAB_ID = "settings";
 const PADDING_VARIABLE = "--gato-devtools-height";
 
@@ -72,8 +74,9 @@ function useReservedPageSpace(open: boolean, height: number) {
   }, [open, height]);
 }
 
-function ConsoleShell() {
+function ConsoleShell({ locale }: { locale: string }) {
   const t = useTranslations("tabs");
+  const tPopout = useTranslations("popout");
   const viewportHeight = useViewportHeight();
   const [store] = useState(createSettingsStore);
   const settings = useSyncExternalStore(
@@ -87,6 +90,8 @@ function ConsoleShell() {
   const [focusRequest, setFocusRequest] = useState(0);
   const [buttonHidden, setButtonHidden] = useState(false);
   const [seenAt, setSeenAt] = useState<string | null>(null);
+  const [popup, setPopup] = useState<Window | null>(null);
+  const [popoutBlocked, setPopoutBlocked] = useState(false);
   const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
   const narrowPupil = useNarrowPupil();
   const entrySnapshot = useStoreSnapshot();
@@ -139,6 +144,10 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
+        if (popup !== null) {
+          popup.focus();
+          return;
+        }
         const active = document.activeElement;
         setFocusRequest((count) => count + 1);
         returnFocus.current =
@@ -150,7 +159,36 @@ function ConsoleShell() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut, store, updateSettings]);
+  }, [shortcut, store, updateSettings, popup]);
+
+  useEffect(() => {
+    if (popup === null) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      if (popup.closed) {
+        setPopup(null);
+      }
+    }, POPOUT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [popup]);
+
+  const openPopoutWindow = () =>
+    openPopout(
+      { open: (url, name, features) => window.open(url, name, features) },
+      popoutUrl(locale),
+    );
+
+  const popOut = () => {
+    const result = openPopoutWindow();
+    if (result.status === "blocked") {
+      setPopoutBlocked(true);
+      return;
+    }
+    setPopoutBlocked(false);
+    setPopup(result.window);
+    updateSettings((current) => ({ ...current, open: false }));
+  };
 
   const clearEntries = async () => {
     if (await clearServerEntries()) {
@@ -239,7 +277,12 @@ function ConsoleShell() {
         viewportHeight={viewportHeight}
         status={unseenSeverity(entrySnapshot.entries, seenAt)}
         narrowPupil={narrowPupil}
+        poppedOut={popup !== null}
         onOpen={() => {
+          if (popup !== null) {
+            popup.focus();
+            return;
+          }
           setFocusRequest((count) => count + 1);
           applyPanel(togglePanel(panel));
         }}
@@ -264,6 +307,8 @@ function ConsoleShell() {
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
       onClose={() => applyPanel(togglePanel(panel))}
       focusRequest={focusRequest}
+      onPopOut={popOut}
+      notice={popoutBlocked ? tPopout("blocked") : undefined}
       actions={{
         paused: frozen !== null,
         onTogglePause: togglePause,
@@ -281,13 +326,17 @@ function ConsoleShell() {
   );
 }
 
+function DockedConsole({ locale }: { locale: string }) {
+  return isPopoutPath(usePathname()) ? null : <ConsoleShell locale={locale} />;
+}
+
 function renderDevConsole({ locale }: DevConsoleProps) {
   return (
     <NextIntlClientProvider
       locale={locale}
       messages={messagesForLocale(locale)}
     >
-      <ConsoleShell />
+      <DockedConsole locale={locale} />
     </NextIntlClientProvider>
   );
 }

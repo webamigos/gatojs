@@ -23,13 +23,10 @@ describe("core manifest ownership", () => {
     expect(files).toContain("src/app/api/gato/devtools/**");
   });
 
-  it.skipIf(!hasManifest)(
-    "does not yet own the console page glob that matches no file",
-    () => {
-      const files = readJson("gato/modules/core.json").files as string[];
-      expect(files).not.toContain("src/app/[locale]/gato-devtools/**");
-    },
-  );
+  it.skipIf(!hasManifest)("owns the pop-out console page glob", () => {
+    const files = readJson("gato/modules/core.json").files as string[];
+    expect(files).toContain("src/app/[locale]/gato-devtools/**");
+  });
 });
 
 describe("mutation gate critical list", () => {

@@ -9,7 +9,7 @@ describe("dev console stub", () => {
   });
 
   it("exports DevConsole from both", () => {
-    expect(Object.keys(entry)).toEqual(["DevConsole"]);
+    expect(Object.keys(entry)).toEqual(["DevConsole", "DevConsolePopout"]);
     expect(typeof stub.DevConsole).toBe("function");
   });
 });

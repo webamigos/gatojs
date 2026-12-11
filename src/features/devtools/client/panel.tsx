@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ExternalLinkIcon,
   FileIcon,
   MaximizeIcon,
   MinimizeIcon,
@@ -51,15 +52,18 @@ export type PanelActions = {
   paused: boolean;
   onTogglePause: () => void;
   onClear: () => void;
-  thisPageOnly: boolean;
-  onToggleThisPageOnly: () => void;
+  thisPageOnly?: boolean;
+  onToggleThisPageOnly?: () => void;
 };
 
 export type ConsolePanelProps = {
   actions?: PanelActions;
+  onPopOut?: () => void;
+  notice?: string;
+  windowed?: boolean;
   height: number;
   viewportHeight: number;
-  maximized: boolean;
+  maximized?: boolean;
   tabs: readonly PanelTab[];
   activeTab: string;
   onSelectTab: (id: string) => void;
@@ -73,7 +77,7 @@ export type ConsolePanelProps = {
 export function ConsolePanel({
   height,
   viewportHeight,
-  maximized,
+  maximized = false,
   tabs,
   activeTab,
   onSelectTab,
@@ -81,6 +85,9 @@ export function ConsolePanel({
   onToggleMaximize,
   onClose,
   actions,
+  onPopOut,
+  notice,
+  windowed = false,
   focusRequest = 0,
   children,
 }: ConsolePanelProps) {
@@ -156,27 +163,36 @@ export function ConsolePanel({
       role="region"
       aria-label={t("label")}
       data-gato-devtools
-      onKeyDown={closeOnEscape}
-      style={{ height: `${height}px`, zIndex: PANEL_Z_INDEX }}
-      className="fixed inset-x-0 bottom-0 flex flex-col border-t border-border bg-popover font-sans text-popover-foreground shadow-[0_-12px_32px_-16px_rgba(13,23,38,0.35)]"
+      onKeyDown={windowed ? undefined : closeOnEscape}
+      style={
+        windowed ? undefined : { height: `${height}px`, zIndex: PANEL_Z_INDEX }
+      }
+      className={cn(
+        "fixed inset-x-0 bottom-0 flex flex-col bg-popover font-sans text-popover-foreground",
+        windowed
+          ? "top-0"
+          : "border-t border-border shadow-[0_-12px_32px_-16px_rgba(13,23,38,0.35)]",
+      )}
     >
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t("resize")}
-        aria-valuemin={MIN_PANEL_HEIGHT}
-        aria-valuemax={maxPanelHeight(viewportHeight)}
-        aria-valuenow={height}
-        tabIndex={0}
-        onPointerDown={startResize}
-        onPointerMove={continueResize}
-        onPointerUp={endResize}
-        onPointerCancel={endResize}
-        onKeyDown={resizeByKey}
-        className="group absolute inset-x-0 -top-1.5 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
-      >
-        <span className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary group-active:bg-primary" />
-      </div>
+      {windowed ? null : (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t("resize")}
+          aria-valuemin={MIN_PANEL_HEIGHT}
+          aria-valuemax={maxPanelHeight(viewportHeight)}
+          aria-valuenow={height}
+          tabIndex={0}
+          onPointerDown={startResize}
+          onPointerMove={continueResize}
+          onPointerUp={endResize}
+          onPointerCancel={endResize}
+          onKeyDown={resizeByKey}
+          className="group absolute inset-x-0 -top-1.5 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
+        >
+          <span className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary group-active:bg-primary" />
+        </div>
+      )}
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface-2 pr-2 pl-3">
         <GatoEye variant="brand" className="size-5 shrink-0" />
         <div
@@ -247,36 +263,58 @@ export function ConsolePanel({
             >
               <Trash2Icon />
             </Button>
+            {actions.onToggleThisPageOnly === undefined ? null : (
+              <Button
+                variant={actions.thisPageOnly ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label={t("thisPageOnly")}
+                title={t("thisPageOnly")}
+                aria-pressed={actions.thisPageOnly}
+                onClick={actions.onToggleThisPageOnly}
+              >
+                <FileIcon />
+              </Button>
+            )}
+          </>
+        )}
+        {onPopOut === undefined ? null : (
+          <span role="status" className="text-xs text-destructive">
+            {notice}
+          </span>
+        )}
+        {onPopOut === undefined ? null : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("popout")}
+            title={t("popout")}
+            onClick={onPopOut}
+          >
+            <ExternalLinkIcon />
+          </Button>
+        )}
+        {windowed ? null : (
+          <>
             <Button
-              variant={actions.thisPageOnly ? "secondary" : "ghost"}
+              variant="ghost"
               size="icon-sm"
-              aria-label={t("thisPageOnly")}
-              title={t("thisPageOnly")}
-              aria-pressed={actions.thisPageOnly}
-              onClick={actions.onToggleThisPageOnly}
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              onClick={onToggleMaximize}
             >
-              <FileIcon />
+              <ToggleIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("close")}
+              title={t("close")}
+              onClick={onClose}
+            >
+              <XIcon />
             </Button>
           </>
         )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          onClick={onToggleMaximize}
-        >
-          <ToggleIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("close")}
-          title={t("close")}
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
       </header>
       <div
         role="tabpanel"

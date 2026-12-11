@@ -2,7 +2,9 @@
   "button": {
     "open": "Otwórz konsolę deweloperską GatoJS",
     "statusError": "Nowe błędy",
-    "statusHint": "Nowe podpowiedzi"
+    "statusHint": "Nowe podpowiedzi",
+    "poppedOut": "Konsola GatoJS jest w osobnym oknie",
+    "poppedOutMarker": "Otwarta w osobnym oknie"
   },
   "panel": {
     "label": "Konsola deweloperska GatoJS",
@@ -15,7 +17,11 @@
     "resume": "Wznów widok",
     "clear": "Wyczyść wpisy",
     "thisPageOnly": "Tylko ta strona",
-    "tabErrors": "{label}, {count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}"
+    "tabErrors": "{label}, {count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
+    "popout": "Wyświetl konsolę w osobnym oknie"
+  },
+  "popout": {
+    "blocked": "Wyskakujące okno zablokowane"
   },
   "tabs": {
     "commands": "Komendy",
