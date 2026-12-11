@@ -3335,20 +3335,20 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     );
   });
 
-  it("a module with devtools.ts is imported and wrapped by enabledEntries", () => {
+  it("a module with devtools.ts is imported and wrapped by enabledModuleEntries, keeping the module name", () => {
     const { devtools } = renderRegistry([withTabs("jobs")], BOTH);
     const lines = devtools.split("\n");
     expect(lines[0]).toBe(HEADER);
     expect(lines).toContain(EMPTY_CONFIG_IMPORT);
-    expect(lines).toContain(ENABLED_IMPORT);
-    expect(lines).toContain(
-      'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";',
-    );
+    expect(lines).toContain(MODULE_ENTRIES_IMPORT);
+    expect(lines).not.toContain(ENABLED_IMPORT);
+    expect(devtools).not.toContain("DevtoolsTabDefinition");
+    expect(devtools).not.toContain("enabledEntries");
     expect(lines).toContain(
       'import { devtoolsTabs as jobsDevtoolsTabs } from "@/features/jobs/devtools";',
     );
     expect(lines).toContain(
-      'export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
+      'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
     );
     expect(devtools).not.toContain("never[]");
   });
@@ -3375,7 +3375,7 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
       'import { devtoolsTabs as apiKeysDevtoolsTabs } from "@/features/api-keys/devtools";',
     );
     expect(lines).toContain(
-      'export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "storage", value: storageDevtoolsTabs }, { module: "api-keys", value: apiKeysDevtoolsTabs }], gatoConfig);',
+      'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "storage", value: storageDevtoolsTabs }, { module: "api-keys", value: apiKeysDevtoolsTabs }], gatoConfig);',
     );
     expect(devtools).not.toContain("@/features/users/devtools");
   });
