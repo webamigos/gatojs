@@ -8,6 +8,7 @@ import { requiresAuthoritativeSession } from "@/shared/lib/auth/session-gate";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { requireModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import { prisma } from "@/shared/lib/prisma";
+import { resolveCommandResult } from "@/shared/lib/commands/command-errors";
 import { handleCommandError } from "@/shared/utils/error-handling";
 import type { OperationResult } from "@/shared/types/common";
 import type { GuardState } from "../contracts/guard-state.types";
@@ -30,12 +31,20 @@ export async function devtoolsGuardState(
   const context = await getOrgContext();
   try {
     assertServiceModeConfirmed(context, confirmation);
+    return await readGuardState(context.userId);
   } catch (error) {
-    return handleCommandError(error, { code: "devtools.guard-state-failed" });
+    return resolveCommandResult(
+      handleCommandError(error, { code: "devtools.guard-state-failed" }),
+    );
   }
+}
+
+async function readGuardState(
+  userId: string,
+): Promise<OperationResult<GuardState>> {
   const now = new Date();
   const current = await prisma.user.findUniqueOrThrow({
-    where: { id: context.userId },
+    where: { id: userId },
     select: { role: true, banned: true, banExpires: true },
   });
   const admins = await prisma.user.findMany({

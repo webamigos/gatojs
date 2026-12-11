@@ -143,10 +143,10 @@ export function ContextTabRoute() {
   const { status, snapshot } = useSnapshot();
   return (
     <div className="flex flex-col gap-4">
-      <ContextTab status={status} snapshot={snapshot} />
       <div className="mx-auto w-full max-w-3xl">
         <GuardStateBlock />
       </div>
+      <ContextTab status={status} snapshot={snapshot} />
     </div>
   );
 }

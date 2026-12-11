@@ -49,7 +49,7 @@ export function GuardStateBlock() {
   }, [run]);
 
   return (
-    <section className="flex flex-col gap-1.5">
+    <section className="flex flex-col gap-1.5 py-2 dark:py-4">
       <h3 className="text-xs font-medium text-muted-foreground">
         {t("guard.title")}
       </h3>
@@ -65,7 +65,14 @@ export function GuardStateBlock() {
               <TableRow key={row.label}>
                 <TableCell className="text-xs">{row.label}</TableCell>
                 <TableCell className="text-right">
-                  <Badge variant={row.tone === "ok" ? "success" : "warning"}>
+                  <Badge
+                    variant={row.tone === "ok" ? "success" : "warning"}
+                    className={
+                      row.tone === "ok"
+                        ? undefined
+                        : "bg-warning/30 text-foreground dark:bg-warning/15 dark:text-warning"
+                    }
+                  >
                     {row.value}
                   </Badge>
                 </TableCell>

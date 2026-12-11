@@ -1,0 +1,5 @@
+{
+  "errors": {
+    "guard-state-failed": "Could not read the guard state"
+  }
+}
