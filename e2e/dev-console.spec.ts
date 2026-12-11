@@ -29,6 +29,14 @@ async function signInAsAdmin(page: Page, baseURL: string): Promise<void> {
   await signInThroughApi(page, baseURL, E2E_ADMIN.email, E2E_ADMIN.password);
 }
 
+async function gotoWithOpenSession(page: Page, path: string): Promise<void> {
+  const streamOpened = page.waitForResponse((response) =>
+    response.url().includes("/api/gato/devtools/stream"),
+  );
+  await page.goto(path);
+  await streamOpened;
+}
+
 function consolePanel(page: Page): Locator {
   return page.getByRole("region", { name: CONSOLE_LABEL });
 }
@@ -85,7 +93,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     baseURL,
   }) => {
     await signInAsAdmin(page, baseURL!);
-    await page.goto("/dashboard");
+    await gotoWithOpenSession(page, "/dashboard");
 
     const button = page.locator(OPEN_BUTTON);
     await expect(button).toBeVisible();
@@ -105,7 +113,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     baseURL,
   }) => {
     await signInAsAdmin(page, baseURL!);
-    await page.goto("/users");
+    await gotoWithOpenSession(page, "/users");
     await inviteUser(page, throwaway("invite"));
     await expect(page.getByText(LABELS.invited)).toBeVisible();
 
@@ -134,7 +142,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     baseURL,
   }) => {
     await signInAsAdmin(page, baseURL!);
-    await page.goto("/users");
+    await gotoWithOpenSession(page, "/users");
     await inviteUser(page, { name: "Admin Again", email: E2E_ADMIN.email });
 
     const button = page.locator(OPEN_BUTTON);
@@ -160,7 +168,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
   }) => {
     await signInAsAdmin(page, baseURL!);
     const victim = throwaway("ban");
-    await page.goto("/users");
+    await gotoWithOpenSession(page, "/users");
     await inviteUser(page, victim);
     await expect(page.getByText(LABELS.invited)).toBeVisible();
     await page.reload();
@@ -171,7 +179,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
       storageState: await page.context().storageState(),
     });
     const stale = await staleContext.newPage();
-    await stale.goto("/users");
+    await gotoWithOpenSession(stale, "/users");
     await expect(
       stale.getByRole("row").filter({ hasText: victim.email }),
     ).toBeVisible();
@@ -197,7 +205,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     baseURL,
   }) => {
     await signInAsAdmin(page, baseURL!);
-    await page.goto("/users");
+    await gotoWithOpenSession(page, "/users");
     const panel = await openConsole(page);
 
     const popupPromise = context.waitForEvent("page");
