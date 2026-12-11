@@ -221,7 +221,7 @@ describe("context tab", () => {
     expect(text).toContain("owner");
     expect(text).toContain("userRole");
     expect(text).toContain("serviceMode");
-    expect(text).toContain("true");
+    expect(text).toContain("yes");
     expect(text).not.toContain("member");
   });
 

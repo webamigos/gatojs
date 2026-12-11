@@ -666,7 +666,7 @@ describe("context tab content", () => {
     expect(within(rowOf("organizationId")).getByText("none")).toBeTruthy();
     expect(within(rowOf("orgRole")).getByText("none")).toBeTruthy();
     expect(within(rowOf("userRole")).getByText("admin")).toBeTruthy();
-    expect(within(rowOf("serviceMode")).getByText("false")).toBeTruthy();
+    expect(within(rowOf("serviceMode")).getByText("no")).toBeTruthy();
     expect(within(rowOf("outcome")).getByText("no-organization")).toBeTruthy();
   });
 
