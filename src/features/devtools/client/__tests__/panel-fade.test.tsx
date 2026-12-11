@@ -25,7 +25,11 @@ const tabsOf = (count: number) =>
     label: `Tab ${index}`,
   }));
 
-const panelWith = (tabCount: number, activeTab = "tab0") => (
+const panelWith = (
+  tabCount: number,
+  activeTab = "tab0",
+  focusRequest?: number,
+) => (
   <TestIntlProvider locale="en" messages={{ panel: messages.panel }}>
     <ConsolePanel
       height={300}
@@ -33,12 +37,13 @@ const panelWith = (tabCount: number, activeTab = "tab0") => (
       maximized={false}
       tabs={tabsOf(tabCount)}
       activeTab={activeTab}
+      focusRequest={focusRequest}
       onSelectTab={() => undefined}
       onResize={() => undefined}
       onToggleMaximize={() => undefined}
       onClose={() => undefined}
     >
-      content
+      <input aria-label="inside field" />
     </ConsolePanel>
   </TestIntlProvider>
 );
@@ -194,5 +199,43 @@ describe("active tab scrolling", () => {
       block: "nearest",
       inline: "nearest",
     });
+  });
+});
+
+describe("focus requests", () => {
+  it("does not refocus the tab when only the active tab changes", () => {
+    const { rerender } = render(panelWith(5, "tab1", 1));
+    expect(document.activeElement).toBe(
+      screen.getByRole("tab", { name: "Tab 1" }),
+    );
+    const field = screen.getByLabelText("inside field");
+    field.focus();
+
+    rerender(panelWith(5, "tab3", 1));
+
+    expect(screen.getByRole("tab", { name: "Tab 3" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("focuses the selected tab again on a new focus request", () => {
+    const { rerender } = render(panelWith(5, "tab1", 1));
+    rerender(panelWith(5, "tab3", 1));
+    const field = screen.getByLabelText("inside field");
+    field.focus();
+
+    rerender(panelWith(5, "tab3", 2));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("tab", { name: "Tab 3" }),
+    );
+  });
+
+  it("does not focus any tab without a focus request", () => {
+    render(panelWith(5, "tab1"));
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

@@ -153,6 +153,36 @@ describe("focus when opening", () => {
   });
 });
 
+describe("focus after the first open", () => {
+  it("stays in the shortcut field when the tab changes without the keyboard", () => {
+    mount();
+    pressShortcut();
+    expect(document.activeElement).toBe(tab("Commands"));
+    fireEvent.click(tab("Settings"));
+    const field = screen.getByLabelText("Keyboard shortcut");
+    field.focus();
+
+    fireEvent.click(tab("Events"));
+    expect(document.activeElement).not.toBe(tab("Events"));
+    field.focus();
+    fireEvent.click(tab("Settings"));
+
+    expect(document.activeElement).not.toBe(tab("Settings"));
+  });
+
+  it("focuses the selected tab again on the next user open", () => {
+    mount();
+    pressShortcut();
+    fireEvent.click(tab("Events"));
+    pressShortcut(document.activeElement as Element);
+    expect(region()).toBeNull();
+
+    pressShortcut();
+
+    expect(document.activeElement).toBe(tab("Events"));
+  });
+});
+
 describe("focus when closing", () => {
   it("returns to the floating button after Escape", () => {
     const { container } = mount();
