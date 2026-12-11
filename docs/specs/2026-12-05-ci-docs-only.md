@@ -1,5 +1,7 @@
 # Skip the heavy CI jobs for docs-only pull requests: spec
 
+Status: **implemented** (T1 #254, T2 #256, T3 #257); the spec text still says draft, and no acceptance run on real pull requests (T4) is recorded (inferred). Checked 2026-12-11.
+
 Date: 2026-12-05
 Status: **draft; every decision below is `Decided by: recommendation (owner to confirm)`.**
 

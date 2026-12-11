@@ -46,7 +46,7 @@ T1 edits core files (`.agents/skills/**`, `src/__tests__/architecture/**`): `cor
 
 ## T1. Integration branch mode in `gato-plan` and `gato-ship`
 
-**Branch:** `feat/integration-branch-mode` · Depends on: none · Status: todo
+**Branch:** `feat/integration-branch-mode` · Depends on: none · Status: done (#262)
 
 Versions: `core` patch.
 
@@ -89,7 +89,7 @@ Gates: `npm run verify`; the `gato-code-review` skill; `npm run gato -- generate
 
 ## T2. ADR-87
 
-**Branch:** `docs/integration-branch-adr` · Depends on: T1 · Status: todo
+**Branch:** `docs/integration-branch-adr` · Depends on: T1 · Status: done (#262, ADR-87)
 
 Versions: none (`docs/**` is `gatoOnly`).
 

@@ -1,5 +1,7 @@
 # `create-gato-app` and `gato-cli`: public tools for the kit
 
+Status: **implemented** (#68, #70, #72, #77, #85, #174; ADR-56): `gato-cli` 0.26.0 and `create-gato-app` 0.4.10 are on npm and the repository is public (#32). Checked 2026-12-11.
+
 Date: 2026-11-21. Drafted by Patryk with an agent. Draft for review, not an implementation plan.
 
 Sources:

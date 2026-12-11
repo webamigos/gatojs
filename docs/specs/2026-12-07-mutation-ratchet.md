@@ -1,5 +1,7 @@
 # A ratchet for the mutation gate and exception lists: spec
 
+Status: **implemented** (#286 spec, T1 #303, T2 #304, T3 #305; ADR-90). Checked 2026-12-11.
+
 Date: 2026-12-07 · Status: accepted
 Decided by: owner, 2026-12-07
 

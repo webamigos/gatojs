@@ -1,5 +1,7 @@
 # wa-kit — starter projektów Web Amigos
 
+Status: **implemented** — core (Plan 1, commits 8034f9c5..4a6ffcbc, #1, #2), CLI (#3-#5), `audit-logs`, `api-keys`, `uploads` (#6-#8); the planned `worker` module shipped as `jobs` (spec 2026-11-28-jobs-module) and `legal` as #134. Later renamed GatoJS (#174). Checked 2026-12-11.
+
 Data: 2026-10-26 · Status: zaakceptowany przez Jakuba (2026-10-26)
 
 ## 1. Po co

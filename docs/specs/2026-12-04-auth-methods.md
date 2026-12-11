@@ -1,5 +1,7 @@
 # Sign-in methods and the sign-up gate: Google, magic link, email OTP, two-factor, passkeys
 
+Status: **not started** — no `auth-*` module and the sign-up gate is still not on `databaseHooks.user.create.before` (T1); the related Phase 0 work of the MCP spec (`authPlugins[]`) sits unmerged on `feat/gato-auth-plugins-array`. Checked 2026-12-11.
+
 Date: 2026-12-04, against `main` at `59ab9b7b` (GatoJS `0.74.0`, `core` `0.58.0`). Drafted by an agent for Patryk.
 Status: **accepted; the owner took the recommendations of section 12 on 2026-12-04.** Owner decision, same day, after acceptance: user-facing messages of the new features are translated in `pl` and `en` from the start (D24, Q16).
 The plan is [`2026-12-04-auth-methods.md`](../plans/2026-12-04-auth-methods.md). Related: user suspension

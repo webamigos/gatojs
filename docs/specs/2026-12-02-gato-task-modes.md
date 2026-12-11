@@ -1,5 +1,7 @@
 # `gato-task` modes: strict in GatoJS, light in projects
 
+Status: **implemented** (#183, #193; ADR-81; GatoJS 0.61.0; docs gatojs-docs#15, website gatojs-website#5). Checked 2026-12-11.
+
 Date: 2026-12-02. Drafted by an agent for Patryk. **Status: direction decided** (Patryk, 2026-12-02); the open
 questions in section 6 are answered in the plan. Implementation starts after the `gato` rename release (T8, GatoJS
 0.60.0), so this spec uses the post-rename names (`.gato/state.json`, `npm run gato --`, `gato/`). ADR-81 records the

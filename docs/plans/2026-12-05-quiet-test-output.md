@@ -52,7 +52,7 @@ T1 edits `packages/observability/**`, `vitest.setup.ts`, `src/test/integration/*
 
 ## T1. Silent logger under test and a quiet Prisma push
 
-**Branch:** `fix/quiet-test-output` · Depends on: none · Status: todo · Versions: `core` patch.
+**Branch:** `fix/quiet-test-output` · Depends on: none · Status: done (#246) · Versions: `core` patch.
 
 Files:
 
@@ -91,7 +91,7 @@ Files:
 
 ## T2. next-intl in tests fails on a missing key
 
-**Branch:** same PR as T1, or `fix/strict-intl-in-tests` · Depends on: none (serial after T1 in the version bump) · Status: todo · Versions: `core` patch (shared with T1).
+**Branch:** same PR as T1, or `fix/strict-intl-in-tests` · Depends on: none (serial after T1 in the version bump) · Status: done (#246) · Versions: `core` patch (shared with T1).
 
 Approach: a shared test helper instead of a global mock, so tests stay explicit. `src/test/intl.tsx` exports `strictIntlOnError(error)` (throws on `MISSING_MESSAGE`, `INVALID_MESSAGE`, `FORMATTING_ERROR`; other codes also throw) and `TestIntlProvider` (props `locale`, `messages`, `children`; renders `NextIntlClientProvider` with `onError={strictIntlOnError}`). The spike before the test-writer: confirm that `vitest.setup.ts` cannot inject the `onError` default for every provider without a `vi.mock("next-intl")` that other tests override; if a setup-level wrapper works in one afternoon it replaces the helper (decision for the implementer, the Behaviors below hold either way).
 

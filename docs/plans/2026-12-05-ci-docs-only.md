@@ -31,7 +31,7 @@ No task adds a command on organization data, a `"use server"` file or Prisma acc
 
 ## T1. `changes` job and the guard test for the kit-only workflows
 
-**Branch:** `ci/docs-only-kit-workflows` · Depends on: none · Status: todo
+**Branch:** `ci/docs-only-kit-workflows` · Depends on: none · Status: done (#254)
 
 Versions: none (`.github/workflows/gatojs.yml`, `.github/workflows/packages.yml` and `scripts/gato/**` are `gatoOnly`).
 
@@ -91,7 +91,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/gato/__tests__/c
 
 ## T2. The same gate in the shipped `ci.yml`
 
-**Branch:** `ci/docs-only-ci-yml` · Depends on: T1 · Status: todo
+**Branch:** `ci/docs-only-ci-yml` · Depends on: T1 · Status: done (#256)
 
 Versions: core patch bump (`gato/modules/core.json`, state and version tests as the repository's release flow requires; follow the neighbouring "bump" commits).
 
@@ -118,7 +118,7 @@ Gates: `npm run verify`; `npm run gato -- doctor --files`; the `gato-code-review
 
 ## T3. Stabilize `extension-points-exist.test.ts`
 
-**Branch:** `fix/extension-points-test-timeout` · Depends on: T2 (version manifests) · Status: todo
+**Branch:** `fix/extension-points-test-timeout` · Depends on: T2 (version manifests) · Status: done (#257)
 
 Versions: core patch bump (the test file ships in core `src/__tests__/**`).
 

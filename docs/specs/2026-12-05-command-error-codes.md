@@ -1,5 +1,7 @@
 # Command error codes: translated command results
 
+Status: **implemented** (T1 #277, T1b #280, T2 #283, T3 #284, T4 #287, T5 #288, T6 #289; integration merge #292; ADR-88; follow-ups #295, #299). Checked 2026-12-11.
+
 Date: 2026-12-05 · Status: draft (ClickUp 86bd8mrdy / DEV-946). Drafted by an agent for the owner; no question could be asked, so every
 decision is marked `Decided by: recommendation (owner to confirm)`.
 Base: `origin/main` at `5560d80e` (GatoJS `0.83.0`, `core` module `0.60.8`, `api-keys` `0.7.1`, `uploads` `0.8.2`, `jobs` `0.8.4`).

@@ -1,5 +1,7 @@
 # Renaming `wa` and `kit` names to `gato`
 
+Status: **implemented** (#173, #174, #178-#192, #311; ADR-80; released as GatoJS 0.60.0); the compatibility stubs were removed in #311. Checked 2026-12-11.
+
 Date: 2026-12-01, against `main` at `df9cf82` (GatoJS `0.59.0`, `kitFormat` 12, `core` 0.49.0, `gato-cli` 0.20.0,
 `create-gato-app` 0.3.19). Drafted by an agent for Patryk. **Status: decided.** The owner's brief and
 the owner's answers to the first draft's eleven questions and the second draft's three (all 2026-12-01) are recorded in

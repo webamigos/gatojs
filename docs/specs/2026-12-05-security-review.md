@@ -1,5 +1,7 @@
 # A security review for projects created with create-gato-app: spec
 
+Status: **implemented** (T1 #245, T2 #248, T3 #251, T4 #253, T5 #255; ADR-86); plan T6 `gato doctor --security` is deliberately not scheduled. Checked 2026-12-11.
+
 Date: 2026-12-05
 Status: **accepted; the owner took the recommendations of section "Open questions" on 2026-12-05.**
 

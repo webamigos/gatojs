@@ -1,5 +1,7 @@
 # English-first repository
 
+Status: **partly implemented** — done: agent instructions and developer-facing messages (#81, #82, #92), specs/plans/notes moved out of `docs/superpowers` (#145), ADR split (#153), Polish guides replaced by docs.gatojs.com links (#146, makes the rename and translation steps moot); missing: `docs/archive/pl/` (68 files with Polish text remain in `docs/specs`, `docs/plans`, `docs/notes`), the diacritics architecture test; #84 (end-user translation) was closed unmerged. Checked 2026-12-11.
+
 Date: 2026-11-22, refreshed on 2026-11-24 against `main` at `69243ee` (after #81, #82, #85, #87, #90, #91, #92). Decided by Patryk: GatoJS is an open-source framework on GitHub (`webamigos/gatojs`, public), so the repository moves to English. This spec describes the scope and order of the migration.
 
 **Status: Accepted by Patryk on 2026-11-23** (decisions in section 7).

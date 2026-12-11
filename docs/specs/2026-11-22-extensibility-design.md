@@ -1,5 +1,7 @@
 # GatoJS extensibility: read-only Gato files, project modules through extension points
 
+Status: **implemented** (plan tasks 1-20: #99, #105, #107, #109, #110, #112, #113, #115, #116, #119, #121-#127, #130, #131, #133; ADR-59 to ADR-63). Checked 2026-12-11.
+
 Date: 2026-11-22, revised 2026-11-23 against `main` at `e32ebab` (GatoJS `0.7.0`). Drafted by Patryk with an agent. Accepted by Patryk on 2026-11-23 with every recommendation in section 11; a plan follows.
 
 Sources:

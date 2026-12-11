@@ -39,7 +39,7 @@ Text-only change to core files (`.agents/skills/**`, `AGENTS.md`, `src/__tests__
 
 ## T1. The `gato-security-review` skill and its architecture test
 
-**Branch:** `feat/security-review-skill` · Depends on: none · Status: todo
+**Branch:** `feat/security-review-skill` · Depends on: none · Status: done (#245)
 
 Versions: `core` patch.
 
@@ -87,7 +87,7 @@ Gates: `npm run verify`; the `gato-code-review` skill; `npm run gato -- generate
 
 ## T2. `gato-ship` runs the review as a conditional part of step 6
 
-**Branch:** `feat/security-review-ship-step` · Depends on: T1 · Status: todo
+**Branch:** `feat/security-review-ship-step` · Depends on: T1 · Status: done (#248)
 
 Versions: `core` patch.
 
@@ -117,7 +117,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## T3. `gato-code-review` points to the security review
 
-**Branch:** `feat/security-review-code-review-pointer` · Depends on: T1, T2 merged · Status: todo
+**Branch:** `feat/security-review-code-review-pointer` · Depends on: T1, T2 merged · Status: done (#251)
 
 Versions: `core` patch.
 
@@ -143,7 +143,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## T4. `AGENTS.md` Task Router row
 
-**Branch:** `docs/security-review-router-row` · Depends on: T1, T3 merged · Status: todo
+**Branch:** `docs/security-review-router-row` · Depends on: T1, T3 merged · Status: done (#253)
 
 Versions: `core` patch (`AGENTS.md` is a core file).
 
@@ -168,7 +168,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## T5. ADR-86, the docs follow-ups and the upstream-defaults note
 
-**Branch:** `docs/security-review-adr` · Depends on: T1, T2, T3, T4 merged · Status: todo
+**Branch:** `docs/security-review-adr` · Depends on: T1, T2, T3, T4 merged · Status: done (#255)
 
 Versions: none (`docs/**` is `gatoOnly`).
 

@@ -1,5 +1,7 @@
 # MCP module: expose a GatoJS app to AI assistants over MCP with OAuth on better-auth
 
+Status: **paused** — spec decided (#136), plan and spike merged (#140); no `mcp` module on main; Phase 0 exists only on unmerged branches without a PR: `feat/mcp-request-principal` (T0.1 request principal, T0.6 MCP audit channel) and `feat/gato-auth-plugins-array` (T0.2 `authPlugins[]`). Paused by the owner on 2026-11-28 (inferred from the project notes). Checked 2026-12-11.
+
 Date: 2026-11-28, against `main` at `dd8214d` (GatoJS `0.40.0`, `better-auth` `^1.7.27`, `next` `16.4.6`, `zod` `^4.3.6`).
 Drafted by an agent for Patryk. **Status: draft, decided.** Patryk decided Q1–Q15 on 2026-11-28 (section 15; Q7
 delegated to the coordinator). Q13, raised by those decisions, was decided the same day. Q14 and Q15, raised by the open-mercato additions, were decided the same day. The spike refinements R1–R6 were decided the same day (section 15). Section 14 has no open questions. Section 13 is the plan
