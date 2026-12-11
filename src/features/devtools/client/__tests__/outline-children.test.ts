@@ -36,4 +36,20 @@ describe("outlineSlot children", () => {
 
     expect(child.style.outline).toBe("1px solid red");
   });
+
+  it("outlines an HTML child but not an SVG child", () => {
+    const wrapper = document.createElement("div");
+    wrapper.setAttribute("data-gato-slot", "app.root");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const child = document.createElement("section");
+    wrapper.append(svg, child);
+    document.body.append(wrapper);
+
+    const remove = outlineSlot("app.root");
+
+    expect(child.style.outline).toContain("dashed");
+    expect(svg.style.outline).toBe("");
+    remove();
+    expect(svg.style.outline).toBe("");
+  });
 });

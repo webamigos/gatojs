@@ -181,4 +181,19 @@ describe("ModulesTab edges", () => {
     );
     expect(screen.queryByText("Loading the snapshot…")).not.toBeInTheDocument();
   });
+
+  it("renders the module content after a successful fetch", async () => {
+    answerWith(
+      devtoolsSnapshot({
+        modules: [moduleSnapshot({ key: "invoices", version: "2.0.0" })],
+      }),
+    );
+
+    mount();
+
+    expect(await screen.findByText("invoices")).toBeInTheDocument();
+    expect(screen.getByText("v2.0.0 · enabled")).toBeInTheDocument();
+    expect(screen.queryByText("Loading the snapshot…")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
