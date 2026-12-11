@@ -17,6 +17,7 @@ import {
   clampPanelHeight,
   maxPanelHeight,
   nextHeightByKey,
+  shouldFadeTabStrip,
 } from "../contracts/layout";
 import { GatoEye } from "./gato-eye";
 
@@ -58,7 +59,7 @@ export function ConsolePanel({
   const measureOverflow = () => {
     const strip = tablist.current;
     if (strip !== null) {
-      setFadeEnd(strip.scrollWidth - strip.scrollLeft - strip.clientWidth > 1);
+      setFadeEnd(shouldFadeTabStrip(strip));
     }
   };
 
