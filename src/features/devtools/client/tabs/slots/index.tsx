@@ -54,9 +54,9 @@ export function SlotsTab(): ReactNode {
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((row, index) => (
+          {rows.map((row) => (
             <li
-              key={`${row.kind}-${row.title}-${index}`}
+              key={row.key}
               onMouseEnter={() => startOutline(row)}
               onMouseLeave={stopOutline}
               className="space-y-1 rounded-lg border border-border bg-card p-3 text-card-foreground"

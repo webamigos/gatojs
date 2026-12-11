@@ -6,6 +6,7 @@ import type {
 import type { Translate } from "./translate";
 
 export type SlotRow = {
+  key: number;
   kind: "slot" | "override";
   title: string;
   slotId: string | null;
@@ -28,6 +29,7 @@ function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
   if (entry.kind === "slot") {
     const data = entry.data as SlotEntryData;
     return {
+      key: entry.seq,
       kind: "slot",
       title: data.slot,
       slotId: data.slot,
@@ -43,6 +45,7 @@ function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
   if (entry.kind === "override") {
     const data = entry.data as OverrideEntryData;
     return {
+      key: entry.seq,
       kind: "override",
       title: data.handle,
       slotId: null,

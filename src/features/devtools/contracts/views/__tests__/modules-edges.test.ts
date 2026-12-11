@@ -24,6 +24,17 @@ describe("moduleRow edges", () => {
   });
 });
 
+describe("moduleRow without a range", () => {
+  it("has no badge for an incompatible module that declares no range", () => {
+    const row = moduleRow(
+      moduleSnapshot({ compatible: false, requiresCore: null }),
+      en,
+    );
+
+    expect(row.badges).toEqual([]);
+  });
+});
+
 describe("hintRow edges", () => {
   it("joins two ids with a comma and a space", () => {
     const row = hintRow(
