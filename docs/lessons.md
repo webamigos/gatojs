@@ -27,6 +27,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [From Docker 26 an internal network gives containers no default route and forwards no lookup outside it, so an egress capture sees nothing; point every service at a resolver address inside the network](lessons/an-internal-network-hides-lookups-from-docker-26.md)
 - [On Helm 4, install helm-unittest by unpacking its checksum-verified release archive into the plugins directory; `helm plugin install` needs `--verify=false` and its hook fails on macOS](lessons/install-helm-unittest-from-the-verified-release-archive.md)
 - [`.dockerignore` excluded `.claude`, so a shipped script that imports `.claude/hooks/protect-tests.mjs` failed the image build typecheck; re-include `.claude/hooks`](lessons/dockerignore-excluded-claude-hooks-from-the-image-build.md)
+- [A marker string in a stub is tree-shaken unless the exported code uses it, so a bundle check can pass because it cannot see the stub](lessons/a-stub-marker-that-nothing-references-is-tree-shaken.md)
 
 ### process
 
@@ -60,6 +61,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [A new kit module with a required env variable or a registry entry breaks core fixtures, and an empty `never[]` registry list hides shape mismatches until it fills](lessons/a-new-kit-module-reaches-core-fixtures.md)
 - [Tests and imports under `scripts/**`, `src/**` and `.claude/**` ship into projects, so they must not import from `packages/gato-cli` or other kit-only paths; put such a test under `scripts/gato/`](lessons/a-test-under-shipped-paths-must-not-import-kit-only-code.md)
 - [Stryker records no coverage for a script that a test runs in a child process; mutate the pure module only and check the script entry with hand mutations](lessons/stryker-cannot-see-a-script-run-in-a-child-process.md)
+- [A Vitest timeout sized for an idle machine fails when several worktrees run `npm run verify`; the project default is 15 s](lessons/a-vitest-timeout-that-fits-an-idle-machine-fails-under-load.md)
 
 ### architecture
 
@@ -74,6 +76,8 @@ After a nontrivial correction or a non-obvious gotcha:
 - [Under `tsx` the app code runs as CommonJS, so resolve hooks miss `require` and the registry cycle hits a TDZ; run the development worker as an esbuild watch bundle under `node --watch`](lessons/tsx-runs-app-code-as-commonjs-so-the-dev-worker-is-a-bundle.md)
 - [`@gatojs/*` workspace packages export TypeScript source, so a worker bundle that leaves packages external fails at run time; bundle them](lessons/workspace-packages-export-typescript-so-the-worker-bundles-them.md)
 - [A job that calls a session-based command gets the command's generic failure message, because `handleCommandError` swallows the worker stub's error](lessons/handle-command-error-hides-the-worker-stub-error.md)
+- [A page render and the server action it calls are two traces, so group by the request that issued the entry, not by the page](lessons/a-page-render-and-its-server-action-are-two-traces.md)
+- [`headers()` is async in Next 16, so a synchronous probe cannot read the request cookie; resolve the session where the code is already async](lessons/headers-is-async-so-a-synchronous-probe-cannot-read-the-cookie.md)
 
 ### data
 
@@ -104,3 +108,5 @@ After a nontrivial correction or a non-obvious gotcha:
 ### frontend
 
 - [Next.js 16 renders `[locale]/not-found.tsx` for unknown paths without a `[locale]/[...rest]` catch-all, and the catch-all blocks other catch-alls](lessons/next-renders-the-locale-not-found-without-a-catch-all.md)
+- [A webpack alias does not apply to an `@/` specifier, so the production stub of the dev console client must be set for each bundler and proved by scanning the build](lessons/a-webpack-alias-does-not-apply-to-an-at-specifier.md)
+- [Editing `next.config.ts` restarts the dev server and drops an in-memory buffer, so a developer tool needs an epoch the client can notice](lessons/editing-next-config-restarts-the-dev-server-and-drops-an-in-memory-buffer.md)

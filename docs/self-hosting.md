@@ -209,6 +209,10 @@ What it changes:
 reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
 `npm run gato -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
 
+The development console ([`21-dev-console.md`](21-dev-console.md)) is not part of the image. A production build replaces its client with
+a stub, `npm run check:devtools-stripped` fails the image build if any of it remains, and every `/api/gato/devtools/*` route and
+`/gato-devtools` answer `404` whatever `TARGET_ENV`, `GATO_DEVTOOLS` or cookies are set. There is nothing to configure or to close.
+
 ## Files (`storage`, used by `uploads`)
 
 - **Local volume** (default, `STORAGE_PROVIDER=local`): files live in the named volume `uploads` at

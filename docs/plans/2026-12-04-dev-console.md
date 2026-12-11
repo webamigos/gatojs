@@ -187,6 +187,8 @@ runs `git diff --name-only origin/main...<branch>` against the hot-file column b
 
 **Branch:** `feat/devtools-redaction` · **Depends on:** none · **Parallel with:** T2, T3 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams (all named exports, pure, no imports from Next or React):
 
 - `src/shared/lib/redaction/sensitive-keys.ts`: `SENSITIVE_KEY_FRAGMENTS: readonly string[]` = `password`, `secret`, `token`, `apikey`,
@@ -242,6 +244,8 @@ Docs: none here (T19). Generated files: none.
 
 **Branch:** `feat/devtools-probe` · **Depends on:** none · **Parallel with:** T1, T3 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams (the files have no imports at all, so they are client-safe and worker-safe; `scripts/lib/architecture/worker-graph.ts` already forbids
 `next/*` in the worker graph):
 
@@ -293,6 +297,8 @@ Generated files: none. Docs: none.
 ## T3. Module skeleton and visibility gate
 
 **Branch:** `feat/devtools-module` · **Depends on:** none · **Parallel with:** T1, T2 · **Versions:** `core` minor (first to merge).
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams:
 
@@ -351,6 +357,8 @@ Versions and generated files: `core` minor; `src/modules.generated.ts`, `src/mod
 ## T4. Mount, strip and bundle check
 
 **Branch:** `feat/devtools-strip` · **Depends on:** T3 · **Versions:** `core` patch.
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams:
 
@@ -417,6 +425,8 @@ generated file. Docs: T19.
 ## T5a. Probe sites: commands, events, tenant scope
 
 **Branch:** `feat/devtools-probes-commands` · **Depends on:** T2 · **Parallel with:** T5b, T5c · **Versions:** `core` patch. All three files are
+
+**Status:** done (merged into `feat/devtools`)
 `critical` (`src/shared/lib/commands/`, `src/shared/lib/events/`, `src/shared/lib/tenant-scope/`).
 
 Seams (edits only; no new public API):
@@ -473,6 +483,8 @@ Versions: `core` patch. Docs: T19 (the usage guide shows these entries).
 
 **Branch:** `feat/devtools-probes-context` · **Depends on:** T2 · **Parallel with:** T5a, T5c · **Versions:** `core` patch (`src/shared/lib/auth/` is `critical`).
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams (edits only): `getOrgContext` in `src/shared/lib/auth/org-context.ts` records `context` on each return (`outcome: "ok"`) and right before
 `throw new NoOrganizationError()` (`outcome: "no-organization"`); `can` in `permissions.ts` records `permission` (`source: "can"`) with a `reason` and, for an
 unknown key, `reason: "unknown-permission"` before `throw new UnknownPermissionError(key)`; `canAccessModule` records `source: "canAccessModule"`;
@@ -508,6 +520,8 @@ the throw; the `checkModuleAccess` record skipped or throwing instead of returni
 
 **Branch:** `feat/devtools-probes-slots` · **Depends on:** T2 · **Parallel with:** T5a, T5b · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams:
 
 - `src/shared/lib/modules/slot-access.ts`: new `export function hiddenContributions(contributions: readonly RegisteredContribution[], slotId: string, viewer: AccessContext): { contribution: RegisteredContribution; reason: "not-visible" | "roles" | "module-disabled" }[]`
@@ -541,6 +555,8 @@ override `source` of a config override reported as a module key.
 ## T6. Collector, sessions, sink
 
 **Branch:** `feat/devtools-collector` · **Depends on:** T1, T2, T3 · **Parallel with:** T4, T5a · **Versions:** `core` patch. Files are `critical` (`services/`).
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams (`src/features/devtools/services/`, no React, no `next/*` except `headers` in `attribution.ts`):
 
@@ -591,6 +607,8 @@ redaction skipped for `command`; `params` kept by default; the epoch not changed
 
 **Branch:** `feat/devtools-snapshot` · **Depends on:** T3 · **Parallel with:** T4, T5x · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams: `src/features/devtools/contracts/snapshot.types.ts` (`DevtoolsSnapshot`, `ModuleSnapshot`, `SlotSnapshot`, `SnapshotHint`, `schemaVersion: 1`);
 `src/features/devtools/services/snapshot.ts`: `buildSnapshot(input: SnapshotInput): DevtoolsSnapshot` (pure) and `readSnapshot(): DevtoolsSnapshot` (wires the registries
 `@/modules.data.generated` `modules`, `@/server-registry.generated` `moduleCommandHooks`, `moduleEvents`, `moduleSubscribers`, `gatoConfig`, the slot registry
@@ -631,6 +649,8 @@ Presence booleans and names only; never values (spec 7.12). No Prisma (D9).
 ## T8. Routes, guard and stream
 
 **Branch:** `feat/devtools-routes` · **Depends on:** T6, T7 · **Versions:** `core` patch. Files are `critical`.
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams:
 
@@ -674,6 +694,8 @@ The environment check after the cookie check; the host allowlist matched by suff
 
 **Branch:** `feat/devtools-telemetry` · **Depends on:** T6 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams:
 
 - `src/features/devtools/services/request-identity.ts`: `traceIdOf(carrier: TraceCarrier | null): string | null` (the second segment of `traceparent`) and `activeRequestId(): string | null` built on `activeTraceContext()` from `@gatojs/observability`; installed as the collector's request-id resolver.
@@ -703,6 +725,8 @@ A processor registered in production; an exporter created when no endpoint is se
 ## T10. Database probe and hints
 
 **Branch:** `feat/devtools-database` · **Depends on:** T2, T6 · **Versions:** `core` patch.
+
+**Status:** done (merged into `feat/devtools`)
 
 Step 0 (reported in the PR body, a 15-minute check): does `new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] }).$on("query", ...)` fire with the `PrismaPg` adapter (Prisma 7), and is `$on` available only on the base client, before `$extends`?
 If not, the fallback is timing entries from the `$allOperations` hook of `tenantScopeExtension` (`{ sql: "<model>.<operation>", durationMs }`), and the plan's `QueryEntryData.sql` carries that text; the task says which one shipped.
@@ -734,6 +758,8 @@ N+1 threshold 4 or 6; the per-request grouping dropped; the slow threshold `>=`;
 ## T11a. Shell: button, panel, shortcut, logo
 
 **Branch:** `feat/devtools-shell` · **Depends on:** T4 · **Parallel with:** T8, T9, T10 · **Versions:** `core` patch.
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams (logic in `contracts/` so Stryker covers it; React in `client/`):
 
@@ -778,6 +804,8 @@ Docs and website: T19. Generated files: none.
 
 **Branch:** `feat/devtools-stream-client` · **Depends on:** T8, T10, T11a · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams:
 
 - `src/features/devtools/contracts/entry-store.ts` (pure): `createEntryStore(options: { maxEntries: number })` (`lastSeq` is the server resume cursor: the highest `seq` of an entry with `seq >= 1`; browser records, which have `seq < 0`, never change it) with `append(entries: DevtoolsEntry[]): void`, `reset(epoch: string): void`, `clear(): void`, `snapshot(): { epoch: string | null; entries: DevtoolsEntry[]; lastSeq: number; counts: Record<string, number> }`, `subscribe(listener): () => void`;
@@ -810,6 +838,8 @@ Filter by text case-sensitive; the page filter not stripping the locale; `unseen
 
 **Branch:** `feat/devtools-tabs-core` · **Depends on:** T5a, T5b, T11b · **Parallel with:** T13, T14, T15 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams: view-model functions in `src/features/devtools/contracts/views/{commands,events,context,permissions}.ts` (pure, tested with literals) and components `client/tabs/<tab>/index.tsx` (list on the left, details on the right with a collapsible JSON tree and "copy as JSON", empty state).
 View models: `commandRow(entry): { title: string; badge: "ok" | "failed"; subtitle: string; durationLabel: string }` (`title` is `data.key`, `subtitle` is `failed at <failedAt>` or `<n> steps`, `durationLabel` like `12 ms`), `commandSteps(entry): { name: string; durationLabel: string; changed: boolean; failed: boolean }[]`,
 `eventRow`, `eventSubscribers`, `contextSummary(entries): { latest: ContextEntryData | null; envPresence: { name: string; present: boolean }[]; flags: Record<string, boolean> }` (flags and env from the snapshot, T7), `permissionRow`.
@@ -838,6 +868,8 @@ The tabs render collected data as text (React escapes it); the JSON tree never u
 
 **Branch:** `feat/devtools-tabs-data` · **Depends on:** T9, T10, T11b · **Parallel with:** T12, T14, T15 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams: `contracts/views/{database,requests,logs}.ts` and `client/tabs/{database,requests,logs}/index.tsx`. Database lists `query` and `tenant-scope` entries with the hints of `queryHints` and refusals highlighted; Requests lists `request` entries newest first and, in the details, the entries of the other tabs with the same `requestId` (`groupByRequest`);
 Logs lists `log` entries with a level filter. View models: `queryRow(entry, hints)`, `requestRow(entry)` (`GET /pl/dashboard 200 14 ms`, a page request shows its route and a server action `POST` shows `action <id>`), `requestChildren(entries, requestId)`, `logRow(entry)`.
 
@@ -856,6 +888,8 @@ The N+1 badge on every row of other shapes; the child grouping by path instead o
 ## T14. Tabs: Modules, Slots and overrides
 
 **Branch:** `feat/devtools-tabs-static` · **Depends on:** T5c, T7, T11b · **Parallel with:** T12, T13, T15 · **Versions:** `core` patch.
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams: `contracts/views/{modules,slots}.ts`, `client/tabs/{modules,slots}/index.tsx` and `client/outline.ts` (`outlineSlot(slotId: string): () => void` draws a dashed outline around the DOM area of a slot, reading `[data-gato-slot="<id>"]`).
 `Slot` and `ClientSlot` need a wrapper attribute for the outline: this task adds `data-gato-slot` only in development through a tiny `display: contents` wrapper rendered when `process.env.NODE_ENV === "development"`; production output is unchanged (test: a production render has no wrapper).
@@ -883,6 +917,8 @@ Env presence only; the outline is cosmetic and reads no data.
 
 **Branch:** `feat/devtools-popout` · **Depends on:** T11b · **Parallel with:** T12, T13, T14 · **Versions:** `core` patch.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams: `src/app/[locale]/gato-devtools/page.tsx` (server): `notFound()` unless `isDevtoolsEnabled()` and the module is enabled, else renders `<DevConsolePopout targetEnv locale />` from `@/features/devtools/client` (so the entry exports it, the stub exports a `null` version and the T4 architecture test allows this one importer);
 `src/features/devtools/contracts/popout.ts`: `POPOUT_WINDOW_NAME = "gato-devtools"`, `POPOUT_FEATURES = "popup,width=1100,height=640"`, `POPOUT_CHANNEL = "gato-devtools"`, `openPopout(deps: { open: (url: string, name: string, features: string) => Window | null }, url: string): { status: "opened"; window: Window } | { status: "blocked" }`,
 `parseChannelMessage(raw: unknown, epoch: string): DevtoolsEntry | null` (`{ v: 1, epoch, entry }`; another epoch, another version or an invalid shape gives `null`);
@@ -907,6 +943,8 @@ The window name or features changed; a second window opened; a message of anothe
 ## T16. Proof: production and dev e2e
 
 **Branch:** `feat/devtools-e2e` · **Depends on:** T8, T11b, T12, T15 · **Versions:** `core` patch.
+
+**Status:** in progress
 
 Seams:
 
@@ -940,6 +978,8 @@ Gates: `npm run test:e2e` (builds once; both servers), `npm run test:e2e:dev-con
 
 **Branch:** `feat/devtools-tabs-generator` · **Depends on:** T3 · **Parallel with:** T4 to T10 · **Versions:** `gato-cli` minor, `gatoFormat` 14 to 15, `create-gato-app` pin, `core` patch. Spec section 9 and ADR-59: a new generated file and detection needs a format bump.
 
+**Status:** done (merged into `feat/devtools`)
+
 Seams (`packages/gato-cli/src/generate/`, own gate `npm run verify --prefix packages/gato-cli`, mutation gate `npm run test:mutation:task --prefix packages/gato-cli -- <files>`):
 
 - `registry.ts`: `RegistryModule.hasDevtoolsTabs: boolean` (the file `src/features/<x>/devtools.ts` exists), a renderer for `src/devtools.generated.ts`:
@@ -966,6 +1006,8 @@ Docs and website: the `gato-cli` page (generated files list), T19.
 ## T17b. Module tabs runtime
 
 **Branch:** `feat/devtools-module-tabs` · **Depends on:** T11a, T17a · **Versions:** `core` patch.
+
+**Status:** done (merged into `feat/devtools`)
 
 Seams:
 
@@ -998,6 +1040,8 @@ Docs and website: the `gato-extend` skill and "Dev console tabs" docs, T19.
 
 **Branch:** `feat/devtools-jobs-tab` · **Depends on:** T17b · **Versions:** `jobs` next minor (its manifest already owns `src/features/jobs/**`), `core` patch for the enqueue probe.
 
+**Status:** not started (milestone 2)
+
 Scope (recommended, Q6 and Q7): the enqueues of the current request and the queue counts. No failed-job list and no actions: the tab links to `/admin/jobs`.
 
 Seams:
@@ -1025,6 +1069,8 @@ Gates add `npm run test:integration` (the overview action against real Redis and
 ## T20. Guard state in the Context tab (new)
 
 **Branch:** `feat/devtools-guard-state` · **Depends on:** T11b, T12 · **Versions:** none in the task (ADR-87). Spec 7.5 (Context tab) gains a "Guard state" block.
+
+**Status:** done (merged into `feat/devtools`)
 
 Why: after ADR-82 and #301/#302 a developer asking "why can't I sign in or change this role" needs the suspension, session-gate and last-admin facts in one place.
 The console routes carry no user session (D9), so the data comes from a server action, like T18.
@@ -1062,6 +1108,8 @@ Gates add `npm run test:integration`.
 ## T19. Docs, ADR, lessons
 
 **Branch:** `docs/devtools` · **Depends on:** all of milestone 1 (T1 to T17b, T16, T20) · **Versions:** none (docs are `gatoOnly`), `AGENTS.md` and the skill are core files: `core` patch.
+
+**Status:** this pull request
 
 Deliverables (all English):
 
