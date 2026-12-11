@@ -53,6 +53,31 @@ describe("events tab", () => {
     expect(within(item).getByText("failed")).toBeTruthy();
   });
 
+  it.each([
+    ["en", 1, 1, "1 subscriber, 1 failed"],
+    ["en", 3, 0, "3 subscribers, 0 failed"],
+    ["pl", 1, 1, "1 subskrybent, 1 błąd"],
+    ["pl", 2, 2, "2 subskrybentów, 2 błędy"],
+    ["pl", 5, 5, "5 subskrybentów, 5 błędów"],
+    ["pl", 4, 0, "4 subskrybentów, 0 błędów"],
+  ])(
+    "formats the subscriber summary in %s for %i subscribers and %i failed",
+    (locale, total, failed, expected) => {
+      const subscribers = Array.from({ length: total }, (_, index) => ({
+        id: `sub.${index}`,
+        module: "m",
+        durationMs: 1,
+        outcome: index < failed ? "error" : "ok",
+        ...(index < failed ? { error: { name: "E", message: "x" } } : {}),
+      }));
+      mountTab("events", [entry("event", eventData({ subscribers }))], {
+        locale,
+      });
+
+      expect(within(row(/users\.invited/)).getByText(expected)).toBeTruthy();
+    },
+  );
+
   it("lists each subscriber with outcome and error message in the details", () => {
     mountTab("events", [entry("event", eventData())]);
 

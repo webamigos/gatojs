@@ -45,7 +45,10 @@ describe("eventRow", () => {
     expect(eventRow(eventEntry(eventData()))).toMatchObject({
       title: "users.invited",
       badge: "failed",
-      subtitle: "2 subscribers, 1 failed",
+      subtitle: {
+        key: "events.subscribers",
+        values: { total: 2, failed: 1 },
+      },
     });
   });
 
@@ -68,7 +71,10 @@ describe("eventRow", () => {
       ),
     );
 
-    expect(row.subtitle).toBe("3 subscribers, 1 failed");
+    expect(row.subtitle).toEqual({
+      key: "events.subscribers",
+      values: { total: 3, failed: 1 },
+    });
   });
 
   it("shows ok when every subscriber succeeded", () => {
@@ -84,7 +90,10 @@ describe("eventRow", () => {
     );
 
     expect(row.badge).toBe("ok");
-    expect(row.subtitle).toBe("2 subscribers, 0 failed");
+    expect(row.subtitle).toEqual({
+      key: "events.subscribers",
+      values: { total: 2, failed: 0 },
+    });
   });
 
   it("shows the rejected badge for a rejected event", () => {

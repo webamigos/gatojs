@@ -61,6 +61,54 @@ describe("commands tab list", () => {
     expect(within(failed).getByText("failed at run")).toBeTruthy();
   });
 
+  it.each([
+    ["en", 1, "1 step"],
+    ["en", 3, "3 steps"],
+    ["pl", 1, "1 krok"],
+    ["pl", 2, "2 kroki"],
+    ["pl", 4, "4 kroki"],
+    ["pl", 5, "5 kroków"],
+    ["pl", 12, "12 kroków"],
+    ["pl", 22, "22 kroki"],
+  ])("formats the step count in %s for %i steps", (locale, count, expected) => {
+    const steps = Array.from({ length: count }, (_, index) => ({
+      name: `step-${index}`,
+      durationMs: 1,
+    }));
+    mountTab("commands", [entry("command", commandData({ steps }))], {
+      locale,
+    });
+
+    expect(within(row(/users\.invite/)).getByText(expected)).toBeTruthy();
+  });
+
+  it("shows the failing step and the denial in Polish", () => {
+    mountTab(
+      "commands",
+      [
+        failedLastAdmin(),
+        entry(
+          "command",
+          commandData({
+            key: "users.ban",
+            success: false,
+            code: "users.not-allowed",
+            error: "Not allowed",
+            failedAt: "permission",
+          }),
+        ),
+      ],
+      { locale: "pl" },
+    );
+
+    expect(
+      within(row(/users\.remove/)).getByText("błąd w kroku run"),
+    ).toBeTruthy();
+    expect(
+      within(row(/users\.ban/)).getByText("odmowa: users.not-allowed"),
+    ).toBeTruthy();
+  });
+
   it("shows a denial subtitle only for the permission step", () => {
     mountTab("commands", [
       entry(

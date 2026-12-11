@@ -51,7 +51,7 @@ describe("commandRow", () => {
     expect(commandRow(commandEntry(commandData()))).toEqual({
       title: "users.invite",
       badge: "ok",
-      subtitle: "3 steps",
+      subtitle: { key: "commands.steps", values: { count: 3 } },
       durationLabel: "12 ms",
     });
   });
@@ -75,7 +75,10 @@ describe("commandRow", () => {
     );
 
     expect(row.badge).toBe("failed");
-    expect(row.subtitle).toBe("failed at hook:acme.rename");
+    expect(row.subtitle).toEqual({
+      key: "commands.failedAt",
+      values: { step: "hook:acme.rename" },
+    });
   });
 
   it("shows the code of a permission denial", () => {
@@ -91,7 +94,10 @@ describe("commandRow", () => {
     );
 
     expect(row.badge).toBe("failed");
-    expect(row.subtitle).toBe("denied: users.not-allowed");
+    expect(row.subtitle).toEqual({
+      key: "commands.denied",
+      values: { code: "users.not-allowed" },
+    });
   });
 
   it("does not call a failure outside the permission step a denial", () => {
@@ -106,7 +112,10 @@ describe("commandRow", () => {
       ),
     );
 
-    expect(row.subtitle).toBe("failed at run");
+    expect(row.subtitle).toEqual({
+      key: "commands.failedAt",
+      values: { step: "run" },
+    });
   });
 
   test.prop([fc.string({ minLength: 1 }), fc.boolean()])(
