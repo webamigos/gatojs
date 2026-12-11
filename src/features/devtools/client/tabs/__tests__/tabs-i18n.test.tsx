@@ -103,13 +103,11 @@ describe("Requests tab translations", () => {
       renderTab(<RequestsTab />, { locale });
       fireEvent.click(screen.getByRole("button", { name: /GET \/pl\/p1/ }));
 
-      const items = screen
-        .getAllByRole("listitem")
-        .filter((item) =>
-          item.textContent?.match(
-            /k\.command|e\.event|k\.permission|SELECT child|child log|Member\.findMany/,
-          ),
-        );
+      const button = screen.getByRole("button", { name: /GET \/pl\/p1/ });
+      const details = document.getElementById(
+        button.getAttribute("aria-controls") as string,
+      ) as HTMLElement;
+      const items = within(details).getAllByRole("listitem");
       const badges = items.map((item) => item.firstElementChild?.textContent);
       expect(badges).toEqual(kindLabels[locale]);
     },
@@ -127,6 +125,15 @@ describe("Requests tab translations", () => {
 
 describe("Requests tab accessibility", () => {
   beforeEach(resetStore);
+
+  it("keeps each request row a real list item of the requests list", () => {
+    seed(request(1), request(2), request(3));
+
+    renderTab(<RequestsTab />);
+
+    const list = screen.getByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  });
 
   it("points aria-controls of the expand button at the details element", () => {
     seed(
