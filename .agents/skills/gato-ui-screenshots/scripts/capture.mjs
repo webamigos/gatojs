@@ -67,7 +67,9 @@ async function runAction(page, action) {
 }
 
 async function capture(page, shot, theme, file) {
-  await page.goto(shot.url, { waitUntil: "networkidle" });
+  await page.goto(shot.url, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(500);
   await page.evaluate((value) => {
     document.documentElement.classList.toggle("dark", value === "dark");
   }, theme);
