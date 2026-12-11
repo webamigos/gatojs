@@ -9,6 +9,7 @@ import { SlotsTab } from "../tabs/slots";
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
 
 let nextSeq = 1;
+let epochCounter = 0;
 
 function entry(
   kind: string,
@@ -57,7 +58,9 @@ function mountSlotElement(id: string): HTMLElement {
 
 beforeEach(() => {
   nextSeq = 1;
+  epochCounter += 1;
   act(() => {
+    devtoolsEntryStore.reset(`slots-tab-epoch-${epochCounter}`);
     devtoolsEntryStore.clear();
   });
 });
