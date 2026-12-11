@@ -43,7 +43,6 @@ function createSnapshotStore() {
         publish({ status: "error" });
       }
     };
-    publish(LOADING);
     fetch(SNAPSHOT_URL, { signal: request.signal })
       .then(async (response) => {
         if (!response.ok) {
