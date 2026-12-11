@@ -38,7 +38,7 @@ describe("devtools stays off Prisma", () => {
 
   it("imports neither the Prisma client nor the generated types", () => {
     const offenders = productionFiles(devtoolsRoot)
-      .map((file) => path.relative(repoRoot, file))
+      .map((file) => path.relative(repoRoot, file).split(path.sep).join("/"))
       .filter((relative) => !(relative in prismaAllowList))
       .filter((relative) =>
         forbidden.test(fs.readFileSync(path.join(repoRoot, relative), "utf8")),
