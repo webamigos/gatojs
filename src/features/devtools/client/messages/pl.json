@@ -180,5 +180,58 @@
       "warn": "Ostrzeżenia i wyżej",
       "error": "Tylko błędy"
     }
+  },
+  "modules": {
+    "loading": "Wczytywanie migawki…",
+    "loadError": "Nie udało się wczytać migawki",
+    "header": "rdzeń {version} · gatoFormat {format} · {targetEnv} ({nodeEnv})",
+    "subtitle": "{version} · {state}",
+    "version": "v{version}",
+    "projectModule": "moduł projektu",
+    "state": {
+      "enabled": "włączony",
+      "disabled": "wyłączony"
+    },
+    "needsCore": "wymaga rdzenia {range}",
+    "env": {
+      "set": "ustawiona",
+      "notSet": "nie ustawiona"
+    },
+    "providers": {
+      "mail": "mail: {value}",
+      "storage": "storage: {value}",
+      "redisConfigured": "redis: skonfigurowano",
+      "redisNotConfigured": "redis: nie skonfigurowano"
+    },
+    "hints": {
+      "samePriority": "Wkłady do {slot} mają ten sam priorytet {priority}: {ids}",
+      "coreTooOld": "{module} wymaga rdzenia {requiresCore}, a aplikacja działa na rdzeniu {core}"
+    },
+    "sections": {
+      "routePrefixes": "Prefiksy tras",
+      "navigation": "Nawigacja",
+      "subscribers": "Subskrybenci",
+      "commands": "Komendy",
+      "events": "Zdarzenia",
+      "slots": "Sloty",
+      "permissions": "Uprawnienia",
+      "env": "Środowisko"
+    },
+    "access": "Dostęp: {access}",
+    "slotItem": "{slot} · {id} (priorytet {priority})",
+    "subscriberItem": "{event} · {id}",
+    "permissionItem": "{key} · {roles}",
+    "none": "brak"
+  },
+  "slots": {
+    "empty": "Nie zarejestrowano jeszcze slotów ani nadpisań.",
+    "rendered": "wyrenderowano",
+    "hidden": "ukryte: {reason}",
+    "fellBack": "wrócono do rdzenia",
+    "applied": "zastosowano: {source}",
+    "core": "rdzeń",
+    "unknownSource": "nieznane",
+    "slotKind": "Slot",
+    "overrideKind": "Nadpisanie"
   }
 }
