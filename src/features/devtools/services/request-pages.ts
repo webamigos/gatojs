@@ -1,11 +1,11 @@
 const PAGES_KEY = Symbol.for("gatojs.devtools.requestPages");
 const MAX_TRACKED_REQUESTS = 200;
 
-type PagesHolder = { [PAGES_KEY]?: Map<string, string> };
+type PagesHolder = { [PAGES_KEY]?: Map<string, string | null> };
 
 const holder = globalThis as PagesHolder;
 
-function pages(): Map<string, string> {
+function pages(): Map<string, string | null> {
   holder[PAGES_KEY] ??= new Map();
   return holder[PAGES_KEY];
 }
@@ -37,9 +37,6 @@ export function rememberRequestPage(
   requestId: string,
   page: string | null,
 ): void {
-  if (page === null) {
-    return;
-  }
   const tracked = pages();
   tracked.set(requestId, page);
   if (tracked.size > MAX_TRACKED_REQUESTS) {
@@ -53,5 +50,5 @@ export function forgetRequestPage(requestId: string): void {
 }
 
 export function pageOfRequest(requestId: string | null): string | null {
-  return requestId === null ? null : (pages().get(requestId) ?? null);
+  return pages().get(requestId ?? "") ?? null;
 }

@@ -7,22 +7,25 @@ import { outlineSlot } from "../../outline";
 import { useEntries } from "../../use-entries";
 import { useTranslate } from "../../use-translate";
 
+const NO_OUTLINE = () => undefined;
+
 export function SlotsTab(): ReactNode {
   const t = useTranslate("slots");
   const entries = useEntries();
-  const clearOutline = useRef<(() => void) | null>(null);
+  const clearOutline = useRef<() => void>(NO_OUTLINE);
 
-  const [watchUnmount] = useState(() => () => () => clearOutline.current?.());
+  const [watchUnmount] = useState(() => () => () => clearOutline.current());
 
   const rows = useMemo(() => slotRows(entries, t), [entries, t]);
 
   const startOutline = (row: SlotRow) => {
-    clearOutline.current?.();
-    clearOutline.current = row.slotId === null ? null : outlineSlot(row.slotId);
+    clearOutline.current();
+    clearOutline.current =
+      row.slotId === null ? NO_OUTLINE : outlineSlot(row.slotId);
   };
   const stopOutline = () => {
-    clearOutline.current?.();
-    clearOutline.current = null;
+    clearOutline.current();
+    clearOutline.current = NO_OUTLINE;
   };
 
   return (
