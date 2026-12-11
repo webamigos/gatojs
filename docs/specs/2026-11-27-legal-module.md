@@ -1,5 +1,7 @@
 # `legal` module: terms, privacy policy and a cookie banner
 
+Status: **implemented** (#134). Checked 2026-12-11.
+
 Roadmap item "Legal pages: Terms, privacy policy and a cookie banner". Kit module `legal`, version 0.1.0.
 Plan: [2026-11-27-legal-module.md](../plans/2026-11-27-legal-module.md).
 

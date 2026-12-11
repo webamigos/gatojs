@@ -52,7 +52,7 @@ Rule: inside the lock, a write that would suspend or demote a global admin is re
 
 ## T1. Guard the last active admin in `users.ban`
 
-**Branch:** `fix/ban-last-active-admin` · Depends on: none · Status: todo
+**Branch:** `fix/ban-last-active-admin` · Depends on: none · Status: done (#301)
 
 Versions: `gato/modules/core.json` patch bump, next free version at merge (fix; do not touch the kit release, semantic-release owns it).
 
@@ -92,7 +92,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T2. Guard demotion and removal (set-role, remove-user)
 
-**Branch:** `fix/set-role-last-active-admin` · Depends on: T1 · Status: todo
+**Branch:** `fix/set-role-last-active-admin` · Depends on: T1 · Status: done (#302)
 
 Versions: `gato/modules/core.json` patch bump, next free version at merge.
 

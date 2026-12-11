@@ -287,7 +287,7 @@ Docs follow-up: T7.
 
 ## T7. Docs, ADR, lessons, measurements
 
-**Branch:** `docs/factory-release` · **Depends on:** T1..T6 · **Versions:** none in this repository. · **Status:** in progress
+**Branch:** `docs/factory-release` · **Depends on:** T1..T6 · **Versions:** none in this repository. · **Status:** done (#237)
 
 Seams (this repository): ADR "A project's AI workflow is conventions, skills and checks, not a runner" (next free number; template
 `docs/adrs/TEMPLATE.md`; Enforcement lists the three architecture tests, `scripts/lib/task-guard.ts`, `doctor/agents.ts`); index line in

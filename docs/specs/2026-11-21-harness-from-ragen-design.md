@@ -1,5 +1,7 @@
 # Harness from Ragen: architecture tests, runtime organization guard, skills and Task Router
 
+Status: **partly implemented** — done: phase 1 (#29: architecture tests, runtime tenant-scope guard, skills, Task Router), and most of phase 2 (SessionStart hook, `docs/lessons`, PR template, CODEOWNERS, dependabot, spec/plan skills #231); missing: a test that guards the lessons index (inferred: no test references it). Checked 2026-12-11.
+
 Date: 2026-11-21. Research by Patryk with an agent: a comparison of the wa-kit harness with the `ragen-app` monorepo.
 
 Sources:

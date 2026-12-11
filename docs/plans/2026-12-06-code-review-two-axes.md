@@ -18,7 +18,7 @@ Text-only change to a core file (`.agents/skills/**`, `src/__tests__/architectur
 
 ## T1. Two axes, two parallel sub-agents
 
-**Branch:** `feat/code-review-two-axes` · Depends on: none · Status: todo
+**Branch:** `feat/code-review-two-axes` · Depends on: none · Status: done (#259)
 
 Versions: `core` patch.
 

@@ -1,7 +1,9 @@
 # GatoJS dev console, and `TARGET_ENV` as its prerequisite
 
+Status: **implemented in milestone 1 on the integration branch `feat/devtools` (ADR-87; T1-T17b, T20, T16 e2e and T19 docs merged, 2026-12-11), not yet on main**; the jobs tab T18 is milestone 2; `TARGET_ENV` prerequisite is on main (#168, #170-#172); ADR-79 accepted; all 15 open questions decided (section 13).
+
 Date: 2026-11-29, against `main` at `cd158a7` (GatoJS `0.48.0`, `next` `16.4.6`, `react` `19.3.1`, `sonner` `^2.0.7`,
-`@opentelemetry/sdk-trace-node` `^2.7.1`). Drafted by an agent for Patryk. **Status: implemented in milestone 1 on the integration branch `feat/devtools` (2026-12-11; the e2e task T16 is in progress, the jobs tab T18 is milestone 2), ADR-79 accepted; decisions as below.** All 15 open
+`@opentelemetry/sdk-trace-node` `^2.7.1`). Drafted by an agent for Patryk. All 15 open
 questions are decided (section 13), per the owner's go-ahead on the recommendations (2026-11-29); the owner may revise. The plan is `docs/plans/2026-12-04-dev-console.md`; section 12 is the outline it expanded.
 **Revised: 2026-12-08 (owner).** Additions: the Commands tab shows the error `code` of ADR-88; the Context tab gains a guard-state block (suspension, session gate, active-admin count, read through `getOrgContext()`); the Modules tab shows `requiresCore` compatibility, the core version and `gatoFormat`, `TARGET_ENV` and configured providers (names and presence only). Redis and S3 connectivity and rate-limit counters are later, after the storage module and the Redis limiter. Execution follows ADR-87 (integration branch `feat/devtools`, one version bump in the final pull request, `gatoFormat` 15). Details: the plan's "Revision 2026-12-08".
 

@@ -1,5 +1,7 @@
 # wa-kit plan 3: moduły `audit-logs`, `api-keys`, `uploads`
 
+Status: **implemented** (#6 `audit-logs`, #7 `api-keys`, #8 `uploads`); the deferred `worker` shipped as the `jobs` module and `legal` as #134. Checked 2026-12-11.
+
 Data: 2026-10-28. Burza mózgów z Jakubem. Źródła: spec [2026-10-26-wa-kit-design.md](2026-10-26-wa-kit-design.md) (sekcja „Moduły opcjonalne v1”, 4.3), plan 2 [2026-10-27-wa-kit-plan-2-cli.md](../plans/2026-10-27-wa-kit-plan-2-cli.md), przegląd kodu dwóch wcześniejszych projektów Web Amigos (projekt A i projekt B) i 21 aplikacji webamigos na GitHubie.
 
 Repozytoria źródłowe: projekt B i projekt A (lokalnie w `_sources/`), projekt D, kolejny wcześniejszy projekt Web Amigos (rejestr celów uploadu i `sharp`: `src/app/api/upload/route.ts`, `src/app/api/download/route.ts`, `src/shared/lib/s3.ts`).

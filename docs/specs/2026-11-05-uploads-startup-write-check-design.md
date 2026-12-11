@@ -1,5 +1,7 @@
 # Sprawdzenia startowe modułów i prawo zapisu dla providera `local`
 
+Status: **not started** — no startup-check seam and no `src/features/storage/startup-check.ts` on main (`src/instrumentation.ts` only verifies env). Checked 2026-12-11.
+
 Data: 2026-11-05. Burza mózgów z Jakubem.
 
 > Pointer (2026-12-09): the provider side of the module `uploads` is now the module `storage` (ADR-91). The startup check is not implemented; when built it belongs in `src/features/storage/startup-check.ts`.
