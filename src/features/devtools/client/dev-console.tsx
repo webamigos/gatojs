@@ -22,6 +22,7 @@ import {
 import { ConsoleButton } from "./button";
 import { messagesForLocale } from "./messages";
 import { ConsolePanel } from "./panel";
+import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
 import { CORE_TABS } from "./tabs";
 import { SettingsTab } from "./tabs/settings-tab";
 
@@ -113,6 +114,8 @@ function ConsoleShell() {
   }, [shortcut]);
 
   useReservedPageSpace(settings.open, panelHeight);
+  useWindowSink();
+  useDevtoolsStream(settings.open);
 
   if (viewportHeight === null) {
     return null;
