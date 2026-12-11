@@ -28,45 +28,43 @@ const LOADING: SnapshotState = { status: "loading" };
 
 function createSnapshotStore() {
   let state: SnapshotState = LOADING;
-  let controller: AbortController | null = null;
-  const listeners = new Set<() => void>();
+  let controller = new AbortController();
+  let notify: () => void = () => undefined;
 
   const publish = (next: SnapshotState) => {
     state = next;
-    listeners.forEach((listener) => listener());
+    notify();
   };
 
   const load = () => {
-    const request = new AbortController();
-    controller = request;
+    const request = controller;
+    const fail = () => {
+      if (controller === request) {
+        publish({ status: "error" });
+      }
+    };
     publish(LOADING);
     fetch(SNAPSHOT_URL, { signal: request.signal })
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("snapshot request failed");
+          fail();
+          return;
         }
-        return (await response.json()) as DevtoolsSnapshot;
+        publish({
+          status: "ready",
+          snapshot: (await response.json()) as DevtoolsSnapshot,
+        });
       })
-      .then((snapshot) => publish({ status: "ready", snapshot }))
-      .catch(() => {
-        if (controller === request) {
-          publish({ status: "error" });
-        }
-      });
+      .catch(fail);
   };
 
   return {
     subscribe(listener: () => void) {
-      listeners.add(listener);
-      if (listeners.size === 1) {
-        load();
-      }
+      notify = listener;
+      load();
       return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          controller?.abort();
-          controller = null;
-        }
+        controller.abort();
+        controller = new AbortController();
       };
     },
     snapshot: () => state,
@@ -179,17 +177,13 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
   );
 }
 
-export function ModulesTab(): ReactNode {
-  const t = useTranslate("modules");
-  const state = useSnapshot();
-
-  if (state.status === "loading") {
-    return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
-  }
-  if (state.status === "error") {
-    return <InlineAlert variant="destructive" title={t("loadError")} />;
-  }
-  const { snapshot } = state;
+function SnapshotView({
+  snapshot,
+  t,
+}: {
+  snapshot: DevtoolsSnapshot;
+  t: Translate;
+}): ReactNode {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <div className="space-y-2">
@@ -217,4 +211,18 @@ export function ModulesTab(): ReactNode {
       </ul>
     </div>
   );
+}
+
+export function ModulesTab(): ReactNode {
+  const t = useTranslate("modules");
+  const state = useSnapshot();
+
+  switch (state.status) {
+    case "loading":
+      return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
+    case "error":
+      return <InlineAlert variant="destructive" title={t("loadError")} />;
+    case "ready":
+      return <SnapshotView snapshot={state.snapshot} t={t} />;
+  }
 }

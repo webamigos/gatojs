@@ -17,10 +17,7 @@ export function SlotsTab(): ReactNode {
   const [thisPageOnly, setThisPageOnly] = useState(true);
   const clearOutline = useRef<(() => void) | null>(null);
 
-  const [watchUnmount] = useState(
-    () => (node: HTMLElement | null) =>
-      node === null ? undefined : () => clearOutline.current?.(),
-  );
+  const [watchUnmount] = useState(() => () => () => clearOutline.current?.());
 
   const rows = useMemo(
     () =>
