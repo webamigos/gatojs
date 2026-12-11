@@ -101,6 +101,22 @@ describe("entry browser", () => {
     ).toBeTruthy();
   });
 
+  it("shows the filter placeholder in English", () => {
+    mountTab("commands", [entry("command", commandData())]);
+
+    expect(screen.getByPlaceholderText("Filter entries")).toBe(
+      screen.getByLabelText("Filter entries"),
+    );
+  });
+
+  it("shows the filter placeholder in Polish", () => {
+    mountTab("commands", [entry("command", commandData())], { locale: "pl" });
+
+    expect(screen.getByPlaceholderText("Filtruj wpisy")).toBe(
+      screen.getByLabelText("Filtruj wpisy"),
+    );
+  });
+
   it("says nothing matches when the filter excludes every entry", () => {
     mountTab("commands", [entry("command", commandData())]);
 

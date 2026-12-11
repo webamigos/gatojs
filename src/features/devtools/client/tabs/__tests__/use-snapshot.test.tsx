@@ -104,6 +104,36 @@ describe("useSnapshot", () => {
     expect(renders).not.toContain("ready");
   });
 
+  it("causes no further render after unmount under StrictMode", async () => {
+    const releases: (() => void)[] = [];
+    installFetch(
+      () =>
+        new Promise((resolve) => {
+          releases.push(() =>
+            resolve({ ok: true, json: async () => SNAPSHOT }),
+          );
+        }),
+    );
+    const renders: string[] = [];
+
+    const { unmount } = renderHook(
+      () => {
+        const state = useSnapshot();
+        renders.push(state.status);
+        return state;
+      },
+      { reactStrictMode: true },
+    );
+    await waitFor(() => expect(releases.length).toBeGreaterThan(0));
+    unmount();
+    const rendersAtUnmount = renders.length;
+    releases.forEach((release) => release());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(renders).toHaveLength(rendersAtUnmount);
+    expect(renders).not.toContain("ready");
+  });
+
   it("aborts the request when unmounted", async () => {
     const fetchMock = installFetch(() => new Promise(() => undefined));
 
