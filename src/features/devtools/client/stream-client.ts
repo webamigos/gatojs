@@ -28,10 +28,7 @@ export interface StreamDeps {
 
 function parseObject(data: string | undefined): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(data ?? "");
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return JSON.parse(data as string) as Record<string, unknown> | null;
   } catch {
     return null;
   }
@@ -47,8 +44,8 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
   const { store, onStatus } = deps;
   let closed = false;
   let source: StreamSource | null = null;
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let polling = false;
 
   const syncEpoch = (epoch: unknown): boolean => {
@@ -116,14 +113,10 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
   };
 
   const stopFallback = (): void => {
-    if (pollTimer !== null) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-    }
-    if (retryTimer !== null) {
-      clearTimeout(retryTimer);
-      retryTimer = null;
-    }
+    clearInterval(pollTimer);
+    pollTimer = undefined;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
   };
 
   const closeSource = (): void => {
@@ -137,17 +130,13 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
     pollTimer ??= setInterval(() => {
       void poll();
     }, POLL_MS);
-    if (retryTimer !== null) {
-      clearTimeout(retryTimer);
-    }
+    clearTimeout(retryTimer);
     retryTimer = setTimeout(() => {
-      retryTimer = null;
       openStream();
     }, RETRY_MS);
   };
 
   function openStream(): void {
-    closeSource();
     const next = new deps.EventSource(
       `${BASE}/stream?since=${store.snapshot().lastSeq}`,
     );

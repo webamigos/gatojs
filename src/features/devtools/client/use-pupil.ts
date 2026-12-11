@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { PUPIL_NARROW_MS } from "../contracts/console-view";
 import { devtoolsEntryStore } from "./entry-store-instance";
+
+let narrow = false;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -11,26 +13,31 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function subscribe(notify: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopListening = devtoolsEntryStore.onAppend(() => {
+    if (prefersReducedMotion()) {
+      return;
+    }
+    clearTimeout(timer);
+    narrow = true;
+    notify();
+    timer = setTimeout(() => {
+      narrow = false;
+      notify();
+    }, PUPIL_NARROW_MS);
+  });
+  return () => {
+    stopListening();
+    clearTimeout(timer);
+    narrow = false;
+  };
+}
+
 export function useNarrowPupil(): boolean {
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const stopListening = devtoolsEntryStore.onAppend(() => {
-      if (prefersReducedMotion()) {
-        return;
-      }
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-      setNarrow(true);
-      timer = setTimeout(() => setNarrow(false), PUPIL_NARROW_MS);
-    });
-    return () => {
-      stopListening();
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-  return narrow;
+  return useSyncExternalStore(
+    subscribe,
+    () => narrow,
+    () => false,
+  );
 }

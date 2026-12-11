@@ -120,46 +120,37 @@ export function filterEntries(
         return false;
       }
     }
-    return text === "" || JSON.stringify(entry).toLowerCase().includes(text);
+    return JSON.stringify(entry).toLowerCase().includes(text);
   });
 }
 
-function fieldsOf(entry: DevtoolsEntry): Record<string, unknown> {
-  return typeof entry.data === "object" && entry.data !== null
-    ? (entry.data as Record<string, unknown>)
-    : {};
-}
-
 function isFailure(entry: DevtoolsEntry): boolean {
-  const data = fieldsOf(entry);
+  const data = entry.data as Record<string, unknown> | null;
   switch (entry.kind) {
     case "command":
-      return data.success === false;
-    case "event": {
-      const subscribers = Array.isArray(data.subscribers)
-        ? (data.subscribers as { outcome?: unknown }[])
-        : [];
+      return data?.success === false;
+    case "event":
       return (
-        (data.rejected !== null && data.rejected !== undefined) ||
-        subscribers.some((subscriber) => subscriber.outcome === "error")
+        Boolean(data?.rejected) ||
+        (data?.subscribers as { outcome?: unknown }[] | undefined)?.some(
+          (subscriber) => subscriber.outcome === "error",
+        ) === true
       );
-    }
     case "tenant-scope":
-      return data.outcome === "refused";
+      return data?.outcome === "refused";
     case "log":
-      return data.level === "error";
-    default:
-      return false;
+      return data?.level === "error";
   }
+  return false;
 }
 
 function toQueryEntry(entry: DevtoolsEntry) {
-  const data = fieldsOf(entry);
+  const data = entry.data as Record<string, unknown> | null;
   return {
     requestId: entry.requestId,
-    sql: typeof data.sql === "string" ? data.sql : "",
+    sql: String(data?.sql),
     durationMs:
-      typeof data.durationMs === "number"
+      typeof data?.durationMs === "number"
         ? data.durationMs
         : (entry.durationMs ?? 0),
   };
