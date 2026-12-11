@@ -66,9 +66,16 @@ function ConsoleShell() {
   const updateSettings = store.update;
   const returnFocus = useRef<HTMLElement | null>(null);
   const previouslyOpen = useRef(settings.open);
+  const openedByUser = useRef(false);
   const [buttonHidden, setButtonHidden] = useState(false);
 
   useEffect(() => {
+    if (settings.open && openedByUser.current) {
+      document
+        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus();
+    }
+    openedByUser.current = false;
     if (!settings.open && previouslyOpen.current) {
       const remembered = returnFocus.current;
       returnFocus.current = null;
@@ -113,6 +120,7 @@ function ConsoleShell() {
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
         const active = document.activeElement;
+        openedByUser.current = true;
         returnFocus.current =
           !store.getSnapshot().open && active !== document.body
             ? (active as HTMLElement)
@@ -146,7 +154,10 @@ function ConsoleShell() {
       <ConsoleButton
         bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
         viewportHeight={viewportHeight}
-        onOpen={() => applyPanel(togglePanel(panel))}
+        onOpen={() => {
+          openedByUser.current = true;
+          applyPanel(togglePanel(panel));
+        }}
         onMove={(buttonOffset) =>
           updateSettings((current) => ({ ...current, buttonOffset }))
         }

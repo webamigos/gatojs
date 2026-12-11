@@ -39,7 +39,6 @@ function watchOverflow(instance: HTMLElement | null) {
 function scrollTabIntoView(instance: HTMLElement | null) {
   const tab = instance as HTMLElement;
   tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  tab.focus();
   return () => undefined;
 }
 
@@ -81,6 +80,7 @@ export function ConsolePanel({
     if (target !== null) {
       event.preventDefault();
       onSelectTab(tabs[target].id);
+      document.getElementById(`gato-devtools-tab-${tabs[target].id}`)?.focus();
     }
   };
 
