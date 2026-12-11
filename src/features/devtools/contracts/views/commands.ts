@@ -34,10 +34,6 @@ export type CommandFailureView = {
   legacy: boolean;
 };
 
-function stepDuration(step: DataRecord): number | null {
-  return typeof step.durationMs === "number" ? step.durationMs : null;
-}
-
 function subtitleOf(data: DataRecord): ViewMessage {
   if (data.success === true) {
     return {
@@ -71,7 +67,7 @@ export function commandSteps(entry: DevtoolsEntry): CommandStepView[] {
   const data = recordOf(entry.data);
   return recordsIn(data.steps).map((step) => ({
     name: textOf(step.name),
-    durationLabel: durationLabel(stepDuration(step)),
+    durationLabel: durationLabel(step.durationMs),
     changed: step.changed === true,
     failed: data.success !== true && step.name === data.failedAt,
   }));

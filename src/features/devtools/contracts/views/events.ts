@@ -29,9 +29,7 @@ export function eventSubscribers(entry: DevtoolsEntry): EventSubscriberView[] {
     id: textOf(subscriber.id),
     module: textOf(subscriber.module),
     outcome: subscriber.outcome as EventSubscriberView["outcome"],
-    durationLabel: durationLabel(
-      typeof subscriber.durationMs === "number" ? subscriber.durationMs : null,
-    ),
+    durationLabel: durationLabel(subscriber.durationMs),
     error: isDataRecord(subscriber.error)
       ? textOrNull(subscriber.error.message)
       : null,

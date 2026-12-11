@@ -64,7 +64,12 @@ function EntryRow({
   );
 }
 
-type CopyStatus = "copied" | "failed" | null;
+type CopyStatus = "copied" | "failed";
+
+const COPY_STATUS_MESSAGE: Record<CopyStatus, string> = {
+  copied: "copied",
+  failed: "copyFailed",
+};
 
 function EntryDetails({
   entry,
@@ -74,7 +79,7 @@ function EntryDetails({
   children: ReactNode;
 }) {
   const t = useTranslations("entries");
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>(null);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus | null>(null);
 
   const copy = async () => {
     try {
@@ -90,7 +95,7 @@ function EntryDetails({
       <div className="flex items-center justify-end gap-2">
         {copyStatus === null ? null : (
           <span role="status" className="text-xs text-muted-foreground">
-            {t(copyStatus === "copied" ? "copied" : "copyFailed")}
+            {t(COPY_STATUS_MESSAGE[copyStatus])}
           </span>
         )}
         <Button variant="outline" size="sm" onClick={() => void copy()}>
