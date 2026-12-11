@@ -215,3 +215,21 @@ describe("devtoolsGuardState guards", () => {
     expect(userQueryCount()).toBe(0);
   });
 });
+
+describe("devtoolsGuardState dependency failure", () => {
+  it("returns the guard-state-failed code when the user read rejects with an uncoded error", async () => {
+    signInAsMember();
+    mocks.userFindUnique.mockRejectedValue(new Error("connection lost"));
+    mocks.userFindFirst.mockRejectedValue(new Error("connection lost"));
+    mocks.userFindMany.mockRejectedValue(new Error("connection lost"));
+    mocks.queryRaw.mockRejectedValue(new Error("connection lost"));
+
+    const result = await devtoolsGuardState();
+
+    expect(result).toEqual({
+      success: false,
+      code: "devtools.guard-state-failed",
+      error: "devtools.guard-state-failed",
+    });
+  });
+});

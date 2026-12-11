@@ -177,4 +177,63 @@ describe("guardRows", () => {
     expect(keysOf("pl")).toEqual(keysOf("en"));
     expect(keysOf("en").length).toBeGreaterThan(0);
   });
+
+  it("returns the full row list for an authoritative page in English", () => {
+    expect(guardRows(guardState(), en)).toEqual([
+      { label: "Suspension", value: "not suspended", tone: "ok" },
+      {
+        label: "Session gate",
+        value: "authoritative (database)",
+        tone: "ok",
+      },
+      { label: "Page", value: "/admin/users", tone: "ok" },
+      { label: "Active admins", value: "2", tone: "ok" },
+    ]);
+  });
+
+  it("returns the cookie cache session gate row for a non-authoritative page in English", () => {
+    expect(
+      guardRows(
+        guardState({
+          sessionGate: { authoritative: false, path: "/dashboard" },
+        }),
+        en,
+      ),
+    ).toEqual([
+      { label: "Suspension", value: "not suspended", tone: "ok" },
+      { label: "Session gate", value: "cookie cache", tone: "ok" },
+      { label: "Page", value: "/dashboard", tone: "ok" },
+      { label: "Active admins", value: "2", tone: "ok" },
+    ]);
+  });
+
+  it("returns the full row list in Polish for both session gate branches", () => {
+    expect(guardRows(guardState(), pl)).toEqual([
+      { label: "Zawieszenie", value: "niezawieszony", tone: "ok" },
+      {
+        label: "Bramka sesji",
+        value: "autorytatywna (baza danych)",
+        tone: "ok",
+      },
+      { label: "Strona", value: "/admin/users", tone: "ok" },
+      { label: "Aktywni administratorzy", value: "2", tone: "ok" },
+    ]);
+    expect(
+      guardRows(
+        guardState({
+          sessionGate: { authoritative: false, path: "/dashboard" },
+        }),
+        pl,
+      ),
+    ).toEqual([
+      { label: "Zawieszenie", value: "niezawieszony", tone: "ok" },
+      {
+        label: "Bramka sesji",
+        value: "pamięć podręczna ciasteczka",
+        tone: "ok",
+      },
+      { label: "Strona", value: "/dashboard", tone: "ok" },
+      { label: "Aktywni administratorzy", value: "2", tone: "ok" },
+    ]);
+  });
 });
