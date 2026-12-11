@@ -165,7 +165,7 @@ describe("Logs tab level select", () => {
     expect(select.value).toBe("debug");
     expect(select.selectedIndex).toBe(0);
     expect(select.selectedOptions).toHaveLength(1);
-    expect(select.selectedOptions[0].textContent).toBe("Debug");
+    expect(select.selectedOptions[0].textContent).toBe("All levels");
     expect(Array.from(select.options).map((option) => option.value)).toEqual([
       "debug",
       "info",
