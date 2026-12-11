@@ -45,7 +45,7 @@ Decisions made during implementation, beyond the plan:
 - A request page is attributed from the root span's path, not from the referer.
 - Console traffic under `/api/gato/devtools` is never recorded.
 - Next 16.5 root spans carry no server-action id, so an action is grouped by the trace, not named by the span.
-- A command's `durationMs` is the sum of its step durations (the owner confirms).
+- A command's `durationMs` is the sum of its step durations (confirmed by the owner on 2026-12-11).
 - When the buffer epoch changes (a dev server restart, `next.config.ts` edit), browser-recorded entries are kept.
 - "Pause view" freezes what the panel shows; the stream and the buffer keep filling.
 - A malformed entry is skipped, never thrown.
