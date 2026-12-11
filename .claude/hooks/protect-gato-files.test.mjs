@@ -908,3 +908,19 @@ test("the CLI does not ask about a .gato/state.json in a sibling directory that 
       }),
     );
   }));
+
+test("an edit of src/devtools.generated.ts is blocked as generated", () => {
+  withProject(state, ({ project }) => {
+    writeFile(
+      project,
+      "src/devtools.generated.ts",
+      `${GENERATED_HEAD}\nexport const moduleDevtoolsTabs: never[] = [];\n`,
+    );
+    for (const toolName of ["Edit", "Write"]) {
+      assertBlocked(
+        runInProject(project, "src/devtools.generated.ts", toolName),
+        "src/devtools.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      );
+    }
+  });
+});

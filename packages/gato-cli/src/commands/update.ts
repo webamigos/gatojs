@@ -437,7 +437,7 @@ export async function update(
   if (!options.dryRun) {
     await assertCleanTree(projectDir);
   }
-  const overlay = await migrationOverlay(projectDir, options.cliVersion);
+  const overlay = await migrationOverlay(projectDir, options.cliVersion, state);
   const migrationSteps = [...project.steps, ...overlay.steps];
   const migrating = migrationSteps.length > 0;
   const names = {

@@ -114,6 +114,7 @@ export const extensionPoints = {
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "stable", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
     { key: "uploads.orphans-daily", module: "uploads", stability: "stable", description: "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default" },
   ],
+  devtoolsTabs: [],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "organizations" | "storage" | "uploads" | "users";
