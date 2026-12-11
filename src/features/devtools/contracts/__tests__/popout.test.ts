@@ -56,7 +56,9 @@ describe("openPopout", () => {
 
   it("reuses the same window name on a second call", () => {
     const popup = { closed: false } as Window;
-    const open = vi.fn(() => popup);
+    const open = vi.fn(
+      (_url: string, _name: string, _features: string): Window | null => popup,
+    );
 
     openPopout({ open }, "/en/gato-devtools");
     openPopout({ open }, "/en/gato-devtools");
@@ -70,7 +72,9 @@ describe("openPopout", () => {
   });
 
   it("passes the given url through untouched", () => {
-    const open = vi.fn(() => null);
+    const open = vi.fn(
+      (_url: string, _name: string, _features: string): Window | null => null,
+    );
 
     openPopout({ open }, "/en/gato-devtools?x=1");
 

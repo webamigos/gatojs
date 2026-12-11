@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestIntlProvider } from "@/test/intl";
 import { removeDevtoolsSink } from "@/shared/lib/devtools/probe";
@@ -105,17 +105,19 @@ describe("DevConsolePopout", () => {
   it("renders translated tabs for pl", () => {
     mount("pl");
 
-    expect(screen.getByRole("tab", { name: "Polecenia" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Komendy" })).toBeTruthy();
   });
 
-  it("opens its own event stream", () => {
+  it("opens its own event stream", async () => {
     mount();
 
-    expect(
-      FakeEventSource.instances.some((source) =>
-        source.url.startsWith("/api/gato/devtools/stream"),
-      ),
-    ).toBe(true);
+    await waitFor(() =>
+      expect(
+        FakeEventSource.instances.some((source) =>
+          source.url.startsWith("/api/gato/devtools/stream"),
+        ),
+      ).toBe(true),
+    );
   });
 
   it("listens on the gato-devtools channel", () => {
