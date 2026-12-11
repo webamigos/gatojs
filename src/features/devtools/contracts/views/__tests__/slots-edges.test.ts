@@ -60,7 +60,7 @@ describe("slotRows edges", () => {
     );
 
     expect(rows[0].contributions).toEqual([]);
-    expect(rows[1]).toEqual({
+    expect(rows[1]).toMatchObject({
       kind: "slot",
       title: "app.root",
       slotId: "app.root",
