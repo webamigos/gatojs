@@ -74,7 +74,7 @@ function RequestItem({
       : detail.route;
   const detailsId = useId();
   return (
-    <li role="none">
+    <li>
       <button
         type="button"
         aria-expanded={open}
