@@ -82,11 +82,21 @@ export function queryRow(
     : sqlRow(entry, hints);
 }
 
+function isListedKind(entry: DevtoolsEntry): boolean {
+  return entry.kind === "query" || entry.kind === "tenant-scope";
+}
+
+function hasWellFormedSql(entry: DevtoolsEntry): boolean {
+  return (
+    entry.kind !== "query" ||
+    typeof dataOf<QueryEntryData>(entry).sql === "string"
+  );
+}
+
 export function databaseRows(entries: DevtoolsEntry[]): DatabaseRow[] {
   const listed = entries.filter(
     (entry) =>
-      (entry.kind === "query" || entry.kind === "tenant-scope") &&
-      hasRecordData(entry),
+      isListedKind(entry) && hasRecordData(entry) && hasWellFormedSql(entry),
   );
   const queries = listed.filter((entry) => entry.kind === "query");
   const hints = queryHints(
@@ -102,6 +112,7 @@ export function databaseRows(entries: DevtoolsEntry[]): DatabaseRow[] {
 export function refusalCount(entries: DevtoolsEntry[]): number {
   return entries.filter(
     (entry) =>
+      entry.kind === "tenant-scope" &&
       hasRecordData(entry) &&
       dataOf<TenantScopeEntryData>(entry).outcome === "refused",
   ).length;

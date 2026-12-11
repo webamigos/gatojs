@@ -49,6 +49,7 @@ export function logRows(entries: DevtoolsEntry[], minimum: LogLevel): LogRow[] {
       .filter(
         (entry) =>
           hasRecordData(entry) &&
+          typeof dataOf<LogEntryData>(entry).message === "string" &&
           LOG_LEVELS.indexOf(dataOf<LogEntryData>(entry).level) >= floor,
       )
       .map(logRow),

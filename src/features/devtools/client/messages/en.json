@@ -60,17 +60,35 @@
   },
   "requests": {
     "empty": "No requests recorded yet",
-    "noRelated": "No related entries"
+    "noRelated": "No related entries",
+    "detail": {
+      "action": "action {id}"
+    },
+    "statusLabel": "Status {status}",
+    "kinds": {
+      "command": "Command",
+      "event": "Event",
+      "permission": "Permission",
+      "query": "Query",
+      "log": "Log",
+      "tenant-scope": "Tenant scope"
+    }
   },
   "logs": {
     "empty": "No logs recorded yet",
     "noMatch": "No logs at this level",
     "level": "Level",
-    "levels": {
+    "levelBadge": {
       "debug": "Debug",
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "thresholds": {
+      "debug": "All levels",
+      "info": "Info and above",
+      "warn": "Warn and above",
+      "error": "Error only"
     }
   }
 }

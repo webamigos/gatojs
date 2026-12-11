@@ -49,7 +49,7 @@ export function LogsTab() {
         >
           {LOG_LEVELS.map((option) => (
             <option key={option} value={option}>
-              {t(`levels.${option}`)}
+              {t(`thresholds.${option}`)}
             </option>
           ))}
         </select>
@@ -61,7 +61,9 @@ export function LogsTab() {
           {rows.map((row) => (
             <li key={row.seq} className="flex flex-col gap-0.5 py-1.5">
               <div className="flex items-center gap-2">
-                <Badge variant={TONE_VARIANT[row.tone]}>{row.level}</Badge>
+                <Badge variant={TONE_VARIANT[row.tone]}>
+                  {t(`levelBadge.${row.level}`)}
+                </Badge>
                 <span className="min-w-0 break-words text-xs text-foreground">
                   {row.message}
                 </span>

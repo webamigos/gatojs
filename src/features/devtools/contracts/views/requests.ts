@@ -9,13 +9,16 @@ import {
   newestFirst,
 } from "./entry-data";
 
+export type RequestDetail =
+  { kind: "route"; route: string } | { kind: "action"; id: string };
+
 export interface RequestRow {
   seq: number;
   requestId: string | null;
   title: string;
   status: string | null;
   duration: string | null;
-  detail: string | null;
+  detail: RequestDetail | null;
 }
 
 export interface RequestChildRow {
@@ -24,8 +27,11 @@ export interface RequestChildRow {
   label: string;
 }
 
-function requestDetail(data: RequestEntryData): string | null {
-  return data.actionId === null ? data.route : `action ${data.actionId}`;
+function requestDetail(data: RequestEntryData): RequestDetail | null {
+  if (data.actionId !== null) {
+    return { kind: "action", id: data.actionId };
+  }
+  return data.route === null ? null : { kind: "route", route: data.route };
 }
 
 export function requestRow(entry: DevtoolsEntry): RequestRow {
