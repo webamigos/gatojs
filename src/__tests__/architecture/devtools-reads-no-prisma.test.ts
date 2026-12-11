@@ -20,15 +20,29 @@ function productionFiles(directory: string): string[] {
 
 const forbidden = /["'](@\/shared\/lib\/prisma|@\/generated\/prisma)[^"']*["']/;
 
+const prismaAllowList: Record<string, string> = {
+  "src/features/devtools/services/guard-state.ts":
+    "reads the User role behind getOrgContext and the service-mode guard",
+};
+
 describe("devtools stays off Prisma", () => {
+  it("allows Prisma in exactly one file", () => {
+    expect(Object.keys(prismaAllowList)).toEqual([
+      "src/features/devtools/services/guard-state.ts",
+    ]);
+  });
+
   it("has production files to check", () => {
     expect(productionFiles(devtoolsRoot).length).toBeGreaterThan(5);
   });
 
   it("imports neither the Prisma client nor the generated types", () => {
     const offenders = productionFiles(devtoolsRoot)
-      .filter((file) => forbidden.test(fs.readFileSync(file, "utf8")))
-      .map((file) => path.relative(repoRoot, file));
+      .map((file) => path.relative(repoRoot, file))
+      .filter((relative) => !(relative in prismaAllowList))
+      .filter((relative) =>
+        forbidden.test(fs.readFileSync(path.join(repoRoot, relative), "utf8")),
+      );
 
     expect(offenders).toEqual([]);
   });
