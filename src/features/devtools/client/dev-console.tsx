@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { usePathname } from "next/navigation";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -18,6 +19,7 @@ import {
   togglePanel,
   type PanelState,
 } from "../contracts/layout";
+import { entriesForView } from "../contracts/console-view";
 import { unseenSeverity } from "../contracts/entry-store";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
@@ -33,6 +35,7 @@ import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
 import { useNarrowPupil } from "./use-pupil";
 import { useStoreSnapshot } from "./use-entries";
 import { CORE_TABS } from "./tabs";
+import { TabErrorBoundary } from "./tabs/tab-error-boundary";
 import { SettingsTab } from "./tabs/settings-tab";
 
 export type DevConsoleProps = { targetEnv: string; locale: string };
@@ -86,6 +89,7 @@ function ConsoleShell() {
   const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
   const narrowPupil = useNarrowPupil();
   const entrySnapshot = useStoreSnapshot();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!settings.open && previouslyOpen.current) {
@@ -170,8 +174,15 @@ function ConsoleShell() {
     return null;
   }
 
+  const visibleEntries = entriesForView(entrySnapshot.entries, view, {
+    pathname: pathname ?? "",
+  });
   const tabs = [
-    ...CORE_TABS.map((tab) => ({ id: tab.id, label: t(tab.id) })),
+    ...CORE_TABS.map((tab) => ({
+      id: tab.id,
+      label: t(tab.id),
+      errorCount: tab.errorCount?.(visibleEntries) ?? 0,
+    })),
     { id: SETTINGS_TAB_ID, label: t(SETTINGS_TAB_ID) },
   ];
   const activeTab = tabs.some((tab) => tab.id === settings.activeTab)
@@ -240,7 +251,9 @@ function ConsoleShell() {
         />
       ) : (
         <ConsoleViewContext.Provider value={view}>
-          <ActiveCoreTab />
+          <TabErrorBoundary key={activeTab}>
+            <ActiveCoreTab />
+          </TabErrorBoundary>
         </ConsoleViewContext.Provider>
       )}
     </ConsolePanel>

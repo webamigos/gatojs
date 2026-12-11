@@ -1,7 +1,13 @@
 import type { ComponentType } from "react";
+import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import { failedCommandCount } from "../../contracts/views/error-counts";
+import { CommandsTab } from "./commands";
+import { ContextTabRoute } from "./context";
 import { DatabaseTab } from "./database";
 import { EmptyTab } from "./empty-tab";
+import { EventsTab } from "./events";
 import { LogsTab } from "./logs";
+import { PermissionsTab } from "./permissions";
 import { RequestsTab } from "./requests";
 
 export const CORE_TAB_IDS = [
@@ -18,15 +24,24 @@ export const CORE_TAB_IDS = [
 
 export type CoreTabId = (typeof CORE_TAB_IDS)[number];
 
-export type TabDefinition = { id: string; component: ComponentType };
+export type TabDefinition = {
+  id: string;
+  component: ComponentType;
+  errorCount?: (entries: DevtoolsEntry[]) => number;
+};
 
-const IMPLEMENTED_TABS: Partial<Record<CoreTabId, ComponentType>> = {
-  database: DatabaseTab,
-  requests: RequestsTab,
-  logs: LogsTab,
+const TABS_BY_ID: Partial<Record<CoreTabId, Omit<TabDefinition, "id">>> = {
+  commands: { component: CommandsTab, errorCount: failedCommandCount },
+  events: { component: EventsTab },
+  context: { component: ContextTabRoute },
+  permissions: { component: PermissionsTab },
+  database: { component: DatabaseTab },
+  requests: { component: RequestsTab },
+  logs: { component: LogsTab },
 };
 
 export const CORE_TABS: readonly TabDefinition[] = CORE_TAB_IDS.map((id) => ({
   id,
-  component: IMPLEMENTED_TABS[id] ?? EmptyTab,
+  component: EmptyTab,
+  ...TABS_BY_ID[id],
 }));

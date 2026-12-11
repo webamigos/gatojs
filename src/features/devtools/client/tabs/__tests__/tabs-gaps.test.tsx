@@ -45,14 +45,7 @@ describe("tab registry", () => {
   });
 
   it("keeps the tabs of other groups on the placeholder", () => {
-    for (const id of [
-      "commands",
-      "events",
-      "context",
-      "permissions",
-      "modules",
-      "slots",
-    ]) {
+    for (const id of ["modules", "slots"]) {
       expect(componentOf(id)).toBe(EmptyTab);
     }
   });
