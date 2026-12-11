@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
+import { useId, useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
 import type { Severity } from "../contracts/entry-store";
 import { BUTTON_SIZE, clampButtonOffset } from "../contracts/layout";
@@ -31,6 +31,8 @@ export function ConsoleButton({
   narrowPupil = false,
 }: ConsoleButtonProps) {
   const t = useTranslations("button");
+  const statusText = status === "error" ? t("statusError") : t("statusHint");
+  const statusId = useId();
   const drag = useRef<DragState | null>(null);
   const suppressClick = useRef(false);
 
@@ -72,6 +74,7 @@ export function ConsoleButton({
       type="button"
       data-gato-devtools-button
       data-gato-devtools
+      aria-describedby={status === null ? undefined : statusId}
       data-pupil={narrowPupil ? "narrow" : "normal"}
       aria-label={t("open")}
       title={t("open")}
@@ -92,9 +95,14 @@ export function ConsoleButton({
     >
       <GatoEye variant="brand" className="size-full" narrow={narrowPupil} />
       {status === null ? null : (
+        <span id={statusId} className="sr-only">
+          {statusText}
+        </span>
+      )}
+      {status === null ? null : (
         <span
           role="img"
-          aria-label={status === "error" ? t("statusError") : t("statusHint")}
+          aria-label={statusText}
           className={
             status === "error"
               ? "absolute -top-0.5 -right-0.5 size-3 rounded-full bg-red-500 ring-2 ring-[#13111C]"

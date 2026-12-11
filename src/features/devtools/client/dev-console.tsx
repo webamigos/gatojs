@@ -80,14 +80,11 @@ function ConsoleShell() {
   );
   const updateSettings = store.update;
   const [buttonHidden, setButtonHidden] = useState(false);
-  const [seenSeq, setSeenSeq] = useState(0);
+  const [seenAt, setSeenAt] = useState<string | null>(null);
   const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
   const narrowPupil = useNarrowPupil();
   const entrySnapshot = useStoreSnapshot();
-  const markSeen = useCallback(
-    () => setSeenSeq(devtoolsEntryStore.snapshot().lastSeq),
-    [],
-  );
+  const markSeen = useCallback(() => setSeenAt(new Date().toISOString()), []);
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(
@@ -124,9 +121,7 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
-        if (store.getSnapshot().open) {
-          markSeen();
-        }
+        markSeen();
         updateSettings((current) => ({ ...current, open: !current.open }));
       }
     };
@@ -158,7 +153,7 @@ function ConsoleShell() {
 
   useReservedPageSpace(settings.open, panelHeight);
   useWindowSink();
-  useDevtoolsStream(settings.open);
+  useDevtoolsStream();
 
   if (viewportHeight === null) {
     return null;
@@ -180,9 +175,12 @@ function ConsoleShell() {
       <ConsoleButton
         bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
         viewportHeight={viewportHeight}
-        status={unseenSeverity(entrySnapshot.entries, seenSeq)}
+        status={unseenSeverity(entrySnapshot.entries, seenAt)}
         narrowPupil={narrowPupil}
-        onOpen={() => applyPanel(togglePanel(panel))}
+        onOpen={() => {
+          markSeen();
+          applyPanel(togglePanel(panel));
+        }}
         onMove={(buttonOffset) =>
           updateSettings((current) => ({ ...current, buttonOffset }))
         }

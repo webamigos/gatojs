@@ -31,6 +31,14 @@ export interface RequestGroup {
   entries: DevtoolsEntry[];
 }
 
+function isBrowserRecord(entry: DevtoolsEntry): boolean {
+  return entry.seq < 0;
+}
+
+function byTimeThenSeq(a: DevtoolsEntry, b: DevtoolsEntry): number {
+  return Number(a.at > b.at) - Number(a.at < b.at) || a.seq - b.seq;
+}
+
 function countKinds(entries: DevtoolsEntry[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const entry of entries) {
@@ -44,6 +52,7 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
   let entries: DevtoolsEntry[] = [];
   let lastSeq = 0;
   let cached: EntryStoreSnapshot | null = null;
+  const serverSeqs = new Set<number>();
   const listeners = new Set<() => void>();
   const appendListeners = new Set<(entries: DevtoolsEntry[]) => void>();
 
@@ -56,19 +65,30 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
 
   return {
     append(incoming) {
-      const merged = [...entries, ...incoming].sort((a, b) => a.seq - b.seq);
-      entries = merged.slice(Math.max(0, merged.length - options.maxEntries));
+      const fresh: DevtoolsEntry[] = [];
       for (const entry of incoming) {
+        if (isBrowserRecord(entry) || !serverSeqs.has(entry.seq)) {
+          serverSeqs.add(entry.seq);
+          fresh.push(entry);
+        }
+      }
+      if (fresh.length === 0) {
+        return;
+      }
+      const merged = [...entries, ...fresh].sort(byTimeThenSeq);
+      entries = merged.slice(Math.max(0, merged.length - options.maxEntries));
+      for (const entry of fresh) {
         lastSeq = Math.max(lastSeq, entry.seq);
       }
       changed();
       for (const listener of [...appendListeners]) {
-        listener(incoming);
+        listener(fresh);
       }
     },
     reset(nextEpoch) {
       epoch = nextEpoch;
-      entries = [];
+      entries = entries.filter(isBrowserRecord);
+      serverSeqs.clear();
       lastSeq = 0;
       changed();
     },
@@ -161,9 +181,11 @@ function toQueryEntry(entry: DevtoolsEntry) {
 
 export function unseenSeverity(
   entries: DevtoolsEntry[],
-  lastSeenSeq: number,
+  lastSeenAt: string | null,
 ): Severity | null {
-  const unseen = entries.filter((entry) => entry.seq > lastSeenSeq);
+  const unseen = entries.filter(
+    (entry) => lastSeenAt === null || entry.at > lastSeenAt,
+  );
   if (unseen.some(isFailure)) {
     return "error";
   }

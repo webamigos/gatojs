@@ -47,6 +47,13 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let polling = false;
+  let live = false;
+
+  const reportWhileFallingBack = (status: StreamStatus): void => {
+    if (!live) {
+      onStatus(status);
+    }
+  };
 
   const syncEpoch = (epoch: unknown): boolean => {
     if (typeof epoch !== "string") {
@@ -69,7 +76,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
       const response = await deps.fetch(`${BASE}/session`, { method: "POST" });
       return response.ok;
     } catch {
-      onStatus("unreachable");
+      reportWhileFallingBack("unreachable");
       return false;
     }
   };
@@ -91,7 +98,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
         return;
       }
       if (!response.ok) {
-        onStatus("unreachable");
+        reportWhileFallingBack("unreachable");
         return;
       }
       const body = (await response.json()) as {
@@ -101,12 +108,12 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
       if (closed) {
         return;
       }
-      onStatus("polling");
+      reportWhileFallingBack("polling");
       if (!syncEpoch(body.epoch) && Array.isArray(body.entries)) {
         store.append(body.entries as DevtoolsEntry[]);
       }
     } catch {
-      onStatus("unreachable");
+      reportWhileFallingBack("unreachable");
     } finally {
       polling = false;
     }
@@ -126,6 +133,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
 
   const fallBack = (): void => {
     closeSource();
+    live = false;
     onStatus("polling");
     pollTimer ??= setInterval(() => {
       void poll();
@@ -143,6 +151,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
     source = next;
     next.addEventListener("open", () => {
       stopFallback();
+      live = true;
       onStatus("live");
     });
     next.addEventListener("hello", (event) => {

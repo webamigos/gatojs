@@ -11,8 +11,8 @@
     "maximize": "Maksymalizuj konsolę",
     "restore": "Przywróć rozmiar konsoli",
     "resize": "Zmień wysokość konsoli",
-    "pause": "Wstrzymaj zbieranie",
-    "resume": "Wznów zbieranie",
+    "pause": "Wstrzymaj widok",
+    "resume": "Wznów widok",
     "clear": "Wyczyść wpisy",
     "thisPageOnly": "Tylko ta strona"
   },

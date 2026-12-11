@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useContext, useMemo, useSyncExternalStore } from "react";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { entriesForView } from "../contracts/console-view";
@@ -13,7 +14,7 @@ export function useEntries(kind?: string): DevtoolsEntry[] {
     devtoolsEntryStore.snapshot,
     devtoolsEntryStore.snapshot,
   );
-  const pathname = view.thisPageOnly ? window.location.pathname : "";
+  const pathname = usePathname();
   return useMemo(
     () => entriesForView(entries, view, { kind, pathname }),
     [entries, view, kind, pathname],
