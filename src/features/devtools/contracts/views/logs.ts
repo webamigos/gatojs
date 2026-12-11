@@ -6,6 +6,8 @@ export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+export const DEFAULT_LOG_LEVEL: LogLevel = "debug";
+
 export interface LogRow {
   seq: number;
   level: LogLevel;
@@ -46,7 +48,6 @@ export function logRows(entries: DevtoolsEntry[], minimum: LogLevel): LogRow[] {
     entries
       .filter(
         (entry) =>
-          entry.kind === "log" &&
           LOG_LEVELS.indexOf(dataOf<LogEntryData>(entry).level) >= floor,
       )
       .map(logRow),

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
+  DEFAULT_LOG_LEVEL,
   LOG_LEVELS,
   isLogLevel,
   logRows,
@@ -23,7 +24,7 @@ export function LogsTab() {
   const t = useTranslations("logs");
   const selectId = useId();
   const entries = useEntries("log");
-  const [level, setLevel] = useState<LogLevel>("debug");
+  const [level, setLevel] = useState<LogLevel>(DEFAULT_LOG_LEVEL);
   const rows = useMemo(() => logRows(entries, level), [entries, level]);
 
   if (entries.length === 0) {
