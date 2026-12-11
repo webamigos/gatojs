@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { devtoolsEntryStore } from "./entry-store-instance";
 import { connectDevtoolsStream, type StreamStatus } from "./stream-client";
 import { installWindowSink } from "./window-sink";
@@ -25,8 +25,14 @@ function subscribeToStream(notify: () => void): () => void {
   return connection.close;
 }
 
+function subscribeToWindowSink(): () => void {
+  return installWindowSink(devtoolsEntryStore);
+}
+
+const noSnapshot = (): null => null;
+
 export function useWindowSink(): void {
-  useEffect(() => installWindowSink(devtoolsEntryStore), []);
+  useSyncExternalStore(subscribeToWindowSink, noSnapshot, noSnapshot);
 }
 
 export function useDevtoolsStream(): StreamStatus {

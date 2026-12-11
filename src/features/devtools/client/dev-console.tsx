@@ -18,7 +18,6 @@ import {
   togglePanel,
   type PanelState,
 } from "../contracts/layout";
-import { LIVE_VIEW } from "../contracts/console-view";
 import { unseenSeverity } from "../contracts/entry-store";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
@@ -159,10 +158,7 @@ function ConsoleShell() {
       current === null ? devtoolsEntryStore.snapshot().entries : null,
     );
   const view = useMemo(
-    () =>
-      frozen === null && !settings.thisPageOnly
-        ? LIVE_VIEW
-        : { frozen, thisPageOnly: settings.thisPageOnly },
+    () => ({ frozen, thisPageOnly: settings.thisPageOnly }),
     [frozen, settings.thisPageOnly],
   );
 
