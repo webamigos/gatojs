@@ -69,4 +69,17 @@ describe("console button status", () => {
       "narrow",
     );
   });
+
+  it("renders no status text element for a null status", () => {
+    const { container } = mount({ status: null });
+
+    expect(container.querySelector(".sr-only")).toBeNull();
+    expect(screen.getByRole("button").textContent).toBe("");
+  });
+
+  it("renders the status text element for an error status", () => {
+    const { container } = mount({ status: "error" });
+
+    expect(container.querySelector(".sr-only")?.textContent).toBe("New errors");
+  });
 });

@@ -323,3 +323,49 @@ describe("panel header: view edge cases", () => {
     expect(shown()).toEqual(["2:/pl/users"]);
   });
 });
+
+describe("panel header: pause then clear", () => {
+  it("shows an empty list, not the old entries, and hides new ones until resume", async () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/pl/users"));
+    fireEvent.click(screen.getByRole("button", { name: "Pause view" }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear entries" }));
+    });
+    expect(shown()).toEqual([]);
+
+    append(entry(3, "/pl/users"));
+    expect(shown()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume view" }));
+    expect(shown()).toEqual(["3:/pl/users"]);
+  });
+});
+
+describe("panel header: action titles", () => {
+  const titleOf = (name: string) =>
+    screen.getByRole("button", { name }).getAttribute("title");
+
+  it("titles the actions in English", () => {
+    mountOpen("en");
+
+    expect(titleOf("Pause view")).toBe("Pause view");
+    expect(titleOf("Clear entries")).toBe("Clear entries");
+    expect(titleOf("This page only")).toBe("This page only");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause view" }));
+    expect(titleOf("Resume view")).toBe("Resume view");
+  });
+
+  it("titles the actions in Polish", () => {
+    mountOpen("pl");
+
+    expect(titleOf("Wstrzymaj widok")).toBe("Wstrzymaj widok");
+    expect(titleOf("Wyczyść wpisy")).toBe("Wyczyść wpisy");
+    expect(titleOf("Tylko ta strona")).toBe("Tylko ta strona");
+
+    fireEvent.click(screen.getByRole("button", { name: "Wstrzymaj widok" }));
+    expect(titleOf("Wznów widok")).toBe("Wznów widok");
+  });
+});
