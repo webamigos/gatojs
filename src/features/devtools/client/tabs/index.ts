@@ -7,8 +7,10 @@ import { DatabaseTab } from "./database";
 import { EmptyTab } from "./empty-tab";
 import { EventsTab } from "./events";
 import { LogsTab } from "./logs";
+import { ModulesTab } from "./modules";
 import { PermissionsTab } from "./permissions";
 import { RequestsTab } from "./requests";
+import { SlotsTab } from "./slots";
 
 export const CORE_TAB_IDS = [
   "commands",
@@ -38,6 +40,8 @@ const TABS_BY_ID: Partial<Record<CoreTabId, Omit<TabDefinition, "id">>> = {
   database: { component: DatabaseTab },
   requests: { component: RequestsTab },
   logs: { component: LogsTab },
+  modules: { component: ModulesTab },
+  slots: { component: SlotsTab },
 };
 
 export const CORE_TABS: readonly TabDefinition[] = CORE_TAB_IDS.map((id) => ({

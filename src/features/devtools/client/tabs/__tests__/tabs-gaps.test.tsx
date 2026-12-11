@@ -8,6 +8,8 @@ import {
 } from "../../__tests__/tab-test-kit";
 import { CORE_TABS } from "..";
 import { EmptyTab } from "../empty-tab";
+import { ModulesTab } from "../modules";
+import { SlotsTab } from "../slots";
 import { DatabaseTab } from "../database";
 import { LogsTab } from "../logs";
 import { RequestsTab } from "../requests";
@@ -44,9 +46,14 @@ describe("tab registry", () => {
     expect(componentOf("logs")).toBe(LogsTab);
   });
 
-  it("keeps the tabs of other groups on the placeholder", () => {
-    for (const id of ["modules", "slots"]) {
-      expect(componentOf(id)).toBe(EmptyTab);
+  it("maps modules and slots to their real tabs", () => {
+    expect(componentOf("modules")).toBe(ModulesTab);
+    expect(componentOf("slots")).toBe(SlotsTab);
+  });
+
+  it("leaves no core tab on the placeholder", () => {
+    for (const tab of CORE_TABS) {
+      expect(tab.component).not.toBe(EmptyTab);
     }
   });
 

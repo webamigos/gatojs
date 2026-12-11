@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { getCollector } from "./instance";
+import { pageOfRequest } from "./request-pages";
 import type { Attribution } from "./sink";
 
 export const DEVTOOLS_COOKIE = "gato_devtools";
@@ -43,21 +44,13 @@ function openSessionOf(requestHeaders: Headers): string | null {
   return getCollector().hasSession(value) ? value : null;
 }
 
-function pageOf(requestHeaders: Headers): string | null {
-  const nextUrl = requestHeaders.get("next-url");
-  if (nextUrl) {
-    return nextUrl;
-  }
-  const referer = requestHeaders.get("referer");
-  return referer && URL.canParse(referer) ? new URL(referer).pathname : null;
-}
-
 export async function attribute(): Promise<Attribution> {
   const requestHeaders = await readHeaders();
+  const requestId = requestIdResolver();
   return {
     session: openSessionOf(requestHeaders),
-    page: pageOf(requestHeaders),
-    requestId: requestIdResolver(),
+    page: pageOfRequest(requestId),
+    requestId,
   };
 }
 

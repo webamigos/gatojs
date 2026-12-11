@@ -65,7 +65,7 @@ describe("attribute", () => {
     expect(result.session).toBeNull();
   });
 
-  it("takes the page from the next-url header", async () => {
+  it("ignores the next-url header and the referer for the page", async () => {
     const { attribute } = await load();
     headersMock.mockResolvedValue(
       requestHeaders({
@@ -76,10 +76,10 @@ describe("attribute", () => {
 
     const result = await attribute();
 
-    expect(result.page).toBe("/admin/users");
+    expect(result.page).toBeNull();
   });
 
-  it("falls back to the path of the referer without host or query", async () => {
+  it("ignores a referer path for the page", async () => {
     const { attribute } = await load();
     headersMock.mockResolvedValue(
       requestHeaders({ referer: "http://localhost:3000/orders/42?tab=1#top" }),
@@ -87,7 +87,7 @@ describe("attribute", () => {
 
     const result = await attribute();
 
-    expect(result.page).toBe("/orders/42");
+    expect(result.page).toBeNull();
   });
 
   it("gives a null page when neither header is present", async () => {
@@ -233,7 +233,7 @@ describe("attribute cookie parsing", () => {
     expect((await attribute()).page).toBeNull();
   });
 
-  it("uses the referer path when next-url is empty", async () => {
+  it("ignores the referer path when next-url is empty", async () => {
     const { attribute } = await load();
     headersMock.mockResolvedValue(
       requestHeaders({
@@ -242,7 +242,7 @@ describe("attribute cookie parsing", () => {
       }),
     );
 
-    expect((await attribute()).page).toBe("/billing");
+    expect((await attribute()).page).toBeNull();
   });
 });
 

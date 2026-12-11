@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { clientModuleSlots } from "@/modules.client.generated";
+import { SlotDevWrapper } from "@/shared/components/slot-dev-wrapper";
 import { SlotErrorBoundary } from "@/shared/components/slot-error-boundary";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { useDevtoolsRecordOnce } from "@/shared/lib/devtools/use-record-once";
@@ -75,22 +76,24 @@ export function ClientSlot<Id extends ClientSlotId>({
   );
   const contributions = visibleContributions(clientModuleSlots, id, viewer);
   if (contributions.length === 0) {
-    return fallback;
+    return <SlotDevWrapper id={id}>{fallback}</SlotDevWrapper>;
   }
   const props: SlotComponentProps = context;
   return (
-    <Suspense fallback={null}>
-      {contributions.map((contribution) => {
-        const Component = lazyComponentOf(contribution);
-        return (
-          <SlotErrorBoundary
-            key={contribution.id}
-            contributionId={contribution.id}
-          >
-            <Component {...props} />
-          </SlotErrorBoundary>
-        );
-      })}
-    </Suspense>
+    <SlotDevWrapper id={id}>
+      <Suspense fallback={null}>
+        {contributions.map((contribution) => {
+          const Component = lazyComponentOf(contribution);
+          return (
+            <SlotErrorBoundary
+              key={contribution.id}
+              contributionId={contribution.id}
+            >
+              <Component {...props} />
+            </SlotErrorBoundary>
+          );
+        })}
+      </Suspense>
+    </SlotDevWrapper>
   );
 }
