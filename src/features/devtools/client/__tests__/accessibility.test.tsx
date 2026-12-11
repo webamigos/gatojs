@@ -136,10 +136,11 @@ describe("focus when opening", () => {
     expect(document.activeElement).toBe(tab("Commands"));
   });
 
-  it("focuses the restored tab when it is not the first", () => {
+  it("does not take focus when restored open on page load", () => {
     mountOpen("logs");
 
-    expect(document.activeElement).toBe(tab("Logs"));
+    expect(document.activeElement).toBe(document.body);
+    expect(tab("Logs").getAttribute("aria-selected")).toBe("true");
   });
 
   it("closes on Escape right after opening with a click", () => {

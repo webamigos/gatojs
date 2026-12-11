@@ -58,25 +58,32 @@ describe("a closed console", () => {
 });
 
 describe("a console mounted open", () => {
-  it("focuses the selected tab and never returns focus to the page", () => {
+  it("leaves focus on the page element after mount", () => {
     seedSettings({ open: true, height: 300, activeTab: "logs" });
 
     mountWithFocusedOutside();
 
     expect(region()).not.toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole("tab", { name: "Logs" }),
-    );
-    expect(document.activeElement).not.toBe(outside());
+    expect(document.activeElement).toBe(outside());
   });
 
-  it("does not move focus when re-rendered while open", () => {
+  it("leaves focus on the page element after a re-render", () => {
     seedSettings({ open: true, height: 300, activeTab: "logs" });
     const { rerender } = mountWithFocusedOutside();
-    const logs = screen.getByRole("tab", { name: "Logs" });
 
     rerender(tree("en"));
+    rerender(tree("pl"));
 
-    expect(document.activeElement).toBe(logs);
+    expect(document.activeElement).toBe(outside());
+  });
+
+  it("still selects the stored tab without focusing it", () => {
+    seedSettings({ open: true, height: 300, activeTab: "logs" });
+
+    mountWithFocusedOutside();
+
+    const logs = screen.getByRole("tab", { name: "Logs" });
+    expect(logs.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).not.toBe(logs);
   });
 });
