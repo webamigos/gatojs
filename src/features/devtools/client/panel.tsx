@@ -45,7 +45,7 @@ function watchOverflow(instance: HTMLElement | null) {
   return () => window.removeEventListener("resize", measure);
 }
 
-export type PanelTab = { id: string; label: string };
+export type PanelTab = { id: string; label: string; errorCount?: number };
 
 export type PanelActions = {
   paused: boolean;
@@ -197,6 +197,14 @@ export function ConsolePanel({
                 type="button"
                 role="tab"
                 id={`gato-devtools-tab-${tab.id}`}
+                aria-label={
+                  tab.errorCount
+                    ? t("tabErrors", {
+                        label: tab.label,
+                        count: tab.errorCount,
+                      })
+                    : undefined
+                }
                 aria-selected={selected}
                 aria-controls="gato-devtools-tabpanel"
                 tabIndex={selected ? 0 : -1}
@@ -210,6 +218,11 @@ export function ConsolePanel({
                 )}
               >
                 {tab.label}
+                {tab.errorCount ? (
+                  <span className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-destructive/10 px-1 text-[10px] font-semibold text-destructive tabular-nums dark:bg-destructive/20">
+                    {tab.errorCount}
+                  </span>
+                ) : null}
               </button>
             );
           })}
