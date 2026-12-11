@@ -143,6 +143,10 @@ function ConsoleShell({ locale }: { locale: string }) {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
+        if (popup !== null) {
+          popup.focus();
+          return;
+        }
         const active = document.activeElement;
         setFocusRequest((count) => count + 1);
         returnFocus.current =
@@ -154,7 +158,7 @@ function ConsoleShell({ locale }: { locale: string }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut, store, updateSettings]);
+  }, [shortcut, store, updateSettings, popup]);
 
   useEffect(() => {
     if (popup === null) {
@@ -183,13 +187,6 @@ function ConsoleShell({ locale }: { locale: string }) {
     setPopoutBlocked(false);
     setPopup(result.window);
     updateSettings((current) => ({ ...current, open: false }));
-  };
-
-  const focusPopout = () => {
-    const result = openPopoutWindow();
-    if (result.status === "opened") {
-      result.window.focus();
-    }
   };
 
   const clearEntries = async () => {
@@ -243,7 +240,7 @@ function ConsoleShell({ locale }: { locale: string }) {
         poppedOut={popup !== null}
         onOpen={() => {
           if (popup !== null) {
-            focusPopout();
+            popup.focus();
             return;
           }
           setFocusRequest((count) => count + 1);

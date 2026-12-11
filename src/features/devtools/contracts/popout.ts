@@ -1,4 +1,5 @@
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import { isCoreKind, type DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import { redact } from "@/shared/lib/redaction/redact";
 import { defaultLocale } from "@/i18n/config";
 
 export const POPOUT_WINDOW_NAME = "gato-devtools";
@@ -35,6 +36,10 @@ function isNullableString(value: unknown): boolean {
   return value === null || typeof value === "string";
 }
 
+function isPlainObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isEntry(value: unknown): value is DevtoolsEntry {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -44,6 +49,8 @@ function isEntry(value: unknown): value is DevtoolsEntry {
     typeof entry.seq === "number" &&
     typeof entry.at === "string" &&
     typeof entry.kind === "string" &&
+    isCoreKind(entry.kind) &&
+    isPlainObject(entry.data) &&
     isNullableString(entry.session) &&
     isNullableString(entry.requestId) &&
     isNullableString(entry.page) &&
@@ -63,5 +70,7 @@ export function parseChannelMessage(
   if (message.v !== CHANNEL_VERSION || message.epoch !== epoch) {
     return null;
   }
-  return isEntry(message.entry) ? message.entry : null;
+  return isEntry(message.entry)
+    ? { ...message.entry, data: redact(message.entry.data) }
+    : null;
 }

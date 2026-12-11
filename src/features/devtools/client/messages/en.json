@@ -3,7 +3,8 @@
     "open": "Open GatoJS dev console",
     "statusError": "New errors",
     "statusHint": "New hints",
-    "poppedOut": "GatoJS dev console is popped out"
+    "poppedOut": "GatoJS dev console is popped out",
+    "poppedOutMarker": "Popped out"
   },
   "panel": {
     "label": "GatoJS dev console",

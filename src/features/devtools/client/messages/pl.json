@@ -3,7 +3,8 @@
     "open": "Otwórz konsolę deweloperską GatoJS",
     "statusError": "Nowe błędy",
     "statusHint": "Nowe podpowiedzi",
-    "poppedOut": "Konsola GatoJS jest w osobnym oknie"
+    "poppedOut": "Konsola GatoJS jest w osobnym oknie",
+    "poppedOutMarker": "Otwarta w osobnym oknie"
   },
   "panel": {
     "label": "Konsola deweloperska GatoJS",
@@ -20,7 +21,7 @@
     "popout": "Wyświetl konsolę w osobnym oknie"
   },
   "popout": {
-    "blocked": "Okno zablokowane"
+    "blocked": "Wyskakujące okno zablokowane"
   },
   "tabs": {
     "commands": "Komendy",

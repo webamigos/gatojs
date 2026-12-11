@@ -277,7 +277,7 @@ export function ConsolePanel({
             )}
           </>
         )}
-        {notice === undefined ? null : (
+        {onPopOut === undefined ? null : (
           <span role="status" className="text-xs text-destructive">
             {notice}
           </span>
