@@ -291,6 +291,11 @@ describe("pop-out pause and clear", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume view" }));
 
     expect(shown()).toEqual(["1", "2", "3"]);
+    expect(screen.getByRole("button", { name: "Pause view" })).toBeTruthy();
+
+    append(entry(4));
+
+    expect(shown()).toEqual(["1", "2", "3", "4"]);
   });
 
   it("freezes an empty view too", () => {

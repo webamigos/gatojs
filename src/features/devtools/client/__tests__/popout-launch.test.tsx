@@ -6,6 +6,8 @@ import {
   installConsoleEnvironment,
   openByClick,
   region,
+  seedSettings,
+  storedSettings,
 } from "./console-test-kit";
 
 installConsoleEnvironment();
@@ -228,5 +230,52 @@ describe("pop-out from the docked panel", () => {
     expect(open).toHaveBeenCalledTimes(2);
     expect(win.focus).not.toHaveBeenCalled();
     expect(region()).toBeNull();
+  });
+
+  it("does not throw or poll while no pop-out window exists", () => {
+    stubOpen(popup());
+    mount();
+
+    expect(() => {
+      act(() => {
+        vi.advanceTimersByTime(9000);
+      });
+    }).not.toThrow();
+  });
+
+  it("drops the blocked message once a later pop-out succeeds and the console is docked again", () => {
+    const win = popup();
+    const open = vi.fn().mockReturnValueOnce(null).mockReturnValue(win);
+    vi.stubGlobal("open", open);
+    const { container } = mount();
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+    expect(screen.getByText("Pop-up blocked")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close the console" }));
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+
+    win.closed = true;
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    openByClick(container);
+
+    expect(region()).not.toBeNull();
+    expect(screen.queryByText("Pop-up blocked")).toBeNull();
+  });
+
+  it("stores the panel as closed and keeps the other settings when popping out", () => {
+    seedSettings({ open: true, activeTab: "logs", thisPageOnly: true });
+    stubOpen(popup());
+    render(<DevConsole targetEnv="local" locale="en" />);
+
+    fireEvent.click(popOutButton("Pop out the console"));
+
+    expect(storedSettings()).toMatchObject({
+      open: false,
+      activeTab: "logs",
+      thisPageOnly: true,
+    });
   });
 });
