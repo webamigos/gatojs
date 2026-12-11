@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { InlineAlert } from "@/components/ui/alert";
 import type {
@@ -24,26 +24,53 @@ type SnapshotState =
   | { status: "error" }
   | { status: "ready"; snapshot: DevtoolsSnapshot };
 
-function useSnapshot(): SnapshotState {
-  const [state, setState] = useState<SnapshotState>({ status: "loading" });
-  useEffect(() => {
-    const controller = new AbortController();
+const LOADING: SnapshotState = { status: "loading" };
+
+function createSnapshotStore() {
+  let state: SnapshotState = LOADING;
+  let controller: AbortController | null = null;
+  const listeners = new Set<() => void>();
+
+  const publish = (next: SnapshotState) => {
+    state = next;
+    listeners.forEach((listener) => listener());
+  };
+
+  const load = () => {
+    controller = new AbortController();
+    publish(LOADING);
     fetch(SNAPSHOT_URL, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(`snapshot answered ${response.status}`);
+          throw new Error("snapshot request failed");
         }
         return (await response.json()) as DevtoolsSnapshot;
       })
-      .then((snapshot) => setState({ status: "ready", snapshot }))
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setState({ status: "error" });
+      .then((snapshot) => publish({ status: "ready", snapshot }))
+      .catch(() => publish({ status: "error" }));
+  };
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      if (listeners.size === 1) {
+        load();
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) {
+          controller?.abort();
+          controller = null;
         }
-      });
-    return () => controller.abort();
-  }, []);
-  return state;
+      };
+    },
+    snapshot: () => state,
+  };
+}
+
+function useSnapshot(): SnapshotState {
+  const [store] = useState(createSnapshotStore);
+  return useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -106,7 +133,7 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
         <Section title={t("sections.slots")}>
           <ul className="space-y-0.5 text-xs">
             {module.slots.map((slot) => (
-              <li key={`${slot.slot}-${slot.id}`} className="font-mono">
+              <li key={slot.id} className="font-mono">
                 {t("slotItem", {
                   slot: slot.slot,
                   id: slot.id,

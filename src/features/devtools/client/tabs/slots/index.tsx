@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { filterEntries } from "../../../contracts/entry-store";
@@ -17,7 +17,10 @@ export function SlotsTab(): ReactNode {
   const [thisPageOnly, setThisPageOnly] = useState(true);
   const clearOutline = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => clearOutline.current?.(), []);
+  const [watchUnmount] = useState(
+    () => (node: HTMLElement | null) =>
+      node === null ? undefined : () => clearOutline.current?.(),
+  );
 
   const rows = useMemo(
     () =>
@@ -41,7 +44,7 @@ export function SlotsTab(): ReactNode {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={watchUnmount} className="mx-auto w-full max-w-3xl space-y-3">
       <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
         <span aria-hidden>{t("thisPageOnly")}</span>
         <Switch
