@@ -43,14 +43,15 @@ async function readGuardState(
   userId: string,
 ): Promise<OperationResult<GuardState>> {
   const now = new Date();
-  const current = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { role: true, banned: true, banExpires: true },
+  const rows = await prisma.user.findMany({
+    where: { OR: [{ id: userId }, { role: { in: ADMIN_ROLES } }] },
+    select: { id: true, role: true, banned: true, banExpires: true },
   });
-  const admins = await prisma.user.findMany({
-    where: { role: { in: ADMIN_ROLES } },
-    select: { banned: true, banExpires: true },
-  });
+  const current = rows.find((row) => row.id === userId);
+  if (!current) {
+    throw new Error("Current user not found");
+  }
+  const admins = rows.filter((row) => isAdminRole(row.role));
   const activeAdmins = admins.filter(
     (admin) => !isSuspended(admin, now),
   ).length;
