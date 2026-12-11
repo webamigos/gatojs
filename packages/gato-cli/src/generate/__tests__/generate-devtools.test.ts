@@ -18,7 +18,7 @@ const EMPTY_LIST = "export const moduleDevtoolsTabs: never[] = [];";
 const DEMO_TABS_IMPORT =
   'import { devtoolsTabs as demoDevtoolsTabs } from "@/features/demo/devtools";';
 const DEMO_TABS_LIST =
-  'export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>([{ module: "demo", value: demoDevtoolsTabs }], gatoConfig);';
+  'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "demo", value: demoDevtoolsTabs }], gatoConfig);';
 const DEMO_DEVTOOLS = "src/features/demo/devtools.ts";
 const DEMO_MODULE = "src/features/demo/module.ts";
 const DEMO_POINTS = "src/features/demo/extension-points.json";

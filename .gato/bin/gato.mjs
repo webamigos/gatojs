@@ -21193,7 +21193,6 @@ var EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GATO
 var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 var COMMANDS_MODULE = "@/shared/lib/commands/define-command";
-var DEVTOOLS_TAB_TYPE_IMPORT = 'import type { DevtoolsTabDefinition } from "@/features/devtools/contracts/devtools-tabs";';
 var DATA_MODULES_IMPORT = 'import { modules } from "@/modules.data.generated";';
 function entry(module, value) {
   return `{ module: "${module.name}", value: ${value} }`;
@@ -21452,8 +21451,8 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     options,
     usedHelpers({
       applyGatoConfig: false,
-      enabledEntries: withDevtoolsTabs.length > 0,
-      enabledModuleEntries: false,
+      enabledEntries: false,
+      enabledModuleEntries: withDevtoolsTabs.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21461,12 +21460,11 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     header,
     devtoolsImports.config,
     ...devtoolsImports.helpers,
-    ...withDevtoolsTabs.length > 0 ? [DEVTOOLS_TAB_TYPE_IMPORT] : [],
     ...withDevtoolsTabs.map(
       (m) => `import { devtoolsTabs as ${identifier(m.name, "DevtoolsTabs")} } from "@/features/${m.name}/devtools";`
     ),
     "",
-    withDevtoolsTabs.length === 0 ? "export const moduleDevtoolsTabs: never[] = [];" : `export const moduleDevtoolsTabs = enabledEntries<readonly DevtoolsTabDefinition[]>(${array2(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
+    withDevtoolsTabs.length === 0 ? "export const moduleDevtoolsTabs: never[] = [];" : `export const moduleDevtoolsTabs = enabledModuleEntries(${array2(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
     ""
   ].join("\n");
   return { data, serverRegistry, server, client, devtools };
