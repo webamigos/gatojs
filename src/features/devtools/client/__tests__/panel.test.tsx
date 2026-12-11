@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { TestIntlProvider } from "@/test/intl";
 import { DevConsole } from "../dev-console";
+import { messagesForLocale } from "../messages";
+import { EmptyTab } from "../tabs/empty-tab";
 import {
   installConsoleEnvironment,
   region,
@@ -327,14 +330,10 @@ describe("tabs", () => {
     ).toBe("true");
   });
 
-  it("shows the placeholder in a core tab and the settings in the settings tab", () => {
+  it("shows the tab panel in a core tab and the settings in the settings tab", () => {
     mountOpen("en");
     const panel = screen.getByRole("tabpanel");
     expect(panel.getAttribute("id")).toBe("gato-devtools-tabpanel");
-    expect(panel.textContent).toContain("Nothing to show here yet");
-    expect(panel.textContent).toContain(
-      "This section fills in as the console gains features.",
-    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
 
@@ -344,13 +343,33 @@ describe("tabs", () => {
     expect(screen.getByLabelText("Keyboard shortcut")).toBeInTheDocument();
   });
 
-  it("shows the placeholder in Polish", () => {
-    mountOpen("pl");
-
-    const text = screen.getByRole("tabpanel").textContent;
-    expect(text).toContain("Nie ma tu jeszcze nic do pokazania");
-    expect(text).toContain(
-      "Ta sekcja wypełni się, gdy konsola dostanie kolejne funkcje.",
+  it("renders the empty tab placeholder in English", () => {
+    render(
+      <TestIntlProvider locale="en" messages={messagesForLocale("en")}>
+        <EmptyTab />
+      </TestIntlProvider>,
     );
+
+    expect(screen.getByText("Nothing to show here yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("This section fills in as the console gains features."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the empty tab placeholder in Polish", () => {
+    render(
+      <TestIntlProvider locale="pl" messages={messagesForLocale("pl")}>
+        <EmptyTab />
+      </TestIntlProvider>,
+    );
+
+    expect(
+      screen.getByText("Nie ma tu jeszcze nic do pokazania"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Ta sekcja wypełni się, gdy konsola dostanie kolejne funkcje.",
+      ),
+    ).toBeInTheDocument();
   });
 });

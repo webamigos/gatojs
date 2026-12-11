@@ -13,8 +13,9 @@ describe("core tab components", () => {
     expect(componentOf("slots")).toBe(SlotsTab);
   });
 
-  it("keeps the placeholder for tabs that are not built yet", () => {
-    expect(componentOf("commands")).toBe(EmptyTab);
-    expect(componentOf("logs")).toBe(EmptyTab);
+  it("has no core tab left on the placeholder", () => {
+    for (const tab of CORE_TABS) {
+      expect(tab.component).not.toBe(EmptyTab);
+    }
   });
 });

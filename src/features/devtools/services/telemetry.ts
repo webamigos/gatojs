@@ -37,6 +37,8 @@ export interface RequestSpanEntry {
 }
 
 const RENDER_ROUTE_PREFIX = "render route (app) ";
+const RSC_PREFIX = "RSC ";
+const CONSOLE_API_PREFIX = "/api/gato/devtools";
 const MAX_TRACKED_TRACES = 200;
 
 function renderedRouteOf(childNames: string[]): string | null {
@@ -73,10 +75,51 @@ function requestTypeOf(
   return routeAttribute === null ? "other" : "route-handler";
 }
 
-function rootSpanToEntry(span: SpanSummary): RequestSpanEntry {
-  const separator = span.name.indexOf(" ");
-  const method = separator === -1 ? span.name : span.name.slice(0, separator);
-  const path = separator === -1 ? "" : span.name.slice(separator + 1);
+function withoutQuery(path: string): string {
+  const queryStart = path.indexOf("?");
+  return queryStart === -1 ? path : path.slice(0, queryStart);
+}
+
+function parseSpanName(name: string): {
+  method: string;
+  namePath: string | null;
+  rsc: boolean;
+} {
+  const rsc = name.startsWith(RSC_PREFIX);
+  const request = rsc ? name.slice(RSC_PREFIX.length) : name;
+  const separator = request.indexOf(" ");
+  return {
+    method: separator === -1 ? request : request.slice(0, separator),
+    namePath: separator === -1 ? null : request.slice(separator + 1),
+    rsc,
+  };
+}
+
+function requestPathOf(
+  attributes: Record<string, unknown>,
+  namePath: string | null,
+): string {
+  const path =
+    stringAttribute(attributes, "url.path") ??
+    stringAttribute(attributes, "http.target") ??
+    stringAttribute(attributes, "next.route") ??
+    namePath ??
+    "";
+  return withoutQuery(path);
+}
+
+function isConsoleTraffic(path: string): boolean {
+  return (
+    path === CONSOLE_API_PREFIX || path.startsWith(`${CONSOLE_API_PREFIX}/`)
+  );
+}
+
+function rootSpanToEntry(span: SpanSummary): RequestSpanEntry | null {
+  const { method, namePath, rsc } = parseSpanName(span.name);
+  const path = requestPathOf(span.attributes, namePath);
+  if (isConsoleTraffic(path)) {
+    return null;
+  }
   const actionId = stringAttribute(span.attributes, "next-action");
   const renderedRoute = renderedRouteOf(span.childNames);
   const routeAttribute = stringAttribute(span.attributes, "next.route");
@@ -88,7 +131,9 @@ function rootSpanToEntry(span: SpanSummary): RequestSpanEntry {
       path,
       route: renderedRoute ?? routeAttribute,
       status: statusOf(span.attributes),
-      type: requestTypeOf(actionId, renderedRoute, routeAttribute),
+      type: rsc
+        ? "rsc"
+        : requestTypeOf(actionId, renderedRoute, routeAttribute),
       actionId,
     },
   };
@@ -164,16 +209,17 @@ export function createDevtoolsSpanProcessor(
       if (collector.sessionCount() === 0) {
         return;
       }
-      record(
-        rootSpanToEntry({
-          name: span.name,
-          traceId,
-          parentSpanId,
-          attributes: { ...span.attributes },
-          durationMs: durationMsOf(span),
-          childNames,
-        }),
-      );
+      const entry = spanToRequestEntry({
+        name: span.name,
+        traceId,
+        parentSpanId,
+        attributes: { ...span.attributes },
+        durationMs: durationMsOf(span),
+        childNames,
+      });
+      if (entry !== null) {
+        record(entry);
+      }
     },
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),

@@ -29,6 +29,18 @@ function isKnownKind(kind: string): boolean {
     : moduleByKey(moduleKey) !== null;
 }
 
+function commandDuration(data: unknown): number {
+  const steps = (data as { steps?: unknown } | null)?.steps;
+  if (!Array.isArray(steps)) {
+    return 0;
+  }
+  return steps.reduce(
+    (total: number, step: { durationMs?: unknown } | null) =>
+      total + (typeof step?.durationMs === "number" ? step.durationMs : 0),
+    0,
+  );
+}
+
 function withoutParams(data: unknown): unknown {
   if (typeof data !== "object" || data === null) {
     return data;
@@ -80,7 +92,7 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
           page: resolved.page,
           kind,
           module: moduleOfKind(kind),
-          durationMs: null,
+          durationMs: kind === "command" ? commandDuration(safeData) : null,
           data: safeData,
         });
       })();

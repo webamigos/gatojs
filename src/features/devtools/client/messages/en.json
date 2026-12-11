@@ -14,7 +14,8 @@
     "pause": "Pause view",
     "resume": "Resume view",
     "clear": "Clear entries",
-    "thisPageOnly": "This page only"
+    "thisPageOnly": "This page only",
+    "tabErrors": "{label}, {count, plural, one {# error} other {# errors}}"
   },
   "tabs": {
     "commands": "Commands",
@@ -46,6 +47,133 @@
     "thisPageOnly": {
       "label": "This page only",
       "description": "Show only the entries recorded on the page you are looking at."
+    }
+  },
+  "entries": {
+    "filter": "Filter entries",
+    "details": "Details",
+    "select": "Select an entry to see its details",
+    "noMatch": "No entries match the filter",
+    "copy": "Copy as JSON",
+    "copied": "Copied",
+    "copyFailed": "Copy failed"
+  },
+  "badges": {
+    "ok": "ok",
+    "failed": "failed",
+    "rejected": "rejected",
+    "denied": "denied",
+    "allowed": "allowed"
+  },
+  "tabError": {
+    "title": "This tab failed to render",
+    "retry": "Try again"
+  },
+  "commands": {
+    "empty": {
+      "title": "No commands recorded",
+      "hint": "Commands written in the manual pattern (getOrgContext() + assertServiceModeConfirmed) appear in Requests, not here."
+    },
+    "steps": "{count, plural, one {# step} other {# steps}}",
+    "failedAt": "failed at {step}",
+    "denied": "denied: {code}",
+    "stepsHeading": "Steps",
+    "changed": "changed",
+    "stepFailed": "failed",
+    "code": "code: {code}",
+    "legacyError": "legacy error (no code)"
+  },
+  "events": {
+    "empty": {
+      "title": "No events recorded",
+      "hint": "Events appear here when a command or a module emits one."
+    },
+    "subscribers": "{total, plural, one {# subscriber} other {# subscribers}}, {failed} failed",
+    "subscribersHeading": "Subscribers",
+    "queued": "queued",
+    "rejected": {
+      "unknown-event": "The event is not declared by any module",
+      "invalid-payload": "The payload does not match the event schema",
+      "depth-exceeded": "The event chain went too deep"
+    }
+  },
+  "permissions": {
+    "empty": {
+      "title": "No permission checks recorded",
+      "hint": "Checks appear here when the app asks whether someone may do something."
+    },
+    "reasonLabel": "Reason",
+    "reason": {
+      "global-admin": "Global administrator",
+      "default-roles": "Not in the default roles of this permission",
+      "no-org-role": "The user has no role in the organization",
+      "module-public": "The module is public",
+      "module-roles": "Decided by the roles allowed in the module",
+      "admin-only": "The module is for administrators only",
+      "multi-org-roles": "Decided by the organization roles in multi-organization mode",
+      "unknown-permission": "The permission is not declared by any module",
+      "module-unknown": "The module is not registered"
+    }
+  },
+  "context": {
+    "empty": {
+      "title": "No context recorded",
+      "hint": "The context appears after a page or an action reads the organization context."
+    },
+    "latest": "Latest context",
+    "flags": "Flags",
+    "env": "Environment variables",
+    "present": "present",
+    "missing": "missing",
+    "on": "on",
+    "off": "off",
+    "none": "none",
+    "loading": "Loading…",
+    "failed": "Could not load the snapshot",
+    "yes": "yes",
+    "no": "no"
+  },
+  "database": {
+    "empty": "No queries recorded yet",
+    "refusedCount": "Refused: {count}",
+    "badge": {
+      "possible-n-plus-one": "possible N+1",
+      "slow": "slow",
+      "refused": "refused",
+      "bypass": "bypass"
+    }
+  },
+  "requests": {
+    "empty": "No requests recorded yet",
+    "noRelated": "No related entries",
+    "detail": {
+      "action": "action {id}"
+    },
+    "statusLabel": "Status {status}",
+    "kinds": {
+      "command": "Command",
+      "event": "Event",
+      "permission": "Permission",
+      "query": "Query",
+      "log": "Log",
+      "tenant-scope": "Tenant scope"
+    }
+  },
+  "logs": {
+    "empty": "No logs recorded yet",
+    "noMatch": "No logs at this level",
+    "level": "Level",
+    "levelBadge": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "error": "Error"
+    },
+    "thresholds": {
+      "debug": "All levels",
+      "info": "Info and above",
+      "warn": "Warn and above",
+      "error": "Error only"
     }
   },
   "modules": {

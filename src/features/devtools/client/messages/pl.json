@@ -14,7 +14,8 @@
     "pause": "Wstrzymaj widok",
     "resume": "Wznów widok",
     "clear": "Wyczyść wpisy",
-    "thisPageOnly": "Tylko ta strona"
+    "thisPageOnly": "Tylko ta strona",
+    "tabErrors": "{label}, {count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}"
   },
   "tabs": {
     "commands": "Komendy",
@@ -46,6 +47,133 @@
     "thisPageOnly": {
       "label": "Tylko ta strona",
       "description": "Pokazuj tylko wpisy zarejestrowane na oglądanej stronie."
+    }
+  },
+  "entries": {
+    "filter": "Filtruj wpisy",
+    "details": "Szczegóły",
+    "select": "Wybierz wpis, aby zobaczyć szczegóły",
+    "noMatch": "Żaden wpis nie pasuje do filtra",
+    "copy": "Kopiuj jako JSON",
+    "copied": "Skopiowano",
+    "copyFailed": "Nie udało się skopiować"
+  },
+  "badges": {
+    "ok": "ok",
+    "failed": "błąd",
+    "rejected": "odrzucone",
+    "denied": "odmowa",
+    "allowed": "dozwolone"
+  },
+  "tabError": {
+    "title": "Ta karta nie mogła się wyrenderować",
+    "retry": "Spróbuj ponownie"
+  },
+  "commands": {
+    "empty": {
+      "title": "Brak zarejestrowanych komend",
+      "hint": "Komendy napisane we wzorcu ręcznym (getOrgContext() + assertServiceModeConfirmed) pojawiają się w Requests, nie tutaj."
+    },
+    "steps": "{count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}}",
+    "failedAt": "błąd w kroku {step}",
+    "denied": "odmowa: {code}",
+    "stepsHeading": "Kroki",
+    "changed": "zmieniono",
+    "stepFailed": "błąd",
+    "code": "kod: {code}",
+    "legacyError": "stary błąd (bez kodu)"
+  },
+  "events": {
+    "empty": {
+      "title": "Brak zarejestrowanych zdarzeń",
+      "hint": "Zdarzenia pojawiają się tutaj, gdy komenda lub moduł je wyemituje."
+    },
+    "subscribers": "{total, plural, one {# subskrybent} other {# subskrybentów}}, {failed, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
+    "subscribersHeading": "Subskrybenci",
+    "queued": "w kolejce",
+    "rejected": {
+      "unknown-event": "Zdarzenie nie jest zadeklarowane przez żaden moduł",
+      "invalid-payload": "Dane zdarzenia nie pasują do jego schematu",
+      "depth-exceeded": "Łańcuch zdarzeń jest zbyt głęboki"
+    }
+  },
+  "permissions": {
+    "empty": {
+      "title": "Brak zarejestrowanych sprawdzeń uprawnień",
+      "hint": "Sprawdzenia pojawiają się tutaj, gdy aplikacja pyta, czy ktoś może coś zrobić."
+    },
+    "reasonLabel": "Powód",
+    "reason": {
+      "global-admin": "Administrator globalny",
+      "default-roles": "Poza domyślnymi rolami tego uprawnienia",
+      "no-org-role": "Użytkownik nie ma roli w organizacji",
+      "module-public": "Moduł jest publiczny",
+      "module-roles": "Decydują role dopuszczone w module",
+      "admin-only": "Moduł jest tylko dla administratorów",
+      "multi-org-roles": "Decydują role w organizacji w trybie wielu organizacji",
+      "unknown-permission": "Uprawnienie nie jest zadeklarowane przez żaden moduł",
+      "module-unknown": "Moduł nie jest zarejestrowany"
+    }
+  },
+  "context": {
+    "empty": {
+      "title": "Brak zarejestrowanego kontekstu",
+      "hint": "Kontekst pojawia się, gdy strona lub akcja odczyta kontekst organizacji."
+    },
+    "latest": "Ostatni kontekst",
+    "flags": "Flagi",
+    "env": "Zmienne środowiskowe",
+    "present": "ustawiona",
+    "missing": "brak",
+    "on": "włączona",
+    "off": "wyłączona",
+    "none": "brak",
+    "loading": "Wczytywanie…",
+    "failed": "Nie udało się wczytać migawki",
+    "yes": "tak",
+    "no": "nie"
+  },
+  "database": {
+    "empty": "Brak zapisanych zapytań",
+    "refusedCount": "Odmowy: {count}",
+    "badge": {
+      "possible-n-plus-one": "możliwe N+1",
+      "slow": "wolne",
+      "refused": "odmowa",
+      "bypass": "bypass"
+    }
+  },
+  "requests": {
+    "empty": "Brak zapisanych żądań",
+    "noRelated": "Brak powiązanych wpisów",
+    "detail": {
+      "action": "akcja {id}"
+    },
+    "statusLabel": "Kod {status}",
+    "kinds": {
+      "command": "Komenda",
+      "event": "Zdarzenie",
+      "permission": "Uprawnienie",
+      "query": "Zapytanie",
+      "log": "Log",
+      "tenant-scope": "Zakres organizacji"
+    }
+  },
+  "logs": {
+    "empty": "Brak zapisanych logów",
+    "noMatch": "Brak logów na tym poziomie",
+    "level": "Poziom",
+    "levelBadge": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Ostrzeżenie",
+      "error": "Błąd"
+    },
+    "thresholds": {
+      "debug": "Wszystkie poziomy",
+      "info": "Info i wyżej",
+      "warn": "Ostrzeżenia i wyżej",
+      "error": "Tylko błędy"
     }
   },
   "modules": {
