@@ -6,6 +6,36 @@ import { devtoolsEntryStore } from "../entry-store-instance";
 import { useEntries } from "../use-entries";
 import { installConsoleEnvironment, seedSettings } from "./console-test-kit";
 
+const navigation = vi.hoisted(() => {
+  let path = "/";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => path,
+    set: (next: string) => {
+      path = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+});
+
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () =>
+      useSyncExternalStore(
+        navigation.subscribe,
+        navigation.get,
+        navigation.get,
+      ),
+  };
+});
+
 vi.mock("../tabs", () => {
   function ProbeTab() {
     const entries = useEntries();
@@ -59,7 +89,7 @@ beforeEach(() => {
     writable: true,
     value: fetchMock,
   });
-  window.history.pushState({}, "", "/pl/users");
+  navigation.set("/pl/users");
 });
 
 afterEach(() => {
@@ -119,19 +149,15 @@ describe("panel header: pause", () => {
     mountOpen();
     append(entry(1, "/pl/users"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Pause collecting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause view" }));
     append(entry(2, "/pl/users"));
     expect(shown()).toEqual(["1:/pl/users"]);
-    expect(
-      screen.queryByRole("button", { name: "Pause collecting" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause view" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Resume collecting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume view" }));
     append(entry(3, "/pl/users"));
     expect(shown()).toContain("3:/pl/users");
-    expect(
-      screen.getByRole("button", { name: "Pause collecting" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pause view" })).toBeTruthy();
   });
 
   it("shows entries normally when never paused", () => {
@@ -145,13 +171,9 @@ describe("panel header: pause", () => {
   it("is named in Polish and swaps its name while paused", () => {
     mountOpen("pl");
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Wstrzymaj zbieranie" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Wstrzymaj widok" }));
 
-    expect(
-      screen.getByRole("button", { name: "Wznów zbieranie" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Wznów widok" })).toBeTruthy();
   });
 });
 
@@ -222,5 +244,42 @@ describe("panel header: this page only", () => {
     expect(
       screen.getByRole("button", { name: "Tylko ta strona" }),
     ).toBeTruthy();
+  });
+});
+
+describe("panel header: this page only follows navigation", () => {
+  it("re-filters when the client navigates to another page", () => {
+    mountOpen();
+    append(
+      entry(1, "/pl/users"),
+      entry(2, "/en/accounts"),
+      entry(3, "/pl/accounts"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+    expect(shown()).toEqual(["1:/pl/users"]);
+
+    act(() => navigation.set("/en/accounts"));
+
+    expect(shown()).toEqual(["2:/en/accounts", "3:/pl/accounts"]);
+  });
+
+  it("shows entries of the page navigated back to", () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+    fireEvent.click(screen.getByRole("button", { name: "This page only" }));
+    act(() => navigation.set("/pl/accounts"));
+
+    act(() => navigation.set("/users"));
+
+    expect(shown()).toEqual(["1:/pl/users"]);
+  });
+
+  it("does not change what is shown on navigation while the filter is off", () => {
+    mountOpen();
+    append(entry(1, "/pl/users"), entry(2, "/en/accounts"));
+
+    act(() => navigation.set("/pl/accounts"));
+
+    expect(shown()).toEqual(["1:/pl/users", "2:/en/accounts"]);
   });
 });

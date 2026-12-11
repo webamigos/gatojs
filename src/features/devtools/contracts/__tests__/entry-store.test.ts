@@ -5,7 +5,7 @@ import {
   createEntryStore,
   filterEntries,
   groupByRequest,
-  unseenSeverity,
+  unseenSeverity as unseenSeverityAt,
 } from "../entry-store";
 
 const entry = (overrides: Partial<DevtoolsEntry>): DevtoolsEntry => ({
@@ -20,6 +20,12 @@ const entry = (overrides: Partial<DevtoolsEntry>): DevtoolsEntry => ({
   data: {},
   ...overrides,
 });
+
+const atOf = (second: number) =>
+  `2026-12-11T10:00:${String(second).padStart(2, "0")}.000Z`;
+const BEFORE_ALL = "2026-12-11T09:00:00.000Z";
+const unseenSeverity = (entries: DevtoolsEntry[], seenSeq: number) =>
+  unseenSeverityAt(entries, seenSeq === 0 ? BEFORE_ALL : atOf(seenSeq));
 
 const seqs = (entries: DevtoolsEntry[]) => entries.map((item) => item.seq);
 
@@ -372,10 +378,16 @@ describe("filterEntries", () => {
 
 describe("unseenSeverity", () => {
   const failedCommand = (seq: number) =>
-    entry({ seq, kind: "command", data: { key: "a.b", success: false } });
+    entry({
+      seq,
+      at: atOf(seq),
+      kind: "command",
+      data: { key: "a.b", success: false },
+    });
   const slowQuery = (seq: number) =>
     entry({
       seq,
+      at: atOf(seq),
       kind: "query",
       requestId: "r1",
       durationMs: 150,
@@ -384,6 +396,7 @@ describe("unseenSeverity", () => {
   const fastQuery = (seq: number) =>
     entry({
       seq,
+      at: atOf(seq),
       kind: "query",
       requestId: "r1",
       durationMs: 3,
@@ -838,5 +851,223 @@ describe("unseenSeverity malformed events", () => {
 
     expect(() => unseenSeverity([noSql], 0)).not.toThrow();
     expect(unseenSeverity([noSql], 0)).toBeNull();
+  });
+});
+
+describe("entry store chronological order", () => {
+  const timed = (seq: number, second: number, extra = {}) =>
+    entry({ seq, at: atOf(second), ...extra });
+
+  it("interleaves browser records with server entries by time", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([timed(1, 2), timed(2, 4)]);
+    store.append([timed(-1, 3), timed(-2, 1)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([-2, 1, -1, 2]);
+  });
+
+  it("orders by time whatever the append order and seq", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([timed(3, 5), timed(1, 7), timed(2, 6)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([3, 2, 1]);
+  });
+
+  it("breaks ties by server seq ascending", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([timed(3, 5), timed(1, 5), timed(2, 5)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([1, 2, 3]);
+  });
+
+  it("breaks full ties by insertion order", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    const first = timed(-1, 5, { data: { n: "first" } });
+    const second = timed(-1, 5, { data: { n: "second" } });
+    const third = timed(-1, 5, { data: { n: "third" } });
+
+    store.append([first, second]);
+    store.append([third]);
+
+    expect(store.snapshot().entries).toEqual([first, second, third]);
+  });
+
+  it("drops the oldest by time when the cap is exceeded", () => {
+    const store = createEntryStore({ maxEntries: 3 });
+
+    store.append([timed(1, 2), timed(2, 3), timed(3, 4)]);
+    store.append([timed(-1, 5)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([2, 3, -1]);
+  });
+
+  it("drops a late arriving entry that is older than everything kept", () => {
+    const store = createEntryStore({ maxEntries: 2 });
+    store.append([timed(2, 4), timed(3, 5)]);
+
+    store.append([timed(1, 1)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([2, 3]);
+  });
+
+  it("still takes lastSeq from the server entries it dropped", () => {
+    const store = createEntryStore({ maxEntries: 1 });
+
+    store.append([timed(9, 1), timed(-1, 5)]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([-1]);
+    expect(store.snapshot().lastSeq).toBe(9);
+  });
+
+  test.prop([
+    fc.uniqueArray(fc.integer({ min: 1, max: 500 }), { maxLength: 30 }),
+    fc.array(fc.integer({ min: 0, max: 59 }), {
+      minLength: 30,
+      maxLength: 30,
+    }),
+  ])("holds entries in non-decreasing time, then seq order", (ids, seconds) => {
+    const store = createEntryStore({ maxEntries: 1000 });
+
+    store.append(ids.map((seq, index) => timed(seq, seconds[index])));
+
+    const kept = store.snapshot().entries;
+    for (let index = 1; index < kept.length; index += 1) {
+      const previous = kept[index - 1];
+      const current = kept[index];
+      expect(previous.at <= current.at).toBe(true);
+      if (previous.at === current.at) {
+        expect(previous.seq < current.seq).toBe(true);
+      }
+    }
+  });
+});
+
+describe("entry store duplicates", () => {
+  it("ignores a server entry whose seq is already stored", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    const original = entry({ seq: 2, data: { n: "original" } });
+    store.append([entry({ seq: 1 }), original]);
+
+    store.append([entry({ seq: 2, data: { n: "again" } }), entry({ seq: 3 })]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([1, 2, 3]);
+    expect(store.snapshot().entries[1]).toEqual(original);
+  });
+
+  it("ignores duplicates inside one batch", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([entry({ seq: 1 }), entry({ seq: 1 })]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([1]);
+    expect(store.snapshot().counts).toEqual({ command: 1 });
+  });
+
+  it("does not notify for a batch of only duplicates", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: 1 })]);
+    const changed = vi.fn();
+    const appended = vi.fn();
+    store.subscribe(changed);
+    store.onAppend(appended);
+
+    store.append([entry({ seq: 1 })]);
+
+    expect(changed).not.toHaveBeenCalled();
+    expect(appended).not.toHaveBeenCalled();
+  });
+
+  it("passes only the new entries to append listeners", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: 1 })]);
+    const appended = vi.fn();
+    store.onAppend(appended);
+
+    store.append([entry({ seq: 1 }), entry({ seq: 2 })]);
+
+    expect(appended).toHaveBeenCalledWith([entry({ seq: 2 })]);
+  });
+
+  it("accepts the same seq again in a new epoch", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([entry({ seq: 1 })]);
+    store.reset("e2");
+
+    store.append([entry({ seq: 1 })]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([1]);
+  });
+
+  it("keeps browser records that share a negative seq", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+
+    store.append([entry({ seq: -1 }), entry({ seq: -1 })]);
+
+    expect(seqs(store.snapshot().entries)).toEqual([-1, -1]);
+  });
+});
+
+describe("entry store reset keeps browser records", () => {
+  it("drops server entries and keeps browser records on reset", () => {
+    const store = createEntryStore({ maxEntries: 10 });
+    store.append([
+      entry({ seq: 1, kind: "command" }),
+      entry({ seq: 2, kind: "event" }),
+      entry({ seq: -1, kind: "slot", session: null }),
+    ]);
+
+    store.reset("e2");
+
+    expect(store.snapshot()).toEqual({
+      epoch: "e2",
+      entries: [entry({ seq: -1, kind: "slot", session: null })],
+      lastSeq: 0,
+      counts: { slot: 1 },
+    });
+  });
+});
+
+describe("unseenSeverity by time", () => {
+  const failed = (second: number, seq = 1) =>
+    entry({
+      seq,
+      at: atOf(second),
+      kind: "command",
+      data: { key: "a.b", success: false },
+    });
+
+  it("counts an entry strictly after the last seen moment", () => {
+    expect(unseenSeverityAt([failed(11)], atOf(10))).toBe("error");
+  });
+
+  it("does not count an entry at the last seen moment", () => {
+    expect(unseenSeverityAt([failed(10)], atOf(10))).toBeNull();
+  });
+
+  it("does not count an entry before the last seen moment", () => {
+    expect(unseenSeverityAt([failed(9)], atOf(10))).toBeNull();
+  });
+
+  it("counts everything when nothing was ever seen", () => {
+    expect(unseenSeverityAt([failed(1)], null)).toBe("error");
+  });
+
+  it("counts a browser-side error with a negative seq", () => {
+    const browserError = entry({
+      seq: -1,
+      at: atOf(20),
+      session: null,
+      kind: "log",
+      data: { level: "error", message: "boom", attributes: {} },
+    });
+
+    expect(unseenSeverityAt([browserError], atOf(10))).toBe("error");
+  });
+
+  it("is not suppressed by lower seqs of a new epoch", () => {
+    expect(unseenSeverityAt([failed(30, 1)], atOf(10))).toBe("error");
   });
 });

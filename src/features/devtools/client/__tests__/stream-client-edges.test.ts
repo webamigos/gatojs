@@ -569,3 +569,90 @@ describe("stream client fallback timers", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("stream client overlap and reset", () => {
+  it("does not duplicate entries delivered by both a poll and the stream", async () => {
+    let release: (value: Response) => void = () => undefined;
+    const { store, source } = setup((_url, method) =>
+      method === "POST"
+        ? json(200, {})
+        : new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+    );
+    await flush();
+    source().emit("hello", { epoch: "e1", lastSeq: 0 });
+    source().emit("error");
+    await vi.advanceTimersByTimeAsync(10000);
+    source(1).emit("open");
+    source(1).emit("entry", entry(1));
+    source(1).emit("entry", entry(2));
+
+    release(
+      json(200, {
+        epoch: "e1",
+        entries: [entry(1), entry(2), entry(3)],
+        lastSeq: 3,
+      }),
+    );
+    await flush();
+
+    expect(seqsOf(store)).toEqual([1, 2, 3]);
+  });
+
+  it("does not report polling when a poll finishes after the stream is live", async () => {
+    let release: (value: Response) => void = () => undefined;
+    const { statuses, source } = setup((_url, method) =>
+      method === "POST"
+        ? json(200, {})
+        : new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+    );
+    await flush();
+    source().emit("error");
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(8000);
+    source(1).emit("open");
+    expect(statuses().at(-1)).toBe("live");
+
+    release(json(200, { epoch: "e1", entries: [], lastSeq: 0 }));
+    await flush();
+
+    expect(statuses().at(-1)).toBe("live");
+  });
+
+  it("keeps browser records when a reset event changes the epoch", async () => {
+    const store = createEntryStore({ maxEntries: 100 });
+    const { source } = setup(defaultHandler, store);
+    await flush();
+    source().emit("hello", { epoch: "e1", lastSeq: 0 });
+    source().emit("entry", entry(1));
+    store.append([{ ...entry(-1), kind: "slot", session: null }]);
+
+    source().emit("reset", { epoch: "e2" });
+
+    expect(seqsOf(store)).toEqual([-1]);
+    expect(store.snapshot().epoch).toBe("e2");
+    expect(store.snapshot().lastSeq).toBe(0);
+  });
+
+  it("keeps browser records when a poll reveals a new epoch", async () => {
+    const store = createEntryStore({ maxEntries: 100 });
+    store.reset("e1");
+    store.append([entry(1), { ...entry(-1), kind: "slot", session: null }]);
+    const { source } = setup(
+      (_url, method) =>
+        method === "POST"
+          ? json(200, {})
+          : json(200, { epoch: "e2", entries: [], lastSeq: 0 }),
+      store,
+    );
+    await flush();
+    source().emit("error");
+
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(seqsOf(store)).toEqual([-1]);
+  });
+});
