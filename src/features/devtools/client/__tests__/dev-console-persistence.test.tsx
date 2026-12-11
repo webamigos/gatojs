@@ -266,3 +266,23 @@ describe("viewport resize", () => {
     expect(removed).toEqual(expect.arrayContaining(added));
   });
 });
+
+describe("restored active tab", () => {
+  it("is scrolled into view on mount", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    seedSettings({ open: true, activeTab: "settings" });
+
+    mount();
+
+    const settingsTab = screen.getByRole("tab", { name: "Settings" });
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+    });
+    expect(scrollIntoView.mock.contexts).toContain(settingsTab);
+    expect(scrollIntoView.mock.contexts).not.toContain(
+      screen.getByRole("tab", { name: "Commands" }),
+    );
+  });
+});
