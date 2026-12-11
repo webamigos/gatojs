@@ -10,10 +10,17 @@ let browserSeq = 0;
 
 const ignoreProbeFailure = (): void => undefined;
 
+type SinkChannel = Pick<BroadcastChannel, "postMessage" | "close">;
+
+const silentChannel: SinkChannel = {
+  postMessage: ignoreProbeFailure,
+  close: ignoreProbeFailure,
+};
+
 export function installWindowSink(store: EntryStore): () => void {
-  const channel =
+  const channel: SinkChannel =
     typeof BroadcastChannel === "undefined"
-      ? null
+      ? silentChannel
       : new BroadcastChannel(POPOUT_CHANNEL);
   installDevtoolsSink(
     {
@@ -33,7 +40,7 @@ export function installWindowSink(store: EntryStore): () => void {
         store.append([entry]);
         const epoch = store.snapshot().epoch;
         if (epoch !== null) {
-          channel?.postMessage({ v: CHANNEL_VERSION, epoch, entry });
+          channel.postMessage({ v: CHANNEL_VERSION, epoch, entry });
         }
       },
     },
@@ -41,6 +48,6 @@ export function installWindowSink(store: EntryStore): () => void {
   );
   return () => {
     removeDevtoolsSink();
-    channel?.close();
+    channel.close();
   };
 }

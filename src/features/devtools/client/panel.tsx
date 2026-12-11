@@ -63,7 +63,7 @@ export type ConsolePanelProps = {
   windowed?: boolean;
   height: number;
   viewportHeight: number;
-  maximized: boolean;
+  maximized?: boolean;
   tabs: readonly PanelTab[];
   activeTab: string;
   onSelectTab: (id: string) => void;
@@ -77,7 +77,7 @@ export type ConsolePanelProps = {
 export function ConsolePanel({
   height,
   viewportHeight,
-  maximized,
+  maximized = false,
   tabs,
   activeTab,
   onSelectTab,

@@ -28,7 +28,7 @@ export function popoutUrl(locale: string): string {
 }
 
 export function isPopoutPath(pathname: string | null): boolean {
-  return pathname !== null && POPOUT_PATH_PATTERN.test(pathname);
+  return POPOUT_PATH_PATTERN.test(String(pathname));
 }
 
 function isNullableString(value: unknown): boolean {

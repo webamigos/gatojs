@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
 import { POPOUT_CHANNEL, parseChannelMessage } from "../contracts/popout";
@@ -21,28 +21,33 @@ import { useStoreSnapshot } from "./use-entries";
 const SETTINGS_TAB_ID = "settings";
 const NO_PAGE_FILTER = false;
 
-function useAppTabChannel() {
-  useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") {
-      return undefined;
+const noop = (): void => undefined;
+const noSnapshot = (): null => null;
+
+function subscribeToAppTabs(): () => void {
+  if (typeof BroadcastChannel === "undefined") {
+    return noop;
+  }
+  const channel = new BroadcastChannel(POPOUT_CHANNEL);
+  const onMessage = (event: MessageEvent) => {
+    const epoch = devtoolsEntryStore.snapshot().epoch;
+    if (epoch === null) {
+      return;
     }
-    const channel = new BroadcastChannel(POPOUT_CHANNEL);
-    const onMessage = (event: MessageEvent) => {
-      const epoch = devtoolsEntryStore.snapshot().epoch;
-      if (epoch === null) {
-        return;
-      }
-      const entry = parseChannelMessage(event.data, epoch);
-      if (entry !== null) {
-        devtoolsEntryStore.append([entry]);
-      }
-    };
-    channel.addEventListener("message", onMessage);
-    return () => {
-      channel.removeEventListener("message", onMessage);
-      channel.close();
-    };
-  }, []);
+    const entry = parseChannelMessage(event.data, epoch);
+    if (entry !== null) {
+      devtoolsEntryStore.append([entry]);
+    }
+  };
+  channel.addEventListener("message", onMessage);
+  return () => {
+    channel.removeEventListener("message", onMessage);
+    channel.close();
+  };
+}
+
+function useAppTabChannel() {
+  useSyncExternalStore(subscribeToAppTabs, noSnapshot, noSnapshot);
 }
 
 function PopoutShell() {
@@ -91,7 +96,6 @@ function PopoutShell() {
       windowed
       height={0}
       viewportHeight={0}
-      maximized={false}
       tabs={tabs}
       activeTab={activeTab}
       onSelectTab={(id) =>
