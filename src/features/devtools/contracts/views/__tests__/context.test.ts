@@ -142,4 +142,29 @@ describe("contextSummary", () => {
       { name: "SMTP_URL", present: true },
     ]);
   });
+
+  it("picks the highest seq even when entries arrive out of order", () => {
+    const summary = contextSummary(
+      [
+        contextEntry(5, { orgRole: "owner" }),
+        contextEntry(2, { orgRole: "member" }),
+        contextEntry(3, { orgRole: "admin" }),
+      ],
+      null,
+    );
+
+    expect(summary.latest?.orgRole).toBe("owner");
+  });
+
+  it("keeps the first entry when two share a seq", () => {
+    const summary = contextSummary(
+      [
+        contextEntry(4, { orgRole: "owner" }),
+        contextEntry(4, { orgRole: "member" }),
+      ],
+      null,
+    );
+
+    expect(summary.latest?.orgRole).toBe("owner");
+  });
 });
