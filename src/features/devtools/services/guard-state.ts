@@ -1,0 +1,64 @@
+"use server";
+
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { getOrgContext } from "@/shared/lib/auth/org-context";
+import { isSuspended } from "@/shared/lib/auth/account-status";
+import { requiresAuthoritativeSession } from "@/shared/lib/auth/session-gate";
+import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
+import { requireModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
+import { prisma } from "@/shared/lib/prisma";
+import { handleCommandError } from "@/shared/utils/error-handling";
+import type { OperationResult } from "@/shared/types/common";
+import type { GuardState } from "../contracts/guard-state.types";
+import { pagePathFromReferer } from "../contracts/guard-path";
+import { isDevtoolsEnabled } from "./enabled";
+
+const ADMIN_ROLES = ["admin", "superadmin"];
+
+function isAdminRole(role: string | null): boolean {
+  return role !== null && ADMIN_ROLES.includes(role);
+}
+
+export async function devtoolsGuardState(
+  confirmation?: unknown,
+): Promise<OperationResult<GuardState>> {
+  if (!isDevtoolsEnabled()) {
+    notFound();
+  }
+  requireModuleEnabled("devtools");
+  const context = await getOrgContext();
+  try {
+    assertServiceModeConfirmed(context, confirmation);
+  } catch (error) {
+    return handleCommandError(error, { code: "devtools.guard-state-failed" });
+  }
+  const now = new Date();
+  const current = await prisma.user.findUniqueOrThrow({
+    where: { id: context.userId },
+    select: { role: true, banned: true, banExpires: true },
+  });
+  const admins = await prisma.user.findMany({
+    where: { role: { in: ADMIN_ROLES } },
+    select: { banned: true, banExpires: true },
+  });
+  const activeAdmins = admins.filter(
+    (admin) => !isSuspended(admin, now),
+  ).length;
+  const suspended = isSuspended(current, now);
+  const path = pagePathFromReferer((await headers()).get("referer"));
+  return {
+    success: true,
+    data: {
+      suspended,
+      banExpires: current.banExpires?.toISOString() ?? null,
+      sessionGate: {
+        authoritative: requiresAuthoritativeSession(path),
+        path,
+      },
+      activeAdmins,
+      isLastActiveAdmin:
+        isAdminRole(current.role) && !suspended && activeAdmins === 1,
+    },
+  };
+}
