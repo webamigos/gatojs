@@ -124,6 +124,10 @@ export function filterEntries(
   });
 }
 
+function isFailedSubscriber(subscriber: unknown): boolean {
+  return (subscriber as { outcome?: unknown } | null)?.outcome === "error";
+}
+
 function isFailure(entry: DevtoolsEntry): boolean {
   const data = entry.data as Record<string, unknown> | null;
   switch (entry.kind) {
@@ -132,9 +136,8 @@ function isFailure(entry: DevtoolsEntry): boolean {
     case "event":
       return (
         Boolean(data?.rejected) ||
-        (data?.subscribers as { outcome?: unknown }[] | undefined)?.some(
-          (subscriber) => subscriber.outcome === "error",
-        ) === true
+        (Array.isArray(data?.subscribers) &&
+          data.subscribers.some(isFailedSubscriber))
       );
     case "tenant-scope":
       return data?.outcome === "refused";
