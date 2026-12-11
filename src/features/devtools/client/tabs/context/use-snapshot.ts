@@ -15,12 +15,7 @@ const FAILED: SnapshotState = { status: "failed", snapshot: null };
 
 function createSnapshotStore(url: string) {
   let state = LOADING;
-  const listeners = new Set<() => void>();
-  const publish = (next: SnapshotState) => {
-    state = next;
-    listeners.forEach((listener) => listener());
-  };
-  const load = (signal: AbortSignal) =>
+  const load = (signal: AbortSignal, notify: () => void) =>
     Promise.resolve()
       .then(() => fetch(url, { signal }))
       .then((response) => (response.ok ? response.json() : null))
@@ -31,19 +26,16 @@ function createSnapshotStore(url: string) {
       )
       .then((next) => {
         if (!signal.aborted) {
-          publish(next);
+          state = next;
+          notify();
         }
       });
   return {
     getSnapshot: () => state,
     subscribe(listener: () => void) {
       const controller = new AbortController();
-      listeners.add(listener);
-      void load(controller.signal);
-      return () => {
-        listeners.delete(listener);
-        controller.abort();
-      };
+      void load(controller.signal, listener);
+      return () => controller.abort();
     },
   };
 }
