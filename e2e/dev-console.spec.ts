@@ -140,6 +140,9 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     const button = page.locator(OPEN_BUTTON);
     await expect(button.locator('[data-status="error"]')).toBeVisible();
 
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
     const panel = await openConsole(page);
     await panel.getByRole("tab", { name: COMMANDS_TAB }).click();
     const row = panel.getByRole("button", { name: /users\.invite/ }).first();
