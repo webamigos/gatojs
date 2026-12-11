@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DevConsole } from "../dev-console";
 import {
   installConsoleEnvironment,
@@ -12,6 +12,10 @@ import {
 } from "./console-test-kit";
 
 installConsoleEnvironment();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const mount = () => render(<DevConsole targetEnv="local" locale="en" />);
 
@@ -209,5 +213,56 @@ describe("first mount does not overwrite stored settings", () => {
       container.querySelector<HTMLElement>("button[data-gato-devtools-button]")
         ?.style.bottom,
     ).toBe("140px");
+  });
+});
+
+describe("viewport resize", () => {
+  const resizeTo = (height: number) => {
+    Object.defineProperty(window, "innerHeight", {
+      value: height,
+      configurable: true,
+      writable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+  };
+
+  it("changes the default height with the viewport", () => {
+    const { container } = mount();
+
+    resizeTo(600);
+    openByClick(container);
+
+    expect(region()?.style.height).toBe("198px");
+  });
+
+  it("removes its resize listener on unmount", () => {
+    const added: unknown[] = [];
+    const removed: unknown[] = [];
+    const realAdd = window.addEventListener.bind(window);
+    const realRemove = window.removeEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation(
+      (type: string, listener: unknown, options?: unknown) => {
+        if (type === "resize") {
+          added.push(listener);
+        }
+        realAdd(type, listener as EventListener, options as boolean);
+      },
+    );
+    vi.spyOn(window, "removeEventListener").mockImplementation(
+      (type: string, listener: unknown, options?: unknown) => {
+        if (type === "resize") {
+          removed.push(listener);
+        }
+        realRemove(type, listener as EventListener, options as boolean);
+      },
+    );
+
+    const { unmount } = mount();
+    expect(added.length).toBeGreaterThan(0);
+    unmount();
+
+    expect(removed).toEqual(expect.arrayContaining(added));
   });
 });

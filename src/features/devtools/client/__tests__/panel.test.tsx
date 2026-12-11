@@ -284,6 +284,24 @@ describe("tabs", () => {
     );
   });
 
+  it("labels the tabpanel with the selected tab", () => {
+    mountOpen("en", { activeTab: "logs" });
+
+    const labelledBy = screen
+      .getByRole("tabpanel")
+      .getAttribute("aria-labelledby");
+    expect(labelledBy).toBe("gato-devtools-tab-logs");
+    expect(screen.getByRole("tab", { name: "Logs" }).getAttribute("id")).toBe(
+      labelledBy,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
+      screen.getByRole("tab", { name: "Events" }).getAttribute("id"),
+    );
+  });
+
   it("selects the clicked tab", () => {
     mountOpen("en");
 

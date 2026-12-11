@@ -9,6 +9,7 @@ import {
   defaultPanelHeight,
   nextHeightByKey,
   resizePanel,
+  shouldFadeTabStrip,
   toggleMaximize,
   togglePanel,
 } from "../layout";
@@ -155,5 +156,78 @@ describe("panel reducers", () => {
     expect(
       resizePanel({ open: true, height: 300, maximized: false }, 410),
     ).toEqual({ open: true, height: 410, maximized: false });
+  });
+});
+
+describe("shouldFadeTabStrip", () => {
+  it("is false when nothing overflows", () => {
+    expect(
+      shouldFadeTabStrip({ scrollLeft: 0, clientWidth: 500, scrollWidth: 500 }),
+    ).toBe(false);
+    expect(
+      shouldFadeTabStrip({ scrollLeft: 0, clientWidth: 500, scrollWidth: 400 }),
+    ).toBe(false);
+  });
+
+  it("is true with overflow at the start", () => {
+    expect(
+      shouldFadeTabStrip({ scrollLeft: 0, clientWidth: 500, scrollWidth: 800 }),
+    ).toBe(true);
+  });
+
+  it("is true in the middle of the strip", () => {
+    expect(
+      shouldFadeTabStrip({
+        scrollLeft: 100,
+        clientWidth: 500,
+        scrollWidth: 800,
+      }),
+    ).toBe(true);
+  });
+
+  it("is false when scrolled to the end", () => {
+    expect(
+      shouldFadeTabStrip({
+        scrollLeft: 300,
+        clientWidth: 500,
+        scrollWidth: 800,
+      }),
+    ).toBe(false);
+  });
+
+  it("is false half a pixel short of the end", () => {
+    expect(
+      shouldFadeTabStrip({
+        scrollLeft: 299.5,
+        clientWidth: 500,
+        scrollWidth: 800,
+      }),
+    ).toBe(false);
+  });
+
+  it("is false exactly one pixel short of the end", () => {
+    expect(
+      shouldFadeTabStrip({
+        scrollLeft: 299,
+        clientWidth: 500,
+        scrollWidth: 800,
+      }),
+    ).toBe(false);
+  });
+
+  it("is true two pixels short of the end", () => {
+    expect(
+      shouldFadeTabStrip({
+        scrollLeft: 298,
+        clientWidth: 500,
+        scrollWidth: 800,
+      }),
+    ).toBe(true);
+  });
+
+  it("is false for an overflow of one pixel scrolled to its end", () => {
+    expect(
+      shouldFadeTabStrip({ scrollLeft: 1, clientWidth: 500, scrollWidth: 501 }),
+    ).toBe(false);
   });
 });

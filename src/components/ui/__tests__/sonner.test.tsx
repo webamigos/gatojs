@@ -25,6 +25,16 @@ describe("Toaster", () => {
     });
   });
 
+  it("lifts mobile toasts above the dev console panel", () => {
+    render(<Toaster />);
+
+    expect(sonnerProps.last).toMatchObject({
+      mobileOffset: {
+        bottom: "calc(16px + var(--gato-devtools-height, 0px))",
+      },
+    });
+  });
+
   it("keeps the theme, class and toast class names", () => {
     render(<Toaster />);
 
