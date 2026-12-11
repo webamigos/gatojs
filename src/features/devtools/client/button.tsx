@@ -19,6 +19,7 @@ export type ConsoleButtonProps = {
   onMove: (bottom: number) => void;
   status?: Severity | null;
   narrowPupil?: boolean;
+  poppedOut?: boolean;
 };
 
 type DragState = { startY: number; startBottom: number; moved: boolean };
@@ -30,8 +31,10 @@ export function ConsoleButton({
   onMove,
   status = null,
   narrowPupil = false,
+  poppedOut = false,
 }: ConsoleButtonProps) {
   const t = useTranslations("button");
+  const label = poppedOut ? t("poppedOut") : t("open");
   const statusText = status === "error" ? t("statusError") : t("statusHint");
   const statusId = useId();
   const drag = useRef<DragState | null>(null);
@@ -77,8 +80,9 @@ export function ConsoleButton({
       data-gato-devtools
       aria-describedby={status === null ? undefined : statusId}
       data-pupil={narrowPupil ? "narrow" : "normal"}
-      aria-label={t("open")}
-      title={t("open")}
+      data-popped-out={poppedOut ? "true" : undefined}
+      aria-label={label}
+      title={label}
       onClick={open}
       onPointerDown={startDrag}
       onPointerMove={continueDrag}

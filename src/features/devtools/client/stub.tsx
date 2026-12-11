@@ -8,3 +8,7 @@ const renderNothing: FunctionComponent<DevConsoleProps> = () => null;
 export const DevConsole = Object.assign(renderNothing, {
   displayName: "__GATO_DEVTOOLS_STUB__",
 });
+
+export const DevConsolePopout = Object.assign(renderNothing, {
+  displayName: "__GATO_DEVTOOLS_STUB__",
+});

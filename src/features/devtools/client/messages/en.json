@@ -2,7 +2,8 @@
   "button": {
     "open": "Open GatoJS dev console",
     "statusError": "New errors",
-    "statusHint": "New hints"
+    "statusHint": "New hints",
+    "poppedOut": "GatoJS dev console is popped out"
   },
   "panel": {
     "label": "GatoJS dev console",
@@ -15,7 +16,11 @@
     "resume": "Resume view",
     "clear": "Clear entries",
     "thisPageOnly": "This page only",
-    "tabErrors": "{label}, {count, plural, one {# error} other {# errors}}"
+    "tabErrors": "{label}, {count, plural, one {# error} other {# errors}}",
+    "popout": "Pop out the console"
+  },
+  "popout": {
+    "blocked": "Pop-up blocked"
   },
   "tabs": {
     "commands": "Commands",
