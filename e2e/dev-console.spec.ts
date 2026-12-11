@@ -182,6 +182,9 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     await suspend(stale, victim.email);
     await expect(stale.getByText("Konto jest już zawieszone")).toBeVisible();
 
+    await stale.keyboard.press("Escape");
+    await expect(stale.getByRole("dialog")).toHaveCount(0);
+
     const panel = await openConsole(stale);
     const details = await selectEntry(panel, COMMANDS_TAB, "users.ban");
     await expect(details).toContainText("kod: users.already-suspended");
