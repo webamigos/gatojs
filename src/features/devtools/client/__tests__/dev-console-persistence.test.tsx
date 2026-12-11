@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DevConsole } from "../dev-console";
@@ -141,5 +142,72 @@ describe("keyboard shortcut", () => {
     expect(removed).toEqual(expect.arrayContaining(added));
     pressShortcut();
     expect(region()).toBeNull();
+  });
+});
+
+describe("first mount does not overwrite stored settings", () => {
+  const stored = { open: true, height: 412, activeTab: "events" };
+
+  it("restores the stored panel under StrictMode", () => {
+    seedSettings(stored);
+
+    render(
+      <StrictMode>
+        <DevConsole targetEnv="local" locale="en" />
+      </StrictMode>,
+    );
+
+    expect(region()?.style.height).toBe("412px");
+    expect(
+      screen.getByRole("tab", { name: "Events" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(storedSettings()).toMatchObject({
+      open: true,
+      height: 412,
+      activeTab: "events",
+    });
+  });
+
+  it("never writes defaults over stored settings on a plain first mount", () => {
+    seedSettings(stored);
+    const writes: string[] = [];
+    const realSetItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      writes.push(value);
+      realSetItem.call(this, key, value);
+    });
+
+    render(<DevConsole targetEnv="local" locale="en" />);
+
+    expect(region()?.style.height).toBe("412px");
+    expect(writes.filter((value) => JSON.parse(value).height !== 412)).toEqual(
+      [],
+    );
+    expect(storedSettings()).toMatchObject({
+      open: true,
+      height: 412,
+      activeTab: "events",
+    });
+  });
+
+  it("leaves a closed stored state closed under StrictMode", () => {
+    seedSettings({ open: false, height: 412, buttonOffset: 140 });
+
+    const { container } = render(
+      <StrictMode>
+        <DevConsole targetEnv="local" locale="en" />
+      </StrictMode>,
+    );
+
+    expect(region()).toBeNull();
+    expect(storedSettings()).toMatchObject({ height: 412, buttonOffset: 140 });
+    expect(
+      container.querySelector<HTMLElement>("button[data-gato-devtools-button]")
+        ?.style.bottom,
+    ).toBe("140px");
   });
 });
