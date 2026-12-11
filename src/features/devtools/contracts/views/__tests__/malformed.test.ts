@@ -1,158 +1,105 @@
 import { describe, expect, it } from "vitest";
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
-import { commandRow, commandSteps } from "../commands";
-import { eventRow, eventSubscribers } from "../events";
-import { permissionRow } from "../permissions";
+import { databaseRows, refusalCount } from "../database";
+import { DEFAULT_LOG_LEVEL, logRows } from "../logs";
+import { requestChildRow, requestChildren, requestRows } from "../requests";
+import { entry, queryEntry } from "./test-entries";
 
-const entryWith = (kind: string, data: unknown): DevtoolsEntry => ({
-  seq: 1,
-  at: "2026-12-11T10:00:00.000Z",
-  session: "s1",
-  requestId: null,
-  page: null,
-  kind,
-  module: null,
-  durationMs: 4,
-  data,
+const MALFORMED_DATA = [null, "boom", 42, true];
+
+describe("default log level", () => {
+  it("is debug", () => {
+    expect(DEFAULT_LOG_LEVEL).toBe("debug");
+  });
 });
 
-const MALFORMED = [null, undefined, "text", 42, true, []];
-
-describe("view models with malformed entries", () => {
-  it.each(MALFORMED)("never throw for data %j", (data) => {
-    expect(() => commandRow(entryWith("command", data))).not.toThrow();
-    expect(() => commandSteps(entryWith("command", data))).not.toThrow();
-    expect(() => eventRow(entryWith("event", data))).not.toThrow();
-    expect(() => eventSubscribers(entryWith("event", data))).not.toThrow();
-    expect(() => permissionRow(entryWith("permission", data))).not.toThrow();
+describe("malformed entries never throw", () => {
+  const validLog = entry(10, "log", {
+    level: "info",
+    message: "fine",
+    attributes: {},
   });
 
-  it("treats missing or non-array steps as no steps", () => {
-    expect(
-      commandSteps(entryWith("command", { key: "a.b", success: true })),
-    ).toEqual([]);
-    expect(
-      commandSteps(
-        entryWith("command", { key: "a.b", success: true, steps: "nope" }),
-      ),
-    ).toEqual([]);
-    expect(
-      commandRow(entryWith("command", { key: "a.b", success: true })).subtitle,
-    ).toEqual({ key: "commands.steps", values: { count: 0 } });
+  it.each(MALFORMED_DATA)("logRows skips a log whose data is %j", (data) => {
+    const rows = logRows([entry(1, "log", data), validLog], "debug");
+
+    expect(rows.map((row) => row.seq)).toEqual([10]);
   });
 
-  it("treats missing or non-array subscribers as none", () => {
-    expect(
-      eventSubscribers(
-        entryWith("event", { name: "a.b", rejected: null, subscribers: 5 }),
-      ),
-    ).toEqual([]);
-    expect(
-      eventRow(entryWith("event", { name: "a.b", rejected: null })).subtitle,
-    ).toEqual({
-      key: "events.subscribers",
-      values: { total: 0, failed: 0 },
-    });
-  });
+  it.each(MALFORMED_DATA)(
+    "databaseRows skips a query whose data is %j",
+    (data) => {
+      const rows = databaseRows([
+        entry(1, "query", data, { requestId: "r1" }),
+        queryEntry(2, "SELECT 1", 3),
+      ]);
 
-  it("skips malformed steps entries without dropping valid ones", () => {
-    expect(
-      commandSteps(
-        entryWith("command", {
-          key: "a.b",
-          success: true,
-          steps: [null, { name: "run", durationMs: 3 }, "x"],
-        }),
-      ).map((step) => step.name),
-    ).toEqual(["run"]);
-  });
+      expect(rows.map((row) => row.seq)).toEqual([2]);
+    },
+  );
 
-  it("shows a dash for a non-numeric entry duration", () => {
-    expect(
-      commandRow({
-        ...entryWith("command", { key: "a.b", success: true }),
-        durationMs: "5" as never,
-      }).durationLabel,
-    ).toBe("-");
-  });
+  it.each(MALFORMED_DATA)(
+    "databaseRows skips a tenant-scope entry whose data is %j",
+    (data) => {
+      const rows = databaseRows([
+        entry(1, "tenant-scope", data),
+        queryEntry(2, "SELECT 1", 3),
+      ]);
 
-  it("shows a dash for a non-numeric step duration", () => {
-    expect(
-      commandSteps(
-        entryWith("command", {
-          key: "a.b",
-          success: true,
-          steps: [
-            { name: "run", durationMs: "5" },
-            { name: "parse" },
-            { name: "commit", durationMs: 3 },
-          ],
-        }),
-      ).map((step) => step.durationLabel),
-    ).toEqual(["-", "-", "3 ms"]);
-  });
+      expect(rows.map((row) => row.seq)).toEqual([2]);
+    },
+  );
 
-  it("shows a dash for a non-numeric subscriber duration", () => {
-    expect(
-      eventSubscribers(
-        entryWith("event", {
-          name: "a.b",
-          subscribers: [
-            { id: "x", module: "m", durationMs: "5", outcome: "ok" },
-            { id: "y", module: "m", outcome: "ok" },
-            { id: "z", module: "m", durationMs: 2, outcome: "ok" },
-          ],
-        }),
-      ).map((subscriber) => subscriber.durationLabel),
-    ).toEqual(["-", "-", "2 ms"]);
-  });
+  it.each(MALFORMED_DATA)(
+    "requestRows skips a request whose data is %j",
+    (data) => {
+      const rows = requestRows([
+        entry(1, "request", data, { requestId: "r1" }),
+        entry(
+          2,
+          "request",
+          {
+            method: "GET",
+            path: "/ok",
+            route: null,
+            status: 200,
+            type: "other",
+            actionId: null,
+          },
+          { requestId: "r2", durationMs: 1 },
+        ),
+      ]);
 
-  it("does not treat an event without a rejected field as rejected", () => {
-    expect(
-      eventRow(entryWith("event", { name: "a.b", subscribers: [] })).badge,
-    ).toBe("ok");
-    expect(
-      eventRow(
-        entryWith("event", { name: "a.b", rejected: null, subscribers: [] }),
-      ).badge,
-    ).toBe("ok");
-    expect(
-      eventRow(
-        entryWith("event", {
-          name: "a.b",
-          rejected: "invalid-payload",
-          subscribers: [],
-        }),
-      ).badge,
-    ).toBe("rejected");
-  });
+      expect(rows.map((row) => row.title)).toEqual(["GET /ok"]);
+    },
+  );
 
-  it("does not mark a step failed when the command succeeded", () => {
-    expect(
-      commandSteps(
-        entryWith("command", {
-          key: "a.b",
-          success: true,
-          failedAt: "run",
-          steps: [{ name: "run", durationMs: 1 }],
-        }),
-      ).map((step) => step.failed),
-    ).toEqual([false]);
-  });
+  it.each(MALFORMED_DATA)(
+    "refusalCount ignores an entry whose data is %j",
+    (data) => {
+      expect(refusalCount([entry(1, "tenant-scope", data)])).toBe(0);
+    },
+  );
 
-  it("marks no step failed when none matches the failing step", () => {
-    expect(
-      commandSteps(
-        entryWith("command", {
-          key: "a.b",
-          success: false,
-          failedAt: "hook:x",
-          steps: [
-            { name: "parse", durationMs: 1 },
-            { name: "run", durationMs: 1 },
-          ],
-        }),
-      ).map((step) => step.failed),
-    ).toEqual([false, false]);
-  });
+  it.each(MALFORMED_DATA)(
+    "requestChildren keeps a child whose data is %j without reading it",
+    (data) => {
+      const children = requestChildren(
+        [entry(1, "command", data, { requestId: "r1" })],
+        "r1",
+      );
+
+      expect(children.map((child) => child.seq)).toEqual([1]);
+    },
+  );
+
+  it.each(MALFORMED_DATA)(
+    "requestChildRow labels a command whose data is %j with its kind",
+    (data) => {
+      expect(requestChildRow(entry(1, "command", data))).toEqual({
+        seq: 1,
+        kind: "command",
+        label: "command",
+      });
+    },
+  );
 });

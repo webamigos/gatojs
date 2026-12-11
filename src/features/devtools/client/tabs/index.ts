@@ -3,9 +3,12 @@ import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { failedCommandCount } from "../../contracts/views/error-counts";
 import { CommandsTab } from "./commands";
 import { ContextTabRoute } from "./context";
+import { DatabaseTab } from "./database";
 import { EmptyTab } from "./empty-tab";
 import { EventsTab } from "./events";
+import { LogsTab } from "./logs";
 import { PermissionsTab } from "./permissions";
+import { RequestsTab } from "./requests";
 
 export const CORE_TAB_IDS = [
   "commands",
@@ -32,6 +35,9 @@ const TABS_BY_ID: Partial<Record<CoreTabId, Omit<TabDefinition, "id">>> = {
   events: { component: EventsTab },
   context: { component: ContextTabRoute },
   permissions: { component: PermissionsTab },
+  database: { component: DatabaseTab },
+  requests: { component: RequestsTab },
+  logs: { component: LogsTab },
 };
 
 export const CORE_TABS: readonly TabDefinition[] = CORE_TAB_IDS.map((id) => ({
