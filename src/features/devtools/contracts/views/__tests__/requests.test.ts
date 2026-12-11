@@ -34,7 +34,7 @@ describe("requestRow", () => {
       title: "GET /pl/dashboard",
       status: "200",
       duration: "14 ms",
-      detail: "/[locale]/dashboard",
+      detail: { kind: "route", route: "/[locale]/dashboard" },
     });
   });
 
@@ -55,7 +55,7 @@ describe("requestRow", () => {
       title: "POST /pl/dashboard",
       status: "200",
       duration: "9 ms",
-      detail: "action 4003abc",
+      detail: { kind: "action", id: "4003abc" },
     });
   });
 
@@ -73,7 +73,7 @@ describe("requestRow", () => {
 
     expect(row).toMatchObject({
       title: "GET /api/health",
-      detail: "/api/health",
+      detail: { kind: "route", route: "/api/health" },
     });
   });
 
