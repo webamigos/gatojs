@@ -29,10 +29,12 @@ function subscribeToWindowSink(): () => void {
   return installWindowSink(devtoolsEntryStore);
 }
 
-const noSnapshot = (): null => null;
-
-export function useWindowSink(): void {
-  useSyncExternalStore(subscribeToWindowSink, noSnapshot, noSnapshot);
+export function useWindowSink(): boolean {
+  return useSyncExternalStore(
+    subscribeToWindowSink,
+    () => true,
+    () => false,
+  );
 }
 
 export function useDevtoolsStream(): StreamStatus {
