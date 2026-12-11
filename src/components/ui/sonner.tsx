@@ -17,6 +17,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      offset={{ bottom: "calc(24px + var(--gato-devtools-height, 0px))" }}
+      mobileOffset={{
+        bottom: "calc(16px + var(--gato-devtools-height, 0px))",
+      }}
       icons={{
         success: <CircleCheckIcon className="size-4 text-[var(--success)]" />,
         info: <InfoIcon className="size-4 text-[var(--info)]" />,

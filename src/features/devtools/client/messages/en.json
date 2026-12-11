@@ -1,0 +1,45 @@
+{
+  "button": {
+    "open": "Open GatoJS dev console"
+  },
+  "panel": {
+    "label": "GatoJS dev console",
+    "tablist": "Dev console sections",
+    "close": "Close the console",
+    "maximize": "Maximize the console",
+    "restore": "Restore the console size",
+    "resize": "Resize the console"
+  },
+  "tabs": {
+    "commands": "Commands",
+    "events": "Events",
+    "context": "Context",
+    "permissions": "Permissions",
+    "database": "Database",
+    "requests": "Requests",
+    "logs": "Logs",
+    "modules": "Modules",
+    "slots": "Slots",
+    "settings": "Settings"
+  },
+  "empty": {
+    "title": "Nothing to show here yet",
+    "hint": "This section fills in as the console gains features."
+  },
+  "settings": {
+    "shortcut": {
+      "label": "Keyboard shortcut",
+      "description": "Press a new key combination to change it. It works anywhere except inside form fields.",
+      "placeholder": "Press a key combination",
+      "reset": "Reset"
+    },
+    "hideButton": {
+      "label": "Hide the floating button",
+      "description": "Lasts until the page is reloaded. The shortcut still opens the console."
+    },
+    "thisPageOnly": {
+      "label": "This page only",
+      "description": "Show only the entries recorded on the page you are looking at."
+    }
+  }
+}
