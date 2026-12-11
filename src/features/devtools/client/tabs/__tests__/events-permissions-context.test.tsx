@@ -240,7 +240,7 @@ describe("context tab", () => {
 
     render(
       <TestIntlProvider locale="en" messages={messagesForLocale("en")}>
-        <ContextTab snapshot={snapshot as never} />
+        <ContextTab status="ready" snapshot={snapshot as never} />
       </TestIntlProvider>,
     );
 
@@ -258,7 +258,7 @@ describe("context tab", () => {
 
     render(
       <TestIntlProvider locale="pl" messages={messagesForLocale("pl")}>
-        <ContextTab snapshot={snapshot as never} />
+        <ContextTab status="ready" snapshot={snapshot as never} />
       </TestIntlProvider>,
     );
 

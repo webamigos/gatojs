@@ -571,13 +571,14 @@ const snapshot = {
 
 const renderContext = (
   locale: string,
+  status: "loading" | "failed" | "ready",
   value: unknown,
   seed: ReturnType<typeof entry>[] = [],
 ) => {
   devtoolsEntryStore.append(seed);
   return render(
     <TestIntlProvider locale={locale} messages={messagesForLocale(locale)}>
-      <ContextTab snapshot={value as never} />
+      <ContextTab status={status} snapshot={value as never} />
     </TestIntlProvider>,
   );
 };
@@ -587,7 +588,7 @@ const rowOf = (name: string) =>
 
 describe("context tab content", () => {
   it("shows the empty state with its hint and nothing else", () => {
-    renderContext("en", null);
+    renderContext("en", "loading", null);
 
     expect(screen.getByText("No context recorded")).toBeTruthy();
     expect(
@@ -599,7 +600,7 @@ describe("context tab content", () => {
   });
 
   it("shows the Polish empty state", () => {
-    renderContext("pl", null);
+    renderContext("pl", "loading", null);
 
     expect(screen.getByText("Brak zarejestrowanego kontekstu")).toBeTruthy();
     expect(
@@ -610,7 +611,7 @@ describe("context tab content", () => {
   });
 
   it("lists flags with on and off text badges", () => {
-    renderContext("en", snapshot);
+    renderContext("en", "ready", snapshot);
 
     expect(within(rowOf("MULTI_ORG")).getByText("on")).toBeTruthy();
     expect(within(rowOf("AUTH_PUBLIC_SIGNUP")).getByText("off")).toBeTruthy();
@@ -621,7 +622,7 @@ describe("context tab content", () => {
   });
 
   it("lists flags and env in Polish", () => {
-    renderContext("pl", snapshot);
+    renderContext("pl", "ready", snapshot);
 
     expect(within(rowOf("MULTI_ORG")).getByText("włączona")).toBeTruthy();
     expect(
@@ -635,7 +636,7 @@ describe("context tab content", () => {
   });
 
   it("renders null context values as none and others as text", () => {
-    renderContext("en", null, [
+    renderContext("en", "loading", null, [
       entry("context", {
         outcome: "no-organization",
         userId: "user-1",
@@ -654,7 +655,7 @@ describe("context tab content", () => {
   });
 
   it("renders null context values in Polish", () => {
-    renderContext("pl", null, [
+    renderContext("pl", "loading", null, [
       entry("context", {
         outcome: "ok",
         userId: "user-1",

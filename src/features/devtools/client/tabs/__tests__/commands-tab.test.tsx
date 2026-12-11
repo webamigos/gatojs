@@ -342,7 +342,10 @@ describe("commands tab data rendering", () => {
   });
 
   it("copies exactly the shown data as JSON", async () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const copied: string[] = [];
+    const writeText = vi.fn(async (text: string) => {
+      copied.push(text);
+    });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
@@ -356,7 +359,7 @@ describe("commands tab data rendering", () => {
     );
 
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(writeText.mock.calls[0][0])).toEqual(data);
+    expect(JSON.parse(copied[0])).toEqual(data);
   });
 
   it("labels the copy button in Polish", () => {

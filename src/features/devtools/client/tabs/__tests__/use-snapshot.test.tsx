@@ -24,8 +24,10 @@ describe("useSnapshot", () => {
 
     const { result } = renderHook(() => useSnapshot());
 
-    expect(result.current).toBeNull();
-    await waitFor(() => expect(result.current).toEqual(SNAPSHOT));
+    expect(result.current).toEqual({ status: "loading", snapshot: null });
+    await waitFor(() =>
+      expect(result.current).toEqual({ status: "ready", snapshot: SNAPSHOT }),
+    );
   });
 
   it("requests the snapshot endpoint with an abort signal", async () => {
@@ -35,35 +37,71 @@ describe("useSnapshot", () => {
     }));
 
     const { result } = renderHook(() => useSnapshot());
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("/api/gato/devtools/snapshot");
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("stays null when the response is not ok", async () => {
+  it("fails with no snapshot when the response is not ok", async () => {
     const json = vi.fn(async () => SNAPSHOT);
     const fetchMock = installFetch(async () => ({ ok: false, json }));
 
     const { result } = renderHook(() => useSnapshot());
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("failed"));
 
-    expect(result.current).toBeNull();
+    expect(fetchMock).toHaveBeenCalled();
+    expect(result.current.snapshot).toBeNull();
     expect(json).not.toHaveBeenCalled();
   });
 
-  it("stays null when the request fails", async () => {
+  it("fails with no snapshot when the request is rejected", async () => {
     const fetchMock = installFetch(async () => {
       throw new Error("network down");
     });
 
     const { result } = renderHook(() => useSnapshot());
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+
+    expect(fetchMock).toHaveBeenCalled();
+    expect(result.current.snapshot).toBeNull();
+  });
+
+  it("stays loading while the request is pending", async () => {
+    const fetchMock = installFetch(() => new Promise(() => undefined));
+
+    const { result } = renderHook(() => useSnapshot());
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    expect(result.current).toEqual({ status: "loading", snapshot: null });
+  });
+
+  it("does not update the state after unmount", async () => {
+    let release: () => void = () => undefined;
+    installFetch(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, json: async () => SNAPSHOT });
+        }),
+    );
+    const renders: string[] = [];
+
+    const { unmount } = renderHook(() => {
+      const state = useSnapshot();
+      renders.push(state.status);
+      return state;
+    });
+    await waitFor(() => expect(renders.length).toBeGreaterThan(0));
+    unmount();
+    const rendersAtUnmount = renders.length;
+    release();
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(result.current).toBeNull();
+    expect(renders).toHaveLength(rendersAtUnmount);
+    expect(renders).not.toContain("ready");
   });
 
   it("aborts the request when unmounted", async () => {
@@ -97,10 +135,12 @@ describe("useSnapshot", () => {
     });
     await waitFor(() => expect(releases).toHaveLength(2));
     releases[1]();
-    await waitFor(() => expect(result.current).toEqual(fresh));
+    await waitFor(() =>
+      expect(result.current).toEqual({ status: "ready", snapshot: fresh }),
+    );
     releases[0]();
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(result.current).toEqual(fresh);
+    expect(result.current).toEqual({ status: "ready", snapshot: fresh });
   });
 });
