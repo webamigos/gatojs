@@ -5,8 +5,10 @@ import {
   POPOUT_CHANNEL,
   POPOUT_FEATURES,
   POPOUT_WINDOW_NAME,
+  isPopoutPath,
   openPopout,
   parseChannelMessage,
+  popoutUrl,
 } from "../popout";
 
 const slotEntry = {
@@ -164,5 +166,101 @@ describe("parseChannelMessage", () => {
 
   test.prop([fc.anything()])("never throws on arbitrary input", (raw) => {
     expect(() => parseChannelMessage(raw, "e1")).not.toThrow();
+  });
+});
+
+describe("isPopoutPath", () => {
+  it("accepts the unprefixed and the locale-prefixed pop-out path", () => {
+    expect(isPopoutPath("/gato-devtools")).toBe(true);
+    expect(isPopoutPath("/en/gato-devtools")).toBe(true);
+    expect(isPopoutPath("/pl/gato-devtools")).toBe(true);
+  });
+
+  it("rejects paths that merely contain or start like it", () => {
+    expect(isPopoutPath("/x/gato-devtools")).toBe(false);
+    expect(isPopoutPath("/gato-devtools-x")).toBe(false);
+    expect(isPopoutPath("/gato-devtools/")).toBe(false);
+    expect(isPopoutPath("/en/gato-devtools/more")).toBe(false);
+    expect(isPopoutPath("/a/b/gato-devtools")).toBe(false);
+    expect(isPopoutPath("/EN/gato-devtools")).toBe(false);
+    expect(isPopoutPath("/eng/gato-devtools")).toBe(false);
+    expect(isPopoutPath("/12/gato-devtools")).toBe(false);
+    expect(isPopoutPath("gato-devtools")).toBe(false);
+    expect(isPopoutPath("/")).toBe(false);
+    expect(isPopoutPath("")).toBe(false);
+  });
+
+  it("rejects a missing pathname", () => {
+    expect(isPopoutPath(null)).toBe(false);
+  });
+
+  test.prop([fc.string().filter((s) => !s.endsWith("gato-devtools"))])(
+    "rejects any path not ending in gato-devtools",
+    (path) => {
+      expect(isPopoutPath(path)).toBe(false);
+    },
+  );
+});
+
+describe("popoutUrl", () => {
+  it("omits the prefix for the default locale and adds it otherwise", () => {
+    expect(popoutUrl("pl")).toBe("/gato-devtools");
+    expect(popoutUrl("en")).toBe("/en/gato-devtools");
+  });
+});
+
+describe("parseChannelMessage entry fields", () => {
+  const message = (entry: unknown) => ({ v: 1, epoch: "e1", entry });
+
+  it("accepts a numeric durationMs and a null one", () => {
+    expect(
+      parseChannelMessage(message({ ...slotEntry, durationMs: 12 }), "e1"),
+    ).toEqual({ ...slotEntry, durationMs: 12 });
+    expect(
+      parseChannelMessage(message({ ...slotEntry, durationMs: null }), "e1"),
+    ).toEqual(slotEntry);
+  });
+
+  it("rejects a non-numeric or missing durationMs", () => {
+    expect(
+      parseChannelMessage(message({ ...slotEntry, durationMs: "5" }), "e1"),
+    ).toBeNull();
+    expect(
+      parseChannelMessage(
+        message({ ...slotEntry, durationMs: undefined }),
+        "e1",
+      ),
+    ).toBeNull();
+  });
+
+  it("accepts string values for the nullable fields", () => {
+    const filled = {
+      ...slotEntry,
+      session: "s1",
+      requestId: "r1",
+      module: "billing",
+    };
+
+    expect(parseChannelMessage(message(filled), "e1")).toEqual(filled);
+  });
+
+  it("rejects a non-string, non-null value in each nullable field", () => {
+    for (const field of ["session", "requestId", "page", "module"]) {
+      expect(
+        parseChannelMessage(message({ ...slotEntry, [field]: 5 }), "e1"),
+      ).toBeNull();
+      expect(
+        parseChannelMessage(
+          message({ ...slotEntry, [field]: undefined }),
+          "e1",
+        ),
+      ).toBeNull();
+    }
+  });
+
+  it("rejects a numeric seq given as NaN-free string and a non-string at", () => {
+    expect(
+      parseChannelMessage(message({ ...slotEntry, at: 5 }), "e1"),
+    ).toBeNull();
   });
 });

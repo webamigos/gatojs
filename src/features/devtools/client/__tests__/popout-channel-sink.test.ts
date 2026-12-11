@@ -107,4 +107,13 @@ describe("window sink channel poster", () => {
     expect(allPosted()).toEqual([]);
     expect(FakeBroadcastChannel.instances.every((c) => c.closed)).toBe(true);
   });
+
+  it("removes the sink without throwing when BroadcastChannel is missing", () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const store = createEntryStore({ maxEntries: 50 });
+    store.adoptEpoch("e1");
+    const remove = installWindowSink(store);
+
+    expect(() => remove()).not.toThrow();
+  });
 });

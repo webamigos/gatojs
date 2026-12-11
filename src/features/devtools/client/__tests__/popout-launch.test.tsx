@@ -167,4 +167,66 @@ describe("pop-out from the docked panel", () => {
       (consoleButton(container) as HTMLElement).getAttribute("data-popped-out"),
     ).not.toBe("true");
   });
+
+  it("keeps the popped-out marker while the pop-out window stays open", () => {
+    stubOpen(popup());
+    const { container } = mount();
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+
+    act(() => {
+      vi.advanceTimersByTime(9000);
+    });
+
+    expect(
+      (consoleButton(container) as HTMLElement).getAttribute("data-popped-out"),
+    ).toBe("true");
+  });
+
+  it("stops polling once the pop-out window is closed", () => {
+    const win = popup();
+    stubOpen(win);
+    const { container } = mount();
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+    const clearInterval = vi.spyOn(globalThis, "clearInterval");
+
+    win.closed = true;
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(clearInterval).toHaveBeenCalled();
+    clearInterval.mockRestore();
+  });
+
+  it("stops polling when the console unmounts while popped out", () => {
+    stubOpen(popup());
+    const { container, unmount } = mount();
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+    const clearInterval = vi.spyOn(globalThis, "clearInterval");
+
+    unmount();
+
+    expect(clearInterval).toHaveBeenCalled();
+    clearInterval.mockRestore();
+  });
+
+  it("does not focus anything when re-opening is blocked", () => {
+    const win = popup();
+    const open = vi.fn().mockReturnValueOnce(win).mockReturnValue(null);
+    vi.stubGlobal("open", open);
+    const { container } = mount();
+    openByClick(container);
+    fireEvent.click(popOutButton("Pop out the console"));
+
+    expect(() =>
+      fireEvent.click(consoleButton(container) as HTMLElement),
+    ).not.toThrow();
+
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(win.focus).not.toHaveBeenCalled();
+    expect(region()).toBeNull();
+  });
 });

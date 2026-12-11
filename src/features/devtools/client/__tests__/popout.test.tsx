@@ -161,8 +161,13 @@ describe("DevConsolePopout", () => {
     expect(devtoolsEntryStore.snapshot().entries).toEqual([]);
   });
 
-  it("closes the channel and the stream when it unmounts", () => {
+  it("closes the channel and the stream when it unmounts", async () => {
     const { unmount } = mount();
+    await waitFor(() =>
+      expect(FakeEventSource.instances.length).toBeGreaterThan(0),
+    );
+    expect(FakeBroadcastChannel.instances).toHaveLength(1);
+    expect(channel().closed).toBe(false);
 
     unmount();
 
