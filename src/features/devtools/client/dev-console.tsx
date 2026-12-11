@@ -35,6 +35,7 @@ import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
 import { useNarrowPupil } from "./use-pupil";
 import { useStoreSnapshot } from "./use-entries";
 import { CORE_TABS } from "./tabs";
+import { MODULE_TABS, ModuleTabRoute } from "./tabs/module-tabs";
 import { TabErrorBoundary } from "./tabs/tab-error-boundary";
 import { SettingsTab } from "./tabs/settings-tab";
 
@@ -183,6 +184,7 @@ function ConsoleShell() {
       label: t(tab.id),
       errorCount: tab.errorCount?.(visibleEntries) ?? 0,
     })),
+    ...MODULE_TABS.map((tab) => ({ id: tab.id, label: tab.label })),
     { id: SETTINGS_TAB_ID, label: t(SETTINGS_TAB_ID) },
   ];
   const activeTab = tabs.some((tab) => tab.id === settings.activeTab)
@@ -191,6 +193,44 @@ function ConsoleShell() {
   const ActiveCoreTab = CORE_TABS.find(
     (tab) => tab.id === activeTab,
   )?.component;
+  const activeModuleTab = MODULE_TABS.find((tab) => tab.id === activeTab);
+
+  const renderActiveTab = () => {
+    if (ActiveCoreTab !== undefined) {
+      return (
+        <ConsoleViewContext.Provider value={view}>
+          <TabErrorBoundary key={activeTab}>
+            <ActiveCoreTab />
+          </TabErrorBoundary>
+        </ConsoleViewContext.Provider>
+      );
+    }
+    if (activeModuleTab !== undefined) {
+      return (
+        <ConsoleViewContext.Provider value={view}>
+          <ModuleTabRoute
+            key={activeTab}
+            tab={activeModuleTab}
+            entries={visibleEntries}
+          />
+        </ConsoleViewContext.Provider>
+      );
+    }
+    return (
+      <SettingsTab
+        shortcut={settings.shortcut}
+        thisPageOnly={settings.thisPageOnly}
+        buttonHidden={buttonHidden}
+        onShortcutChange={(next) =>
+          updateSettings((current) => ({ ...current, shortcut: next }))
+        }
+        onThisPageOnlyChange={(thisPageOnly) =>
+          updateSettings((current) => ({ ...current, thisPageOnly }))
+        }
+        onButtonHiddenChange={setButtonHidden}
+      />
+    );
+  };
 
   if (!settings.open) {
     return buttonHidden ? null : (
@@ -236,26 +276,7 @@ function ConsoleShell() {
           })),
       }}
     >
-      {ActiveCoreTab === undefined ? (
-        <SettingsTab
-          shortcut={settings.shortcut}
-          thisPageOnly={settings.thisPageOnly}
-          buttonHidden={buttonHidden}
-          onShortcutChange={(next) =>
-            updateSettings((current) => ({ ...current, shortcut: next }))
-          }
-          onThisPageOnlyChange={(thisPageOnly) =>
-            updateSettings((current) => ({ ...current, thisPageOnly }))
-          }
-          onButtonHiddenChange={setButtonHidden}
-        />
-      ) : (
-        <ConsoleViewContext.Provider value={view}>
-          <TabErrorBoundary key={activeTab}>
-            <ActiveCoreTab />
-          </TabErrorBoundary>
-        </ConsoleViewContext.Provider>
-      )}
+      {renderActiveTab()}
     </ConsolePanel>
   );
 }
