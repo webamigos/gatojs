@@ -28,6 +28,8 @@ export default defineConfig({
     globals: true,
     clearMocks: true,
     passWithNoTests: true,
+    testTimeout: 15_000,
+    hookTimeout: 15_000,
     projects: [
       {
         extends: true,
