@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   type KeyboardEvent,
   type PointerEvent,
@@ -36,12 +37,6 @@ function watchOverflow(instance: HTMLElement | null) {
   return () => window.removeEventListener("resize", measure);
 }
 
-function scrollTabIntoView(instance: HTMLElement | null) {
-  const tab = instance as HTMLElement;
-  tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  return () => undefined;
-}
-
 export type PanelTab = { id: string; label: string };
 
 export type ConsolePanelProps = {
@@ -54,6 +49,7 @@ export type ConsolePanelProps = {
   onResize: (height: number) => void;
   onToggleMaximize: () => void;
   onClose: () => void;
+  focusRequest?: number;
   children: ReactNode;
 };
 
@@ -67,10 +63,25 @@ export function ConsolePanel({
   onResize,
   onToggleMaximize,
   onClose,
+  focusRequest = 0,
   children,
 }: ConsolePanelProps) {
   const t = useTranslations("panel");
   const dragging = useRef(false);
+  const tabButtons = useRef<Record<string, HTMLButtonElement>>({});
+
+  useEffect(() => {
+    tabButtons.current[activeTab].scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (focusRequest > 0) {
+      tabButtons.current[activeTab].focus();
+    }
+  }, [focusRequest, activeTab]);
 
   const moveBetweenTabs = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -80,7 +91,7 @@ export function ConsolePanel({
     if (target !== null) {
       event.preventDefault();
       onSelectTab(tabs[target].id);
-      document.getElementById(`gato-devtools-tab-${tabs[target].id}`)?.focus();
+      tabButtons.current[tabs[target].id].focus();
     }
   };
 
@@ -159,7 +170,9 @@ export function ConsolePanel({
             return (
               <button
                 key={tab.id}
-                ref={selected ? scrollTabIntoView : undefined}
+                ref={(node) => {
+                  tabButtons.current[tab.id] = node as HTMLButtonElement;
+                }}
                 type="button"
                 role="tab"
                 id={`gato-devtools-tab-${tab.id}`}

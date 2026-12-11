@@ -66,16 +66,10 @@ function ConsoleShell() {
   const updateSettings = store.update;
   const returnFocus = useRef<HTMLElement | null>(null);
   const previouslyOpen = useRef(settings.open);
-  const openedByUser = useRef(false);
+  const [focusRequest, setFocusRequest] = useState(0);
   const [buttonHidden, setButtonHidden] = useState(false);
 
   useEffect(() => {
-    if (settings.open && openedByUser.current) {
-      document
-        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-        ?.focus();
-    }
-    openedByUser.current = false;
     if (!settings.open && previouslyOpen.current) {
       const remembered = returnFocus.current;
       returnFocus.current = null;
@@ -120,7 +114,7 @@ function ConsoleShell() {
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
         const active = document.activeElement;
-        openedByUser.current = true;
+        setFocusRequest((count) => count + 1);
         returnFocus.current =
           !store.getSnapshot().open && active !== document.body
             ? (active as HTMLElement)
@@ -155,7 +149,7 @@ function ConsoleShell() {
         bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
         viewportHeight={viewportHeight}
         onOpen={() => {
-          openedByUser.current = true;
+          setFocusRequest((count) => count + 1);
           applyPanel(togglePanel(panel));
         }}
         onMove={(buttonOffset) =>
@@ -178,6 +172,7 @@ function ConsoleShell() {
       onResize={(height) => applyPanel(resizePanel(panel, height))}
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
       onClose={() => applyPanel(togglePanel(panel))}
+      focusRequest={focusRequest}
     >
       {ActiveCoreTab === undefined ? (
         <SettingsTab
