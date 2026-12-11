@@ -1,35 +1,20 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { filterEntries } from "../../../contracts/entry-store";
 import { slotRows, type SlotRow } from "../../../contracts/views/slots";
 import { outlineSlot } from "../../outline";
-import { useStoreSnapshot } from "../../use-entries";
+import { useEntries } from "../../use-entries";
 import { useTranslate } from "../../use-translate";
 
 export function SlotsTab(): ReactNode {
   const t = useTranslate("slots");
-  const pathname = usePathname();
-  const { entries } = useStoreSnapshot();
-  const [thisPageOnly, setThisPageOnly] = useState(true);
+  const entries = useEntries();
   const clearOutline = useRef<(() => void) | null>(null);
 
   const [watchUnmount] = useState(() => () => () => clearOutline.current?.());
 
-  const rows = useMemo(
-    () =>
-      slotRows(
-        filterEntries(entries, {
-          text: "",
-          page: thisPageOnly ? pathname : null,
-        }),
-        t,
-      ),
-    [entries, thisPageOnly, pathname, t],
-  );
+  const rows = useMemo(() => slotRows(entries, t), [entries, t]);
 
   const startOutline = (row: SlotRow) => {
     clearOutline.current?.();
@@ -42,14 +27,6 @@ export function SlotsTab(): ReactNode {
 
   return (
     <div ref={watchUnmount} className="mx-auto w-full max-w-3xl space-y-3">
-      <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-        <span aria-hidden>{t("thisPageOnly")}</span>
-        <Switch
-          checked={thisPageOnly}
-          onCheckedChange={setThisPageOnly}
-          aria-label={t("thisPageOnly")}
-        />
-      </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
@@ -57,11 +34,16 @@ export function SlotsTab(): ReactNode {
           {rows.map((row) => (
             <li
               key={row.key}
-              onMouseEnter={() => startOutline(row)}
-              onMouseLeave={stopOutline}
-              className="space-y-1 rounded-lg border border-border bg-card p-3 text-card-foreground"
+              className="rounded-lg border border-border bg-card text-card-foreground"
             >
-              <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onMouseEnter={() => startOutline(row)}
+                onMouseLeave={stopOutline}
+                onFocus={() => startOutline(row)}
+                onBlur={stopOutline}
+                className="flex w-full flex-wrap items-center gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
                 <span className="font-mono text-sm font-medium">
                   {row.title}
                 </span>
@@ -73,9 +55,9 @@ export function SlotsTab(): ReactNode {
                     {row.status}
                   </span>
                 )}
-              </div>
+              </button>
               {row.contributions.length > 0 && (
-                <ul className="space-y-0.5 text-xs">
+                <ul className="space-y-0.5 px-3 pb-3 text-xs">
                   {row.contributions.map((contribution) => (
                     <li key={contribution.id} className="flex gap-2">
                       <span className="font-mono">{contribution.id}</span>

@@ -87,7 +87,6 @@
     "none": "brak"
   },
   "slots": {
-    "thisPageOnly": "Tylko ta strona",
     "empty": "Nie zarejestrowano jeszcze slotów ani nadpisań.",
     "rendered": "wyrenderowano",
     "hidden": "ukryte: {reason}",

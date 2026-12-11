@@ -87,7 +87,6 @@
     "none": "none"
   },
   "slots": {
-    "thisPageOnly": "This page only",
     "empty": "No slots or overrides recorded yet.",
     "rendered": "rendered",
     "hidden": "hidden: {reason}",

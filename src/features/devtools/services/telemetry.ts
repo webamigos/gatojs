@@ -15,6 +15,11 @@ import type { Collector } from "./collector";
 import { isDevtoolsEnabled } from "./enabled";
 import { getCollector } from "./instance";
 import { activeRequestId } from "./request-identity";
+import {
+  forgetRequestPage,
+  pageOfRootSpan,
+  rememberRequestPage,
+} from "./request-pages";
 
 export interface SpanSummary {
   name: string;
@@ -136,7 +141,14 @@ export function createDevtoolsSpanProcessor(
   }
 
   return {
-    onStart() {},
+    onStart(span) {
+      if (span.parentSpanContext === undefined) {
+        rememberRequestPage(
+          span.spanContext().traceId,
+          pageOfRootSpan(span.attributes),
+        );
+      }
+    },
     onEnd(span) {
       const traceId = span.spanContext().traceId;
       const parentSpanId = span.parentSpanContext?.spanId ?? null;
@@ -148,6 +160,7 @@ export function createDevtoolsSpanProcessor(
         isDefined,
       );
       renderRouteByTrace.delete(traceId);
+      forgetRequestPage(traceId);
       if (collector.sessionCount() === 0) {
         return;
       }
