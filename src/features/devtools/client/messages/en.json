@@ -47,5 +47,30 @@
       "label": "This page only",
       "description": "Show only the entries recorded on the page you are looking at."
     }
+  },
+  "database": {
+    "empty": "No queries recorded yet",
+    "refusedCount": "Refused: {count}",
+    "badge": {
+      "possible-n-plus-one": "possible N+1",
+      "slow": "slow",
+      "refused": "refused",
+      "bypass": "bypass"
+    }
+  },
+  "requests": {
+    "empty": "No requests recorded yet",
+    "noRelated": "No related entries"
+  },
+  "logs": {
+    "empty": "No logs recorded yet",
+    "noMatch": "No logs at this level",
+    "level": "Level",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "error": "Error"
+    }
   }
 }
