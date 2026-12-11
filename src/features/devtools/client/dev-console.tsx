@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -12,13 +18,21 @@ import {
   togglePanel,
   type PanelState,
 } from "../contracts/layout";
+import { LIVE_VIEW } from "../contracts/console-view";
+import { unseenSeverity } from "../contracts/entry-store";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
+import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { ConsoleButton } from "./button";
+import { clearServerEntries } from "./clear-entries";
+import { ConsoleViewContext } from "./console-view-context";
+import { devtoolsEntryStore } from "./entry-store-instance";
 import { createSettingsStore } from "./settings-store";
 import { messagesForLocale } from "./messages";
 import { ConsolePanel } from "./panel";
 import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
+import { useNarrowPupil } from "./use-pupil";
+import { useStoreSnapshot } from "./use-entries";
 import { CORE_TABS } from "./tabs";
 import { SettingsTab } from "./tabs/settings-tab";
 
@@ -66,6 +80,14 @@ function ConsoleShell() {
   );
   const updateSettings = store.update;
   const [buttonHidden, setButtonHidden] = useState(false);
+  const [seenSeq, setSeenSeq] = useState(0);
+  const [frozen, setFrozen] = useState<DevtoolsEntry[] | null>(null);
+  const narrowPupil = useNarrowPupil();
+  const entrySnapshot = useStoreSnapshot();
+  const markSeen = useCallback(
+    () => setSeenSeq(devtoolsEntryStore.snapshot().lastSeq),
+    [],
+  );
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(
@@ -102,12 +124,37 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
+        if (store.getSnapshot().open) {
+          markSeen();
+        }
         updateSettings((current) => ({ ...current, open: !current.open }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut, updateSettings]);
+  }, [shortcut, updateSettings, store, markSeen]);
+
+  const closePanel = () => {
+    markSeen();
+    applyPanel(togglePanel(panel));
+  };
+  const clearEntries = async () => {
+    if (await clearServerEntries()) {
+      devtoolsEntryStore.clear();
+      setFrozen((current) => (current === null ? null : []));
+    }
+  };
+  const togglePause = () =>
+    setFrozen((current) =>
+      current === null ? devtoolsEntryStore.snapshot().entries : null,
+    );
+  const view = useMemo(
+    () =>
+      frozen === null && !settings.thisPageOnly
+        ? LIVE_VIEW
+        : { frozen, thisPageOnly: settings.thisPageOnly },
+    [frozen, settings.thisPageOnly],
+  );
 
   useReservedPageSpace(settings.open, panelHeight);
   useWindowSink();
@@ -133,6 +180,8 @@ function ConsoleShell() {
       <ConsoleButton
         bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
         viewportHeight={viewportHeight}
+        status={unseenSeverity(entrySnapshot.entries, seenSeq)}
+        narrowPupil={narrowPupil}
         onOpen={() => applyPanel(togglePanel(panel))}
         onMove={(buttonOffset) =>
           updateSettings((current) => ({ ...current, buttonOffset }))
@@ -153,7 +202,18 @@ function ConsoleShell() {
       }
       onResize={(height) => applyPanel(resizePanel(panel, height))}
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
-      onClose={() => applyPanel(togglePanel(panel))}
+      onClose={closePanel}
+      actions={{
+        paused: frozen !== null,
+        onTogglePause: togglePause,
+        onClear: () => void clearEntries(),
+        thisPageOnly: settings.thisPageOnly,
+        onToggleThisPageOnly: () =>
+          updateSettings((current) => ({
+            ...current,
+            thisPageOnly: !current.thisPageOnly,
+          })),
+      }}
     >
       {ActiveCoreTab === undefined ? (
         <SettingsTab
@@ -169,7 +229,9 @@ function ConsoleShell() {
           onButtonHiddenChange={setButtonHidden}
         />
       ) : (
-        <ActiveCoreTab />
+        <ConsoleViewContext.Provider value={view}>
+          <ActiveCoreTab />
+        </ConsoleViewContext.Provider>
       )}
     </ConsolePanel>
   );

@@ -1,6 +1,8 @@
 {
   "button": {
-    "open": "Otwórz konsolę deweloperską GatoJS"
+    "open": "Otwórz konsolę deweloperską GatoJS",
+    "statusError": "Nowe błędy",
+    "statusHint": "Nowe podpowiedzi"
   },
   "panel": {
     "label": "Konsola deweloperska GatoJS",
@@ -8,7 +10,11 @@
     "close": "Zamknij konsolę",
     "maximize": "Maksymalizuj konsolę",
     "restore": "Przywróć rozmiar konsoli",
-    "resize": "Zmień wysokość konsoli"
+    "resize": "Zmień wysokość konsoli",
+    "pause": "Wstrzymaj zbieranie",
+    "resume": "Wznów zbieranie",
+    "clear": "Wyczyść wpisy",
+    "thisPageOnly": "Tylko ta strona"
   },
   "tabs": {
     "commands": "Komendy",

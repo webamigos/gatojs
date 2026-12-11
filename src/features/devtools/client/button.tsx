@@ -2,6 +2,7 @@
 
 import { useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
+import type { Severity } from "../contracts/entry-store";
 import { BUTTON_SIZE, clampButtonOffset } from "../contracts/layout";
 import { GatoEye } from "./gato-eye";
 
@@ -15,6 +16,8 @@ export type ConsoleButtonProps = {
   viewportHeight: number;
   onOpen: () => void;
   onMove: (bottom: number) => void;
+  status?: Severity | null;
+  narrowPupil?: boolean;
 };
 
 type DragState = { startY: number; startBottom: number; moved: boolean };
@@ -24,6 +27,8 @@ export function ConsoleButton({
   viewportHeight,
   onOpen,
   onMove,
+  status = null,
+  narrowPupil = false,
 }: ConsoleButtonProps) {
   const t = useTranslations("button");
   const drag = useRef<DragState | null>(null);
@@ -67,6 +72,7 @@ export function ConsoleButton({
       type="button"
       data-gato-devtools-button
       data-gato-devtools
+      data-pupil={narrowPupil ? "narrow" : "normal"}
       aria-label={t("open")}
       title={t("open")}
       onClick={open}
@@ -84,7 +90,18 @@ export function ConsoleButton({
       }}
       className="flex cursor-grab touch-none items-center justify-center rounded-full border border-white/15 bg-[#13111C] p-1.5 shadow-lg ring-1 ring-black/10 dark:border-white/40 dark:ring-white/15 transition-transform duration-150 outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
     >
-      <GatoEye variant="brand" className="size-full" />
+      <GatoEye variant="brand" className="size-full" narrow={narrowPupil} />
+      {status === null ? null : (
+        <span
+          role="img"
+          aria-label={status === "error" ? t("statusError") : t("statusHint")}
+          className={
+            status === "error"
+              ? "absolute -top-0.5 -right-0.5 size-3 rounded-full bg-red-500 ring-2 ring-[#13111C]"
+              : "absolute -top-0.5 -right-0.5 size-3 rounded-full bg-amber-400 ring-2 ring-[#13111C]"
+          }
+        />
+      )}
     </button>
   );
 }

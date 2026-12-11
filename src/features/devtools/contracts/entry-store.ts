@@ -13,6 +13,7 @@ export interface EntryStore {
   reset(epoch: string): void;
   adoptEpoch(epoch: string): void;
   clear(): void;
+  onAppend(listener: (entries: DevtoolsEntry[]) => void): () => void;
   snapshot(): EntryStoreSnapshot;
   subscribe(listener: () => void): () => void;
 }
@@ -44,6 +45,7 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
   let lastSeq = 0;
   let cached: EntryStoreSnapshot | null = null;
   const listeners = new Set<() => void>();
+  const appendListeners = new Set<(entries: DevtoolsEntry[]) => void>();
 
   const changed = (): void => {
     cached = null;
@@ -60,6 +62,9 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
         lastSeq = Math.max(lastSeq, entry.seq);
       }
       changed();
+      for (const listener of [...appendListeners]) {
+        listener(incoming);
+      }
     },
     reset(nextEpoch) {
       epoch = nextEpoch;
@@ -74,6 +79,12 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
     clear() {
       entries = [];
       changed();
+    },
+    onAppend(listener) {
+      appendListeners.add(listener);
+      return () => {
+        appendListeners.delete(listener);
+      };
     },
     snapshot() {
       cached ??= { epoch, entries, lastSeq, counts: countKinds(entries) };
