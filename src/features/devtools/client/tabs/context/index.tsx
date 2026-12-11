@@ -67,6 +67,13 @@ export function ContextTab({
   const entries = useEntries("context");
   const { latest, flags, envPresence } = contextSummary(entries, snapshot);
 
+  const displayValue = (value: unknown): string => {
+    if (value === null) {
+      return t("none");
+    }
+    return typeof value === "boolean" ? t(value ? "yes" : "no") : String(value);
+  };
+
   if (latest === null && snapshot === null) {
     return (
       <div className="flex h-full flex-col gap-2">
@@ -89,7 +96,7 @@ export function ContextTab({
                 <TableRow key={name}>
                   <TableCell className="font-mono text-xs">{name}</TableCell>
                   <TableCell className="font-mono text-xs">
-                    {value === null ? t("none") : String(value)}
+                    {displayValue(value)}
                   </TableCell>
                 </TableRow>
               ))}

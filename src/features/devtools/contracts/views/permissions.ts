@@ -2,7 +2,7 @@ import type {
   DevtoolsEntry,
   PermissionEntryData,
 } from "@/shared/lib/devtools/kinds";
-import type { RowBadge } from "./message";
+import { recordOf, textOf, type RowBadge } from "./message";
 
 export type PermissionRowView = {
   title: string;
@@ -12,11 +12,12 @@ export type PermissionRowView = {
 };
 
 export function permissionRow(entry: DevtoolsEntry): PermissionRowView {
-  const data = entry.data as PermissionEntryData;
+  const data = recordOf(entry.data);
   return {
-    title: data.key,
-    badge: data.allowed ? "allowed" : "denied",
-    subtitle: data.source,
-    reason: data.reason,
+    title: textOf(data.key),
+    badge: data.allowed === true ? "allowed" : "denied",
+    subtitle: textOf(data.source),
+    reason: (data.reason ??
+      "unknown-permission") as PermissionRowView["reason"],
   };
 }

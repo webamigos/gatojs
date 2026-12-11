@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/shared/lib/utils";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { filterEntries } from "../../contracts/entry-store";
-import type { RowBadge } from "../../contracts/views/message";
+import { isDataRecord, type RowBadge } from "../../contracts/views/message";
 import { useEntries } from "../use-entries";
 import { EmptyState } from "./empty-state";
 import { JsonTree } from "./json-tree";
@@ -29,16 +29,19 @@ export type EntryBrowserProps = {
 function EntryRow({
   description,
   selected,
+  detailsId,
   onSelect,
 }: {
   description: EntryRowDescription;
   selected: boolean;
+  detailsId: string;
   onSelect: () => void;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-controls={selected ? detailsId : undefined}
       onClick={onSelect}
       className={cn(
         "flex w-full cursor-pointer flex-col gap-0.5 rounded-md border border-transparent px-2.5 py-1.5 text-left outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -61,6 +64,45 @@ function EntryRow({
   );
 }
 
+type CopyStatus = "copied" | "failed" | null;
+
+function EntryDetails({
+  entry,
+  children,
+}: {
+  entry: DevtoolsEntry;
+  children: ReactNode;
+}) {
+  const t = useTranslations("entries");
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>(null);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(entry.data, null, 2));
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-end gap-2">
+        {copyStatus === null ? null : (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t(copyStatus === "copied" ? "copied" : "copyFailed")}
+          </span>
+        )}
+        <Button variant="outline" size="sm" onClick={() => void copy()}>
+          {t("copy")}
+        </Button>
+      </div>
+      {children}
+      <JsonTree value={entry.data} />
+    </div>
+  );
+}
+
 export function EntryBrowser({
   kind,
   emptyTitle,
@@ -69,7 +111,8 @@ export function EntryBrowser({
   renderDetails,
 }: EntryBrowserProps) {
   const t = useTranslations("entries");
-  const entries = useEntries(kind);
+  const entries = useEntries(kind).filter((entry) => isDataRecord(entry.data));
+  const detailsId = useId();
   const [text, setText] = useState("");
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
 
@@ -78,7 +121,7 @@ export function EntryBrowser({
   }
 
   const visible = filterEntries(entries, { text, page: null }).reverse();
-  const selected = entries.find((entry) => entry.seq === selectedSeq);
+  const selected = visible.find((entry) => entry.seq === selectedSeq);
 
   return (
     <div className="grid h-full min-h-0 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -100,6 +143,7 @@ export function EntryBrowser({
                 key={entry.seq}
                 description={describeRow(entry)}
                 selected={entry.seq === selectedSeq}
+                detailsId={detailsId}
                 onSelect={() => setSelectedSeq(entry.seq)}
               />
             ))
@@ -107,6 +151,7 @@ export function EntryBrowser({
         </div>
       </div>
       <div
+        id={detailsId}
         role="group"
         aria-label={t("details")}
         className="min-h-0 overflow-auto rounded-md border border-border bg-card p-3"
@@ -114,23 +159,9 @@ export function EntryBrowser({
         {selected === undefined ? (
           <p className="text-xs text-muted-foreground">{t("select")}</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  void navigator.clipboard.writeText(
-                    JSON.stringify(selected.data, null, 2),
-                  )
-                }
-              >
-                {t("copy")}
-              </Button>
-            </div>
+          <EntryDetails key={selected.seq} entry={selected}>
             {renderDetails(selected)}
-            <JsonTree value={selected.data} />
-          </div>
+          </EntryDetails>
         )}
       </div>
     </div>

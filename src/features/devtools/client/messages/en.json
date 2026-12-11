@@ -54,7 +54,9 @@
     "details": "Details",
     "select": "Select an entry to see its details",
     "noMatch": "No entries match the filter",
-    "copy": "Copy as JSON"
+    "copy": "Copy as JSON",
+    "copied": "Copied",
+    "copyFailed": "Copy failed"
   },
   "badges": {
     "ok": "ok",
@@ -64,7 +66,8 @@
     "allowed": "allowed"
   },
   "tabError": {
-    "title": "This tab failed to render"
+    "title": "This tab failed to render",
+    "retry": "Try again"
   },
   "commands": {
     "empty": {
@@ -126,6 +129,8 @@
     "off": "off",
     "none": "none",
     "loading": "Loading…",
-    "failed": "Could not load the snapshot"
+    "failed": "Could not load the snapshot",
+    "yes": "yes",
+    "no": "no"
   }
 }

@@ -54,7 +54,9 @@
     "details": "Szczegóły",
     "select": "Wybierz wpis, aby zobaczyć szczegóły",
     "noMatch": "Żaden wpis nie pasuje do filtra",
-    "copy": "Kopiuj jako JSON"
+    "copy": "Kopiuj jako JSON",
+    "copied": "Skopiowano",
+    "copyFailed": "Nie udało się skopiować"
   },
   "badges": {
     "ok": "ok",
@@ -64,7 +66,8 @@
     "allowed": "dozwolone"
   },
   "tabError": {
-    "title": "Ta karta nie mogła się wyrenderować"
+    "title": "Ta karta nie mogła się wyrenderować",
+    "retry": "Spróbuj ponownie"
   },
   "commands": {
     "empty": {
@@ -126,6 +129,8 @@
     "off": "wyłączona",
     "none": "brak",
     "loading": "Wczytywanie…",
-    "failed": "Nie udało się wczytać migawki"
+    "failed": "Nie udało się wczytać migawki",
+    "yes": "tak",
+    "no": "nie"
   }
 }

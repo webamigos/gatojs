@@ -19,32 +19,34 @@ function EventDetails({ entry }: { entry: DevtoolsEntry }) {
       {rejected === null ? null : (
         <p className="text-warning">{t(`rejected.${rejected}`)}</p>
       )}
-      <div>
-        <p className="mb-1 font-medium text-muted-foreground">
-          {t("subscribersHeading")}
-        </p>
-        <ul className="flex flex-col gap-1.5">
-          {subscribers.map((subscriber) => (
-            <li key={subscriber.id} className="flex flex-col gap-0.5">
-              <span className="flex items-center justify-between gap-2 font-mono">
-                <span>{subscriber.id}</span>
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <span>{subscriber.module}</span>
-                  {subscriber.outcome === "queued" ? (
-                    <span>{t("queued")}</span>
-                  ) : null}
-                  <span className="tabular-nums">
-                    {subscriber.durationLabel}
+      {subscribers.length === 0 ? null : (
+        <div>
+          <p className="mb-1 font-medium text-muted-foreground">
+            {t("subscribersHeading")}
+          </p>
+          <ul className="flex flex-col gap-1.5">
+            {subscribers.map((subscriber) => (
+              <li key={subscriber.id} className="flex flex-col gap-0.5">
+                <span className="flex items-center justify-between gap-2 font-mono">
+                  <span>{subscriber.id}</span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <span>{subscriber.module}</span>
+                    {subscriber.outcome === "queued" ? (
+                      <span>{t("queued")}</span>
+                    ) : null}
+                    <span className="tabular-nums">
+                      {subscriber.durationLabel}
+                    </span>
                   </span>
                 </span>
-              </span>
-              {subscriber.error === null ? null : (
-                <span className="text-destructive">{subscriber.error}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
+                {subscriber.error === null ? null : (
+                  <span className="text-destructive">{subscriber.error}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
