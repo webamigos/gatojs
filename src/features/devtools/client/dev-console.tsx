@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -13,13 +13,9 @@ import {
   type PanelState,
 } from "../contracts/layout";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
-import {
-  DEFAULT_SETTINGS,
-  readSettings,
-  writeSettings,
-  type Settings,
-} from "../contracts/storage";
+import { DEFAULT_SETTINGS } from "../contracts/storage";
 import { ConsoleButton } from "./button";
+import { createSettingsStore } from "./settings-store";
 import { messagesForLocale } from "./messages";
 import { ConsolePanel } from "./panel";
 import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
@@ -31,15 +27,17 @@ export type DevConsoleProps = { targetEnv: string; locale: string };
 const SETTINGS_TAB_ID = "settings";
 const PADDING_VARIABLE = "--gato-devtools-height";
 
+function subscribeToResize(listener: () => void): () => void {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+
 function useViewportHeight(): number | null {
-  const [height, setHeight] = useState<number | null>(null);
-  useEffect(() => {
-    const update = () => setHeight(window.innerHeight);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return height;
+  return useSyncExternalStore(
+    subscribeToResize,
+    () => window.innerHeight,
+    () => null,
+  );
 }
 
 function useReservedPageSpace(open: boolean, height: number) {
@@ -60,19 +58,14 @@ function useReservedPageSpace(open: boolean, height: number) {
 function ConsoleShell() {
   const t = useTranslations("tabs");
   const viewportHeight = useViewportHeight();
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [store] = useState(createSettingsStore);
+  const settings = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  const updateSettings = store.update;
   const [buttonHidden, setButtonHidden] = useState(false);
-
-  useEffect(() => {
-    // WHY: storage is unreadable on the server, so the first client render
-    // must match it; the stored settings are applied right after hydration.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSettings(readSettings());
-  }, []);
-
-  useEffect(() => {
-    writeSettings(settings);
-  }, [settings]);
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(
@@ -88,14 +81,17 @@ function ConsoleShell() {
     maximized: settings.maximized,
   };
 
-  const applyPanel = useCallback((next: PanelState) => {
-    setSettings((current) => ({
-      ...current,
-      open: next.open,
-      height: next.height,
-      maximized: next.maximized,
-    }));
-  }, []);
+  const applyPanel = useCallback(
+    (next: PanelState) => {
+      updateSettings((current) => ({
+        ...current,
+        open: next.open,
+        height: next.height,
+        maximized: next.maximized,
+      }));
+    },
+    [updateSettings],
+  );
 
   const shortcut = settings.shortcut;
   useEffect(() => {
@@ -106,12 +102,12 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
-        setSettings((current) => ({ ...current, open: !current.open }));
+        updateSettings((current) => ({ ...current, open: !current.open }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut]);
+  }, [shortcut, updateSettings]);
 
   useReservedPageSpace(settings.open, panelHeight);
   useWindowSink();
@@ -139,7 +135,7 @@ function ConsoleShell() {
         viewportHeight={viewportHeight}
         onOpen={() => applyPanel(togglePanel(panel))}
         onMove={(buttonOffset) =>
-          setSettings((current) => ({ ...current, buttonOffset }))
+          updateSettings((current) => ({ ...current, buttonOffset }))
         }
       />
     );
@@ -153,7 +149,7 @@ function ConsoleShell() {
       tabs={tabs}
       activeTab={activeTab}
       onSelectTab={(id) =>
-        setSettings((current) => ({ ...current, activeTab: id }))
+        updateSettings((current) => ({ ...current, activeTab: id }))
       }
       onResize={(height) => applyPanel(resizePanel(panel, height))}
       onToggleMaximize={() => applyPanel(toggleMaximize(panel))}
@@ -165,10 +161,10 @@ function ConsoleShell() {
           thisPageOnly={settings.thisPageOnly}
           buttonHidden={buttonHidden}
           onShortcutChange={(next) =>
-            setSettings((current) => ({ ...current, shortcut: next }))
+            updateSettings((current) => ({ ...current, shortcut: next }))
           }
           onThisPageOnlyChange={(thisPageOnly) =>
-            setSettings((current) => ({ ...current, thisPageOnly }))
+            updateSettings((current) => ({ ...current, thisPageOnly }))
           }
           onButtonHiddenChange={setButtonHidden}
         />

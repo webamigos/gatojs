@@ -57,3 +57,11 @@ export function toggleMaximize(state: PanelState): PanelState {
 export function resizePanel(state: PanelState, height: number): PanelState {
   return { ...state, height, maximized: false };
 }
+
+export function shouldFadeTabStrip(strip: {
+  scrollLeft: number;
+  clientWidth: number;
+  scrollWidth: number;
+}): boolean {
+  return strip.scrollWidth - strip.scrollLeft - strip.clientWidth > 1;
+}
