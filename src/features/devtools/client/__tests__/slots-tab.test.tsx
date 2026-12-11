@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { TestIntlProvider } from "@/test/intl";
+import { ConsoleViewContext } from "../console-view-context";
+import type { ConsoleView } from "../../contracts/console-view";
 import { devtoolsEntryStore } from "../entry-store-instance";
 import { messagesForLocale } from "../messages";
 import { SlotsTab } from "../tabs/slots";
@@ -35,10 +37,15 @@ const slotData = (slot: string, id: string, reason: string | null) => ({
   contributions: [{ id, rendered: reason === null, reason }],
 });
 
-function mount(locale: "en" | "pl" = "en") {
+function mount(
+  locale: "en" | "pl" = "en",
+  view: ConsoleView = { frozen: null, thisPageOnly: false },
+) {
   return render(
     <TestIntlProvider locale={locale} messages={messagesForLocale(locale)}>
-      <SlotsTab />
+      <ConsoleViewContext.Provider value={view}>
+        <SlotsTab />
+      </ConsoleViewContext.Provider>
     </TestIntlProvider>,
   );
 }
@@ -72,7 +79,7 @@ afterEach(() => {
 });
 
 describe("SlotsTab", () => {
-  it("shows slot and override entries of this page by default", () => {
+  it("shows slot and override entries of this page when the view is page-only", () => {
     seed([
       entry("slot", slotData("app.root", "admin.panel", "not-visible")),
       entry("override", {
@@ -84,7 +91,7 @@ describe("SlotsTab", () => {
       entry("command", { key: "uploads.delete" }),
     ]);
 
-    mount();
+    mount("en", { frozen: null, thisPageOnly: true });
 
     expect(screen.getByText("app.root")).toBeInTheDocument();
     expect(screen.getByText("users.invite-dialog")).toBeInTheDocument();
@@ -92,17 +99,35 @@ describe("SlotsTab", () => {
     expect(screen.queryByText("uploads.delete")).not.toBeInTheDocument();
   });
 
-  it("shows entries of every page once this page only is switched off", () => {
+  it("shows entries of every page when the view is not page-only", () => {
     seed([
       entry("slot", slotData("app.root", "a.b", null)),
       entry("slot", slotData("other.slot", "x.y", null), "/elsewhere"),
     ]);
-    mount();
 
-    fireEvent.click(screen.getByLabelText("This page only"));
+    mount();
 
     expect(screen.getByText("app.root")).toBeInTheDocument();
     expect(screen.getByText("other.slot")).toBeInTheDocument();
+  });
+
+  it("has no switch of its own", () => {
+    mount("en", { frozen: null, thisPageOnly: true });
+
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("This page only")).not.toBeInTheDocument();
+    expect(screen.queryByText("This page only")).not.toBeInTheDocument();
+  });
+
+  it("shows the frozen entries while the view is paused", () => {
+    const first = entry("slot", slotData("app.root", "a.b", null));
+    seed([first]);
+    mount("en", { frozen: [first], thisPageOnly: false });
+
+    seed([entry("slot", slotData("late.slot", "x.y", null))]);
+
+    expect(screen.getByText("app.root")).toBeInTheDocument();
+    expect(screen.queryByText("late.slot")).not.toBeInTheDocument();
   });
 
   it("shows hidden reasons, the fallback and the applied source", () => {
