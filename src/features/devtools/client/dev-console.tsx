@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   clampButtonOffset,
@@ -64,7 +64,21 @@ function ConsoleShell() {
     store.getServerSnapshot,
   );
   const updateSettings = store.update;
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const previouslyOpen = useRef(settings.open);
   const [buttonHidden, setButtonHidden] = useState(false);
+
+  useEffect(() => {
+    if (!settings.open && previouslyOpen.current) {
+      const remembered = returnFocus.current;
+      returnFocus.current = null;
+      const target = remembered?.isConnected
+        ? remembered
+        : document.querySelector<HTMLElement>("[data-gato-devtools-button]");
+      target?.focus();
+    }
+    previouslyOpen.current = settings.open;
+  }, [settings.open]);
 
   const viewport = viewportHeight ?? 0;
   const restoredHeight = clampPanelHeight(
@@ -98,12 +112,17 @@ function ConsoleShell() {
       }
       if (matchesShortcut(event, shortcut)) {
         event.preventDefault();
+        const active = document.activeElement;
+        returnFocus.current =
+          !store.getSnapshot().open && active !== document.body
+            ? (active as HTMLElement)
+            : null;
         updateSettings((current) => ({ ...current, open: !current.open }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcut, updateSettings]);
+  }, [shortcut, store, updateSettings]);
 
   useReservedPageSpace(settings.open, panelHeight);
 

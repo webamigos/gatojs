@@ -4,6 +4,7 @@ import { useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
 import { BUTTON_SIZE, clampButtonOffset } from "../contracts/layout";
 import { GatoEye } from "./gato-eye";
+import { releaseCapture } from "./pointer-capture";
 
 // WHY: sonner's toast container uses z-index 999999999; staying one below lets
 // a toast cover the button for the few seconds it is on screen.
@@ -51,7 +52,7 @@ export function ConsoleButton({
 
   const endDrag = (event: PointerEvent<HTMLButtonElement>) => {
     drag.current = null;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    releaseCapture(event.currentTarget, event.pointerId);
   };
 
   const open = () => {

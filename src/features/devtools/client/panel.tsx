@@ -17,7 +17,9 @@ import {
   nextHeightByKey,
   shouldFadeTabStrip,
 } from "../contracts/layout";
+import { nextTabIndex } from "../contracts/tabs";
 import { GatoEye } from "./gato-eye";
+import { releaseCapture } from "./pointer-capture";
 
 // WHY: one below the button, so a toast (sonner, 999999999) covers both.
 export const PANEL_Z_INDEX = 999999997;
@@ -37,6 +39,7 @@ function watchOverflow(instance: HTMLElement | null) {
 function scrollTabIntoView(instance: HTMLElement | null) {
   const tab = instance as HTMLElement;
   tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  tab.focus();
   return () => undefined;
 }
 
@@ -70,6 +73,17 @@ export function ConsolePanel({
   const t = useTranslations("panel");
   const dragging = useRef(false);
 
+  const moveBetweenTabs = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const target = nextTabIndex(index, event.key, tabs.length);
+    if (target !== null) {
+      event.preventDefault();
+      onSelectTab(tabs[target].id);
+    }
+  };
+
   const startResize = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     dragging.current = true;
@@ -85,7 +99,7 @@ export function ConsolePanel({
 
   const endResize = (event: PointerEvent<HTMLDivElement>) => {
     dragging.current = false;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    releaseCapture(event.currentTarget, event.pointerId);
   };
 
   const resizeByKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -140,7 +154,7 @@ export function ConsolePanel({
           aria-label={t("tablist")}
           className="-mb-px flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto data-[fade-end=true]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_28px),transparent)] md:data-[fade-end=true]:[mask-image:none]"
         >
-          {tabs.map((tab) => {
+          {tabs.map((tab, index) => {
             const selected = tab.id === activeTab;
             return (
               <button
@@ -153,6 +167,7 @@ export function ConsolePanel({
                 aria-controls="gato-devtools-tabpanel"
                 tabIndex={selected ? 0 : -1}
                 onClick={() => onSelectTab(tab.id)}
+                onKeyDown={(event) => moveBetweenTabs(event, index)}
                 className={cn(
                   "relative shrink-0 cursor-pointer px-3 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:bg-muted",
                   selected
