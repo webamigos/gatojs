@@ -153,6 +153,8 @@ describe("console traffic is not recorded", () => {
   }
 
   it.each([
+    ["GET /api/gato/devtools", {}],
+    ["GET", { "url.path": "/api/gato/devtools" }],
     ["GET /api/gato/devtools/stream", {}],
     ["GET /api/gato/devtools/entries?since=3", {}],
     ["GET", { "url.path": "/api/gato/devtools/snapshot" }],
@@ -170,6 +172,7 @@ describe("console traffic is not recorded", () => {
     const { collector, sessionId, tracer } = setup();
 
     tracer.startSpan("GET /api/gato/devtoolsx").end();
+    tracer.startSpan("GET /api/gato/devtools-x").end();
     tracer.startSpan("GET /pl/dashboard").end();
     tracer
       .startSpan("GET", { attributes: { "url.path": "/api/health" } })
@@ -177,6 +180,7 @@ describe("console traffic is not recorded", () => {
     await collector.settled();
 
     expect(recordedPaths(sessionId).sort()).toEqual([
+      "/api/gato/devtools-x",
       "/api/gato/devtoolsx",
       "/api/health",
       "/pl/dashboard",
