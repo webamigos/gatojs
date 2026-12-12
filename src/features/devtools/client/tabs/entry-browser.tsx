@@ -3,7 +3,10 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/shared/lib/utils";
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import {
+  isTruncatedData,
+  type DevtoolsEntry,
+} from "@/shared/lib/devtools/kinds";
 import { filterEntries } from "../../contracts/entry-store";
 import { isDataRecord, type RowBadge } from "../../contracts/views/message";
 import { useEntries } from "../use-entries";
@@ -108,6 +111,10 @@ function EntryDetails({
   );
 }
 
+function describeTruncated(preview: string): EntryRowDescription {
+  return { title: preview, badge: "truncated", subtitle: "", trailing: null };
+}
+
 export function EntryBrowser({
   kind,
   emptyTitle,
@@ -146,7 +153,11 @@ export function EntryBrowser({
             visible.map((entry) => (
               <EntryRow
                 key={entry.seq}
-                description={describeRow(entry)}
+                description={
+                  isTruncatedData(entry.data)
+                    ? describeTruncated(entry.data.preview)
+                    : describeRow(entry)
+                }
                 selected={entry.seq === selectedSeq}
                 detailsId={detailsId}
                 onSelect={() => setSelectedSeq(entry.seq)}
@@ -165,7 +176,7 @@ export function EntryBrowser({
           <p className="text-xs text-muted-foreground">{t("select")}</p>
         ) : (
           <EntryDetails key={selected.seq} entry={selected}>
-            {renderDetails(selected)}
+            {isTruncatedData(selected.data) ? null : renderDetails(selected)}
           </EntryDetails>
         )}
       </div>

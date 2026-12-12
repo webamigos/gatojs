@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { slotRows, type SlotRow } from "../../../contracts/views/slots";
 import { outlineSlot } from "../../outline";
@@ -11,6 +12,7 @@ const NO_OUTLINE = () => undefined;
 
 export function SlotsTab(): ReactNode {
   const t = useTranslate("slots");
+  const tBadges = useTranslations("badges");
   const entries = useEntries();
   const clearOutline = useRef<() => void>(NO_OUTLINE);
 
@@ -53,6 +55,9 @@ export function SlotsTab(): ReactNode {
                 <Badge variant="secondary">
                   {t(row.kind === "slot" ? "slotKind" : "overrideKind")}
                 </Badge>
+                {row.truncated && (
+                  <Badge variant="warning">{tBadges("truncated")}</Badge>
+                )}
                 {row.status !== null && (
                   <span className="text-xs text-muted-foreground">
                     {row.status}

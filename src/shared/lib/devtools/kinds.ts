@@ -29,6 +29,24 @@ export interface DevtoolsEntry {
   data: unknown;
 }
 
+export interface TruncatedData {
+  truncated: true;
+  bytes: number;
+  preview: string;
+}
+
+export function isTruncatedData(value: unknown): value is TruncatedData {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    record.truncated === true &&
+    typeof record.bytes === "number" &&
+    typeof record.preview === "string"
+  );
+}
+
 export interface CommandEntryData {
   key: string;
   module: string;

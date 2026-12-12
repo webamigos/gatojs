@@ -8,6 +8,7 @@ const VARIANT_BY_BADGE = {
   failed: "destructive",
   denied: "destructive",
   rejected: "warning",
+  truncated: "warning",
 } as const;
 
 export function ViewBadge({ badge }: { badge: RowBadge }) {
