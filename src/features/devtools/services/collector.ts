@@ -1,4 +1,4 @@
-import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import type { DevtoolsEntry, TruncatedData } from "@/shared/lib/devtools/kinds";
 
 export interface CollectorLimits {
   maxEntriesPerSession: number;
@@ -63,9 +63,23 @@ interface SessionState {
 }
 
 const encoder = new TextEncoder();
+const PREVIEW_CHARS = 200;
 
 function byteLength(value: unknown): number {
   return encoder.encode(String(JSON.stringify(value))).length;
+}
+
+function limitedData(data: unknown, maxBytes: number): unknown {
+  const serialized = String(JSON.stringify(data));
+  const bytes = encoder.encode(serialized).length;
+  if (bytes <= maxBytes) {
+    return data;
+  }
+  return {
+    truncated: true,
+    bytes,
+    preview: serialized.slice(0, PREVIEW_CHARS),
+  } satisfies TruncatedData;
 }
 
 export function createCollector(options: {
@@ -161,10 +175,7 @@ export function createCollector(options: {
 
     insert(seq, input) {
       reserved.delete(seq);
-      const data =
-        byteLength(input.data) > limits.maxEntryBytes
-          ? "[TRUNCATED]"
-          : input.data;
+      const data = limitedData(input.data, limits.maxEntryBytes);
       const entry: DevtoolsEntry = {
         ...input,
         seq,

@@ -69,7 +69,8 @@
     "failed": "błąd",
     "rejected": "odrzucone",
     "denied": "odmowa",
-    "allowed": "dozwolone"
+    "allowed": "dozwolone",
+    "truncated": "ucięty"
   },
   "tabError": {
     "title": "Ta karta nie mogła się wyrenderować",
@@ -171,6 +172,9 @@
     },
     "statusLabel": "Kod {status}",
     "kinds": {
+      "context": "Kontekst",
+      "slot": "Slot",
+      "override": "Nadpisanie",
       "command": "Komenda",
       "event": "Zdarzenie",
       "permission": "Uprawnienie",

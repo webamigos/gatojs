@@ -68,6 +68,7 @@ function RequestItem({
   entries: DevtoolsEntry[];
 }) {
   const t = useTranslations("requests");
+  const tBadges = useTranslations("badges");
   const detailText = (detail: RequestDetail) =>
     detail.kind === "action"
       ? t("detail.action", { id: detail.id })
@@ -90,6 +91,9 @@ function RequestItem({
             {detailText(row.detail)}
           </span>
         )}
+        {row.truncated ? (
+          <Badge variant="warning">{tBadges("truncated")}</Badge>
+        ) : null}
         {row.status === null ? null : (
           <Badge
             variant="secondary"

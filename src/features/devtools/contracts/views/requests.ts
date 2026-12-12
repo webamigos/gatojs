@@ -1,6 +1,7 @@
-import type {
-  DevtoolsEntry,
-  RequestEntryData,
+import {
+  isTruncatedData,
+  type DevtoolsEntry,
+  type RequestEntryData,
 } from "@/shared/lib/devtools/kinds";
 import {
   dataOf,
@@ -19,6 +20,7 @@ export interface RequestRow {
   status: string | null;
   duration: string | null;
   detail: RequestDetail | null;
+  truncated?: true;
 }
 
 export interface RequestChildRow {
@@ -34,12 +36,55 @@ function requestDetail(data: RequestEntryData): RequestDetail | null {
   return data.route === null ? null : { kind: "route", route: data.route };
 }
 
-export function requestRow(entry: DevtoolsEntry): RequestRow {
+function firstCommandKey(
+  entries: DevtoolsEntry[],
+  requestId: string | null,
+): string | null {
+  if (requestId === null) {
+    return null;
+  }
+  const first = entries
+    .filter(
+      (entry) =>
+        entry.kind === "command" &&
+        entry.requestId === requestId &&
+        hasRecordData(entry) &&
+        !isTruncatedData(entry.data),
+    )
+    .sort((a, b) => a.seq - b.seq)[0];
+  return first === undefined ? null : dataOf<{ key: string }>(first).key;
+}
+
+function titleOf(entry: DevtoolsEntry, entries: DevtoolsEntry[]): string {
+  const data = dataOf<RequestEntryData>(entry);
+  const base = `${data.method} ${data.path}`;
+  if (data.type !== "action") {
+    return base;
+  }
+  const key = firstCommandKey(entries, entry.requestId);
+  return key === null ? base : `${base} · ${key}`;
+}
+
+export function requestRow(
+  entry: DevtoolsEntry,
+  entries: DevtoolsEntry[] = [],
+): RequestRow {
+  if (isTruncatedData(entry.data)) {
+    return {
+      seq: entry.seq,
+      requestId: entry.requestId,
+      title: entry.data.preview,
+      status: null,
+      duration: formatDuration(entry.durationMs),
+      detail: null,
+      truncated: true,
+    };
+  }
   const data = dataOf<RequestEntryData>(entry);
   return {
     seq: entry.seq,
     requestId: entry.requestId,
-    title: `${data.method} ${data.path}`,
+    title: titleOf(entry, entries),
     status: data.status === null ? null : String(data.status),
     duration: formatDuration(entry.durationMs),
     detail: requestDetail(data),
@@ -50,7 +95,7 @@ export function requestRows(entries: DevtoolsEntry[]): RequestRow[] {
   return newestFirst(
     entries
       .filter((entry) => entry.kind === "request" && hasRecordData(entry))
-      .map(requestRow),
+      .map((entry) => requestRow(entry, entries)),
   );
 }
 
@@ -69,8 +114,17 @@ function childLabel(entry: DevtoolsEntry): string {
   if (!hasRecordData(entry)) {
     return entry.kind;
   }
+  if (isTruncatedData(entry.data)) {
+    return entry.data.preview;
+  }
   const data = dataOf<Record<string, unknown>>(entry);
   switch (entry.kind) {
+    case "context":
+      return String(data.outcome ?? data.organizationId);
+    case "slot":
+      return String(data.slot);
+    case "override":
+      return String(data.handle);
     case "command":
     case "permission":
       return String(data.key);

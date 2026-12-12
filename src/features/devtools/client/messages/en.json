@@ -69,7 +69,8 @@
     "failed": "failed",
     "rejected": "rejected",
     "denied": "denied",
-    "allowed": "allowed"
+    "allowed": "allowed",
+    "truncated": "truncated"
   },
   "tabError": {
     "title": "This tab failed to render",
@@ -171,6 +172,9 @@
     },
     "statusLabel": "Status {status}",
     "kinds": {
+      "context": "Context",
+      "slot": "Slot",
+      "override": "Override",
       "command": "Command",
       "event": "Event",
       "permission": "Permission",
