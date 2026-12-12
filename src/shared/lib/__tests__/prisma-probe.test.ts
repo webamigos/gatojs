@@ -135,7 +135,47 @@ describe("prisma query event recording", () => {
       sql: 'SELECT "id" FROM "organizations" WHERE "id" = $1',
       durationMs: 7,
       target: "quaint::connector::metrics",
-      params: '["x"]',
+      params: ["x"],
+    });
+  });
+
+  it("records Prisma's JSON string params as the parsed array", async () => {
+    await loadPrisma("development");
+    const record = vi.fn();
+    installDevtoolsSink({ record }, () => undefined);
+
+    registeredQueryHandler()({
+      query: "SELECT 1",
+      duration: 1,
+      target: "t",
+      params: '["org-1",1,0]',
+    });
+
+    expect(record).toHaveBeenCalledWith("query", {
+      sql: "SELECT 1",
+      durationMs: 1,
+      target: "t",
+      params: ["org-1", 1, 0],
+    });
+  });
+
+  it("keeps params that are not valid JSON as the original string", async () => {
+    await loadPrisma("development");
+    const record = vi.fn();
+    installDevtoolsSink({ record }, () => undefined);
+
+    registeredQueryHandler()({
+      query: "SELECT 1",
+      duration: 1,
+      target: "t",
+      params: "[unterminated",
+    });
+
+    expect(record).toHaveBeenCalledWith("query", {
+      sql: "SELECT 1",
+      durationMs: 1,
+      target: "t",
+      params: "[unterminated",
     });
   });
 

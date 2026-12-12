@@ -174,6 +174,18 @@ describe("DatabaseTab query details", () => {
     expect(within(details).getByText(/org-1/)).toBeTruthy();
   });
 
+  it("shows array params as values without escaped quotes", async () => {
+    seed(sqlEntry(1, SQL, { params: ["org-1", 1] }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText(/org-1/)).toBeTruthy();
+    expect(within(details).getByText(/^1$/)).toBeTruthy();
+    expect(details.textContent).not.toContain('\\"');
+  });
+
   it("shows no params section when none were recorded", async () => {
     seed(sqlEntry(1, SQL));
     renderTab(<DatabaseTab />);
