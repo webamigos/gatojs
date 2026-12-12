@@ -90,8 +90,8 @@ export function createCollector(options: {
     return options.now().getTime();
   }
 
-  function watermark(): number {
-    return reserved.size === 0 ? lastReserved + 1 : Math.min(...reserved);
+  function readableUpTo(): number {
+    return Math.min(lastReserved, ...[...reserved].map((seq) => seq - 1));
   }
 
   function removeSession(id: string): void {
@@ -209,8 +209,9 @@ export function createCollector(options: {
       const candidates = query.loopback
         ? [...visible, ...unattributed]
         : visible;
+      const readable = readableUpTo();
       const entries = candidates
-        .filter((entry) => entry.seq > query.since && entry.seq < watermark())
+        .filter((entry) => entry.seq > query.since && entry.seq <= readable)
         .sort((left, right) => left.seq - right.seq)
         .slice(0, query.limit);
       const last = entries[entries.length - 1];
