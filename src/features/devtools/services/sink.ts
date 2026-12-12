@@ -76,9 +76,15 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
         return;
       }
       const seq = collector.reserve();
-      const kept =
-        kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
-      const safeData = redact(kept, { secretValues: deps.secretValues() });
+      let safeData: unknown;
+      try {
+        const kept =
+          kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
+        safeData = redact(kept, { secretValues: deps.secretValues() });
+      } catch (error) {
+        collector.release(seq);
+        throw error;
+      }
       const attribution = resolveAttribution();
       const before = previousInsert;
       const inserted = (async () => {
