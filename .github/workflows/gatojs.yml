@@ -332,18 +332,10 @@ jobs:
           INTEGRATION_S3_BUCKET: matrix-app-uploads
         run: npm run test:integration
 
-      - name: Set up Docker Buildx
-        if: matrix.combo.name == 'core' || matrix.combo.name == 'all'
-        uses: docker/setup-buildx-action@v4
-
       - name: Docker image builds
         if: matrix.combo.name == 'core' || matrix.combo.name == 'all'
-        uses: docker/build-push-action@v7
-        with:
-          context: ${{ runner.temp }}/matrix-app
-          push: false
-          cache-from: type=gha,scope=assemble-${{ matrix.combo.name }}
-          cache-to: type=gha,mode=max,scope=assemble-${{ matrix.combo.name }}
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: docker build .
 
   # Project-module fixtures run here, in parallel with the clean-project verify of the assemble job.
   assemble-fixtures:
