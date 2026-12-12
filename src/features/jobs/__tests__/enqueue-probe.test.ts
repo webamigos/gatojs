@@ -166,6 +166,28 @@ describe("enqueue probe: via", () => {
   });
 });
 
+describe("enqueue probe: runtime without a via", () => {
+  it("records an outbox enqueue for a custom runtime that declares no via", async () => {
+    const custom: JobRuntime = {
+      enqueue: async () => ({ outboxId: "custom-1", duplicate: false }),
+    };
+
+    await enqueuerOver(custom)(ORG_1, "jobs.fixture-report", {});
+
+    expect(recorded).toStrictEqual([
+      {
+        kind: "jobs.enqueue",
+        data: {
+          job: "jobs.fixture-report",
+          organizationId: "org-1",
+          via: "outbox",
+          jobKey: null,
+        },
+      },
+    ]);
+  });
+});
+
 describe("enqueue probe: record contents", () => {
   it("records the job key and never the payload", async () => {
     await memoryEnqueuer()(

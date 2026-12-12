@@ -289,8 +289,11 @@ describe("devtoolsJobsOverview result", () => {
 
     const result = await devtoolsJobsOverview();
 
-    expect(result).toMatchObject({ success: false });
-    expect(JSON.stringify(result)).not.toContain("connection lost");
+    expect(result).toStrictEqual({
+      success: false,
+      code: "jobs.devtools-overview-failed",
+      error: "jobs.devtools-overview-failed",
+    });
   });
 });
 

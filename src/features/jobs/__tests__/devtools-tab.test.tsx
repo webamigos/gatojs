@@ -59,7 +59,7 @@ function enqueueEntry(
   seq: number,
   data: {
     job: string;
-    organizationId: string;
+    organizationId: string | null;
     via: "outbox" | "direct";
     jobKey: string | null;
   },
@@ -280,6 +280,95 @@ describe("jobs tab unavailable states", () => {
     await waitFor(() => expect(mocks.run).toHaveBeenCalled());
     expect(screen.getByText("jobs.fixture-report")).toBeTruthy();
     expect(screen.queryByText("jobs.outbox-prune")).toBeNull();
+  });
+
+  it("shows neither an alert nor a counts table when the service-mode dialog is cancelled", async () => {
+    mocks.run.mockResolvedValue(null);
+
+    mountTab(ENTRIES);
+
+    await waitFor(() => expect(mocks.run).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Waiting" })).toBeNull();
+    expect(screen.getByText("jobs.fixture-report")).toBeTruthy();
+  });
+});
+
+describe("jobs tab empty and missing values", () => {
+  it("says no jobs were enqueued when the page has no enqueues", async () => {
+    runThroughCommand();
+    mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+    mountTab([]);
+
+    expect(await screen.findByText("No jobs enqueued")).toBeTruthy();
+  });
+
+  it("says none for a missing organization and job key in English", async () => {
+    runThroughCommand();
+    mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+    mountTab([
+      enqueueEntry(3, {
+        job: "jobs.system-sweep",
+        organizationId: null,
+        via: "direct",
+        jobKey: null,
+      }),
+    ]);
+
+    const row = await screen.findByRole("row", { name: /jobs\.system-sweep/ });
+    expect(row.children[1]?.textContent).toBe("none");
+    expect(row.children[3]?.textContent).toBe("none");
+  });
+
+  it("says brak for a missing organization and job key in Polish", async () => {
+    runThroughCommand();
+    mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+    mountTab(
+      [
+        enqueueEntry(3, {
+          job: "jobs.system-sweep",
+          organizationId: null,
+          via: "direct",
+          jobKey: null,
+        }),
+      ],
+      "pl",
+    );
+
+    const row = await screen.findByRole("row", { name: /jobs\.system-sweep/ });
+    expect(row.children[1]?.textContent).toBe("brak");
+    expect(row.children[3]?.textContent).toBe("brak");
+  });
+});
+
+describe("jobs tab admin link", () => {
+  it("links to /admin/jobs without a prefix in the default locale", async () => {
+    runThroughCommand();
+    mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+    mountTab([], "pl");
+
+    await screen.findByText("jobs.outbox-prune");
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toContain("/admin/jobs");
+  });
+
+  it("links to /en/admin/jobs in English", async () => {
+    runThroughCommand();
+    mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+    mountTab([], "en");
+
+    await screen.findByText("jobs.outbox-prune");
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toContain("/en/admin/jobs");
   });
 });
 
