@@ -58,13 +58,16 @@ describe("Database tab row structure", () => {
 
     renderTab(<DatabaseTab />);
 
-    expect(childTexts(rowOf("SELECT 1", "li"))).toEqual(["SELECT 1", "7 ms"]);
-    expect(childTexts(rowOf("Organization.findMany", "li"))).toEqual([
+    expect(childTexts(rowOf("SELECT 1", "button"))).toEqual([
+      "SELECT 1",
+      "7 ms",
+    ]);
+    expect(childTexts(rowOf("Organization.findMany", "button"))).toEqual([
       "Organization.findMany",
       "admin overview",
       "bypass",
     ]);
-    expect(childTexts(rowOf("Member.findMany", "li"))).toEqual([
+    expect(childTexts(rowOf("Member.findMany", "button"))).toEqual([
       "Member.findMany",
       "refused",
     ]);
