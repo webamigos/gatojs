@@ -115,3 +115,22 @@ describe("page of a sink entry recorded during a request", () => {
     expect(entry.requestId).toBe(root.spanContext().traceId);
   });
 });
+
+describe("page of a request entry containing a secret", () => {
+  it("redacts a secret env value that appears in the url.path", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "zq9-secret-value-0123456789abcdef");
+    const { collector, sessionId, tracer } = setup();
+
+    tracer
+      .startSpan("GET", {
+        attributes: {
+          "url.path": "/en/reports/zq9-secret-value-0123456789abcdef",
+        },
+      })
+      .end();
+    await collector.settled();
+
+    const [entry] = entriesOfKind(sessionId, "request");
+    expect(entry.page).toBe("/en/reports/[REDACTED:BETTER_AUTH_SECRET]");
+  });
+});

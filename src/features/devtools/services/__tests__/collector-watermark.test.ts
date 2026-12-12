@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { test as fcTest, fc } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
   createClock,
@@ -143,4 +144,66 @@ describe("collector watermark of reserved but not inserted entries", () => {
 
     expect(seqsFor(collector, session)).toEqual([1]);
   });
+
+  it("holds back everything while seq 1 is pending even when only seq 2 of 1, 2, 3 is inserted, then returns all three", async () => {
+    const { collector, session } = await makeCollector();
+    const first = collector.reserve();
+    const second = collector.reserve();
+    const third = collector.reserve();
+    collector.insert(second, entryInput(session, { n: 2 }));
+
+    expect(read(collector, session, 0).entries).toEqual([]);
+
+    collector.insert(first, entryInput(session, { n: 1 }));
+    collector.insert(third, entryInput(session, { n: 3 }));
+    expect(seqsFor(collector, session)).toEqual([1, 2, 3]);
+  });
+});
+
+const OPERATIONS = 6;
+
+describe("collector polling over random interleavings", () => {
+  fcTest.prop(
+    [
+      fc.array(fc.constantFrom("insert", "release"), {
+        minLength: OPERATIONS,
+        maxLength: OPERATIONS,
+      }),
+      fc.shuffledSubarray([0, 1, 2, 3, 4, 5], {
+        minLength: OPERATIONS,
+        maxLength: OPERATIONS,
+      }),
+      fc.array(fc.boolean(), { minLength: OPERATIONS, maxLength: OPERATIONS }),
+    ],
+    { numRuns: 100 },
+  )(
+    "polling with the last lastSeq yields every inserted seq once, ascending, and no released seq",
+    async (fates, order, pollAfter) => {
+      const { collector, session } = await makeCollector();
+      const seqs = fates.map(() => collector.reserve());
+      const seen: number[] = [];
+      let since = 0;
+      const poll = () => {
+        const result = read(collector, session, since);
+        seen.push(...result.entries.map((entry) => entry.seq));
+        since = result.lastSeq;
+      };
+
+      order.forEach((index, step) => {
+        if (fates[index] === "insert") {
+          collector.insert(seqs[index], entryInput(session, { n: index }));
+        } else {
+          collector.release(seqs[index]);
+        }
+        if (pollAfter[step]) {
+          poll();
+        }
+      });
+      poll();
+      poll();
+
+      const inserted = seqs.filter((_seq, index) => fates[index] === "insert");
+      expect(seen).toEqual(inserted);
+    },
+  );
 });
