@@ -40,6 +40,21 @@ function isEntry(
   return value !== null && typeof value.seq === "number";
 }
 
+let sessionRequestInFlight: Promise<Response> | null = null;
+
+function requestSessionOnce(deps: StreamDeps): Promise<Response> {
+  // WHY: overlapping cookie-less session requests each open a session and the last Set-Cookie wins, detaching the stream.
+  if (sessionRequestInFlight === null) {
+    const request = deps.fetch(`${BASE}/session`, { method: "POST" });
+    sessionRequestInFlight = request;
+    const release = (): void => {
+      sessionRequestInFlight = null;
+    };
+    request.then(release, release);
+  }
+  return sessionRequestInFlight;
+}
+
 export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
   const { store, onStatus } = deps;
   let closed = false;
@@ -73,7 +88,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
 
   const postSession = async (): Promise<boolean> => {
     try {
-      const response = await deps.fetch(`${BASE}/session`, { method: "POST" });
+      const response = await requestSessionOnce(deps);
       return response.ok;
     } catch {
       reportWhileFallingBack("unreachable");
