@@ -230,6 +230,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Configure git identity
         run: |
@@ -238,6 +240,14 @@ jobs:
 
       - name: Create project from the checked-out kit
         run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/matrix-app/.next/cache
+          key: next-assemble-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-assemble-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Test gates are in the project
         working-directory: ${{ runner.temp }}/matrix-app
@@ -292,24 +302,6 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: node -e 'const m = JSON.parse(require("node:fs").readFileSync(".gato/state.json", "utf8")).modules; if (!m.uploads || !m.storage) { console.error("uploads and storage must both be installed"); process.exit(1); }'
 
-      - name: Reports project module stores files through storage
-        if: matrix.combo.name == 'storage' || matrix.combo.name == 'all'
-        working-directory: ${{ runner.temp }}/matrix-app
-        env:
-          FIXTURE: ${{ github.workspace }}/packages/gato-cli/src/__tests__/fixtures/reports-module
-        run: |
-          cp -R "$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures/reports-module/src" .
-          node -e '
-            const fs = require("node:fs");
-            const manifest = JSON.parse(fs.readFileSync(process.env.FIXTURE + "/manifest.json", "utf8"));
-            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
-            state.projectModules = { ...state.projectModules, reports: { manifest } };
-            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
-          '
-          npm run gato -- generate
-          npm run typecheck
-          npm test
-
       - name: Start MinIO
         if: contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')
         run: |
@@ -345,75 +337,114 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: docker build .
 
-      - name: Project module is registered without editing core tests
-        if: matrix.combo.name == 'core' || matrix.combo.name == 'all'
-        working-directory: ${{ runner.temp }}/matrix-app
-        run: |
-          cp -R "$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures/project-module/." .
-          node -e '
-            const fs = require("node:fs");
-            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
-            state.projectModules = {
-              ...state.projectModules,
-              notes: {
-                manifest: {
-                  name: "notes",
-                  version: "0.1.0",
-                  description: "Notatki",
-                  requires: [],
-                  files: ["src/features/notes/**", "prisma/schema/notes.prisma"],
-                  dependencies: {},
-                  devDependencies: {},
-                  env: [{ name: "NOTES_LIMIT", example: "10" }],
-                  schemaRelations: [{ model: "Organization", field: "notes Note[]" }],
-                  compose: null,
-                  ciSteps: null,
-                  workspaces: [],
-                },
-              },
-            };
-            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
-          '
-          npm run gato -- generate
-          npm run typecheck
-          npm test
-          npm run build
+  # Project-module fixtures run here, in parallel with the clean-project verify of the assemble job.
+  assemble-fixtures:
+    name: Assemble fixtures (${{ matrix.combo.name }})
+    runs-on: ubuntu-latest
+    needs: [cli, changes]
+    if: ${{ !cancelled() && needs.cli.result == 'success' && needs.changes.outputs.docs_only != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        combo:
+          - name: core
+            modules: ""
+            fixtures: "notes"
+          - name: storage
+            modules: "storage"
+            fixtures: "reports"
+          - name: jobs+audit-logs+uploads
+            modules: "jobs,audit-logs,uploads"
+            fixtures: "invoices"
+          - name: all
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs"
+            fixtures: "reports,notes,invoices"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: matrix_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Invoices project module uses the extension points without editing Gato files
-        if: matrix.combo.name == 'jobs+audit-logs+uploads' || matrix.combo.name == 'all'
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create project from the checked-out kit
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/matrix-app/.next/cache
+          key: next-fixtures-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-fixtures-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Migrate
         working-directory: ${{ runner.temp }}/matrix-app
         env:
-          FIXTURE: ${{ github.workspace }}/packages/gato-cli/src/__tests__/fixtures/invoices-module
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
+        run: npx prisma migrate dev --name init
+
+      - name: Start MinIO
+        if: contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            cgr.dev/chainguard/minio:latest@sha256:3b6e40c30ecd5cea627e382ff0b82ca841f58c52294578787043ee80c8ef7c82 server /data
+          for _ in $(seq 1 30); do
+            curl -fs http://localhost:9000/minio/health/live && exit 0
+            sleep 2
+          done
+          echo "MinIO did not become healthy" >&2
+          exit 1
+
+      - name: Create MinIO bucket
+        if: contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')
+        run: |
+          docker run --rm --network host \
+            -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
+            -e AWS_DEFAULT_REGION=us-east-1 \
+            amazon/aws-cli:2.39.2 --endpoint-url http://localhost:9000 s3 mb s3://matrix-app-uploads
+
+      - name: Apply and verify fixtures
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
           INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_app_test
           INTEGRATION_REDIS_URL: redis://localhost:6379/15
           INTEGRATION_S3_ENDPOINT: http://localhost:9000
           INTEGRATION_S3_BUCKET: matrix-app-uploads
-        run: |
-          cp -R "$FIXTURE/prisma" "$FIXTURE/src" .
-          node -e '
-            const fs = require("node:fs");
-            const manifest = JSON.parse(fs.readFileSync(process.env.FIXTURE + "/manifest.json", "utf8"));
-            const state = JSON.parse(fs.readFileSync(".gato/state.json", "utf8"));
-            state.projectModules = { ...state.projectModules, invoices: { manifest } };
-            fs.writeFileSync(".gato/state.json", JSON.stringify(state, null, 2) + "\n");
-          '
-          npm run gato -- generate
-          npx prisma migrate dev --name add-invoices
-          npx prisma generate
-          git add -A
-          doctor=$(npm run --silent gato -- doctor --files)
-          echo "$doctor"
-          if ! printf '%s\n' "$doctor" | grep -qx "GatoJS files: no changes"; then
-            echo "The invoices fixture changed a Gato file; use an extension point instead." >&2
-            exit 1
-          fi
-          npm run typecheck
-          npm test
-          npm run test:integration
-          npm run build
-          npm run gato -- generate
-          git diff --exit-code
+        run: bash "$GITHUB_WORKSPACE/scripts/gato/ci/assemble-fixtures.sh" "${{ matrix.combo.fixtures }}"
 
   # The S3 presets in https://docs.gatojs.com/deployment/file-storage#s3-presets marked "verified in CI" run here.
   storage-presets:
