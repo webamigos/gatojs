@@ -12,6 +12,7 @@ function maxEnvelopeBytes(): number {
 }
 
 export const jobRuntime: JobRuntime = {
+  via: "outbox",
   async enqueue(entry, { tx }) {
     if (tx !== undefined && !isOutboxWriter(tx)) {
       throw new JobOptionsError("tx must be a Prisma transaction client");

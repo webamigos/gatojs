@@ -53,5 +53,13 @@
     "run-now-denied": "Brak uprawnień do uruchamiania harmonogramów",
     "retry-failed": "Nie udało się ponowić zadania",
     "retry-denied": "Brak uprawnień do ponawiania zadań"
-  }
+  },
+  "col-via": "Ścieżka",
+  "col-job-key": "Klucz zadania",
+  "via-outbox": "Outbox",
+  "via-direct": "Bezpośrednio",
+  "devtools-enqueues": "Zadania dodane w tym żądaniu",
+  "devtools-no-enqueues": "Brak dodanych zadań",
+  "devtools-unavailable": "Liczniki kolejek są niedostępne",
+  "devtools-open-admin": "Otwórz stronę zadań"
 }
