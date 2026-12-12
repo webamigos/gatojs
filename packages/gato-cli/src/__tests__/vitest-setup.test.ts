@@ -1,4 +1,7 @@
 import { fc } from "@fast-check/vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const setupFileUrl = new URL("../../vitest.setup.ts", import.meta.url).href;
@@ -12,6 +15,19 @@ const seedAfterLoadingSetup = async (worker: string | undefined) => {
   vi.resetModules();
   await import(setupFileUrl);
   return fc.readConfigureGlobal().seed;
+};
+
+const staticImportSpecifiersOfSetup = () => {
+  const source = ts.createSourceFile(
+    "vitest.setup.ts",
+    readFileSync(fileURLToPath(setupFileUrl), "utf8"),
+    ts.ScriptTarget.Latest,
+  );
+  return source.statements
+    .filter(ts.isImportDeclaration)
+    .map(
+      (declaration) => (declaration.moduleSpecifier as ts.StringLiteral).text,
+    );
 };
 
 beforeEach(() => {
@@ -58,5 +74,30 @@ describe("vitest.setup.ts", () => {
 
   it("bez STRYKER_MUTATOR_WORKER nie ustawia seeda, więc fast-check losuje go przy każdym przebiegu", async () => {
     expect(await seedAfterLoadingSetup(undefined)).toBeUndefined();
+  });
+
+  it("does not statically import fast-check, so ordinary test files do not pay for loading it", () => {
+    const specifiers = staticImportSpecifiersOfSetup();
+
+    expect(specifiers).not.toContain("@fast-check/vitest");
+    expect(specifiers).not.toContain("fast-check");
+  });
+
+  it("does not load @fast-check/vitest outside a Stryker process", async () => {
+    let loads = 0;
+    vi.doMock("@fast-check/vitest", () => {
+      loads += 1;
+      return { fc: { configureGlobal: () => undefined } };
+    });
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", undefined);
+    vi.resetModules();
+
+    try {
+      await import(setupFileUrl);
+    } finally {
+      vi.doUnmock("@fast-check/vitest");
+    }
+
+    expect(loads).toBe(0);
   });
 });
