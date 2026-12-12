@@ -203,6 +203,15 @@ describe("DatabaseTab query details", () => {
 
     expect(within(detailsOf("Details")).queryByText("Target")).toBeNull();
   });
+
+  it("omits the Target label when the recorded data has no target key", async () => {
+    seed(entry(1, "query", { sql: SQL, durationMs: 12 }, { durationMs: 12 }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    expect(within(detailsOf("Details")).queryByText("Target")).toBeNull();
+  });
 });
 
 describe("DatabaseTab tenant-scope details", () => {
