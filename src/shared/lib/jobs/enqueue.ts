@@ -1,4 +1,5 @@
 import { activeTraceContext } from "@gatojs/observability";
+import { devtoolsProbe } from "../devtools/probe";
 import { currentJobCause } from "./cause";
 import type {
   JobEnqueueOptions,
@@ -119,6 +120,13 @@ export function createJobEnqueuer(source: JobEnqueuerSource): EnqueueJob {
       throw new JobsUnavailableError();
     }
     const entry = outboxEntry(origin, name, parsedPayload, options);
-    return runtime.enqueue(entry, { tx: options.tx });
+    const result = await runtime.enqueue(entry, { tx: options.tx });
+    devtoolsProbe.record("jobs.enqueue", () => ({
+      job: name,
+      organizationId: origin.organizationId,
+      via: runtime.via ?? "outbox",
+      jobKey: options.jobKey ?? null,
+    }));
+    return result;
   };
 }

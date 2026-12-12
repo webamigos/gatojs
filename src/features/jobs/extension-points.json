@@ -46,5 +46,11 @@
       "stability": "stable",
       "description": "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited"
     }
+  },
+  "devtoolsTabs": {
+    "jobs.queues": {
+      "stability": "experimental",
+      "description": "Enqueues of the request and queue counts in the dev console"
+    }
   }
 }

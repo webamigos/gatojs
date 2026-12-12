@@ -11,6 +11,8 @@ import {
   seedSettings,
 } from "./console-test-kit";
 
+vi.mock("@/devtools.generated", () => ({ moduleDevtoolsTabs: [] }));
+
 installConsoleEnvironment();
 
 afterEach(() => {

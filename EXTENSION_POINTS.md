@@ -162,4 +162,6 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 
 Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.
 
-_None._
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `jobs.queues` | jobs | experimental | Enqueues of the request and queue counts in the dev console |

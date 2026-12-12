@@ -19,6 +19,7 @@ export interface JobOutboxEntry {
 }
 
 export interface JobRuntime {
+  via?: "direct" | "outbox";
   enqueue(
     entry: JobOutboxEntry,
     options: { tx?: unknown },
