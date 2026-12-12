@@ -17,6 +17,7 @@ import { getCollector } from "./instance";
 import { activeRequestId } from "./request-identity";
 import {
   forgetRequestPage,
+  pageOfRequest,
   pageOfRootSpan,
   rememberRequestPage,
 } from "./request-pages";
@@ -170,14 +171,15 @@ export function createDevtoolsSpanProcessor(
     }
   }
 
-  function record(entry: RequestSpanEntry): void {
-    const data = redact(entry.data, {
-      secretValues: secretValuesFromEnv(process.env),
-    });
+  function record(entry: RequestSpanEntry, page: string | null): void {
+    const secretValues = secretValuesFromEnv(process.env);
+    const data = redact(entry.data, { secretValues });
+    const safePage =
+      page === null ? null : String(redact(page, { secretValues }));
     collector.insert(collector.reserve(), {
       session: collector.sessionOfRequest(entry.requestId),
       requestId: entry.requestId,
-      page: null,
+      page: safePage,
       kind: "request",
       module: null,
       durationMs: entry.durationMs,
@@ -190,7 +192,7 @@ export function createDevtoolsSpanProcessor(
       if (span.parentSpanContext === undefined) {
         rememberRequestPage(
           span.spanContext().traceId,
-          pageOfRootSpan(span.attributes),
+          pageOfRootSpan(span.attributes, span.name),
         );
       }
     },
@@ -205,6 +207,7 @@ export function createDevtoolsSpanProcessor(
         isDefined,
       );
       renderRouteByTrace.delete(traceId);
+      const startPage = pageOfRequest(traceId);
       forgetRequestPage(traceId);
       if (collector.sessionCount() === 0) {
         return;
@@ -218,7 +221,7 @@ export function createDevtoolsSpanProcessor(
         childNames,
       });
       if (entry !== null) {
-        record(entry);
+        record(entry, pageOfRootSpan(span.attributes, span.name) ?? startPage);
       }
     },
     forceFlush: () => Promise.resolve(),

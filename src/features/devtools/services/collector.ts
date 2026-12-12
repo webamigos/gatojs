@@ -38,6 +38,7 @@ export interface Collector {
   renewSession(id: string): boolean;
   hasSession(id: string): boolean;
   reserve(): number;
+  release(seq: number): void;
   insert(seq: number, input: EntryInput): void;
   settled(): Promise<void>;
   track(pending: Promise<void>): void;
@@ -83,9 +84,14 @@ export function createCollector(options: {
   const listeners = new Set<(entry: DevtoolsEntry) => void>();
   const pending = new Set<Promise<void>>();
   let lastReserved = 0;
+  const reserved = new Set<number>();
 
   function nowMs(): number {
     return options.now().getTime();
+  }
+
+  function watermark(): number {
+    return reserved.size === 0 ? lastReserved + 1 : Math.min(...reserved);
   }
 
   function removeSession(id: string): void {
@@ -145,10 +151,16 @@ export function createCollector(options: {
 
     reserve() {
       lastReserved += 1;
+      reserved.add(lastReserved);
       return lastReserved;
     },
 
+    release(seq) {
+      reserved.delete(seq);
+    },
+
     insert(seq, input) {
+      reserved.delete(seq);
       const data =
         byteLength(input.data) > limits.maxEntryBytes
           ? "[TRUNCATED]"
@@ -198,7 +210,7 @@ export function createCollector(options: {
         ? [...visible, ...unattributed]
         : visible;
       const entries = candidates
-        .filter((entry) => entry.seq > query.since)
+        .filter((entry) => entry.seq > query.since && entry.seq < watermark())
         .sort((left, right) => left.seq - right.seq)
         .slice(0, query.limit);
       const last = entries[entries.length - 1];
