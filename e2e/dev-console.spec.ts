@@ -240,8 +240,8 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     baseURL,
   }) => {
     await signInAsAdmin(page, baseURL!);
-    await gotoWithOpenSession(page, "/en/dashboard");
-    await page.goto("/en/users");
+    await gotoWithOpenSession(page, "/dashboard");
+    await page.goto("/users");
     const panel = await openConsole(page);
 
     await panel.getByRole("tab", { name: SETTINGS_TAB }).click();
@@ -249,10 +249,10 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     await panel.getByRole("tab", { name: REQUESTS_TAB }).click();
 
     await expect(
-      panel.getByRole("button", { name: /GET \/en\/users/ }).first(),
+      panel.getByRole("button", { name: /GET \/users/ }).first(),
     ).toBeVisible();
     await expect(
-      panel.getByRole("button", { name: /GET \/en\/dashboard/ }),
+      panel.getByRole("button", { name: /GET \/dashboard/ }),
     ).toHaveCount(0);
   });
 });
