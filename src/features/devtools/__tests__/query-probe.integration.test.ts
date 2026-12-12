@@ -64,7 +64,8 @@ describe("query probe against a real database", () => {
     );
     expect(entry.sql).toContain("organizations");
     expect(typeof entry.durationMs).toBe("number");
-    expect(entry.params).toContain('"x"');
+    expect(Array.isArray(entry.params)).toBe(true);
+    expect(entry.params).toContain("x");
   });
 
   it("drops the params in the stored entry without the opt-in", async () => {
@@ -99,7 +100,7 @@ describe("query probe against a real database", () => {
       expect(entry.data).not.toHaveProperty("params");
       expect(entry.data).toHaveProperty("sql");
     }
-    expect(JSON.stringify(stored)).not.toContain('"x"]');
+    expect(JSON.stringify(stored)).not.toContain('"x"');
   });
 
   it("returns the same rows with no sink and with a throwing sink", async () => {
