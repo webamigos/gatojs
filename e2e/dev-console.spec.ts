@@ -10,6 +10,7 @@ const REQUESTS_TAB = /^Żądania/;
 const SETTINGS_TAB = "Ustawienia";
 const THIS_PAGE_ONLY_LABEL = "Tylko ta strona";
 const DETAILS_LABEL = "Szczegóły";
+const RESIZE_LABEL = "Zmień wysokość konsoli";
 const POPOUT_LABEL = "Wyświetl konsolę w osobnym oknie";
 const SUSPEND = {
   menu: "Akcje konta",
@@ -88,10 +89,29 @@ async function selectEntry(
   return panel.getByRole("group", { name: DETAILS_LABEL });
 }
 
+async function dragSeparator(
+  page: Page,
+  panel: Locator,
+  deltaY: number,
+): Promise<void> {
+  const handle = panel.getByRole("separator", { name: RESIZE_LABEL });
+  const box = (await handle.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + deltaY, { steps: 10 });
+  await page.mouse.up();
+}
+
+async function panelHeight(panel: Locator): Promise<number> {
+  return (await panel.boundingBox())!.height;
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("dev console on a dev server with TARGET_ENV=local", () => {
-  test("the button sits 16 px from the right edge and opens a panel about a third of the viewport high", async ({
+  test("the button sits 16 px from the right edge and opens a panel half the viewport high", async ({
     page,
     baseURL,
   }) => {
@@ -107,8 +127,80 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     const panel = await openConsole(page);
     const panelBox = (await panel.boundingBox())!;
     expect(
-      Math.abs(panelBox.height - viewport.height * 0.33),
+      Math.abs(panelBox.height - viewport.height * 0.5),
     ).toBeLessThanOrEqual(2);
+  });
+
+  test("dragging the separator with the mouse resizes the panel and the height survives a reload", async ({
+    page,
+    baseURL,
+  }) => {
+    await signInAsAdmin(page, baseURL!);
+    await gotoWithOpenSession(page, "/dashboard");
+    const panel = await openConsole(page);
+    const initial = await panelHeight(panel);
+
+    await dragSeparator(page, panel, -150);
+    await expect
+      .poll(async () => Math.abs((await panelHeight(panel)) - (initial + 150)))
+      .toBeLessThanOrEqual(4);
+    const grown = await panelHeight(panel);
+
+    await dragSeparator(page, panel, 100);
+    await expect
+      .poll(async () => Math.abs((await panelHeight(panel)) - (grown - 100)))
+      .toBeLessThanOrEqual(4);
+    const shrunk = await panelHeight(panel);
+
+    await page.reload();
+    const reloaded = consolePanel(page);
+    await expect(reloaded).toBeVisible();
+    expect(
+      Math.abs((await panelHeight(reloaded)) - shrunk),
+    ).toBeLessThanOrEqual(4);
+  });
+
+  test("the Next dev indicator does not intersect the open panel", async ({
+    page,
+    baseURL,
+  }) => {
+    await signInAsAdmin(page, baseURL!);
+    await gotoWithOpenSession(page, "/dashboard");
+    await page
+      .locator("nextjs-portal")
+      .first()
+      .waitFor({ state: "attached", timeout: 10_000 })
+      .catch(() => undefined);
+    test.skip(
+      (await page.locator("nextjs-portal").count()) === 0,
+      "Next renders no dev indicator in this setup",
+    );
+
+    const panel = await openConsole(page);
+    const panelBox = (await panel.boundingBox())!;
+
+    const overlapping = await page.evaluate((box) => {
+      const portal = document.querySelector("nextjs-portal");
+      const elements = Array.from(
+        portal?.shadowRoot?.querySelectorAll("*") ?? [],
+      );
+      return elements.filter((element) => {
+        const rect = element.getBoundingClientRect();
+        const small =
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.width < window.innerWidth / 2;
+        return (
+          small &&
+          rect.bottom > box.y &&
+          rect.top < box.y + box.height &&
+          rect.right > box.x &&
+          rect.left < box.x + box.width
+        );
+      }).length;
+    }, panelBox);
+
+    expect(overlapping).toBe(0);
   });
 
   test("inviting a user lists users.invite with its steps emitting event:users.invited before event:organizations.member-added and the users.invited event", async ({

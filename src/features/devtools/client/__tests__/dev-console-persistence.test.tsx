@@ -41,7 +41,7 @@ describe("persistence across remounts", () => {
 
     expect(storedSettings()).toEqual({
       open: true,
-      height: 297,
+      height: 450,
       maximized: false,
       activeTab: "commands",
       shortcut: "Alt+Shift+G",
@@ -234,7 +234,7 @@ describe("viewport resize", () => {
     resizeTo(600);
     openByClick(container);
 
-    expect(region()?.style.height).toBe("198px");
+    expect(region()?.style.height).toBe("300px");
   });
 
   it("removes its resize listener on unmount", () => {

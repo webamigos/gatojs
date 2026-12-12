@@ -18,13 +18,18 @@ describe("layout constants", () => {
   it("uses the spec values", () => {
     expect(MIN_PANEL_HEIGHT).toBe(120);
     expect(MAX_PANEL_HEIGHT_RATIO).toBe(0.9);
-    expect(DEFAULT_PANEL_HEIGHT_RATIO).toBe(0.33);
+    expect(DEFAULT_PANEL_HEIGHT_RATIO).toBe(0.5);
   });
 });
 
 describe("defaultPanelHeight", () => {
-  it("is a third of a 900 px viewport", () => {
-    expect(defaultPanelHeight(900)).toBe(297);
+  it("is half of an 800 px and of a 1000 px viewport", () => {
+    expect(defaultPanelHeight(800)).toBe(400);
+    expect(defaultPanelHeight(1000)).toBe(500);
+  });
+
+  it("is half of a 900 px viewport", () => {
+    expect(defaultPanelHeight(900)).toBe(450);
   });
 });
 
