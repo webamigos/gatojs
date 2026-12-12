@@ -159,7 +159,7 @@ describe("sink redaction before storing", () => {
     });
   });
 
-  it("stores an entry whose redacted strings total over 32768 bytes as TRUNCATED", async () => {
+  it("stores an entry whose redacted strings total over 32768 bytes as truncated data with a preview", async () => {
     const harness = await setup();
     const data = Object.fromEntries(
       Array.from({ length: 20 }, (_, index) => [`k${index}`, "x".repeat(2000)]),
@@ -169,10 +169,14 @@ describe("sink redaction before storing", () => {
     await harness.collector.settled();
 
     const [entry] = storedFor(harness, harness.sessionA);
-    expect(entry.data).toBe("[TRUNCATED]");
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 40_171,
+      preview: `{"k0":"${"x".repeat(193)}`,
+    });
   });
 
-  it("stores an entry of six 2000 character multibyte keys as TRUNCATED", async () => {
+  it("stores an entry of six 2000 character multibyte keys as truncated data with a preview", async () => {
     const harness = await setup();
     const data = Object.fromEntries(
       Array.from({ length: 6 }, (_, index) => [`k${index}`, "漢".repeat(2000)]),
@@ -182,7 +186,63 @@ describe("sink redaction before storing", () => {
     await harness.collector.settled();
 
     const [entry] = storedFor(harness, harness.sessionA);
-    expect(entry.data).toBe("[TRUNCATED]");
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 36_049,
+      preview: `{"k0":"${"漢".repeat(193)}`,
+    });
+  });
+});
+
+describe("sink truncated previews", () => {
+  it("builds the preview from the redacted data, never from the raw secret", async () => {
+    const harness = await setup();
+    const data = {
+      password: "hunter2",
+      ...Object.fromEntries(
+        Array.from({ length: 20 }, (_, index) => [
+          `k${index}`,
+          "x".repeat(2000),
+        ]),
+      ),
+    };
+
+    harness.sink.record("command", data);
+    await harness.collector.settled();
+
+    const [entry] = storedFor(harness, harness.sessionA);
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 40_195,
+      preview: `{"password":"[REDACTED]","k0":"${"x".repeat(169)}`,
+    });
+    expect(JSON.stringify(entry)).not.toContain("hunter2");
+  });
+
+  it("redacts a secret value from the environment inside the preview", async () => {
+    const harness = await setup({
+      secretValues: () => new Map([["s3cr3t-value-123", "AUTH_SECRET"]]),
+    });
+    const data = {
+      note: "s3cr3t-value-123",
+      ...Object.fromEntries(
+        Array.from({ length: 20 }, (_, index) => [
+          `k${index}`,
+          "x".repeat(2000),
+        ]),
+      ),
+    };
+
+    harness.sink.record("command", data);
+    await harness.collector.settled();
+
+    const [entry] = storedFor(harness, harness.sessionA);
+    const { preview } = entry.data as { preview: string };
+    expect(preview.startsWith('{"note":"[REDACTED:AUTH_SECRET]","k0":"')).toBe(
+      true,
+    );
+    expect(preview).not.toContain("s3cr3t-value-123");
+    expect(preview).toHaveLength(200);
   });
 });
 

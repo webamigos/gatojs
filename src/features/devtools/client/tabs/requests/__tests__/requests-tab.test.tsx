@@ -200,4 +200,112 @@ describe("RequestsTab", () => {
     expect(screen.getByText("GET /pl/dashboard")).toBeTruthy();
     expect(screen.queryByText("GET /pl/settings")).toBeNull();
   });
+
+  it("titles a server action with the key of its command", () => {
+    seed(
+      request(
+        1,
+        {
+          method: "POST",
+          path: "/en/users",
+          type: "action",
+          actionId: "4003abc",
+        },
+        9,
+        {
+          requestId: "r1",
+        },
+      ),
+      entry(2, "command", { key: "users.create" }, { requestId: "r1" }),
+    );
+
+    renderTab(<RequestsTab />);
+
+    expect(screen.getByText("POST /en/users · users.create")).toBeTruthy();
+    expect(screen.getByText("action 4003abc")).toBeTruthy();
+  });
+
+  it("shows a context child with the Context badge and its outcome, never the kind twice", () => {
+    seed(
+      request(1, {}, 5, { requestId: "r1" }),
+      entry(
+        2,
+        "context",
+        { outcome: "ok", organizationId: "org-1" },
+        { requestId: "r1" },
+      ),
+    );
+
+    renderTab(<RequestsTab />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+    );
+
+    expect(screen.getByText("Context")).toBeTruthy();
+    expect(screen.getByText("ok")).toBeTruthy();
+    expect(screen.queryByText("context")).toBeNull();
+  });
+
+  it("shows slot and override children with their own badge and name", () => {
+    seed(
+      request(1, {}, 5, { requestId: "r1" }),
+      entry(
+        2,
+        "slot",
+        { slot: "users.table.actions", contributions: [] },
+        { requestId: "r1" },
+      ),
+      entry(
+        3,
+        "override",
+        { handle: "users.invite-dialog", source: null, outcome: "core" },
+        { requestId: "r1" },
+      ),
+    );
+
+    renderTab(<RequestsTab />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+    );
+
+    expect(screen.getByText("Slot")).toBeTruthy();
+    expect(screen.getByText("Override")).toBeTruthy();
+    expect(screen.getByText("users.table.actions")).toBeTruthy();
+    expect(screen.getByText("users.invite-dialog")).toBeTruthy();
+    expect(screen.queryByText("slot")).toBeNull();
+    expect(screen.queryByText("override")).toBeNull();
+  });
+
+  it("shows the Polish badges of context, slot and override children", () => {
+    seed(
+      request(1, {}, 5, { requestId: "r1" }),
+      entry(
+        2,
+        "context",
+        { outcome: "ok", organizationId: "org-1" },
+        { requestId: "r1" },
+      ),
+      entry(
+        3,
+        "slot",
+        { slot: "users.table.actions", contributions: [] },
+        { requestId: "r1" },
+      ),
+      entry(
+        4,
+        "override",
+        { handle: "users.invite-dialog", source: null, outcome: "core" },
+        { requestId: "r1" },
+      ),
+    );
+
+    renderTab(<RequestsTab />, { locale: "pl" });
+    fireEvent.click(
+      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+    );
+
+    expect(screen.getByText("Kontekst")).toBeTruthy();
+    expect(screen.getByText("Slot")).toBeTruthy();
+    expect(screen.getByText("Nadpisanie")).toBeTruthy();
+  });
 });

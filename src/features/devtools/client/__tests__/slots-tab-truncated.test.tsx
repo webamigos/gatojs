@@ -54,54 +54,84 @@ beforeEach(() => {
   });
 });
 
+const PREVIEW =
+  '{"slot":"users.table.actions","contributions":[{"id":"legal.banner"';
+
+const truncated = {
+  truncated: true,
+  bytes: 40_000,
+  preview: PREVIEW,
+};
+
 describe("SlotsTab with truncated entries", () => {
-  it("skips a slot entry whose data was truncated to a string", () => {
-    seed(entry("slot", "[TRUNCATED]"));
+  it("shows a truncated slot entry as one row with the truncated text and its preview", () => {
+    seed(entry("slot", truncated));
 
     expect(() => mount()).not.toThrow();
 
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("truncated")).toBeInTheDocument();
+    expect(screen.getByText(PREVIEW)).toBeInTheDocument();
     expect(
-      screen.getByText("No slots or overrides recorded yet."),
-    ).toBeInTheDocument();
+      screen.queryByText("No slots or overrides recorded yet."),
+    ).not.toBeInTheDocument();
   });
 
-  it("skips a truncated override entry", () => {
-    seed(entry("override", "[TRUNCATED]"));
+  it("shows a truncated override entry as one row too", () => {
+    seed(entry("override", truncated));
 
     expect(() => mount()).not.toThrow();
 
-    expect(
-      screen.getByText("No slots or overrides recorded yet."),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("truncated")).toBeInTheDocument();
+    expect(screen.getByText(PREVIEW)).toBeInTheDocument();
   });
 
-  it("still shows the valid entries next to a truncated one", () => {
+  it("shows the valid entries next to the truncated ones", () => {
     seed(
-      entry("slot", "[TRUNCATED]"),
+      entry("slot", truncated),
       entry("slot", {
         slot: "app.root",
         contributions: [{ id: "legal.banner", rendered: true, reason: null }],
       }),
-      entry("override", "[TRUNCATED]"),
     );
 
     mount();
 
     expect(screen.getByText("app.root")).toBeInTheDocument();
     expect(screen.getByText("legal.banner")).toBeInTheDocument();
-    expect(
-      screen.queryByText("No slots or overrides recorded yet."),
-    ).not.toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("truncated")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
 
-  it("skips a truncated entry in Polish too", () => {
-    seed(entry("slot", "[TRUNCATED]"));
+  it("shows the truncated text in Polish", () => {
+    seed(entry("slot", truncated));
 
     expect(() => mount("pl")).not.toThrow();
 
+    expect(screen.getByText("ucięty")).toBeInTheDocument();
+    expect(screen.getByText(PREVIEW)).toBeInTheDocument();
     expect(
-      screen.getByText("Nie zarejestrowano jeszcze slotów ani nadpisań."),
-    ).toBeInTheDocument();
+      screen.queryByText("Nie zarejestrowano jeszcze slotów ani nadpisań."),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("SlotsTab dedupes repeated renders", () => {
+  it("shows one row for a slot rendered three times in one request", () => {
+    const render3 = () =>
+      entry("slot", {
+        slot: "users.table.actions",
+        contributions: [{ id: "legal.banner", rendered: true, reason: null }],
+      });
+    seed(
+      { ...render3(), requestId: "r1" },
+      { ...render3(), requestId: "r1" },
+      { ...render3(), requestId: "r1" },
+    );
+
+    mount();
+
+    expect(screen.getAllByText("users.table.actions")).toHaveLength(1);
   });
 });
