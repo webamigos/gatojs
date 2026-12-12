@@ -47,10 +47,10 @@ describe("requestChildRow labels", () => {
   });
 
   it("labels an unknown kind with the kind itself", () => {
-    expect(requestChildRow(entry(7, "slot", { slot: "x" }))).toEqual({
+    expect(requestChildRow(entry(7, "custom", { slot: "x" }))).toEqual({
       seq: 7,
-      kind: "slot",
-      label: "slot",
+      kind: "custom",
+      label: "custom",
     });
   });
 });
