@@ -188,7 +188,7 @@ export function ConsolePanel({
           onPointerUp={endResize}
           onPointerCancel={endResize}
           onKeyDown={resizeByKey}
-          className="group absolute inset-x-0 -top-1.5 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
+          className="group absolute inset-x-0 -top-1.5 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
         >
           <span className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary group-active:bg-primary" />
         </div>
