@@ -10,6 +10,10 @@ const egressWorkflowPath = path.join(
   repoRoot,
   ".github/workflows/egress-check.yml",
 );
+const fixturesScriptPath = path.join(
+  repoRoot,
+  "scripts/gato/ci/assemble-fixtures.sh",
+);
 const fixtureManifestPath = path.join(
   repoRoot,
   "packages/gato-cli/src/__tests__/fixtures/invoices-module/manifest.json",
@@ -19,36 +23,49 @@ interface Step {
   name?: string;
   if?: string;
   run?: string;
+  env?: Record<string, string>;
 }
 
 interface Combo {
   name: string;
   modules: string;
+  fixtures?: string;
+}
+
+interface Job {
+  strategy: { matrix: { combo: Combo[] } };
+  steps: Step[];
 }
 
 interface Workflow {
   jobs: {
-    assemble: {
-      strategy: { matrix: { combo: Combo[] } };
-      steps: Step[];
-    };
+    assemble: Job;
+    "assemble-fixtures": Job;
   };
 }
+
+type JobName = "assemble" | "assemble-fixtures";
 
 function loadWorkflow(): Workflow {
   return parse(readFileSync(workflowPath, "utf8")) as Workflow;
 }
 
-function step(name: string): Step | undefined {
-  return loadWorkflow().jobs.assemble.steps.find(
+function step(name: string, job: JobName = "assemble"): Step | undefined {
+  return loadWorkflow().jobs[job].steps.find((entry) => entry.name === name);
+}
+
+function combo(name: string, job: JobName = "assemble"): Combo | undefined {
+  return loadWorkflow().jobs[job].strategy.matrix.combo.find(
     (entry) => entry.name === name,
   );
 }
 
-function combo(name: string): Combo | undefined {
-  return loadWorkflow().jobs.assemble.strategy.matrix.combo.find(
-    (entry) => entry.name === name,
-  );
+function comboNamesWithFixture(fixture: string): string[] {
+  return loadWorkflow()
+    .jobs["assemble-fixtures"].strategy.matrix.combo.filter((entry) =>
+      (entry.fixtures ?? "").split(",").includes(fixture),
+    )
+    .map((entry) => entry.name);
 }
 
 describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
@@ -70,20 +87,22 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(combo("jobs")).toEqual({ name: "jobs", modules: "jobs" });
   });
 
-  it("runs the invoices fixture step for the new combo and all, and only for those", () => {
+  it("runs the invoices fixture for the jobs+audit-logs+uploads and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("invoices")).toEqual([
+      "jobs+audit-logs+uploads",
+      "all",
+    ]);
     expect(
-      step(
-        "Invoices project module uses the extension points without editing Gato files",
-      )?.if,
-    ).toBe(
-      "matrix.combo.name == 'jobs+audit-logs+uploads' || matrix.combo.name == 'all'",
+      combo("jobs+audit-logs+uploads", "assemble-fixtures")?.fixtures,
+    ).toBe("invoices");
+    expect(combo("all", "assemble-fixtures")?.fixtures).toBe(
+      "reports,notes,invoices",
     );
   });
 
-  it("keeps the notes fixture step condition unchanged", () => {
-    expect(
-      step("Project module is registered without editing core tests")?.if,
-    ).toBe("matrix.combo.name == 'core' || matrix.combo.name == 'all'");
+  it("runs the notes fixture for the core and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("notes")).toEqual(["core", "all"]);
+    expect(combo("core", "assemble-fixtures")?.fixtures).toBe("notes");
   });
 
   it("has the storage-only combo", () => {
@@ -119,17 +138,76 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(check?.run).toContain("storage");
   });
 
-  it("runs the reports fixture step for the storage and all combos", () => {
-    const fixture = loadWorkflow().jobs.assemble.steps.find((entry) =>
-      entry.run?.includes("reports-module"),
+  it("runs the reports fixture for the storage and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("reports")).toEqual(["storage", "all"]);
+    expect(combo("storage", "assemble-fixtures")?.fixtures).toBe("reports");
+  });
+
+  it.each(["core", "storage", "jobs+audit-logs+uploads", "all"])(
+    "gives the assemble-fixtures combo %s the same modules as the assemble combo",
+    (name) => {
+      const fixtureCombo = combo(name, "assemble-fixtures");
+
+      expect(fixtureCombo).toBeDefined();
+      expect(fixtureCombo?.modules).toBe(combo(name)?.modules);
+    },
+  );
+
+  it("has exactly the four assemble-fixtures combos", () => {
+    expect(
+      loadWorkflow().jobs["assemble-fixtures"].strategy.matrix.combo.map(
+        (entry) => entry.name,
+      ),
+    ).toEqual(["core", "storage", "jobs+audit-logs+uploads", "all"]);
+  });
+
+  it.each(["Start MinIO", "Create MinIO bucket"])(
+    "runs %s in the assemble-fixtures job for every combo with uploads or storage",
+    (name) => {
+      expect(step(name, "assemble-fixtures")?.if).toBe(
+        "contains(matrix.combo.modules, 'uploads') || contains(matrix.combo.modules, 'storage')",
+      );
+    },
+  );
+
+  it("passes matrix.combo.fixtures to the assemble-fixtures script", () => {
+    const apply = step("Apply and verify fixtures", "assemble-fixtures");
+
+    expect(apply?.run).toBe(
+      'bash "$GITHUB_WORKSPACE/scripts/gato/ci/assemble-fixtures.sh" "${{ matrix.combo.fixtures }}"',
+    );
+  });
+
+  it("keeps fixtures out of the assemble job so they do not run twice", () => {
+    const fixtureSteps = loadWorkflow().jobs.assemble.steps.filter(
+      (entry) =>
+        /fixture/i.test(entry.run ?? "") ||
+        /fixture/i.test(JSON.stringify(entry.env ?? {})) ||
+        /fixture/i.test(entry.name ?? ""),
     );
 
-    expect(fixture).toBeDefined();
-    expect(fixture?.if).toContain("storage");
-    expect(fixture?.if).toContain("all");
-    expect(fixture?.run).toContain("generate");
-    expect(fixture?.run).toContain("typecheck");
-    expect(fixture?.run).toContain("npm test");
+    expect(fixtureSteps).toEqual([]);
+  });
+
+  describe("assemble-fixtures.sh", () => {
+    const script = existsSync(fixturesScriptPath)
+      ? readFileSync(fixturesScriptPath, "utf8")
+      : "";
+
+    it.each([
+      "reports-module",
+      "project-module",
+      "invoices-module",
+      "npm run gato -- generate",
+      "npm run typecheck",
+      "npm test",
+      "doctor --files",
+      "npm run test:integration",
+      "npm run build",
+      "git diff --exit-code",
+    ])("runs %s", (fragment) => {
+      expect(script).toContain(fragment);
+    });
   });
 });
 
