@@ -25,6 +25,14 @@ function createPrismaClient() {
   return createBaseClient(adapter).$extends(tenantScopeExtension);
 }
 
+function parseParams(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function createBaseClient(adapter: PrismaPg) {
   if (process.env.NODE_ENV !== "development") {
     return new PrismaClient({ adapter });
@@ -38,7 +46,7 @@ function createBaseClient(adapter: PrismaPg) {
       sql: event.query,
       durationMs: event.duration,
       target: event.target,
-      params: event.params,
+      params: parseParams(event.params),
     }));
   });
   return base;
