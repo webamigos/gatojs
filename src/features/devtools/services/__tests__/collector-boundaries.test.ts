@@ -101,7 +101,11 @@ describe("entry byte cap boundary", () => {
       loopback: false,
     }).entries;
 
-    expect(entry.data).toBe("[TRUNCATED]");
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 32_769,
+      preview: `{"t":"${"x".repeat(194)}`,
+    });
   });
 
   it("stores an entry with undefined data without failing", async () => {
@@ -223,5 +227,73 @@ describe("unattributed buffer boundary", () => {
     }
 
     expect(seqsFor(collector, a, true)).toEqual([2, 3, 4]);
+  });
+});
+
+describe("truncated entry storage", () => {
+  it("stores a truncated entry as a small entry that fits a tight session byte budget", async () => {
+    const { collector } = await makeCollector({ maxBytesPerSession: 2000 });
+    const a = collector.openSession();
+    addEntry(collector, a, { t: "x".repeat(40_000) });
+    addEntry(collector, a);
+
+    expect(seqsFor(collector, a)).toEqual([1, 2]);
+  });
+
+  it("keeps the other fields of a truncated entry", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    const seq = collector.reserve();
+    collector.insert(
+      seq,
+      entryInput(a, { t: "x".repeat(40_000) }, { kind: "event", page: "/p" }),
+    );
+
+    const [stored] = collector.entriesFor(a, {
+      since: 0,
+      limit: 10,
+      loopback: false,
+    }).entries;
+
+    expect(stored).toMatchObject({
+      seq: 1,
+      session: a,
+      kind: "event",
+      page: "/p",
+    });
+  });
+
+  it("notifies subscribers with the truncated entry", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    const seen: unknown[] = [];
+    collector.subscribe((published) => seen.push(published.data));
+    addEntry(collector, a, { t: "x".repeat(40_000) });
+
+    expect(seen).toEqual([
+      {
+        truncated: true,
+        bytes: 40_008,
+        preview: `{"t":"${"x".repeat(194)}`,
+      },
+    ]);
+  });
+
+  it("truncates an unattributed entry the same way", async () => {
+    const { collector } = await makeCollector();
+    const a = collector.openSession();
+    addEntry(collector, null, { t: "x".repeat(40_000) });
+
+    const [stored] = collector.entriesFor(a, {
+      since: 0,
+      limit: 10,
+      loopback: true,
+    }).entries;
+
+    expect(stored.data).toEqual({
+      truncated: true,
+      bytes: 40_008,
+      preview: `{"t":"${"x".repeat(194)}`,
+    });
   });
 });
