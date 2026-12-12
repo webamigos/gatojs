@@ -73,3 +73,29 @@ describe("dev console stream messages", () => {
     expect(valueAt(pl, path)).toBe(text);
   });
 });
+
+const valueAt = (value: unknown, path: string): unknown =>
+  path
+    .split(".")
+    .reduce<unknown>(
+      (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+      value,
+    );
+
+describe("dev console entry messages", () => {
+  it.each([
+    ["badges.truncated", "truncated", "ucięty"],
+    ["requests.kinds.context", "Context", "Kontekst"],
+    ["requests.kinds.slot", "Slot", "Slot"],
+    ["requests.kinds.override", "Override", "Nadpisanie"],
+  ])("has %s in both languages", (path, english, polish) => {
+    expect(valueAt(en, path)).toBe(english);
+    expect(valueAt(pl, path)).toBe(polish);
+  });
+
+  it("has the same requests.kinds keys in pl and en", () => {
+    expect(Object.keys(pl.requests.kinds).sort()).toEqual(
+      Object.keys(en.requests.kinds).sort(),
+    );
+  });
+});

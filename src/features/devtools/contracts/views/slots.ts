@@ -1,7 +1,8 @@
-import type {
-  DevtoolsEntry,
-  OverrideEntryData,
-  SlotEntryData,
+import {
+  isTruncatedData,
+  type DevtoolsEntry,
+  type OverrideEntryData,
+  type SlotEntryData,
 } from "@/shared/lib/devtools/kinds";
 import type { Translate } from "./translate";
 
@@ -12,6 +13,7 @@ export type SlotRow = {
   slotId: string | null;
   status: string | null;
   contributions: { id: string; status: string }[];
+  truncated?: true;
 };
 
 function overrideStatus(data: OverrideEntryData, t: Translate): string {
@@ -29,9 +31,36 @@ function isRecord(value: unknown): boolean {
   return typeof value === "object" && value !== null;
 }
 
-function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
-  if (!isRecord(entry.data)) {
-    return null;
+type SlotKindEntry = DevtoolsEntry & { kind: SlotRow["kind"] };
+
+function isSlotKindEntry(entry: DevtoolsEntry): entry is SlotKindEntry {
+  return entry.kind === "slot" || entry.kind === "override";
+}
+
+function dedupeKey(entry: DevtoolsEntry): string {
+  const scope =
+    entry.requestId === null
+      ? `page:${String(entry.page)}`
+      : `request:${entry.requestId}`;
+  if (isTruncatedData(entry.data)) {
+    return `truncated:${entry.seq}`;
+  }
+  const data = entry.data as SlotEntryData & OverrideEntryData;
+  const name = entry.kind === "slot" ? data.slot : data.handle;
+  return `${entry.kind}:${scope}:${name}`;
+}
+
+function rowOf(entry: SlotKindEntry, t: Translate): SlotRow {
+  if (isTruncatedData(entry.data)) {
+    return {
+      key: entry.seq,
+      kind: entry.kind,
+      title: entry.data.preview,
+      slotId: null,
+      status: null,
+      contributions: [],
+      truncated: true,
+    };
   }
   if (entry.kind === "slot") {
     const data = entry.data as SlotEntryData;
@@ -49,23 +78,31 @@ function rowOf(entry: DevtoolsEntry, t: Translate): SlotRow | null {
       })),
     };
   }
-  if (entry.kind === "override") {
-    const data = entry.data as OverrideEntryData;
-    return {
-      key: entry.seq,
-      kind: "override",
-      title: data.handle,
-      slotId: null,
-      status: overrideStatus(data, t),
-      contributions: [],
-    };
-  }
-  return null;
+  const data = entry.data as OverrideEntryData;
+  return {
+    key: entry.seq,
+    kind: "override",
+    title: data.handle,
+    slotId: null,
+    status: overrideStatus(data, t),
+    contributions: [],
+  };
 }
 
 export function slotRows(entries: DevtoolsEntry[], t: Translate): SlotRow[] {
-  return entries.flatMap((entry) => {
-    const row = rowOf(entry, t);
-    return row === null ? [] : [row];
-  });
+  const latest = new Map<string, SlotKindEntry>();
+  for (const entry of entries) {
+    if (!isSlotKindEntry(entry) || !isRecord(entry.data)) {
+      continue;
+    }
+    const key = dedupeKey(entry);
+    const kept = latest.get(key);
+    if (kept === undefined || entry.seq > kept.seq) {
+      latest.set(key, entry);
+    }
+  }
+  const keptEntries = new Set<DevtoolsEntry>(latest.values());
+  return (
+    entries.filter((entry) => keptEntries.has(entry)) as SlotKindEntry[]
+  ).map((entry) => rowOf(entry, t));
 }

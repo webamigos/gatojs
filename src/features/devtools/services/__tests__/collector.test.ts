@@ -320,7 +320,7 @@ describe("collector limits", () => {
     },
   );
 
-  it("stores an entry over 32768 bytes as TRUNCATED data (20 keys of 2000 characters)", async () => {
+  it("stores an entry over 32768 bytes as truncated data with its size and a 200 character preview (20 keys of 2000 characters)", async () => {
     const { collector } = await makeCollector();
     const a = collector.openSession();
     const data = Object.fromEntries(
@@ -334,7 +334,11 @@ describe("collector limits", () => {
       loopback: false,
     }).entries;
 
-    expect(entry.data).toBe("[TRUNCATED]");
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 40_171,
+      preview: `{"k0":"${"x".repeat(193)}`,
+    });
   });
 
   it("counts UTF-8 bytes, not characters, for the entry cap", async () => {
@@ -351,7 +355,11 @@ describe("collector limits", () => {
       loopback: false,
     }).entries;
 
-    expect(entry.data).toBe("[TRUNCATED]");
+    expect(entry.data).toEqual({
+      truncated: true,
+      bytes: 36_049,
+      preview: `{"k0":"${"漢".repeat(193)}`,
+    });
   });
 
   it("keeps an entry of about 30000 bytes as it is", async () => {

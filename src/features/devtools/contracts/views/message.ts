@@ -3,7 +3,8 @@ export type ViewMessage = {
   values?: Record<string, string | number>;
 };
 
-export type RowBadge = "ok" | "failed" | "rejected" | "denied" | "allowed";
+export type RowBadge =
+  "ok" | "failed" | "rejected" | "denied" | "allowed" | "truncated";
 
 export function durationLabel(durationMs: unknown): string {
   return typeof durationMs === "number" ? `${Math.round(durationMs)} ms` : "-";
