@@ -156,6 +156,7 @@ describe.skipIf(!redisUrl)(
       const owner = await createUser({ email: "other-owner@example.test" });
       const other = await createOrganization({
         name: "Other Tenant Ltd",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
         members: [{ userId: owner.id, role: "owner" }],
       });
       await addWaitingJob(PRUNE, "other-tenant-job", other.id);

@@ -12,6 +12,8 @@ import {
   setCapture,
 } from "./console-test-kit";
 
+vi.mock("@/devtools.generated", () => ({ moduleDevtoolsTabs: [] }));
+
 installConsoleEnvironment();
 
 const mountOpen = (locale = "en", settings: Record<string, unknown> = {}) => {
