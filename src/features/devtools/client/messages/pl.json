@@ -162,6 +162,15 @@
       "slow": "wolne",
       "refused": "odmowa",
       "bypass": "bypass"
+    },
+    "details": {
+      "duration": "Czas trwania",
+      "target": "Cel",
+      "params": "Parametry",
+      "model": "Model",
+      "operation": "Operacja",
+      "outcome": "Wynik",
+      "reason": "Powód"
     }
   },
   "requests": {

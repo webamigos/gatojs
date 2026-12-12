@@ -45,6 +45,8 @@ export type DevConsoleProps = { targetEnv: string; locale: string };
 const POPOUT_POLL_MS = 1000;
 const SETTINGS_TAB_ID = "settings";
 const PADDING_VARIABLE = "--gato-devtools-height";
+const INDICATOR_STYLE_ID = "gato-devtools-next-indicator";
+const INDICATOR_CSS = `nextjs-portal { transform: translateY(calc(-1 * var(${PADDING_VARIABLE}))); }`;
 
 function subscribeToResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -72,6 +74,19 @@ function useReservedPageSpace(open: boolean, height: number) {
       document.documentElement.style.removeProperty(PADDING_VARIABLE);
     };
   }, [open, height]);
+}
+
+function useNextIndicatorOffset(open: boolean) {
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const style = document.createElement("style");
+    style.id = INDICATOR_STYLE_ID;
+    style.textContent = INDICATOR_CSS;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [open]);
 }
 
 function ConsoleShell({ locale }: { locale: string }) {
@@ -206,6 +221,7 @@ function ConsoleShell({ locale }: { locale: string }) {
   );
 
   useReservedPageSpace(settings.open, panelHeight);
+  useNextIndicatorOffset(settings.open);
   useWindowSink();
   useDevtoolsStream();
 

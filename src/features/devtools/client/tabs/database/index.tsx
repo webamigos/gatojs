@@ -1,9 +1,18 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/shared/lib/utils";
+import type {
+  DevtoolsEntry,
+  QueryEntryData,
+  TenantScopeEntryData,
+} from "@/shared/lib/devtools/kinds";
 import { databaseRows, refusalCount } from "../../../contracts/views/database";
+import { dataOf, formatDuration } from "../../../contracts/views/entry-data";
 import { useEntries } from "../../use-entries";
+import { JsonTree } from "../json-tree";
 import { TabEmpty } from "../tab-empty";
 
 const BADGE_VARIANT = {
@@ -13,15 +22,77 @@ const BADGE_VARIANT = {
   bypass: "info",
 } as const;
 
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="font-mono text-xs text-foreground">{children}</div>
+    </div>
+  );
+}
+
+function QueryDetails({ entry }: { entry: DevtoolsEntry }) {
+  const t = useTranslations("database.details");
+  const data = dataOf<QueryEntryData>(entry);
+  return (
+    <div className="flex flex-col gap-3">
+      <pre className="whitespace-pre-wrap break-all font-mono text-xs text-foreground">
+        {data.sql}
+      </pre>
+      <Field label={t("duration")}>{formatDuration(data.durationMs)}</Field>
+      {data.target === null || data.target === undefined ? null : (
+        <Field label={t("target")}>{data.target}</Field>
+      )}
+      {data.params === undefined ? null : (
+        <Field label={t("params")}>
+          <JsonTree value={data.params} />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+function TenantScopeDetails({ entry }: { entry: DevtoolsEntry }) {
+  const t = useTranslations("database.details");
+  const tBadge = useTranslations("database.badge");
+  const data = dataOf<TenantScopeEntryData>(entry);
+  return (
+    <div className="flex flex-col gap-3">
+      <Field label={t("model")}>{data.model}</Field>
+      <Field label={t("operation")}>{data.operation}</Field>
+      <Field label={t("outcome")}>{tBadge(data.outcome)}</Field>
+      {data.reason === null ? null : (
+        <Field label={t("reason")}>{data.reason}</Field>
+      )}
+    </div>
+  );
+}
+
 export function DatabaseTab() {
   const t = useTranslations("database");
+  const tEntries = useTranslations("entries");
   const entries = useEntries();
+  const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
   const rows = databaseRows(entries);
   const refused = refusalCount(entries);
 
   if (rows.length === 0) {
     return <TabEmpty>{t("empty")}</TabEmpty>;
   }
+
+  const selected = entries.find((entry) => entry.seq === selectedSeq);
+  const renderSelected = () => {
+    if (selected === undefined) {
+      return (
+        <p className="text-xs text-muted-foreground">{tEntries("select")}</p>
+      );
+    }
+    return selected.kind === "tenant-scope" ? (
+      <TenantScopeDetails key={selected.seq} entry={selected} />
+    ) : (
+      <QueryDetails key={selected.seq} entry={selected} />
+    );
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -32,40 +103,55 @@ export function DatabaseTab() {
           </Badge>
         </div>
       ) : null}
-      <ul className="flex flex-col divide-y divide-border">
-        {rows.map((row) => (
-          <li
-            key={row.seq}
-            data-tone={row.tone}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
-          >
-            <span
-              className={
-                row.tone === "error"
-                  ? "min-w-0 flex-1 break-all font-mono text-xs text-destructive"
-                  : "min-w-0 flex-1 break-all font-mono text-xs text-foreground"
-              }
-            >
-              {row.title}
-            </span>
-            {row.detail === null ? null : (
-              <span className="text-xs text-muted-foreground">
-                {row.detail}
-              </span>
-            )}
-            {row.badges.map((badge) => (
-              <Badge key={badge} variant={BADGE_VARIANT[badge]}>
-                {t(`badge.${badge}`)}
-              </Badge>
-            ))}
-            {row.duration === null ? null : (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {row.duration}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <ul className="flex min-w-0 flex-col divide-y divide-border">
+          {rows.map((row) => (
+            <li key={row.seq} data-tone={row.tone} className="min-w-0">
+              <button
+                type="button"
+                aria-pressed={row.seq === selectedSeq}
+                onClick={() => setSelectedSeq(row.seq)}
+                className={cn(
+                  "flex w-full min-w-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                  row.seq === selectedSeq && "bg-muted",
+                )}
+              >
+                <span
+                  className={
+                    row.tone === "error"
+                      ? "min-w-0 flex-1 break-all font-mono text-xs text-destructive"
+                      : "min-w-0 flex-1 break-all font-mono text-xs text-foreground"
+                  }
+                >
+                  {row.title}
+                </span>
+                {row.detail === null ? null : (
+                  <span className="text-xs text-muted-foreground">
+                    {row.detail}
+                  </span>
+                )}
+                {row.badges.map((badge) => (
+                  <Badge key={badge} variant={BADGE_VARIANT[badge]}>
+                    {t(`badge.${badge}`)}
+                  </Badge>
+                ))}
+                {row.duration === null ? null : (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {row.duration}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div
+          role="group"
+          aria-label={tEntries("details")}
+          className="min-h-0 min-w-0 overflow-auto rounded-md border border-border bg-card p-3"
+        >
+          {renderSelected()}
+        </div>
+      </div>
     </div>
   );
 }

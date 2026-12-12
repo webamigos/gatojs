@@ -162,6 +162,15 @@
       "slow": "slow",
       "refused": "refused",
       "bypass": "bypass"
+    },
+    "details": {
+      "duration": "Duration",
+      "target": "Target",
+      "params": "Parameters",
+      "model": "Model",
+      "operation": "Operation",
+      "outcome": "Outcome",
+      "reason": "Reason"
     }
   },
   "requests": {
