@@ -1,6 +1,6 @@
 export const MIN_PANEL_HEIGHT = 120;
 export const MAX_PANEL_HEIGHT_RATIO = 0.9;
-export const DEFAULT_PANEL_HEIGHT_RATIO = 0.33;
+export const DEFAULT_PANEL_HEIGHT_RATIO = 0.5;
 export const KEYBOARD_RESIZE_STEP = 24;
 export const BUTTON_SIZE = 36;
 export const BUTTON_EDGE_OFFSET = 16;

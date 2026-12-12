@@ -123,12 +123,12 @@ describe("dev console panel", () => {
     expect(region()).toBeNull();
   });
 
-  it("opens a region of a third of the viewport on click", () => {
+  it("opens a region of half the viewport on click", () => {
     const { container } = render(<DevConsole targetEnv="local" locale="en" />);
 
     openByClick(container);
 
-    expect(region()?.style.height).toBe("297px");
+    expect(region()?.style.height).toBe("450px");
   });
 
   it("renders a tablist with the nine core tabs", () => {
@@ -218,6 +218,33 @@ describe("dev console panel", () => {
     expect(region()?.style.height).toBe("120px");
   });
 
+  it("opens at half of an 800 px viewport", () => {
+    window.innerHeight = 800;
+    const { container } = render(<DevConsole targetEnv="local" locale="en" />);
+
+    openByClick(container);
+
+    expect(region()?.style.height).toBe("400px");
+  });
+
+  it("keeps a stored height of 300 px over the half-viewport default", () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ height: 300 }));
+    const { container } = render(<DevConsole targetEnv="local" locale="en" />);
+
+    openByClick(container);
+
+    expect(region()?.style.height).toBe("300px");
+  });
+
+  it("opens at the 120 px minimum on a 200 px viewport", () => {
+    window.innerHeight = 200;
+    const { container } = render(<DevConsole targetEnv="local" locale="en" />);
+
+    openByClick(container);
+
+    expect(region()?.style.height).toBe("120px");
+  });
+
   it("resizes with ArrowUp on the handle", () => {
     const { container } = render(<DevConsole targetEnv="local" locale="en" />);
     openByClick(container);
@@ -225,7 +252,7 @@ describe("dev console panel", () => {
 
     fireEvent.keyDown(handle, { key: "ArrowUp" });
 
-    expect(region()?.style.height).toBe("321px");
+    expect(region()?.style.height).toBe("474px");
   });
 
   it("maximizes and restores to the earlier height", () => {
@@ -233,10 +260,10 @@ describe("dev console panel", () => {
     openByClick(container);
 
     fireEvent.click(screen.getByRole("button", { name: /maximi[sz]e/i }));
-    expect(region()?.style.height).not.toBe("297px");
+    expect(region()?.style.height).not.toBe("450px");
 
     fireEvent.click(screen.getByRole("button", { name: /restore/i }));
-    expect(region()?.style.height).toBe("297px");
+    expect(region()?.style.height).toBe("450px");
   });
 
   it("opens with defaults when reading storage throws", () => {
@@ -247,7 +274,7 @@ describe("dev console panel", () => {
 
     openByClick(container);
 
-    expect(region()?.style.height).toBe("297px");
+    expect(region()?.style.height).toBe("450px");
   });
 
   it("opens with defaults when writing storage throws", () => {
@@ -258,7 +285,7 @@ describe("dev console panel", () => {
 
     openByClick(container);
 
-    expect(region()?.style.height).toBe("297px");
+    expect(region()?.style.height).toBe("450px");
   });
 
   it("reads a resized height back after a remount", () => {
@@ -297,10 +324,10 @@ describe("dev console page effects", () => {
 
     openByClick(container);
 
-    expect(document.body.style.paddingBottom).toBe("297px");
+    expect(document.body.style.paddingBottom).toBe("450px");
     expect(
       document.documentElement.style.getPropertyValue("--gato-devtools-height"),
-    ).toBe("297px");
+    ).toBe("450px");
   });
 
   it("restores the earlier inline padding and removes the variable on close", () => {
@@ -308,7 +335,7 @@ describe("dev console page effects", () => {
     render(<DevConsole targetEnv="local" locale="en" />);
 
     pressShortcut();
-    expect(document.body.style.paddingBottom).toBe("297px");
+    expect(document.body.style.paddingBottom).toBe("450px");
 
     pressShortcut();
     expect(document.body.style.paddingBottom).toBe("8px");

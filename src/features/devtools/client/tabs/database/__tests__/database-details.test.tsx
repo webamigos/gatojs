@@ -1,0 +1,305 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  entry,
+  renderTab,
+  resetStore,
+  seed,
+} from "../../../__tests__/tab-test-kit";
+import { DatabaseTab } from "..";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/pl/dashboard" }));
+
+const SQL = 'SELECT "User"."id" FROM "User" WHERE "User"."organizationId" = $1';
+const OTHER_SQL = 'SELECT "Post"."id" FROM "Post"';
+
+const sqlEntry = (
+  seq: number,
+  sql: string,
+  data: Record<string, unknown> = {},
+) =>
+  entry(
+    seq,
+    "query",
+    { sql, durationMs: 12, target: "User", ...data },
+    { durationMs: 12 },
+  );
+
+const bypass = (seq: number) =>
+  entry(seq, "tenant-scope", {
+    model: "Member",
+    operation: "findMany",
+    outcome: "bypass",
+    reason: "admin overview",
+  });
+
+const row = (name: string | RegExp) =>
+  screen.getByRole("button", { name: name });
+
+const detailsOf = (name: string) => screen.getByRole("group", { name });
+
+describe("DatabaseTab row selection", () => {
+  beforeEach(resetStore);
+
+  it("exposes a query row as a button that is not pressed before a click", () => {
+    seed(sqlEntry(1, SQL));
+
+    renderTab(<DatabaseTab />);
+
+    expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows the select-an-entry message before anything is selected", () => {
+    seed(sqlEntry(1, SQL));
+
+    renderTab(<DatabaseTab />);
+
+    expect(
+      within(detailsOf("Details")).getByText(
+        "Select an entry to see its details",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows the select-an-entry message in Polish", () => {
+    seed(sqlEntry(1, SQL));
+
+    renderTab(<DatabaseTab />, { locale: "pl" });
+
+    expect(
+      within(detailsOf("Szczegóły")).getByText(
+        "Wybierz wpis, aby zobaczyć szczegóły",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows the full SQL exactly once in the details after a click and marks the row pressed", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getAllByText(SQL)).toHaveLength(1);
+    expect(within(details).getByText(SQL).tagName).toBe("PRE");
+    expect(
+      within(details).queryByText("Select an entry to see its details"),
+    ).toBeNull();
+    expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows the details of the clicked row and not of another one", async () => {
+    seed(sqlEntry(1, SQL), sqlEntry(2, OTHER_SQL, { target: "Post" }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText(SQL)).toBeTruthy();
+    expect(within(details).queryByText(OTHER_SQL)).toBeNull();
+    expect(within(details).getByText("User")).toBeTruthy();
+    expect(row(/SELECT "Post"/).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("moves the details to another row when it is clicked next", async () => {
+    seed(sqlEntry(1, SQL), sqlEntry(2, OTHER_SQL, { target: "Post" }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+    await userEvent.click(row(/SELECT "Post"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText(OTHER_SQL)).toBeTruthy();
+    expect(within(details).queryByText(SQL)).toBeNull();
+    expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("selects a row with Enter", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    row(/SELECT "User"/).focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(within(detailsOf("Details")).getByText(SQL)).toBeTruthy();
+  });
+
+  it("selects a row with Space", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    row(/SELECT "User"/).focus();
+    await userEvent.keyboard(" ");
+
+    expect(within(detailsOf("Details")).getByText(SQL)).toBeTruthy();
+  });
+
+  it("does not select a row on an unrelated key", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    row(/SELECT "User"/).focus();
+    await userEvent.keyboard("a");
+
+    expect(within(detailsOf("Details")).queryByText(SQL)).toBeNull();
+    expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("DatabaseTab query details", () => {
+  beforeEach(resetStore);
+
+  it("shows the duration and the target under their labels", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText("Duration")).toBeTruthy();
+    expect(within(details).getByText("12 ms")).toBeTruthy();
+    expect(within(details).getByText("Target")).toBeTruthy();
+    expect(within(details).getByText("User")).toBeTruthy();
+  });
+
+  it("shows the recorded params under the Parameters label", async () => {
+    seed(sqlEntry(1, SQL, { params: ["org-1"] }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText("Parameters")).toBeTruthy();
+    expect(within(details).getByText(/org-1/)).toBeTruthy();
+  });
+
+  it("shows no params section when none were recorded", async () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    expect(within(detailsOf("Details")).queryByText("Parameters")).toBeNull();
+  });
+
+  it("shows the labels in Polish", async () => {
+    seed(sqlEntry(1, SQL, { params: ["org-1"] }));
+    renderTab(<DatabaseTab />, { locale: "pl" });
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Szczegóły");
+    expect(within(details).getByText("Czas trwania")).toBeTruthy();
+    expect(within(details).getByText("Cel")).toBeTruthy();
+    expect(within(details).getByText("Parametry")).toBeTruthy();
+  });
+
+  it("omits the Target label for a query without a target", async () => {
+    seed(sqlEntry(1, SQL, { target: null }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    expect(within(detailsOf("Details")).queryByText("Target")).toBeNull();
+  });
+
+  it("omits the Target label when the recorded data has no target key", async () => {
+    seed(entry(1, "query", { sql: SQL, durationMs: 12 }, { durationMs: 12 }));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    expect(within(detailsOf("Details")).queryByText("Target")).toBeNull();
+  });
+});
+
+describe("DatabaseTab tenant-scope details", () => {
+  beforeEach(resetStore);
+
+  it("shows model, operation, outcome and reason and no query layout", async () => {
+    seed(bypass(1));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/Member\.findMany/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText("Model")).toBeTruthy();
+    expect(within(details).getByText("Member")).toBeTruthy();
+    expect(within(details).getByText("Operation")).toBeTruthy();
+    expect(within(details).getByText("findMany")).toBeTruthy();
+    expect(within(details).getByText("Outcome")).toBeTruthy();
+    expect(within(details).getByText("bypass")).toBeTruthy();
+    expect(within(details).getByText("Reason")).toBeTruthy();
+    expect(within(details).getByText("admin overview")).toBeTruthy();
+    expect(within(details).queryByText("Duration")).toBeNull();
+    expect(within(details).queryByText("Target")).toBeNull();
+    expect(within(details).queryByText("Parameters")).toBeNull();
+  });
+
+  it("shows a refused outcome and no reason section when there is no reason", async () => {
+    seed(
+      entry(1, "tenant-scope", {
+        model: "Member",
+        operation: "findMany",
+        outcome: "refused",
+        reason: null,
+      }),
+    );
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/Member\.findMany/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText("refused")).toBeTruthy();
+    expect(within(details).queryByText("Reason")).toBeNull();
+  });
+
+  it("shows the labels in Polish", async () => {
+    seed(bypass(1));
+    renderTab(<DatabaseTab />, { locale: "pl" });
+
+    await userEvent.click(row(/Member\.findMany/));
+
+    const details = detailsOf("Szczegóły");
+    expect(within(details).getByText("Model")).toBeTruthy();
+    expect(within(details).getByText("Operacja")).toBeTruthy();
+    expect(within(details).getByText("Wynik")).toBeTruthy();
+    expect(within(details).getByText("Powód")).toBeTruthy();
+  });
+
+  it("keeps the query layout for a query when a tenant-scope row exists", async () => {
+    seed(sqlEntry(1, SQL), bypass(2));
+    renderTab(<DatabaseTab />);
+
+    await userEvent.click(row(/SELECT "User"/));
+
+    const details = detailsOf("Details");
+    expect(within(details).getByText("Duration")).toBeTruthy();
+    expect(within(details).queryByText("Operation")).toBeNull();
+  });
+});
+
+describe("DatabaseTab row wrapping", () => {
+  beforeEach(resetStore);
+
+  it("wraps the SQL text instead of truncating it and keeps its flex parent shrinkable", () => {
+    seed(sqlEntry(1, SQL));
+    renderTab(<DatabaseTab />);
+
+    const text = within(row(/SELECT "User"/)).getByText(SQL);
+
+    expect(text.className).toMatch(/break-all|wrap-anywhere/);
+    expect(text.className).not.toMatch(/\btruncate\b/);
+    let flexParent = text.parentElement;
+    while (
+      flexParent !== null &&
+      !flexParent.classList.contains("flex") &&
+      flexParent !== row(/SELECT "User"/).parentElement
+    ) {
+      flexParent = flexParent.parentElement;
+    }
+    expect(flexParent?.classList.contains("flex")).toBe(true);
+    expect(flexParent?.classList.contains("min-w-0")).toBe(true);
+  });
+});
