@@ -26,13 +26,24 @@ function withoutQuery(target: string | undefined): string | undefined {
   return target?.split("?")[0];
 }
 
+function pathOfSpanName(spanName: string): string | undefined {
+  const separator = spanName.indexOf(" ");
+  if (separator === -1) {
+    return undefined;
+  }
+  const target = spanName.slice(separator + 1);
+  return target.startsWith("/") ? withoutQuery(target) : undefined;
+}
+
 export function pageOfRootSpan(
   attributes: Record<string, unknown>,
+  spanName: string,
 ): string | null {
   return (
     stringAttribute(attributes, "url.path") ??
     withoutQuery(stringAttribute(attributes, "http.target")) ??
     stringAttribute(attributes, "next.route") ??
+    pathOfSpanName(spanName) ??
     null
   );
 }

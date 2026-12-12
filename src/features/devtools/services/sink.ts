@@ -76,9 +76,15 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
         return;
       }
       const seq = collector.reserve();
-      const kept =
-        kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
-      const safeData = redact(kept, { secretValues: deps.secretValues() });
+      let safeData: unknown;
+      try {
+        const kept =
+          kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
+        safeData = redact(kept, { secretValues: deps.secretValues() });
+      } catch (error) {
+        collector.release(seq);
+        throw error;
+      }
       const attribution = resolveAttribution();
       const before = previousInsert;
       const inserted = (async () => {
@@ -86,15 +92,20 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
         await before;
         const session =
           resolved.session ?? collector.sessionOfRequest(resolved.requestId);
-        collector.insert(seq, {
-          session,
-          requestId: resolved.requestId,
-          page: resolved.page,
-          kind,
-          module: moduleOfKind(kind),
-          durationMs: kind === "command" ? commandDuration(safeData) : null,
-          data: safeData,
-        });
+        try {
+          collector.insert(seq, {
+            session,
+            requestId: resolved.requestId,
+            page: resolved.page,
+            kind,
+            module: moduleOfKind(kind),
+            durationMs: kind === "command" ? commandDuration(safeData) : null,
+            data: safeData,
+          });
+        } catch (error) {
+          collector.release(seq);
+          throw error;
+        }
       })();
       previousInsert = inserted.catch(() => undefined);
       collector.track(inserted);
