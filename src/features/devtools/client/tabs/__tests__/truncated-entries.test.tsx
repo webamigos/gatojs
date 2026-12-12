@@ -152,3 +152,21 @@ describe("requests tab with truncated entries", () => {
     expect(screen.queryByText("undefined")).toBeNull();
   });
 });
+
+describe("entry browser truncated row text", () => {
+  beforeEach(resetStore);
+
+  it("shows only the preview and the truncated badge in the row", () => {
+    seed(
+      entry(1, "command", {
+        truncated: true,
+        bytes: 40_000,
+        preview: "PREVIEW",
+      }),
+    );
+
+    renderTab(<CommandsTab />);
+
+    expect(screen.getByRole("button").textContent).toBe("PREVIEWtruncated");
+  });
+});

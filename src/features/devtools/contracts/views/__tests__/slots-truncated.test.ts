@@ -37,3 +37,34 @@ describe("slotRows with truncated data", () => {
     expect(rows[1].title).toBe("app.root");
   });
 });
+
+describe("slotRows with several truncated entries", () => {
+  it.each(["slot", "override"])(
+    "keeps one row per truncated %s entry of the same request",
+    (kind) => {
+      const rows = slotRows(
+        [
+          entry(1, kind, truncated("p1"), { requestId: "r1" }),
+          entry(2, kind, truncated("p2"), { requestId: "r1" }),
+        ],
+        t,
+      );
+
+      expect(rows.map((row) => row.title)).toEqual(["p1", "p2"]);
+      expect(rows.map((row) => row.truncated)).toEqual([true, true]);
+    },
+  );
+
+  it("ignores a truncated entry of another kind", () => {
+    const rows = slotRows(
+      [
+        entry(1, "command", truncated("p1")),
+        entry(2, "slot", { slot: "app.root", contributions: [] }),
+      ],
+      t,
+    );
+
+    expect(rows.map((row) => row.key)).toEqual([2]);
+    expect(rows[0].title).toBe("app.root");
+  });
+});
