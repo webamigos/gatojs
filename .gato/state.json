@@ -333,10 +333,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.9.1",
+      "version": "0.10.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.9.1",
+        "version": "0.10.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.61.0",

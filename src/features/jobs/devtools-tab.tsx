@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { defaultLocale } from "@/i18n/config";
 import {
   Table,
   TableBody,
@@ -150,7 +151,10 @@ function CountsTable({ load }: { load: CountsLoad }) {
 
 export default function DevtoolsJobsTab({ entries }: DevtoolsTabProps) {
   const t = useTranslations("jobs");
+  const locale = useLocale();
   const { load, dialog } = useQueueCounts();
+  const adminHref =
+    locale === defaultLocale ? "/admin/jobs" : `/${locale}/admin/jobs`;
 
   return (
     <div className="flex flex-col gap-3 p-2">
@@ -166,7 +170,7 @@ export default function DevtoolsJobsTab({ entries }: DevtoolsTabProps) {
         </h3>
         <CountsTable load={load} />
       </section>
-      <Link href="/admin/jobs" className="text-xs underline">
+      <Link href={adminHref} className="text-xs underline">
         {t("devtools-open-admin")}
       </Link>
       {dialog}
