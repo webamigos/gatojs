@@ -1,0 +1,4 @@
+{
+  "stability": "experimental",
+  "description": "Development-only console showing commands, events, queries and requests of the running app"
+}

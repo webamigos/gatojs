@@ -13,3 +13,5 @@ src/components/ui contains components copied from shadcn/ui, which is
 distributed under the MIT License. The notice is in src/components/ui/LICENSE,
 which is copied into every project assembled from the kit together with the
 components.
+
+The GatoJS name and logo are marks of Web Amigos and may be used only to refer to GatoJS; the Apache License 2.0 (section 6) grants no trademark rights.

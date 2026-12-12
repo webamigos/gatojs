@@ -1,0 +1,111 @@
+name: E2E Dev Console
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/features/devtools/**"
+      - "src/shared/lib/devtools/**"
+      - "src/shared/lib/redaction/**"
+      - "src/shared/lib/commands/**"
+      - "src/shared/lib/events/**"
+      - "src/shared/lib/tenant-scope/**"
+      - "src/shared/lib/auth/org-context.ts"
+      - "src/shared/lib/auth/permissions.ts"
+      - "next.config.ts"
+      - "src/instrumentation.ts"
+      - "e2e/dev-console*.ts"
+      - ".github/workflows/e2e-dev-console.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-dev-console
+  cancel-in-progress: false
+
+env:
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gato_project_e2e
+  MAILPIT_URL: http://localhost:8025
+  SMTP_URL: smtp://localhost:1025
+  TARGET_ENV: ci
+
+jobs:
+  e2e-dev-console:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gato_project_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 8025:8025
+          - 1025:1025
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Get installed Playwright version
+        run: echo "PLAYWRIGHT_VERSION=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_ENV"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium --with-deps
+
+      - name: Install Playwright system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Run Playwright tests
+        run: npm run test:e2e:dev-console
+
+      - name: Publish HTML report
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playwright-report-dev-console
+          path: playwright-report/
+          retention-days: 14

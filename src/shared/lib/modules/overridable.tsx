@@ -7,6 +7,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from "react";
+import { useDevtoolsRecordOnce } from "@/shared/lib/devtools/use-record-once";
 import { clientComponentOverrides } from "@/modules.client.generated";
 import { OverrideErrorBoundary } from "@/shared/components/override-error-boundary";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
@@ -79,6 +80,11 @@ export function overridable<H extends ComponentHandle>(
   const RawBase = Base as ComponentType<OverrideComponentProps>;
   function Overridable({ viewer, ...props }: OverridableProps<H>): ReactNode {
     const override = visibleOverride(handle, viewer);
+    useDevtoolsRecordOnce("override", () => ({
+      handle,
+      source: override?.source ?? null,
+      outcome: override === undefined ? "core" : "applied",
+    }));
     const baseProps = props as OverrideComponentProps;
     if (override === undefined) {
       return <RawBase {...baseProps} />;

@@ -15,7 +15,8 @@ export type CatalogKind =
   | "authPaths"
   | "permissions"
   | "jobs"
-  | "schedules";
+  | "schedules"
+  | "devtoolsTabs";
 export type CatalogRow = {
   key: string;
   module: string;
@@ -35,6 +36,7 @@ export const CATALOG_KINDS: readonly CatalogKind[] = [
   "permissions",
   "jobs",
   "schedules",
+  "devtoolsTabs",
 ];
 export const APP_EXTENSION_POINTS_FILE =
   "src/shared/lib/modules/extension-points.json";
@@ -54,6 +56,7 @@ const FILE_KEY_TO_KIND = {
   permissions: "permissions",
   jobs: "jobs",
   schedules: "schedules",
+  devtoolsTabs: "devtoolsTabs",
 } as const satisfies Record<string, Exclude<CatalogKind, "modules">>;
 
 const stabilitySchema = z.enum(["stable", "experimental"], {
@@ -87,6 +90,7 @@ const pointFields = {
   permissions: pointsSchema,
   jobs: pointsSchema,
   schedules: pointsSchema,
+  devtoolsTabs: pointsSchema,
 };
 
 const featureFileSchema = z.strictObject({
@@ -167,6 +171,7 @@ function emptyCatalog(): ExtensionPointCatalog {
     permissions: [],
     jobs: [],
     schedules: [],
+    devtoolsTabs: [],
   };
 }
 
@@ -325,6 +330,11 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
     "schedules",
     "Schedules",
     "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.",
+  ],
+  [
+    "devtoolsTabs",
+    "Dev console tabs",
+    "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.",
   ],
 ];
 

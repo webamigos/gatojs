@@ -1,6 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import { existsSync } from "node:fs";
-import { appEnv, baseUrlFor, E2E_PORTS, E2E_WORKER_PORT } from "./e2e/env";
+import {
+  appEnv,
+  baseUrlFor,
+  devConsoleEnv,
+  E2E_PORTS,
+  E2E_WORKER_PORT,
+} from "./e2e/env";
 
 const servers = [
   { port: E2E_PORTS.core, multiOrg: false, publicSignup: false },
@@ -17,6 +23,20 @@ const workerServer = {
   timeout: 180_000,
 };
 
+const devConsoleRun = process.env.E2E_DEV_CONSOLE === "1";
+const hostileDevConsole = process.env.E2E_DEV_CONSOLE_SWITCH === "false";
+
+const devConsoleServer = {
+  command: `npm run dev -- --port ${E2E_PORTS.devConsole}`,
+  url: `${baseUrlFor(E2E_PORTS.devConsole)}/sign-in`,
+  env: devConsoleEnv({
+    port: E2E_PORTS.devConsole,
+    devtoolsSwitch: hostileDevConsole ? "false" : undefined,
+  }),
+  reuseExistingServer: false,
+  timeout: 240_000,
+};
+
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",
@@ -30,31 +50,45 @@ export default defineConfig({
     trace: "retain-on-failure",
     locale: "pl",
   },
-  projects: [
-    {
-      name: "core-auth",
-      testMatch: [
-        "**/core-auth.spec.ts",
-        "**/production-bypass.spec.ts",
-        "**/jobs-admin.spec.ts",
-        "**/user-suspension.spec.ts",
+  projects: devConsoleRun
+    ? [
+        {
+          name: "dev-console",
+          testMatch: hostileDevConsole
+            ? "**/dev-console-hostile.spec.ts"
+            : "**/dev-console.spec.ts",
+          timeout: 120_000,
+          expect: { timeout: 30_000 },
+          use: { baseURL: baseUrlFor(E2E_PORTS.devConsole) },
+        },
+      ]
+    : [
+        {
+          name: "core-auth",
+          testMatch: [
+            "**/core-auth.spec.ts",
+            "**/production-bypass.spec.ts",
+            "**/jobs-admin.spec.ts",
+            "**/user-suspension.spec.ts",
+          ],
+          use: { baseURL: baseUrlFor(E2E_PORTS.core) },
+        },
+        {
+          name: "multi-org",
+          testMatch: ["**/multi-org.spec.ts", "**/user-suspension.spec.ts"],
+          use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
+        },
       ],
-      use: { baseURL: baseUrlFor(E2E_PORTS.core) },
-    },
-    {
-      name: "multi-org",
-      testMatch: ["**/multi-org.spec.ts", "**/user-suspension.spec.ts"],
-      use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
-    },
-  ],
-  webServer: [
-    ...servers.map((server) => ({
-      command: "node .next/standalone/server.js",
-      url: `${baseUrlFor(server.port)}/sign-in`,
-      env: appEnv(server),
-      reuseExistingServer: false,
-      timeout: 120_000,
-    })),
-    ...(jobsInstalled ? [workerServer] : []),
-  ],
+  webServer: devConsoleRun
+    ? [devConsoleServer]
+    : [
+        ...servers.map((server) => ({
+          command: "node .next/standalone/server.js",
+          url: `${baseUrlFor(server.port)}/sign-in`,
+          env: appEnv(server),
+          reuseExistingServer: false,
+          timeout: 120_000,
+        })),
+        ...(jobsInstalled ? [workerServer] : []),
+      ],
 });

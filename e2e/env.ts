@@ -12,6 +12,7 @@ const {
 export const E2E_PORTS = {
   core: Number(process.env.E2E_CORE_PORT ?? 3000),
   multiOrg: Number(process.env.E2E_MULTI_ORG_PORT ?? 3001),
+  devConsole: Number(process.env.E2E_DEV_CONSOLE_PORT ?? 3002),
 };
 
 export const E2E_DATABASE_URL =
@@ -64,5 +65,25 @@ export function appEnv(options: {
     JOBS_PREFIX: E2E_JOBS_PREFIX,
     LOG_LEVEL: "warn",
     TARGET_ENV: "e2e",
+    GATO_DEVTOOLS: "true",
+  };
+}
+
+export function devConsoleEnv(options: {
+  port: number;
+  devtoolsSwitch: "true" | "false" | undefined;
+}): Record<string, string> {
+  const base = appEnv({
+    port: options.port,
+    multiOrg: false,
+    publicSignup: false,
+  });
+  delete base.GATO_DEVTOOLS;
+  return {
+    ...base,
+    TARGET_ENV: "local",
+    ...(options.devtoolsSwitch === undefined
+      ? {}
+      : { GATO_DEVTOOLS: options.devtoolsSwitch }),
   };
 }

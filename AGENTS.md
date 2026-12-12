@@ -39,12 +39,14 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Background jobs, schedules, queued subscribers, the worker, `/admin/jobs` (`jobs` module) | `jobs.ts` in `src/features/<x>/` (`defineJobs`, `defineSchedules`) and `enqueueJob` from `src/shared/lib/jobs/`; skill `gato-extend`; https://docs.gatojs.com/modules/jobs. **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (the worker build and an architecture test name the offending file); a job has no session, so no `getOrgContext()` in a handler |
 | Dates and timezone | `src/shared/lib/timezone/` (`formatDateTime`, `resolveTimezone`); `context.timezone` from `getOrgContext()`, `ctx.timezone` in a job; show and compute dates in the organization's timezone, never the server's |
+| See what a request did (commands, events, SQL, tenant-scope refusals) | the dev console, development only (`src/features/devtools/`, `GATO_DEVTOOLS=false` turns it off); a module tab: skill `gato-extend` (`devtools.ts`, `defineDevtoolsTab`) |
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
 | Plan task to pull request | skill `gato-ship` (`.agents/skills/gato-ship/SKILL.md`); one task, one branch, one PR; a human merges |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
+| Screenshots of new UI for a PR / visual check | skill `gato-ui-screenshots` (`.agents/skills/gato-ui-screenshots/SKILL.md`); light and dark, desktop and mobile, posted to the PR through the `ui-screenshots` branch |
 | Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
 | Security review of a change or of the project | skill `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`); read-only; run by gato-ship when the diff touches a sensitive area |
 

@@ -26,6 +26,8 @@ describe("matcher proxy.ts", () => {
     "/api/uploads",
     "/api/v1/organization",
     "/api/auth/sign-in/email",
+    "/api/gato/devtools/stream",
+    "/api/gato/devtools/session",
     "/_next/static/chunk.js",
     "/_vercel/insights",
     "/favicon.ico",

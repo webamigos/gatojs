@@ -14,6 +14,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up, password reset and set-password pages |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
+| `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
@@ -156,3 +157,9 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `jobs.organization-schedules-tick-minutely` | jobs | stable | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
 | `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
+
+## Dev console tabs
+
+Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.
+
+_None._

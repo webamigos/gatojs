@@ -1,4 +1,6 @@
 import { modules } from "@/modules.data.generated";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
+import type { PermissionEntryData } from "@/shared/lib/devtools/kinds";
 import type {
   ModuleDef,
   ModulePermission,
@@ -37,23 +39,63 @@ export function moduleByKey(key: string): ModuleDef | null {
   return registry.find((moduleDef) => moduleDef.key === key) ?? null;
 }
 
+export type PermissionReason = PermissionEntryData["reason"];
+
+export interface ModuleDecision {
+  allowed: boolean;
+  reason: PermissionReason;
+}
+
+export function decideModuleAccess(
+  moduleDef: ModuleDef,
+  context: AccessContext,
+): ModuleDecision {
+  if (isGlobalAdmin(context.userRole)) {
+    return { allowed: true, reason: "global-admin" };
+  }
+  if (moduleDef.public) {
+    return { allowed: true, reason: "module-public" };
+  }
+  const { orgRole } = context;
+  if (orgRole === null) {
+    return { allowed: false, reason: "no-org-role" };
+  }
+  if (moduleDef.adminOnly) {
+    return {
+      allowed:
+        context.multiOrg && moduleDef.multiOrgRoles?.includes(orgRole) === true,
+      reason: context.multiOrg ? "multi-org-roles" : "admin-only",
+    };
+  }
+  return {
+    allowed: !moduleDef.roles || moduleDef.roles.includes(orgRole),
+    reason: "module-roles",
+  };
+}
+
+export function recordPermission(
+  source: PermissionEntryData["source"],
+  key: string,
+  context: PermissionContext,
+  decision: ModuleDecision,
+): void {
+  devtoolsProbe.record("permission", () => ({
+    source,
+    key,
+    userRole: context.userRole,
+    orgRole: context.orgRole,
+    allowed: decision.allowed,
+    reason: decision.reason,
+  }));
+}
+
 export function canAccessModule(
   moduleDef: ModuleDef,
   context: AccessContext,
 ): boolean {
-  if (isGlobalAdmin(context.userRole) || moduleDef.public) {
-    return true;
-  }
-  const { orgRole } = context;
-  if (orgRole === null) {
-    return false;
-  }
-  if (moduleDef.adminOnly) {
-    return (
-      context.multiOrg && (moduleDef.multiOrgRoles ?? []).includes(orgRole)
-    );
-  }
-  return !moduleDef.roles || moduleDef.roles.includes(orgRole);
+  const decision = decideModuleAccess(moduleDef, context);
+  recordPermission("canAccessModule", moduleDef.key, context, decision);
+  return decision.allowed;
 }
 
 export function canAccessPath(path: string, context: AccessContext): boolean {
@@ -74,17 +116,32 @@ function declaredPermission(key: string): ModulePermission | null {
   return null;
 }
 
-export function can(context: PermissionContext, key: string): boolean {
-  const permission = declaredPermission(key);
+function decidePermission(
+  context: PermissionContext,
+  permission: ModulePermission | null,
+): ModuleDecision {
   if (permission === null) {
-    throw new UnknownPermissionError(key);
+    return { allowed: false, reason: "unknown-permission" };
   }
   if (isGlobalAdmin(context.userRole)) {
-    return true;
+    return { allowed: true, reason: "global-admin" };
   }
   const { orgRole } = context;
   if (orgRole === null) {
-    return false;
+    return { allowed: false, reason: "no-org-role" };
   }
-  return permission.defaultRoles.includes(orgRole);
+  return {
+    allowed: permission.defaultRoles.includes(orgRole),
+    reason: "default-roles",
+  };
+}
+
+export function can(context: PermissionContext, key: string): boolean {
+  const permission = declaredPermission(key);
+  const decision = decidePermission(context, permission);
+  recordPermission("can", key, context, decision);
+  if (permission === null) {
+    throw new UnknownPermissionError(key);
+  }
+  return decision.allowed;
 }

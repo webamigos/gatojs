@@ -32,3 +32,4 @@ blob-report/
 packages/gato-cli/reports/
 packages/gato-cli/.stryker-tmp/
 .worker/
+!src/features/devtools/build/

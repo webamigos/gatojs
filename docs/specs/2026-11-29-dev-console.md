@@ -1,6 +1,6 @@
 # GatoJS dev console, and `TARGET_ENV` as its prerequisite
 
-Status: **in progress** on `feat/devtools` (integration branch, ADR-87), not yet on main — `TARGET_ENV` prerequisite is on main (#168, #170-#172); merged into `feat/devtools`: T1 #321, T2 #322, T3 #324, T5a #328, T6 #330, T5b #332, T5c #334, T7 #335, T10 #337, T8 #338, T4 #351, T9 #352, T17a #353; T11a in PR #355; missing: T11b, T12-T16, T17b, T18, T19, T20; decided (all 15 open questions, section 13).
+Status: **implemented in milestone 1 on the integration branch `feat/devtools` (ADR-87; T1-T17b, T20, T16 e2e and T19 docs merged, 2026-12-11), not yet on main**; the jobs tab T18 is milestone 2; `TARGET_ENV` prerequisite is on main (#168, #170-#172); ADR-79 accepted; all 15 open questions decided (section 13).
 
 Date: 2026-11-29, against `main` at `cd158a7` (GatoJS `0.48.0`, `next` `16.4.6`, `react` `19.3.1`, `sonner` `^2.0.7`,
 `@opentelemetry/sdk-trace-node` `^2.7.1`). Drafted by an agent for Patryk. All 15 open

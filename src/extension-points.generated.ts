@@ -15,6 +15,7 @@ export const extensionPoints = {
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up, password reset and set-password pages" },
     { key: "dashboard", module: "dashboard", stability: "stable", description: "Dashboard page and its sections" },
+    { key: "devtools", module: "devtools", stability: "experimental", description: "Development-only console showing commands, events, queries and requests of the running app" },
     { key: "encryption", module: "encryption", stability: "stable", description: "Per-organization envelope encryption with data keys wrapped by a master key" },
     { key: "jobs", module: "jobs", stability: "stable", description: "Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox" },
     { key: "legal", module: "legal", stability: "stable", description: "Public terms and privacy pages and an opt-in cookie consent banner" },
@@ -113,9 +114,10 @@ export const extensionPoints = {
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "stable", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
     { key: "uploads.orphans-daily", module: "uploads", stability: "stable", description: "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default" },
   ],
+  devtoolsTabs: [],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
-export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "encryption" | "jobs" | "legal" | "organizations" | "storage" | "uploads" | "users";
+export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "organizations" | "storage" | "uploads" | "users";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";

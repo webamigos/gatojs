@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectDevtoolsAbsentFromBuild } from "./devtools-absence";
 import organizationsPl from "../src/features/organizations/i18n/pl.json";
 import { E2E_ADMIN } from "./env";
 import {
@@ -218,5 +219,12 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await expect(
       page.getByRole("heading", { name: "Nie znaleziono strony" }),
     ).toBeVisible();
+  });
+
+  test("the dev console is absent from the production build even with GATO_DEVTOOLS=true", async ({
+    page,
+    baseURL,
+  }) => {
+    await expectDevtoolsAbsentFromBuild(page, baseURL!);
   });
 });

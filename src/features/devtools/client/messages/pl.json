@@ -1,0 +1,252 @@
+{
+  "button": {
+    "open": "Otwórz konsolę deweloperską GatoJS",
+    "statusError": "Nowe błędy",
+    "statusHint": "Nowe podpowiedzi",
+    "poppedOut": "Konsola GatoJS jest w osobnym oknie",
+    "poppedOutMarker": "Otwarta w osobnym oknie"
+  },
+  "panel": {
+    "label": "Konsola deweloperska GatoJS",
+    "tablist": "Sekcje konsoli deweloperskiej",
+    "close": "Zamknij konsolę",
+    "maximize": "Maksymalizuj konsolę",
+    "restore": "Przywróć rozmiar konsoli",
+    "resize": "Zmień wysokość konsoli",
+    "pause": "Wstrzymaj widok",
+    "resume": "Wznów widok",
+    "clear": "Wyczyść wpisy",
+    "thisPageOnly": "Tylko ta strona",
+    "tabErrors": "{label}, {count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
+    "popout": "Wyświetl konsolę w osobnym oknie"
+  },
+  "popout": {
+    "blocked": "Wyskakujące okno zablokowane"
+  },
+  "tabs": {
+    "commands": "Komendy",
+    "events": "Zdarzenia",
+    "context": "Kontekst",
+    "permissions": "Uprawnienia",
+    "database": "Baza danych",
+    "requests": "Żądania",
+    "logs": "Logi",
+    "modules": "Moduły",
+    "slots": "Sloty",
+    "settings": "Ustawienia"
+  },
+  "empty": {
+    "title": "Nie ma tu jeszcze nic do pokazania",
+    "hint": "Ta sekcja wypełni się, gdy konsola dostanie kolejne funkcje."
+  },
+  "settings": {
+    "shortcut": {
+      "label": "Skrót klawiszowy",
+      "description": "Naciśnij nową kombinację klawiszy, aby ją zmienić. Działa wszędzie poza polami formularzy.",
+      "placeholder": "Naciśnij kombinację klawiszy",
+      "reset": "Przywróć"
+    },
+    "hideButton": {
+      "label": "Ukryj pływający przycisk",
+      "description": "Do przeładowania strony. Skrót nadal otwiera konsolę."
+    },
+    "thisPageOnly": {
+      "label": "Tylko ta strona",
+      "description": "Pokazuj tylko wpisy zarejestrowane na oglądanej stronie."
+    }
+  },
+  "entries": {
+    "filter": "Filtruj wpisy",
+    "details": "Szczegóły",
+    "select": "Wybierz wpis, aby zobaczyć szczegóły",
+    "noMatch": "Żaden wpis nie pasuje do filtra",
+    "copy": "Kopiuj jako JSON",
+    "copied": "Skopiowano",
+    "copyFailed": "Nie udało się skopiować"
+  },
+  "badges": {
+    "ok": "ok",
+    "failed": "błąd",
+    "rejected": "odrzucone",
+    "denied": "odmowa",
+    "allowed": "dozwolone"
+  },
+  "tabError": {
+    "title": "Ta karta nie mogła się wyrenderować",
+    "retry": "Spróbuj ponownie"
+  },
+  "commands": {
+    "empty": {
+      "title": "Brak zarejestrowanych komend",
+      "hint": "Komendy napisane we wzorcu ręcznym (getOrgContext() + assertServiceModeConfirmed) pojawiają się w Requests, nie tutaj."
+    },
+    "steps": "{count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}}",
+    "failedAt": "błąd w kroku {step}",
+    "denied": "odmowa: {code}",
+    "stepsHeading": "Kroki",
+    "changed": "zmieniono",
+    "stepFailed": "błąd",
+    "code": "kod: {code}",
+    "legacyError": "stary błąd (bez kodu)"
+  },
+  "events": {
+    "empty": {
+      "title": "Brak zarejestrowanych zdarzeń",
+      "hint": "Zdarzenia pojawiają się tutaj, gdy komenda lub moduł je wyemituje."
+    },
+    "subscribers": "{total, plural, one {# subskrybent} other {# subskrybentów}}, {failed, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
+    "subscribersHeading": "Subskrybenci",
+    "queued": "w kolejce",
+    "rejected": {
+      "unknown-event": "Zdarzenie nie jest zadeklarowane przez żaden moduł",
+      "invalid-payload": "Dane zdarzenia nie pasują do jego schematu",
+      "depth-exceeded": "Łańcuch zdarzeń jest zbyt głęboki"
+    }
+  },
+  "permissions": {
+    "empty": {
+      "title": "Brak zarejestrowanych sprawdzeń uprawnień",
+      "hint": "Sprawdzenia pojawiają się tutaj, gdy aplikacja pyta, czy ktoś może coś zrobić."
+    },
+    "reasonLabel": "Powód",
+    "reason": {
+      "global-admin": "Administrator globalny",
+      "default-roles": "Poza domyślnymi rolami tego uprawnienia",
+      "no-org-role": "Użytkownik nie ma roli w organizacji",
+      "module-public": "Moduł jest publiczny",
+      "module-roles": "Decydują role dopuszczone w module",
+      "admin-only": "Moduł jest tylko dla administratorów",
+      "multi-org-roles": "Decydują role w organizacji w trybie wielu organizacji",
+      "unknown-permission": "Uprawnienie nie jest zadeklarowane przez żaden moduł",
+      "module-unknown": "Moduł nie jest zarejestrowany"
+    }
+  },
+  "context": {
+    "empty": {
+      "title": "Brak zarejestrowanego kontekstu",
+      "hint": "Kontekst pojawia się, gdy strona lub akcja odczyta kontekst organizacji."
+    },
+    "latest": "Ostatni kontekst",
+    "flags": "Flagi",
+    "env": "Zmienne środowiskowe",
+    "present": "ustawiona",
+    "missing": "brak",
+    "on": "włączona",
+    "off": "wyłączona",
+    "none": "brak",
+    "loading": "Wczytywanie…",
+    "failed": "Nie udało się wczytać migawki",
+    "yes": "tak",
+    "no": "nie",
+    "guard": {
+      "title": "Stan zabezpieczeń",
+      "activeAdmins": "Aktywni administratorzy",
+      "lastActiveAdmin": "Ostatni aktywny administrator",
+      "suspension": "Zawieszenie",
+      "notSuspended": "niezawieszony",
+      "suspendedUntil": "zawieszony do {date}",
+      "suspendedNoEnd": "zawieszony (bez końca)",
+      "sessionGate": "Bramka sesji",
+      "authoritative": "autorytatywna (baza danych)",
+      "cookieCache": "pamięć podręczna ciasteczka",
+      "path": "Strona",
+      "failed": "Stan zabezpieczeń niedostępny"
+    }
+  },
+  "database": {
+    "empty": "Brak zapisanych zapytań",
+    "refusedCount": "Odmowy: {count}",
+    "badge": {
+      "possible-n-plus-one": "możliwe N+1",
+      "slow": "wolne",
+      "refused": "odmowa",
+      "bypass": "bypass"
+    }
+  },
+  "requests": {
+    "empty": "Brak zapisanych żądań",
+    "noRelated": "Brak powiązanych wpisów",
+    "detail": {
+      "action": "akcja {id}"
+    },
+    "statusLabel": "Kod {status}",
+    "kinds": {
+      "command": "Komenda",
+      "event": "Zdarzenie",
+      "permission": "Uprawnienie",
+      "query": "Zapytanie",
+      "log": "Log",
+      "tenant-scope": "Zakres organizacji"
+    }
+  },
+  "logs": {
+    "empty": "Brak zapisanych logów",
+    "noMatch": "Brak logów na tym poziomie",
+    "level": "Poziom",
+    "levelBadge": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Ostrzeżenie",
+      "error": "Błąd"
+    },
+    "thresholds": {
+      "debug": "Wszystkie poziomy",
+      "info": "Info i wyżej",
+      "warn": "Ostrzeżenia i wyżej",
+      "error": "Tylko błędy"
+    }
+  },
+  "modules": {
+    "loading": "Wczytywanie migawki…",
+    "loadError": "Nie udało się wczytać migawki",
+    "header": "rdzeń {version} · gatoFormat {format} · {targetEnv} ({nodeEnv})",
+    "subtitle": "{version} · {state}",
+    "version": "v{version}",
+    "projectModule": "moduł projektu",
+    "state": {
+      "enabled": "włączony",
+      "disabled": "wyłączony"
+    },
+    "needsCore": "wymaga rdzenia {range}",
+    "env": {
+      "set": "ustawiona",
+      "notSet": "nie ustawiona"
+    },
+    "providers": {
+      "mail": "mail: {value}",
+      "storage": "storage: {value}",
+      "redisConfigured": "redis: skonfigurowano",
+      "redisNotConfigured": "redis: nie skonfigurowano"
+    },
+    "hints": {
+      "samePriority": "Wkłady do {slot} mają ten sam priorytet {priority}: {ids}",
+      "coreTooOld": "{module} wymaga rdzenia {requiresCore}, a aplikacja działa na rdzeniu {core}"
+    },
+    "sections": {
+      "routePrefixes": "Prefiksy tras",
+      "navigation": "Nawigacja",
+      "subscribers": "Subskrybenci",
+      "commands": "Komendy",
+      "events": "Zdarzenia",
+      "slots": "Sloty",
+      "permissions": "Uprawnienia",
+      "env": "Środowisko"
+    },
+    "access": "Dostęp: {access}",
+    "slotItem": "{slot} · {id} (priorytet {priority})",
+    "subscriberItem": "{event} · {id}",
+    "permissionItem": "{key} · {roles}",
+    "none": "brak"
+  },
+  "slots": {
+    "empty": "Nie zarejestrowano jeszcze slotów ani nadpisań.",
+    "rendered": "wyrenderowano",
+    "hidden": "ukryte: {reason}",
+    "fellBack": "wrócono do rdzenia",
+    "applied": "zastosowano: {source}",
+    "core": "rdzeń",
+    "unknownSource": "nieznane",
+    "slotKind": "Slot",
+    "overrideKind": "Nadpisanie"
+  }
+}

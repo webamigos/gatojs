@@ -7,6 +7,7 @@ import {
   requireModuleAccess,
 } from "@/shared/lib/auth/require-module-access";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import { emitEvent, eventOrigin } from "@/shared/lib/events";
 import type { EventName } from "@/shared/lib/events/define-events";
@@ -23,6 +24,11 @@ import {
   isDeclaredCodeShape,
   resolveCommandResult,
 } from "./command-errors";
+import {
+  NO_COMMAND_TRACE,
+  createCommandTrace,
+  type CommandTrace,
+} from "./command-trace";
 import {
   CommandError,
   hasModulePrefix,
@@ -142,10 +148,17 @@ async function inputAfterHooks(
   command: AnyCommand,
   input: CommandInput,
   context: CommandContext,
+  trace: CommandTrace,
 ): Promise<CommandInput> {
   let current = input;
   for (const { hook } of hooksOf(command)) {
-    current = (await hook.before(current, context)) ?? current;
+    const before = current;
+    current =
+      (await trace.step(
+        `hook:${hook.id}`,
+        async () => (await hook.before(before, context)) ?? before,
+        (next) => next !== before,
+      )) ?? current;
   }
   return current;
 }
@@ -184,42 +197,64 @@ async function execute(
   command: AnyCommand,
   input: unknown,
   confirmation: unknown,
+  trace: CommandTrace,
 ): Promise<OperationResult<unknown>> {
-  assertOwnedByModule(command);
-  assertSingleObjectPerKey(command);
-  requireModuleEnabled(command.module);
-  assertDeclared(command);
-  const sessionCtx = await sessionContext(command);
-  assertServiceModeConfirmed(sessionCtx, confirmation);
-  const parsed = command.input.safeParse(input);
+  await trace.step("module-enabled", () => {
+    assertOwnedByModule(command);
+    assertSingleObjectPerKey(command);
+    requireModuleEnabled(command.module);
+  });
+  await trace.step("declared", () => assertDeclared(command));
+  const sessionCtx = await trace.step("session", () => sessionContext(command));
+  trace.session(sessionCtx);
+  await trace.step("confirmation", () => {
+    assertServiceModeConfirmed(sessionCtx, confirmation);
+    trace.confirmed();
+  });
+  const parsed = await trace.step("parse", () =>
+    command.input.safeParse(input),
+  );
   if (!parsed.success) {
+    trace.rejectedAt("parse");
     return invalidInputResult(command, parsed.error);
   }
-  if (
-    command.permission !== undefined &&
-    !can(sessionCtx, command.permission)
-  ) {
-    throw deniedError(command);
-  }
+  await trace.step("permission", () => {
+    if (
+      command.permission !== undefined &&
+      !can(sessionCtx, command.permission)
+    ) {
+      throw deniedError(command);
+    }
+  });
   const context: CommandContext = Object.freeze({ ...sessionCtx });
   const original: CommandInput = { ...parsed.data };
-  const hooked = await inputAfterHooks(command, parsed.data, context);
-  const reparsed = command.input.safeParse(hooked);
-  if (!reparsed.success) {
-    throw new CommandError(
-      `before hooks returned invalid input for ${command.key}`,
-    );
-  }
-  assertOrganizationScope(command, original, reparsed.data, context);
+  trace.parsed(original);
+  const hooked = await inputAfterHooks(command, parsed.data, context, trace);
+  const reparsed = await trace.step("reparse", () => {
+    const outcome = command.input.safeParse(hooked);
+    if (!outcome.success) {
+      throw new CommandError(
+        `before hooks returned invalid input for ${command.key}`,
+      );
+    }
+    return outcome;
+  });
+  await trace.step("organization", () =>
+    assertOrganizationScope(command, original, reparsed.data, context),
+  );
   const recorded: RecordedEvent[] = [];
-  const result = await command.run(
-    reparsed.data,
-    context,
-    eventRecorder(command, recorded) as never,
+  const result = await trace.step("run", () =>
+    command.run(
+      reparsed.data,
+      context,
+      eventRecorder(command, recorded) as never,
+    ),
   );
   if (result.success) {
     for (const { name, payload } of recorded) {
-      await emitEvent(eventOrigin(context), name, payload as never);
+      await trace.step(`event:${name}`, () =>
+        emitEvent(eventOrigin(context), name, payload as never),
+      );
     }
   }
   return result;
@@ -229,16 +264,23 @@ async function runWithErrorHandling(
   command: AnyCommand,
   input: unknown,
   confirmation: unknown,
+  trace: CommandTrace,
 ): Promise<OperationResult<unknown>> {
   try {
-    return await execute(command, input, confirmation);
+    return await execute(command, input, confirmation, trace);
   } catch (error) {
-    return handleCommandError(
-      error,
-      command.failureCode === undefined
-        ? command.failureMessage
-        : { code: command.failureCode },
-    );
+    trace.thrown(error);
+    try {
+      return handleCommandError(
+        error,
+        command.failureCode === undefined
+          ? command.failureMessage
+          : { code: command.failureCode },
+      );
+    } catch (rethrown) {
+      trace.record({ success: false });
+      throw rethrown;
+    }
   }
 }
 
@@ -252,8 +294,17 @@ export async function runCommand<
   confirmation: unknown,
 ): Promise<R | OperationResult<never>> {
   const anyCommand = command as unknown as AnyCommand;
-  const result = await runWithErrorHandling(anyCommand, input, confirmation);
+  const trace = devtoolsProbe.isActive()
+    ? createCommandTrace(anyCommand)
+    : NO_COMMAND_TRACE;
+  const result = await runWithErrorHandling(
+    anyCommand,
+    input,
+    confirmation,
+    trace,
+  );
   const resolved = await resolveCommandResult(result);
+  trace.record(resolved);
   const translated =
     anyCommand.translateResult === undefined
       ? resolved

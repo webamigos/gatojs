@@ -1,5 +1,6 @@
 "use client";
 
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { Component, type ReactNode } from "react";
 
 export interface OverrideErrorBoundaryProps {
@@ -31,6 +32,11 @@ export class OverrideErrorBoundary extends Component<
       this.props.source,
       error,
     );
+    devtoolsProbe.record("override", () => ({
+      handle: this.props.handle,
+      source: this.props.source,
+      outcome: "fallback",
+    }));
   }
 
   render(): ReactNode {

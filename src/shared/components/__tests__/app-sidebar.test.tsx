@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
@@ -60,6 +60,7 @@ vi.mock("@/shared/config/project", () => ({
 }));
 
 import { AppSidebar, MobileHeader, SidebarProvider } from "../app-sidebar";
+import { SlotDevWrapper } from "../slot-dev-wrapper";
 
 const messages = {
   ...coreMessages,
@@ -295,5 +296,76 @@ describe("branding logo", () => {
     expect(
       screen.queryByRole("img", { name: "Sidebar Test Project" }),
     ).toBeNull();
+  });
+});
+
+describe("AppSidebar footer with an empty development slot", () => {
+  beforeEach(() => {
+    mockSignOut.mockResolvedValue({});
+    delete generatedBranding.logo;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function footerContainerOf(container: HTMLElement) {
+    const userMenu = screen.getByRole("button", { name: /Jan Kowalski/ });
+    const last = container.querySelector("aside")?.lastElementChild ?? null;
+    return last === userMenu ? null : last;
+  }
+
+  it("renders no content in the footer in development when the slot has no contributions", () => {
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { container } = renderSidebar(
+      member,
+      <SlotDevWrapper id="app.sidebar.footer">{null}</SlotDevWrapper>,
+    );
+
+    const footerContainer = footerContainerOf(container);
+    expect(footerContainer?.childNodes.length ?? 0).toBe(0);
+    expect(container.querySelector("[data-gato-slot]")).toBeNull();
+  });
+
+  it("keeps the slot wrapper around a real contribution in development", () => {
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { container } = renderSidebar(
+      member,
+      <SlotDevWrapper id="app.sidebar.footer">
+        <p>Stopka modułu</p>
+      </SlotDevWrapper>,
+    );
+
+    expect(
+      container.querySelector('[data-gato-slot="app.sidebar.footer"]'),
+    ).not.toBeNull();
+    expect(screen.getByText("Stopka modułu")).toBeInTheDocument();
+  });
+
+  it("renders no content in the footer in production when the slot has no contributions", () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    const { container } = renderSidebar(
+      member,
+      <SlotDevWrapper id="app.sidebar.footer">{null}</SlotDevWrapper>,
+    );
+
+    expect(footerContainerOf(container)?.childNodes.length ?? 0).toBe(0);
+  });
+
+  it("adds no wrapper around a contribution in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    const { container } = renderSidebar(
+      member,
+      <SlotDevWrapper id="app.sidebar.footer">
+        <p>Stopka modułu</p>
+      </SlotDevWrapper>,
+    );
+
+    expect(container.querySelector("[data-gato-slot]")).toBeNull();
+    expect(screen.getByText("Stopka modułu")).toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ export type RegistryModule = {
   hasSetup: boolean;
   hasJobs: boolean;
   hasJobRuntime: boolean;
+  hasDevtoolsTabs: boolean;
   version: string;
   hasComponents: boolean;
   locales: string[];
@@ -138,6 +139,7 @@ export function renderRegistry(
   serverRegistry: string;
   server: string;
   client: string;
+  devtools: string;
 } {
   const header = generatedHeader();
   const withModule = modules.filter((m) => m.hasModuleTs);
@@ -154,6 +156,7 @@ export function renderRegistry(
   const withJobs = modules.filter((m) => m.hasJobs);
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
+  const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const moduleImports = withModule.map(
     (m) =>
       `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
@@ -370,5 +373,30 @@ export function renderRegistry(
     "",
   ].join("\n");
 
-  return { data, serverRegistry, server, client };
+  const devtoolsImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: false,
+      enabledModuleEntries: withDevtoolsTabs.length > 0,
+      gatoBrandingOf: false,
+    }),
+  );
+
+  const devtools = [
+    header,
+    devtoolsImports.config,
+    ...devtoolsImports.helpers,
+    ...withDevtoolsTabs.map(
+      (m) =>
+        `import { devtoolsTabs as ${identifier(m.name, "DevtoolsTabs")} } from "@/features/${m.name}/devtools";`,
+    ),
+    "",
+    withDevtoolsTabs.length === 0
+      ? "export const moduleDevtoolsTabs: never[] = [];"
+      : `export const moduleDevtoolsTabs = enabledModuleEntries(${array(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
+    "",
+  ].join("\n");
+
+  return { data, serverRegistry, server, client, devtools };
 }

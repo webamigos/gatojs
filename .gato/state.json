@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.104.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 14,
+  "gatoFormat": 15,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -92,10 +92,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.62.6",
+      "version": "0.63.0",
       "manifest": {
         "name": "core",
-        "version": "0.62.6",
+        "version": "0.63.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -111,6 +111,7 @@
           ".env.selfhost.example",
           ".github/workflows/ci.yml",
           ".github/workflows/docker-publish.yml",
+          ".github/workflows/e2e-dev-console.yml",
           ".github/workflows/e2e.yml",
           ".github/workflows/helm.yml",
           ".github/workflows/mutation.yml",
@@ -161,6 +162,7 @@
           "src/__tests__/env-example.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
+          "src/__tests__/instrumentation-production.test.ts",
           "src/__tests__/instrumentation.test.ts",
           "src/__tests__/next-config.test.ts",
           "src/__tests__/proxy-matcher.test.ts",
@@ -184,12 +186,15 @@
           "src/app/[locale]/(app)/users/**",
           "src/app/[locale]/(auth)/**",
           "src/app/[locale]/accept-invitation/**",
+          "src/app/[locale]/gato-devtools/**",
           "src/app/[locale]/no-organization/**",
+          "src/app/api/gato/devtools/**",
           "src/components/ui/**",
           "src/env.ts",
           "src/features/account/**",
           "src/features/auth/**",
           "src/features/dashboard/**",
+          "src/features/devtools/**",
           "src/features/organizations/**",
           "src/features/users/**",
           "src/i18n/**",

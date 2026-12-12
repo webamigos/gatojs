@@ -4,6 +4,7 @@ import { applyGatoConfig } from "@/shared/lib/modules/gato-config";
 import accountModule from "@/features/account/module";
 import authModule from "@/features/auth/module";
 import dashboardModule from "@/features/dashboard/module";
+import devtoolsModule from "@/features/devtools/module";
 import organizationsModule from "@/features/organizations/module";
 import usersModule from "@/features/users/module";
 import apiKeysModule from "@/features/api-keys/module";
@@ -14,4 +15,4 @@ import legalModule from "@/features/legal/module";
 import storageModule from "@/features/storage/module";
 import uploadsModule from "@/features/uploads/module";
 
-export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, storageModule, uploadsModule], gatoConfig);
+export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, storageModule, uploadsModule], gatoConfig);
