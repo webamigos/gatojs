@@ -53,5 +53,13 @@
     "run-now-denied": "You do not have permission to run schedules",
     "retry-failed": "Could not retry the job",
     "retry-denied": "You do not have permission to retry jobs"
-  }
+  },
+  "col-via": "Via",
+  "col-job-key": "Job key",
+  "via-outbox": "Outbox",
+  "via-direct": "Direct",
+  "devtools-enqueues": "Enqueued during this request",
+  "devtools-no-enqueues": "No jobs enqueued",
+  "devtools-unavailable": "Queue counts are unavailable",
+  "devtools-open-admin": "Open the jobs admin page"
 }

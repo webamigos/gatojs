@@ -162,7 +162,7 @@ export function createMemoryJobRuntime(options: {
     return { outboxId, duplicate: false };
   }
 
-  const runtime: MemoryJobRuntime = { entries, enqueue, drain };
+  const runtime: MemoryJobRuntime = { via: "direct", entries, enqueue, drain };
   const enqueueJob = createJobEnqueuer({
     registry: () => registry,
     runtimes: () => [runtime],
