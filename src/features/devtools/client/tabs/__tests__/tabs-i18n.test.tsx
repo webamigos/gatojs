@@ -114,12 +114,12 @@ describe("Requests tab translations", () => {
   );
 
   it("shows an unknown child kind as it is", () => {
-    seed(request(1), entry(2, "slot", { slot: "x" }, { requestId: "r1" }));
+    seed(request(1), entry(2, "custom", { slot: "x" }, { requestId: "r1" }));
 
     renderTab(<RequestsTab />);
     fireEvent.click(screen.getByRole("button", { name: /GET \/pl\/p1/ }));
 
-    expect(screen.getAllByText("slot").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("custom").length).toBeGreaterThan(0);
   });
 });
 
