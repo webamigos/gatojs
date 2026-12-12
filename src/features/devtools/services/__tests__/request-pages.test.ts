@@ -27,11 +27,14 @@ describe("pageOfRootSpan", () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
     expect(
-      pageOfRootSpan({
-        "url.path": "/from-url-path",
-        "http.target": "/from-target?x=1",
-        "next.route": "/from-route",
-      }),
+      pageOfRootSpan(
+        {
+          "url.path": "/from-url-path",
+          "http.target": "/from-target?x=1",
+          "next.route": "/from-route",
+        },
+        "GET",
+      ),
     ).toBe("/from-url-path");
   });
 
@@ -39,17 +42,20 @@ describe("pageOfRootSpan", () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
     expect(
-      pageOfRootSpan({
-        "http.target": "/en/dashboard?x=1&y=2",
-        "next.route": "/from-route",
-      }),
+      pageOfRootSpan(
+        {
+          "http.target": "/en/dashboard?x=1&y=2",
+          "next.route": "/from-route",
+        },
+        "GET",
+      ),
     ).toBe("/en/dashboard");
   });
 
   it("keeps an http.target without a query as it is", async () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
-    expect(pageOfRootSpan({ "http.target": "/en/dashboard" })).toBe(
+    expect(pageOfRootSpan({ "http.target": "/en/dashboard" }, "GET")).toBe(
       "/en/dashboard",
     );
   });
@@ -57,7 +63,7 @@ describe("pageOfRootSpan", () => {
   it("falls back to next.route", async () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
-    expect(pageOfRootSpan({ "next.route": "/[locale]/billing" })).toBe(
+    expect(pageOfRootSpan({ "next.route": "/[locale]/billing" }, "GET")).toBe(
       "/[locale]/billing",
     );
   });
@@ -65,19 +71,22 @@ describe("pageOfRootSpan", () => {
   it("is null when no path attribute exists", async () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
-    expect(pageOfRootSpan({})).toBeNull();
-    expect(pageOfRootSpan({ "http.status_code": 200 })).toBeNull();
+    expect(pageOfRootSpan({}, "GET")).toBeNull();
+    expect(pageOfRootSpan({ "http.status_code": 200 }, "GET")).toBeNull();
   });
 
   it("is null when every path attribute is not a string", async () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
     expect(
-      pageOfRootSpan({
-        "url.path": 5,
-        "http.target": { path: "/x" },
-        "next.route": ["/y"],
-      }),
+      pageOfRootSpan(
+        {
+          "url.path": 5,
+          "http.target": { path: "/x" },
+          "next.route": ["/y"],
+        },
+        "GET",
+      ),
     ).toBeNull();
   });
 
@@ -85,11 +94,64 @@ describe("pageOfRootSpan", () => {
     const { pageOfRootSpan } = await import("../request-pages");
 
     expect(
-      pageOfRootSpan({ "url.path": 5, "http.target": "/en/dashboard?x=1" }),
+      pageOfRootSpan(
+        { "url.path": 5, "http.target": "/en/dashboard?x=1" },
+        "GET",
+      ),
     ).toBe("/en/dashboard");
     expect(
-      pageOfRootSpan({ "http.target": { a: 1 }, "next.route": "/r" }),
+      pageOfRootSpan({ "http.target": { a: 1 }, "next.route": "/r" }, "GET"),
     ).toBe("/r");
+  });
+});
+
+describe("pageOfRootSpan from the span name", () => {
+  it("uses url.path before the span name", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({ "url.path": "/en/users" }, "GET /en/other")).toBe(
+      "/en/users",
+    );
+  });
+
+  it("takes the path from a span name of the form METHOD path when no attribute exists", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({}, "GET /en/users")).toBe("/en/users");
+    expect(pageOfRootSpan({}, "POST /en/billing/invoices")).toBe(
+      "/en/billing/invoices",
+    );
+  });
+
+  it("drops the query string of a path in the span name", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({}, "GET /en/users?tab=all")).toBe("/en/users");
+  });
+
+  it("is null for a span name without a path", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({}, "GET")).toBeNull();
+    expect(pageOfRootSpan({}, "GET ")).toBeNull();
+    expect(pageOfRootSpan({}, "")).toBeNull();
+  });
+
+  it("is null for a span name that is not METHOD followed by a path starting with a slash", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({}, "render route (app) /[locale]/users")).toBeNull();
+    expect(pageOfRootSpan({}, "GET users")).toBeNull();
+    expect(pageOfRootSpan({}, "GET https://example.com/users")).toBeNull();
+    expect(pageOfRootSpan({}, "/en/users")).toBeNull();
+  });
+
+  it("uses next.route when the span name carries no path", async () => {
+    const { pageOfRootSpan } = await import("../request-pages");
+
+    expect(pageOfRootSpan({ "next.route": "/[locale]/users" }, "GET")).toBe(
+      "/[locale]/users",
+    );
   });
 });
 

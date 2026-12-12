@@ -6,6 +6,9 @@ const CONSOLE_LABEL = "Konsola deweloperska GatoJS";
 const OPEN_BUTTON = "[data-gato-devtools-button]";
 const COMMANDS_TAB = /^Komendy/;
 const EVENTS_TAB = /^Zdarzenia/;
+const REQUESTS_TAB = /^Żądania/;
+const SETTINGS_TAB = "Ustawienia";
+const THIS_PAGE_ONLY_LABEL = "Tylko ta strona";
 const DETAILS_LABEL = "Szczegóły";
 const POPOUT_LABEL = "Wyświetl konsolę w osobnym oknie";
 const SUSPEND = {
@@ -230,5 +233,26 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     await expect(
       popupPanel.getByRole("button", { name: /users\.invite/ }),
     ).toBeVisible();
+  });
+
+  test("with This page only on, the Requests tab lists the open page's request and not another page's", async ({
+    page,
+    baseURL,
+  }) => {
+    await signInAsAdmin(page, baseURL!);
+    await gotoWithOpenSession(page, "/en/dashboard");
+    await page.goto("/en/users");
+    const panel = await openConsole(page);
+
+    await panel.getByRole("tab", { name: SETTINGS_TAB }).click();
+    await panel.getByRole("switch", { name: THIS_PAGE_ONLY_LABEL }).check();
+    await panel.getByRole("tab", { name: REQUESTS_TAB }).click();
+
+    await expect(
+      panel.getByRole("button", { name: /GET \/en\/users/ }).first(),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: /GET \/en\/dashboard/ }),
+    ).toHaveCount(0);
   });
 });
