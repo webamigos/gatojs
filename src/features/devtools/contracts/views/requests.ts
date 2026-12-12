@@ -36,38 +36,46 @@ function requestDetail(data: RequestEntryData): RequestDetail | null {
   return data.route === null ? null : { kind: "route", route: data.route };
 }
 
-function firstCommandKey(
-  entries: DevtoolsEntry[],
-  requestId: string | null,
-): string | null {
-  if (requestId === null) {
-    return null;
+function firstCommandKeys(entries: DevtoolsEntry[]): Map<string, string> {
+  const firstBySeq = new Map<string, DevtoolsEntry>();
+  for (const entry of entries) {
+    if (
+      entry.kind !== "command" ||
+      entry.requestId === null ||
+      !hasRecordData(entry) ||
+      isTruncatedData(entry.data)
+    ) {
+      continue;
+    }
+    const first = firstBySeq.get(entry.requestId);
+    if (first === undefined || entry.seq < first.seq) {
+      firstBySeq.set(entry.requestId, entry);
+    }
   }
-  const first = entries
-    .filter(
-      (entry) =>
-        entry.kind === "command" &&
-        entry.requestId === requestId &&
-        hasRecordData(entry) &&
-        !isTruncatedData(entry.data),
-    )
-    .sort((a, b) => a.seq - b.seq)[0];
-  return first === undefined ? null : dataOf<{ key: string }>(first).key;
+  return new Map(
+    [...firstBySeq].map(([requestId, entry]) => [
+      requestId,
+      dataOf<{ key: string }>(entry).key,
+    ]),
+  );
 }
 
-function titleOf(entry: DevtoolsEntry, entries: DevtoolsEntry[]): string {
+function titleOf(
+  entry: DevtoolsEntry,
+  commandKeys: Map<string, string>,
+): string {
   const data = dataOf<RequestEntryData>(entry);
   const base = `${data.method} ${data.path}`;
-  if (data.type !== "action") {
+  if (data.type !== "action" || entry.requestId === null) {
     return base;
   }
-  const key = firstCommandKey(entries, entry.requestId);
-  return key === null ? base : `${base} · ${key}`;
+  const key = commandKeys.get(entry.requestId);
+  return key === undefined ? base : `${base} · ${key}`;
 }
 
 export function requestRow(
   entry: DevtoolsEntry,
-  entries: DevtoolsEntry[] = [],
+  commandKeys: Map<string, string> = new Map(),
 ): RequestRow {
   if (isTruncatedData(entry.data)) {
     return {
@@ -84,7 +92,7 @@ export function requestRow(
   return {
     seq: entry.seq,
     requestId: entry.requestId,
-    title: titleOf(entry, entries),
+    title: titleOf(entry, commandKeys),
     status: data.status === null ? null : String(data.status),
     duration: formatDuration(entry.durationMs),
     detail: requestDetail(data),
@@ -92,10 +100,11 @@ export function requestRow(
 }
 
 export function requestRows(entries: DevtoolsEntry[]): RequestRow[] {
+  const commandKeys = firstCommandKeys(entries);
   return newestFirst(
     entries
       .filter((entry) => entry.kind === "request" && hasRecordData(entry))
-      .map((entry) => requestRow(entry, entries)),
+      .map((entry) => requestRow(entry, commandKeys)),
   );
 }
 
@@ -120,7 +129,7 @@ function childLabel(entry: DevtoolsEntry): string {
   const data = dataOf<Record<string, unknown>>(entry);
   switch (entry.kind) {
     case "context":
-      return String(data.outcome ?? data.organizationId);
+      return String(data.outcome ?? data.organizationId ?? entry.kind);
     case "slot":
       return String(data.slot);
     case "override":
