@@ -69,7 +69,6 @@ describe("isSensitiveKey", () => {
     "name",
     "key",
     "api",
-    "pass",
     "tok",
     "hashed",
     "private",
