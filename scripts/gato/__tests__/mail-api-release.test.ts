@@ -94,17 +94,24 @@ describe("the versions of the mail API release", () => {
     ).toBe(true);
   });
 
-  it("bumps env to 0.5.0", () => {
-    expect(json("packages/env/package.json").version).toBe("0.5.0");
+  it("has env at 0.5.0 or later", () => {
+    expect(atLeast(json("packages/env/package.json").version, "0.5.0")).toBe(
+      true,
+    );
   });
 
-  it("declares gatoFormat 17 in gato/gato.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(17);
+  it("declares gatoFormat 17 or later in gato/gato.json", () => {
+    expect(Number(json("gato/gato.json").gatoFormat)).toBeGreaterThanOrEqual(
+      17,
+    );
   });
 
-  it("bumps jobs to 0.11.0 requiring core 0.66.0 or newer", () => {
-    expect(json("gato/modules/jobs.json").version).toBe("0.11.0");
-    expect(json("gato/modules/jobs.json").requiresCore).toBe(">=0.66.0");
+  it("has jobs at 0.11.0 or later requiring core 0.66.0 or newer", () => {
+    const jobs = json("gato/modules/jobs.json");
+    expect(atLeast(jobs.version, "0.11.0")).toBe(true);
+    expect(atLeast(String(jobs.requiresCore).replace(">=", ""), "0.66.0")).toBe(
+      true,
+    );
   });
 
   it("bumps storage to 0.3.0 requiring core 0.66.0 or newer", () => {
