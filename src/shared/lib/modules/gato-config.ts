@@ -10,6 +10,7 @@ import type {
 import { extensionPoints } from "@/extension-points.generated";
 import { locales, type Locale } from "@/i18n/config";
 import type { OrgRole } from "@/shared/lib/auth/roles";
+import { normalizeKey } from "@/shared/lib/redaction/sensitive-keys";
 import { isIanaTimeZone } from "@/shared/lib/timezone";
 import type {
   ModuleDef,
@@ -88,8 +89,13 @@ export interface GatoBranding {
   email?: GatoEmailBranding;
 }
 
+export interface GatoLogging {
+  redactKeys?: readonly string[];
+}
+
 export interface GatoConfig {
   timezone?: string;
+  logging?: GatoLogging;
   modules?: Record<string, GatoModuleConfig>;
   branding?: GatoBranding;
 }
@@ -318,6 +324,40 @@ export function gatoBrandingOf(config: GatoConfig): GatoBranding {
   return config.branding ?? {};
 }
 
+const LOG_SINKS_PROBLEM =
+  "logging.sinks: log sinks live in src/features/<module>/log-sink.ts";
+
+function redactKeyProblems(keys: readonly string[]): string[] {
+  const firstWritten = new Map<string, string>();
+  return keys.flatMap((key, index) => {
+    if (key.trim() === "") {
+      return [`logging.redactKeys[${index}]: must not be blank`];
+    }
+    const normalized = normalizeKey(key);
+    const first = firstWritten.get(normalized);
+    if (first === undefined) {
+      firstWritten.set(normalized, key);
+      return [];
+    }
+    return [`logging.redactKeys[${index}]: duplicates ${first}`];
+  });
+}
+
+export function loggingProblems(config: GatoConfig): string[] {
+  const logging = config.logging;
+  if (logging === undefined) {
+    return [];
+  }
+  return [
+    ...redactKeyProblems(logging.redactKeys ?? []),
+    ...(Object.hasOwn(logging, "sinks") ? [LOG_SINKS_PROBLEM] : []),
+  ];
+}
+
+export function logRedactionKeysOf(config: GatoConfig): readonly string[] {
+  return config.logging?.redactKeys ?? [];
+}
+
 function timezoneProblems(config: GatoConfig): string[] {
   const timezone = config.timezone;
   if (timezone === undefined || isIanaTimeZone(timezone)) {
@@ -365,6 +405,7 @@ export function gatoConfigProblems(
     ...problems,
     ...timezoneProblems(config),
     ...brandingProblems(config),
+    ...loggingProblems(config),
   ];
 }
 
