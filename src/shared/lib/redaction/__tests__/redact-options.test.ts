@@ -64,6 +64,22 @@ describe("redact: maskEmails", () => {
     );
   });
 
+  it("masks chained addresses and stays stable when redacted again", () => {
+    const once = redact(".@a.0@a.a", emailOptions);
+    expect(once).toBe("*@a.*@a.a");
+    expect(redact(once, emailOptions)).toBe("*@a.*@a.a");
+  });
+
+  it("leaves no address in clear text when two are chained", () => {
+    const masked = redact("ab@cd.ef@gh.ij", emailOptions);
+    expect(masked).toBe("a*@cd***@gh.ij");
+    expect(masked).not.toContain("cd.ef@");
+  });
+
+  it("masks the local part of each address in a chain of single-letter domains", () => {
+    expect(redact("x@a.b@c.d", emailOptions)).toBe("*@a.*@c.d");
+  });
+
   it.each([
     "no address here",
     "meet @ 5pm",
