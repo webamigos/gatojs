@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { coreEnvSchema, type CoreEnv } from "./core-env-schema";
+import { loggingWarnings } from "./logging";
 import { envWarnings } from "./mail";
 
 export type EnvSource = Record<string, string | undefined>;
@@ -88,7 +89,10 @@ export function verifyEnvOnStartup(
     io.exit(1);
     return;
   }
-  for (const warning of envWarnings(result.env)) {
+  for (const warning of [
+    ...envWarnings(result.env),
+    ...loggingWarnings(result.env),
+  ]) {
     io.warn(warning);
   }
 }

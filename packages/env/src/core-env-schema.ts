@@ -7,6 +7,7 @@ import {
   httpUrl,
   redisUrl,
 } from "./fragments";
+import { logFormatField, logLevelField } from "./logging";
 import { MAIL_PROVIDERS, mailRules } from "./mail";
 import {
   EXAMPLE_VALUE_REFUSED_MESSAGE,
@@ -107,7 +108,8 @@ const coreEnvObject = z
     IMPERSONATION_NOTIFY: flagDefaultingTo(false),
     ADMIN_EMAIL: optionalString(),
     ADMIN_PASSWORD: optionalString(),
-    LOG_LEVEL: optionalString(),
+    LOG_LEVEL: logLevelField(),
+    LOG_FORMAT: logFormatField(),
     OTEL_EXPORTER_OTLP_ENDPOINT: blankAsUndefined(httpUrl().optional()),
     REDIS_URL: optionalRedisUrl(),
   })
@@ -148,6 +150,7 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "ADMIN_EMAIL",
   "ADMIN_PASSWORD",
   "LOG_LEVEL",
+  "LOG_FORMAT",
   "OTEL_EXPORTER_OTLP_ENDPOINT",
   "REDIS_URL",
 ];
