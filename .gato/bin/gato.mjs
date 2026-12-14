@@ -27165,7 +27165,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.30.0"
+  version: "0.31.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

@@ -19,8 +19,8 @@ function findRepositoryRoot(start: string): string | null {
 describe("the repository's own gato/gato.json", () => {
   const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
-  it("is format 17", async () => {
-    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(17);
+  it("is format 18", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(18);
   });
 
   it("lists src/devtools.generated.ts in generatedFiles", async () => {
