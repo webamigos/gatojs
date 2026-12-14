@@ -2,6 +2,7 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { project } from "@/shared/config/project";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = process.cwd();
@@ -86,7 +87,7 @@ describe("node .worker/worker.mjs --check", () => {
     expect(lines).toContainEqual(
       expect.objectContaining({
         msg: "worker check passed",
-        service: "gato-project-worker",
+        service: `${project.slug}-worker`,
       }),
     );
   });

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureLogging, type LogRecord } from "@gatojs/observability";
-import { project } from "@/shared/config/project";
 import {
   defineLogSink,
   logger,
@@ -10,6 +9,10 @@ import {
   type LogRecord as ReexportedLogRecord,
 } from "@/shared/lib/logger";
 import { installLogging } from "@/shared/lib/logging-setup";
+
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Fixture App", slug: "fixture-app" },
+}));
 
 const TIME = "2026-12-14T10:00:00.000Z";
 
@@ -55,7 +58,7 @@ describe("installLogging: redaction keys from the config", () => {
         time: TIME,
         level: "info",
         message: "pay",
-        service: project.slug,
+        service: "fixture-app",
         attributes: { iban: "[REDACTED]", amount: 5 },
       },
     ]);
@@ -130,7 +133,7 @@ describe("installLogging: service", () => {
     installLogging({ sinks: [sink], config: {} });
     logger.warn("w");
 
-    expect(sink.records[0].service).toBe("gato-project");
+    expect(sink.records[0].service).toBe("fixture-app");
   });
 });
 
