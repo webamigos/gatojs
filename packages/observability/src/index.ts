@@ -21,3 +21,10 @@ export {
   type LogRecord,
   type LogThreshold,
 } from "./log-output";
+export {
+  configureLogging,
+  defineLogSink,
+  flushLogSinks,
+  type ConfigureLoggingOptions,
+  type LogSink,
+} from "./log-sinks";

@@ -5,7 +5,14 @@ import {
   resolveLogFormat,
   resolveLogThreshold,
   type LogLevel,
+  type LogRecord,
 } from "./log-output";
+import {
+  configuredService,
+  deliverToSinks,
+  hasLogSinks,
+  levelPasses,
+} from "./log-sinks";
 import { normalizeAttributes } from "./normalize-attributes";
 
 export type LogAttributes = Record<string, unknown>;
@@ -32,16 +39,9 @@ function consoleMethodFor(severity: SeverityNumber) {
   return console.log;
 }
 
-const LEVEL_RANK: Record<LogLevel, number> = {
-  debug: 0,
-  info: 1,
-  warn: 2,
-  error: 3,
-};
-
 function passesThreshold(level: LogLevel): boolean {
   const threshold = resolveLogThreshold(process.env.LOG_LEVEL);
-  return threshold !== "silent" && LEVEL_RANK[level] >= LEVEL_RANK[threshold];
+  return threshold !== "silent" && levelPasses(level, threshold);
 }
 
 function activeSpanIds(): { traceId?: string; spanId?: string } {
@@ -50,6 +50,10 @@ function activeSpanIds(): { traceId?: string; spanId?: string } {
     return {};
   }
   return { traceId: spanContext.traceId, spanId: spanContext.spanId };
+}
+
+function resolveService(scope: string): string {
+  return configuredService() || process.env.OTEL_SERVICE_NAME?.trim() || scope;
 }
 
 export interface CreateLoggerOptions {
@@ -95,19 +99,24 @@ export function createLogger(
     });
 
     const format = resolveLogFormat(process.env);
-    if (format === "json") {
-      const service = process.env.OTEL_SERVICE_NAME?.trim() || scope;
-      process.stdout.write(
-        formatJsonLine({
-          time: new Date().toISOString(),
-          level,
-          message,
-          service,
-          attributes: normalized,
-          ...activeSpanIds(),
-        }),
-      );
-    } else if (format === "pretty") {
+    const sinksConfigured = hasLogSinks();
+    if (format === "json" || sinksConfigured) {
+      const record: LogRecord = {
+        time: new Date().toISOString(),
+        level,
+        message,
+        service: resolveService(scope),
+        attributes: normalized,
+        ...activeSpanIds(),
+      };
+      if (format === "json") {
+        process.stdout.write(formatJsonLine(record));
+      }
+      if (sinksConfigured) {
+        deliverToSinks(record);
+      }
+    }
+    if (format === "pretty") {
       consoleMethodFor(severity)(
         `[${severityText}] ${message}`,
         ...(attributes !== undefined ? [attributes] : []),
