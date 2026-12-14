@@ -31,6 +31,7 @@ const everyVariableSet = {
   ADMIN_EMAIL: "admin@example.com",
   ADMIN_PASSWORD: "admin-password",
   LOG_LEVEL: "info",
+  LOG_FORMAT: "json",
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318",
   REDIS_URL: "redis://localhost:6379",
 };
@@ -55,6 +56,7 @@ describe("CORE_ENV_NAMES", () => {
         "EMAIL_FROM",
         "IMPERSONATION_NOTIFY",
         "IMPERSONATION_SESSION_SECONDS",
+        "LOG_FORMAT",
         "LOG_LEVEL",
         "MAIL_MAX_MESSAGE_BYTES",
         "MAIL_PROVIDER",
