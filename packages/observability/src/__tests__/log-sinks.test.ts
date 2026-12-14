@@ -306,7 +306,6 @@ describe("log sinks: failure isolation", () => {
 
       createLogger("acme").info("i");
       await vi.advanceTimersByTimeAsync(0);
-      await new Promise((resolve) => setImmediate(resolve));
     } finally {
       process.off("unhandledRejection", unhandled);
     }
