@@ -1252,7 +1252,14 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16, 17, 18];
+var SUPPORTED_GATO_FORMATS = [
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
