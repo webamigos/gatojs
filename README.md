@@ -53,7 +53,8 @@ Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt 
 | `MULTI_ORG`                     | `true` — wiele organizacji i `OrgSwitcher`; domyślnie `false`           |
 | `ADMIN_IMPERSONATION`           | `true` — admin klienta może podszyć się pod zwykłego użytkownika        |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Domyślne wartości dla `admin:create` (opcjonalne)                       |
-| `LOG_LEVEL`                     | Poziom logowania                                                        |
+| `LOG_LEVEL`                     | Poziom logowania: `debug`, `info` (domyślny), `warn`, `error`, `silent` |
+| `LOG_FORMAT`                    | Wyjście logów: `pretty`, `json` lub `none` (domyślnie JSON na stdout)   |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`   | Eksport logów OpenTelemetry (opcjonalne)                                |
 
 Zmienne modułów są dopisywane przez `gato generate` w regionie `# gato:modules:start/end` pliku `.env.example`.

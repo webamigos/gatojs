@@ -30,7 +30,7 @@ for a warning. Today the only warning is "no mail provider configured for stagin
 
 - Lazy validation only, on the first read of `env`: the state before this decision. Bad variables passed the healthcheck and the app returned 500 only at the first request that reads `env` (spec §4.2).
 - A process that lives on despite bad variables, like `apps/web` in Ragen. Ragen keeps it alive because it serves a configuration page with a list of variables to fix. GatoJS has no such page (a non-goal of the spec), so it is in the situation of Ragen's `apps/api` and worker, which stop (`parseEnvOrExit`).
-- A report through `logger`: in production without `OTEL_EXPORTER_OTLP_ENDPOINT` the entry would vanish ([ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md)). For the same reason Ragen uses the console at start.
+- A report through `logger`: the report runs before the logger is configured with its level, redaction and sinks ([ADR-96](96-logs-go-to-stdout-are-redacted-once-and-modules-add-sinks.md)). For the same reason Ragen uses the console at start.
 - A start check that catches the exception from `parseEnv` and turns its text into a report. The spec left the choice to the executor (§5), and the plan chose a non-throwing variant (`checkEnv`), as in Ragen.
 
 ## Consequences

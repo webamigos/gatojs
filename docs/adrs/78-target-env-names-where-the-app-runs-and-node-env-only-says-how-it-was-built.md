@@ -73,8 +73,8 @@ answer; the deployment has to.
   instead of the error, and seeds.
 - An existing project whose `.env` predates `TARGET_ENV=local` runs `npm start` (a built server, `NODE_ENV=production`)
   with the production rules until the line is added; `npm run dev` derives `local`.
-- `NODE_ENV=production` without `OTEL_EXPORTER_OTLP_ENDPOINT` still drops `logger` entries
-  ([ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md)), whatever `TARGET_ENV` says.
+- `NODE_ENV=production` without `OTEL_EXPORTER_OTLP_ENDPOINT` writes `logger` entries as JSON to stdout
+  ([ADR-96](96-logs-go-to-stdout-are-redacted-once-and-modules-add-sinks.md)); `LOG_FORMAT` overrides the output.
 - New code compares `env.TARGET_ENV` (or `resolveTargetEnv`), never `process.env.NODE_ENV === "production"`; a new
   `NODE_ENV` switch needs a reason and an allowlist entry.
 - A future seed calls `assertSeedAllowed(targetEnv)` before writing.

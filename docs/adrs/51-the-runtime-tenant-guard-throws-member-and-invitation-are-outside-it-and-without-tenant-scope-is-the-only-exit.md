@@ -18,7 +18,7 @@
 
 ## Rejected alternatives
 
-- A warning instead of an error, as in Ragen: GatoJS starts from a clean state, and an error stops a mistake in the first integration test or e2e. A warning in production without `OTEL_EXPORTER_OTLP_ENDPOINT` goes nowhere ([ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md)).
+- A warning instead of an error, as in Ragen: GatoJS starts from a clean state, and an error stops a mistake in the first integration test or e2e. A warning is easy to miss in log output, and production logs only reach a collector when stdout or an endpoint is collected ([ADR-96](96-logs-go-to-stdout-are-redacted-once-and-modules-add-sinks.md)).
 - Automatically adding `organizationId` from the context: the extension would have to know the session, and better-auth queries, hooks and API key routes have no `getOrgContext()`. Already rejected in [ADR-07](07-domain-queries-filter-by-organization-id-from-get-org-context.md).
 - `Member` and `Invitation` in the guard: the better-auth adapter reads them by `id`, `userId` and email, and the core reads one account's memberships across all organizations. The exemption would be needed in most queries on those tables.
 - A manual map of models covered by the guard in the core: every module with a new model would have to edit a core file.
