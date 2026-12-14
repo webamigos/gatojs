@@ -247,3 +247,55 @@ describe("redact: secret shapes", () => {
     },
   );
 });
+
+describe("redact: scan window", () => {
+  const secretValues = new Map([[SECRET, "N"]]);
+
+  it("counts everything after 2000 characters in the truncated marker", () => {
+    expect(redact("a".repeat(5000))).toBe(
+      `${"a".repeat(2000)}[TRUNCATED 3000]`,
+    );
+  });
+
+  it("redacts a secret that ends exactly at the scan window edge", () => {
+    const input = `${"a".repeat(2512)}${SECRET}${"b".repeat(467)}`;
+
+    expect(redact(input, { secretValues })).toBe(
+      `${"a".repeat(2000)}[TRUNCATED 991]`,
+    );
+  });
+
+  it("does not scan a secret that ends one character past the window", () => {
+    const input = `${"a".repeat(2513)}${SECRET}${"b".repeat(466)}`;
+
+    expect(redact(input, { secretValues })).toBe(
+      `${"a".repeat(2000)}[TRUNCATED 1000]`,
+    );
+  });
+
+  it("redacts a secret that starts just before the cut", () => {
+    const input = `${"a".repeat(1990)}${SECRET}`;
+
+    expect(redact(input, { secretValues })).toBe(
+      `${"a".repeat(1990)}[REDACTED:[TRUNCATED 2]`,
+    );
+  });
+});
+
+describe("redact: email anchor", () => {
+  it.each([
+    "user@ not-a-domain",
+    "a@b",
+    "user@localhost",
+    "mail me @ home. ok",
+    "user@",
+  ])("leaves %s unmasked", (input) => {
+    expect(redact(input, { maskEmails: true })).toBe(input);
+  });
+
+  it("masks an address next to text that is not a domain", () => {
+    expect(
+      redact("user@ x and john.doe@example.com", { maskEmails: true }),
+    ).toBe("user@ x and jo******@example.com");
+  });
+});
