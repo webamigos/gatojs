@@ -20,8 +20,7 @@
     "!**/*.test.ts",
     "!packages/gato-cli/**",
     "!packages/create-gato-app/**",
-    "!src/shared/lib/prisma.ts",
-    "!src/shared/lib/logger.ts"
+    "!src/shared/lib/prisma.ts"
   ],
   "ignorePatterns": [
     "volumes",
