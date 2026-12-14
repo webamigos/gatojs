@@ -5,7 +5,16 @@ import {
   LoggerProvider,
   SimpleLogRecordProcessor,
 } from "@opentelemetry/sdk-logs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
 
 const exporter = new InMemoryLogRecordExporter();
@@ -50,6 +59,14 @@ describe("DomainError", () => {
 });
 
 describe("handleCommandError — błąd domenowy w eksporcie OpenTelemetry", () => {
+  beforeEach(() => {
+    vi.stubEnv("LOG_LEVEL", "debug");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('DomainError → zwraca jego komunikat i oddaje jeden wpis WARN z domyślnym komunikatem i err.type "DomainError"', async () => {
     const { result, records } = await handleKeyCreationError(
       new DomainError("Osiągnięto limit 10 aktywnych kluczy"),

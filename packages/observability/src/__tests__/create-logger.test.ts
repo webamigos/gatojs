@@ -470,7 +470,7 @@ describe("createLogger: pretty output", () => {
   });
 
   it("each level uses its console method and prefix", () => {
-    stubEnvironment({ NODE_ENV: "development" });
+    stubEnvironment({ NODE_ENV: "development", LOG_LEVEL: "debug" });
     const output = spyOnOutputs();
     const logger = createLogger("acme");
 

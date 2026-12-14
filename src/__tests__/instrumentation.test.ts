@@ -836,6 +836,7 @@ describe("register: dev console telemetry", () => {
 
   it("logger.error outside any span → a log entry with a null request id", async () => {
     stubDevelopment("local");
+    vi.stubEnv("LOG_LEVEL", "debug");
     spyOnStartupOutput();
     const { collector, sessionId } = openConsoleSession();
 
