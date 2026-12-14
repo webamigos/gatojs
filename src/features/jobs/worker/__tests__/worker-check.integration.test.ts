@@ -2,6 +2,7 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { project } from "@/shared/config/project";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = process.cwd();
@@ -63,6 +64,32 @@ describe("node .worker/worker.mjs --check", () => {
     expect({ status: result.status, stderr: result.stderr }).toMatchObject({
       status: 0,
     });
+  });
+
+  it("logs one JSON line naming the worker service in production without an OTLP endpoint", () => {
+    const result = check({
+      NODE_ENV: "production",
+      TARGET_ENV: undefined,
+      MAIL_PROVIDER: "console",
+      OTEL_EXPORTER_OTLP_ENDPOINT: undefined,
+      OTEL_SERVICE_NAME: undefined,
+      LOG_FORMAT: undefined,
+      LOG_LEVEL: "info",
+    });
+
+    expect({ status: result.status, stderr: result.stderr }).toMatchObject({
+      status: 0,
+    });
+    const lines = result.stdout
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line));
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        msg: "worker check passed",
+        service: `${project.slug}-worker`,
+      }),
+    );
   });
 
   it("does not connect to Redis", () => {

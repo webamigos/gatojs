@@ -14,6 +14,7 @@ export interface ShutdownSteps {
   closeQueues(): Promise<void>;
   disconnectPrisma(): Promise<void>;
   closeHttp(): Promise<void>;
+  flushLogSinks(): Promise<void>;
   flushTelemetry(): Promise<void>;
   exit(code: number): void;
 }
@@ -95,6 +96,7 @@ export function createShutdown(
     await step("closeQueues", () => steps.closeQueues());
     await step("disconnectPrisma", () => steps.disconnectPrisma());
     await step("closeHttp", () => steps.closeHttp());
+    await step("flushLogSinks", () => steps.flushLogSinks());
     await step("flushTelemetry", () => steps.flushTelemetry());
     return succeeded;
   }

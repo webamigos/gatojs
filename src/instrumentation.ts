@@ -7,8 +7,11 @@ export async function register() {
 
   const { verifyEnvOnStartup, processStartupIo, resolveTargetEnv } =
     await import("@gatojs/env");
-  const { moduleEnvSchemas } = await import("@/server-registry.generated");
+  const { moduleEnvSchemas, logSinks, gatoConfig } =
+    await import("@/server-registry.generated");
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
+  const { installLogging } = await import("@/shared/lib/logging-setup");
+  installLogging({ sinks: logSinks, config: gatoConfig });
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
