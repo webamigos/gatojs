@@ -22,6 +22,7 @@ const usersModule = {
   hasJobRuntime: false,
   hasDevtoolsTabs: true,
   hasMailAttachments: false,
+  hasLogSink: false,
   version: "1.0.0",
   locales: [],
 };

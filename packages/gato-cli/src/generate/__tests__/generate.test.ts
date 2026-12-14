@@ -349,6 +349,7 @@ describe("generate", () => {
         'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
         'export const authPlugins = enabledEntries([{ module: "auth", value: authAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [authModule, demoModule, notesModule], hooks: [] }, gatoConfig);",

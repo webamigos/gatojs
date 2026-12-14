@@ -41,6 +41,7 @@ export { gatoConfig };
 export const moduleEnvSchemas = enabledEntries([{ module: "devtools", value: devtoolsEnvSchema }, { module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "jobs", value: jobsEnvSchema }, { module: "storage", value: storageEnvSchema }], gatoConfig);
 export const authPlugins: never[] = [];
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);
+export const logSinks: never[] = [];
 export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "jobs", value: jobsEvents }, { module: "uploads", value: uploadsEvents }];
 export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "users", value: usersSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "jobs", value: jobsSubscribers }], gatoConfig);
 export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, storageModule, uploadsModule], hooks: [] }, gatoConfig);

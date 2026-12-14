@@ -78,6 +78,7 @@ const base = {
   hasJobRuntime: false,
   hasDevtoolsTabs: false,
   hasMailAttachments: false,
+  hasLogSink: false,
   version: "1.0.0",
   locales: [],
 };
@@ -100,6 +101,7 @@ const moduleRecord = fc.record({
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
   hasMailAttachments: fc.boolean(),
+  hasLogSink: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -122,6 +124,7 @@ const moduleRecordWithLocales = fc.record({
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
   hasMailAttachments: fc.boolean(),
+  hasLogSink: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });
@@ -148,6 +151,7 @@ describe("renderRegistry", () => {
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
+          hasLogSink: false,
           version: "1.0.0",
           locales: ["pl", "en"],
         },
@@ -269,6 +273,7 @@ describe("renderRegistry", () => {
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
+    hasLogSink: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -318,6 +323,7 @@ describe("renderRegistry", () => {
         'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
         'export const authPlugins = enabledEntries([{ module: "demo", value: demoAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [demoModule], hooks: [] }, gatoConfig);",
@@ -389,6 +395,7 @@ describe("renderRegistry", () => {
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
+          hasLogSink: false,
           version: "1.0.0",
           locales: [],
         },
@@ -790,6 +797,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       'export const moduleEnvSchemas = enabledEntries([{ module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "uploads", value: uploadsEnvSchema }], gatoConfig);',
       "export const authPlugins: never[] = [];",
       'export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);',
+      "export const logSinks: never[] = [];",
       'export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "uploads", value: uploadsEvents }];',
       'export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }], gatoConfig);',
       "export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, legalModule, uploadsModule], hooks: [] }, gatoConfig);",
@@ -840,6 +848,7 @@ describe("renderRegistry: modules.generated re-exports the server registry", () 
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
+          hasLogSink: false,
           hasSlots: true,
         },
       ],
@@ -973,6 +982,7 @@ describe("renderRegistry: the server registry exports gatoConfig", () => {
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
             hasMailAttachments: false,
+            hasLogSink: false,
           },
         ],
         BOTH,
@@ -1031,6 +1041,7 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         EMPTY_COMMAND_HOOKS,
@@ -1080,12 +1091,13 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
     expect(lines.slice(1, 3)).toEqual([EMPTY_CONFIG_IMPORT, CREATE_ENV_IMPORT]);
     const modulesLine = lines.indexOf(MODULES_REEXPORT);
 
-    expect(lines.slice(modulesLine, modulesLine + 15)).toEqual([
+    expect(lines.slice(modulesLine, modulesLine + 16)).toEqual([
       MODULES_REEXPORT,
       GATO_CONFIG_REEXPORT,
       'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
       "export const authPlugins: never[] = [];",
       'export const auditSinks = enabledEntries([{ module: "demo", value: demoAuditSink }], gatoConfig);',
+      "export const logSinks: never[] = [];",
       "export const moduleEvents: never[] = [];",
       "export const moduleSubscribers: never[] = [];",
       "export const moduleCommandHooks = commandHookRegistry({ modules: [demoModule], hooks: [] }, gatoConfig);",
@@ -1143,6 +1155,7 @@ describe("renderRegistry: gato.config", () => {
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
+    hasLogSink: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1162,6 +1175,7 @@ describe("renderRegistry: gato.config", () => {
     'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
     'export const authPlugins = enabledEntries([{ module: "demo", value: demoAuthPlugin }], gatoConfig);',
     'export const auditSinks = enabledEntries([{ module: "demo", value: demoAuditSink }], gatoConfig);',
+    "export const logSinks: never[] = [];",
     "export const moduleEvents: never[] = [];",
     "export const moduleSubscribers: never[] = [];",
     "export const moduleCommandHooks = commandHookRegistry({ modules: [demoModule], hooks: [] }, gatoConfig);",
@@ -1465,6 +1479,7 @@ describe("renderRegistry: gato.config", () => {
         "export const moduleEnvSchemas: never[] = [];",
         'export const authPlugins = enabledEntries([{ module: "alpha", value: alphaAuthPlugin }], gatoConfig);',
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule], hooks: [] }, gatoConfig);",
@@ -1499,6 +1514,7 @@ describe("renderRegistry: gato.config", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         'export const auditSinks = enabledEntries([{ module: "alpha", value: alphaAuditSink }], gatoConfig);',
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule], hooks: [] }, gatoConfig);",
@@ -1662,6 +1678,7 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
+    hasLogSink: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1788,6 +1805,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         'export const auditSinks = enabledEntries([{ module: "invoices", value: invoicesAuditSink }], gatoConfig);',
+        "export const logSinks: never[] = [];",
         'export const moduleEvents = [{ module: "invoices", value: invoicesEvents }];',
         'export const moduleSubscribers = enabledModuleEntries([{ module: "invoices", value: invoicesSubscribers }], gatoConfig);',
         "export const moduleCommandHooks = commandHookRegistry({ modules: [invoicesModule], hooks: [] }, gatoConfig);",
@@ -1818,6 +1836,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         'export const moduleEvents = [{ module: "alpha", value: alphaEvents }];',
         "export const moduleSubscribers: never[] = [];",
         EMPTY_COMMAND_HOOKS,
@@ -1851,6 +1870,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         'export const moduleSubscribers = enabledModuleEntries([{ module: "beta", value: betaSubscribers }], gatoConfig);',
         EMPTY_COMMAND_HOOKS,
@@ -2022,26 +2042,28 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         /^export const moduleEnvSchemas\b/,
       );
       expect(lines[auditSinksAt - 1]).toMatch(/^export const authPlugins\b/);
-      expect(lines[auditSinksAt + 1]).toMatch(/^export const moduleEvents\b/);
-      expect(lines[auditSinksAt + 2]).toMatch(
+      expect(lines[auditSinksAt + 1]).toMatch(/^export const logSinks\b/);
+      expect(lines[auditSinksAt + 2]).toMatch(/^export const moduleEvents\b/);
+      expect(lines[auditSinksAt + 3]).toMatch(
         /^export const moduleSubscribers\b/,
       );
-      expect(lines[auditSinksAt + 3]).toMatch(
+      expect(lines[auditSinksAt + 4]).toMatch(
         /^export const moduleCommandHooks\b/,
       );
-      expect(lines[auditSinksAt + 4]).toMatch(/^export const moduleSetups\b/);
-      expect(lines[auditSinksAt + 5]).toMatch(/^export const moduleJobs\b/);
-      expect(lines[auditSinksAt + 6]).toMatch(
+      expect(lines[auditSinksAt + 5]).toMatch(/^export const moduleSetups\b/);
+      expect(lines[auditSinksAt + 6]).toMatch(/^export const moduleJobs\b/);
+      expect(lines[auditSinksAt + 7]).toMatch(
         /^export const moduleSchedules\b/,
       );
-      expect(lines[auditSinksAt + 7]).toMatch(/^export const jobRuntimes\b/);
-      expect(lines[auditSinksAt + 8]).toMatch(
+      expect(lines[auditSinksAt + 8]).toMatch(/^export const jobRuntimes\b/);
+      expect(lines[auditSinksAt + 9]).toMatch(
         /^export const moduleMailAttachmentSources\b/,
       );
-      expect(lines[auditSinksAt + 9]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 10]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 11);
+      expect(lines[auditSinksAt + 10]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 11]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 12);
       for (const name of [
+        "logSinks",
         "moduleSetups",
         "moduleEvents",
         "moduleSubscribers",
@@ -2092,6 +2114,7 @@ describe("renderRegistry: moduleSetups", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         'export const moduleSubscribers = enabledModuleEntries([{ module: "notes", value: notesSubscribers }], gatoConfig);',
         "export const moduleCommandHooks = commandHookRegistry({ modules: [notesModule], hooks: [] }, gatoConfig);",
@@ -2125,6 +2148,7 @@ describe("renderRegistry: moduleSetups", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         EMPTY_COMMAND_HOOKS,
@@ -2333,6 +2357,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         EMPTY_COMMAND_HOOKS,
@@ -2372,6 +2397,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
             hasMailAttachments: false,
+            hasLogSink: false,
           },
           { name: "invoices", ...base, hasModuleTs: true, hasJobs: true },
         ],
@@ -2398,6 +2424,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         'export const moduleEnvSchemas = enabledEntries([{ module: "jobs", value: jobsEnvSchema }], gatoConfig);',
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [jobsModule, invoicesModule], hooks: [] }, gatoConfig);",
@@ -2468,6 +2495,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
+          hasLogSink: false,
         },
       ],
       BOTH,
@@ -3055,6 +3083,7 @@ describe("renderRegistry: moduleCommandHooks", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         'export const moduleCommandHooks = commandHookRegistry({ modules: [invoicesModule], hooks: [{ module: "invoices", value: invoicesCommandHooks }] }, gatoConfig);',
@@ -3087,6 +3116,7 @@ describe("renderRegistry: moduleCommandHooks", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         'export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [{ module: "alpha", value: alphaCommandHooks }] }, gatoConfig);',
@@ -3322,6 +3352,7 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     hasModuleTs: true,
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
+    hasLogSink: false,
   });
 
   it("with no module having devtools.ts it declares an empty list and imports no helper", () => {
