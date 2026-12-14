@@ -16,6 +16,7 @@ describe("constants", () => {
       maxArrayItems: 50,
       maxStringLength: 2000,
       maxEntryBytes: 32768,
+      maxObjectKeys: 100,
     });
   });
 });

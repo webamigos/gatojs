@@ -176,9 +176,7 @@ describe("installLogging: sinks", () => {
     installLogging({ sinks: [broken, healthy], config: {} });
     expect(() => logger.info("hello")).not.toThrow();
 
-    expect(stderr).toHaveBeenCalledWith(
-      'log sink "broken" failed: disk full\n',
-    );
+    expect(stderr).toHaveBeenCalledWith('log sink "broken" failed: Error\n');
     expect(healthy.records).toHaveLength(1);
   });
 

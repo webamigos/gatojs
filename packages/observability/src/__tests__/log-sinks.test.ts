@@ -259,7 +259,7 @@ describe("log sinks: failure isolation", () => {
 
     expect(m.records).toHaveLength(1);
     expect(output.stderr.mock.calls).toEqual([
-      ['log sink "datadog" failed: down\n'],
+      ['log sink "datadog" failed: Error\n'],
     ]);
     expect(output.stdout).not.toHaveBeenCalled();
   });
@@ -286,7 +286,7 @@ describe("log sinks: failure isolation", () => {
       ],
     ]);
     expect(output.stderr.mock.calls).toEqual([
-      ['log sink "datadog" failed: down\n'],
+      ['log sink "datadog" failed: Error\n'],
     ]);
   });
 
@@ -311,7 +311,7 @@ describe("log sinks: failure isolation", () => {
     }
 
     expect(output.stderr.mock.calls).toEqual([
-      ['log sink "datadog" failed: later\n'],
+      ['log sink "datadog" failed: Error\n'],
     ]);
     expect(unhandled).not.toHaveBeenCalled();
   });
@@ -354,7 +354,7 @@ describe("log sinks: failure isolation", () => {
       createLogger("acme").info("i");
 
       expect(output.stderr.mock.calls).toEqual([
-        [`log sink "${name}" failed: down\n`],
+        [`log sink "${name}" failed: Error\n`],
       ]);
       output.stderr.mockClear();
     },

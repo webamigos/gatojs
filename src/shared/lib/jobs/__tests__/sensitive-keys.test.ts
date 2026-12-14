@@ -49,6 +49,7 @@ describe("isSensitiveKey", () => {
     "cookie",
     "sessionId",
     "SessionId",
+    "pass",
   ])("%s jest wrażliwy", (key) => {
     expect(isSensitiveKey(key)).toBe(true);
   });
@@ -61,7 +62,6 @@ describe("isSensitiveKey", () => {
     "key",
     "organizationId",
     "tok",
-    "pass",
   ])("%s nie jest wrażliwy", (key) => {
     expect(isSensitiveKey(key)).toBe(false);
   });

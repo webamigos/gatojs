@@ -24,7 +24,13 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 
 ## Security hardening
 
-Redaction limits and patterns were tightened after review.
+A security review of the logger tightened redaction before release:
+
+- Patterns run on a bounded window of each string (`maxStringLength` plus the longest secret plus 512 characters), and every quantifier is bounded, so a very long log value can no longer stall the process.
+- More secret shapes are redacted: `Bearer` tokens, the `better-auth.session_token` cookie, and the values of `token=`, `api_key=`, `access_token=`, `secret=` and `password=` (query strings and libpq strings). Email addresses used as object keys are masked.
+- Keys containing `pass`, `pwd` or `credential`, or ending in `_key`, `-key` or `Key`, are sensitive; plain `key`, `keys` and `keyboard` are not.
+- Objects and Maps keep at most 100 keys plus a `"[TRUNCATED]"` count; `Buffer` and `Uint8Array` values print as `[Binary <n> bytes]`; each attribute is capped in bytes.
+- A log sink that logs through the logger no longer recurses, and a failing sink prints only the error name on stderr.
 
 ## Follow-ups
 

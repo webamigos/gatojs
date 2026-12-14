@@ -6,19 +6,29 @@ export const REDACTED = "[REDACTED]";
 export const REDACTION_LIMITS = {
   maxDepth: 6,
   maxArrayItems: 50,
+  maxObjectKeys: 100,
   maxStringLength: 2000,
   maxEntryBytes: 32768,
 } as const;
 
+const TRUNCATED_KEY = "[TRUNCATED]";
+// WHY: patterns read this far past the cut, so an address or token that crosses it is still
+// replaced, while a huge string costs no more than a short one.
+const SCAN_MARGIN = 512;
 const MINIMUM_SECRET_LENGTH = 8;
-const JWT_PATTERN = /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g;
-const URL_USER_INFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
+const AT_SIGN = /@/;
+const JWT_PATTERN = /\beyJ[\w-]{1,4096}\.[\w-]{1,4096}\.[\w-]{1,4096}/g;
+const URL_USER_INFO_PATTERN =
+  /(\b[a-z][a-z0-9+.-]{0,31}:\/\/)[^\s/@]{1,4096}@/gi;
+const BEARER_PATTERN = /\b(Bearer )[\w.~+/=-]{1,4096}/gi;
+const SECRET_PARAMETER_PATTERN =
+  /(?<![\w.])((?:better-auth\.session_token|access_token|api_key|token|secret|password)=)[^\s&;]{1,4096}/gi;
 // WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
 // a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
-export const EMAIL_PATTERN = /[\w.+-]+@[\w.-]+\.[\w-]+/g;
+export const EMAIL_PATTERN = /[\w.+-]{1,64}@[\w.-]{1,253}\.[\w-]{1,63}/g;
 // WHY: the domain sits in a lookahead so the next address can start inside it ("a@b.c@d.e");
 // consuming it hid that address from the first pass and made a second pass mask more.
-const EMAIL_LOCAL_PART_PATTERN = /[\w.+-]+@(?=[\w.-]+\.[\w-])/g;
+const EMAIL_LOCAL_PART_PATTERN = /[\w.+-]{1,64}@(?=[\w.-]{1,253}\.[\w-])/g;
 
 export type RedactOptions = {
   secretValues?: ReadonlyMap<string, string>;
@@ -43,20 +53,22 @@ function escapeForPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function secretValuePattern(
-  secretValues: ReadonlyMap<string, string>,
-): RegExp | null {
-  const values = [...secretValues.keys()]
+function longestFirst(secretValues: ReadonlyMap<string, string>): string[] {
+  return [...secretValues.keys()]
     .filter((value) => value.length > 0)
     .sort((left, right) => right.length - left.length);
+}
+
+function secretValuePattern(values: readonly string[]): RegExp | null {
   if (values.length === 0) {
     return null;
   }
   return new RegExp(values.map(escapeForPattern).join("|"), "g");
 }
 
-function truncateString(text: string): string {
-  const overflow = text.length - REDACTION_LIMITS.maxStringLength;
+function truncateString(text: string, unscannedLength: number): string {
+  const overflow =
+    text.length + unscannedLength - REDACTION_LIMITS.maxStringLength;
   if (overflow <= 0) {
     return text;
   }
@@ -73,27 +85,35 @@ function toIsoString(date: Date): string {
 
 export function redact(value: unknown, options: RedactOptions = {}): unknown {
   const secretValues = options.secretValues ?? new Map<string, string>();
-  const secretPattern = secretValuePattern(secretValues);
+  const secrets = longestFirst(secretValues);
+  const secretPattern = secretValuePattern(secrets);
+  const scanLength =
+    REDACTION_LIMITS.maxStringLength + (secrets[0]?.length ?? 0) + SCAN_MARGIN;
   const ancestors = new Set<object>();
 
-  function redactString(text: string): string {
-    const withoutSecrets = secretPattern
+  function replaceSecretValues(text: string): string {
+    return secretPattern
       ? text.replace(
           secretPattern,
           (match) => `[REDACTED:${secretValues.get(match)}]`,
         )
       : text;
-    return truncateString(
-      maskAddresses(
-        withoutSecrets
-          .replace(JWT_PATTERN, "[REDACTED:JWT]")
-          .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@"),
-      ),
+  }
+
+  function redactString(text: string): string {
+    const scanned = text.slice(0, scanLength);
+    const redacted = maskAddresses(
+      replaceSecretValues(scanned)
+        .replace(JWT_PATTERN, "[REDACTED:JWT]")
+        .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@")
+        .replace(BEARER_PATTERN, "$1[REDACTED]")
+        .replace(SECRET_PARAMETER_PATTERN, "$1[REDACTED]"),
     );
+    return truncateString(redacted, text.length - scanned.length);
   }
 
   function maskAddresses(text: string): string {
-    return options.maskEmails
+    return options.maskEmails && AT_SIGN.test(text)
       ? text.replace(EMAIL_LOCAL_PART_PATTERN, maskEmail)
       : text;
   }
@@ -111,20 +131,26 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     entries: [string, unknown][],
     visitChild: (child: unknown) => unknown,
   ): Record<string, unknown> {
-    return Object.fromEntries(
-      entries.map(([key, entry]) => [
-        key,
+    const kept = entries.slice(0, REDACTION_LIMITS.maxObjectKeys);
+    const record = Object.fromEntries(
+      kept.map(([key, entry]) => [
+        maskAddresses(key),
         isSensitiveKey(key, options.sensitiveKeys)
           ? REDACTED
           : visitChild(entry),
       ]),
     );
+    const dropped = entries.length - kept.length;
+    return dropped > 0 ? { ...record, [TRUNCATED_KEY]: dropped } : record;
   }
 
   function redactContainer(item: object, depth: number): unknown {
     const visitChild = (child: unknown) => visit(child, depth + 1);
     if (item instanceof Date) {
       return toIsoString(item);
+    }
+    if (item instanceof Uint8Array) {
+      return `[Binary ${item.byteLength} bytes]`;
     }
     if (item instanceof Error) {
       return redactRecord(
