@@ -75,6 +75,7 @@ type AsyncStep =
   | "closeQueues"
   | "disconnectPrisma"
   | "closeHttp"
+  | "flushLogSinks"
   | "flushTelemetry";
 
 function fakeSteps(
@@ -113,6 +114,7 @@ function fakeSteps(
     closeQueues: step("closeQueues"),
     disconnectPrisma: step("disconnectPrisma"),
     closeHttp: step("closeHttp"),
+    flushLogSinks: step("flushLogSinks"),
     flushTelemetry: step("flushTelemetry"),
     exit: (code) => {
       calls.push(`exit:${code}`);
@@ -131,7 +133,7 @@ afterEach(() => {
 });
 
 describe("createShutdown: order", () => {
-  it("runs health, relay, workers, failed reports, queues, Prisma, HTTP, telemetry, then exits 0", async () => {
+  it("runs health, relay, workers, failed reports, queues, Prisma, HTTP, log sinks, telemetry, then exits 0", async () => {
     const calls: string[] = [];
     const shutdown = createShutdown(fakeSteps(calls), {
       timeoutMs: 1000,
@@ -149,6 +151,7 @@ describe("createShutdown: order", () => {
       "closeQueues",
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:0",
     ]);
@@ -204,6 +207,7 @@ describe("createShutdown: order", () => {
       "closeQueues",
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:0",
     ]);
@@ -244,6 +248,70 @@ describe("createShutdown: order", () => {
   });
 });
 
+describe("createShutdown: log sinks", () => {
+  it("flushes the log sinks after closing HTTP and before telemetry", async () => {
+    const calls: string[] = [];
+    const http = deferred();
+    const shutdown = createShutdown(
+      fakeSteps(calls, { waits: { closeHttp: http.promise } }),
+      { timeoutMs: 1000, log: recordingLogger() },
+    );
+
+    const done = shutdown("SIGTERM");
+    await flush();
+    expect(calls).not.toContain("flushLogSinks");
+    http.resolve();
+    await done;
+
+    expect(calls.slice(-3)).toStrictEqual([
+      "flushLogSinks",
+      "flushTelemetry",
+      "exit:0",
+    ]);
+  });
+
+  it("waits for the log sink flush before flushing telemetry", async () => {
+    const calls: string[] = [];
+    const sinks = deferred();
+    const shutdown = createShutdown(
+      fakeSteps(calls, { waits: { flushLogSinks: sinks.promise } }),
+      { timeoutMs: 1000, log: recordingLogger() },
+    );
+
+    const done = shutdown("SIGTERM");
+    await flush();
+    expect(calls.at(-1)).toBe("flushLogSinks");
+    sinks.resolve();
+    await done;
+
+    expect(calls.slice(-2)).toStrictEqual(["flushTelemetry", "exit:0"]);
+  });
+
+  it("logs a failing log sink flush, still flushes telemetry and exits 1", async () => {
+    const calls: string[] = [];
+    const log = recordingLogger();
+    const shutdown = createShutdown(
+      fakeSteps(calls, { failing: { flushLogSinks: new Error("x") } }),
+      { timeoutMs: 1000, log },
+    );
+
+    await shutdown("SIGTERM");
+
+    expect(calls.slice(-3)).toStrictEqual([
+      "flushLogSinks",
+      "flushTelemetry",
+      "exit:1",
+    ]);
+    expect(log.entries.filter((entry) => entry.level === "error")).toEqual([
+      {
+        level: "error",
+        message: "shutdown step failed",
+        attributes: { step: "flushLogSinks", error: "x" },
+      },
+    ]);
+  });
+});
+
 describe("createShutdown: worker timeout", () => {
   it("cancels jobs and forces close only after the timeout when a worker does not close", async () => {
     vi.useFakeTimers();
@@ -272,11 +340,12 @@ describe("createShutdown: worker timeout", () => {
     expect(cancel).toBeGreaterThan(-1);
     expect(forced).toBeGreaterThan(cancel);
     expect(calls.indexOf("waitForFailedReports")).toBeGreaterThan(forced);
-    expect(calls.slice(-6)).toStrictEqual([
+    expect(calls.slice(-7)).toStrictEqual([
       "waitForFailedReports",
       "closeQueues",
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:0",
     ]);
@@ -353,9 +422,10 @@ describe("createShutdown: failing steps", () => {
 
     await shutdown("SIGTERM");
 
-    expect(calls.slice(-4)).toStrictEqual([
+    expect(calls.slice(-5)).toStrictEqual([
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:1",
     ]);
@@ -384,6 +454,7 @@ describe("createShutdown: failing steps", () => {
       "closeQueues",
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:1",
     ]);
@@ -421,11 +492,12 @@ describe("createShutdown: failing steps", () => {
 
     await shutdown("SIGTERM");
 
-    expect(calls.slice(-6)).toStrictEqual([
+    expect(calls.slice(-7)).toStrictEqual([
       "waitForFailedReports",
       "closeQueues",
       "disconnectPrisma",
       "closeHttp",
+      "flushLogSinks",
       "flushTelemetry",
       "exit:1",
     ]);
@@ -465,6 +537,7 @@ describe("createShutdown: step names in the error log", () => {
     "closeQueues",
     "disconnectPrisma",
     "closeHttp",
+    "flushLogSinks",
     "flushTelemetry",
   ] as const)("names %s when it fails", async (step) => {
     const calls: string[] = [];

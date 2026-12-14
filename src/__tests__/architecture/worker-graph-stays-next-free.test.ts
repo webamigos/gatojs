@@ -413,6 +413,38 @@ describe("findWorkerGraphViolations", () => {
     ]);
   });
 
+  it("flags a module log-sink.ts importing next/headers through the server registry that lists it", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { logSink as billingLogSink } from "@/features/billing/log-sink";\nexport const logSinks = [billingLogSink];\n',
+    );
+    write(
+      "src/features/billing/log-sink.ts",
+      'import { headers } from "next/headers";\nexport const logSink = { name: "billing", write: headers };\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([
+      "src/server-registry.generated.ts reaches next/headers via src/server-registry.generated.ts → src/features/billing/log-sink.ts",
+    ]);
+  });
+
+  it("passes a module log-sink.ts that imports only the logger entry", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { logSink as billingLogSink } from "@/features/billing/log-sink";\nexport const logSinks = [billingLogSink];\n',
+    );
+    write(
+      "src/features/billing/log-sink.ts",
+      'import { defineLogSink } from "@/shared/lib/logger";\nexport const logSink = defineLogSink({ name: "billing", write: () => undefined });\n',
+    );
+    write(
+      "src/shared/lib/logger.ts",
+      "export const defineLogSink = <T>(sink: T) => sink;\n",
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
   it("passes a gato.config.ts that imports only the gato-config helpers", () => {
     write(
       "src/server-registry.generated.ts",

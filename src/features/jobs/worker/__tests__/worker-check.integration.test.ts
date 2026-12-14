@@ -65,6 +65,32 @@ describe("node .worker/worker.mjs --check", () => {
     });
   });
 
+  it("logs one JSON line naming the worker service in production without an OTLP endpoint", () => {
+    const result = check({
+      NODE_ENV: "production",
+      TARGET_ENV: undefined,
+      MAIL_PROVIDER: "console",
+      OTEL_EXPORTER_OTLP_ENDPOINT: undefined,
+      OTEL_SERVICE_NAME: undefined,
+      LOG_FORMAT: undefined,
+      LOG_LEVEL: "info",
+    });
+
+    expect({ status: result.status, stderr: result.stderr }).toMatchObject({
+      status: 0,
+    });
+    const lines = result.stdout
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line));
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        msg: "worker check passed",
+        service: "gato-project-worker",
+      }),
+    );
+  });
+
   it("does not connect to Redis", () => {
     const result = check({ REDIS_URL: "redis://127.0.0.1:1/15" });
 
