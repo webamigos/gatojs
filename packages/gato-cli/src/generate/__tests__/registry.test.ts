@@ -1091,7 +1091,7 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
     expect(lines.slice(1, 3)).toEqual([EMPTY_CONFIG_IMPORT, CREATE_ENV_IMPORT]);
     const modulesLine = lines.indexOf(MODULES_REEXPORT);
 
-    expect(lines.slice(modulesLine, modulesLine + 15)).toEqual([
+    expect(lines.slice(modulesLine, modulesLine + 16)).toEqual([
       MODULES_REEXPORT,
       GATO_CONFIG_REEXPORT,
       'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
