@@ -13,7 +13,9 @@ export const REDACTION_LIMITS = {
 const MINIMUM_SECRET_LENGTH = 8;
 const JWT_PATTERN = /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 const URL_USER_INFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
-export const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+// WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
+// a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
+export const EMAIL_PATTERN = /[\w.+-]+@[\w.-]+\.[\w-]+/g;
 
 export type RedactOptions = {
   secretValues?: ReadonlyMap<string, string>;
