@@ -318,6 +318,14 @@ When OpenTelemetry is on (`OTEL_EXPORTER_OTLP_ENDPOINT`), `enqueueJob` stores th
 the job it enqueued, and the jobs and events that job caused show as one trace. With telemetry off the envelope carries no
 trace. Span attributes are the job name, id, attempt and organization id, never the payload.
 
+## Logs
+
+The worker uses the same logger as the Next server: `LOG_LEVEL` and `LOG_FORMAT` apply, entries are redacted before any
+output, and without `OTEL_EXPORTER_OTLP_ENDPOINT` the worker image (`NODE_ENV=production`) prints one JSON object per line to
+stdout. The worker installs the log sinks from `src/features/<x>/log-sink.ts` and `logging.redactKeys` at start, and awaits
+each sink's `flush` on shutdown, before the telemetry flush. A log sink runs in the worker, so it follows the
+[Next-free rule](#the-next-free-rule).
+
 ## Changing a payload
 
 BullMQ and the outbox keep jobs written by the previous release. The consumer parses the envelope strictly and the

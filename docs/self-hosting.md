@@ -213,6 +213,14 @@ The development console ([`21-dev-console.md`](21-dev-console.md)) is not part o
 a stub, `npm run check:devtools-stripped` fails the image build if any of it remains, and every `/api/gato/devtools/*` route and
 `/gato-devtools` answer `404` whatever `TARGET_ENV`, `GATO_DEVTOOLS` or cookies are set. There is nothing to configure or to close.
 
+## Logs
+
+The app writes one JSON object per line to stdout, so `docker compose logs`, Railway and `kubectl logs` show it with no
+setup. `LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`; default `info`) filters every output, and a bad value stops
+startup. `LOG_FORMAT` (`pretty`, `json`, `none`) overrides the output; with `OTEL_EXPORTER_OTLP_ENDPOINT` set the default
+is `none` and entries go to OTLP only. Entries are redacted before they are written: secrets, tokens and email addresses.
+`LOG_FORMAT=none` without an endpoint writes logs nowhere. The Next app does not flush log sinks on SIGTERM yet.
+
 ## Files (`storage`, used by `uploads`)
 
 - **Local volume** (default, `STORAGE_PROVIDER=local`): files live in the named volume `uploads` at

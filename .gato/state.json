@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.111.2",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 17,
+  "gatoFormat": 18,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -93,10 +93,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.67.0",
+      "version": "0.68.0",
       "manifest": {
         "name": "core",
-        "version": "0.67.0",
+        "version": "0.68.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -336,13 +336,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.11.0",
+      "version": "0.12.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.11.0",
+        "version": "0.12.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.66.0",
+        "requiresCore": ">=0.68.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",

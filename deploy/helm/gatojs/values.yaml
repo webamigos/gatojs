@@ -23,6 +23,7 @@ env:
   MAIL_PROVIDER: smtp
   AUTH_PUBLIC_SIGNUP: "false"
   MULTI_ORG: "false"
+  # debug, info, warn, error or silent. Without OTEL_EXPORTER_OTLP_ENDPOINT, logs are JSON on stdout (LOG_FORMAT overrides).
   LOG_LEVEL: info
 
 storage:

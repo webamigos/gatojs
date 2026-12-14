@@ -23,7 +23,7 @@ The `uploads` module in version `0.1.0` stored files only in an S3-compatible st
 
 - S3 as the default provider: a fresh project should work with no cloud account and no extra service, with the same reasoning as Ragen's ADR-27 (spec §1).
 - Ragen's variable names (`S3_ENDPOINT_URL`, `S3_BUCKET_NAME`): they add nothing, and renaming would touch documentation, CI and e2e (spec §2 and §4.1).
-- A log warning instead of a rule for `local` in production outside Railway: per [ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md), `logger` in production without `OTEL_EXPORTER_OTLP_ENDPOINT` writes nowhere, so the warning would be invisible (spec §4.3).
+- A log warning instead of a rule for `local` in production outside Railway: a warning is only a log line that an operator may not read, and it does not stop a bad configuration ([ADR-96](96-logs-go-to-stdout-are-redacted-once-and-modules-add-sinks.md); spec §4.3).
 - Any `STORAGE_LOCAL_PATH` outside Railway, also a relative one, as proof of a deliberate directory choice (a row of the behaviour table in the plan, Task 3): `wa create` writes the example `./volumes/uploads` into `.env`, so a demand for an explicit path would be met with no administrator decision, and `node .next/standalone/server.js` resolves that path from `.next/standalone`, which the next `next build` deletes (R19).
 - A general "seams" mechanism like Ragen's `STORAGE_SEAM`: with one switch it would be overkill (spec §2).
 
