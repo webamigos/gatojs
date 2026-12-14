@@ -1,4 +1,11 @@
+import { context, isSpanContextValid, trace } from "@opentelemetry/api";
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
+import {
+  formatJsonLine,
+  resolveLogFormat,
+  resolveLogThreshold,
+  type LogLevel,
+} from "./log-output";
 import { normalizeAttributes } from "./normalize-attributes";
 
 export type LogAttributes = Record<string, unknown>;
@@ -25,45 +32,82 @@ function consoleMethodFor(severity: SeverityNumber) {
   return console.log;
 }
 
-const CONSOLE_LEVELS: Record<string, SeverityNumber> = {
+const LEVEL_RANK: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+};
+
+function passesThreshold(level: LogLevel): boolean {
+  const threshold = resolveLogThreshold(process.env.LOG_LEVEL);
+  return threshold !== "silent" && LEVEL_RANK[level] >= LEVEL_RANK[threshold];
+}
+
+function activeSpanIds(): { traceId?: string; spanId?: string } {
+  const spanContext = trace.getSpanContext(context.active());
+  if (spanContext === undefined || !isSpanContextValid(spanContext)) {
+    return {};
+  }
+  return { traceId: spanContext.traceId, spanId: spanContext.spanId };
+}
+
+export interface CreateLoggerOptions {
+  redact?: (
+    message: string,
+    attributes: LogAttributes | undefined,
+  ) => { message: string; attributes: LogAttributes | undefined };
+}
+
+const SEVERITIES: Record<LogLevel, SeverityNumber> = {
   debug: SeverityNumber.DEBUG,
   info: SeverityNumber.INFO,
   warn: SeverityNumber.WARN,
   error: SeverityNumber.ERROR,
 };
 
-function printsAtSeverity(severity: SeverityNumber): boolean {
-  const level = process.env.LOG_LEVEL;
-  if (level === "silent") {
-    return false;
-  }
-  const threshold =
-    level !== undefined && Object.hasOwn(CONSOLE_LEVELS, level)
-      ? CONSOLE_LEVELS[level]
-      : undefined;
-  return threshold === undefined || severity >= threshold;
-}
-
-export function createLogger(scope: string): Logger {
+export function createLogger(
+  scope: string,
+  options: CreateLoggerOptions = {},
+): Logger {
   const otelLogger = logs.getLogger(scope);
-  const isDev = process.env.NODE_ENV !== "production";
-  const hasOtlpEndpoint = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
-  const printsToConsole = isDev && !hasOtlpEndpoint;
 
   function emit(
-    severity: SeverityNumber,
-    severityText: string,
-    message: string,
-    attributes?: LogAttributes,
+    level: LogLevel,
+    rawMessage: string,
+    rawAttributes?: LogAttributes,
   ) {
+    if (!passesThreshold(level)) {
+      return;
+    }
+    const { message, attributes } = options.redact
+      ? options.redact(rawMessage, rawAttributes)
+      : { message: rawMessage, attributes: rawAttributes };
+    const severity = SEVERITIES[level];
+    const severityText = level.toUpperCase();
+    const normalized = normalizeAttributes(attributes);
+
     otelLogger.emit({
       severityNumber: severity,
       severityText,
       body: message,
-      attributes: normalizeAttributes(attributes),
+      attributes: normalized,
     });
 
-    if (printsToConsole && printsAtSeverity(severity)) {
+    const format = resolveLogFormat(process.env);
+    if (format === "json") {
+      const service = process.env.OTEL_SERVICE_NAME?.trim() || scope;
+      process.stdout.write(
+        formatJsonLine({
+          time: new Date().toISOString(),
+          level,
+          message,
+          service,
+          attributes: normalized,
+          ...activeSpanIds(),
+        }),
+      );
+    } else if (format === "pretty") {
       consoleMethodFor(severity)(
         `[${severityText}] ${message}`,
         ...(attributes !== undefined ? [attributes] : []),
@@ -72,13 +116,9 @@ export function createLogger(scope: string): Logger {
   }
 
   return {
-    debug: (message, attributes) =>
-      emit(SeverityNumber.DEBUG, "DEBUG", message, attributes),
-    info: (message, attributes) =>
-      emit(SeverityNumber.INFO, "INFO", message, attributes),
-    warn: (message, attributes) =>
-      emit(SeverityNumber.WARN, "WARN", message, attributes),
-    error: (message, attributes) =>
-      emit(SeverityNumber.ERROR, "ERROR", message, attributes),
+    debug: (message, attributes) => emit("debug", message, attributes),
+    info: (message, attributes) => emit("info", message, attributes),
+    warn: (message, attributes) => emit("warn", message, attributes),
+    error: (message, attributes) => emit("error", message, attributes),
   };
 }
