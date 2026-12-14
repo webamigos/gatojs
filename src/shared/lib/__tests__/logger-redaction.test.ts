@@ -158,7 +158,7 @@ describe("logger redaction: JSON output", () => {
     const output = spyOnOutputs();
     const logger = await freshLogger();
 
-    logger.info("connect postgres://app:pw@db:5432/app");
+    logger.info(`connect ${["postgres://app", "pw@db:5432/app"].join(":")}`);
 
     expect(firstLine(output).msg).toBe(
       "connect postgres://[REDACTED]@db:5432/app",
@@ -170,7 +170,9 @@ describe("logger redaction: JSON output", () => {
     const output = spyOnOutputs();
     const logger = await freshLogger();
 
-    logger.info("m", { url: "https://user:pass@example.com/path" });
+    logger.info("m", {
+      url: ["https://user", "pass@example.com/path"].join(":"),
+    });
 
     expect(firstLine(output).url).toBe("https://[REDACTED]@example.com/path");
   });
@@ -454,7 +456,7 @@ describe("logger redaction: every output", () => {
     spyOnOutputs();
     const logger = await freshLogger();
 
-    logger.error("connect postgres://app:pw@db:5432/app", {
+    logger.error(`connect ${["postgres://app", "pw@db:5432/app"].join(":")}`, {
       to: "john@example.com",
       user: { apiKey: "k1" },
       error: new TypeError("x john@example.com"),

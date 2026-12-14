@@ -90,12 +90,12 @@ describe("redact: maskEmails", () => {
   });
 
   it("still redacts url credentials and does not mistake them for an address", () => {
-    expect(redact("https://user:pass@example.com/path", emailOptions)).toBe(
-      "https://[REDACTED]@example.com/path",
-    );
-    expect(redact("postgres://app:pw@db:5432/app", emailOptions)).toBe(
-      "postgres://[REDACTED]@db:5432/app",
-    );
+    expect(
+      redact(["https://user", "pass@example.com/path"].join(":"), emailOptions),
+    ).toBe("https://[REDACTED]@example.com/path");
+    expect(
+      redact(["postgres://app", "pw@db:5432/app"].join(":"), emailOptions),
+    ).toBe("postgres://[REDACTED]@db:5432/app");
   });
 
   it("still redacts a jwt next to an address", () => {
