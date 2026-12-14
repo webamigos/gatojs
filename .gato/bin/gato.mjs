@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16, 17];
+var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16, 17, 18];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1270,7 +1270,8 @@ var SUPPORTED_BASE_FORMATS = [
   14,
   15,
   16,
-  17
+  17,
+  18
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21254,6 +21255,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const withAuth = modules.filter((m) => m.hasAuth);
   const withAuthClient = modules.filter((m) => m.hasAuthClient);
   const withAuditSink = modules.filter((m) => m.hasAuditSink);
+  const withLogSink = modules.filter((m) => m.hasLogSink);
   const withEvents = modules.filter((m) => m.hasEvents);
   const withSubscribers = modules.filter((m) => m.hasSubscribers);
   const withCommandHooks = modules.filter((m) => m.hasCommandHooks);
@@ -21302,7 +21304,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     options,
     usedHelpers({
       applyGatoConfig: false,
-      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withJobRuntime.length > 0,
+      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0,
       enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
       gatoBrandingOf: false
     })
@@ -21323,6 +21325,9 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ),
     ...withAuditSink.map(
       (m) => `import { auditSink as ${identifier(m.name, "AuditSink")} } from "@/features/${m.name}/audit-sink";`
+    ),
+    ...withLogSink.map(
+      (m) => `import { logSink as ${identifier(m.name, "LogSink")} } from "@/features/${m.name}/log-sink";`
     ),
     ...withEvents.map(
       (m) => `import { events as ${identifier(m.name, "Events")} } from "@/features/${m.name}/events";`
@@ -21359,6 +21364,10 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     enabledList(
       "auditSinks",
       withAuditSink.map((m) => entry(m, identifier(m.name, "AuditSink")))
+    ),
+    enabledList(
+      "logSinks",
+      withLogSink.map((m) => entry(m, identifier(m.name, "LogSink")))
     ),
     moduleEntries(
       "moduleEvents",
@@ -21859,6 +21868,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasAuth: await exists(join6(base, "auth.ts")),
     hasAuthClient: await exists(join6(base, "auth-client.ts")),
     hasAuditSink: await exists(join6(base, "audit-sink.ts")),
+    hasLogSink: await exists(join6(base, "log-sink.ts")),
     hasEvents: await exists(join6(base, "events.ts")),
     hasSubscribers: await exists(join6(base, "subscribers.ts")),
     hasCommandHooks: await exists(join6(base, "command-hooks.ts")),

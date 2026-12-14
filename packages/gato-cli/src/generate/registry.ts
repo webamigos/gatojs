@@ -5,6 +5,7 @@ export type RegistryModule = {
   hasAuth: boolean;
   hasAuthClient: boolean;
   hasAuditSink: boolean;
+  hasLogSink: boolean;
   hasEvents: boolean;
   hasSubscribers: boolean;
   hasCommandHooks: boolean;
@@ -151,6 +152,7 @@ export function renderRegistry(
   const withAuth = modules.filter((m) => m.hasAuth);
   const withAuthClient = modules.filter((m) => m.hasAuthClient);
   const withAuditSink = modules.filter((m) => m.hasAuditSink);
+  const withLogSink = modules.filter((m) => m.hasLogSink);
   const withEvents = modules.filter((m) => m.hasEvents);
   const withSubscribers = modules.filter((m) => m.hasSubscribers);
   const withCommandHooks = modules.filter((m) => m.hasCommandHooks);
@@ -209,6 +211,7 @@ export function renderRegistry(
         withEnv.length > 0 ||
         withAuth.length > 0 ||
         withAuditSink.length > 0 ||
+        withLogSink.length > 0 ||
         withJobRuntime.length > 0,
       enabledModuleEntries:
         withSubscribers.length > 0 ||
@@ -237,6 +240,10 @@ export function renderRegistry(
     ...withAuditSink.map(
       (m) =>
         `import { auditSink as ${identifier(m.name, "AuditSink")} } from "@/features/${m.name}/audit-sink";`,
+    ),
+    ...withLogSink.map(
+      (m) =>
+        `import { logSink as ${identifier(m.name, "LogSink")} } from "@/features/${m.name}/log-sink";`,
     ),
     ...withEvents.map(
       (m) =>
@@ -280,6 +287,10 @@ export function renderRegistry(
     enabledList(
       "auditSinks",
       withAuditSink.map((m) => entry(m, identifier(m.name, "AuditSink"))),
+    ),
+    enabledList(
+      "logSinks",
+      withLogSink.map((m) => entry(m, identifier(m.name, "LogSink"))),
     ),
     moduleEntries(
       "moduleEvents",
