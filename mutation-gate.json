@@ -23,6 +23,7 @@
     "scripts/gato/ratchet/",
     "src/features/devtools/services/",
     "src/shared/lib/redaction/",
+    "src/shared/lib/logger.ts",
     "src/shared/lib/mail/attachments.ts",
     "src/shared/lib/mail/override.ts",
     "src/shared/lib/mail/queue.ts"
