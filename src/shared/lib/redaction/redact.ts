@@ -1,3 +1,4 @@
+import { maskEmail } from "./mask-email";
 import { isSensitiveKey } from "./sensitive-keys";
 
 export const REDACTED = "[REDACTED]";
@@ -12,9 +13,14 @@ export const REDACTION_LIMITS = {
 const MINIMUM_SECRET_LENGTH = 8;
 const JWT_PATTERN = /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 const URL_USER_INFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
+// WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
+// a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
+export const EMAIL_PATTERN = /[\w.+-]+@[\w.-]+\.[\w-]+/g;
 
 export type RedactOptions = {
   secretValues?: ReadonlyMap<string, string>;
+  maskEmails?: boolean;
+  sensitiveKeys?: readonly string[];
 };
 
 export function secretValuesFromEnv(
@@ -75,10 +81,16 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
         )
       : text;
     return truncateString(
-      withoutSecrets
-        .replace(JWT_PATTERN, "[REDACTED:JWT]")
-        .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@"),
+      maskAddresses(
+        withoutSecrets
+          .replace(JWT_PATTERN, "[REDACTED:JWT]")
+          .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@"),
+      ),
     );
+  }
+
+  function maskAddresses(text: string): string {
+    return options.maskEmails ? text.replace(EMAIL_PATTERN, maskEmail) : text;
   }
 
   function redactArray(
@@ -97,7 +109,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     return Object.fromEntries(
       entries.map(([key, entry]) => [
         key,
-        isSensitiveKey(key) ? REDACTED : visitChild(entry),
+        isSensitiveKey(key, options.sensitiveKeys)
+          ? REDACTED
+          : visitChild(entry),
       ]),
     );
   }
