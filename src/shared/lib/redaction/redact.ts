@@ -16,6 +16,9 @@ const URL_USER_INFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
 // WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
 // a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
 export const EMAIL_PATTERN = /[\w.+-]+@[\w.-]+\.[\w-]+/g;
+// WHY: the domain sits in a lookahead so the next address can start inside it ("a@b.c@d.e");
+// consuming it hid that address from the first pass and made a second pass mask more.
+const EMAIL_LOCAL_PART_PATTERN = /[\w.+-]+@(?=[\w.-]+\.[\w-])/g;
 
 export type RedactOptions = {
   secretValues?: ReadonlyMap<string, string>;
@@ -90,7 +93,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
   }
 
   function maskAddresses(text: string): string {
-    return options.maskEmails ? text.replace(EMAIL_PATTERN, maskEmail) : text;
+    return options.maskEmails
+      ? text.replace(EMAIL_LOCAL_PART_PATTERN, maskEmail)
+      : text;
   }
 
   function redactArray(
