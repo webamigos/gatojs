@@ -18,6 +18,7 @@ const base = {
   hasJobRuntime: false,
   hasDevtoolsTabs: false,
   hasMailAttachments: false,
+  hasLogSink: false,
   version: "1.0.0",
   locales: [],
 };

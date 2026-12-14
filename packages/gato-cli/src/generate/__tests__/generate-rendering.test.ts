@@ -160,6 +160,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const moduleEnvSchemas = enabledEntries([{ module: "beta", value: betaEnvSchema }], gatoConfig);',
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule], hooks: [] }, gatoConfig);",
@@ -236,6 +237,60 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
     );
   });
 
+  it("a module with only log-sink.ts lands in logSinks and not in the client file", async () => {
+    const dir = await makeProject({
+      billing: { files: ["src/features/billing/**"] },
+      beta: { files: ["src/features/beta/**"] },
+      gamma: { files: ["src/features/gamma/**"] },
+    });
+    await put(
+      dir,
+      "src/features/billing/log-sink.ts",
+      "export const logSink = {};",
+    );
+    await put(dir, "src/features/beta/module.ts", "export default {};");
+    await put(
+      dir,
+      "src/features/gamma/audit-sink.ts",
+      "export const auditSink = {};",
+    );
+    await generate(dir);
+    const serverRegistry = await read(dir, "src/server-registry.generated.ts");
+    expect(serverRegistry).toContain(
+      'import { logSink as billingLogSink } from "@/features/billing/log-sink";\n',
+    );
+    expect(serverRegistry).toContain(
+      'export const logSinks = enabledEntries([{ module: "billing", value: billingLogSink }], gatoConfig);\n',
+    );
+    expect(serverRegistry).not.toContain("@/features/beta/log-sink");
+    expect(serverRegistry).not.toContain("@/features/gamma/log-sink");
+    expect(serverRegistry).not.toContain("billingAuditSink");
+    expect(await read(dir, "src/modules.client.generated.ts")).not.toContain(
+      "log-sink",
+    );
+  });
+
+  it("a file named audit-sink.ts or sink.ts does not count as log-sink.ts", async () => {
+    const dir = await makeProject({
+      billing: { files: ["src/features/billing/**"] },
+    });
+    await put(dir, "src/features/billing/module.ts", "export default {};");
+    await put(
+      dir,
+      "src/features/billing/sink.ts",
+      "export const logSink = {};",
+    );
+    await put(
+      dir,
+      "src/features/billing/log-sinks.ts",
+      "export const logSink = {};",
+    );
+    await generate(dir);
+    const serverRegistry = await read(dir, "src/server-registry.generated.ts");
+    expect(serverRegistry).toContain("export const logSinks: never[] = [];\n");
+    expect(serverRegistry).not.toContain("billingLogSink");
+  });
+
   it("moduł tylko z audit-sink.ts trafia do auditSinks, a nie do klienta", async () => {
     const dir = await makeProject({
       alpha: { files: ["src/features/alpha/**"] },
@@ -290,6 +345,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         'export const moduleEvents = [{ module: "alpha", value: alphaEvents }];',
         'export const moduleSubscribers = enabledModuleEntries([{ module: "beta", value: betaSubscribers }], gatoConfig);',
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
@@ -324,6 +380,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
@@ -369,6 +426,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
@@ -585,6 +643,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         'export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule, gammaModule], hooks: [{ module: "alpha", value: alphaCommandHooks }, { module: "beta", value: betaCommandHooks }] }, gatoConfig);',
@@ -831,6 +890,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleEnvSchemas: never[] = [];",
         "export const authPlugins: never[] = [];",
         "export const auditSinks: never[] = [];",
+        "export const logSinks: never[] = [];",
         "export const moduleEvents: never[] = [];",
         "export const moduleSubscribers: never[] = [];",
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",

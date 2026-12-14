@@ -14,13 +14,13 @@ const unsupported = (format: number) =>
   `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
-  it("a project state and a target source may be format 13, 14, 15, 16 or 17", () => {
-    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14, 15, 16, 17]);
+  it("a project state and a target source may be format 13, 14, 15, 16, 17 or 18", () => {
+    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14, 15, 16, 17, 18]);
   });
 
-  it("a base source of update may be any format from 1 to 17", () => {
+  it("a base source of update may be any format from 1 to 18", () => {
     expect(SUPPORTED_BASE_FORMATS).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
   });
 
@@ -87,9 +87,13 @@ describe("assertSupportedGatoFormat", () => {
     expect(() => assertSupportedGatoFormat(17)).not.toThrow();
   });
 
-  it("rejects format 18, the first one after the supported range", () => {
-    expect(() => assertSupportedGatoFormat(18)).toThrow(
-      new Error(unsupported(18)),
+  it("accepts format 18, the one that adds the log-sink.ts module file", () => {
+    expect(() => assertSupportedGatoFormat(18)).not.toThrow();
+  });
+
+  it("rejects format 19, the first one after the supported range", () => {
+    expect(() => assertSupportedGatoFormat(19)).toThrow(
+      new Error(unsupported(19)),
     );
   });
 
@@ -102,9 +106,12 @@ describe("assertSupportedGatoFormat", () => {
   test.prop([
     fc
       .integer({ min: -1000, max: 1000 })
-      .filter((n) => n !== 13 && n !== 14 && n !== 15 && n !== 16 && n !== 17),
+      .filter(
+        (n) =>
+          n !== 13 && n !== 14 && n !== 15 && n !== 16 && n !== 17 && n !== 18,
+      ),
   ])(
-    "rejects every format other than 13, 14, 15, 16 and 17 and names it",
+    "rejects every format other than 13, 14, 15, 16, 17 and 18 and names it",
     (format) => {
       expect(() => assertSupportedGatoFormat(format)).toThrow(
         new Error(unsupported(format)),
