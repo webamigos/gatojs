@@ -1,11 +1,11 @@
+import { context, trace, TraceFlags } from "@opentelemetry/api";
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import {
   InMemoryLogRecordExporter,
   LoggerProvider,
   SimpleLogRecordProcessor,
 } from "@opentelemetry/sdk-logs";
-import { test } from "@fast-check/vitest";
-import fc from "fast-check";
 import {
   afterAll,
   afterEach,
@@ -23,12 +23,22 @@ const provider = new LoggerProvider({
   processors: [new SimpleLogRecordProcessor(exporter)],
 });
 
-function spyOnConsole() {
+const ENDPOINT = "http://127.0.0.1:4318";
+const TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
+const SPAN_ID = "b7ad6b7169203331";
+
+function spyOnOutputs() {
   return {
     log: vi.spyOn(console, "log").mockImplementation(() => undefined),
     warn: vi.spyOn(console, "warn").mockImplementation(() => undefined),
     error: vi.spyOn(console, "error").mockImplementation(() => undefined),
+    stdout: vi.spyOn(process.stdout, "write").mockImplementation(() => true),
+    stderr: vi.spyOn(process.stderr, "write").mockImplementation(() => true),
   };
+}
+
+function stdoutLines(output: ReturnType<typeof spyOnOutputs>): string[] {
+  return output.stdout.mock.calls.map((call) => String(call[0]));
 }
 
 async function finishedRecords() {
@@ -36,10 +46,16 @@ async function finishedRecords() {
   return exporter.getFinishedLogRecords();
 }
 
-function stubDevelopmentWithoutEndpoint() {
+function stubEnvironment(values: Record<string, string | undefined>) {
   vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("TARGET_ENV", undefined);
+  vi.stubEnv("LOG_FORMAT", undefined);
+  vi.stubEnv("LOG_LEVEL", undefined);
+  vi.stubEnv("OTEL_SERVICE_NAME", undefined);
   vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
-  vi.stubEnv("LOG_LEVEL", "");
+  for (const [key, value] of Object.entries(values)) {
+    vi.stubEnv(key, value);
+  }
 }
 
 beforeAll(() => {
@@ -53,343 +69,253 @@ afterAll(async () => {
 
 beforeEach(() => {
   exporter.reset();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-14T10:00:00.000Z"));
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-describe("createLogger: OpenTelemetry log records", () => {
-  beforeEach(() => {
-    spyOnConsole();
-    stubDevelopmentWithoutEndpoint();
+describe("createLogger: JSON lines on stdout", () => {
+  it("production writes one JSON line to stdout and nothing to the console", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("worker check passed", { queue: "mail" });
+
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"worker check passed","service":"acme","queue":"mail"}\n',
+    ]);
+    expect(output.log).not.toHaveBeenCalled();
   });
 
-  it("debug → record with severity DEBUG, the message as body and normalized attributes", async () => {
-    createLogger("billing").debug("Cache warmed", { entries: 3 });
+  it("warn and error go to stdout, never to stderr or the console", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
-    const records = await finishedRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].severityNumber).toBe(SeverityNumber.DEBUG);
-    expect(records[0].severityText).toBe("DEBUG");
-    expect(records[0].body).toBe("Cache warmed");
-    expect(records[0].attributes).toStrictEqual({ entries: 3 });
+    logger.warn("w");
+    logger.error("e");
+
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"warn","msg":"w","service":"acme"}\n',
+      '{"time":"2026-12-14T10:00:00.000Z","level":"error","msg":"e","service":"acme"}\n',
+    ]);
+    expect(output.stderr).not.toHaveBeenCalled();
+    expect(output.warn).not.toHaveBeenCalled();
+    expect(output.error).not.toHaveBeenCalled();
   });
 
-  it("info → record with severity INFO", async () => {
-    createLogger("billing").info("Invoice sent", { invoiceId: "inv_1" });
+  it("attributes named msg, level and time get the attr. prefix", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
 
-    const records = await finishedRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].severityNumber).toBe(SeverityNumber.INFO);
-    expect(records[0].severityText).toBe("INFO");
-    expect(records[0].body).toBe("Invoice sent");
-    expect(records[0].attributes).toStrictEqual({ invoiceId: "inv_1" });
-  });
+    createLogger("acme").info("m", { msg: "x", level: "y", time: "z" });
 
-  it("warn → record with severity WARN", async () => {
-    createLogger("billing").warn("Retrying payment");
-
-    const records = await finishedRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].severityNumber).toBe(SeverityNumber.WARN);
-    expect(records[0].severityText).toBe("WARN");
-    expect(records[0].body).toBe("Retrying payment");
-  });
-
-  it("error → record with severity ERROR", async () => {
-    createLogger("billing").error("Payment failed");
-
-    const records = await finishedRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].severityNumber).toBe(SeverityNumber.ERROR);
-    expect(records[0].severityText).toBe("ERROR");
-    expect(records[0].body).toBe("Payment failed");
-  });
-
-  it("record instrumentation scope is the scope passed to createLogger", async () => {
-    createLogger("acme-app").info("Started");
-    createLogger("other-scope").info("Started");
-
-    const records = await finishedRecords();
-    expect(records.map((record) => record.instrumentationScope.name)).toEqual([
-      "acme-app",
-      "other-scope",
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"m","service":"acme","attr.msg":"x","attr.level":"y","attr.time":"z"}\n',
     ]);
   });
 
-  it("no attributes → record with empty attributes", async () => {
-    createLogger("billing").info("Started");
+  it("an Error attribute is split into type, message and stacktrace", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
 
-    const records = await finishedRecords();
-    expect(records[0].attributes).toStrictEqual({});
+    createLogger("acme").error("failed", { error: new TypeError("boom") });
+
+    const parsed = JSON.parse(stdoutLines(output)[0]);
+    expect(parsed["error.type"]).toBe("TypeError");
+    expect(parsed["error.message"]).toBe("boom");
+    expect(parsed["error.stacktrace"].startsWith("TypeError: boom")).toBe(true);
+    expect(parsed.level).toBe("error");
   });
 
-  it("attributes are normalized: null skipped, Error split, invalid Date as text", async () => {
-    class d extends Error {
-      constructor() {
-        super("User is not a member of the active organization");
-        this.name = "NoOrganizationError";
-      }
+  it("null attributes are dropped from the line", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("m", { a: null, b: 1 });
+
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"m","service":"acme","b":1}\n',
+    ]);
+  });
+
+  it("an active span adds trace_id and span_id at the end of the line", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
+    try {
+      context.with(
+        trace.setSpanContext(context.active(), {
+          traceId: TRACE_ID,
+          spanId: SPAN_ID,
+          traceFlags: TraceFlags.SAMPLED,
+        }),
+        () => createLogger("acme").info("t"),
+      );
+    } finally {
+      context.disable();
     }
-    const error = new d();
-    error.stack = "NoOrganizationError: boom\n    at handler (route.ts:1:1)";
 
-    createLogger("billing").error("Operation failed", {
-      err: error,
-      organizationId: null,
-      at: new Date("not a date"),
-      attempt: 2,
-    });
-
-    const records = await finishedRecords();
-    expect(records[0].attributes).toStrictEqual({
-      "err.type": "NoOrganizationError",
-      "err.message": "User is not a member of the active organization",
-      "err.stacktrace":
-        "NoOrganizationError: boom\n    at handler (route.ts:1:1)",
-      at: "Invalid Date",
-      attempt: 2,
-    });
-  });
-});
-
-describe("createLogger: console output outside production without an OTLP endpoint", () => {
-  beforeEach(() => {
-    stubDevelopmentWithoutEndpoint();
-  });
-
-  it("debug → console.log with the [DEBUG] prefix and the attributes object as-is", () => {
-    const output = spyOnConsole();
-    const attributes = { entries: 3 };
-
-    createLogger("billing").debug("Cache warmed", attributes);
-
-    expect(output.log).toHaveBeenCalledTimes(1);
-    expect(output.log.mock.calls[0]).toHaveLength(2);
-    expect(output.log.mock.calls[0][0]).toBe("[DEBUG] Cache warmed");
-    expect(output.log.mock.calls[0][1]).toBe(attributes);
-    expect(output.warn).not.toHaveBeenCalled();
-    expect(output.error).not.toHaveBeenCalled();
-  });
-
-  it("info → console.log with the [INFO] prefix and the attributes object as-is", () => {
-    const output = spyOnConsole();
-    const attributes = { invoiceId: "inv_1", at: new Date("not a date") };
-
-    createLogger("billing").info("Invoice sent", attributes);
-
-    expect(output.log).toHaveBeenCalledTimes(1);
-    expect(output.log.mock.calls[0]).toHaveLength(2);
-    expect(output.log.mock.calls[0][0]).toBe("[INFO] Invoice sent");
-    expect(output.log.mock.calls[0][1]).toBe(attributes);
-    expect(output.warn).not.toHaveBeenCalled();
-    expect(output.error).not.toHaveBeenCalled();
-  });
-
-  it("warn → console.warn with the [WARN] prefix", () => {
-    const output = spyOnConsole();
-    const attributes = { attempt: 2 };
-
-    createLogger("billing").warn("Retrying payment", attributes);
-
-    expect(output.warn).toHaveBeenCalledTimes(1);
-    expect(output.warn.mock.calls[0]).toHaveLength(2);
-    expect(output.warn.mock.calls[0][0]).toBe("[WARN] Retrying payment");
-    expect(output.warn.mock.calls[0][1]).toBe(attributes);
-    expect(output.log).not.toHaveBeenCalled();
-    expect(output.error).not.toHaveBeenCalled();
-  });
-
-  it("error → console.error with the [ERROR] prefix", () => {
-    const output = spyOnConsole();
-    const attributes = { err: new Error("boom") };
-
-    createLogger("billing").error("Payment failed", attributes);
-
-    expect(output.error).toHaveBeenCalledTimes(1);
-    expect(output.error.mock.calls[0]).toHaveLength(2);
-    expect(output.error.mock.calls[0][0]).toBe("[ERROR] Payment failed");
-    expect(output.error.mock.calls[0][1]).toBe(attributes);
-    expect(output.log).not.toHaveBeenCalled();
-    expect(output.warn).not.toHaveBeenCalled();
-  });
-
-  it("no attributes → only the prefixed message, no second argument", () => {
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-
-    logger.debug("Debug only");
-    logger.info("Info only");
-    logger.warn("Warn only");
-    logger.error("Error only");
-
-    expect(output.log.mock.calls).toEqual([
-      ["[DEBUG] Debug only"],
-      ["[INFO] Info only"],
+    expect(stdoutLines(output)).toEqual([
+      `{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"t","service":"acme","trace_id":"${TRACE_ID}","span_id":"${SPAN_ID}"}\n`,
     ]);
-    expect(output.log.mock.calls[0]).toHaveLength(1);
-    expect(output.log.mock.calls[1]).toHaveLength(1);
-    expect(output.warn.mock.calls).toEqual([["[WARN] Warn only"]]);
-    expect(output.warn.mock.calls[0]).toHaveLength(1);
-    expect(output.error.mock.calls).toEqual([["[ERROR] Error only"]]);
-    expect(output.error.mock.calls[0]).toHaveLength(1);
   });
 
-  it("empty OTLP endpoint counts as unset → console output", () => {
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "");
-    const output = spyOnConsole();
+  it("without an active span the line has no trace fields", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
 
-    createLogger("billing").info("Started");
+    createLogger("acme").info("t");
 
-    expect(output.log.mock.calls).toEqual([["[INFO] Started"]]);
+    expect(stdoutLines(output)[0]).not.toContain("trace_id");
+    expect(stdoutLines(output)[0]).not.toContain("span_id");
   });
 
-  it("NODE_ENV=test without an endpoint → console output", () => {
-    vi.stubEnv("NODE_ENV", "test");
-    const output = spyOnConsole();
+  it("OTEL_SERVICE_NAME, trimmed, becomes the service field", () => {
+    stubEnvironment({ NODE_ENV: "production", OTEL_SERVICE_NAME: " shop " });
+    const output = spyOnOutputs();
 
-    createLogger("billing").warn("Careful");
+    createLogger("acme").info("m");
 
-    expect(output.warn.mock.calls).toEqual([["[WARN] Careful"]]);
-  });
-});
-
-describe("createLogger: no console output", () => {
-  beforeEach(() => {
-    vi.stubEnv("LOG_LEVEL", "");
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"m","service":"shop"}\n',
+    ]);
   });
 
-  it("OTLP endpoint set → nothing printed at any level", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
+  it("a blank OTEL_SERVICE_NAME falls back to the scope", () => {
+    stubEnvironment({ NODE_ENV: "production", OTEL_SERVICE_NAME: "   " });
+    const output = spyOnOutputs();
 
-    logger.debug("Debug", { a: 1 });
-    logger.info("Info", { a: 1 });
-    logger.warn("Warn", { a: 1 });
-    logger.error("Error", { a: 1 });
+    createLogger("acme").info("m");
 
-    expect(output.log).not.toHaveBeenCalled();
-    expect(output.warn).not.toHaveBeenCalled();
-    expect(output.error).not.toHaveBeenCalled();
-    expect(await finishedRecords()).toHaveLength(4);
+    expect(JSON.parse(stdoutLines(output)[0]).service).toBe("acme");
   });
 
-  it("NODE_ENV=production without an endpoint → nothing printed at any level", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
+  it("TARGET_ENV=staging in production still writes JSON", () => {
+    stubEnvironment({ NODE_ENV: "production", TARGET_ENV: "staging" });
+    const output = spyOnOutputs();
 
-    logger.debug("Debug");
-    logger.info("Info");
-    logger.warn("Warn");
-    logger.error("Error");
+    createLogger("acme").info("m");
 
-    expect(output.log).not.toHaveBeenCalled();
-    expect(output.warn).not.toHaveBeenCalled();
-    expect(output.error).not.toHaveBeenCalled();
-    expect(await finishedRecords()).toHaveLength(4);
-  });
-});
-
-describe("createLogger: environment is read when the logger is created", () => {
-  it("created in development, called after switching to production → still prints", () => {
-    stubDevelopmentWithoutEndpoint();
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-    vi.stubEnv("NODE_ENV", "production");
-
-    logger.info("Started");
-
-    expect(output.log.mock.calls).toEqual([["[INFO] Started"]]);
-  });
-
-  it("created in production, called after switching to development → prints nothing", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-    vi.stubEnv("NODE_ENV", "development");
-
-    logger.info("Started");
-
+    expect(output.stdout).toHaveBeenCalledTimes(1);
     expect(output.log).not.toHaveBeenCalled();
   });
 
-  it("created with an endpoint, called after removing it → prints nothing", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
+  it("LOG_FORMAT=json forces JSON in development", () => {
+    stubEnvironment({ NODE_ENV: "development", LOG_FORMAT: "json" });
+    const output = spyOnOutputs();
 
-    logger.error("Failed");
+    createLogger("acme").info("m");
 
-    expect(output.error).not.toHaveBeenCalled();
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+    expect(output.log).not.toHaveBeenCalled();
   });
 });
 
-describe("createLogger: LOG_LEVEL", () => {
-  beforeEach(() => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
+describe("createLogger: levels", () => {
+  it("production default threshold is info: debug writes nothing", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").debug("x");
+
+    expect(output.stdout).not.toHaveBeenCalled();
   });
 
-  it("silent → nothing printed at any level", () => {
-    vi.stubEnv("LOG_LEVEL", "silent");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
+  it("LOG_LEVEL=debug lets debug through", () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "debug" });
+    const output = spyOnOutputs();
 
-    logger.debug("Debug", { a: 1 });
-    logger.info("Info", { a: 1 });
-    logger.warn("Warn", { a: 1 });
-    logger.error("Boom", { a: 1 });
+    createLogger("acme").debug("x");
 
-    expect(output.log).toHaveBeenCalledTimes(0);
-    expect(output.warn).toHaveBeenCalledTimes(0);
-    expect(output.error).toHaveBeenCalledTimes(0);
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"debug","msg":"x","service":"acme"}\n',
+    ]);
   });
 
-  it("silent → the OpenTelemetry record is still emitted with body Boom and severity ERROR", async () => {
-    vi.stubEnv("LOG_LEVEL", "silent");
-    spyOnConsole();
+  it("LOG_LEVEL is trimmed and case-insensitive", () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: " WARN " });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
-    createLogger("billing").error("Boom", { a: 1 });
+    logger.info("a");
+    expect(output.stdout).not.toHaveBeenCalled();
 
-    const records = await finishedRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].body).toBe("Boom");
-    expect(records[0].severityText).toBe("ERROR");
-    expect(records[0].attributes).toStrictEqual({ a: 1 });
+    logger.warn("b");
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(stdoutLines(output)[0]).level).toBe("warn");
   });
 
-  it("silent → every level still emits an OpenTelemetry record", async () => {
-    vi.stubEnv("LOG_LEVEL", "silent");
-    spyOnConsole();
-    const logger = createLogger("billing");
+  it("LOG_LEVEL=error drops warn and keeps error", () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "error" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
+
+    logger.warn("w");
+    logger.error("e");
+
+    expect(stdoutLines(output).map((line) => JSON.parse(line).msg)).toEqual([
+      "e",
+    ]);
+  });
+
+  it("LOG_LEVEL=silent writes nothing and exports nothing, even for error", async () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "silent" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
     logger.debug("d");
     logger.info("i");
     logger.warn("w");
     logger.error("e");
 
-    const records = await finishedRecords();
-    expect(records.map((record) => record.severityText)).toEqual([
-      "DEBUG",
-      "INFO",
-      "WARN",
-      "ERROR",
-    ]);
+    expect(output.stdout).not.toHaveBeenCalled();
+    expect(output.log).not.toHaveBeenCalled();
+    expect(output.warn).not.toHaveBeenCalled();
+    expect(output.error).not.toHaveBeenCalled();
+    expect(await finishedRecords()).toHaveLength(0);
   });
 
-  it("warn → info is not printed, warn and error are", () => {
-    vi.stubEnv("LOG_LEVEL", "warn");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
+  it("LOG_LEVEL=warn exports only records at or above warn", async () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "warn" });
+    spyOnOutputs();
+    const logger = createLogger("acme");
+
+    logger.debug("d");
+    logger.info("a");
+    expect(await finishedRecords()).toHaveLength(0);
+
+    logger.warn("b");
+    const records = await finishedRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].severityText).toBe("WARN");
+    expect(records[0].severityNumber).toBe(SeverityNumber.WARN);
+    expect(records[0].body).toBe("b");
+  });
+
+  it("an unknown LOG_LEVEL behaves as info", () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "verbose" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
+
+    logger.debug("d");
+    expect(output.stdout).not.toHaveBeenCalled();
+
+    logger.info("i");
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+  });
+
+  it("the threshold applies to pretty output too", () => {
+    stubEnvironment({ NODE_ENV: "development", LOG_LEVEL: "warn" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
     logger.info("a");
     logger.warn("b");
@@ -400,139 +326,288 @@ describe("createLogger: LOG_LEVEL", () => {
     expect(output.error.mock.calls).toEqual([["[ERROR] c"]]);
   });
 
-  it("warn → debug is not printed", () => {
-    vi.stubEnv("LOG_LEVEL", "warn");
-    const output = spyOnConsole();
+  it("LOG_LEVEL is read at call time", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
-    createLogger("billing").debug("a");
-
-    expect(output.log).not.toHaveBeenCalled();
-  });
-
-  it("error → only error is printed", () => {
-    vi.stubEnv("LOG_LEVEL", "error");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-
-    logger.debug("a");
-    logger.info("b");
-    logger.warn("c");
-    logger.error("d");
-
-    expect(output.log).not.toHaveBeenCalled();
-    expect(output.warn).not.toHaveBeenCalled();
-    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
-  });
-
-  it("info → debug is not printed, info warn and error are", () => {
-    vi.stubEnv("LOG_LEVEL", "info");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-
-    logger.debug("a");
-    logger.info("b");
-    logger.warn("c");
-    logger.error("d");
-
-    expect(output.log.mock.calls).toEqual([["[INFO] b"]]);
-    expect(output.warn.mock.calls).toEqual([["[WARN] c"]]);
-    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
-  });
-
-  it("debug → every level is printed", () => {
+    logger.debug("before");
     vi.stubEnv("LOG_LEVEL", "debug");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
+    logger.debug("after");
 
-    logger.debug("a");
-    logger.info("b");
-    logger.warn("c");
-    logger.error("d");
-
-    expect(output.log.mock.calls).toEqual([["[DEBUG] a"], ["[INFO] b"]]);
-    expect(output.warn.mock.calls).toEqual([["[WARN] c"]]);
-    expect(output.error.mock.calls).toEqual([["[ERROR] d"]]);
+    expect(stdoutLines(output).map((line) => JSON.parse(line).msg)).toEqual([
+      "after",
+    ]);
   });
 
-  it("a level that filters console output does not filter OpenTelemetry records", async () => {
-    vi.stubEnv("LOG_LEVEL", "error");
-    spyOnConsole();
+  it("NODE_ENV and the endpoint are read at call time", () => {
+    stubEnvironment({ NODE_ENV: "development" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
 
-    createLogger("billing").info("Started");
+    vi.stubEnv("NODE_ENV", "production");
+    logger.info("a");
 
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+    expect(output.log).not.toHaveBeenCalled();
+  });
+
+  it("a throwing redact hook is not reached below the threshold", async () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "warn" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme", {
+      redact: () => {
+        throw new Error("redact must not run");
+      },
+    });
+
+    expect(() => logger.info("x")).not.toThrow();
+    expect(output.stdout).not.toHaveBeenCalled();
+    expect(await finishedRecords()).toHaveLength(0);
+  });
+});
+
+describe("createLogger: OpenTelemetry records", () => {
+  it("an OTLP endpoint in production drops stdout and still emits the record", async () => {
+    stubEnvironment({
+      NODE_ENV: "production",
+      OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT,
+    });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("a");
+
+    expect(output.stdout).not.toHaveBeenCalled();
+    expect(output.log).not.toHaveBeenCalled();
     expect(await finishedRecords()).toHaveLength(1);
   });
 
-  it("unset in NODE_ENV=test → warn prints", () => {
-    vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("LOG_LEVEL", undefined);
-    const output = spyOnConsole();
+  it("LOG_FORMAT=json with an endpoint writes the line and emits the record", async () => {
+    stubEnvironment({
+      NODE_ENV: "production",
+      OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT,
+      LOG_FORMAT: "json",
+    });
+    const output = spyOnOutputs();
 
-    createLogger("billing").warn("Careful");
+    createLogger("acme").info("a");
 
-    expect(output.warn.mock.calls).toEqual([["[WARN] Careful"]]);
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+    expect(await finishedRecords()).toHaveLength(1);
   });
 
-  it("unset → debug prints too", () => {
-    vi.stubEnv("LOG_LEVEL", undefined);
-    const output = spyOnConsole();
+  it("LOG_FORMAT=none still emits the record", async () => {
+    stubEnvironment({ NODE_ENV: "development", LOG_FORMAT: "none" });
+    spyOnOutputs();
 
-    createLogger("billing").debug("Verbose");
+    createLogger("acme").error("e");
 
-    expect(output.log.mock.calls).toEqual([["[DEBUG] Verbose"]]);
+    const records = await finishedRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].severityText).toBe("ERROR");
+    expect(records[0].body).toBe("e");
   });
 
-  it("an unknown value in NODE_ENV=test → warn prints like when unset", () => {
-    vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("LOG_LEVEL", "loud");
-    const output = spyOnConsole();
+  it("emits severity, body, normalized attributes and scope for every level", async () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_LEVEL: "debug" });
+    spyOnOutputs();
     const logger = createLogger("billing");
 
-    logger.debug("Verbose");
-    logger.warn("Careful");
+    logger.debug("d", { n: 1 });
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e", { gone: null, text: "t" });
 
-    expect(output.log.mock.calls).toEqual([["[DEBUG] Verbose"]]);
-    expect(output.warn.mock.calls).toEqual([["[WARN] Careful"]]);
+    const records = await finishedRecords();
+    expect(records.map((record) => record.severityText)).toEqual([
+      "DEBUG",
+      "INFO",
+      "WARN",
+      "ERROR",
+    ]);
+    expect(records.map((record) => record.severityNumber)).toEqual([
+      SeverityNumber.DEBUG,
+      SeverityNumber.INFO,
+      SeverityNumber.WARN,
+      SeverityNumber.ERROR,
+    ]);
+    expect(records.map((record) => record.body)).toEqual(["d", "i", "w", "e"]);
+    expect(records[0].attributes).toStrictEqual({ n: 1 });
+    expect(records[1].attributes).toStrictEqual({});
+    expect(records[3].attributes).toStrictEqual({ text: "t" });
+    expect(
+      records.every((record) => record.instrumentationScope.name === "billing"),
+    ).toBe(true);
+  });
+});
+
+describe("createLogger: pretty output", () => {
+  it("development prints [INFO] with the attributes object as-is and no stdout", () => {
+    stubEnvironment({ NODE_ENV: "development" });
+    const output = spyOnOutputs();
+    const attributes = { a: 1 };
+
+    createLogger("acme").info("hello", attributes);
+
+    expect(output.log).toHaveBeenCalledTimes(1);
+    expect(output.log.mock.calls[0]).toHaveLength(2);
+    expect(output.log.mock.calls[0][0]).toBe("[INFO] hello");
+    expect(output.log.mock.calls[0][1]).toBe(attributes);
+    expect(output.stdout).not.toHaveBeenCalled();
   });
 
-  it("the level is read when logging, not when the logger is created", () => {
-    vi.stubEnv("LOG_LEVEL", "debug");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-    vi.stubEnv("LOG_LEVEL", "silent");
+  it("development with an OTLP endpoint still prints to the console", () => {
+    stubEnvironment({
+      NODE_ENV: "development",
+      OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT,
+    });
+    const output = spyOnOutputs();
 
-    logger.error("Late");
+    createLogger("acme").info("hello");
 
+    expect(output.log.mock.calls).toEqual([["[INFO] hello"]]);
+    expect(output.stdout).not.toHaveBeenCalled();
+  });
+
+  it("each level uses its console method and prefix", () => {
+    stubEnvironment({ NODE_ENV: "development", LOG_LEVEL: "debug" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
+
+    logger.debug("d");
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e");
+
+    expect(output.log.mock.calls).toEqual([["[DEBUG] d"], ["[INFO] i"]]);
+    expect(output.warn.mock.calls).toEqual([["[WARN] w"]]);
+    expect(output.error.mock.calls).toEqual([["[ERROR] e"]]);
+    expect(output.stdout).not.toHaveBeenCalled();
+  });
+
+  it("NODE_ENV=production with TARGET_ENV=test is pretty", () => {
+    stubEnvironment({ NODE_ENV: "production", TARGET_ENV: "test" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("hello");
+
+    expect(output.log.mock.calls).toEqual([["[INFO] hello"]]);
+    expect(output.stdout).not.toHaveBeenCalled();
+  });
+
+  it("NODE_ENV=production with TARGET_ENV=local is pretty", () => {
+    stubEnvironment({ NODE_ENV: "production", TARGET_ENV: "local" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("hello");
+
+    expect(output.log.mock.calls).toEqual([["[INFO] hello"]]);
+  });
+
+  it("NODE_ENV=test is pretty", () => {
+    stubEnvironment({ NODE_ENV: "test" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").warn("careful");
+
+    expect(output.warn.mock.calls).toEqual([["[WARN] careful"]]);
+  });
+
+  it("LOG_FORMAT=pretty forces the console in production", () => {
+    stubEnvironment({ NODE_ENV: "production", LOG_FORMAT: "pretty" });
+    const output = spyOnOutputs();
+
+    createLogger("acme").info("hello");
+
+    expect(output.log.mock.calls).toEqual([["[INFO] hello"]]);
+    expect(output.stdout).not.toHaveBeenCalled();
+  });
+
+  it("LOG_FORMAT=none prints nothing at any level", () => {
+    stubEnvironment({ NODE_ENV: "development", LOG_FORMAT: "none" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme");
+
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e");
+
+    expect(output.log).not.toHaveBeenCalled();
+    expect(output.warn).not.toHaveBeenCalled();
     expect(output.error).not.toHaveBeenCalled();
+    expect(output.stdout).not.toHaveBeenCalled();
   });
 
-  it("a logger created under silent prints once LOG_LEVEL is lifted", () => {
-    vi.stubEnv("LOG_LEVEL", "silent");
-    const output = spyOnConsole();
-    const logger = createLogger("billing");
-    vi.stubEnv("LOG_LEVEL", "debug");
+  it("an empty OTLP endpoint counts as unset in production", () => {
+    stubEnvironment({
+      NODE_ENV: "production",
+      OTEL_EXPORTER_OTLP_ENDPOINT: "",
+    });
+    const output = spyOnOutputs();
 
-    logger.error("Visible");
+    createLogger("acme").info("hello");
 
-    expect(output.error.mock.calls).toEqual([["[ERROR] Visible"]]);
+    expect(output.stdout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createLogger: redact hook", () => {
+  it("the hook output reaches the JSON line and the OTel record", async () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme", {
+      redact: () => ({ message: "R", attributes: { k: "v" } }),
+    });
+
+    logger.info("raw", { k: "secret" });
+
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"R","service":"acme","k":"v"}\n',
+    ]);
+    const records = await finishedRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].body).toBe("R");
+    expect(records[0].attributes).toStrictEqual({ k: "v" });
   });
 
-  test.prop([
-    fc
-      .string()
-      .filter(
-        (value) =>
-          !["silent", "debug", "info", "warn", "error"].includes(
-            value.trim().toLowerCase(),
-          ),
-      ),
-  ])("any unrecognised value behaves as unset: info prints once", (level) => {
-    vi.stubEnv("LOG_LEVEL", level);
-    const output = spyOnConsole();
+  it("the hook receives the raw message and attributes", () => {
+    stubEnvironment({ NODE_ENV: "production" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme", {
+      redact: (message, attributes) => ({
+        message: message.toUpperCase(),
+        attributes: { ...attributes, extra: 1 },
+      }),
+    });
 
-    createLogger("billing").info("Started");
+    logger.info("raw", { k: "v" });
 
-    expect(output.log.mock.calls).toEqual([["[INFO] Started"]]);
-    vi.restoreAllMocks();
+    expect(stdoutLines(output)).toEqual([
+      '{"time":"2026-12-14T10:00:00.000Z","level":"info","msg":"RAW","service":"acme","k":"v","extra":1}\n',
+    ]);
+  });
+
+  it("the hook output reaches the pretty console line", () => {
+    stubEnvironment({ NODE_ENV: "development" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme", {
+      redact: () => ({ message: "R", attributes: { k: "v" } }),
+    });
+
+    logger.info("raw", { k: "secret" });
+
+    expect(output.log.mock.calls).toEqual([["[INFO] R", { k: "v" }]]);
+  });
+
+  it("attributes undefined from the hook print a bare line", () => {
+    stubEnvironment({ NODE_ENV: "development" });
+    const output = spyOnOutputs();
+    const logger = createLogger("acme", {
+      redact: () => ({ message: "R", attributes: undefined }),
+    });
+
+    logger.info("raw", { k: "secret" });
+
+    expect(output.log.mock.calls).toEqual([["[INFO] R"]]);
   });
 });

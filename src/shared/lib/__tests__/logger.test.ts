@@ -23,11 +23,13 @@ beforeAll(() => {
 afterAll(async () => {
   logs.disable();
   await provider.shutdown();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 describe("app logger", () => {
   it("emits records in the scope named after the project slug", async () => {
+    vi.stubEnv("LOG_LEVEL", "debug");
     logger.info("Application started", { port: 3000 });
     await provider.forceFlush();
 

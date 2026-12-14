@@ -516,6 +516,10 @@ describe("createDevtoolsSpanProcessor details", () => {
 });
 
 describe("createDevtoolsLogProcessor", () => {
+  beforeEach(() => {
+    vi.stubEnv("LOG_LEVEL", "debug");
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     logs.disable();
