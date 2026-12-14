@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { LogLevel, LogRecord } from "./log-output";
 
 export interface LogSink {
@@ -18,6 +19,7 @@ interface LoggingState {
 }
 
 const STATE_KEY = Symbol.for("gatojs.log-sinks");
+const DELIVERY_KEY = Symbol.for("gatojs.log-sink-delivery");
 
 const LEVEL_RANK: Record<LogLevel, number> = {
   debug: 0,
@@ -28,7 +30,16 @@ const LEVEL_RANK: Record<LogLevel, number> = {
 
 type GlobalWithLoggingState = typeof globalThis & {
   [STATE_KEY]?: LoggingState;
+  [DELIVERY_KEY]?: AsyncLocalStorage<true>;
 };
+
+// WHY: a sink that logs, even after an await, must not feed itself; the store marks every
+// call made from inside a delivery, and the bundles share it through globalThis.
+function deliveryScope(): AsyncLocalStorage<true> {
+  const holder = globalThis as GlobalWithLoggingState;
+  holder[DELIVERY_KEY] ??= new AsyncLocalStorage<true>();
+  return holder[DELIVERY_KEY];
+}
 
 function loggingState(): LoggingState {
   const holder = globalThis as GlobalWithLoggingState;
@@ -68,15 +79,23 @@ export function hasLogSinks(): boolean {
   return loggingState().sinks.length > 0;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "non-Error value";
 }
 
 function reportSinkFailure(name: string, error: unknown) {
-  process.stderr.write(`log sink "${name}" failed: ${errorMessage(error)}\n`);
+  process.stderr.write(`log sink "${name}" failed: ${errorName(error)}\n`);
 }
 
 export function deliverToSinks(record: LogRecord): void {
+  const scope = deliveryScope();
+  if (scope.getStore() === true) {
+    return;
+  }
+  scope.run(true, () => writeToSinks(record));
+}
+
+function writeToSinks(record: LogRecord): void {
   for (const sink of loggingState().sinks) {
     if (sink.level !== undefined && !levelPasses(record.level, sink.level)) {
       continue;
@@ -114,7 +133,7 @@ async function flushWithTimeout(sink: LogSink, timeoutMs: number) {
     }
   } catch (error) {
     process.stderr.write(
-      `log sink "${sink.name}" flush failed: ${errorMessage(error)}\n`,
+      `log sink "${sink.name}" flush failed: ${errorName(error)}\n`,
     );
   } finally {
     clearTimeout(timer);

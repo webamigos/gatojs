@@ -7,6 +7,7 @@ export {
 } from "@gatojs/observability";
 import { project } from "@/shared/config/project";
 import {
+  capEntryBytes,
   REDACTED,
   redact,
   secretValuesFromEnv,
@@ -77,7 +78,7 @@ function redactAttributes(
   return Object.fromEntries(
     Object.entries(attributes).map(([key, value]) => [
       key,
-      redactAttribute(key, value, options),
+      capEntryBytes(redactAttribute(key, value, options)),
     ]),
   );
 }
