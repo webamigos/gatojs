@@ -1,4 +1,10 @@
 import { createLogger, type LogAttributes } from "@gatojs/observability";
+
+export {
+  defineLogSink,
+  type LogRecord,
+  type LogSink,
+} from "@gatojs/observability";
 import { project } from "@/shared/config/project";
 import {
   REDACTED,

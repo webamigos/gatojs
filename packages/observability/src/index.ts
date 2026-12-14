@@ -25,6 +25,7 @@ export {
   configureLogging,
   defineLogSink,
   flushLogSinks,
+  installedLogging,
   type ConfigureLoggingOptions,
   type LogSink,
 } from "./log-sinks";

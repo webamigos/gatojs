@@ -1,9 +1,11 @@
 import "./pool-env";
 import { checkEnv, envWarnings, formatEnvReport } from "@gatojs/env";
+import { flushLogSinks } from "@gatojs/observability";
 import { Queue, type JobsOptions } from "bullmq";
 import { Client } from "pg";
 import {
   gatoConfig,
+  logSinks,
   modules,
   moduleEnvSchemas,
   moduleJobs,
@@ -11,6 +13,7 @@ import {
   moduleSubscribers,
 } from "@/server-registry.generated";
 import { env } from "@/env";
+import { project } from "@/shared/config/project";
 import {
   createJobRegistry,
   enqueueJob,
@@ -19,6 +22,10 @@ import {
   type RegisteredJob,
 } from "@/shared/lib/jobs";
 import { logger } from "@/shared/lib/logger";
+import {
+  installLogging,
+  LOG_SINK_FLUSH_TIMEOUT_MS,
+} from "@/shared/lib/logging-setup";
 import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";
 import { prisma } from "@/shared/lib/prisma";
 import { readJobsEnv } from "../env";
@@ -175,6 +182,7 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
       closeHttp: async () => {
         await http?.close();
       },
+      flushLogSinks: () => flushLogSinks(LOG_SINK_FLUSH_TIMEOUT_MS),
       flushTelemetry: () => telemetry.flush(),
       exit: (code) => process.exit(code),
     },
@@ -265,7 +273,16 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
   };
 }
 
+function workerServiceName(): string {
+  return `${process.env.OTEL_SERVICE_NAME?.trim() || project.slug}-worker`;
+}
+
 async function main(argv: readonly string[]): Promise<void> {
+  installLogging({
+    sinks: logSinks,
+    config: gatoConfig,
+    service: workerServiceName(),
+  });
   if (argv.includes("--check")) {
     await checkWorker(checkDeps());
     logger.info("worker check passed");

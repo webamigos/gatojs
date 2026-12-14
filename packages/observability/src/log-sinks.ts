@@ -55,6 +55,11 @@ export function configureLogging(options: ConfigureLoggingOptions): void {
   };
 }
 
+export function installedLogging(): ConfigureLoggingOptions {
+  const state = loggingState();
+  return { sinks: state.sinks, service: state.service };
+}
+
 export function configuredService(): string | undefined {
   return loggingState().service;
 }
