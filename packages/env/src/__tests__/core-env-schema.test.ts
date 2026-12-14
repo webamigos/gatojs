@@ -404,9 +404,10 @@ describe("parseEnv: optional variables and production rules", () => {
   });
 
   it("an optional variable with surrounding spaces is not trimmed", () => {
-    expect(parseCore({ ...validCore, LOG_LEVEL: " debug " }).LOG_LEVEL).toBe(
-      " debug ",
-    );
+    expect(
+      parseCore({ ...validCore, ADMIN_EMAIL: " admin@example.com " })
+        .ADMIN_EMAIL,
+    ).toBe(" admin@example.com ");
   });
 
   it("a valid production configuration passes", () => {
