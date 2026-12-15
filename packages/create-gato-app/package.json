@@ -52,7 +52,7 @@
     "gato-cli": "0.32.0"
   },
   "devDependencies": {
-    "@fast-check/vitest": "^0.6.1",
+    "@fast-check/vitest": "^0.6.2",
     "@gatojs/eslint-config": "*",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
