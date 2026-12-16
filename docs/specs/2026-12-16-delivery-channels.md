@@ -8,7 +8,7 @@ Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department 
 
 - One contract for sending finished content to a channel: `defineDeliveryChannel({ id, send })`.
 - The contract names no vendor. The first adapters are `mail` (wraps the existing `sendEmail`), `slack` and `teams`; other channels (Google Chat, a generic webhook, regional messengers) register through the same contract from a project or module.
-- Recipients by role, user or channel address, configured per organization.
+- Recipients by role, user or channel address, configured per organization. Content is rendered per recipient by `reports` (metrics spec, M10); `delivery` never widens it. A channel address (Slack or Teams channel) may receive only content rendered for an unscoped audience.
 - Idempotent sends (`reportKey:period:recipient:channel`) with retries and a `Delivery` record per send.
 - Stage 2: interactive cards (approve, edit, reject with a reason) for Klient B.
 

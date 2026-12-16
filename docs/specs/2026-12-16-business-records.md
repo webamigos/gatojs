@@ -81,7 +81,7 @@ defineCompanyLookup({
 
 - An identifier is always a pair `(type, value)`, never a bare "tax number" column. Models store `identifierType` + `identifierValue` (or a small `PartyIdentifier` table for several per party), so a German customer with a USt-IdNr and a Polish one with a NIP live in the same table.
 - `validateIdentifier(type, value)`, `normalizeIdentifier(type, value)` and `lookupCompany({ type, value })` dispatch to the registered types and providers. The UI picks types by the party's country, labels come from the pack's messages.
-- `sensitive: true` types (national personal ids) are stored with `encryption` plus a hash column for search and dedupe, and are never returned by MCP tools or exports unless a permission allows it. The CSV import in the data-sync spec dedupes on that hash.
+- `sensitive: true` types (national personal ids) are stored with `encryption` plus a blind index for search and dedupe: `HMAC-SHA256(indexKey, organizationId + type + normalizedValue)`. A plain hash is not enough, because national ids have low entropy and can be brute-forced. `indexKey` is a separate secret from the encryption master key (its own env variable, rotatable with a re-index job); the helper `blindIndex(organizationId, type, value)` belongs in the `encryption` module, which today offers only the AES-GCM envelope, and are never returned by MCP tools or exports unless a permission allows it. The CSV import in the data-sync spec dedupes on that hash.
 - Lookup results are cached per organization; `status: "unavailable"` lets the form continue with manual entry; providers declare rate limits like data-sync connectors.
 - Cross-border: the EU VIES VAT check is its own provider (`eu.vies`, all EU countries), not part of any national pack.
 
@@ -89,14 +89,14 @@ Country packs (separate modules or packages, installed per project; examples to 
 
 | Pack | Identifier types | Lookup providers |
 | --- | --- | --- |
-| PL (first, Klient C) | NIP, REGON (9 and 14 digits), PESEL, KRS | government REGON service; KRS API; paid NIP APIs as optional adapters |
+| PL (first, Klient C) | NIP, REGON (9 and 14 digits) and PESEL with checksums; KRS by format only (10 digits, no check digit), confirmed by a register lookup | government REGON service; KRS API; paid NIP APIs as optional adapters |
 | DE | USt-IdNr, Steuernummer, Handelsregister number | VIES for USt-IdNr; Handelsregister has no simple free API (to check) |
 | CZ | IČO, DIČ, rodné číslo | ARES |
 | UK | Companies House number, VAT number, UTR | Companies House API; HMRC VAT check |
 | ES | NIF, CIF, NIE | VIES for intra-EU VAT |
 | US | EIN, SSN (sensitive), state registration numbers | no single federal company register (to check per state or a commercial provider) |
 
-The core ships with no pack; `create-gato-app` can offer packs by country. Validators are pure functions with property tests in each pack.
+The core ships with no pack; `create-gato-app` can offer packs by country. Validators are pure functions with property tests in each pack; a type without a check digit validates its format only and relies on the lookup to confirm the entry.
 
 ### 4. Archive instead of delete
 

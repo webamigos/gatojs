@@ -55,6 +55,7 @@ Clients are named only "Klient A" (e-commerce), "Klient B" (sales department and
 | M7 | Forward-looking metrics | historical aggregates only; also projections from dated future amounts | both: a metric may read future-dated rows (for example payment schedules) with a weight column |
 | M8 | Currency | single currency; amounts with a currency code and an organization base currency | currency code on every amount, base currency per organization, conversion through an exchange-rate adapter (`defineExchangeRateProvider`, architecture 3.8) at the transaction date |
 | M9 | Calendar | calendar days only; business days through a calendar adapter; fiscal year setting | business days through `defineBusinessCalendar` (holidays per country as adapters), `fiscalYearStart` per organization for yearly periods |
+| M10 | Principal of a scheduled report | one render for all recipients; a render per recipient | a render per recipient, under that recipient's context (organization, role, row scope); recipients with an identical scope may share one render; shared channels only for unscoped reports or channels whose members all share the scope |
 | M6 | Report output | HTML email only; channel-specific renderers | one report model, renderers per channel (email HTML, Slack blocks, Teams adaptive card) |
 
 ## Open questions

@@ -73,4 +73,6 @@ P0 (both clients) -> P1 -> P2 -> P3 -> P4
 
 Shared part (P1 to P4): 48 to 65 days (46 to 62 if row scopes stay out of core, decision D8).
 
+If D8 keeps row scopes out of core, each project builds them in its domain module instead of T3.3: Klient B and Klient C each about 3 to 4 days (S), counted in their project, outside the shared total.
+
 Klient C (rewrite around May 2027) needs from this plan: T1.1, T1.2 and T1.6 (import), T3.1 to T3.4 (row scopes and forward-looking metrics), mail delivery. Its other needs are in [business records](../specs/2026-12-16-business-records.md). GatoJS versions are planned per phase when the specs are accepted.

@@ -194,6 +194,7 @@ export default defineMetrics({
 - Lista "wymaga uwagi" jako typ raportu: reguła progowa (np. "poniżej planu i trend spadkowy" z makiet Klienta B, "zapas na więcej niż 120 dni" dla Klienta A) zwraca wiersze z powodem.
 - Pulpity: sekcje w istniejącym slocie `dashboard.sections` [jest]; biblioteka wykresów do wyboru (D7).
 - Harmonogram: istniejące `defineSchedules` [jest] z ustawieniami per organizacja.
+- Raport cykliczny generuje się osobno dla każdego odbiorcy, w jego imieniu: zadanie buduje kontekst odbiorcy (organizacja, rola, zakres wierszy z 5.2) i dopiero z nim liczy wskaźniki. Odbiorcy z identycznym zakresem mogą dzielić jeden wynik. Wysyłka na wspólny kanał (Slack, Teams) jest dozwolona tylko dla raportów bez zakresu wierszy albo gdy wszyscy członkowie kanału mają ten sam zakres.
 
 ### 3.5 `delivery`: harmonogram i dostarczanie
 
@@ -341,9 +342,9 @@ Szacunki w osobodniach (os.dni) dla jednej osoby, z testami według zasad GatoJS
 | --- | --- | --- | --- |
 | F0. Rozpoznanie przed ofertą | dostęp testowy do API sklepu, ERP i CRM, przykładowe eksporty, decyzja Slack/Teams, słownik statusów i klucz klienta w systemie call center, region hostingu i LLM | 4 do 6 | D |
 | F1. `data-sync` | kontrakt łącznika, tabele, kursory, przebiegi, zdarzenie po przebiegu, widok przebiegów dla administratora | 10 do 13 | D (rdzeń 8 do 10), P (widok przebiegów, testy łącznika przykładowego 2 do 3) |
-| F1b. Łącznik CSV | wgrywanie, mapowanie kolumn, walidacja, raport odrzuconych, powiązane arkusze, przebieg próbny, deduplikacja po hashu pola zaszyfrowanego; może wejść pierwszy (Klient C) | 6 do 9 | P (UI mapowania, testy 3 do 4), D (przegląd, walidacja 2 do 3) |
-| F2. `delivery` | kanały mail, Slack (webhook), Teams (Workflows), tabela wysyłek, idempotencja | 5 do 8 | P (adaptery webhooków 3 do 4), D (kontrakt, idempotencja 3 do 4) |
-| F3. `metrics` i `reports` | rejestr wskaźników, agregaty, raporty z progami, harmonogram, pulpit z wykresami, zakresy wierszy w rdzeniu (jeśli D8 tak zdecyduje) | 13 do 17 (11 do 14 bez zakresów wierszy) | D (rejestr, agregaty, izolacja 7 do 9), P (wykresy, sekcje pulpitu, szablony raportów 5 do 7) |
+| F1b. Łącznik CSV | wgrywanie, mapowanie kolumn, walidacja, raport odrzuconych, powiązane arkusze, przebieg próbny, deduplikacja po indeksie ślepym pola zaszyfrowanego; może wejść pierwszy (Klient C) | 6 do 9 | P (UI mapowania, testy 4 do 5), D (powiązane arkusze, deduplikacja, przegląd 2 do 4) |
+| F2. `delivery` | kanały mail, Slack (webhook), Teams (Workflows), tabela wysyłek, idempotencja | 5 do 8 | P (adaptery webhooków 2 do 4), D (kontrakt, idempotencja 3 do 4) |
+| F3. `metrics` i `reports` | rejestr wskaźników, agregaty, raporty z progami, harmonogram, pulpit z wykresami, zakresy wierszy w rdzeniu (jeśli D8 tak zdecyduje) | 13 do 17 (11 do 14 bez zakresów wierszy) | D (rejestr, agregaty, izolacja, zakresy wierszy, raporty per odbiorca 8 do 10), P (wykresy, sekcje pulpitu, szablony raportów 5 do 7) |
 | F4. `mcp` tylko odczyt | wznowienie specu: principal, OAuth, zgoda, `/api/mcp`, narzędzia z rejestru wskaźników, limity, audyt odczytów | 14 do 18 | D (12 do 15), P (strona połączonych aplikacji, dokumentacja narzędzi 2 do 3) |
 | F5. Pakiet Klienta A | łączniki: platforma sklepu, ERP, system dostaw; model kanoniczny; wskaźniki: marża, rotacja, nierotujące, nadmierne stany, ryzyko braków, zamrożony kapitał, promocje; raporty dzienne, tygodniowe, miesięczne | 22 do 32 | D (łączniki, marża, model 15 do 20), P (raporty, pulpity, testy wskaźników z danymi przykładowymi 7 do 12) |
 | F6. Pakiet Klienta B | łącznik systemu call center i transkrypcji, model rozmów i ocen, karta oceny konfigurowana przez kierownika, moduł `ai` (ocena z cytatem i znacznikiem czasu, notatka, następny kontakt, szkic maila), akceptacja i korekty kierownika, przygotowanie do 1:1, pulpit kierownika, lista powrotów, zakresy wierszy, opcjonalnie karty Slack/Teams | 25 do 40 | D (zakresy wierszy, aplikacja Teams/Slack, `ai` 18 do 28), P (widoki list, szablony kart 7 do 12) |
