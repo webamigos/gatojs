@@ -24,7 +24,7 @@ Estimates are person-days for one person, tests included. **J**: suitable for a 
 | T1.5 Example connector and its tests (fixture HTTP source) | 1 to 2 | J |
 | T1.6 CSV/XLSX connector: upload, column mapping UI, row validation | 4 to 5 | J with S review |
 
-## Phase 2. delivery (6 to 8 days)
+## Phase 2. delivery (5 to 8 days)
 
 | Task | Days | Who |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Estimates are person-days for one person, tests included. **J**: suitable for a 
 | T2.2 Slack incoming webhook channel | 1 to 2 | J |
 | T2.3 Teams Workflows webhook channel | 1 to 2 | J |
 
-## Phase 3. metrics and reports (12 to 16 days)
+## Phase 3. metrics and reports (13 to 17 days; 11 to 14 without T3.3)
 
 | Task | Days | Who |
 | --- | --- | --- |
@@ -71,4 +71,4 @@ P0 (both clients) -> P1 -> P2 -> P3 -> P4
                       P4 can run in parallel with P5/P6
 ```
 
-Shared part (P1 to P4): 47 to 62 days. GatoJS versions are planned per phase when the specs are accepted.
+Shared part (P1 to P4): 47 to 63 days (45 to 60 if row scopes stay out of core, decision D8). GatoJS versions are planned per phase when the specs are accepted.

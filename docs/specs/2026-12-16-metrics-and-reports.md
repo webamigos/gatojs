@@ -49,7 +49,7 @@ Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department 
 | M1 | Query mode | live only; materialized only; both per metric | both: `mode: "live" \| "snapshot"`; snapshots refresh on `data-sync.run-finished` |
 | M2 | Storage | same Postgres; separate analytics database | same Postgres at first |
 | M3 | Aggregation and the tenant-scope guard | Prisma `groupBy`; approved SQL with an architecture test for the `organization_id` filter; materialized views | approved SQL through one helper that injects the organization filter, plus an architecture test |
-| M4 | Row scopes below the organization (Klient B) | none; `defineDataScope` in core; per domain module | `defineDataScope` in core, applied by every metric, report and MCP tool |
+| M4 | Row scopes below the organization (Klient B) | none; `defineDataScope` in core; per domain module | `defineDataScope` in core, applied by every metric, report and MCP tool; a snapshot of a scoped metric keeps the scope columns (for example `ownerId`, `teamId`), otherwise the metric reads live |
 | M5 | Charting library | to compare (bundle size, server rendering, accessibility) | decide in the plan's spike task |
 | M6 | Report output | HTML email only; channel-specific renderers | one report model, renderers per channel (email HTML, Slack blocks, Teams adaptive card) |
 
