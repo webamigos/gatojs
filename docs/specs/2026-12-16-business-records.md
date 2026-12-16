@@ -1,4 +1,4 @@
-# Business records: status workflows, document numbering, Polish company registers, archive, document generation
+# Business records: status workflows, document numbering, company and person identifiers, archive, document generation
 
 Status: **draft** (research only, no code). Date: 2026-12-16, against `main` at `d0bf0921` (GatoJS 0.113.1).
 Context: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md) (Polish), section 9.
@@ -10,24 +10,25 @@ Reusable GatoJS building blocks for apps built around business documents, in pri
 
 1. **Status workflows** (P1): a declared set of statuses and allowed transitions per document type, a transition command that checks the role and the current status, and a full history (who, when, from, to, reason).
 2. **Document numbering** (P1): per document type and organization, a format such as `DEAL/{n}/{MM}/{YYYY}`, a counter reset monthly or yearly, no gaps or duplicates under concurrency.
-3. **Polish company registers** (P1): NIP, REGON, PESEL and KRS checksum validation; company lookup by NIP or REGON in public registers, with caching and a manual fallback when a register is down.
+3. **Company and person identifiers** (P1): a country-neutral core (identifier types, validation, lookup providers, caching, manual fallback when a register is down) with country packs. Poland (NIP, REGON, PESEL, KRS) is the first pack because Klient C needs it, but nothing in the core may assume Poland: a project in Germany, Czechia, the UK, Spain or the USA must work the same way with its own pack.
 4. **Archive instead of delete** (P1): soft delete with `archivedAt`/`archivedBy`, restore, an "effects" preview before archiving (what else is affected), archived rows hidden by default in queries.
 5. **Document generation from Word templates to PDF** (P3, least frequent): DOCX templates with placeholders filled from a record, conversion to PDF, a download history.
 
 ## Non-goals
 
 - A general BPMN or workflow engine with timers and parallel branches.
-- E-signature, KSeF e-invoicing, accounting.
+- E-signature, national e-invoicing systems (for example KSeF in Poland), accounting.
 - Editing documents in the browser (a rich-text editor is a separate topic).
 
 ## Current state (verified)
 
 - No status workflow, transition history, soft delete or archive code exists in GatoJS (grep for `stateMachine`, `statusHistory`, `allowedTransitions`, `deletedAt`, `archivedAt`: no hits in `src/` or `prisma/`).
 - No document numbering. Advisory locks exist as a pattern: `pg_advisory_xact_lock` in `src/features/api-keys/services/commands/api-key-commands.ts:64` and `src/features/users/services/commands/last-admin-guard.ts:11`.
-- No NIP, REGON or KRS code (only text in the `legal` module's content).
+- No company or person identifier code for any country (only Polish text in the `legal` module's content).
+- GatoJS is international: English-first repository, locales per project (`pl` and `en` shipped), organization timezones. Market-specific rules must stay out of core.
 - No document generation; `storage` and `uploads` exist for files (ADR-49, ADR-91); `encryption` exists for fields such as PESEL (ADR-58).
 - Building blocks this spec relies on: `defineCommand`/`runCommand` with guards and hooks (ADR-62), `trackAudit`, `can(ctx, key)`, domain events (ADR-61), `jobs` for slow work.
-- Klient C's current app (outside GatoJS) has all five: status tables with transitions and history, `LEAD/n/MM/YYYY` numbering with an advisory lock, register lookups with checksum validation, soft delete with an effects dialog, DOCX templates converted to PDF through a separate conversion service.
+- Klient C's current app (outside GatoJS, Poland only) has all five: status tables with transitions and history, `LEAD/n/MM/YYYY` numbering with an advisory lock, register lookups with checksum validation, soft delete with an effects dialog, DOCX templates converted to PDF through a separate conversion service.
 
 ## Proposed shape
 
@@ -58,13 +59,44 @@ defineNumbering({ "orders.deal": { format: "DEAL/{n}/{MM}/{YYYY}", reset: "month
 ```
 
 - Table `NumberSequence(organizationId, key, period, last)`; `nextNumber(key, tx)` increments inside the caller's transaction with a row lock (or `pg_advisory_xact_lock`, the pattern already in the repo), so a rolled-back transaction does not burn a number.
-- The period comes from the organization's timezone (`resolveTimezone`), not the server's.
+- The period comes from the organization's timezone (`resolveTimezone`), not the server's. Formats are plain templates with no country-specific tokens.
 
-### 3. Polish company registers
+### 3. Company and person identifiers (country-neutral core, country packs)
 
-- Pure validators with property tests: `isValidNip`, `isValidRegon` (9 and 14 digits), `isValidPesel`, `isValidKrs`.
-- `lookupCompany({ nip } | { regon })` behind a provider interface: the public government REGON service first; other providers (paid NIP APIs, the KRS API) as adapters. Results cached per organization for a configurable time; a register outage returns "unavailable" so the form allows manual entry.
-- PESEL stored with `encryption` plus a hash column for search and dedupe (the pattern Klient C uses today; also needed by the CSV import in the data-sync spec).
+Core (no country knowledge):
+
+```ts
+defineIdentifierTypes({
+  "pl.nip": { country: "PL", kind: "tax", subject: "company", normalize, validate, mask: false },
+  "pl.pesel": { country: "PL", kind: "personal", subject: "person", normalize, validate, sensitive: true },
+});
+
+defineCompanyLookup({
+  id: "pl.regon",
+  countries: ["PL"],
+  accepts: ["pl.nip", "pl.regon"],
+  lookup: async ({ type, value, signal }) => ({ status: "found", company }),
+});
+```
+
+- An identifier is always a pair `(type, value)`, never a bare "tax number" column. Models store `identifierType` + `identifierValue` (or a small `PartyIdentifier` table for several per party), so a German customer with a USt-IdNr and a Polish one with a NIP live in the same table.
+- `validateIdentifier(type, value)`, `normalizeIdentifier(type, value)` and `lookupCompany({ type, value })` dispatch to the registered types and providers. The UI picks types by the party's country, labels come from the pack's messages.
+- `sensitive: true` types (national personal ids) are stored with `encryption` plus a hash column for search and dedupe, and are never returned by MCP tools or exports unless a permission allows it. The CSV import in the data-sync spec dedupes on that hash.
+- Lookup results are cached per organization; `status: "unavailable"` lets the form continue with manual entry; providers declare rate limits like data-sync connectors.
+- Cross-border: the EU VIES VAT check is its own provider (`eu.vies`, all EU countries), not part of any national pack.
+
+Country packs (separate modules or packages, installed per project; examples to verify when each is built):
+
+| Pack | Identifier types | Lookup providers |
+| --- | --- | --- |
+| PL (first, Klient C) | NIP, REGON (9 and 14 digits), PESEL, KRS | government REGON service; KRS API; paid NIP APIs as optional adapters |
+| DE | USt-IdNr, Steuernummer, Handelsregister number | VIES for USt-IdNr; Handelsregister has no simple free API (to check) |
+| CZ | IČO, DIČ, rodné číslo | ARES |
+| UK | Companies House number, VAT number, UTR | Companies House API; HMRC VAT check |
+| ES | NIF, CIF, NIE | VIES for intra-EU VAT |
+| US | EIN, SSN (sensitive), state registration numbers | no single federal company register (to check per state or a commercial provider) |
+
+The core ships with no pack; `create-gato-app` can offer packs by country. Validators are pure functions with property tests in each pack.
 
 ### 4. Archive instead of delete
 
@@ -87,14 +119,16 @@ defineNumbering({ "orders.deal": { format: "DEAL/{n}/{MM}/{YYYY}", reset: "month
 | B2 | Where these live | one `business-records` module; separate small modules; core | separate small modules (`workflows`, `numbering`, `pl-registers`, `archive`, `documents`) so a project installs only what it needs; validators possibly in a package |
 | B3 | Numbering lock | row lock on `NumberSequence`; advisory lock | row lock (no raw SQL needed, works with the tenant-scope guard); advisory lock only if contention shows up |
 | B4 | Archive filtering | Prisma extension by default; explicit filter in each query | Prisma extension by default, like the tenant-scope guard; explicit opt-out |
-| B5 | Register providers | government REGON only; pluggable providers | pluggable, REGON first |
+| B5 | Identifiers and registers | Polish fields on models; country-neutral core with country packs | country-neutral core (`defineIdentifierTypes`, `defineCompanyLookup`) with packs; PL first, the core never names a country |
+| B7 | Where packs live | in the GatoJS repository; separate npm packages | GatoJS modules in the repository at first (one per country), so CI tests them; split later if they grow |
 | B6 | PDF conversion | external conversion service; a library in Node | external service behind an interface (DOCX fidelity is poor in pure Node libraries) |
 
 ## Open questions
 
 1. Do workflows need time-based transitions (for example "offer expires after 30 days")? That would use `jobs` schedules.
 2. Should numbering allow manual override with a uniqueness check (imported historical documents)?
-3. Which registers have API keys or contracts we already hold?
+5. Numbering formats and document types: are there legal requirements per country (for example invoice numbering rules) that the numbering block must allow, without encoding any one country?
+3. Which registers (per country) have API keys or contracts we already hold?
 4. Is the "effects" preview generic enough to share with organization deletion in core?
 
 ## Rough estimate
@@ -103,7 +137,8 @@ defineNumbering({ "orders.deal": { format: "DEAL/{n}/{MM}/{YYYY}", reset: "month
 | --- | --- | --- |
 | Status workflows | 6 to 8 | S (engine, guards), J (history view, tests) |
 | Document numbering | 2 to 3 | S |
-| Polish registers: validators | 1 to 2 | J (pure functions with property tests) |
-| Polish registers: lookup with providers and cache | 3 to 4 | J with S review |
+| Identifiers core: types, dispatch, storage convention, sensitive handling | 3 to 4 | S |
+| PL pack: validators and REGON lookup | 3 to 4 | J with S review |
+| Each further country pack | 2 to 4 | J with S review |
 | Archive with effects preview | 5 to 7 | S (Prisma extension), J (dialog, restore) |
 | Document generation (P3) | 6 to 9 | S |

@@ -275,6 +275,8 @@ Każda droga kończy się tym samym strumieniem i upsertem, więc model kanonicz
 
 ## 5. Bezpieczeństwo i zgodność
 
+GatoJS jest projektem międzynarodowym: moduły z sekcji 3 nie zakładają kraju ani prawa jednego rynku. RODO i hosting w UE opisane niżej dotyczą Klientów A, B i C; projekt z innego rynku (np. USA) dobiera region i wymagania prawne w swoim wdrożeniu, a moduły dają te same narzędzia (audyt, retencja, maskowanie, region dostawców).
+
 ### 5.1 Izolacja danych klientów
 
 - Między klientami [proponuję]: osobne wdrożenie i osobna baza na klienta (tak dziś budujemy projekty na GatoJS). Klient A i Klient B nigdy nie dzielą bazy.
@@ -364,7 +366,7 @@ Kolejność [proponuję]: F0 dla obu klientów równolegle, potem F1 i F2, F3, F
 
 ## 9. Poza zakresem: wspólne klocki dla aplikacji z dokumentami biznesowymi
 
-Aplikacja Klienta C [jest w kodzie jego aplikacji] potrzebuje klocków niezwiązanych z danymi i raportami, które w 2027 roku będą miały też inne firmy: statusy dokumentów z dozwolonymi przejściami i historią, numeracja dokumentów z licznikiem resetowanym co miesiąc, weryfikacja firm w polskich rejestrach (NIP, REGON, KRS) z sumami kontrolnymi, archiwizacja zamiast usuwania (soft delete) ze skutkami pokazanymi przed operacją oraz, najrzadziej, generowanie dokumentów z szablonów Worda do PDF. Opisuje je osobny spec: [`docs/specs/2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md).
+Aplikacja Klienta C [jest w kodzie jego aplikacji] potrzebuje klocków niezwiązanych z danymi i raportami, które w 2027 roku będą miały też inne firmy: statusy dokumentów z dozwolonymi przejściami i historią, numeracja dokumentów z licznikiem resetowanym co miesiąc, identyfikatory firm i osób z weryfikacją w rejestrach (rdzeń niezależny od kraju, pakiety krajowe; pierwszy pakiet: Polska, bo potrzebuje go Klient C; ta sama konstrukcja ma działać dla projektów z Niemiec, Czech, Wielkiej Brytanii, Hiszpanii czy USA), archiwizacja zamiast usuwania (soft delete) ze skutkami pokazanymi przed operacją oraz, najrzadziej, generowanie dokumentów z szablonów Worda do PDF. Opisuje je osobny spec: [`docs/specs/2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md).
 
 ## Podsumowanie
 
