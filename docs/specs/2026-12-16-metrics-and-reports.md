@@ -1,0 +1,60 @@
+# metrics and reports modules: one definition per metric, scheduled reports, dashboards
+
+Status: **draft** (research only, no code). Date: 2026-12-16, against `main` at `d0bf0921` (GatoJS 0.113.1).
+Architecture: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md) (Polish), sections 3.3 and 3.4.
+Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department and call center).
+
+## Goals
+
+- A module declares metrics in `src/features/<x>/metrics.ts` (`defineMetrics`); reports, dashboards and MCP tools read only from that registry.
+- A metric has a key, label, unit, allowed dimensions, period handling, a permission and a query.
+- A report (`defineReport`) bundles metrics, filters, thresholds, a schedule, an audience by role and delivery channels.
+- An "attention list" report type returns rows that break a threshold rule, each with a reason.
+- Dashboard sections render metrics in the existing `dashboard.sections` slot.
+
+## Non-goals
+
+- A general BI tool or ad hoc query builder for end users.
+- A separate analytics engine in the first version (see M2).
+- Domain metrics themselves (they live in the domain or project modules).
+
+## Current state (verified)
+
+- `dashboard.sections` server slot receives `organizationId` (`src/features/dashboard/`).
+- `defineSchedules` with per-organization timezone and settings (ADR-76).
+- `can(ctx, key)` and module `permissions` (`src/shared/lib/auth/permissions.ts`).
+- Raw SQL is blocked inside organization jobs (ADR-75); nested relation queries are not checked by the tenant-scope guard.
+- No metrics, reports, charts or charting library exist.
+
+## Examples from client requirements
+
+| Client | Metric or list | Notes |
+| --- | --- | --- |
+| A | gross margin by product, brand, category | uses the latest effective purchase price (after promotions and free goods) |
+| A | rotation, non-moving products, overstock, stock-out risk | needs daily stock snapshots |
+| A | frozen capital in stock | stock snapshot x current purchase price |
+| A | promotion effectiveness | needs promotion periods from the shop platform |
+| B | call quality score per salesperson, team and scorecard item | from AI scorecards approved or corrected by a manager |
+| B | formal compliance per day against a 99% target | compliance flags from the scorecard |
+| B | "needs attention": below plan and falling trend, or compliance under 99% | rule seen in the mockups |
+| B | top objections and their trend, who handles which objection well | objection tags from the AI analysis |
+| B | lead-list effectiveness: loaded, called, sold, conversion, top objection | call-center records per list |
+| B | training effect before and after, per person | trainer view in the mockups |
+| B | plan attainment per salesperson | plan per person |
+
+## Decisions
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| M1 | Query mode | live only; materialized only; both per metric | both: `mode: "live" \| "snapshot"`; snapshots refresh on `data-sync.run-finished` |
+| M2 | Storage | same Postgres; separate analytics database | same Postgres at first |
+| M3 | Aggregation and the tenant-scope guard | Prisma `groupBy`; approved SQL with an architecture test for the `organization_id` filter; materialized views | approved SQL through one helper that injects the organization filter, plus an architecture test |
+| M4 | Row scopes below the organization (Klient B) | none; `defineDataScope` in core; per domain module | `defineDataScope` in core, applied by every metric, report and MCP tool |
+| M5 | Charting library | to compare (bundle size, server rendering, accessibility) | decide in the plan's spike task |
+| M6 | Report output | HTML email only; channel-specific renderers | one report model, renderers per channel (email HTML, Slack blocks, Teams adaptive card) |
+
+## Open questions
+
+1. Do reports need PDF or XLSX attachments (monthly reports for Klient A)?
+2. Is a metric's history (value over time) stored, or recomputed from source tables?
+3. Who can create or edit thresholds: developers in code only, or organization admins in settings?
