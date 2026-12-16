@@ -2,7 +2,7 @@
 
 Status: **draft** (research only, no code). Date: 2026-12-16, against `main` at `d0bf0921` (GatoJS 0.113.1).
 Architecture: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md) (Polish), sections 3.3 and 3.4.
-Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department and call center).
+Clients are named only "Klient A" (e-commerce), "Klient B" (sales department and call center) and "Klient C" (advisory back-office, planned rewrite on GatoJS).
 
 ## Goals
 
@@ -41,6 +41,7 @@ Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department 
 | B | lead-list effectiveness: loaded, called, sold, conversion, top objection | call-center records per list |
 | B | training effect before and after, per person | trainer view in the mockups |
 | B | plan attainment per salesperson | plan per person |
+| C | monthly revenue and probability-weighted value (technical fee, success fee, deposit) | forward-looking: computed from payment dates and probabilities, not only history; one definition settles "contracts or orders" |
 
 ## Decisions
 
@@ -51,6 +52,7 @@ Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department 
 | M3 | Aggregation and the tenant-scope guard | Prisma `groupBy`; approved SQL with an architecture test for the `organization_id` filter; materialized views | approved SQL through one helper that injects the organization filter, plus an architecture test |
 | M4 | Row scopes below the organization (Klient B) | none; `defineDataScope` in core; per domain module | `defineDataScope` in core, applied by every metric, report and MCP tool; a snapshot of a scoped metric keeps the scope columns (for example `ownerId`, `teamId`), otherwise the metric reads live |
 | M5 | Charting library | to compare (bundle size, server rendering, accessibility) | decide in the plan's spike task |
+| M7 | Forward-looking metrics | historical aggregates only; also projections from dated future amounts | both: a metric may read future-dated rows (for example payment schedules) with a weight column |
 | M6 | Report output | HTML email only; channel-specific renderers | one report model, renderers per channel (email HTML, Slack blocks, Teams adaptive card) |
 
 ## Open questions

@@ -8,12 +8,14 @@ Powiązane dokumenty:
 - [`docs/specs/2026-12-16-metrics-and-reports.md`](../specs/2026-12-16-metrics-and-reports.md): wskaźniki, raporty, pulpity,
 - [`docs/specs/2026-12-16-delivery-channels.md`](../specs/2026-12-16-delivery-channels.md): dostarczanie przez mail, Slack, Teams,
 - [`docs/specs/2026-11-28-mcp-module.md`](../specs/2026-11-28-mcp-module.md): istniejący spec MCP (wstrzymany); sekcja 3.6 opisuje, co w nim zmienić,
-- [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md): wstępny plan faz.
+- [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md): wstępny plan faz,
+- [`docs/specs/2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): wspólne klocki dla aplikacji z dokumentami biznesowymi (poza zakresem tego dokumentu, patrz 9).
 
 Klienci występują wyłącznie jako:
 
 - **Klient A**: sklep internetowy (e-commerce) z własnym systemem dostaw,
-- **Klient B**: firma usługowa z działem sprzedaży i call center.
+- **Klient B**: firma usługowa z działem sprzedaży i call center,
+- **Klient C**: firma doradcza (back-office ofert, umów i zleceń), której aplikację planujemy przepisać na GatoJS około maja 2027; potem powstanie na niej większy projekt.
 
 W całym dokumencie oznaczenia znaczą:
 
@@ -182,6 +184,7 @@ export default defineMetrics({
 
 - Rejestr generowany przez `gato generate`, jak dziś zadania i zdarzenia.
 - Dwa tryby: zapytanie na żywo (małe dane) oraz agregat materializowany po synchronizacji (tabela `MetricSnapshot` albo widok materializowany Postgres). Decyzja w specu. Agregat wskaźnika objętego zakresem wierszy (5.2) zachowuje kolumny zakresu (np. `ownerId`, `teamId`); jeśli nie może, wskaźnik czyta dane na żywo.
+- Wskaźniki prognozowane: przychód Klienta C wynika z terminów płatności ważonych prawdopodobieństwem, więc wskaźnik może liczyć przyszłe przepływy, nie tylko agregaty historyczne. Spór w jego aplikacji o to, czy liczyć z umów czy ze zleceń, to dokładnie problem, który rozwiązuje jedna definicja wskaźnika.
 - Uwaga techniczna [jest]: strażnik izolacji blokuje surowy SQL w zadaniach organizacji (ADR-75). Agregaty w SQL wymagają świadomej decyzji: albo rozszerzenie strażnika o zatwierdzone zapytania z filtrem `organization_id`, albo agregacja przez Prisma `groupBy`. To pytanie D5 w sekcji 8.
 - Szczegóły: [spec metrics-and-reports](../specs/2026-12-16-metrics-and-reports.md).
 
@@ -263,7 +266,7 @@ Potrzebny Klientowi B od razu (podsumowanie rozmowy, następny krok, ocena jako�
 
 Kolejność zapasowych dróg [proponuję]:
 
-1. Eksport CSV/XLSX wgrywany ręcznie przez `uploads` z zapamiętanym mapowaniem kolumn.
+1. Eksport CSV/XLSX wgrywany ręcznie przez `uploads` z zapamiętanym mapowaniem kolumn. Klient C potrzebuje tego jako pierwszego: import kilku powiązanych arkuszy, przebieg próbny, walidacja taka jak w formularzach, deduplikacja po kluczu, który bywa polem zaszyfrowanym (dopasowanie po hashu, współpraca z modułem `encryption`).
 2. Eksport automatyczny źródła na SFTP lub do skrzynki S3, odbierany przez łącznik z harmonogramem.
 3. Odczyt z bazy źródła tylko do odczytu (replika, widok), jeśli klient na to pozwala.
 4. Mail z załącznikiem do skrzynki przyjmującej (najmniej pewne, na końcu listy).
@@ -282,8 +285,9 @@ Każda droga kończy się tym samym strumieniem i upsertem, więc model kanonicz
 ### 5.2 Uprawnienia na poziomie wierszy
 
 - Klient A: organizacja i rola wystarczają (dane produktowe, bez podziału na handlowców).
-- Klient B: handlowiec widzi swoje rozmowy (czy widzi własne oceny, to otwarte pytanie w materiałach POC), kierownik swój zespół, trener wszystkich handlowców [jest w makietach], dyrektor całość w agregatach. Zasada z POC: "oceniamy rozmowy, nie ludzi". GatoJS nie ma dziś zakresów poniżej organizacji [brak].
-- [proponuję] `defineDataScope({ model, resolve: (ctx) => where })`: funkcja zwraca dodatkowy filtr Prisma dla roli (np. `ownerId = ctx.userId` albo `teamId in ctx.teamIds`). Wskaźniki, raporty i narzędzia MCP stosują go zawsze; test architektury sprawdza, że zapytania modelu z zakresem go używają. Zespoły jako nowy model albo pole członkostwa (D8).
+- Klient B: handlowiec widzi swoje rozmowy (czy widzi własne oceny, to otwarte pytanie w materiałach POC), kierownik swój zespół, trener wszystkich handlowców [jest w makietach], dyrektor całość w agregatach. Zasada z POC: "oceniamy rozmowy, nie ludzi".
+- Klient C [jest w kodzie jego aplikacji]: rola doradcy widzi tylko rekordy przypisane do siebie (kolumna przypisanego doradcy), pozostałe role widzą wszystko. Filtr jest dziś powtarzany ręcznie w każdym zapytaniu, w archiwum i w eksporcie CSV. Klient jest widoczny przechodnio, przez dokumenty, które do niego należą. To drugi projekt z tą samą potrzebą. GatoJS nie ma dziś zakresów poniżej organizacji [brak].
+- [proponuję] `defineDataScope({ model, resolve: (ctx) => where })`: funkcja zwraca dodatkowy filtr Prisma dla roli (np. `ownerId = ctx.userId` albo `teamId in ctx.teamIds`). Wskaźniki, raporty i narzędzia MCP stosują go zawsze; test architektury sprawdza, że zapytania modelu z zakresem go używają. Zespoły jako nowy model albo pole członkostwa (D8). Zakres musi obsłużyć trzy kształty: właściciel rekordu (`ownerId = ctx.userId`, Klient B i C), zespół (Klient B) oraz widoczność przechodnią przez rekordy powiązane (Klient C), i obejmować także eksporty i archiwum. Domyślnie zakres jest włączony: dostęp szerszy niż zakres wymaga jawnego nadania.
 
 ### 5.3 Logi dostępu AI
 
@@ -312,7 +316,7 @@ Szacunki w osobodniach (os.dni) dla jednej osoby, z testami według zasad GatoJS
 | --- | --- | --- | --- |
 | F0. Rozpoznanie przed ofertą | dostęp testowy do API sklepu, ERP i CRM, przykładowe eksporty, decyzja Slack/Teams, słownik statusów i klucz klienta w systemie call center, region hostingu i LLM | 4 do 6 | D |
 | F1. `data-sync` | kontrakt łącznika, tabele, kursory, przebiegi, zdarzenie po przebiegu, widok przebiegów dla administratora | 10 do 13 | D (rdzeń 8 do 10), P (widok przebiegów, testy łącznika przykładowego 2 do 3) |
-| F1b. Łącznik CSV | wgrywanie, mapowanie kolumn, walidacja, raport odrzuconych | 5 do 7 | P (UI mapowania, testy 3 do 4), D (przegląd, walidacja 2 do 3) |
+| F1b. Łącznik CSV | wgrywanie, mapowanie kolumn, walidacja, raport odrzuconych, powiązane arkusze, przebieg próbny, deduplikacja po hashu pola zaszyfrowanego; może wejść pierwszy (Klient C) | 6 do 9 | P (UI mapowania, testy 3 do 4), D (przegląd, walidacja 2 do 3) |
 | F2. `delivery` | kanały mail, Slack (webhook), Teams (Workflows), tabela wysyłek, idempotencja | 5 do 8 | P (adaptery webhooków 3 do 4), D (kontrakt, idempotencja 3 do 4) |
 | F3. `metrics` i `reports` | rejestr wskaźników, agregaty, raporty z progami, harmonogram, pulpit z wykresami, zakresy wierszy w rdzeniu (jeśli D8 tak zdecyduje) | 13 do 17 (11 do 14 bez zakresów wierszy) | D (rejestr, agregaty, izolacja 7 do 9), P (wykresy, sekcje pulpitu, szablony raportów 5 do 7) |
 | F4. `mcp` tylko odczyt | wznowienie specu: principal, OAuth, zgoda, `/api/mcp`, narzędzia z rejestru wskaźników, limity, audyt odczytów | 14 do 18 | D (12 do 15), P (strona połączonych aplikacji, dokumentacja narzędzi 2 do 3) |
@@ -320,7 +324,7 @@ Szacunki w osobodniach (os.dni) dla jednej osoby, z testami według zasad GatoJS
 | F6. Pakiet Klienta B | łącznik systemu call center i transkrypcji, model rozmów i ocen, karta oceny konfigurowana przez kierownika, moduł `ai` (ocena z cytatem i znacznikiem czasu, notatka, następny kontakt, szkic maila), akceptacja i korekty kierownika, przygotowanie do 1:1, pulpit kierownika, lista powrotów, zakresy wierszy, opcjonalnie karty Slack/Teams | 25 do 40 | D (zakresy wierszy, aplikacja Teams/Slack, `ai` 18 do 28), P (widoki list, szablony kart 7 do 12) |
 | F7. Rekomendacje zamówień (Klient A) | prognoza popytu z historii, punkt ponownego zamówienia, propozycja ilości do akceptacji, narzędzie MCP | 15 do 25 | D |
 
-Razem: część wspólna GatoJS (F1 do F4) 47 do 63 os.dni (45 do 60, jeśli zakresy wierszy nie trafią do rdzenia); pakiet Klienta A 22 do 32 (plus F7 15 do 25); pakiet Klienta B 25 do 40. Pakiety klientów zakładają gotową część wspólną. Bez niej pierwszy projekt niesie cały koszt wspólnej części.
+Razem: część wspólna GatoJS (F1 do F4) 48 do 65 os.dni (46 do 62, jeśli zakresy wierszy nie trafią do rdzenia); pakiet Klienta A 22 do 32 (plus F7 15 do 25); pakiet Klienta B 25 do 40. Pakiety klientów zakładają gotową część wspólną. Bez niej pierwszy projekt niesie cały koszt wspólnej części.
 
 Kolejność [proponuję]: F0 dla obu klientów równolegle, potem F1 i F2, F3, F4. Pakiet klienta startuje, gdy F1 i F3 mają pierwszą wersję; F4 może iść równolegle z pakietem.
 
@@ -351,17 +355,21 @@ Kolejność [proponuję]: F0 dla obu klientów równolegle, potem F1 i F2, F3, F
 5. **D5.** Agregaty: Prisma `groupBy` (bez zmian w strażniku), zatwierdzone zapytania SQL z testem filtra, czy widoki materializowane?
 6. **D6.** Hurtownia: tabele analityczne w tej samej bazie Postgres (rekomendacja na start) czy osobna baza lub silnik analityczny?
 7. **D7.** Biblioteka wykresów na pulpity.
-8. **D8.** Zakresy poniżej organizacji (zespoły, właściciel rekordu): nowy mechanizm `defineDataScope` w rdzeniu czy w module domenowym?
+8. **D8.** Zakresy poniżej organizacji (zespoły, właściciel rekordu): nowy mechanizm `defineDataScope` w rdzeniu czy w module domenowym? Rekomendacja: w rdzeniu, bo potrzebują go już Klient B i Klient C.
 9. **D9.** MCP: tylko OAuth (jak w specu) czy także klucze API dla integracji serwer do serwera?
 10. **D10.** Dostawca LLM i region (Claude przez chmurę w UE, bezpośrednio z umową, model lokalny).
 11. **D11.** Retencja: dane synchronizowane, migawki, logi dostępu AI, nagrania.
 12. **D12.** Slack czy Teams jako pierwszy kanał z kartami akceptacji.
 13. **D13.** Czy wznawiamy spec MCP teraz (przed DX 3 i zadaniami Mail z kolejki), czy po nich?
 
+## 9. Poza zakresem: wspólne klocki dla aplikacji z dokumentami biznesowymi
+
+Aplikacja Klienta C [jest w kodzie jego aplikacji] potrzebuje klocków niezwiązanych z danymi i raportami, które w 2027 roku będą miały też inne firmy: statusy dokumentów z dozwolonymi przejściami i historią, numeracja dokumentów z licznikiem resetowanym co miesiąc, weryfikacja firm w polskich rejestrach (NIP, REGON, KRS) z sumami kontrolnymi, archiwizacja zamiast usuwania (soft delete) ze skutkami pokazanymi przed operacją oraz, najrzadziej, generowanie dokumentów z szablonów Worda do PDF. Opisuje je osobny spec: [`docs/specs/2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md).
+
 ## Podsumowanie
 
 1. GatoJS ma mocne fundamenty pod ten moduł (zadania i harmonogram z outboxem, izolacja organizacji, audyt, klucze API, mail), ale brakuje całej warstwy danych: łączników, wskaźników, raportów, Slack/Teams i kodu MCP.
-2. Wspólny przepływ dla obu klientów to: łącznik, model kanoniczny, wskaźniki, raporty, dostarczanie, MCP, audyt. Generyczne części (około 47 do 63 os.dni) opłacają się przy dwóch projektach; modele domenowe zaczynamy w projektach.
+2. Wspólny przepływ dla obu klientów to: łącznik, model kanoniczny, wskaźniki, raporty, dostarczanie, MCP, audyt. Generyczne części (około 48 do 65 os.dni) opłacają się przy dwóch projektach; modele domenowe zaczynamy w projektach.
 3. MCP ma gotowy w większości spec GatoJS i działający wzorzec w Firmosterze (rejestr narzędzi, OAuth z wyborem organizacji, limity w Redis, audyt); zmiana kierunku: start tylko z odczytem i narzędzia generowane z rejestru wskaźników.
 4. Klient A: system dostaw daje tylko ceny zakupu; sprzedaż, stany i promocje trzeba dopiero pozyskać z platformy sklepu i ERP, a dostęp do ich API to główne ryzyko oferty.
 5. Klient B: wymagania wynikają z makiet (AI ocenia rozmowy call center z cytatami, proponuje notatkę, następny kontakt i mail, kierownik akceptuje lub poprawia); największe tematy przed ofertą to format danych z systemu call center, decyzje IOD (nagrania, region LLM i transkrypcji) oraz to, czy Slack/Teams i CRM wchodzą do pierwszej wersji.

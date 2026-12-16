@@ -2,7 +2,7 @@
 
 Status: **initial** (before the specs are decided). Behaviors and mutations per task are written when each spec is accepted, as `gato-plan` requires; this file fixes the phases, order, estimates and who can do what.
 Architecture: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md) (Polish). Specs: [data-sync](../specs/2026-12-16-data-sync.md), [metrics and reports](../specs/2026-12-16-metrics-and-reports.md), [delivery channels](../specs/2026-12-16-delivery-channels.md), [MCP](../specs/2026-11-28-mcp-module.md).
-Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department and call center).
+Clients are named only "Klient A" (e-commerce), "Klient B" (sales department and call center) and "Klient C" (advisory back-office, rewrite on GatoJS around May 2027).
 
 Estimates are person-days for one person, tests included. **J**: suitable for a junior developer (intern) with review; **S**: needs a senior.
 
@@ -13,7 +13,7 @@ Estimates are person-days for one person, tests included. **J**: suitable for a 
 - P0.3 Both: hosting region, LLM provider and region, data protection officer requirements, retention.
 - Exit: answers to architecture sections 7 and 8; specs updated.
 
-## Phase 1. data-sync (15 to 20 days)
+## Phase 1. data-sync (16 to 22 days)
 
 | Task | Days | Who |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Estimates are person-days for one person, tests included. **J**: suitable for a 
 | T1.3 Errors: permanent vs transient, `needs-attention`, rejected rows | 2 | S |
 | T1.4 Admin view of sources and runs | 2 to 3 | J |
 | T1.5 Example connector and its tests (fixture HTTP source) | 1 to 2 | J |
-| T1.6 CSV/XLSX connector: upload, column mapping UI, row validation | 4 to 5 | J with S review |
+| T1.6 CSV/XLSX connector: upload, column mapping UI, row validation, related sheets, dry run, dedupe by an encrypted field's hash; can ship first, right after T1.1 and T1.2, because Klient C needs only this | 5 to 7 | J with S review |
 
 ## Phase 2. delivery (5 to 8 days)
 
@@ -71,4 +71,6 @@ P0 (both clients) -> P1 -> P2 -> P3 -> P4
                       P4 can run in parallel with P5/P6
 ```
 
-Shared part (P1 to P4): 47 to 63 days (45 to 60 if row scopes stay out of core, decision D8). GatoJS versions are planned per phase when the specs are accepted.
+Shared part (P1 to P4): 48 to 65 days (46 to 62 if row scopes stay out of core, decision D8).
+
+Klient C (rewrite around May 2027) needs from this plan: T1.1, T1.2 and T1.6 (import), T3.1 to T3.4 (row scopes and forward-looking metrics), mail delivery. Its other needs are in [business records](../specs/2026-12-16-business-records.md). GatoJS versions are planned per phase when the specs are accepted.
