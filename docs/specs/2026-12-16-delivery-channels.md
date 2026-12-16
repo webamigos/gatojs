@@ -7,7 +7,7 @@ Clients are named only "Klient A" (e-commerce) and "Klient B" (sales department 
 ## Goals
 
 - One contract for sending finished content to a channel: `defineDeliveryChannel({ id, send })`.
-- Built-in channels: `mail` (wraps the existing `sendEmail`), `slack`, `teams`.
+- The contract names no vendor. The first adapters are `mail` (wraps the existing `sendEmail`), `slack` and `teams`; other channels (Google Chat, a generic webhook, regional messengers) register through the same contract from a project or module.
 - Recipients by role, user or channel address, configured per organization.
 - Idempotent sends (`reportKey:period:recipient:channel`) with retries and a `Delivery` record per send.
 - Stage 2: interactive cards (approve, edit, reject with a reason) for Klient B.

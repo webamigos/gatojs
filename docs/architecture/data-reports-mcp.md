@@ -238,6 +238,29 @@ Zmiany w specu GatoJS [proponuję]:
 
 Potrzebny Klientowi B od razu (podsumowanie rozmowy, następny krok, ocena jakości z cytatem) i Klientowi A później (rekomendacje zamówień). Zakres: dostawca LLM z wyborem regionu, szablony promptów w module, wynik zapisywany jako propozycja (`status: proposed | accepted | rejected`, powód odrzucenia), nigdy bezpośredni zapis do danych źródłowych. Wzorzec "AI proponuje, człowiek zatwierdza z powodem" pochodzi z makiet Klienta B.
 
+### 3.8 Adaptery zamiast założeń o rynku i dostawcy [proponuję]
+
+GatoJS jest projektem międzynarodowym, więc każdy element zależny od kraju albo dostawcy wchodzi przez adapter. Rdzeń modułu zna tylko interfejs, a projekt instaluje konkretną implementację.
+
+| Punkt rozszerzeń | Interfejs (roboczo) | Przykładowe adaptery | Kto potrzebuje pierwszy |
+| --- | --- | --- | --- |
+| Źródła danych | `defineConnectors` (3.1) | API sklepu, ERP, CRM, CSV, SFTP | A, B, C |
+| Kanały dostarczania | `defineDeliveryChannel` (3.5) | mail, Slack, Teams, Google Chat, webhook | A, B |
+| Dostawca LLM | `defineAiProvider({ id, generate, regions })` | Claude przez API Anthropic, przez chmurę z regionem UE lub USA, model lokalny | B |
+| Transkrypcja | `defineTranscriptionProvider({ id, transcribe, regions })` | dostawcy z POC Klienta B, model lokalny | B |
+| Kursy walut | `defineExchangeRateProvider({ id, rate(from, to, date) })` | bank centralny danego kraju (np. EBC, NBP), dostawca komercyjny | A |
+| Kalendarz dni roboczych | `defineBusinessCalendar({ id, isBusinessDay(date) })` | święta per kraj, kalendarz firmy | A (rotacja w dniach roboczych), C (terminy) |
+| Rok obrotowy | ustawienie organizacji `fiscalYearStart` | styczeń (PL, DE), kwiecień (UK), dowolny (US) | raporty roczne, numeracja z resetem rocznym |
+| Identyfikatory firm i osób | `defineIdentifierTypes`, `defineCompanyLookup` ([spec](../specs/2026-12-16-business-records.md)) | pakiety PL, DE, CZ, UK, ES, US; VIES | C |
+| Konwersja do PDF | interfejs konwertera ([spec](../specs/2026-12-16-business-records.md)) | usługa w kontenerze, usługa chmurowa | C |
+| Prawo ochrony danych | brak kodu dla jednego reżimu; wspólne narzędzia: retencja, usuwanie po identyfikatorze zewnętrznym, maskowanie, log dostępu | RODO (A, B, C), CCPA i inne w projektach z innych rynków | A, B, C |
+
+Zasady wspólne:
+
+- Kwoty zawsze z kodem waluty; wskaźnik liczony w walucie bazowej organizacji (ustawienie), przeliczenie po kursie z dnia transakcji przez adapter kursów.
+- Formatowanie liczb, kwot i dat przez `Intl` w locale użytkownika, nigdy na sztywno.
+- Region dostawców (LLM, transkrypcja, hosting) to konfiguracja wdrożenia, nie kod modułu; moduł odmawia wysyłki do dostawcy spoza dozwolonych regionów organizacji, jeśli takie ustawienie jest włączone.
+
 ## 4. Integracje
 
 ### 4.1 Synchronizacja przyrostowa [proponuję]
@@ -338,7 +361,7 @@ Kolejność [proponuję]: F0 dla obu klientów równolegle, potem F1 i F2, F3, F
 | Brak integracji z API platformy sklepu [jest: tylko nazwa produktu w polu, import XLSX] | A | wersja platformy, dostęp do API (klucz, uprawnienia), limity, czy API daje zamówienia, linie, rabaty i promocje |
 | ERP oparty na Odoo jest dziś czytany tylko dla produktów [jest] | A | czy ten sam użytkownik JSON-RPC może czytać stany i sprzedaż; jeśli nie, eksport CSV |
 | Historia stanów nie istnieje | A | czy jest eksport historii; bez niej rotacja i ryzyko braków będą wiarygodne dopiero po kilku tygodniach zbierania migawek |
-| Brak kursów walut [jest: porównania tylko w PLN] | A | czy są zakupy w innych walutach |
+| Brak kursów walut [jest: porównania tylko w PLN] | A | czy są zakupy w innych walutach; jeśli tak, adapter kursów (3.8) |
 | Rekomendacje zamówień wymagają długiej historii sprzedaży i czasów dostaw | A | ile miesięcy historii jest dostępne, czy czasy dostaw od dostawców są gdzieś zapisane |
 | Zakres Klienta B ustalony na podstawie makiet (analiza rozmów call center); elementy z opisu (Slack/Teams, dane z CRM, widok dyrektora) w makietach nie występują | B | czy Slack/Teams, CRM i widok dyrektora wchodzą do pierwszej wersji |
 | Źródło danych call center: dziś folder z nagraniami i CSV, słownik statusów i klucz klienta są otwarte [jest w materiałach POC]; CRM nienazwany | B | format eksportu, API lub SFTP, słownik statusów, klucz klienta; czy i jaki CRM |
@@ -359,7 +382,7 @@ Kolejność [proponuję]: F0 dla obu klientów równolegle, potem F1 i F2, F3, F
 7. **D7.** Biblioteka wykresów na pulpity.
 8. **D8.** Zakresy poniżej organizacji (zespoły, właściciel rekordu): nowy mechanizm `defineDataScope` w rdzeniu czy w module domenowym? Rekomendacja: w rdzeniu, bo potrzebują go już Klient B i Klient C.
 9. **D9.** MCP: tylko OAuth (jak w specu) czy także klucze API dla integracji serwer do serwera?
-10. **D10.** Dostawca LLM i region (Claude przez chmurę w UE, bezpośrednio z umową, model lokalny).
+10. **D10.** Dostawca LLM i region per projekt (Claude przez chmurę w UE, bezpośrednio z umową, model lokalny); w GatoJS tylko interfejs `defineAiProvider` (3.8).
 11. **D11.** Retencja: dane synchronizowane, migawki, logi dostępu AI, nagrania.
 12. **D12.** Slack czy Teams jako pierwszy kanał z kartami akceptacji.
 13. **D13.** Czy wznawiamy spec MCP teraz (przed DX 3 i zadaniami Mail z kolejki), czy po nich?

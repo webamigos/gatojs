@@ -9,7 +9,7 @@ Clients are named only "Klient A", "Klient B" and "Klient C". Klient C is an adv
 Reusable GatoJS building blocks for apps built around business documents, in priority order:
 
 1. **Status workflows** (P1): a declared set of statuses and allowed transitions per document type, a transition command that checks the role and the current status, and a full history (who, when, from, to, reason).
-2. **Document numbering** (P1): per document type and organization, a format such as `DEAL/{n}/{MM}/{YYYY}`, a counter reset monthly or yearly, no gaps or duplicates under concurrency.
+2. **Document numbering** (P1): per document type and organization, a format such as `DEAL/{n}/{MM}/{YYYY}`, a counter reset monthly or yearly (calendar year or the organization's fiscal year), no gaps or duplicates under concurrency.
 3. **Company and person identifiers** (P1): a country-neutral core (identifier types, validation, lookup providers, caching, manual fallback when a register is down) with country packs. Poland (NIP, REGON, PESEL, KRS) is the first pack because Klient C needs it, but nothing in the core may assume Poland: a project in Germany, Czechia, the UK, Spain or the USA must work the same way with its own pack.
 4. **Archive instead of delete** (P1): soft delete with `archivedAt`/`archivedBy`, restore, an "effects" preview before archiving (what else is affected), archived rows hidden by default in queries.
 5. **Document generation from Word templates to PDF** (P3, least frequent): DOCX templates with placeholders filled from a record, conversion to PDF, a download history.

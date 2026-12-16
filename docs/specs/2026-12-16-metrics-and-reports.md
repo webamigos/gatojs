@@ -53,6 +53,8 @@ Clients are named only "Klient A" (e-commerce), "Klient B" (sales department and
 | M4 | Row scopes below the organization (Klient B) | none; `defineDataScope` in core; per domain module | `defineDataScope` in core, applied by every metric, report and MCP tool; a snapshot of a scoped metric keeps the scope columns (for example `ownerId`, `teamId`), otherwise the metric reads live |
 | M5 | Charting library | to compare (bundle size, server rendering, accessibility) | decide in the plan's spike task |
 | M7 | Forward-looking metrics | historical aggregates only; also projections from dated future amounts | both: a metric may read future-dated rows (for example payment schedules) with a weight column |
+| M8 | Currency | single currency; amounts with a currency code and an organization base currency | currency code on every amount, base currency per organization, conversion through an exchange-rate adapter (`defineExchangeRateProvider`, architecture 3.8) at the transaction date |
+| M9 | Calendar | calendar days only; business days through a calendar adapter; fiscal year setting | business days through `defineBusinessCalendar` (holidays per country as adapters), `fiscalYearStart` per organization for yearly periods |
 | M6 | Report output | HTML email only; channel-specific renderers | one report model, renderers per channel (email HTML, Slack blocks, Teams adaptive card) |
 
 ## Open questions
