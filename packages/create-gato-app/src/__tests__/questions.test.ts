@@ -65,6 +65,7 @@ const BASE: CreateCliArgs = {
   smtpUser: null,
   smtpPass: null,
   resendApiKey: null,
+  sesRegion: null,
 };
 
 function args(overrides: Partial<CreateCliArgs>): CreateCliArgs {
@@ -326,6 +327,7 @@ describe("collectAnswers interaktywnie", () => {
     expect(calls[6]?.input.options?.map((option) => option.value)).toEqual([
       "smtp",
       "resend",
+      "ses",
       "console",
     ]);
   });
@@ -1096,6 +1098,7 @@ describe("collectAnswers: mail asked interactively", () => {
     expect(select.input.options?.map((option) => option.value)).toEqual([
       "smtp",
       "resend",
+      "ses",
       "console",
     ]);
     expect(select.input.initialValue).toBe("smtp");
@@ -1689,5 +1692,198 @@ describe("collectAnswers: languages and the default language", () => {
       prompter,
     });
     expect(callMatching(calls, /^Languages/).input.initialValues).toEqual([]);
+  });
+});
+
+const WITH_MAIL_MODULES: KitModule[] = [
+  ...MODULES,
+  { name: "jobs", description: "Jobs", requires: [] },
+  { name: "mail-resend", description: "Resend", requires: [] },
+  { name: "mail-ses", description: "SES", requires: [] },
+];
+
+function askWith(
+  modules: KitModule[],
+  overrides: Partial<CreateCliArgs>,
+  script: ScriptedAnswer[],
+) {
+  const { prompter, calls } = scriptedPrompter(script);
+  return {
+    calls,
+    answers: collectAnswers({
+      args: args(overrides),
+      slug: "acme-shop",
+      modules,
+      shippedLocales: SHIPPED_LOCALES,
+      prompter,
+    }),
+  };
+}
+
+describe("collectAnswers: mail providers add their modules", () => {
+  it("--yes resend with --modules jobs ends with jobs and mail-resend", async () => {
+    const { answers } = askWith(
+      WITH_MAIL_MODULES,
+      {
+        yes: true,
+        modules: ["jobs"],
+        mailProvider: "resend",
+        resendApiKey: "re_1",
+      },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["jobs", "mail-resend"],
+      mail: { provider: "resend", apiKey: "re_1" },
+    });
+  });
+
+  it("--yes ses adds mail-ses and keeps the region", async () => {
+    const { answers, calls } = askWith(
+      WITH_MAIL_MODULES,
+      {
+        yes: true,
+        mailProvider: "ses",
+        sesRegion: "eu-west-1",
+      },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["mail-ses"],
+      mail: { provider: "ses", region: "eu-west-1" },
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["smtp", "console"] as const)(
+    "--yes %s adds no mail module",
+    async (mailProvider) => {
+      const { answers } = askWith(
+        WITH_MAIL_MODULES,
+        {
+          yes: true,
+          modules: ["jobs"],
+          mailProvider,
+        },
+        [],
+      );
+      await expect(answers).resolves.toMatchObject({ modules: ["jobs"] });
+    },
+  );
+
+  it("an old source without mail-resend keeps modules unchanged for resend", async () => {
+    const { answers } = askWith(
+      MODULES,
+      {
+        yes: true,
+        modules: ["demo"],
+        mailProvider: "resend",
+        resendApiKey: "re_1",
+      },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["demo"],
+      mail: { provider: "resend", apiKey: "re_1" },
+    });
+  });
+
+  it("an old source without mail-ses rejects ses", async () => {
+    const { answers } = askWith(
+      MODULES,
+      {
+        yes: true,
+        mailProvider: "ses",
+        sesRegion: "eu-west-1",
+      },
+      [],
+    );
+    await expect(answers).rejects.toThrow(
+      "--mail-provider ses needs GatoJS with the mail-ses module",
+    );
+  });
+
+  it("choosing resend interactively adds mail-resend after the chosen modules", async () => {
+    const { answers } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: ["jobs"] },
+      ...ENGLISH_ONLY,
+      { method: "text", answer: "Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "resend" },
+      { method: "password", answer: "re_9" },
+      { method: "confirm", answer: false },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["jobs", "mail-resend"],
+      mail: { provider: "resend", apiKey: "re_9" },
+    });
+  });
+
+  it("choosing ses interactively asks the region, defaulting to us-east-1, and adds mail-ses", async () => {
+    const { answers, calls } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...ENGLISH_ONLY,
+      { method: "text", answer: "Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "eu-central-1" },
+      { method: "confirm", answer: false },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["mail-ses"],
+      mail: { provider: "ses", region: "eu-central-1" },
+    });
+    const region = callFor(calls, "SES region");
+    expect(region.method).toBe("text");
+    expect(region.input.defaultValue).toBe("us-east-1");
+  });
+
+  it("--ses-region skips the region question", async () => {
+    const { answers, calls } = askWith(
+      WITH_MAIL_MODULES,
+      { yes: false, mailProvider: "ses", sesRegion: "ap-south-1" },
+      [
+        { method: "multiselect", answer: [] },
+        ...ENGLISH_ONLY,
+        { method: "text", answer: "Shop" },
+        { method: "text", answer: "" },
+        { method: "confirm", answer: false },
+      ],
+    );
+    await expect(answers).resolves.toMatchObject({
+      mail: { provider: "ses", region: "ap-south-1" },
+    });
+    expect(messages(calls)).not.toContain("SES region");
+  });
+
+  it("the SES region prompt rejects values unsafe in .env", async () => {
+    const { answers, calls } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...ENGLISH_ONLY,
+      { method: "text", answer: "Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "eu-west-1" },
+      { method: "confirm", answer: false },
+    ]);
+    await answers;
+    const validate = validatorOf(callFor(calls, "SES region"));
+    expect(validate("eu-west-1")).toBeUndefined();
+    expect(validate("eu west")).toEqual(expect.any(String));
+  });
+
+  it("the interactive ses choice on an old source rejects", async () => {
+    const { answers } = askWith(MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...ENGLISH_ONLY,
+      { method: "text", answer: "Shop" },
+      { method: "text", answer: "" },
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "eu-west-1" },
+      { method: "confirm", answer: false },
+    ]);
+    await expect(answers).rejects.toThrow(
+      "--mail-provider ses needs GatoJS with the mail-ses module",
+    );
   });
 });
