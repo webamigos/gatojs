@@ -45,7 +45,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
-| Plan task to pull request | skill `gato-ship` (`.agents/skills/gato-ship/SKILL.md`); one task, one branch, one PR; a human merges |
+| Plan task to pull request | skill `gato-ship` (`.agents/skills/gato-ship/SKILL.md`); one task, one branch, one PR; a human squash-merges it |
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Screenshots of new UI for a PR / visual check | skill `gato-ui-screenshots` (`.agents/skills/gato-ui-screenshots/SKILL.md`); light and dark, desktop and mobile, posted to the PR through the `ui-screenshots` branch |
@@ -321,4 +321,6 @@ A test written by the code's author, after the code, reproduces the author's ass
 ## Commits
 
 Conventional Commits, lowercase subject. Husky runs lint-staged and commitlint.
+Pull requests are squash-merged: the PR title becomes the commit on `main`, so it is a Conventional Commit
+(the `PR title` workflow checks it), and the release note or a `BREAKING CHANGE:` footer goes in the PR description.
 Before handing work over: `npm run verify`.

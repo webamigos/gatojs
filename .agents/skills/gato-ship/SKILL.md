@@ -41,7 +41,7 @@ Otherwise <base> is the integration branch the plan names. Task pull requests ta
 - When `main` moved, merge `origin/main` into the integration branch through a small PR. Never rebase the branch. Never force-push it.
 - CI runs on pull requests into `feat/**` as on those into `main`; release and publish workflows run only on `main`, so a merged task PR ships nothing.
 - Bump the versions once, through a small PR into the integration branch, the same pattern as the `Status` edit.
-- Open the final PR from the integration branch with `gh pr create --base main`: run `npm run verify`, then the `gato-code-review` skill on the whole diff against `origin/main` (and `gato-security-review` when triggered); build the body from the plan (tasks and their PRs, the one bump, review result). Never merge it.
+- Open the final PR from the integration branch with `gh pr create --base main`: run `npm run verify`, then the `gato-code-review` skill on the whole diff against `origin/main` (and `gato-security-review` when triggered); build the body from the plan (tasks and their PRs, the one bump, review result) and put the release note there, with a `BREAKING CHANGE:` footer when the change breaks projects. The PR is squash-merged, so its title (a Conventional Commit, checked by the `PR title` workflow) and description become the release commit. Never merge it.
 
 ## After the merge
 
