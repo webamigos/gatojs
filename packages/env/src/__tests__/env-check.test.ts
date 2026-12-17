@@ -336,7 +336,7 @@ describe("verifyEnvOnStartup", () => {
       {
         ...validCore,
         NODE_ENV: "production",
-        RESEND_API_KEY: "re_live",
+        SMTP_URL: "smtp://relay.internal:587",
         BETTER_AUTH_SECRET: "p".repeat(48),
       },
       io,

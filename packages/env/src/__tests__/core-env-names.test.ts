@@ -16,7 +16,6 @@ const everyVariableSet = {
   BETTER_AUTH_SECRET: "s".repeat(32),
   APP_URL: "http://localhost:3000",
   MAIL_PROVIDER: "smtp",
-  RESEND_API_KEY: "re_key",
   SMTP_URL: "smtp://localhost:1025",
   SMTP_HOST: "localhost",
   SMTP_PORT: "1025",
@@ -64,7 +63,6 @@ describe("CORE_ENV_NAMES", () => {
         "NODE_ENV",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
         "REDIS_URL",
-        "RESEND_API_KEY",
         "SMTP_HOST",
         "SMTP_PASS",
         "SMTP_PORT",
@@ -74,6 +72,10 @@ describe("CORE_ENV_NAMES", () => {
         "TARGET_ENV",
       ].sort(),
     );
+  });
+
+  it("does not contain RESEND_API_KEY, which the mail-resend module owns", () => {
+    expect(CORE_ENV_NAMES).not.toContain("RESEND_API_KEY");
   });
 
   it("has no duplicates", () => {

@@ -71,7 +71,6 @@ describe("createEnv", () => {
     expect(env.DATABASE_URL).toBe(FIRST_DATABASE_URL);
     expect(env.MULTI_ORG).toBe(true);
     expect(env.AUTH_PUBLIC_SIGNUP).toBe(false);
-    expect(env.RESEND_API_KEY).toBeUndefined();
   });
 
   it("caches the parsed result: a later process.env change is not seen by the same object", () => {
