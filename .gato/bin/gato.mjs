@@ -25163,7 +25163,7 @@ var ASSIGNMENT = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/;
 function unquote2(raw) {
   const value = raw.trim();
   const quote = value[0];
-  if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
+  if (value.length >= 2 && (quote === '"' || quote === "'") && value.endsWith(quote)) {
     return value.slice(1, -1);
   }
   return value;
