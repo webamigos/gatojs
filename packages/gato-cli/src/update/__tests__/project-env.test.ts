@@ -39,6 +39,11 @@ describe("parseProjectEnv", () => {
     expect(parseProjectEnv("A='")).toEqual({ A: "'" });
   });
 
+  it("strips only quote characters from the ends of a value", () => {
+    expect(parseProjectEnv("A=aba")).toEqual({ A: "aba" });
+    expect(parseProjectEnv("A=xx")).toEqual({ A: "xx" });
+  });
+
   it("strips only the outer quotes", () => {
     expect(parseProjectEnv('A="a"b"')).toEqual({ A: 'a"b' });
   });
