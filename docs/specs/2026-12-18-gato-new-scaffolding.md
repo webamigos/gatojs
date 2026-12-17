@@ -1,6 +1,6 @@
 # Scaffolding commands `gato new ...`: spec
 
-Date: 2026-12-18 · Status: draft (D1 naming decided by the owner on 2026-12-18; D2 to D16 and the open questions wait for the owner)
+Date: 2026-12-18 · Status: decided; D1 to D16 and all open questions decided by the owner on 2026-12-18, as recommended
 
 From the owner conversation of 2026-12-18: `gato-cli` assembles, updates and wires projects, but nothing in it creates a project feature. Base: `origin/main` at `8b5a1d32` (GatoJS 0.118.1, core 0.73.1, `packages/gato-cli` 0.34.0, `create-gato-app` 0.5.1, `gatoFormat` 20, latest ADR on `main` 100; ADR numbers 101 to 104 are reserved by the user events, mail transports and DX 5 specs, so this spec uses ADR 105). Task mode of the GatoJS repository: strict.
 
@@ -88,6 +88,7 @@ Decided by: owner, 2026-12-18
 
 Alternatives: (a) five kinds: `feature <name>`, `model <feature> <Name>`, `query <feature> <name>`, `command <feature> <name>`, `page <feature> <path>`; (b) only `feature`, with flags for the rest; (c) (a) plus `email`, `job`, `subscriber` now.
 Recommendation: (a). They are the steps of the guide that every feature repeats, and each has rules a test enforces. (b) cannot add a query to an existing feature. (c) doubles the template surface before the first five are proven by the CI job (D14). Every kind takes the feature first, so the command reads the same for every kind and the target folder is always explicit.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D3. What each kind writes
 
@@ -101,16 +102,19 @@ Recommendation: (a). Each kind does one thing; a larger default can be a later `
 - `page notes notes/[id]`: `src/app/[locale]/(app)/notes/[id]/page.tsx` with `setRequestLocale`, `requireModuleAccess("notes")` and a heading from an i18n key; `--query <name>` calls that query.
 
 Every run that changed `.gato/state.json`, `module.ts` or `extension-points.json` ends with `gato generate` (`--no-generate` skips it).
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D4. Query and command bodies
 
 Alternatives: (a) bodies bound to a model by kind: queries `--kind list|get` (default `list`), commands `--kind create|update|delete|custom` (default `create`); the model is `--model <Name>`, defaulting to the feature's only model; `custom` touches no model and returns success; (b) empty bodies that throw a "not implemented" coded error; (c) one generic body for everything.
 Recommendation: (a). A bound body is real code that passes the guards, the tenant-scope guard and the isolation test the `test-writer` writes, and it is the shape the developer would write first. (b) ships code that fails on purpose and needs a comment to explain it, which the rules forbid. `get`, `update` and `delete` take an `id` validated with `idSchema` and filter by `{ id, organizationId }`, so a foreign id behaves like an unknown one. When the feature has no model and the kind needs one, the command refuses: `Feature notes has no model; run: gato new model notes <Name>, or use --kind custom`.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D5. Which command form?
 
 Alternatives: (a) always `defineCommand` + `runCommand`; (b) a plain `"use server"` action with `getOrgContext`/`requireModuleAccess`, `assertServiceModeConfirmed` and `handleCommandError`; (c) a flag choosing one.
 Recommendation: (a). It runs the guards and the confirmation in the order ADR-62 fixes, makes the command hookable by other modules, and errors are codes by construction (ADR-88). It needs the `commands` entry and the catalogue entry, which the generator writes (D3). The generated command uses `access: "module"`; `--permission <key>` adds a permission declared in `module.ts`.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D6. Names and paths
 
@@ -123,55 +127,67 @@ Recommendation: (a). A silent rename surprises the developer and the agent readi
 - Page path: relative segments of `[a-z0-9-]` or `[param]`, no `.`, `..`, absolute or empty segment, and inside a `routePrefixes` entry of the feature.
 - Every resolved target path must stay inside the project directory after resolving symbolic links.
 
+Decided by: owner, 2026-12-18 (as recommended)
+
 ### D7. Tests
 
 Alternatives: (a) no test files; the report lists the tests the task needs (for example "isolation test: `src/features/notes/services/__tests__/notes-isolation.integration.test.ts`, two organizations, `listNotesQuery` and `createNoteCommand`") and the matching `gato-task` step; (b) test files with `it.todo` entries named by the rules (isolation, no session, another organization, service mode), with imports and no expected values; (c) an empty test file with the right imports.
 Recommendation: (a). The repository rule is that a different agent writes the tests from the plan before the code; a generated file, even with `todo` entries, decides their layout for the `test-writer` and runs from a shell where the test lock hook does not apply. (c) fails `npm test`: Vitest exits 1 on a file without tests. The generators never write a path under `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`. See open question 1.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D8. Existing files, partial edits and atomicity
 
 Alternatives: (a) plan every write first; refuse the whole run when any file to create exists or any edit conflicts, with each conflict named; JSON and Prisma edits only add missing entries; no `--force`; (b) skip existing files and write the rest; (c) `--force` overwrites.
 Recommendation: (a). A half-written feature is worse than none, and overwriting the developer's code is never what a scaffold should do. Edits to `.gato/state.json`, `extension-points.json` and the i18n files add missing keys only; an existing key with different content is left and reported. The `commands` array in `module.ts` is edited only when it is a plain array literal of strings (the shape the `feature` kind writes); otherwise the run refuses and prints the exact line to add, because the bundle has no TypeScript parser (Current state). The writes happen only after the plan passes; a write error stops the run and lists what was written.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D9. Messages in generated code
 
 Alternatives: (a) templates carry English text; every project locale gets the key, non-English files receive the English text and the report lists them as "to translate" (the DX 3 fill rule); (b) templates carry text for the locales GatoJS ships (`pl`, `en`) and English for the rest; (c) keys only, empty strings.
 Recommendation: (a). Generated text is short and generic ("Notes", "No notes yet", "Could not create the note"), the developer replaces it anyway, and one rule works for any BCP 47 locale. (c) shows empty labels in the UI.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D10. Fields on models and contracts
 
 Alternatives: (a) no field options in the first version: the model gets the fixed columns, the contracts get an empty `z.object({})` for `create`/`update` with the id where needed; (b) `--field title:string --field done:boolean?` mapped to Prisma and Zod; (c) an interactive prompt.
 Recommendation: (a). A field language is a design of its own (types, optional, defaults, enums, relations, Zod limits) and the first version should prove the wiring. (b) is listed as a later step (D16). Prompts are bad for agents.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D11. Where templates live and project overrides
 
 Alternatives: (a) templates are TypeScript functions in `packages/gato-cli/src/scaffold/templates/`, bundled into `.gato/bin/gato.mjs`, no override in the first version; (b) template files in the GatoJS source checkout, read through `--source` like `gato add`; (c) (a) plus a project folder `gato-templates/<kind>/` that replaces a template.
 Recommendation: (a). The bundle is already the project's CLI and moves with `gato update` together with the rules the templates follow, the command works offline without `--source`, and template functions get type checks and unit tests. (c) is a good later step, but an override can drift from the rules silently, so it needs the D14 check to run on the project's own templates first. See open question 2.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D12. Project mode and GatoJS repository mode
 
 Alternatives: (a) project features only; inside the GatoJS repository (`gato/gato.json` present) the commands refuse with a pointer to https://docs.gatojs.com/contributing/new-kit-module; (b) in the GatoJS repository `feature` writes `gato/modules/<x>.json` and the file owners.
 Recommendation: (a). A GatoJS module needs a version, file owners and a release decision that a scaffold should not make. The CI job (D14) runs in a created project, so it still covers the templates. Revisit when a second GatoJS module is started by hand.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D13. Output for people and agents
 
 Alternatives: (a) human text by default; `--json` prints one JSON object (`created`, `updated`, `skipped`, `toTranslate`, `nextSteps`, `tests`) and nothing else on stdout; `--dry-run` prints the same plan without writing; exit code 0 on success, 1 on refusal with every problem listed; (b) human text only; (c) JSON only.
 Recommendation: (a). Agents run these commands in a task and must know which files to hand to the `test-writer` and which commands to run next (`npx prisma migrate dev --name <name>`, `npm run db:generate`). `nextSteps` are commands as text, never run by the CLI.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D14. Keeping templates in sync with the rules
 
 Alternatives: (a) a script `scripts/gato/scaffold-smoke.sh` run in the `core` combo of the "Assemble" job in `.github/workflows/gatojs.yml`: in the created project it runs every kind (`feature notes`, `model notes Note`, `query notes list-notes`, `query notes get-note --kind get`, `command notes create-note`, `command notes delete-note --kind delete`, `command notes archive-notes --kind custom`, `page notes notes/[id] --query get-note`), then the job's existing steps run `prisma migrate dev`, `gato generate` with the diff check, `npm run verify` (lint, typecheck, the architecture tests including `server-entrypoints-guard`, build) and `npm run test:integration`; the script also adds one isolation test file from `scripts/gato/scaffold-fixture/` that tests the generated query and command with two organizations; (b) unit tests in `gato-cli` that compare template output with literal expected files; (c) both.
 Recommendation: (c), with (a) as the gate. Only a real project proves that generated code passes the same checks a developer's code faces, and it fails the moment a core rule changes without the templates. The unit tests in `packages/gato-cli` cover names, refusals, the plan, `--dry-run`, `--json` and the JSON and Prisma edits, with literal expected values; `packages/gato-cli/src/scaffold/` joins the `critical` list of `packages/gato-cli/mutation-gate.json` (a human adds it) because it holds the path checks.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D15. Skills, guide and router
 
 Alternatives: (a) the skill `gato-new-module` and the guide lead with the commands and keep a short "what the command wrote" section per kind, so a reader understands the files and can still work by hand; the `AGENTS.md` Task Router row "New feature or module" names `npm run gato -- new feature <x>`; (b) keep the manual steps as the main path and mention the commands; (c) replace the manual steps completely.
 Recommendation: (a). The commands are the fastest correct path, but a newcomer still needs to know why each file exists, and the rules stay true when the commands are not used. The skill and the bundle ship in the same core release, so the skill never names a command the project's CLI lacks. See open question 3.
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### D16. Later kinds and options
 
 Alternatives: (a) record the candidates and add each in its own spec or plan task after the first version: `email` (`defineEmail` template with `t` keys), `job` (`jobs.ts` entry), `subscriber` (`subscribers.ts` entry, worker-safe), `slot` contribution, `devtools-tab`, `form` (client component calling the command through `useServiceModeAction().run`), `--field` on `model`, `gato-templates/` overrides, GatoJS module mode; (b) plan them all now.
 Recommendation: (a).
+Decided by: owner, 2026-12-18 (as recommended)
 
 ### Security analysis
 
@@ -213,8 +229,8 @@ T1 comes first; T2 to T5 depend on T1 and on each other only through T2 (a featu
 
 Each question has a recommendation, so the owner can answer "yes".
 
-1. [open] Should the generators write no test files at all and only list the tests the task needs in their report (D7)? Options: (a) no test files (Recommended): the `test-writer` keeps full control of the tests, as the repository rule says; (b) files with `it.todo` entries and imports, no expected values: a ready checklist, but the generator decides the test layout and writes test paths from a shell; (c) an empty test file: rejected, Vitest fails a file without tests.
-2. [open] Should the first version have no project-specific template overrides (D11)? Options: (a) no overrides now, `gato-templates/` later once the CI check can run on them (Recommended): templates always match the rules of the project's core version; (b) overrides in the first version: projects can shape generated code to their style at once, but an override can drift from the rules unnoticed.
-3. [open] Should the skill `gato-new-module` and the guide lead with `gato new` and keep a short "what the command wrote" section, rather than keep the manual steps as the main path (D15)? Options: (a) commands first, manual steps explained (Recommended): the fastest correct path for agents and newcomers, and the reason for each file stays documented; (b) manual steps first, commands as a shortcut: no change in how the guide reads, but agents keep doing a dozen steps by hand.
-4. [open] Should `gato new command` default to `--kind create` and `gato new query` to `--kind list`, refusing kinds that need a model when the feature has none (D4)? Options: (a) yes, with `--kind custom` for commands that touch no model (Recommended): generated bodies are real, guarded code; (b) empty bodies that throw a "not implemented" error: works without a model, but ships code that fails on purpose and cannot explain itself without a comment.
-5. [open] Should the CI check run inside the existing `core` combo of the "Assemble" job rather than in a new workflow (D14)? Options: (a) the `core` combo (Recommended): reuses the created project, the database and the verify step, a few more minutes on one matrix entry; (b) a separate workflow on changes to `packages/gato-cli/src/scaffold/**`: faster pull requests elsewhere, but a core rule change that breaks the templates is not caught on its own pull request.
+1. [decided by the owner, 2026-12-18, as recommended] Should the generators write no test files at all and only list the tests the task needs in their report (D7)? Options: (a) no test files (Recommended): the `test-writer` keeps full control of the tests, as the repository rule says; (b) files with `it.todo` entries and imports, no expected values: a ready checklist, but the generator decides the test layout and writes test paths from a shell; (c) an empty test file: rejected, Vitest fails a file without tests.
+2. [decided by the owner, 2026-12-18, as recommended] Should the first version have no project-specific template overrides (D11)? Options: (a) no overrides now, `gato-templates/` later once the CI check can run on them (Recommended): templates always match the rules of the project's core version; (b) overrides in the first version: projects can shape generated code to their style at once, but an override can drift from the rules unnoticed.
+3. [decided by the owner, 2026-12-18, as recommended] Should the skill `gato-new-module` and the guide lead with `gato new` and keep a short "what the command wrote" section, rather than keep the manual steps as the main path (D15)? Options: (a) commands first, manual steps explained (Recommended): the fastest correct path for agents and newcomers, and the reason for each file stays documented; (b) manual steps first, commands as a shortcut: no change in how the guide reads, but agents keep doing a dozen steps by hand.
+4. [decided by the owner, 2026-12-18, as recommended] Should `gato new command` default to `--kind create` and `gato new query` to `--kind list`, refusing kinds that need a model when the feature has none (D4)? Options: (a) yes, with `--kind custom` for commands that touch no model (Recommended): generated bodies are real, guarded code; (b) empty bodies that throw a "not implemented" error: works without a model, but ships code that fails on purpose and cannot explain itself without a comment.
+5. [decided by the owner, 2026-12-18, as recommended] Should the CI check run inside the existing `core` combo of the "Assemble" job rather than in a new workflow (D14)? Options: (a) the `core` combo (Recommended): reuses the created project, the database and the verify step, a few more minutes on one matrix entry; (b) a separate workflow on changes to `packages/gato-cli/src/scaffold/**`: faster pull requests elsewhere, but a core rule change that breaks the templates is not caught on its own pull request.
