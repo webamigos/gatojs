@@ -74,9 +74,35 @@ function newEnvNames(base: SourceSnapshot, target: SourceSnapshot): string[] {
   return [...new Set(added)].sort(compareCodePoint);
 }
 
+export function movedVariableHints(input: {
+  projectEnv: Readonly<Record<string, string>>;
+  installed: readonly string[];
+  target: SourceSnapshot;
+}): string[] {
+  const { projectEnv, installed, target } = input;
+  return target.manifests
+    .filter((manifest) => !installed.includes(manifest.name))
+    .flatMap((manifest) => {
+      const setNames = manifest.env
+        .map(({ name }) => name)
+        .filter((name) => (projectEnv[name] ?? "") !== "");
+      if (setNames.length === 0) {
+        return [];
+      }
+      const verb = setNames.length === 1 ? "is" : "are";
+      return [
+        `${setNames.join(", ")} ${verb} now read by module ${manifest.name}, which is not installed: run npm run gato -- add ${manifest.name}`,
+      ];
+    });
+}
+
 export function successHints(
   base: SourceSnapshot,
   target: SourceSnapshot,
+  extra?: {
+    projectEnv: Readonly<Record<string, string>>;
+    installed: readonly string[];
+  },
 ): string[] {
   const hints: string[] = [];
   if (schemaChanged(base, target)) {
@@ -87,6 +113,9 @@ export function successHints(
     hints.push(
       `New variables in .env.example: ${envNames.join(", ")}; add them to .env`,
     );
+  }
+  if (extra) {
+    hints.push(...movedVariableHints({ ...extra, target }));
   }
   return hints;
 }
