@@ -72,6 +72,8 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("@/shared/lib/audit", () => ({ trackAudit: mockTrackAudit }));
 vi.mock("@/server-registry.generated", () => ({
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
   auditSinks: [],
   moduleCommandHooks: hookStore.entries,

@@ -282,7 +282,7 @@ describe.skipIf(!redisUrl)(
       expect(second).toMatchObject({ claimed: 0, dispatched: 0 });
       expect(sendMail).toHaveBeenCalledTimes(1);
       expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
-        from: "WA Test <noreply@example.com>",
+        from: { name: "WA Test", address: "noreply@example.com" },
         to: "ann@example.com",
         subject: "Hello Ann",
       });

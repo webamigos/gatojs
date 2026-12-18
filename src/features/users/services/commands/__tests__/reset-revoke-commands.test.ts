@@ -79,6 +79,8 @@ vi.mock("@/i18n/routing", () => ({
   }),
 }));
 vi.mock("@/server-registry.generated", () => ({
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
   auditSinks: [],
   moduleCommandHooks: hookStore.entries,

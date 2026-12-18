@@ -61,6 +61,8 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
   auditSinks: [],
   moduleCommandHooks: [],

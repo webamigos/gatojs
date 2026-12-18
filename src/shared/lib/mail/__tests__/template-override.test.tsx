@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
@@ -10,8 +9,7 @@ const error = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const debug = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -28,11 +26,6 @@ const registry = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
@@ -52,6 +45,8 @@ vi.mock("@/server-registry.generated", async () => ({
   get jobRuntimes() {
     return registry.jobRuntimes;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   get gatoConfig() {
     return registry.config;
   },
@@ -143,7 +138,6 @@ async function installMemoryRuntime(): Promise<void> {
 
 function noProviderCall() {
   expect(sendMail).not.toHaveBeenCalled();
-  expect(send).not.toHaveBeenCalled();
 }
 
 function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -162,7 +156,6 @@ describe("core template replacement", () => {
     registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
     runtimeEntries = [];
     sendMail.mockReset();
-    send.mockReset();
     info.mockReset();
     error.mockReset();
     warn.mockReset();

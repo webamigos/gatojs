@@ -37,6 +37,8 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 vi.mock("@/i18n/config", () => ({

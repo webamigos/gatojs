@@ -20,6 +20,8 @@ vi.mock("@/server-registry.generated", async () => {
     received.push(event);
   };
   return {
+    moduleMailTransports: [],
+    mailTransportDescriptors: [],
     gatoConfig: {},
     env: new Proxy(
       {},

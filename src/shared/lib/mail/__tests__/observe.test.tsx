@@ -6,8 +6,7 @@ const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: "smtp://127.0.0.1:1025" as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -23,7 +22,6 @@ const registry = vi.hoisted(() => ({
 }));
 
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
-vi.mock("resend", () => ({ Resend: class {} }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
@@ -37,6 +35,8 @@ vi.mock("@/server-registry.generated", async () => ({
   get jobRuntimes() {
     return registry.jobRuntimes;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 

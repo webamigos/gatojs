@@ -1,13 +1,11 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const read = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -22,11 +20,6 @@ const registry = vi.hoisted(() => ({
   moduleMailAttachmentSources: [] as unknown[],
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: {
@@ -45,6 +38,8 @@ vi.mock("@/server-registry.generated", () => ({
   get moduleMailAttachmentSources() {
     return registry.moduleMailAttachmentSources;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 
@@ -90,12 +85,10 @@ async function expectNonRetryable(promise: Promise<unknown>, code: string) {
 
 beforeEach(async () => {
   envMock.MAIL_PROVIDER = undefined;
-  envMock.RESEND_API_KEY = undefined;
   envMock.SMTP_URL = "smtp://127.0.0.1:1025";
   envMock.MAIL_MAX_MESSAGE_BYTES = 10485760;
   sendMail.mockReset();
   sendMail.mockResolvedValue({ messageId: "<smtp-1@example.com>" });
-  send.mockReset();
   read.mockReset();
   read.mockResolvedValue(new Uint8Array(1000).fill(7));
   vi.resetModules();
@@ -184,7 +177,6 @@ describe("runSendMail with attachment references", () => {
       "mail.attachment-not-found",
     );
     expect(sendMail).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
   });
 
   it("fails for good with mail.attachments-unsupported for an unknown source", async () => {

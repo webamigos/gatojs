@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: "smtp://127.0.0.1:1025" as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -29,6 +28,8 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: configFile,
 }));
 vi.mock("@/shared/config/project", () => ({
