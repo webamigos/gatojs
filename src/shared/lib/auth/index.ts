@@ -1,8 +1,4 @@
-import {
-  betterAuth,
-  type BetterAuthOptions,
-  type GenericEndpointContext,
-} from "better-auth";
+import { betterAuth, type GenericEndpointContext } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
   APIError,
@@ -12,20 +8,11 @@ import {
 } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
 import { authPlugins } from "@/server-registry.generated";
-import {
-  enforceSignupPolicy,
-  readBodyString,
-} from "@/features/auth/services/signup-gate";
-import {
-  applySignupMembership,
-  resolveSignupMembership,
-} from "@/features/organizations/services/signup-membership";
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
 import type { Locale } from "@/i18n/config";
 import { logger } from "@/shared/lib/logger";
-import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
 import { assertWellFormedIdsInRequestLocale } from "./malformed-id-guard";
@@ -49,17 +36,12 @@ import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import { profileRulesPlugin } from "./profile-rules-plugin";
-import {
-  isInviteSignup,
-  recordInviteSignupMember,
-} from "./invite-signup-scope";
 import { readImpersonationStart } from "./impersonation-start-scope";
-import { readSignupMembership } from "./signup-membership-context";
-import { signupEvents } from "./signup-events";
-
-type UserCreateHooks = NonNullable<
-  NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
->;
+import {
+  assertEmailSignupAdmitted,
+  userCreateAfter,
+  userCreateBefore,
+} from "./user-create-hooks";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -125,11 +107,6 @@ async function sendCoreMail(
     });
   }
 }
-
-const verifyInvitedUserEmail: NonNullable<UserCreateHooks["before"]> = async (
-  user,
-) =>
-  isInviteSignup() ? { data: { ...user, emailVerified: true } } : undefined;
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -208,43 +185,16 @@ export const auth = betterAuth({
         assertGlobalAdmin(session?.user.role);
         return;
       }
-      if (ctx.path !== "/sign-up/email") {
-        return;
+      if (ctx.path === "/sign-up/email") {
+        await assertEmailSignupAdmitted(ctx.body);
       }
-      await enforceSignupPolicy(ctx.body, env.AUTH_PUBLIC_SIGNUP);
-      const signupMembership = await resolveSignupMembership({
-        multiOrg: env.MULTI_ORG,
-        invitationId: readBodyString(ctx.body, "invitationId") ?? null,
-        userName: readBodyString(ctx.body, "name") ?? "",
-        email: readBodyString(ctx.body, "email"),
-      });
-      return { context: { signupMembership } };
     }),
   },
   databaseHooks: {
     user: {
       create: {
-        before: verifyInvitedUserEmail,
-        after: async (user, context) => {
-          const membership = readSignupMembership(context);
-          if (!membership) {
-            return;
-          }
-          const applied = await applySignupMembership(user.id, membership);
-          if (isInviteSignup()) {
-            recordInviteSignupMember(applied.memberId);
-            return;
-          }
-          const emits = signupEvents({
-            userId: user.id,
-            email: user.email,
-            membership,
-            applied,
-          });
-          for (const emit of emits) {
-            await emitEvent(emit.origin, emit.name, emit.payload);
-          }
-        },
+        before: userCreateBefore,
+        after: userCreateAfter,
       },
     },
     session: {

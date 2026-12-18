@@ -1,17 +1,19 @@
 import type { SignupMembership } from "@/features/organizations/services/signup-membership";
 
+const memberships = new WeakMap<object, SignupMembership>();
+
+export function rememberSignupMembership(
+  context: object,
+  membership: SignupMembership,
+): void {
+  memberships.set(context, membership);
+}
+
 export function readSignupMembership(
   context: unknown,
 ): SignupMembership | null {
   if (typeof context !== "object" || context === null) {
     return null;
   }
-  const value = (context as { signupMembership?: unknown }).signupMembership;
-  if (typeof value !== "object" || value === null || !("action" in value)) {
-    return null;
-  }
-  const { action } = value as { action: unknown };
-  return action === "join" || action === "create"
-    ? (value as SignupMembership)
-    : null;
+  return memberships.get(context) ?? null;
 }

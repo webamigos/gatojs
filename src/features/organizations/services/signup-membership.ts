@@ -54,7 +54,7 @@ async function defaultOrganizationName(userName: string): Promise<string> {
   );
 }
 
-function invalidInvitation(): APIError {
+export function invalidInvitation(): APIError {
   return new APIError("FORBIDDEN", {
     code: "INVITATION_INVALID",
     message: "The invitation is invalid or has expired",
