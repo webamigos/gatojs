@@ -1,4 +1,4 @@
-import type { MailConfig } from "@gatojs/env";
+import type { LegacyMailConfig } from "./legacy-resend";
 import { getResend, getSmtpTransport } from "./providers";
 import { formatSender, type SenderAddress } from "./sender";
 
@@ -33,7 +33,7 @@ function resendAttachments(attachments: OutgoingAttachment[] | undefined): {
 }
 
 export async function deliverMessage(
-  config: Exclude<MailConfig, { provider: "console" }>,
+  config: Exclude<LegacyMailConfig, { provider: "console" }>,
   message: OutgoingMessage,
 ): Promise<{ id: string | null }> {
   if (config.provider === "smtp") {

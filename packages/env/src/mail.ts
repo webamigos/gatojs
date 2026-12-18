@@ -1,10 +1,33 @@
+import type { z } from "zod";
 import type { CoreEnv } from "./core-env-schema";
-import { allOrNone, requiredForProvider, type EnvRule } from "./rules";
+import { allOrNone, type EnvRule } from "./rules";
 import { targetEnvOrUndefined, type TargetEnv } from "./target-env";
 
-export const MAIL_PROVIDERS = ["smtp", "resend", "console"] as const;
+export const MAIL_PROVIDERS = ["smtp", "console"] as const;
 
 export type MailProvider = (typeof MAIL_PROVIDERS)[number];
+
+export const MAIL_TRANSPORT_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
+
+export type MailTransportDescriptor = {
+  id: string;
+  module: string;
+  enabled: boolean;
+  detectFrom?: string;
+};
+
+export type MailEnvOptions = {
+  mailTransports?: readonly MailTransportDescriptor[];
+};
+
+export const MODULE_MAIL_TRANSPORT_HINTS: readonly {
+  id: string;
+  module: string;
+  detectFrom?: string;
+}[] = [
+  { id: "resend", module: "mail-resend", detectFrom: "RESEND_API_KEY" },
+  { id: "ses", module: "mail-ses" },
+];
 
 export type SmtpOptions = {
   host: string;
@@ -16,7 +39,7 @@ export type SmtpOptions = {
 export type MailConfig =
   | { provider: "smtp"; transport: string }
   | { provider: "smtp"; transport: SmtpOptions }
-  | { provider: "resend"; apiKey: string }
+  | { provider: "transport"; id: string }
   | { provider: "console"; explicit: boolean };
 
 export type MailEnv = Pick<
@@ -28,7 +51,6 @@ export type MailEnv = Pick<
   | "SMTP_USER"
   | "SMTP_PASS"
   | "SMTP_SECURE"
-  | "RESEND_API_KEY"
 >;
 
 const SMTP_URL_EXCLUDES = [
@@ -38,13 +60,6 @@ const SMTP_URL_EXCLUDES = [
   "SMTP_PASS",
   "SMTP_SECURE",
 ] as const;
-
-function detectProvider(env: MailEnv): MailProvider | undefined {
-  if (env.SMTP_URL || env.SMTP_HOST) {
-    return "smtp";
-  }
-  return env.RESEND_API_KEY ? "resend" : undefined;
-}
 
 function smtpConfig(env: MailEnv): MailConfig {
   if (env.SMTP_URL) {
@@ -66,20 +81,47 @@ function smtpConfig(env: MailEnv): MailConfig {
   return { provider: "smtp", transport: options };
 }
 
-export function resolveMailConfig(env: MailEnv): MailConfig {
-  const provider = env.MAIL_PROVIDER ?? detectProvider(env);
+type Detection = { id: string; module: string; variable: string };
+
+function enabledOnly(
+  descriptors: readonly MailTransportDescriptor[],
+): MailTransportDescriptor[] {
+  return descriptors.filter(({ enabled }) => enabled);
+}
+
+function detectionsOf(
+  env: Record<string, unknown>,
+  transports: readonly { id: string; module: string; detectFrom?: string }[],
+): Detection[] {
+  return transports.flatMap(({ id, module, detectFrom }) =>
+    detectFrom !== undefined && isSet(env[detectFrom])
+      ? [{ id, module, variable: detectFrom }]
+      : [],
+  );
+}
+
+function detectProvider(
+  env: MailEnv & Record<string, unknown>,
+  options: MailEnvOptions | undefined,
+): string | undefined {
+  if (env.SMTP_URL || env.SMTP_HOST) {
+    return "smtp";
+  }
+  return detectionsOf(env, enabledOnly(options?.mailTransports ?? []))[0]?.id;
+}
+
+export function resolveMailConfig(
+  env: MailEnv & Record<string, unknown>,
+  options?: MailEnvOptions,
+): MailConfig {
+  const provider = env.MAIL_PROVIDER ?? detectProvider(env, options);
   if (provider === "smtp") {
     return smtpConfig(env);
   }
-  if (provider === "resend") {
-    if (!env.RESEND_API_KEY) {
-      throw new Error(
-        'MAIL_PROVIDER is "resend" but RESEND_API_KEY is not set',
-      );
-    }
-    return { provider, apiKey: env.RESEND_API_KEY };
+  if (provider === undefined || provider === "console") {
+    return { provider: "console", explicit: provider === "console" };
   }
-  return { provider: "console", explicit: provider === "console" };
+  return { provider: "transport", id: provider };
 }
 
 function isSet(value: unknown): boolean {
@@ -145,7 +187,6 @@ const productionNeedsProvider: EnvRule = (env, ctx) => {
 
 const mailRuleList: readonly EnvRule[] = [
   productionNeedsProvider,
-  requiredForProvider("MAIL_PROVIDER", "resend", ["RESEND_API_KEY"]),
   smtpNeedsHostOrUrl,
   smtpUrlExcludesSplitSettings,
   allOrNone(["SMTP_USER", "SMTP_PASS"], "SMTP authentication"),
@@ -157,13 +198,168 @@ export const mailRules: EnvRule = (env, ctx) => {
   }
 };
 
+const MAX_SUGGESTION_DISTANCE = 2;
+
+function editDistance(from: string, to: string): number {
+  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= from.length; row++) {
+    const current = [row];
+    for (let column = 1; column <= to.length; column++) {
+      const substitution = from[row - 1] === to[column - 1] ? 0 : 1;
+      current.push(
+        Math.min(
+          previous[column] + 1,
+          current[column - 1] + 1,
+          previous[column - 1] + substitution,
+        ),
+      );
+    }
+    previous = current;
+  }
+  return previous[to.length];
+}
+
+function suggestion(value: string, known: readonly string[]): string {
+  let best: { id: string; distance: number } | undefined;
+  for (const id of known) {
+    const distance = editDistance(value, id);
+    if (best === undefined || distance < best.distance) {
+      best = { id, distance };
+    }
+  }
+  return best !== undefined && best.distance <= MAX_SUGGESTION_DISTANCE
+    ? ` (did you mean "${best.id}"?)`
+    : "";
+}
+
+function addIssue(ctx: z.RefinementCtx, name: string, message: string): void {
+  ctx.addIssue({ code: "custom", path: [name], message });
+}
+
+function mailProviderIssue(ctx: z.RefinementCtx, message: string): void {
+  addIssue(ctx, "MAIL_PROVIDER", message);
+}
+
+function reportDuplicates(
+  enabled: readonly MailTransportDescriptor[],
+  ctx: z.RefinementCtx,
+): void {
+  const firstModule = new Map<string, string>();
+  for (const { id, module } of enabled) {
+    const first = firstModule.get(id);
+    if (first === undefined) {
+      firstModule.set(id, module);
+    } else {
+      mailProviderIssue(
+        ctx,
+        `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
+      );
+    }
+  }
+}
+
+function reportUnknownProvider(
+  provider: string,
+  descriptors: readonly MailTransportDescriptor[],
+  enabled: readonly MailTransportDescriptor[],
+  ctx: z.RefinementCtx,
+): void {
+  const known = [
+    ...new Set([...MAIL_PROVIDERS, ...enabled.map(({ id }) => id)]),
+  ];
+  if (known.includes(provider)) {
+    return;
+  }
+  const disabled = descriptors.find(({ id }) => id === provider);
+  if (disabled !== undefined) {
+    mailProviderIssue(
+      ctx,
+      `mail transport "${provider}" comes from module "${disabled.module}", which is disabled`,
+    );
+    return;
+  }
+  const hint = MODULE_MAIL_TRANSPORT_HINTS.find(({ id }) => id === provider);
+  if (hint !== undefined) {
+    mailProviderIssue(
+      ctx,
+      `mail transport "${provider}" is provided by module "${hint.module}"; run gato add ${hint.module}`,
+    );
+    return;
+  }
+  mailProviderIssue(
+    ctx,
+    `unknown mail provider "${provider}"; known: ${known.join(", ")}${suggestion(provider, known)}`,
+  );
+}
+
+function reportDetection(
+  env: Record<string, unknown>,
+  descriptors: readonly MailTransportDescriptor[],
+  enabled: readonly MailTransportDescriptor[],
+  ctx: z.RefinementCtx,
+): void {
+  if (isSet(env.SMTP_URL) || isSet(env.SMTP_HOST)) {
+    return;
+  }
+  const detected = detectionsOf(env, enabled);
+  if (detected.length > 1) {
+    const [first, second] = detected;
+    mailProviderIssue(
+      ctx,
+      `set MAIL_PROVIDER: ${first.variable} (${first.id}) and ${second.variable} (${second.id}) both select a mail transport`,
+    );
+    return;
+  }
+  if (detected.length === 1) {
+    return;
+  }
+  for (const { module, variable } of detectionsOf(env, descriptors)) {
+    addIssue(
+      ctx,
+      variable,
+      `${variable} is read by module "${module}", which is disabled`,
+    );
+  }
+  const notInstalled = MODULE_MAIL_TRANSPORT_HINTS.filter(
+    (hint) => !descriptors.some(({ id }) => id === hint.id),
+  );
+  for (const { module, variable } of detectionsOf(env, notInstalled)) {
+    addIssue(
+      ctx,
+      variable,
+      `${variable} is read by module "${module}", which is not installed; run gato add ${module}`,
+    );
+  }
+}
+
+export function mailTransportRules(options: MailEnvOptions): EnvRule {
+  const descriptors = options.mailTransports ?? [];
+  const enabled = enabledOnly(descriptors);
+  return (env, ctx) => {
+    reportDuplicates(enabled, ctx);
+    const provider = normalized(env.MAIL_PROVIDER);
+    if (provider === undefined) {
+      reportDetection(env, descriptors, enabled, ctx);
+      return;
+    }
+    if (MAIL_TRANSPORT_ID_PATTERN.test(provider)) {
+      reportUnknownProvider(provider, descriptors, enabled, ctx);
+    }
+  };
+}
+
 export type WarningEnv = { TARGET_ENV: TargetEnv } & Partial<
   Record<ProviderVariable, string | undefined>
 >;
 
-export function envWarnings(env: WarningEnv): string[] {
+// WHY: takes the mail options like checkEnv so callers pass the same value everywhere;
+// an explicit MAIL_PROVIDER already counts as configured, so the options change nothing yet.
+export const envWarnings: (
+  env: WarningEnv,
+  options?: MailEnvOptions,
+) => string[] = (env) => {
   if (env.TARGET_ENV === "staging" && !providerConfigured(env)) {
     return ["no mail provider configured for staging: mail is only logged"];
   }
   return [];
-}
+};

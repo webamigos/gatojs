@@ -38,16 +38,35 @@ function isTrue(env: Env, name: string): boolean {
   return valueOf(env, name)?.toLowerCase() === "true";
 }
 
+// WHY: Resend stays in core until the mail-resend module replaces it on the
+// mail-transports integration branch; the core dispatch task removes this descriptor.
+const LEGACY_RESEND_TRANSPORT = {
+  id: "resend",
+  module: "core",
+  enabled: true,
+  detectFrom: "RESEND_API_KEY",
+};
+
 function mailProvider(env: Env): string {
   try {
-    return resolveMailConfig({
-      MAIL_PROVIDER: valueOf(env, "MAIL_PROVIDER")?.toLowerCase(),
-      SMTP_URL: valueOf(env, "SMTP_URL"),
-      SMTP_HOST: valueOf(env, "SMTP_HOST"),
-      SMTP_PORT: 0,
-      SMTP_SECURE: false,
-      RESEND_API_KEY: valueOf(env, "RESEND_API_KEY"),
-    } as Parameters<typeof resolveMailConfig>[0]).provider;
+    const config = resolveMailConfig(
+      {
+        MAIL_PROVIDER: valueOf(env, "MAIL_PROVIDER")?.toLowerCase(),
+        SMTP_URL: valueOf(env, "SMTP_URL"),
+        SMTP_HOST: valueOf(env, "SMTP_HOST"),
+        SMTP_PORT: 0,
+        SMTP_SECURE: false,
+        RESEND_API_KEY: valueOf(env, "RESEND_API_KEY"),
+      } as Parameters<typeof resolveMailConfig>[0],
+      { mailTransports: [LEGACY_RESEND_TRANSPORT] },
+    );
+    if (config.provider !== "transport") {
+      return config.provider;
+    }
+    if (config.id === "resend" && !isPresent(env, "RESEND_API_KEY")) {
+      return "misconfigured";
+    }
+    return config.id;
   } catch {
     return "misconfigured";
   }

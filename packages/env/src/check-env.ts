@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { coreEnvSchema, type CoreEnv } from "./core-env-schema";
 import { loggingWarnings } from "./logging";
-import { envWarnings } from "./mail";
+import { envWarnings, mailTransportRules, type MailEnvOptions } from "./mail";
 
 export type EnvSource = Record<string, string | undefined>;
 
@@ -21,11 +21,25 @@ export interface StartupIo {
 
 const NEXT_PRODUCTION_BUILD_PHASE = "phase-production-build";
 
-function fullSchema(moduleSchemas: readonly z.ZodType[]): z.ZodType<CoreEnv> {
+function rawTransportRules(options: MailEnvOptions): z.ZodType {
+  const rules = mailTransportRules(options);
+  return z
+    .unknown()
+    .superRefine((source, ctx) => rules(source as Record<string, unknown>, ctx))
+    .overwrite(() => ({}));
+}
+
+function fullSchema(
+  moduleSchemas: readonly z.ZodType[],
+  options: MailEnvOptions,
+): z.ZodType<CoreEnv> {
   return moduleSchemas.reduce<z.ZodType<CoreEnv>>(
     (schema, moduleSchema) =>
       z.intersection(schema, moduleSchema) as unknown as z.ZodType<CoreEnv>,
-    coreEnvSchema,
+    z.intersection(
+      coreEnvSchema,
+      rawTransportRules(options),
+    ) as unknown as z.ZodType<CoreEnv>,
   );
 }
 
@@ -46,8 +60,9 @@ function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
 export function checkEnv(
   source: EnvSource,
   moduleSchemas: readonly z.ZodType[],
+  options: MailEnvOptions = {},
 ): EnvCheck {
-  const result = fullSchema(moduleSchemas).safeParse(source);
+  const result = fullSchema(moduleSchemas, options).safeParse(source);
   if (result.success) {
     return { ok: true, env: result.data };
   }
@@ -64,8 +79,9 @@ export function formatEnvReport(issues: readonly EnvIssue[]): string {
 export function parseEnv(
   source: EnvSource,
   moduleSchemas: readonly z.ZodType[],
+  options?: MailEnvOptions,
 ): CoreEnv {
-  const result = checkEnv(source, moduleSchemas);
+  const result = checkEnv(source, moduleSchemas, options);
   if (!result.ok) {
     const details = result.issues
       .map(({ name, message }) => `${name}: ${message}`)
@@ -79,18 +95,19 @@ export function verifyEnvOnStartup(
   source: EnvSource,
   io: StartupIo,
   moduleSchemas: readonly z.ZodType[],
+  options?: MailEnvOptions,
 ): void {
   if (source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
     return;
   }
-  const result = checkEnv(source, moduleSchemas);
+  const result = checkEnv(source, moduleSchemas, options);
   if (!result.ok) {
     io.error(formatEnvReport(result.issues));
     io.exit(1);
     return;
   }
   for (const warning of [
-    ...envWarnings(result.env),
+    ...envWarnings(result.env, options),
     ...loggingWarnings(result.env),
   ]) {
     io.warn(warning);
