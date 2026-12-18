@@ -160,6 +160,34 @@ describe("the signal of a direct send", () => {
   });
 });
 
+describe("the abort timer of a direct send", () => {
+  it("is cleared after a successful send", async () => {
+    envMock.MAIL_PROVIDER = "acme";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    await expect(mail.sendEmail(DIRECT)).resolves.toEqual({
+      ok: true,
+      queued: false,
+      id: "acme-1",
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("is cleared after a failed send", async () => {
+    envMock.MAIL_PROVIDER = "acme";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    recordingSend.mockRejectedValue(new Error("boom"));
+
+    await expect(mail.sendEmail(DIRECT)).resolves.toEqual({
+      ok: false,
+      code: "mail.provider-failed",
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("selecting the transport fails", () => {
   it("returns mail.provider-failed instead of rejecting when the configured transport is not loaded", async () => {
     envMock.MAIL_PROVIDER = "ghost";
