@@ -294,6 +294,16 @@ describe("createResendTransport", () => {
 });
 
 describe("classifyResendError", () => {
+  it("treats a 409 invalid_idempotent_request as permanent", () => {
+    expect(
+      classifyResendError({
+        statusCode: 409,
+        name: "invalid_idempotent_request",
+        message: "reused key",
+      }).permanent,
+    ).toBe(true);
+  });
+
   it.each([
     [400, "invalid_idempotent_request"],
     [401, "missing_api_key"],
@@ -320,6 +330,7 @@ describe("classifyResendError", () => {
     [500, "application_error"],
     [503, "service_unavailable"],
     [599, "gateway_error"],
+    [409, "concurrent_idempotent_requests"],
   ])("treats status %i as transient", (statusCode, name) => {
     const classified = classifyResendError({
       statusCode,
@@ -412,9 +423,11 @@ describe("classifyResendError", () => {
     fc
       .integer({ min: 400, max: 499 })
       .filter((statusCode) => statusCode !== 408 && statusCode !== 429),
-    fc.stringMatching(/^[a-z_]{1,20}$/),
+    fc
+      .stringMatching(/^[a-z_]{1,40}$/)
+      .filter((name) => name !== "concurrent_idempotent_requests"),
   ])(
-    "treats every 4xx status except 408 and 429 as permanent",
+    "treats every 4xx status except 408 and 429 as permanent unless it is a concurrent idempotent request",
     (statusCode, name) => {
       expect(
         classifyResendError({ statusCode, name, message: "m" }).permanent,

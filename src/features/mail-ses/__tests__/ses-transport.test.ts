@@ -422,6 +422,9 @@ describe("classifySesError", () => {
     "SendingPausedException",
     "BadRequestException",
     "NotFoundException",
+    "UnrecognizedClientException",
+    "InvalidSignatureException",
+    "AccessDeniedException",
   ])("classifies %s as permanent with the name as status", (name) => {
     const classified = classifySesError(sesError(name));
 

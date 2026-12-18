@@ -242,22 +242,22 @@ describe("disabled and missing transport modules", () => {
     expect(check({}, [SES_OFF])).toMatchObject({ ok: true });
   });
 
-  it("MAIL_PROVIDER=resend without the option → run gato add mail-resend", () => {
+  it("MAIL_PROVIDER=resend without the option → run npm run gato -- add mail-resend", () => {
     expect(issuesOf({ MAIL_PROVIDER: "resend" })).toEqual([
       {
         name: "MAIL_PROVIDER",
         message:
-          'mail transport "resend" is provided by module "mail-resend"; run gato add mail-resend',
+          'mail transport "resend" is provided by module "mail-resend"; run npm run gato -- add mail-resend',
       },
     ]);
   });
 
-  it("MAIL_PROVIDER=ses with an empty transport list → run gato add mail-ses", () => {
+  it("MAIL_PROVIDER=ses with an empty transport list → run npm run gato -- add mail-ses", () => {
     expect(issuesOf({ MAIL_PROVIDER: "ses" }, [])).toEqual([
       {
         name: "MAIL_PROVIDER",
         message:
-          'mail transport "ses" is provided by module "mail-ses"; run gato add mail-ses',
+          'mail transport "ses" is provided by module "mail-ses"; run npm run gato -- add mail-ses',
       },
     ]);
   });
@@ -455,7 +455,7 @@ describe("detection without the transport module", () => {
         {
           name: "RESEND_API_KEY",
           message:
-            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run gato add mail-resend',
+            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
         },
       ],
     });
@@ -466,7 +466,7 @@ describe("detection without the transport module", () => {
       {
         name: "RESEND_API_KEY",
         message:
-          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run gato add mail-resend',
+          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
       },
     ]);
   });
@@ -502,7 +502,7 @@ describe("detection without the transport module", () => {
       {
         name: "RESEND_API_KEY",
         message:
-          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run gato add mail-resend',
+          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
       },
     ]);
   });
@@ -558,6 +558,29 @@ describe("ambiguous detection", () => {
 });
 
 describe("production and staging rules", () => {
+  it("production with only an enabled project transport's detection variable → ok", () => {
+    expect(
+      check({ TARGET_ENV: "production", POSTMARK_TOKEN: "pm_1" }, [POSTMARK]),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("production with the project transport enabled but its variable blank → the unchanged production line", () => {
+    expect(
+      check({ TARGET_ENV: "production", POSTMARK_TOKEN: "  " }, [POSTMARK]),
+    ).toStrictEqual({
+      ok: false,
+      issues: [{ name: "MAIL_PROVIDER", message: NO_PROVIDER_IN_PRODUCTION }],
+    });
+  });
+
+  it("production with only the detection variable of a disabled project transport → no ok from it", () => {
+    expect(
+      check({ TARGET_ENV: "production", POSTMARK_TOKEN: "pm_1" }, [
+        { ...POSTMARK, enabled: false },
+      ]),
+    ).toMatchObject({ ok: false });
+  });
+
   it("production with nothing set → the unchanged production line", () => {
     expect(check({ TARGET_ENV: "production" }, [SES])).toStrictEqual({
       ok: false,
