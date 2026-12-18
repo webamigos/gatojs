@@ -121,7 +121,7 @@ export const featureKind: ScaffoldKind = {
             {
               kind: "page",
               path: `${pageDir}/__tests__/page.test.tsx`,
-              subjects: [pageComponentName(feature)],
+              subjects: [pageComponentName([feature])],
             },
           ]
         : [],

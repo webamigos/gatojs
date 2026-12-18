@@ -40,6 +40,7 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
     `  ${name} new model <feature> <Name> [--table <name>]`,
+    `  ${name} new page <feature> <path> [--query <name>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
