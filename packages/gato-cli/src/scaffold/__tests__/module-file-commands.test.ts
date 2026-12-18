@@ -222,6 +222,25 @@ describe("declaredPermissions", () => {
     ]);
   });
 
+  it("reads only the permissions object when other objects have quoted keys before and after it", () => {
+    const source = moduleWith(`  labels: {
+    "notes.label": "Label",
+  },
+  permissions: {
+    "notes.manage": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-manage",
+    },
+  },
+  limits: {
+    "notes.daily": {
+      max: 10,
+    },
+  },
+`);
+    expect(declaredPermissions(source)).toEqual(["notes.manage"]);
+  });
+
   it("returns null when permissions is not an object literal", () => {
     expect(
       declaredPermissions(moduleWith("  permissions: PERMISSIONS,\n")),

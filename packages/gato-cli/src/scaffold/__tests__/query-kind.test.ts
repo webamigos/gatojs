@@ -156,6 +156,20 @@ describe("gato new query: get", () => {
     expect(outcome.exitCode).toBe(0);
     expect(await read(TYPES_PATH)).toBe(NOTE_ROW_TYPE);
     expect(report.created).toEqual([GET_QUERY_PATH]);
+    expect(report.updated).toEqual([]);
+  });
+
+  it("does not list the types file as updated when a second list query finds NoteRow", async () => {
+    const dir = await makeDataProject({
+      files: { [TYPES_PATH]: NOTE_ROW_TYPE },
+    });
+    const { outcome, report } = await runJson(
+      ["query", "notes", "list-notes"],
+      dir,
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(report.created).toEqual([LIST_QUERY_PATH]);
+    expect(report.updated).toEqual([]);
   });
 
   it("reports the get query as the isolation test subject", async () => {
@@ -312,18 +326,11 @@ describe("gato new query: refusals", () => {
     );
   });
 
-  it("refuses an unknown query kind and writes nothing", async () => {
-    const before = await snapshotDir(projectDir, []);
-    const outcome = await run([
-      "query",
-      "notes",
-      "list-notes",
-      "--kind",
-      "count",
-    ]);
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.stderr).toContain("count");
-    expect(await snapshotDir(projectDir, [])).toEqual(before);
+  it("refuses an unknown query kind with the list of kinds and writes nothing", async () => {
+    await expectRefusal(
+      ["query", "notes", "list-notes", "--kind", "count"],
+      '--kind "count": use one of list, get',
+    );
   });
 
   it("asks for the query name when it is missing", async () => {

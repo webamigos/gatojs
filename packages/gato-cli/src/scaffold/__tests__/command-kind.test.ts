@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { usage, type CliDistribution } from "../../cli.js";
@@ -583,6 +583,19 @@ describe("gato new command: permission", () => {
     );
   });
 
+  it("refuses a permission when module.ts permissions is not an object literal", async () => {
+    const dir = await makeDataProject({
+      moduleSource: moduleWithCommands(
+        "  commands: [],\n  permissions: PERMISSIONS,\n",
+      ),
+    });
+    await expectRefusal(
+      ["command", "notes", "create-note", "--permission", "notes.manage"],
+      "Cannot read permissions in src/features/notes/module.ts; write the command's permission by hand",
+      { dir },
+    );
+  });
+
   it("refuses a permission of another feature", async () => {
     const dir = await makeDataProject({ moduleSource: MODULE_WITH_PERMISSION });
     await expectRefusal(
@@ -654,19 +667,21 @@ describe("gato new command: refusals", () => {
     );
   });
 
-  it("refuses an unknown command kind and writes nothing", async () => {
-    const before = await snapshotDir(projectDir, []);
-    const outcome = await run([
-      "command",
-      "notes",
-      "create-note",
-      "--kind",
-      "archive",
-    ]);
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.stderr).toContain("archive");
-    expect(await snapshotDir(projectDir, [])).toEqual(before);
-    expect(runGenerate).not.toHaveBeenCalled();
+  it("refuses an unknown command kind with the list of kinds and writes nothing", async () => {
+    await expectRefusal(
+      ["command", "notes", "create-note", "--kind", "archive"],
+      '--kind "archive": use one of create, update, delete, custom',
+    );
+  });
+
+  it("refuses a project feature without module.ts", async () => {
+    const dir = await makeDataProject();
+    await rm(join(dir, MODULE_PATH));
+    await expectRefusal(
+      ["command", "notes", "create-note"],
+      'Cannot edit commands in src/features/notes/module.ts; add "notes.create-note" to its commands array by hand',
+      { dir },
+    );
   });
 
   it("leaves the catalogue and the messages untouched on a refusal", async () => {
