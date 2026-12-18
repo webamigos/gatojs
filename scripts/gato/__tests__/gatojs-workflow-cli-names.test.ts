@@ -96,7 +96,8 @@ describe("gatojs.yml assembled projects per locale set", () => {
       name: "pl",
       combo: {
         name: "pl",
-        modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs",
+        modules:
+          "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend",
         flags: "--locales pl",
       },
     },
@@ -104,7 +105,8 @@ describe("gatojs.yml assembled projects per locale set", () => {
       name: "en",
       combo: {
         name: "en",
-        modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs",
+        modules:
+          "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend",
         flags: "",
       },
     },
@@ -112,7 +114,8 @@ describe("gatojs.yml assembled projects per locale set", () => {
       name: "de-en",
       combo: {
         name: "de-en",
-        modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs",
+        modules:
+          "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend",
         flags: "--locales de,en --default-locale de",
       },
     },

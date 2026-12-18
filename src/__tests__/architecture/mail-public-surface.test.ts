@@ -285,6 +285,83 @@ describe("findMailSurfaceViolations", () => {
       `${PRODUCTION} imports @/shared/lib/mail/render; ${GUIDANCE}`,
     ]);
   });
+
+  it("passes a generated registry importing mail internals", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes another src-level generated file importing mail internals", () => {
+    write(
+      "src/modules.generated.ts",
+      'import { renderEmail } from "@/shared/lib/mail/render";\nexport const x = renderEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("still flags a hand-written module transport importing the same internal", () => {
+    write(
+      "src/features/x/mail-transport.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/mail-transport.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a .generated.tsx file, which is not a generated registry", () => {
+    write(
+      "src/x.generated.tsx",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/x.generated.tsx imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a generated file under a nested src directory", () => {
+    write(
+      "src/features/x/src/y.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/src/y.generated.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a generated-looking file below src/features", () => {
+    write(
+      "src/features/x/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/server-registry.generated.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags a test file importing mail internals next to a generated registry that is allowed", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+    write(
+      "src/features/x/__tests__/delivery.test.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/__tests__/delivery.test.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
 });
 
 describe("the repository", () => {

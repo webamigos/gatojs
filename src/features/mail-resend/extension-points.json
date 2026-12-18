@@ -1,0 +1,4 @@
+{
+  "stability": "stable",
+  "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)"
+}

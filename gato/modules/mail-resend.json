@@ -1,0 +1,13 @@
+{
+  "name": "mail-resend",
+  "version": "0.1.0",
+  "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
+  "requires": [],
+  "files": ["src/features/mail-resend/**"],
+  "dependencies": { "resend": "^6.44.0" },
+  "devDependencies": {},
+  "env": [{ "name": "RESEND_API_KEY", "example": "", "required": false }],
+  "schemaRelations": [],
+  "compose": null,
+  "workspaces": []
+}

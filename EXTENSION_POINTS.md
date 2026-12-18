@@ -18,6 +18,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
+| `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
