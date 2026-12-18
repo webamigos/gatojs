@@ -119,8 +119,11 @@ describe("applyPlan", () => {
       }),
       { dryRun: false },
     );
-    expect(outcome.problems).toHaveLength(1);
-    expect(outcome.problems[0]).toContain("src/features/notes/module.ts");
+    expect(outcome).toEqual({
+      problems: [
+        "File changed since the plan was made: src/features/notes/module.ts",
+      ],
+    });
     expect(await snapshotDir(projectDir, [])).toEqual(before);
   });
 
@@ -139,8 +142,9 @@ describe("applyPlan", () => {
       }),
       { dryRun: false },
     );
-    expect(outcome.problems).toHaveLength(1);
-    expect(outcome.problems[0]).toContain("src/features/notes/missing.ts");
+    expect(outcome).toEqual({
+      problems: ["File to update is missing: src/features/notes/missing.ts"],
+    });
     expect(await snapshotDir(projectDir, [])).toEqual(before);
   });
 
@@ -183,6 +187,7 @@ describe("applyPlan", () => {
       }),
       { dryRun: false },
     );
+    expect(outcome.problems).toHaveLength(2);
     expect(outcome.problems).toContain(
       "Refusing to write outside the project: ../escape.ts",
     );
@@ -258,7 +263,12 @@ describe("applyPlan", () => {
         fs: fsFailingWriteOf("src/features/notes/deep/er/b.ts"),
       },
     );
-    expect(outcome.problems.length).toBeGreaterThan(0);
+    expect(outcome).toEqual({
+      problems: [
+        "Could not write src/features/notes/deep/er/b.ts: no space left on device; the run was rolled back",
+      ],
+      writeFailed: true,
+    });
     expect(existsSync(join(projectDir, "src/features/notes/deep"))).toBe(false);
     expect(await snapshotDir(projectDir, [])).toEqual(before);
   });
@@ -291,10 +301,56 @@ describe("applyPlan", () => {
         fs: fsFailingWriteOf(".gato/state.json", { once: true }),
       },
     );
-    expect(outcome.problems.length).toBeGreaterThan(0);
+    expect(outcome.problems).toEqual([
+      "Could not write .gato/state.json: no space left on device; the run was rolled back",
+    ]);
     expect(
       await readFile(join(projectDir, "src/features/notes/module.ts"), "utf8"),
     ).toBe(NOTES_MODULE_SOURCE);
     expect(existsSync(join(projectDir, "src/features/notes/a.ts"))).toBe(false);
+  });
+
+  it("refuses an edit of a GatoJS file with only the path problem", async () => {
+    const outcome = await applyPlan(
+      facts,
+      plan({
+        edits: [
+          {
+            path: "src/features/dashboard/module.ts",
+            previous: "export {};\n",
+            next: "export const changed = 1;\n",
+          },
+        ],
+      }),
+      { dryRun: false },
+    );
+    expect(outcome).toEqual({
+      problems: [
+        "Refusing to write a GatoJS file: src/features/dashboard/module.ts (owned by core)",
+      ],
+    });
+  });
+
+  it("lists every path it could not remove, comma separated", async () => {
+    const outcome = await applyPlan(
+      facts,
+      plan({
+        creates: [
+          { path: "src/features/notes/a.ts", content: "export const a = 1;\n" },
+          { path: "src/features/notes/b.ts", content: "export const b = 1;\n" },
+          { path: "src/features/notes/c.ts", content: "export const c = 1;\n" },
+        ],
+      }),
+      {
+        dryRun: false,
+        fs: fsFailingWriteOf("src/features/notes/c.ts", { failingRm: true }),
+      },
+    );
+    expect(outcome).toEqual({
+      problems: [
+        "Could not write src/features/notes/c.ts: no space left on device; Rollback failed; restore these paths by hand: src/features/notes/a.ts, src/features/notes/b.ts",
+      ],
+      writeFailed: true,
+    });
   });
 });
