@@ -482,7 +482,7 @@ async function deliverDirectly(
         delivery: "direct",
       }),
     );
-    observeMail({ ...mail, delivery, error: null });
+    observeMail({ ...mail, delivery, error: null }, transport.id);
     return { ok: true, queued: false, id: delivered.id };
   } catch (error) {
     logger.error(FAILURE_LINE, {
@@ -493,7 +493,10 @@ async function deliverDirectly(
         : { organizationId: mail.organizationId }),
       err: redactAddress(error, mail.to),
     });
-    observeMail({ ...mail, delivery, error: "mail.provider-failed" });
+    observeMail(
+      { ...mail, delivery, error: "mail.provider-failed" },
+      transport.id,
+    );
     return failed("mail.provider-failed");
   }
 }

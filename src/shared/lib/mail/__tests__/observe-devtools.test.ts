@@ -69,6 +69,7 @@ describe("observeMail feeds the dev console", () => {
       html: "<p>Hello Ann</p>",
       attachments: [],
       error: null,
+      transport: null,
     });
   });
 
@@ -100,6 +101,7 @@ describe("observeMail feeds the dev console", () => {
       html: null,
       attachments: [],
       error: null,
+      transport: null,
     });
     expect(JSON.stringify(record.mock.calls)).not.toContain("tok123");
   });
@@ -146,6 +148,37 @@ describe("observeMail feeds the dev console", () => {
       "One",
       "Two",
     ]);
+  });
+});
+
+describe("observeMail transport", () => {
+  it("records the transport id it is given", () => {
+    installDevtoolsSink({ record }, onError);
+
+    observe.observeMail({ ...ENTRY, delivery: "direct" }, "rec");
+
+    expect(record.mock.calls[0]?.[1]).toMatchObject({ transport: "rec" });
+  });
+
+  it("records a null transport when none is given or null is given", () => {
+    installDevtoolsSink({ record }, onError);
+
+    observe.observeMail({ ...ENTRY });
+    observe.observeMail({ ...ENTRY }, null);
+
+    expect(record.mock.calls.map((call) => call[1].transport)).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("does not add the transport to the captured mail", () => {
+    const capture = testing.captureMail();
+
+    observe.observeMail({ ...ENTRY }, "rec");
+
+    expect(capture.sent).toEqual([ENTRY]);
+    capture.restore();
   });
 });
 

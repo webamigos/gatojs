@@ -57,6 +57,7 @@ function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
       },
     ],
     slotContributions: [],
+    mailTransports: [],
     processEnv: {
       NODE_ENV: "development",
       TARGET_ENV: "local",
@@ -71,8 +72,21 @@ function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
   } as SnapshotInput;
 }
 
-function withEnv(processEnv: Record<string, string | undefined>) {
+const resendDescriptor = {
+  id: "resend",
+  module: "mail-resend",
+  enabled: true,
+  detectFrom: "RESEND_API_KEY",
+};
+
+const sesDescriptor = { id: "ses", module: "mail-ses", enabled: true };
+
+function withEnv(
+  processEnv: Record<string, string | undefined>,
+  mailTransports: SnapshotInput["mailTransports"] = [],
+) {
   return input({
+    mailTransports,
     processEnv: {
       NODE_ENV: "development",
       TARGET_ENV: "local",
@@ -287,17 +301,20 @@ describe("buildSnapshot environment", () => {
 
   it("does not leak mail credentials or S3 keys", () => {
     const snapshot = buildSnapshot(
-      withEnv({
-        SMTP_URL: credentialUrl(
-          "smtp",
-          "mailuser",
-          "mailpass",
-          "smtp.internal:587",
-        ),
-        RESEND_API_KEY: "re_abcdef123456",
-        S3_SECRET_ACCESS_KEY: "s3-secret-key-value",
-        STORAGE_PROVIDER: "s3",
-      }),
+      withEnv(
+        {
+          SMTP_URL: credentialUrl(
+            "smtp",
+            "mailuser",
+            "mailpass",
+            "smtp.internal:587",
+          ),
+          RESEND_API_KEY: "re_abcdef123456",
+          S3_SECRET_ACCESS_KEY: "s3-secret-key-value",
+          STORAGE_PROVIDER: "s3",
+        },
+        [resendDescriptor],
+      ),
     );
     const serialised = JSON.stringify(snapshot);
     expect(snapshot.providers.storage).toBe("s3");
@@ -318,24 +335,102 @@ describe("buildSnapshot environment", () => {
     ).toBe("smtp");
   });
 
-  it("resolves mail to resend when only RESEND_API_KEY is set", () => {
+  it("resolves mail to resend when only RESEND_API_KEY is set and mail-resend is enabled", () => {
+    expect(
+      buildSnapshot(
+        withEnv({ MAIL_PROVIDER: undefined, RESEND_API_KEY: "re_x1" }, [
+          resendDescriptor,
+        ]),
+      ).providers.mail,
+    ).toBe("resend");
+  });
+
+  it("does not resolve mail to resend from RESEND_API_KEY when mail-resend is not installed", () => {
     expect(
       buildSnapshot(
         withEnv({ MAIL_PROVIDER: undefined, RESEND_API_KEY: "re_x1" }),
       ).providers.mail,
-    ).toBe("resend");
+    ).toBe("console");
+  });
+
+  it("does not resolve mail to resend from RESEND_API_KEY when mail-resend is disabled", () => {
+    expect(
+      buildSnapshot(
+        withEnv({ MAIL_PROVIDER: undefined, RESEND_API_KEY: "re_x1" }, [
+          { ...resendDescriptor, enabled: false },
+        ]),
+      ).providers.mail,
+    ).toBe("console");
   });
 
   it("prefers smtp over resend when both are set and MAIL_PROVIDER is unset", () => {
     expect(
       buildSnapshot(
-        withEnv({
-          MAIL_PROVIDER: undefined,
-          SMTP_URL: credentialUrl("smtp", "a", "b", "c:25"),
-          RESEND_API_KEY: "re_x1",
-        }),
+        withEnv(
+          {
+            MAIL_PROVIDER: undefined,
+            SMTP_URL: credentialUrl("smtp", "a", "b", "c:25"),
+            RESEND_API_KEY: "re_x1",
+          },
+          [resendDescriptor],
+        ),
       ).providers.mail,
     ).toBe("smtp");
+  });
+
+  it("resolves mail to the chosen module transport", () => {
+    expect(
+      buildSnapshot(withEnv({ MAIL_PROVIDER: "ses" }, [sesDescriptor]))
+        .providers.mail,
+    ).toBe("ses");
+  });
+
+  it("reports misconfigured for a MAIL_PROVIDER no enabled transport declares", () => {
+    expect(
+      buildSnapshot(withEnv({ MAIL_PROVIDER: "sess" }, [sesDescriptor]))
+        .providers.mail,
+    ).toBe("misconfigured");
+  });
+
+  it("reports misconfigured for a chosen transport whose module is disabled", () => {
+    expect(
+      buildSnapshot(
+        withEnv({ MAIL_PROVIDER: "ses" }, [
+          { ...sesDescriptor, enabled: false },
+        ]),
+      ).providers.mail,
+    ).toBe("misconfigured");
+  });
+
+  it("reports misconfigured for a chosen transport that is not installed", () => {
+    expect(
+      buildSnapshot(withEnv({ MAIL_PROVIDER: "ses" })).providers.mail,
+    ).toBe("misconfigured");
+  });
+
+  it("reports smtp over a module transport when only SMTP_URL is set", () => {
+    expect(
+      buildSnapshot(
+        withEnv(
+          {
+            MAIL_PROVIDER: undefined,
+            SMTP_URL: credentialUrl("smtp", "a", "b", "c:25"),
+          },
+          [sesDescriptor, resendDescriptor],
+        ),
+      ).providers.mail,
+    ).toBe("smtp");
+  });
+
+  it("never puts the RESEND_API_KEY value into the snapshot", () => {
+    const snapshot = buildSnapshot(
+      withEnv({ MAIL_PROVIDER: undefined, RESEND_API_KEY: "re_1" }, [
+        resendDescriptor,
+      ]),
+    );
+
+    expect(snapshot.providers.mail).toBe("resend");
+    expect(JSON.stringify(snapshot)).not.toContain("re_1");
   });
 
   it("resolves mail to console when nothing is configured", () => {

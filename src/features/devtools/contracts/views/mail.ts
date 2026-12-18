@@ -35,14 +35,23 @@ function isMailData(value: unknown): value is MailEntryData {
     isNullableString(data.html) &&
     Array.isArray(data.attachments) &&
     data.attachments.every(isAttachment) &&
-    isNullableString(data.error)
+    isNullableString(data.error) &&
+    (data.transport === undefined || isNullableString(data.transport))
   );
 }
 
 export function buildMailRows(entries: readonly DevtoolsEntry[]): MailRow[] {
   return entries
     .flatMap((entry) =>
-      isMailData(entry.data) ? [{ ...entry.data, seq: entry.seq }] : [],
+      isMailData(entry.data)
+        ? [
+            {
+              ...entry.data,
+              transport: entry.data.transport ?? null,
+              seq: entry.seq,
+            },
+          ]
+        : [],
     )
     .sort((a, b) => b.seq - a.seq);
 }

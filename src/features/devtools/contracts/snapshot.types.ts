@@ -1,3 +1,4 @@
+import type { MailTransportDescriptor } from "@gatojs/env";
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
@@ -89,5 +90,6 @@ export interface SnapshotInput {
     >;
   }[];
   slotContributions: readonly (SlotSnapshot & { module: string })[];
+  mailTransports: readonly MailTransportDescriptor[];
   processEnv: Record<string, string | undefined>;
 }

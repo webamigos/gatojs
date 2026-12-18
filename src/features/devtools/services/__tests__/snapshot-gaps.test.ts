@@ -41,6 +41,7 @@ function input(
     events: [],
     subscribers: [],
     slotContributions: [],
+    mailTransports: [],
     processEnv,
     ...overrides,
   } as SnapshotInput;
@@ -53,19 +54,45 @@ function moduleOf(snapshot: ReturnType<typeof buildSnapshot>, key: string) {
 }
 
 describe("buildSnapshot mail provider", () => {
-  it("reports misconfigured when resend is chosen without a key", () => {
-    expect(
-      buildSnapshot(input({ ...local, MAIL_PROVIDER: "resend" })).providers
-        .mail,
-    ).toBe("misconfigured");
-  });
-
-  it("reports resend when it is chosen with a key", () => {
+  it("reports misconfigured when resend is chosen and mail-resend is not installed", () => {
     expect(
       buildSnapshot(
         input({ ...local, MAIL_PROVIDER: "resend", RESEND_API_KEY: "re_k1" }),
       ).providers.mail,
+    ).toBe("misconfigured");
+  });
+
+  it("reports resend when it is chosen and mail-resend is enabled", () => {
+    expect(
+      buildSnapshot(
+        input(
+          { ...local, MAIL_PROVIDER: "resend", RESEND_API_KEY: "re_k1" },
+          {
+            mailTransports: [
+              {
+                id: "resend",
+                module: "mail-resend",
+                enabled: true,
+                detectFrom: "RESEND_API_KEY",
+              },
+            ],
+          },
+        ),
+      ).providers.mail,
     ).toBe("resend");
+  });
+
+  it("lowercases MAIL_PROVIDER before matching a transport id", () => {
+    expect(
+      buildSnapshot(
+        input(
+          { ...local, MAIL_PROVIDER: "SES" },
+          {
+            mailTransports: [{ id: "ses", module: "mail-ses", enabled: true }],
+          },
+        ),
+      ).providers.mail,
+    ).toBe("ses");
   });
 
   it("ignores a whitespace-only SMTP_URL when detecting the provider", () => {

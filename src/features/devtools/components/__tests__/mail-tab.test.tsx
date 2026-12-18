@@ -20,6 +20,7 @@ function mailData(overrides: Partial<MailEntryData> = {}): MailEntryData {
     html: "<p>Hello Ann</p>",
     attachments: [],
     error: null,
+    transport: null,
     ...overrides,
   };
 }
@@ -259,6 +260,54 @@ describe("Mail tab details", () => {
 
     expect(lineOf(container, "test.greeting")).toBe(
       "an*@example.com · test.greeting · console",
+    );
+  });
+
+  it("appends the transport id after the delivery", () => {
+    const { container } = mount([
+      mailEntry(
+        1,
+        mailData({
+          templateId: "users.welcome",
+          delivery: "direct",
+          transport: "ses",
+        }),
+      ),
+    ]);
+
+    expect(lineOf(container, "users.welcome")).toBe(
+      "an*@example.com · users.welcome · direct · ses",
+    );
+  });
+
+  it("has no trailing separator without a transport", () => {
+    const { container } = mount([
+      mailEntry(
+        1,
+        mailData({ templateId: "users.welcome", delivery: "direct" }),
+      ),
+    ]);
+
+    expect(lineOf(container, "users.welcome")).toBe(
+      "an*@example.com · users.welcome · direct",
+    );
+  });
+
+  it("puts the transport before the organization id", () => {
+    const { container } = mount([
+      mailEntry(
+        1,
+        mailData({
+          templateId: "users.welcome",
+          delivery: "direct",
+          transport: "rec",
+          organizationId: "org_1",
+        }),
+      ),
+    ]);
+
+    expect(lineOf(container, "users.welcome")).toBe(
+      "an*@example.com · users.welcome · direct · rec · org_1",
     );
   });
 
