@@ -2,7 +2,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mailTransportMessage } from "@/shared/lib/mail/testing";
-import { MailTransportError } from "@/shared/lib/mail/transport";
+import { MailTransportError } from "@/shared/lib/mail";
 import {
   classifyResendError,
   createResendTransport,
@@ -96,6 +96,20 @@ describe("createResendTransport", () => {
 
     expect(send.mock.calls[0]?.[0]).toMatchObject({
       from: '"Acme, Inc." <noreply@example.com>',
+    });
+  });
+
+  it("escapes a backslash in a quoted sender name", async () => {
+    const { message, context } = acme({
+      message: {
+        from: { address: "noreply@example.com", name: "Acme\\Ops, Inc." },
+      },
+    });
+
+    await transport().send(message, context);
+
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      from: '"Acme\\\\Ops, Inc." <noreply@example.com>',
     });
   });
 
@@ -318,6 +332,51 @@ describe("classifyResendError", () => {
     expect(classified.status).toBe(`${statusCode} ${name}`);
   });
 
+  it.each([[302], [200], [399]])(
+    "treats status %i below 400 as transient and reports it",
+    (statusCode) => {
+      const classified = classifyResendError({
+        statusCode,
+        name: "redirected",
+        message: "moved",
+      });
+
+      expect(classified.permanent).toBe(false);
+      expect(classified.status).toBe(`${statusCode} redirected`);
+    },
+  );
+
+  it("reports a status without a name as the bare code", () => {
+    const classified = classifyResendError({
+      statusCode: 422,
+      message: "bad",
+    });
+
+    expect(classified.permanent).toBe(true);
+    expect(classified.status).toBe("422");
+  });
+
+  it("falls back to String(error) when the message is not a string", () => {
+    const classified = classifyResendError({
+      statusCode: 500,
+      name: "application_error",
+      message: 42,
+    });
+
+    expect(classified.permanent).toBe(false);
+    expect(classified.status).toBeUndefined();
+    expect(classified.message).toBe("[object Object]");
+  });
+
+  it("returns an existing MailTransportError unchanged", () => {
+    const original = new MailTransportError("already", {
+      permanent: true,
+      status: "x",
+    });
+
+    expect(classifyResendError(original)).toBe(original);
+  });
+
   it("treats a null status code as transient", () => {
     const classified = classifyResendError({
       statusCode: null,
@@ -325,6 +384,7 @@ describe("classifyResendError", () => {
       message: "Unable to fetch data",
     });
 
+    expect(classified.status).toBeUndefined();
     expect(classified).toBeInstanceOf(MailTransportError);
     expect(classified.permanent).toBe(false);
     expect(classified.message).toBe("Unable to fetch data");

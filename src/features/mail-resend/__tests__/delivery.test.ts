@@ -35,16 +35,22 @@ vi.mock("@/shared/lib/logger", () => ({
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/server-registry.generated", async () => {
   const { mailTransport } = await import("../mail-transport");
-  const { mailTransportDescriptorsOf } =
-    await import("@/shared/lib/mail/transport-descriptors");
   const entries = [{ module: "mail-resend", value: mailTransport }];
+  const descriptors = [
+    {
+      id: mailTransport.id,
+      module: "mail-resend",
+      enabled: true,
+      detectFrom: mailTransport.detectFrom,
+    },
+  ];
   return {
     moduleJobs: [],
     moduleSchedules: [],
     jobRuntimes: [],
     moduleMailAttachmentSources: [],
     moduleMailTransports: entries,
-    mailTransportDescriptors: mailTransportDescriptorsOf(entries, {}),
+    mailTransportDescriptors: descriptors,
     gatoConfig: {},
   };
 });

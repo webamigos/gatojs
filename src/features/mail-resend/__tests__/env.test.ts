@@ -169,6 +169,18 @@ describe("readMailResendEnv", () => {
   });
 
   it("throws when the key is missing instead of returning an undefined key", () => {
-    expect(() => readMailResendEnv({})).toThrow();
+    expect(() => readMailResendEnv({})).toThrow("RESEND_API_KEY is not set");
+  });
+
+  it.each([[""], ["   "]])("throws for the blank key %j", (blank) => {
+    expect(() => readMailResendEnv({ RESEND_API_KEY: blank })).toThrow(
+      "RESEND_API_KEY is not set",
+    );
+  });
+
+  it("returns the key without surrounding whitespace", () => {
+    expect(readMailResendEnv({ RESEND_API_KEY: "  re_1 " })).toEqual({
+      apiKey: "re_1",
+    });
   });
 });

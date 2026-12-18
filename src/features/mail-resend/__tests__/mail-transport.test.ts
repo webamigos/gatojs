@@ -79,6 +79,25 @@ describe("the mail-resend transport definition", () => {
     expect(resendConstructed).toHaveBeenCalledTimes(1);
   });
 
+  it("tries to create the client again on the next send after the SDK constructor throws", async () => {
+    resendConstructed.mockImplementationOnce(() => {
+      throw new Error("bad key format");
+    });
+    const first = mailTransportMessage();
+    const second = mailTransportMessage();
+
+    await expect(
+      transportModule.mailTransport.send(first.message, first.context),
+    ).rejects.toThrow("bad key format");
+    const result = await transportModule.mailTransport.send(
+      second.message,
+      second.context,
+    );
+
+    expect(result).toEqual({ id: "re-1" });
+    expect(resendConstructed).toHaveBeenCalledTimes(2);
+  });
+
   it("does not create the client before the first send", () => {
     expect(resendConstructed).not.toHaveBeenCalled();
   });
