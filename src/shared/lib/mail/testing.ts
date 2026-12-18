@@ -73,7 +73,7 @@ export function mailTransportMessage(
 ): { message: MailTransportMessage; context: MailTransportContext } {
   return {
     message: {
-      from: { address: "noreply@example.com", name: "Gato Project" },
+      from: { address: "noreply@example.com", name: "Example App" },
       to: "jan@example.com",
       subject: "Test message",
       html: "<p>Test message</p>",
