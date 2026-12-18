@@ -1,10 +1,43 @@
+import { env } from "@/env";
+import { Slot } from "@/shared/components/slot";
+import {
+  authPageViewer,
+  hasVisibleContributions,
+} from "@/features/auth/lib/anonymous-slots";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 
 interface SignInPageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ next?: string | string[] }>;
 }
 
-export default async function SignInPage({ searchParams }: SignInPageProps) {
-  const { next } = await searchParams;
-  return <SignInForm next={Array.isArray(next) ? next[0] : next} />;
+export default async function SignInPage({
+  params,
+  searchParams,
+}: SignInPageProps) {
+  const { locale } = await params;
+  const viewer = authPageViewer();
+  const { next: rawNext } = await searchParams;
+  const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
+  return (
+    <SignInForm
+      next={next}
+      signUpOpen={env.AUTH_PUBLIC_SIGNUP}
+      slots={{
+        header: hasVisibleContributions("auth.sign-in.header") ? (
+          <Slot id="auth.sign-in.header" context={{ locale }} viewer={viewer} />
+        ) : undefined,
+        footer: hasVisibleContributions("auth.sign-in.footer") ? (
+          <Slot id="auth.sign-in.footer" context={{ locale }} viewer={viewer} />
+        ) : undefined,
+        methods: hasVisibleContributions("auth.methods") ? (
+          <Slot
+            id="auth.methods"
+            context={{ locale, mode: "sign-in", invitationId: undefined, next }}
+            viewer={viewer}
+          />
+        ) : undefined,
+      }}
+    />
+  );
 }

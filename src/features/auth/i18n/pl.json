@@ -13,6 +13,8 @@
   "sign-up-submit": "Zarejestruj się",
   "signing-up": "Rejestracja...",
   "have-account": "Masz już konto?",
+  "no-account": "Nie masz jeszcze konta?",
+  "or-continue-with": "lub kontynuuj przez",
   "forgot-password-title": "Resetowanie hasła",
   "forgot-password-description": "Podaj adres email, na który wyślemy link do ustawienia nowego hasła.",
   "forgot-password-sent": "Jeśli konto istnieje, wysłaliśmy link do resetu hasła na adres {email}. Sprawdź swoją skrzynkę.",

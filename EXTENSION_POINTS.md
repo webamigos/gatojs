@@ -51,6 +51,15 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `app.sidebar.footer` | app | experimental | Server contributions under the user menu of the app sidebar, rendered with the organization id |
 | `app.user-menu` | app | experimental | Client items in the user menu of the app sidebar, between the email and Sign out |
 | `auth.footer` | auth | experimental | Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.forgot-password.footer` | auth | experimental | Footer of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.forgot-password.header` | auth | experimental | Header of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.methods` | auth | experimental | Methods area of the sign-in and sign-up cards. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.reset-password.footer` | auth | experimental | Footer of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.reset-password.header` | auth | experimental | Header of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-in.footer` | auth | experimental | Footer of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-in.header` | auth | experimental | Header of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-up.footer` | auth | experimental | Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-up.header` | auth | experimental | Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |
 | `users.table.columns` | users | experimental | Client columns added to the users table |

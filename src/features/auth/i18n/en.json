@@ -13,6 +13,8 @@
   "sign-up-submit": "Sign up",
   "signing-up": "Signing up...",
   "have-account": "Already have an account?",
+  "no-account": "No account yet?",
+  "or-continue-with": "or continue with",
   "forgot-password-title": "Reset password",
   "forgot-password-description": "Enter your email address and we will send you a link to set a new password.",
   "forgot-password-sent": "If an account exists, we sent a password reset link to {email}. Check your inbox.",

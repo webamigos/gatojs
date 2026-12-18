@@ -21,8 +21,13 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordValues,
 } from "../contracts/auth.schemas";
+import type { AuthFormSlots } from "./auth-form-slots";
 
-export function ForgotPasswordForm() {
+interface ForgotPasswordFormProps {
+  slots?: AuthFormSlots;
+}
+
+export function ForgotPasswordForm({ slots }: ForgotPasswordFormProps) {
   const t = useTranslations("auth");
   const te = useTranslations("errors");
   const [sent, setSent] = useState(false);
@@ -62,6 +67,7 @@ export function ForgotPasswordForm() {
         <CardDescription>{t("forgot-password-description")}</CardDescription>
       </CardHeader>
       <CardContent>
+        {slots?.header}
         {sent ? (
           <div className="space-y-4">
             <div className="text-sm text-green-700 bg-green-50 p-3 rounded-md">
@@ -100,6 +106,7 @@ export function ForgotPasswordForm() {
             </p>
           </form>
         )}
+        {slots?.footer}
       </CardContent>
     </Card>
   );
