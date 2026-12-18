@@ -34,7 +34,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
 | i18n | `src/app/messages/`, `src/features/<x>/i18n/`; project locales: `gato locales` (`locales`, `defaultLocale` in `.gato/state.json`); command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
-| Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); https://docs.gatojs.com/guides/email |
+| Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); a new provider is a transport: `mail-transport.ts` (`defineMailTransport`, `MAIL_PROVIDER=<id>`), see skill `gato-extend`; modules `mail-resend`, `mail-ses`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
@@ -217,8 +217,12 @@ src/app/[locale]/(auth|app)
 
 ### Mail
 
-- `MAIL_PROVIDER` (`smtp`/`resend`/`console`) or detection: SMTP (`SMTP_URL`, mailpit in dev/e2e, or `SMTP_HOST`) wins
-  over `RESEND_API_KEY`, else mail is only logged. `TARGET_ENV=production` needs a provider or `MAIL_PROVIDER=console` (ADR-64); `staging` without one only warns.
+- `MAIL_PROVIDER` is `smtp`, `console` or the id of a module transport such as `resend` (module `mail-resend`) or `ses`
+  (module `mail-ses`). Detection: SMTP (`SMTP_URL`, mailpit in dev/e2e, or `SMTP_HOST`) wins over a transport that declares
+  a detection variable (`RESEND_API_KEY`), else mail is only logged. An unknown id fails at startup. `TARGET_ENV=production`
+  needs a provider or `MAIL_PROVIDER=console` (ADR-64); `staging` without one only warns.
+- A custom transport is a project module's `src/features/<x>/mail-transport.ts` (`defineMailTransport`, ADR-102) with its
+  variables in the module's `env.ts`; never import a vendor SDK or `nodemailer` outside it.
 
 ## Tests
 

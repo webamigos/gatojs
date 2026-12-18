@@ -26,6 +26,7 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | show my module's records in the dev console                                              | dev console tab   | `defineDevtoolsTab` in `src/features/<x>/devtools.ts`, records from `devtoolsProbe.record("<x>.<kind>", () => data)`; see "Dev console tabs" below                                                                                                                                        |
 | add my own data to a user (profile, per-member facts)                                    | own model         | a model keyed by `userId` in my module, back-relation through `schemaRelations`; never write `User`; see "Extending the user" in `gato-new-module`                                                                                                                                        |
 | send log entries to my own destination                                                   | log sink          | `logSink = defineLogSink({ name, level?, write, flush? })` in `src/features/<x>/log-sink.ts`; worker-safe, no Next or React; gets entries after the level check and redaction                                                                                                             |
+| send mail through another provider (Postmark, an internal relay)                         | mail transport    | `mailTransport = defineMailTransport({ id, send, detectFrom? })` in `src/features/<x>/mail-transport.ts` (a project module); select it with `MAIL_PROVIDER=<id>`; worker-safe, no Next or React; variables in the module's `env.ts`; throw `new MailTransportError("rejected", { permanent: true })` for a failure a retry cannot fix; test with `mailTransportMessage()` and `useMailTransport()`; `mail-resend` and `mail-ses` are examples; see "Add a mail transport" below |
 | redact more fields in log entries                                                        | redact keys       | `logging.redactKeys` in src/gato.config.ts (data only; applies once `instrumentation.ts` or the worker has started)                                                                                                                                                                       |
 | logo                                                                                     | branding          | `branding.logo` in src/gato.config.ts                                                                                                                                                                                                                                                     |
 | replace a core email (reset, invitation, welcome, impersonation notice)                  | email template    | a file that default-exports `overrideEmail(original, { subject, render })` (same id), registered as `{ replace: () => import("...") }` under `modules.<key>.emails.<id>` in src/gato.config.ts; ids are in the "Email templates" section of `EXTENSION_POINTS.md`; no eject               |
@@ -54,6 +55,29 @@ src/gato.config.ts is a seed file shipped by `create` (`defineGatoConfig({})`), 
 - A subscriber, hook or setup that touches data filters by the organization it receives, like any other query.
 - **Subscribers, audit sinks, log sinks and command hooks must not use Next or React: they also run in the worker** (events a job emits, `jobs.failed`, `trackAudit` in a job, commands a job runs). The same goes for `jobs.ts`, `events.ts`, `setup.ts`, `auth.ts`, `module.ts` and everything they import: no component, `next/*`, `next-intl` or `@/modules.generated`. Put shared logic in a plain `services/` file that both the UI and the subscriber import. The worker build and the architecture test `worker-graph-stays-next-free` name the file that breaks it.
 - A job handler has no session: no `getOrgContext()`, `requireModuleAccess()`, `headers()` or `cookies()`. It uses `ctx.organizationId`, calls services that take `organizationId`, and must be safe to run twice (delivery is at least once). Details: https://docs.gatojs.com/modules/jobs.
+
+## Add a mail transport
+
+A transport sends the finished message through one provider. Core has already validated, rendered, queued or not, resolved attachments and redacted; the transport only maps fields to the vendor call.
+
+```ts
+export const mailTransport = defineMailTransport({
+  id: "postmark",
+  async send(message, context) {
+    const { ServerClient } = await import("postmark");
+    const response = await new ServerClient(env.POSTMARK_TOKEN).sendEmail({ ... });
+    return { id: response.MessageID };
+  },
+});
+```
+
+- `id` matches `^[a-z][a-z0-9-]{1,31}$`; `smtp` and `console` are reserved. Operators set `MAIL_PROVIDER=<id>`; an unknown id fails at startup.
+- Put the transport in a project module (`projectModules`) with `src/features/<x>/mail-transport.ts` and `env.ts`; run `npm run gato -- generate`. The variables are validated in `env.ts` (`requiredForProvider("MAIL_PROVIDER", "<id>", [...])`); name secrets `*_API_KEY`, `*_TOKEN` or `*_SECRET` so logs mask them.
+- `detectFrom` is the variable that selects the transport when `MAIL_PROVIDER` is unset (SMTP still wins).
+- `context` carries `sensitive` (turn off click and open tracking), `idempotencyKey`, `attempt`, `signal` and `templateId`. Pass the signal to the vendor call.
+- Throw `MailTransportError` with `permanent: true` for rejected recipients, bad credentials or a refused payload; any other error is retried on the queued path.
+- Load the vendor SDK inside `send`. For a provider that wants raw MIME, `buildRawMailMessage` from `@/shared/lib/mail` builds it.
+- Test the field mapping with `mailTransportMessage()` and the whole path with `useMailTransport(transport)` from `@/shared/lib/mail/testing`. The `mail-ses` module's tests are the model.
 
 ## Dev console tabs
 
