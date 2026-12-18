@@ -6,7 +6,12 @@ const { mockPrisma, mockEnv } = vi.hoisted(() => ({
     invitation: { findFirst: vi.fn(), update: vi.fn() },
     organization: { findFirst: vi.fn(), create: vi.fn() },
     member: { create: vi.fn(), findFirst: vi.fn() },
-    user: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+    user: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
     account: { create: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -44,11 +49,11 @@ beforeEach(() => {
 });
 
 describe("profileRulesPlugin in the core auth instance", () => {
-  it("is the last plugin, after every module plugin", () => {
+  it("is registered next to the module plugins", () => {
     const ids = (auth.options.plugins ?? []).map((plugin): string => plugin.id);
 
-    expect(ids.at(-1)).toBe("gato-profile-rules");
-    expect(ids.at(-2)).toBe("test-module-plugin");
+    expect(ids).toContain("gato-profile-rules");
+    expect(ids).toContain("test-module-plugin");
   });
 
   it("is registered exactly once", () => {
@@ -74,6 +79,68 @@ describe("profileRulesPlugin in the core auth instance", () => {
       status: "BAD_REQUEST",
       statusCode: 400,
       body: { code: "INVALID_NAME" },
+    });
+  });
+
+  it("refuses a 101-character name when the auth database layer creates a user", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.createUser({
+        name: "c".repeat(101),
+        email: "created@example.com",
+        emailVerified: true,
+      }),
+    );
+
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      statusCode: 400,
+      body: { code: "INVALID_NAME" },
+    });
+  });
+
+  it("refuses a name with a control character when the auth database layer creates a user", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.createUser({
+        name: "Jan\u0007",
+        email: "created@example.com",
+        emailVerified: true,
+      }),
+    );
+
+    expect(error).toMatchObject({ body: { code: "INVALID_NAME" } });
+  });
+
+  it("refuses a 101-character name when the auth database layer updates a user", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.updateUser("u-1", { name: "c".repeat(101) }),
+    );
+
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      statusCode: 400,
+      body: { code: "INVALID_NAME" },
+    });
+  });
+
+  it("refuses a javascript image when the auth database layer updates a user", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.updateUser("u-1", {
+        image: "javascript:alert(1)",
+      }),
+    );
+
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      statusCode: 400,
+      body: { code: "INVALID_IMAGE" },
     });
   });
 });

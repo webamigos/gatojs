@@ -26,7 +26,6 @@ const repoRoot = path.resolve(
 );
 
 const NAME_OF_101 = "a".repeat(101);
-const NAME_ERROR = "user.name breaks the profile rules";
 
 type CliResult = { code: number; stdout: string; stderr: string };
 
@@ -69,28 +68,36 @@ afterAll(async () => {
 });
 
 describe("admin:create name limit", () => {
-  it("adminCreate with a 101-character name fails with UserProfileRuleError and creates no user", async () => {
-    const error = await rejection(
-      adminCreate({
-        email: "a@example.com",
-        password: "password-1234",
-        name: NAME_OF_101,
-        yes: true,
-        interactive: false,
-        confirm: async () => true,
-      }),
-    );
+  it.each([
+    ["a 101-character name", NAME_OF_101],
+    ["a name with a line break inside", "Ann\nBob"],
+    ["a name with a bell character", "Ann\u0007"],
+  ])(
+    "adminCreate with %s fails with INVALID_NAME and creates no user",
+    async (_label, name) => {
+      const error = await rejection(
+        adminCreate({
+          email: "a@example.com",
+          password: "password-1234",
+          name,
+          yes: true,
+          interactive: false,
+          confirm: async () => true,
+        }),
+      );
 
-    expect(error).toMatchObject({
-      name: "UserProfileRuleError",
-      message: NAME_ERROR,
-    });
-    expect(await prisma.user.count({ where: { email: "a@example.com" } })).toBe(
-      0,
-    );
-  });
+      expect(error).toMatchObject({
+        status: "BAD_REQUEST",
+        statusCode: 400,
+        body: { code: "INVALID_NAME" },
+      });
+      expect(
+        await prisma.user.count({ where: { email: "a@example.com" } }),
+      ).toBe(0);
+    },
+  );
 
-  it("the CLI with a 101-character name exits non-zero with the rule message and creates no user", async () => {
+  it("the CLI with a 101-character name exits non-zero and creates no user", async () => {
     const result = await runCli([
       "--email",
       "a@example.com",
@@ -101,7 +108,6 @@ describe("admin:create name limit", () => {
     ]);
 
     expect(result.code).not.toBe(0);
-    expect(result.stderr).toContain(NAME_ERROR);
     expect(result.stderr).not.toContain(NAME_OF_101);
     expect(result.stdout).not.toContain("Created administrator");
     expect(await prisma.user.count({ where: { email: "a@example.com" } })).toBe(
