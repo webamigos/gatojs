@@ -38,11 +38,15 @@ function commandsProperty(items: readonly string[]): string {
   );
 }
 
+export function commandKeyProblem(key: string): string {
+  return `add "${key}" to its commands array by hand`;
+}
+
 export function addCommandKey(
   source: string,
   key: string,
 ): { next: string } | { problem: string } {
-  const refusal = { problem: `add "${key}" to its commands array by hand` };
+  const refusal = { problem: commandKeyProblem(key) };
   const match = COMMANDS_ARRAY.exec(source);
   if (match === null) {
     return refusal;

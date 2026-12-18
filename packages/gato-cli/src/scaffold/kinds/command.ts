@@ -1,5 +1,9 @@
 import { commandPrefix, type CliDistribution } from "../../cli.js";
-import { addCommandKey, declaredPermissions } from "../module-file.js";
+import {
+  addCommandKey,
+  commandKeyProblem,
+  declaredPermissions,
+} from "../module-file.js";
 import {
   displayName,
   existingFeatureNameProblem,
@@ -108,6 +112,10 @@ async function resolveModel(
       };
 }
 
+function commandsRefusal(modulePath: string, problem: string): string {
+  return `Cannot edit commands in ${modulePath}; ${problem}`;
+}
+
 function problemOf(result: object): string | null {
   return "problem" in result ? String(result.problem) : null;
 }
@@ -169,8 +177,12 @@ export const commandKind: ScaffoldKind = {
     const key = `${feature}.${name}`;
     const featureDir = `src/features/${feature}`;
     const modulePath = `${featureDir}/module.ts`;
-    const moduleSource =
-      (await readOptional(facts.projectDir, modulePath)) ?? "";
+    const moduleSource = await readOptional(facts.projectDir, modulePath);
+    if (moduleSource === null) {
+      return {
+        refused: [commandsRefusal(modulePath, commandKeyProblem(key))],
+      };
+    }
     const resolved = await resolveModel(facts, request, distribution);
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem(request, moduleSource, modulePath);
@@ -186,7 +198,7 @@ export const commandKind: ScaffoldKind = {
           problemOf(resolved),
           moduleProblem === null
             ? null
-            : `Cannot edit commands in ${modulePath}; ${moduleProblem}`,
+            : commandsRefusal(modulePath, moduleProblem),
         ].filter((problem) => problem !== null),
       };
     }

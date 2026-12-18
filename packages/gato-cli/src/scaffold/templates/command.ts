@@ -62,6 +62,7 @@ function awaitedCall(
   return firstFitting(
     [
       `    ${target} = await ${call}({\n${indented(properties, "      ")}\n    });`,
+      `    ${target} = await ${call}(\n      {\n${indented(properties, "        ")}\n      },\n    );`,
       `    ${target} =\n      await ${call}({\n${indented(properties, "        ")}\n      });`,
     ],
     `    ${target} =\n      await ${call}(\n        {\n${indented(properties, "          ")}\n        },\n      );`,
