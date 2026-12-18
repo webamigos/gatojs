@@ -16,6 +16,7 @@ function mailData(overrides: Partial<MailEntryData> = {}): MailEntryData {
     html: "<p>Hello Ann</p>",
     attachments: [],
     error: null,
+    transport: null,
     ...overrides,
   };
 }
@@ -116,6 +117,22 @@ describe("buildMailRows", () => {
     expect(rows.map((row) => row.seq)).toEqual([7]);
   });
 
+  it("keeps the transport id on the row", () => {
+    const [row] = buildMailRows([mailEntry(1, mailData({ transport: "ses" }))]);
+
+    expect(row?.transport).toBe("ses");
+  });
+
+  it("gives an entry without a transport field a null transport", () => {
+    const withoutTransport: Record<string, unknown> = { ...mailData() };
+    delete withoutTransport.transport;
+
+    const rows = buildMailRows([mailEntry(1, withoutTransport)]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.transport).toBeNull();
+  });
+
   it("returns no rows for no entries", () => {
     expect(buildMailRows([])).toEqual([]);
   });
@@ -161,6 +178,7 @@ describe("buildMailRows validation", () => {
     ["sensitive", "no"],
     ["html", 5],
     ["error", 5],
+    ["transport", 5],
     ["attachments", "x"],
   ])("drops a row whose %s has the wrong type", (field, value) => {
     const rows = buildMailRows([
