@@ -7,7 +7,7 @@ import { readPrismaModels } from "../prisma-models.js";
 import { addManifestEntries } from "../state-edit.js";
 import {
   modelTemplate,
-  modelWords,
+  modelKebab,
   relationFieldName,
   snakePlural,
 } from "../templates/prisma-model.js";
@@ -74,13 +74,13 @@ export const modelKind: ScaffoldKind = {
   usage: "model <feature> <Name> [--table <name>]",
   positionals: ["feature", "Name"],
   options: { table: { type: "string" } },
-  async plan({ facts, positionals, values }) {
+  async plan({ facts, positionals, values, distribution }) {
     const [feature, model] = positionals;
     const table =
       typeof values.table === "string" ? values.table : snakePlural(model);
     const relationField = relationFieldName(model);
     const problems = [
-      await existingFeatureNameProblem(feature, facts),
+      await existingFeatureNameProblem(feature, facts, distribution),
       await modelProblem(facts, model),
       typeof values.table === "string" ? tableProblem(table) : null,
     ].filter((problem) => problem !== null);
@@ -121,7 +121,7 @@ export const modelKind: ScaffoldKind = {
       skipped: [],
       toTranslate: [],
       nextSteps: [
-        `npx prisma migrate dev --name add-${modelWords(model, "-")}`,
+        `npx prisma migrate dev --name add-${modelKebab(model)}`,
         "npm run db:generate",
       ],
       tests: [],

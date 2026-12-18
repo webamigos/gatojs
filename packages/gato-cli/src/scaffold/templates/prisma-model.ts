@@ -16,6 +16,10 @@ export function modelWords(model: string, separator: string): string {
   return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
 }
 
+export function modelKebab(model: string): string {
+  return modelWords(model, "-");
+}
+
 export function snakePlural(model: string): string {
   return modelWords(pluralPascal(model), "_");
 }
