@@ -9,8 +9,13 @@ export async function register() {
     await import("@gatojs/env");
   const { moduleEnvSchemas, logSinks, gatoConfig, mailTransportDescriptors } =
     await import("@/server-registry.generated");
+  const { resolveAuthSettings } =
+    await import("@/shared/lib/modules/gato-config-auth");
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas, {
     mailTransports: mailTransportDescriptors,
+    socialProviderIds: resolveAuthSettings(gatoConfig).socialProviders.map(
+      (provider) => provider.id,
+    ),
   });
   const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/logging-setup");

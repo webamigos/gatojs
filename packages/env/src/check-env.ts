@@ -7,6 +7,10 @@ import {
   productionMailRule,
   type MailEnvOptions,
 } from "./mail";
+import {
+  socialProviderEnvRules,
+  socialProviderEnvWarnings,
+} from "./social-providers";
 
 export type EnvSource = Record<string, string | undefined>;
 
@@ -18,6 +22,10 @@ export interface EnvIssue {
 export type EnvCheck =
   { ok: true; env: CoreEnv } | { ok: false; issues: EnvIssue[] };
 
+export interface EnvCheckOptions extends MailEnvOptions {
+  socialProviderIds?: readonly string[];
+}
+
 export interface StartupIo {
   error: (message: string) => void;
   warn: (message: string) => void;
@@ -26,8 +34,12 @@ export interface StartupIo {
 
 const NEXT_PRODUCTION_BUILD_PHASE = "phase-production-build";
 
-function rawTransportRules(options: MailEnvOptions): z.ZodType {
-  const rules = [productionMailRule(options), mailTransportRules(options)];
+function rawTransportRules(options: EnvCheckOptions): z.ZodType {
+  const rules = [
+    productionMailRule(options),
+    mailTransportRules(options),
+    ...socialProviderEnvRules(options.socialProviderIds ?? []),
+  ];
   return z
     .unknown()
     .superRefine((source, ctx) => {
@@ -40,7 +52,7 @@ function rawTransportRules(options: MailEnvOptions): z.ZodType {
 
 function fullSchema(
   moduleSchemas: readonly z.ZodType[],
-  options: MailEnvOptions,
+  options: EnvCheckOptions,
 ): z.ZodType<CoreEnv> {
   return moduleSchemas.reduce<z.ZodType<CoreEnv>>(
     (schema, moduleSchema) =>
@@ -69,7 +81,7 @@ function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
 export function checkEnv(
   source: EnvSource,
   moduleSchemas: readonly z.ZodType[],
-  options: MailEnvOptions = {},
+  options: EnvCheckOptions = {},
 ): EnvCheck {
   const result = fullSchema(moduleSchemas, options).safeParse(source);
   if (result.success) {
@@ -88,7 +100,7 @@ export function formatEnvReport(issues: readonly EnvIssue[]): string {
 export function parseEnv(
   source: EnvSource,
   moduleSchemas: readonly z.ZodType[],
-  options?: MailEnvOptions,
+  options?: EnvCheckOptions,
 ): CoreEnv {
   const result = checkEnv(source, moduleSchemas, options);
   if (!result.ok) {
@@ -104,7 +116,7 @@ export function verifyEnvOnStartup(
   source: EnvSource,
   io: StartupIo,
   moduleSchemas: readonly z.ZodType[],
-  options?: MailEnvOptions,
+  options?: EnvCheckOptions,
 ): void {
   if (source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
     return;
@@ -118,6 +130,10 @@ export function verifyEnvOnStartup(
   for (const warning of [
     ...envWarnings(result.env, options),
     ...loggingWarnings(result.env),
+    ...socialProviderEnvWarnings(
+      { ...source, TARGET_ENV: result.env.TARGET_ENV },
+      options?.socialProviderIds ?? [],
+    ),
   ]) {
     io.warn(warning);
   }
