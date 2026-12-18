@@ -126,6 +126,7 @@ describe("profileProblems for the image", () => {
       "https://user:pass@example.com/a.png",
     ],
     ["an address with a user only", "https://user@example.com/a.png"],
+    ["an address with a password only", "https://:pass@example.com/a.png"],
     [
       "an https address of 2049 characters",
       `https://example.com/${"a".repeat(2029)}`,

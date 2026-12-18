@@ -86,11 +86,14 @@ describe("profileRulesPlugin in the core auth instance", () => {
     const context = await auth.$context;
 
     const error = await rejection(
-      context.internalAdapter.createUser({
-        name: "c".repeat(101),
-        email: "created@example.com",
-        emailVerified: true,
-      }),
+      context.internalAdapter.createUser(
+        {
+          name: "c".repeat(101),
+          email: "created@example.com",
+          emailVerified: true,
+        },
+        { method: "admin" },
+      ),
     );
 
     expect(error).toMatchObject({
@@ -104,11 +107,14 @@ describe("profileRulesPlugin in the core auth instance", () => {
     const context = await auth.$context;
 
     const error = await rejection(
-      context.internalAdapter.createUser({
-        name: "Jan\u0007",
-        email: "created@example.com",
-        emailVerified: true,
-      }),
+      context.internalAdapter.createUser(
+        {
+          name: "Jan\u0007",
+          email: "created@example.com",
+          emailVerified: true,
+        },
+        { method: "admin" },
+      ),
     );
 
     expect(error).toMatchObject({ body: { code: "INVALID_NAME" } });

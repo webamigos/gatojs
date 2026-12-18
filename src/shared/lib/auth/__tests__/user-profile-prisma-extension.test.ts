@@ -231,6 +231,36 @@ describe("userProfileExtension lets valid and unrelated writes through unchanged
     });
   });
 
+  it("passes a valid name in the set form without rewriting it", async () => {
+    const result = await client.user.update({
+      where: { id: "u-1" },
+      data: { name: { set: "Anna" } },
+    });
+
+    expect(result).toEqual({
+      reached: true,
+      model: "User",
+      operation: "update",
+      args: { where: { id: "u-1" }, data: { name: { set: "Anna" } } },
+    });
+  });
+
+  it("passes a session update whose user relation key is undefined", async () => {
+    const expiresAt = new Date("2031-05-06T07:08:09.000Z");
+
+    const result = await client.session.update({
+      where: { id: "s-1" },
+      data: { user: undefined, expiresAt },
+    });
+
+    expect(result).toMatchObject({
+      reached: true,
+      model: "Session",
+      operation: "update",
+      args: { where: { id: "s-1" }, data: { expiresAt } },
+    });
+  });
+
   it("passes create with a 100-character name and a null image", async () => {
     const name = "a".repeat(100);
 
