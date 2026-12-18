@@ -73,6 +73,7 @@
     "src/__tests__/env-example-logging.test.ts",
     "src/__tests__/eslint-error-name.test.ts",
     "src/__tests__/eslint-shared-config.test.ts",
+    "src/__tests__/instrumentation-mail-transports.test.ts",
     "src/__tests__/instrumentation-production.test.ts",
     "src/__tests__/instrumentation.test.ts",
     "src/__tests__/next-config.test.ts",
