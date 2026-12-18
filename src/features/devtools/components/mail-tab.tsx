@@ -34,6 +34,7 @@ function MailRowView({ row }: { row: MailRow }): ReactNode {
       <p className="text-sm font-medium">{row.subject}</p>
       <p className="text-xs text-muted-foreground">
         {row.to} · {row.templateId ?? t("mail.no-template")} · {row.delivery}
+        {row.transport === null ? "" : ` · ${row.transport}`}
         {row.organizationId === null ? "" : ` · ${row.organizationId}`}
       </p>
       {row.error === null ? null : (

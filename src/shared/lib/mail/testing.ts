@@ -6,7 +6,11 @@ import {
   setMailTransportOverride,
   type CapturedMail,
 } from "./tap";
-import type { MailTransport } from "./transport";
+import type {
+  MailTransport,
+  MailTransportContext,
+  MailTransportMessage,
+} from "./transport";
 
 export type { CapturedMail } from "./tap";
 
@@ -57,6 +61,35 @@ export function useMailTransport(transport: MailTransport): {
       if (getMailTransportOverride() === transport) {
         setMailTransportOverride(null);
       }
+    },
+  };
+}
+
+export function mailTransportMessage(
+  overrides: {
+    message?: Partial<MailTransportMessage>;
+    context?: Partial<MailTransportContext>;
+  } = {},
+): { message: MailTransportMessage; context: MailTransportContext } {
+  return {
+    message: {
+      from: { address: "noreply@example.com", name: "Gato Project" },
+      to: "jan@example.com",
+      subject: "Test message",
+      html: "<p>Test message</p>",
+      text: "Test message",
+      headers: { "Auto-Submitted": "auto-generated" },
+      attachments: [],
+      ...overrides.message,
+    },
+    context: {
+      templateId: "test.message",
+      sensitive: false,
+      delivery: "direct",
+      idempotencyKey: "test-idempotency-key",
+      attempt: 1,
+      signal: new AbortController().signal,
+      ...overrides.context,
     },
   };
 }

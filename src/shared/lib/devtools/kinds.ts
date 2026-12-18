@@ -162,6 +162,7 @@ export interface MailEntryData {
   subject: string;
   locale: string;
   delivery: "direct" | "queued" | "console";
+  transport: string | null;
   organizationId: string | null;
   sensitive: boolean;
   html: string | null;
