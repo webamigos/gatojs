@@ -23,7 +23,7 @@ const gatoCli = () =>
   );
 
 describe("create-gato-app pins gato-cli", () => {
-  it("depends on gato-cli 0.35.0 exactly", async () => {
+  it("depends on gato-cli 0.36.0 exactly", async () => {
     expect((await creator()).dependencies?.["gato-cli"]).toBe("0.35.0");
   });
 
@@ -50,7 +50,7 @@ describe("create-gato-app pins gato-cli", () => {
 });
 
 describe("create-gato-app version", () => {
-  it("is 0.6.0", async () => {
+  it("is 0.6.1", async () => {
     expect((await creator()).version).toBe("0.6.0");
   });
 });
