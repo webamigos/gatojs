@@ -279,6 +279,14 @@ describe("wizardEnvValues: mail", () => {
     });
   });
 
+  it("ses writes the provider and the region, blanks SMTP_URL and writes no AWS key", () => {
+    expect(mailValues({ provider: "ses", region: "eu-west-1" })).toStrictEqual({
+      MAIL_PROVIDER: "ses",
+      SES_REGION: "eu-west-1",
+      SMTP_URL: "",
+    });
+  });
+
   it("console writes the provider and blanks SMTP_URL", () => {
     expect(mailValues(CONSOLE)).toStrictEqual({
       MAIL_PROVIDER: "console",
