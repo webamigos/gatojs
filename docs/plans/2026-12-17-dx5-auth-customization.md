@@ -478,7 +478,7 @@ Seams:
 - `src/features/auth/components.ts` (new): `ComponentHandleMap` gains `"auth.sign-in-form": SignInFormProps`, `"auth.sign-up-form": SignUpFormProps`, `"auth.forgot-password-form": ForgotPasswordFormProps`, `"auth.reset-password-form": ResetPasswordFormProps`; `export const componentHandles = [defineComponentHandle("auth.sign-in-form"), ...]`.
 - The four form files export their props types: `SignInFormProps = { next?: string; slots?: AuthFormSlots; signUpOpen: boolean; error?: { key: string; values?: Record<string, string> } }`, `SignUpFormProps = { invitationId?: string; slots?: AuthFormSlots; error?: ... }` (T10 adds `signupFields`), `ForgotPasswordFormProps = { slots?: AuthFormSlots }`, `ResetPasswordFormProps = { token: string; slots?: AuthFormSlots }` (match the existing names when they differ).
 - The four pages render the forms through the existing override mechanism used by `users.invite-dialog`.
-- `src/features/auth/extension-points.json`: four `components` entries, `experimental`, description "Replace or wrap the <form> form. A replacement must call authClient, send signupFields in the documented shape and never post a native form to /api/auth/sign-in/social (the CSP form-action rule blocks the provider redirect)."
+- `src/features/auth/extension-points.json`: four `components` entries, `experimental`, description "Replace or wrap the <form> form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." (fits the 160-character catalog cap; the full rule, including the CSP reason, goes to the gatojs-docs page in T15)
 - Regenerated: `src/modules.client.generated.ts`, `src/extension-points.generated.ts`, `EXTENSION_POINTS.md`.
 
 ### Behaviors

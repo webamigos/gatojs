@@ -4,11 +4,12 @@ import { useTranslations } from "next-intl";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { PasswordTokenForm } from "./password-token-form";
 
-interface ResetPasswordFormProps {
+export interface ResetPasswordFormProps {
+  token?: string;
   slots?: AuthFormSlots;
 }
 
-export function ResetPasswordForm({ slots }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ token, slots }: ResetPasswordFormProps) {
   const t = useTranslations("auth");
 
   return (
@@ -17,6 +18,7 @@ export function ResetPasswordForm({ slots }: ResetPasswordFormProps) {
       description={t("reset-password-description")}
       expiredTitle={t("reset-password-expired-title")}
       expiredDescription={t("reset-password-expired-description")}
+      token={token}
       slots={slots}
     />
   );

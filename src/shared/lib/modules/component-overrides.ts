@@ -95,7 +95,7 @@ export function defineComponentOverride<H extends ComponentHandle>(
   return {
     handle,
     mode: "wrap",
-    component: input.wrap as OverrideComponentLoader,
+    component: input.wrap as unknown as OverrideComponentLoader,
   };
 }
 

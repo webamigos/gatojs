@@ -71,6 +71,10 @@ Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `auth.forgot-password-form` | auth | experimental | Replace or wrap the forgot-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
+| `auth.reset-password-form` | auth | experimental | Replace or wrap the reset-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
+| `auth.sign-in-form` | auth | experimental | Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
+| `auth.sign-up-form` | auth | experimental | Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
 | `users.invite-dialog` | users | stable | Dialog that invites a user by email |
 
 ## Events

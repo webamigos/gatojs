@@ -43,6 +43,7 @@ export default defineConfig({
         test: {
           name: "app-dom",
           environment: "jsdom",
+          server: { deps: { inline: ["next-intl"] } },
           include: ["src/**/*.test.tsx"],
           exclude: [...SHARED_EXCLUDE, "packages/**", "gato/**"],
         },

@@ -1,5 +1,5 @@
 import { redirect } from "@/i18n/routing";
-import { SignUpForm } from "@/features/auth/components/sign-up-form";
+import { OverridableSignUpForm } from "@/features/auth/components/overridable-forms";
 import { Slot } from "@/shared/components/slot";
 import {
   authPageViewer,
@@ -28,7 +28,8 @@ export default async function SignUpPage({
   }
 
   return (
-    <SignUpForm
+    <OverridableSignUpForm
+      viewer={viewer}
       invitationId={invitation}
       slots={{
         header: hasVisibleContributions("auth.sign-up.header") ? (

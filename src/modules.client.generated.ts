@@ -5,10 +5,11 @@ import { clientSlotRegistry } from "@/shared/lib/modules/slots";
 import { componentOverrideRegistry } from "@/shared/lib/modules/component-overrides";
 import { modules } from "@/modules.data.generated";
 import * as accountClientSlots from "@/features/account/client-slots";
+import * as authComponents from "@/features/auth/components";
 import * as usersComponents from "@/features/users/components";
 
 export const authClientPlugins: never[] = [];
 export const clientModules = modules;
 export const clientModuleSlots = clientSlotRegistry([{ module: "account", value: accountClientSlots }], gatoConfig);
-export const clientComponentOverrides = componentOverrideRegistry([{ module: "users", value: usersComponents }], gatoConfig);
+export const clientComponentOverrides = componentOverrideRegistry([{ module: "auth", value: authComponents }, { module: "users", value: usersComponents }], gatoConfig);
 export const gatoBranding = gatoBrandingOf(gatoConfig);

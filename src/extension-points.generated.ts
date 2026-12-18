@@ -57,6 +57,10 @@ export const extensionPoints = {
     { key: "users.table.row-actions", module: "users", stability: "stable", description: "Client actions in each row of the users table" },
   ],
   components: [
+    { key: "auth.forgot-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the forgot-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
+    { key: "auth.reset-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the reset-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
+    { key: "auth.sign-in-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
+    { key: "auth.sign-up-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
     { key: "users.invite-dialog", module: "users", stability: "stable", description: "Dialog that invites a user by email" },
   ],
   events: [
@@ -150,7 +154,7 @@ export const extensionPoints = {
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "organizations" | "storage" | "uploads" | "users";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
-export type ComponentHandle = "users.invite-dialog";
+export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";

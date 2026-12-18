@@ -28,6 +28,7 @@ interface PasswordTokenFormProps {
   description: string;
   expiredTitle: string;
   expiredDescription: string;
+  token?: string;
   slots?: AuthFormSlots;
 }
 
@@ -36,6 +37,7 @@ export function PasswordTokenForm({
   description,
   expiredTitle,
   expiredDescription,
+  token: tokenProp,
   slots,
 }: PasswordTokenFormProps) {
   const router = useRouter();
@@ -43,7 +45,7 @@ export function PasswordTokenForm({
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
-  const token = searchParams.get("token") ?? "";
+  const token = tokenProp ?? searchParams.get("token") ?? "";
   const tokenError = searchParams.get("error");
 
   const {
