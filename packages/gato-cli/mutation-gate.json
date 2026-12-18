@@ -6,7 +6,8 @@
     "src/commands/",
     "src/update/",
     "src/migrate/",
-    "src/source/"
+    "src/source/",
+    "src/scaffold/"
   ],
   "allowed": [
     {
@@ -379,6 +380,27 @@
       "original": "\"pl\"",
       "replacement": "\"\"",
       "reason": "equivalent: unreachable fallback; locales are non-empty after localesSchema.min(1) in every caller, so locales[0] ?? \"pl\" never uses \"pl\""
+    },
+    {
+      "file": "src/scaffold/apply.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: rollback removes only listed files that exist on disk, so an extra entry that names no project file is skipped; it differs only if the project holds a file literally named \"Stryker was here\""
+    },
+    {
+      "file": "src/scaffold/paths.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return false;\n  }",
+      "replacement": "{}",
+      "reason": "equivalent: exists() then resolves to undefined, which the only caller (!(await exists(current))) treats like false"
+    },
+    {
+      "file": "src/scaffold/index.ts",
+      "mutator": "StringLiteral",
+      "original": "\"\\n\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: a failed write returns exactly one problem (writePlan stops at the first failing step), so the separator of applied.problems.join never appears"
     }
   ]
 }
