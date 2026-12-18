@@ -79,6 +79,9 @@ const EIGHT_COMMAND_LINES = [
   "npm run gato -- new page notes 'notes/[id]' --query get-note",
 ];
 
+const UPDATE_COMMAND_LINE =
+  "npm run gato -- new command notes rename-note --kind update";
+
 describe("gatojs.yml Assemble job: Scaffold every kind", () => {
   it("has exactly one step named Scaffold every kind", () => {
     expect(
@@ -175,6 +178,24 @@ describe("scaffold-smoke.sh text", () => {
 
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it("has the update command line", () => {
+    expect(scriptLines()).toContain(UPDATE_COMMAND_LINE);
+  });
+
+  it("runs the update command after the eighth gato new line and before npx prisma generate", () => {
+    const eighth = scriptLines().indexOf(
+      "npm run gato -- new page notes 'notes/[id]' --query get-note",
+    );
+    const update = scriptLines().indexOf(UPDATE_COMMAND_LINE);
+
+    expect(update).toBeGreaterThan(eighth);
+    expect(update).toBeLessThan(lastLineIndex("npx prisma generate"));
+  });
+
+  it("does not dry-run a command named rename-note, which the update line already created", () => {
+    expect(readScript()).not.toContain("rename-note --kind custom");
   });
 
   it("runs npx prisma generate after the eighth gato new line", () => {
@@ -533,10 +554,23 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ]);
   }, 90_000);
 
-  it("runs the refusal checks and the dry-run JSON check after the eight commands", () => {
+  it("runs the update command ninth, right after the eight", () => {
     const { calls } = runSmoke();
 
-    expect(gatoNewCalls(calls).slice(8)).toEqual(
+    expect(gatoNewCalls(calls)[8]).toEqual([
+      "new",
+      "command",
+      "notes",
+      "rename-note",
+      "--kind",
+      "update",
+    ]);
+  }, 90_000);
+
+  it("runs the refusal checks and the dry-run JSON check after the nine commands", () => {
+    const { calls } = runSmoke();
+
+    expect(gatoNewCalls(calls).slice(9)).toEqual(
       expect.arrayContaining([
         ["new", "feature", "notes"],
         ["new", "query", "notes", "list-notes", "--dry-run"],
@@ -544,7 +578,7 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
           "new",
           "command",
           "notes",
-          "rename-note",
+          "tag-note",
           "--kind",
           "custom",
           "--dry-run",
@@ -627,6 +661,7 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
       "src/features/notes/services/commands/archive-notes-command.ts",
       "src/features/notes/services/commands/create-note-command.ts",
       "src/features/notes/services/commands/delete-note-command.ts",
+      "src/features/notes/services/commands/rename-note-command.ts",
       "src/features/notes/services/queries/get-note-query.ts",
       "src/features/notes/services/queries/list-notes-query.ts",
     ]);
@@ -640,6 +675,16 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     expect(
       indexOfCall(calls, ["gato", "new", "command", "notes", "create-note"]),
     ).toBeGreaterThanOrEqual(0);
+    expect(status).not.toBe(0);
+    expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
+  }, 90_000);
+
+  it("fails and stops before prisma generate when the update command fails", () => {
+    const { status, calls } = runSmoke({
+      FAKE_GATO_FAIL_KEY: "command notes rename-note",
+    });
+
+    expect(ranTheEight(calls)).toBe(true);
     expect(status).not.toBe(0);
     expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
   }, 90_000);

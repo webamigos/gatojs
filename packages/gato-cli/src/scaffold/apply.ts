@@ -138,7 +138,20 @@ function writeSteps(
         recursive: true,
       });
       written.files.push(create.path);
-      await fs.writeFile(join(facts.projectDir, create.path), create.content);
+      try {
+        await fs.writeFile(
+          join(facts.projectDir, create.path),
+          create.content,
+          {
+            flag: "wx",
+          },
+        );
+      } catch (error) {
+        if ((error as { code?: unknown }).code === "EEXIST") {
+          written.files.pop();
+        }
+        throw error;
+      }
     },
   }));
   return [...editSteps, ...createSteps];

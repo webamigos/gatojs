@@ -69,6 +69,8 @@
       "organization-admin-required": "Zarządzanie organizacją wymaga roli administratora",
       "user-already-exists": "Konto z tym adresem e-mail już istnieje",
       "password-too-long": "Hasło jest za długie",
+      "invalid-name": "Imię i nazwisko musi mieć od 1 do 100 znaków i nie może zawierać znaków sterujących.",
+      "invalid-image": "Zdjęcie musi być adresem https:// o długości najwyżej 2048 znaków.",
       "organization-already-exists": "Organizacja o tej nazwie już istnieje",
       "organization-create-forbidden": "Nie możesz utworzyć nowej organizacji",
       "already-member": "Ta osoba jest już członkiem organizacji",

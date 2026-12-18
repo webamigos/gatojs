@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname12, join as join32, resolve as resolve9 } from "node:path";
+import { dirname as dirname12, join as join33, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -28424,7 +28424,20 @@ function writeSteps(facts, plan, fs, written) {
         recursive: true
       });
       written.files.push(create2.path);
-      await fs.writeFile(join24(facts.projectDir, create2.path), create2.content);
+      try {
+        await fs.writeFile(
+          join24(facts.projectDir, create2.path),
+          create2.content,
+          {
+            flag: "wx"
+          }
+        );
+      } catch (error62) {
+        if (error62.code === "EEXIST") {
+          written.files.pop();
+        }
+        throw error62;
+      }
     }
   }));
   return [...editSteps, ...createSteps];
@@ -28560,7 +28573,7 @@ async function projectFacts(projectDir) {
 function chooseKind(argv, kinds) {
   const names = kinds.map((kind) => kind.name).join(", ");
   const [name] = argv;
-  if (name === void 0) {
+  if (name === void 0 || name.startsWith("-")) {
     return `Specify what to create: ${names}`;
   }
   return kinds.find((kind) => kind.name === name) ?? `Unknown kind: ${name}. Kinds: ${names}`;
@@ -28573,26 +28586,31 @@ async function runNew(input2) {
   }
   const kind = chooseKind(input2.argv, input2.kinds);
   if (typeof kind === "string") {
-    return errorOutcome(kind);
+    return failure2(kind, wantsJson);
   }
   let parsed;
   try {
     parsed = parseNewArgs(input2.argv.slice(1), kind);
   } catch (error62) {
-    return errorOutcome(messageOf(error62));
+    return failure2(messageOf(error62), wantsJson);
   }
   const missing = kind.positionals.find(
     (_, index) => parsed.positionals[index] === void 0
   );
   if (missing !== void 0) {
-    return errorOutcome(`Specify the ${missing}`);
+    return failure2(`Specify the ${missing}`, wantsJson);
   }
-  const plan = await kind.plan({
-    facts,
-    positionals: parsed.positionals,
-    values: parsed.values,
-    distribution: input2.distribution
-  });
+  let plan;
+  try {
+    plan = await kind.plan({
+      facts,
+      positionals: parsed.positionals,
+      values: parsed.values,
+      distribution: input2.distribution
+    });
+  } catch (error62) {
+    return printed({ ok: false, problems: [messageOf(error62)] }, wantsJson);
+  }
   if ("refused" in plan) {
     return printed({ ok: false, problems: plan.refused }, parsed.json);
   }
@@ -28736,13 +28754,67 @@ function declaredPermissions(source) {
 }
 
 // src/scaffold/names.ts
+import { existsSync as existsSync10 } from "node:fs";
+import { join as join27 } from "node:path";
+
+// src/scaffold/routes.ts
 import { existsSync as existsSync9 } from "node:fs";
-import { join as join26 } from "node:path";
+import { readdir as readdir9, readFile as readFile16 } from "node:fs/promises";
+import { join as join26, sep as sep6 } from "node:path";
+var LOCALE_ROUTES = "src/app/[locale]";
+var ROUTE_GROUP_START = "(";
+function routeOf(relativePath) {
+  return join26(
+    ...relativePath.split(sep6).filter((segment) => !segment.startsWith(ROUTE_GROUP_START))
+  );
+}
+async function existingRouteDirectory(projectDir, feature) {
+  const root = join26(projectDir, LOCALE_ROUTES);
+  if (!existsSync9(root)) {
+    return null;
+  }
+  const entries = await readdir9(root, { recursive: true });
+  const match = entries.find((entry2) => routeOf(entry2) === feature);
+  return match === void 0 ? null : `${LOCALE_ROUTES}/${match.split(sep6).join("/")}`;
+}
+async function moduleUsingRoute(facts, feature) {
+  const declared = { ...facts.state.modules, ...facts.state.projectModules };
+  for (const [module, entry2] of Object.entries(declared)) {
+    const names = entry2.manifest.files.flatMap(
+      (glob) => featureNameFromGlob(glob) ?? []
+    );
+    for (const name of names) {
+      const modulePath = join26(
+        facts.projectDir,
+        `src/features/${name}/module.ts`
+      );
+      if (!existsSync9(modulePath)) {
+        continue;
+      }
+      const prefixes = readRoutePrefixes(await readFile16(modulePath, "utf8"));
+      if (prefixes?.some((prefix) => prefix.split("/")[1] === feature)) {
+        return module;
+      }
+    }
+  }
+  return null;
+}
+async function routeProblem(facts, feature) {
+  const directory = await existingRouteDirectory(facts.projectDir, feature);
+  if (directory !== null) {
+    return `Route /${feature} already exists: ${directory}`;
+  }
+  const module = await moduleUsingRoute(facts, feature);
+  return module === null ? null : `Route /${feature} is already used by module ${module}`;
+}
+
+// src/scaffold/names.ts
 var KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 var MODEL_NAME = /^[A-Z][A-Za-z0-9]{1,49}$/;
 var MIN_NAME_LENGTH = 2;
 var MAX_NAME_LENGTH = 50;
-var RESERVED_FEATURE_NAME = "app";
+var RESERVED_FEATURE_NAMES = ["app", "e2e"];
+var RESERVED_PARAM = "locale";
 var PAGE_SEGMENT = /^([a-z0-9]+(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/;
 var KEBAB_RULE = "use lowercase letters, digits and single hyphens, start with a letter, 2 to 50 characters";
 function isKebabName(name) {
@@ -28758,7 +28830,7 @@ function owningGatoModule(name, facts) {
   return null;
 }
 async function newFeatureProblem(name, facts) {
-  if (name === RESERVED_FEATURE_NAME) {
+  if (RESERVED_FEATURE_NAMES.includes(name)) {
     return `Feature name "${name}" is reserved`;
   }
   const owner = owningGatoModule(name, facts);
@@ -28769,10 +28841,10 @@ async function newFeatureProblem(name, facts) {
     return `Feature ${name} already exists in projectModules`;
   }
   const folder = `src/features/${name}`;
-  if (existsSync9(join26(facts.projectDir, folder))) {
+  if (existsSync10(join27(facts.projectDir, folder))) {
     return `Folder ${folder} already exists`;
   }
-  return null;
+  return routeProblem(facts, name);
 }
 async function newFeatureNameProblem(name, facts) {
   return isKebabName(name) ? newFeatureProblem(name, facts) : `Feature name "${name}": ${KEBAB_RULE}`;
@@ -28792,8 +28864,23 @@ function kebabNameProblem(label, name) {
 function modelNameProblem(name) {
   return MODEL_NAME.test(name) ? null : `Model name "${name}": start with a capital letter, then letters and digits, 2 to 50 characters`;
 }
+function paramProblem(params) {
+  if (params.includes(RESERVED_PARAM)) {
+    return `the param name ${RESERVED_PARAM} is reserved`;
+  }
+  const repeated = params.find(
+    (param, index) => params.indexOf(param) !== index
+  );
+  return repeated === void 0 ? null : `the param ${repeated} appears twice`;
+}
 function pagePathProblem(path2) {
-  return path2.split("/").every((segment) => PAGE_SEGMENT.test(segment)) ? null : `Page path "${path2}": use segments of lowercase letters, digits and hyphens, or [param]`;
+  const segments = path2.split("/");
+  if (!segments.every((segment) => PAGE_SEGMENT.test(segment))) {
+    return `Page path "${path2}": use segments of lowercase letters, digits and hyphens, or [param]`;
+  }
+  const params = segments.filter((segment) => segment.startsWith("[")).map((segment) => segment.slice(1, -1));
+  const problem = paramProblem(params);
+  return problem === null ? null : `Page path "${path2}": ${problem}`;
 }
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1);
@@ -28810,11 +28897,14 @@ function displayName2(kebab) {
 }
 
 // src/scaffold/prisma-models.ts
-import { existsSync as existsSync10 } from "node:fs";
-import { readdir as readdir9, readFile as readFile16 } from "node:fs/promises";
-import { join as join27 } from "node:path";
+import { existsSync as existsSync11 } from "node:fs";
+import { readdir as readdir10, readFile as readFile17 } from "node:fs/promises";
+import { join as join28 } from "node:path";
 var SCHEMA_DIR = "prisma/schema";
 var MODEL_START = /^model\s+(\w+)\s*\{$/;
+var RELATIONS_START = "// gato:relations:start";
+var RELATIONS_END = "// gato:relations:end";
+var TABLE_MAP_START = "@@map(";
 var FIXED_COLUMNS = ["id", "organizationId", "createdAt", "updatedAt"];
 function parseField(line) {
   const [name, type, ...attributes] = line.split(/\s+/);
@@ -28823,7 +28913,7 @@ function parseField(line) {
 function isFieldLine(line) {
   return line !== "" && !line.startsWith("//") && !line.startsWith("@@");
 }
-function parseModels(content, file2) {
+function parsePrismaModels(content, file2) {
   const blocks = [];
   let current = null;
   for (const raw of content.split("\n")) {
@@ -28836,6 +28926,8 @@ function parseModels(content, file2) {
     } else if (line === "}") {
       blocks.push(current);
       current = null;
+    } else if (line.startsWith(TABLE_MAP_START)) {
+      current.table = line.split('"')[1];
     } else if (isFieldLine(line)) {
       current.fields.push(parseField(line));
     }
@@ -28843,21 +28935,32 @@ function parseModels(content, file2) {
   return blocks;
 }
 async function schemaFiles(projectDir) {
-  const directory = join27(projectDir, SCHEMA_DIR);
-  if (!existsSync10(directory)) {
+  const directory = join28(projectDir, SCHEMA_DIR);
+  if (!existsSync11(directory)) {
     return [];
   }
-  const entries = await readdir9(directory);
+  const entries = await readdir10(directory);
   return entries.filter((entry2) => entry2.endsWith(".prisma"));
 }
-async function readPrismaModels(projectDir) {
+function withoutRelationsRegion(content) {
+  const start = content.indexOf(RELATIONS_START);
+  const end = content.indexOf(RELATIONS_END);
+  return content.slice(0, start) + content.slice(end);
+}
+async function readModels(projectDir, contentOf3) {
   const models = [];
   for (const entry2 of await schemaFiles(projectDir)) {
     const file2 = `${SCHEMA_DIR}/${entry2}`;
-    const content = await readFile16(join27(projectDir, file2), "utf8");
-    models.push(...parseModels(content, file2));
+    const content = await readFile17(join28(projectDir, file2), "utf8");
+    models.push(...parsePrismaModels(contentOf3(content), file2));
   }
   return models;
+}
+function readPrismaModels(projectDir) {
+  return readModels(projectDir, (content) => content);
+}
+function readHandWrittenPrismaModels(projectDir) {
+  return readModels(projectDir, withoutRelationsRegion);
 }
 function requiredColumns(block, knownModels) {
   return block.fields.filter(
@@ -29093,6 +29196,7 @@ ${callStatement("  ", "return runCommand", [command, "input", "confirmation"])}
 // src/scaffold/templates/contracts.ts
 var ZOD_IMPORT = 'import { z } from "zod";';
 var ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
+var ZOD_SOURCE = ' from "zod";';
 var IMPORT_LINE = /^import\s/;
 function rowTypeBlock(model) {
   return `export type ${model}Row = {
@@ -29129,11 +29233,28 @@ function schemaStatement(schemaName, withId) {
   z.object(${shape});`
   );
 }
+function importsEnd(lines2) {
+  let index = 0;
+  while (IMPORT_LINE.test(lines2[index])) {
+    while (!lines2[index].endsWith(";")) {
+      index += 1;
+    }
+    index += 1;
+  }
+  return index;
+}
+function importsZodZ(source) {
+  return source.split("\n").some((line) => {
+    const specifiers = line.slice(line.indexOf("{") + 1, line.indexOf("}")).replaceAll(" ", "");
+    return line.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
+  });
+}
 function withImports(source, imports) {
-  const missing = imports.filter((line) => !source.includes(line));
+  const missing = imports.filter(
+    (line) => line === ZOD_IMPORT ? !importsZodZ(source) : !source.includes(line)
+  );
   const lines2 = source.split("\n");
-  const afterImports = lines2.findIndex((line) => !IMPORT_LINE.test(line));
-  lines2.splice(afterImports, 0, ...missing);
+  lines2.splice(importsEnd(lines2), 0, ...missing);
   return lines2.join("\n");
 }
 function addInputSchema(previous, input2) {
@@ -29250,12 +29371,21 @@ function modelTemplate(input2) {
 }
 
 // src/scaffold/kinds/data-access.ts
-import { existsSync as existsSync11 } from "node:fs";
-import { readFile as readFile17 } from "node:fs/promises";
-import { join as join28 } from "node:path";
+import { existsSync as existsSync12 } from "node:fs";
+import { readFile as readFile18 } from "node:fs/promises";
+import { join as join29 } from "node:path";
 async function readOptional3(projectDir, path2) {
-  const file2 = join28(projectDir, path2);
-  return existsSync11(file2) ? readFile17(file2, "utf8") : null;
+  const file2 = join29(projectDir, path2);
+  return existsSync12(file2) ? readFile18(file2, "utf8") : null;
+}
+async function readOptionalJson(projectDir, path2) {
+  const content = await readOptional3(projectDir, path2);
+  try {
+    JSON.parse(content ?? "null");
+  } catch {
+    throw new ScaffoldRefusal(`Cannot read ${path2}: invalid JSON`);
+  }
+  return content;
 }
 function fileChange(path2, previous, next) {
   if (previous === null) {
@@ -29363,7 +29493,7 @@ async function localeChanges(facts, featureDir, messages) {
   const keys = Object.keys(messages).map((key) => `errors.${key}`);
   for (const locale of facts.state.locales) {
     const path2 = `${featureDir}/i18n/${locale}.json`;
-    const previous = await readOptional3(facts.projectDir, path2);
+    const previous = await readOptionalJson(facts.projectDir, path2);
     const added = addMessages(previous, path2, { errors: messages });
     changes.push(fileChange(path2, previous, added.next));
     skipped.push(...added.skipped);
@@ -29426,7 +29556,10 @@ var commandKind = {
     const schemasPath = `${featureDir}/contracts/${feature}.schemas.ts`;
     const catalogPath = `${featureDir}/extension-points.json`;
     const previousSchemas = await readOptional3(facts.projectDir, schemasPath);
-    const previousCatalog = await readOptional3(facts.projectDir, catalogPath);
+    const previousCatalog = await readOptionalJson(
+      facts.projectDir,
+      catalogPath
+    );
     const locales2 = await localeChanges(
       facts,
       featureDir,
@@ -29485,8 +29618,8 @@ var commandKind = {
 };
 
 // src/scaffold/kinds/feature.ts
-import { readFile as readFile18 } from "node:fs/promises";
-import { join as join29 } from "node:path";
+import { readFile as readFile19 } from "node:fs/promises";
+import { join as join30 } from "node:path";
 
 // src/scaffold/state-edit.ts
 var INITIAL_VERSION = "0.1.0";
@@ -29558,7 +29691,25 @@ ${nav}  routePrefixes: ["/${input2.feature}"],
 }
 
 // src/scaffold/templates/page.ts
+import { Script } from "node:vm";
 var PRINT_WIDTH2 = 80;
+var LOCALE = "locale";
+var PARAMS = "params";
+var TRANSLATE = "t";
+var ROWS = "rows";
+var PAGE_LOCALS = [LOCALE, PARAMS, TRANSLATE, ROWS];
+function isDeclarable(name) {
+  try {
+    new Script(`"use strict"; async () => { let ${name}; };`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function safeLocalName(name, fallback, segments) {
+  const taken = [...PAGE_LOCALS, ...segments.map(paramName)];
+  return isDeclarable(name) && !taken.includes(name) ? name : fallback;
+}
 function fitsOnLine(line) {
   return line.length <= PRINT_WIDTH2;
 }
@@ -29569,9 +29720,9 @@ function statement(callee, argument) {
   );`;
 }
 function signature(component) {
-  const line = `export default async function ${component}({ params }: ${component}Props) {`;
+  const line = `export default async function ${component}({ ${PARAMS} }: ${component}Props) {`;
   return fitsOnLine(line) ? line : `export default async function ${component}({
-  params,
+  ${PARAMS},
 }: ${component}Props) {`;
 }
 var PARAM_SEGMENT = /^\[(.+)\]$/;
@@ -29602,7 +29753,7 @@ function queryStatements(query, lastParam) {
     return "";
   }
   if (query.kind === "list") {
-    return `  const rows = await ${query.exportName}();
+    return `  const ${ROWS} = await ${query.exportName}();
 `;
   }
   return `  const ${query.itemName} = await ${query.exportName}(${lastParam});
@@ -29614,17 +29765,17 @@ function queryStatements(query, lastParam) {
 function pageBody(query) {
   const paragraph = (content) => `<p className="text-sm text-muted-foreground">${content}</p>`;
   if (query === null) {
-    return `      ${paragraph('{t("empty")}')}`;
+    return `      ${paragraph(`{${TRANSLATE}("empty")}`)}`;
   }
   const item = query.itemName;
   if (query.kind === "get") {
     return `      ${paragraph(`{${item}.id}`)}`;
   }
-  return `      {rows.length === 0 ? (
-        ${paragraph('{t("empty")}')}
+  return `      {${ROWS}.length === 0 ? (
+        ${paragraph(`{${TRANSLATE}("empty")}`)}
       ) : (
         <ul className="space-y-1 text-sm">
-          {rows.map((${item}) => (
+          {${ROWS}.map((${item}) => (
             <li key={${item}.id}>{${item}.id}</li>
           ))}
         </ul>
@@ -29635,8 +29786,8 @@ function pageTemplate(input2) {
   const feature = JSON.stringify(input2.feature);
   const params = input2.segments.map(paramName).filter((name) => name !== null);
   const lastParam = params.at(-1);
-  const propsParams = ["locale", ...params].map((name) => `${name}: string`).join("; ");
-  const destructured = input2.query?.kind === "get" ? `locale, ${lastParam}` : "locale";
+  const propsParams = [LOCALE, ...params].map((name) => `${name}: string`).join("; ");
+  const destructured = input2.query?.kind === "get" ? `${LOCALE}, ${lastParam}` : LOCALE;
   return `import { getTranslations, setRequestLocale } from "next-intl/server";
 ${queryImports(input2.feature, input2.query)}import { PageHeader } from "@/shared/components/page-header";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
@@ -29646,14 +29797,14 @@ interface ${component}Props {
 }
 
 ${signature(component)}
-  const { ${destructured} } = await params;
-  setRequestLocale(locale);
+  const { ${destructured} } = await ${PARAMS};
+  setRequestLocale(${LOCALE});
 ${statement("await requireModuleAccess", feature)}
-${statement("const t = await getTranslations", feature)}
+${statement(`const ${TRANSLATE} = await getTranslations`, feature)}
 ${queryStatements(input2.query, lastParam)}
   return (
     <div className="space-y-4">
-      <PageHeader title={t("${input2.titleKey}")} />
+      <PageHeader title={${TRANSLATE}("${input2.titleKey}")} />
 ${pageBody(input2.query)}
     </div>
   );
@@ -29731,8 +29882,8 @@ var featureKind = {
     }
     const toTranslate = localeFiles.filter(({ locale }) => locale !== SOURCE_LOCALE4).map(({ path: path2 }) => ({ path: path2, keys: Object.keys(messages) }));
     const files = withPage ? [`${featureDir}/**`, `${pageDir}/**`] : [`${featureDir}/**`];
-    const previousState = await readFile18(
-      join29(facts.projectDir, GATO_STATE_PATH),
+    const previousState = await readFile19(
+      join30(facts.projectDir, GATO_STATE_PATH),
       "utf8"
     );
     const nextState2 = renderState(
@@ -29767,9 +29918,9 @@ var featureKind = {
 };
 
 // src/scaffold/kinds/model.ts
-import { existsSync as existsSync12 } from "node:fs";
-import { readFile as readFile19 } from "node:fs/promises";
-import { join as join30 } from "node:path";
+import { existsSync as existsSync13 } from "node:fs";
+import { readFile as readFile20 } from "node:fs/promises";
+import { join as join31 } from "node:path";
 var TABLE_NAME = /^[a-z][a-z0-9_]*$/;
 var ORGANIZATION = "Organization";
 function tableProblem(table) {
@@ -29794,18 +29945,28 @@ function relationProblem(facts, field) {
   const module = relationDeclaredBy(facts, field);
   return module === null ? null : `Relation field ${ORGANIZATION}.${field} is already declared by module ${module}; pass another model name`;
 }
-async function modelProblem(facts, model) {
+async function organizationFieldProblem(projectDir, field) {
+  const organization = (await readHandWrittenPrismaModels(projectDir)).find(
+    (block) => block.name === ORGANIZATION
+  );
+  return organization?.fields.some(({ name }) => name === field) ? `Relation field ${ORGANIZATION}.${field} already exists in ${organization.file}; pass another model name` : null;
+}
+function mappedTableProblem(models, table) {
+  const mapped = models.find((block) => block.table === table);
+  return mapped === void 0 ? null : `Table ${table} is already mapped by model ${mapped.name} in ${mapped.file}; pass another --table`;
+}
+async function modelProblem(facts, model, table) {
   const nameProblem = modelNameProblem(model);
   if (nameProblem !== null) {
     return nameProblem;
   }
-  const existing = (await readPrismaModels(facts.projectDir)).find(
-    (block) => block.name === model
-  );
+  const models = await readPrismaModels(facts.projectDir);
+  const existing = models.find((block) => block.name === model);
   if (existing !== void 0) {
     return `Model ${model} already exists in ${existing.file}`;
   }
-  return relationProblem(facts, relationFieldName(model));
+  const field = relationFieldName(model);
+  return relationProblem(facts, field) ?? mappedTableProblem(models, table) ?? await organizationFieldProblem(facts.projectDir, field);
 }
 var modelKind = {
   name: "model",
@@ -29818,7 +29979,7 @@ var modelKind = {
     const relationField = relationFieldName(model);
     const problems = [
       await existingFeatureNameProblem(feature, facts, distribution),
-      await modelProblem(facts, model),
+      await modelProblem(facts, model, table),
       typeof values.table === "string" ? tableProblem(table) : null
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
@@ -29828,15 +29989,20 @@ var modelKind = {
     const block = modelTemplate({ model, table });
     const creates = [];
     const edits = [];
-    if (existsSync12(join30(facts.projectDir, file2))) {
-      const previous = await readFile19(join30(facts.projectDir, file2), "utf8");
-      edits.push({ path: file2, previous, next: `${previous}
-${block}` });
+    if (existsSync13(join31(facts.projectDir, file2))) {
+      const previous = await readFile20(join31(facts.projectDir, file2), "utf8");
+      edits.push({
+        path: file2,
+        previous,
+        next: `${previous.trimEnd()}
+
+${block}`
+      });
     } else {
       creates.push({ path: file2, content: block });
     }
-    const previousState = await readFile19(
-      join30(facts.projectDir, GATO_STATE_PATH),
+    const previousState = await readFile20(
+      join31(facts.projectDir, GATO_STATE_PATH),
       "utf8"
     );
     const nextState2 = renderState(
@@ -29869,9 +30035,8 @@ ${block}` });
 };
 
 // src/scaffold/kinds/page.ts
-import { existsSync as existsSync13 } from "node:fs";
-import { readFile as readFile20 } from "node:fs/promises";
-import { join as join31 } from "node:path";
+import { readFile as readFile21 } from "node:fs/promises";
+import { join as join32 } from "node:path";
 
 // src/scaffold/query-file.ts
 var ID_PARAMETER = /^id\s*:\s*string\s*,?$/;
@@ -29894,6 +30059,8 @@ var SOURCE_LOCALE5 = "en";
 var PAGES_ROOT = "src/app/[locale]/(app)";
 var ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
 var QUERY_VERB = /^[a-z]+-/;
+var GET_FALLBACK = "item";
+var LIST_FALLBACK = "row";
 function insidePrefix(path2, prefix) {
   const base = prefix.slice(1);
   return path2 === base || path2.startsWith(`${base}/`);
@@ -29905,14 +30072,11 @@ function prefixProblem(feature, path2, prefixes) {
   }
   return prefixes.some((prefix) => insidePrefix(path2, prefix)) ? null : `Page path "${path2}" is outside the routes of feature ${feature} (${prefixes.join(", ")})`;
 }
-async function readOptional4(path2) {
-  return existsSync13(path2) ? readFile20(path2, "utf8") : null;
-}
 async function loadQuery(facts, feature, name, path2) {
   const fileName = `${name}-query`;
   const exportName = camelCase(fileName);
   const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
-  const source = await readOptional4(join31(facts.projectDir, queryPath));
+  const source = await readOptional3(facts.projectDir, queryPath);
   if (source === null) {
     return { problem: `Query ${name} not found: ${queryPath}` };
   }
@@ -29928,7 +30092,8 @@ async function loadQuery(facts, feature, name, path2) {
     };
   }
   const noun = camelCase(name.replace(QUERY_VERB, ""));
-  const itemName = detected.kind === "get" ? noun : noun.replace(/s$/, "");
+  const segments = path2.split("/");
+  const itemName = detected.kind === "get" ? safeLocalName(noun, GET_FALLBACK, segments) : safeLocalName(noun.replace(/s$/, ""), LIST_FALLBACK, segments);
   return {
     query: { kind: detected.kind, exportName, fileName, itemName }
   };
@@ -29940,7 +30105,7 @@ async function messageFiles(facts, feature, headingKey, text) {
   const toTranslate = [];
   for (const locale of facts.state.locales) {
     const path2 = `src/features/${feature}/i18n/${locale}.json`;
-    const previous = await readOptional4(join31(facts.projectDir, path2));
+    const previous = await readOptionalJson(facts.projectDir, path2);
     const added = addMessages(previous, path2, { [headingKey]: text });
     skipped.push(...added.skipped);
     if (previous === null) {
@@ -29958,8 +30123,8 @@ async function stateEdit(facts, feature, glob) {
   if (facts.state.projectModules[feature].manifest.files.includes(glob)) {
     return null;
   }
-  const previous = await readFile20(
-    join31(facts.projectDir, GATO_STATE_PATH),
+  const previous = await readFile21(
+    join32(facts.projectDir, GATO_STATE_PATH),
     "utf8"
   );
   const next = renderState(
@@ -29968,11 +30133,10 @@ async function stateEdit(facts, feature, glob) {
   return { path: GATO_STATE_PATH, previous, next };
 }
 async function planPage(facts, feature, path2, queryName) {
-  const modulePath = join31(
+  const moduleSource = await readOptional3(
     facts.projectDir,
     `src/features/${feature}/module.ts`
   );
-  const moduleSource = await readOptional4(modulePath);
   if (moduleSource === null) {
     return {
       refused: [`Module file not found: src/features/${feature}/module.ts`]
@@ -30113,12 +30277,12 @@ var SCAFFOLD_KINDS = [
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.35.0"
+  version: "0.36.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join32(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join33(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -30151,7 +30315,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join32(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join33(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),

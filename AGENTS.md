@@ -25,7 +25,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Task | Where to look |
 | --- | --- |
 | Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run gato -- eject` |
-| New feature or module | skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
+| New feature or module | `npm run gato -- new feature <x>` (then `new model`, `new query`, `new command`, `new page`; `--dry-run` previews); skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
 | Data about a user (profile, per-member facts) | skill `gato-new-module`, section "Extending the user"; own a model keyed by `userId`, never write `User` outside users/auth/admin scripts (`only-owners-write-the-user-model.test.ts`) |
 | Query or command on organization data | `src/shared/lib/auth/org-context.ts`; "Data and organizations" below; https://docs.gatojs.com/concepts/organizations |
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
@@ -72,6 +72,7 @@ npm run admin:create -- --email <email>   # first admin + first organization
 npm run admin:remove -- --email <email> [--yes]   # retire an account (server access, no actor)
 npm run gato -- doctor --agents   # agent setup: hooks, phase file, skill links, AGENTS.md size
 npm run gato -- generate   # refresh generated files and the .claude/skills links
+npm run gato -- new <kind> <args> # scaffold a feature, model, query, command or page (--dry-run, --json)
 npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
 npm run gato -- update <version>   # move the project to a newer GatoJS version
 npx prisma migrate dev --name <name>     # new migration

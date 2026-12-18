@@ -111,7 +111,11 @@ export function InviteUserDialogBase() {
                   {...register("name")}
                 />
                 {errors.name && (
-                  <FormError>{t("error-name-required")}</FormError>
+                  <FormError>
+                    {errors.name.type === "too_big"
+                      ? t("error-name-too-long")
+                      : t("error-name-required")}
+                  </FormError>
                 )}
               </FormField>
 

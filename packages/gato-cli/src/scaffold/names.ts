@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { commandPrefix, type CliDistribution } from "../cli.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
+import { routeProblem } from "./routes.js";
 import type { ProjectFacts } from "./types.js";
 
 export const KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -9,7 +10,8 @@ export const MODEL_NAME = /^[A-Z][A-Za-z0-9]{1,49}$/;
 
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 50;
-const RESERVED_FEATURE_NAME = "app";
+const RESERVED_FEATURE_NAMES = ["app", "e2e"];
+const RESERVED_PARAM = "locale";
 const PAGE_SEGMENT = /^([a-z0-9]+(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/;
 const KEBAB_RULE =
   "use lowercase letters, digits and single hyphens, start with a letter, 2 to 50 characters";
@@ -36,7 +38,7 @@ async function newFeatureProblem(
   name: string,
   facts: ProjectFacts,
 ): Promise<string | null> {
-  if (name === RESERVED_FEATURE_NAME) {
+  if (RESERVED_FEATURE_NAMES.includes(name)) {
     return `Feature name "${name}" is reserved`;
   }
   const owner = owningGatoModule(name, facts);
@@ -50,7 +52,7 @@ async function newFeatureProblem(
   if (existsSync(join(facts.projectDir, folder))) {
     return `Folder ${folder} already exists`;
   }
-  return null;
+  return routeProblem(facts, name);
 }
 
 export async function newFeatureNameProblem(
@@ -100,10 +102,26 @@ export function modelNameProblem(name: string): string | null {
     : `Model name "${name}": start with a capital letter, then letters and digits, 2 to 50 characters`;
 }
 
+function paramProblem(params: readonly string[]): string | null {
+  if (params.includes(RESERVED_PARAM)) {
+    return `the param name ${RESERVED_PARAM} is reserved`;
+  }
+  const repeated = params.find(
+    (param, index) => params.indexOf(param) !== index,
+  );
+  return repeated === undefined ? null : `the param ${repeated} appears twice`;
+}
+
 export function pagePathProblem(path: string): string | null {
-  return path.split("/").every((segment) => PAGE_SEGMENT.test(segment))
-    ? null
-    : `Page path "${path}": use segments of lowercase letters, digits and hyphens, or [param]`;
+  const segments = path.split("/");
+  if (!segments.every((segment) => PAGE_SEGMENT.test(segment))) {
+    return `Page path "${path}": use segments of lowercase letters, digits and hyphens, or [param]`;
+  }
+  const params = segments
+    .filter((segment) => segment.startsWith("["))
+    .map((segment) => segment.slice(1, -1));
+  const problem = paramProblem(params);
+  return problem === null ? null : `Page path "${path}": ${problem}`;
 }
 
 function capitalize(word: string): string {

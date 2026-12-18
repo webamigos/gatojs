@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GATO_STATE_PATH, renderState } from "../../manifest/state.js";
 import { existingFeatureNameProblem, modelNameProblem } from "../names.js";
-import { readPrismaModels } from "../prisma-models.js";
+import {
+  type PrismaModelBlock,
+  readHandWrittenPrismaModels,
+  readPrismaModels,
+} from "../prisma-models.js";
 import { addManifestEntries } from "../state-edit.js";
 import {
   modelTemplate,
@@ -52,21 +56,48 @@ function relationProblem(facts: ProjectFacts, field: string): string | null {
     : `Relation field ${ORGANIZATION}.${field} is already declared by module ${module}; pass another model name`;
 }
 
+async function organizationFieldProblem(
+  projectDir: string,
+  field: string,
+): Promise<string | null> {
+  const organization = (await readHandWrittenPrismaModels(projectDir)).find(
+    (block) => block.name === ORGANIZATION,
+  );
+  return organization?.fields.some(({ name }) => name === field)
+    ? `Relation field ${ORGANIZATION}.${field} already exists in ${organization.file}; pass another model name`
+    : null;
+}
+
+function mappedTableProblem(
+  models: readonly PrismaModelBlock[],
+  table: string,
+): string | null {
+  const mapped = models.find((block) => block.table === table);
+  return mapped === undefined
+    ? null
+    : `Table ${table} is already mapped by model ${mapped.name} in ${mapped.file}; pass another --table`;
+}
+
 async function modelProblem(
   facts: ProjectFacts,
   model: string,
+  table: string,
 ): Promise<string | null> {
   const nameProblem = modelNameProblem(model);
   if (nameProblem !== null) {
     return nameProblem;
   }
-  const existing = (await readPrismaModels(facts.projectDir)).find(
-    (block) => block.name === model,
-  );
+  const models = await readPrismaModels(facts.projectDir);
+  const existing = models.find((block) => block.name === model);
   if (existing !== undefined) {
     return `Model ${model} already exists in ${existing.file}`;
   }
-  return relationProblem(facts, relationFieldName(model));
+  const field = relationFieldName(model);
+  return (
+    relationProblem(facts, field) ??
+    mappedTableProblem(models, table) ??
+    (await organizationFieldProblem(facts.projectDir, field))
+  );
 }
 
 export const modelKind: ScaffoldKind = {
@@ -81,7 +112,7 @@ export const modelKind: ScaffoldKind = {
     const relationField = relationFieldName(model);
     const problems = [
       await existingFeatureNameProblem(feature, facts, distribution),
-      await modelProblem(facts, model),
+      await modelProblem(facts, model, table),
       typeof values.table === "string" ? tableProblem(table) : null,
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
@@ -93,7 +124,11 @@ export const modelKind: ScaffoldKind = {
     const edits: PlannedEdit[] = [];
     if (existsSync(join(facts.projectDir, file))) {
       const previous = await readFile(join(facts.projectDir, file), "utf8");
-      edits.push({ path: file, previous, next: `${previous}\n${block}` });
+      edits.push({
+        path: file,
+        previous,
+        next: `${previous.trimEnd()}\n\n${block}`,
+      });
     } else {
       creates.push({ path: file, content: block });
     }

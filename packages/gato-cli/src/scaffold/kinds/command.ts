@@ -34,6 +34,7 @@ import {
   kindProblem,
   mergeChanges,
   readOptional,
+  readOptionalJson,
 } from "./data-access.js";
 
 const COMMAND_KINDS = ["create", "update", "delete", "custom"] as const;
@@ -135,7 +136,7 @@ async function localeChanges(
   const keys = Object.keys(messages).map((key) => `errors.${key}`);
   for (const locale of facts.state.locales) {
     const path = `${featureDir}/i18n/${locale}.json`;
-    const previous = await readOptional(facts.projectDir, path);
+    const previous = await readOptionalJson(facts.projectDir, path);
     const added = addMessages(previous, path, { errors: messages });
     changes.push(fileChange(path, previous, added.next));
     skipped.push(...added.skipped);
@@ -206,7 +207,10 @@ export const commandKind: ScaffoldKind = {
     const schemasPath = `${featureDir}/contracts/${feature}.schemas.ts`;
     const catalogPath = `${featureDir}/extension-points.json`;
     const previousSchemas = await readOptional(facts.projectDir, schemasPath);
-    const previousCatalog = await readOptional(facts.projectDir, catalogPath);
+    const previousCatalog = await readOptionalJson(
+      facts.projectDir,
+      catalogPath,
+    );
     const locales = await localeChanges(
       facts,
       featureDir,

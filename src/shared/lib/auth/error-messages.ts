@@ -10,6 +10,8 @@ export const AUTH_ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   USER_ALREADY_EXISTS: "core.auth-errors.user-already-exists",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "core.auth-errors.user-already-exists",
   PASSWORD_TOO_LONG: "core.auth-errors.password-too-long",
+  INVALID_NAME: "core.auth-errors.invalid-name",
+  INVALID_IMAGE: "core.auth-errors.invalid-image",
   ORGANIZATION_ALREADY_EXISTS: "core.auth-errors.organization-already-exists",
   ORGANIZATION_SLUG_ALREADY_TAKEN:
     "core.auth-errors.organization-already-exists",

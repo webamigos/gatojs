@@ -7,8 +7,10 @@ import {
 
 const mocks = vi.hoisted(() => {
   const baseClient = { $on: vi.fn(), $extends: vi.fn() };
+  const tenantScopedClient = { $extends: vi.fn() };
   return {
     baseClient,
+    tenantScopedClient,
     PrismaClient: vi.fn(),
     PrismaPg: vi.fn(),
   };
@@ -20,6 +22,9 @@ vi.mock("@/generated/prisma/client", () => ({
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
 vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
   tenantScopeExtension: { name: "tenant-scope-sentinel" },
+}));
+vi.mock("@/shared/lib/auth/user-profile-prisma-extension", () => ({
+  userProfileExtension: { name: "user-profile-sentinel" },
 }));
 
 const globalHolder = globalThis as unknown as { prisma?: unknown };
@@ -48,7 +53,12 @@ function registeredQueryHandler(): QueryHandler {
 
 beforeEach(() => {
   mocks.baseClient.$on.mockReset();
-  mocks.baseClient.$extends.mockReset().mockReturnValue({ extended: true });
+  mocks.tenantScopedClient.$extends
+    .mockReset()
+    .mockReturnValue({ extended: true });
+  mocks.baseClient.$extends
+    .mockReset()
+    .mockReturnValue(mocks.tenantScopedClient);
   mocks.PrismaClient.mockReset().mockImplementation(function () {
     return mocks.baseClient;
   });
@@ -97,7 +107,7 @@ describe("prisma client creation", () => {
     });
   });
 
-  it("listens on the base client before extending it with the tenant scope", async () => {
+  it("listens on the base client before extending it with the tenant scope, then the profile backstop", async () => {
     const { prisma } = await loadPrisma("development");
 
     expect(mocks.baseClient.$on).toHaveBeenCalledWith(
@@ -106,6 +116,9 @@ describe("prisma client creation", () => {
     );
     expect(mocks.baseClient.$extends).toHaveBeenCalledWith({
       name: "tenant-scope-sentinel",
+    });
+    expect(mocks.tenantScopedClient.$extends).toHaveBeenCalledWith({
+      name: "user-profile-sentinel",
     });
     expect(prisma).toEqual({ extended: true });
     expect(mocks.baseClient.$on.mock.invocationCallOrder[0]).toBeLessThan(

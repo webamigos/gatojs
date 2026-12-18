@@ -41,6 +41,7 @@
   "password-changed": "Hasło zostało zmienione",
   "error-invalid-email": "Podaj prawidłowy adres email",
   "error-name-required": "Podaj imię i nazwisko",
+  "error-name-too-long": "Imię i nazwisko może mieć najwyżej 100 znaków",
   "error-password-required": "Podaj hasło",
   "show-password": "Pokaż hasło",
   "hide-password": "Ukryj hasło",

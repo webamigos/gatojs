@@ -8,10 +8,14 @@ export type PrismaModelBlock = {
   name: string;
   file: string;
   fields: PrismaField[];
+  table?: string;
 };
 
 const SCHEMA_DIR = "prisma/schema";
 const MODEL_START = /^model\s+(\w+)\s*\{$/;
+const RELATIONS_START = "// gato:relations:start";
+const RELATIONS_END = "// gato:relations:end";
+const TABLE_MAP_START = "@@map(";
 const FIXED_COLUMNS = ["id", "organizationId", "createdAt", "updatedAt"];
 
 function parseField(line: string): PrismaField {
@@ -23,7 +27,7 @@ function isFieldLine(line: string): boolean {
   return line !== "" && !line.startsWith("//") && !line.startsWith("@@");
 }
 
-function parseModels(content: string, file: string): PrismaModelBlock[] {
+function parsePrismaModels(content: string, file: string): PrismaModelBlock[] {
   const blocks: PrismaModelBlock[] = [];
   let current: PrismaModelBlock | null = null;
   for (const raw of content.split("\n")) {
@@ -36,6 +40,8 @@ function parseModels(content: string, file: string): PrismaModelBlock[] {
     } else if (line === "}") {
       blocks.push(current);
       current = null;
+    } else if (line.startsWith(TABLE_MAP_START)) {
+      current.table = line.split('"')[1];
     } else if (isFieldLine(line)) {
       current.fields.push(parseField(line));
     }
@@ -52,16 +58,36 @@ async function schemaFiles(projectDir: string): Promise<string[]> {
   return entries.filter((entry) => entry.endsWith(".prisma"));
 }
 
-export async function readPrismaModels(
+function withoutRelationsRegion(content: string): string {
+  const start = content.indexOf(RELATIONS_START);
+  const end = content.indexOf(RELATIONS_END);
+  // WHY: without the region both indexes are -1 and the two slices rebuild the whole content.
+  return content.slice(0, start) + content.slice(end);
+}
+
+async function readModels(
   projectDir: string,
+  contentOf: (content: string) => string,
 ): Promise<PrismaModelBlock[]> {
   const models: PrismaModelBlock[] = [];
   for (const entry of await schemaFiles(projectDir)) {
     const file = `${SCHEMA_DIR}/${entry}`;
     const content = await readFile(join(projectDir, file), "utf8");
-    models.push(...parseModels(content, file));
+    models.push(...parsePrismaModels(contentOf(content), file));
   }
   return models;
+}
+
+export function readPrismaModels(
+  projectDir: string,
+): Promise<PrismaModelBlock[]> {
+  return readModels(projectDir, (content) => content);
+}
+
+export function readHandWrittenPrismaModels(
+  projectDir: string,
+): Promise<PrismaModelBlock[]> {
+  return readModels(projectDir, withoutRelationsRegion);
 }
 
 export function requiredColumns(
