@@ -259,3 +259,27 @@ describe("targetProblems with symbolic links", () => {
     ).toEqual([]);
   });
 });
+
+describe("targetProblems with a broken link", () => {
+  it("refuses a target that is a link to a missing file outside the project", async () => {
+    const projectDir = await makeFixtureProject();
+    const outside = await makeTempDir("gato-outside-");
+    await symlink(
+      join(outside, "missing.ts"),
+      join(projectDir, "src/features/notes/thing.ts"),
+      "file",
+    );
+    const linkedFacts = await readProjectFacts(projectDir);
+    expect(
+      await targetProblems(linkedFacts, "src/features/notes/thing.ts"),
+    ).toEqual([
+      "Refusing to write through a broken symbolic link: src/features/notes/thing.ts",
+    ]);
+  });
+});
+
+describe("isTestPath with Windows separators", () => {
+  it("treats a backslash __tests__ path as a test path", () => {
+    expect(isTestPath("src\\features\\__tests__\\a.ts")).toBe(true);
+  });
+});

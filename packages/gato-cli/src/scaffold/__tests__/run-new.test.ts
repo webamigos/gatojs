@@ -428,3 +428,68 @@ describe("runNew arguments", () => {
     });
   });
 });
+
+describe("runNew --json on failures", () => {
+  it("prints a write failure as JSON with an empty stderr", async () => {
+    const outcome = await run(["pair", "notes", "--json"], {
+      kinds: [pairKind()],
+      fs: fsFailingWriteOf("src/features/notes/b.ts"),
+    });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toBe("");
+    const report = JSON.parse(outcome.stdout);
+    expect(report.ok).toBe(false);
+    expect(Object.keys(report).sort()).toEqual(["ok", "problems"]);
+    expect(report.problems).toHaveLength(1);
+    expect(
+      report.problems[0].startsWith(
+        "Could not write src/features/notes/b.ts: ",
+      ),
+    ).toBe(true);
+  });
+
+  it("prints a generate failure as JSON with an empty stderr", async () => {
+    runGenerate.mockRejectedValueOnce(new Error("boom"));
+    const outcome = await run(["thing", "notes", "--json"]);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toBe("");
+    expect(JSON.parse(outcome.stdout)).toEqual({
+      ok: false,
+      problems: [
+        "Files written; gato generate failed: boom. Fix it and run npm run gato -- generate",
+      ],
+    });
+  });
+
+  it("prints a missing state as JSON with an empty stderr", async () => {
+    const emptyDir = await makeTempDir("gato-empty-");
+    const outcome = await run(["thing", "notes", "--json"], { dir: emptyDir });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toBe("");
+    expect(JSON.parse(outcome.stdout)).toEqual({
+      ok: false,
+      problems: [
+        "No .gato/state.json here: run gato new inside a GatoJS project",
+      ],
+    });
+  });
+});
+
+describe("runNew kind list and repository detection", () => {
+  it("lists every registered kind, comma separated", async () => {
+    expect(await run([], { kinds: [thingKind(), pairKind()] })).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: "Specify what to create: thing, pair\n",
+    });
+  });
+
+  it("does not take a project with a gato folder but no gato.json for the GatoJS repository", async () => {
+    await writeProjectFile(projectDir, "gato/notes.md", "notes\n");
+    const outcome = await run(["thing", "notes"]);
+    expect(outcome.exitCode).toBe(0);
+    expect(
+      await readFile(join(projectDir, "src/features/notes/thing.ts"), "utf8"),
+    ).toBe("export const thing = 1;\n");
+  });
+});
