@@ -1,0 +1,4 @@
+{
+  "stability": "experimental",
+  "description": "Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses)"
+}

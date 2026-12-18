@@ -517,6 +517,42 @@
       },
       "files": {}
     },
+    "mail-ses": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "mail-ses",
+        "version": "0.1.0",
+        "description": "Send mail through Amazon SES over the AWS API (MAIL_PROVIDER=ses)",
+        "requires": [],
+        "files": [
+          "src/features/mail-ses/**"
+        ],
+        "dependencies": {
+          "@aws-sdk/client-sesv2": "^3.1192.0"
+        },
+        "devDependencies": {},
+        "env": [
+          {
+            "name": "SES_REGION",
+            "example": "",
+            "required": false
+          },
+          {
+            "name": "SES_CONFIGURATION_SET",
+            "example": "",
+            "required": false
+          }
+        ],
+        "schemaRelations": [],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "storage": {
       "version": "0.3.1",
       "manifest": {

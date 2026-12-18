@@ -248,6 +248,7 @@ describe.skipIf(!existsSync(generatedRegistry))(
       );
       const resendEntry =
         '{ module: "mail-resend", value: mailResendMailTransport }';
+      const sesEntry = '{ module: "mail-ses", value: mailSesMailTransport }';
 
       expect(lines[attachmentsAt + 1]).toMatch(
         /^export const moduleMailTransports = enabledModuleEntries\(\[/,
@@ -262,6 +263,10 @@ describe.skipIf(!existsSync(generatedRegistry))(
       expect(lines).toContain(
         'import { mailTransport as mailResendMailTransport } from "@/features/mail-resend/mail-transport";',
       );
+      expect(lines[attachmentsAt + 1]).toContain(sesEntry);
+      expect(lines[attachmentsAt + 2]).toContain(sesEntry);
+      expect(lines).toContain(SES_IMPORT);
+      expect(lines).toContain(DESCRIPTORS_IMPORT);
       expect(lines).toContain(ENV_EXPORT);
     });
   },
