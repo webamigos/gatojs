@@ -10,7 +10,7 @@ const catalogRows = fs
   .split(/\r?\n/);
 
 const REPLACEMENT_RULE =
-  "A replacement must call authClient, send signupFields in the documented shape and never post a native form to /api/auth/sign-in/social (the CSP form-action rule blocks the provider redirect). |";
+  "A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |";
 
 describe("EXTENSION_POINTS.md auth form handles", () => {
   it.each([
@@ -23,6 +23,11 @@ describe("EXTENSION_POINTS.md auth form handles", () => {
     const rows = catalogRows.filter((line) => line.startsWith(prefix));
 
     expect(rows).toHaveLength(1);
-    expect(rows[0].endsWith(REPLACEMENT_RULE)).toBe(true);
+    const name = id.replace("auth.", "").replace("-form", "");
+    expect(
+      rows[0].endsWith(
+        `| experimental | Replace or wrap the ${name} form. ${REPLACEMENT_RULE}`,
+      ),
+    ).toBe(true);
   });
 });
