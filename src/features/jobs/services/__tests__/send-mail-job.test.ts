@@ -334,3 +334,205 @@ describe("runSendMail", () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("runSendMail job context", () => {
+  async function runWithTransport<T>(
+    send: (...args: never[]) => Promise<{ id: string | null }>,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const transport = testing.useMailTransport({
+      id: "rec",
+      send: send as never,
+    });
+    try {
+      return await run();
+    } finally {
+      transport.restore();
+    }
+  }
+
+  it("passes the job id as the idempotency key, the attempt and the very same signal to the transport", async () => {
+    const transportSend = vi.fn().mockResolvedValue({ id: "rec-1" });
+    const controller = new AbortController();
+
+    await runWithTransport(transportSend, () =>
+      runSendMail(PAYLOAD, {
+        organizationId: "org-1",
+        jobId: "job-7",
+        attempt: 1,
+        signal: controller.signal,
+      }),
+    );
+
+    expect(transportSend).toHaveBeenCalledTimes(1);
+    const context = transportSend.mock.calls[0]?.[1];
+    expect(context.idempotencyKey).toBe("job-7");
+    expect(context.attempt).toBe(1);
+    expect(context.signal).toBe(controller.signal);
+    expect(context.delivery).toBe("queued");
+  });
+
+  it("keeps the job id and reports attempt 2 on a retry of the same job", async () => {
+    const transportSend = vi.fn().mockResolvedValue({ id: "rec-1" });
+
+    await runWithTransport(transportSend, () =>
+      runSendMail(PAYLOAD, {
+        organizationId: "org-1",
+        jobId: "job-7",
+        attempt: 2,
+        signal: new AbortController().signal,
+      }),
+    );
+
+    const context = transportSend.mock.calls[0]?.[1];
+    expect(context.idempotencyKey).toBe("job-7");
+    expect(context.attempt).toBe(2);
+  });
+
+  it("reports the attempt and job id of the context it was given, not fixed ones", async () => {
+    const transportSend = vi.fn().mockResolvedValue({ id: "rec-1" });
+
+    await runWithTransport(transportSend, () =>
+      runSendMail(PAYLOAD, {
+        organizationId: undefined,
+        jobId: "job-99",
+        attempt: 5,
+        signal: new AbortController().signal,
+      }),
+    );
+
+    const context = transportSend.mock.calls[0]?.[1];
+    expect(context.idempotencyKey).toBe("job-99");
+    expect(context.attempt).toBe(5);
+  });
+
+  it("hands the transport an aborted signal when the job was aborted before the call", async () => {
+    const transportSend = vi.fn().mockResolvedValue({ id: "rec-1" });
+    const controller = new AbortController();
+    controller.abort();
+
+    await runWithTransport(transportSend, () =>
+      runSendMail(PAYLOAD, {
+        organizationId: "org-1",
+        jobId: "job-7",
+        attempt: 1,
+        signal: controller.signal,
+      }),
+    );
+
+    const context = transportSend.mock.calls[0]?.[1];
+    expect(context.signal.aborted).toBe(true);
+    expect(context.signal).toBe(controller.signal);
+  });
+
+  it("hands the transport a live signal when the job was not aborted", async () => {
+    const transportSend = vi.fn().mockResolvedValue({ id: "rec-1" });
+    const controller = new AbortController();
+
+    await runWithTransport(transportSend, () =>
+      runSendMail(PAYLOAD, {
+        organizationId: "org-1",
+        jobId: "job-7",
+        attempt: 1,
+        signal: controller.signal,
+      }),
+    );
+
+    expect(transportSend.mock.calls[0]?.[1].signal.aborted).toBe(false);
+  });
+
+  it("fails for good with the status and the reason in the message when a transport refuses permanently", async () => {
+    const { MailTransportError } = await import("@/shared/lib/mail");
+    const transportSend = vi
+      .fn()
+      .mockRejectedValue(
+        new MailTransportError("rejected", { permanent: true, status: "550" }),
+      );
+
+    const failure = await runWithTransport(transportSend, () =>
+      rejection(
+        runSendMail(PAYLOAD, {
+          organizationId: "org-1",
+          jobId: "job-7",
+          attempt: 1,
+          signal: new AbortController().signal,
+        }),
+      ),
+    );
+
+    expect(failure).toBeInstanceOf(JobFailure);
+    expect((failure as InstanceType<typeof JobFailure>).retryable).toBe(false);
+    expect(failure.message).toBe(
+      "queued mail refused: mail.provider-failed (550): rejected",
+    );
+    expect(transportSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out the status when a permanent refusal has none", async () => {
+    const { MailTransportError } = await import("@/shared/lib/mail");
+    const transportSend = vi
+      .fn()
+      .mockRejectedValue(
+        new MailTransportError("rejected", { permanent: true }),
+      );
+
+    const failure = await runWithTransport(transportSend, () =>
+      rejection(
+        runSendMail(PAYLOAD, {
+          organizationId: "org-1",
+          jobId: "job-7",
+          attempt: 1,
+          signal: new AbortController().signal,
+        }),
+      ),
+    );
+
+    expect(failure).toBeInstanceOf(JobFailure);
+    expect(failure.message).toBe(
+      "queued mail refused: mail.provider-failed: rejected",
+    );
+  });
+
+  it("throws a plain retryable Error for a transient transport failure inside a job", async () => {
+    const transportSend = vi
+      .fn()
+      .mockRejectedValue(new Error("socket hang up"));
+
+    const failure = await runWithTransport(transportSend, () =>
+      rejection(
+        runSendMail(PAYLOAD, {
+          organizationId: "org-1",
+          jobId: "job-7",
+          attempt: 1,
+          signal: new AbortController().signal,
+        }),
+      ),
+    );
+
+    expect(failure).not.toBeInstanceOf(JobFailure);
+    expect(failure.message).toBe("mail provider failed: socket hang up");
+  });
+
+  it("retries a transient MailTransportError instead of failing for good", async () => {
+    const { MailTransportError } = await import("@/shared/lib/mail");
+    const transportSend = vi.fn().mockRejectedValue(
+      new MailTransportError("slow down", {
+        permanent: false,
+        status: "429",
+      }),
+    );
+
+    const failure = await runWithTransport(transportSend, () =>
+      rejection(
+        runSendMail(PAYLOAD, {
+          organizationId: "org-1",
+          jobId: "job-7",
+          attempt: 1,
+          signal: new AbortController().signal,
+        }),
+      ),
+    );
+
+    expect(failure).not.toBeInstanceOf(JobFailure);
+  });
+});

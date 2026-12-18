@@ -24,7 +24,8 @@ const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 
-import { defineEmail, sendEmail } from "@/shared/lib/mail";
+import { defineEmail, MailTransportError, sendEmail } from "@/shared/lib/mail";
+import { useMailTransport } from "@/shared/lib/mail/testing";
 import type { RegisteredJob } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
@@ -56,6 +57,16 @@ const MAIL_JOB: RegisteredJob = {
   name: "jobs.send-mail",
   module: "jobs",
   definition: jobs["jobs.send-mail"],
+};
+
+const RETRYING_MAIL_JOB: RegisteredJob = {
+  name: "jobs.send-mail",
+  module: "jobs",
+  definition: {
+    ...jobs["jobs.send-mail"],
+    attempts: 2,
+    backoff: { type: "fixed", delayMs: 50 },
+  },
 };
 
 let orgA: { id: string };
@@ -221,17 +232,17 @@ describe.skipIf(!redisUrl)(
       add: (job, envelope, options) => queue.add(job, envelope, options),
     });
 
-    async function startWorker(): Promise<void> {
+    async function startWorker(job: RegisteredJob = MAIL_JOB): Promise<void> {
       const processor = createJobProcessor({
         registry: {
-          job: (name) => (name === MAIL_JOB.name ? MAIL_JOB : undefined),
+          job: (name) => (name === job.name ? job : undefined),
         },
         organizationExists,
         enqueueJob: async () => ({ outboxId: "unused", duplicate: false }),
         timezone: "UTC",
       });
       const started = await createJobWorkers({
-        jobs: [MAIL_JOB],
+        jobs: [job],
         processor,
         connection: consumerConnection({
           REDIS_URL: redisUrl ?? "",
@@ -307,6 +318,72 @@ describe.skipIf(!redisUrl)(
         removeOnComplete: { age: 3600 },
         removeOnFail: { age: 604800 },
       });
+    });
+
+    it("ends a permanently refused mail in the failed set after one attempt", async () => {
+      const transportSend = vi.fn().mockRejectedValue(
+        new MailTransportError("rejected", {
+          permanent: true,
+          status: "550",
+        }),
+      );
+      const transport = useMailTransport({ id: "rec", send: transportSend });
+      try {
+        await queuedMail(orgA.id);
+        await createOutboxRelay({
+          queue: adder(),
+          jobs: [RETRYING_MAIL_JOB],
+        }).dispatchBatch();
+        await startWorker(RETRYING_MAIL_JOB);
+
+        await vi.waitFor(
+          async () => expect(await queue.getFailedCount()).toBe(1),
+          { timeout: 15_000, interval: 50 },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      } finally {
+        transport.restore();
+      }
+
+      const [failed] = await queue.getFailed();
+      expect(failed?.attemptsMade).toBe(1);
+      expect(failed?.failedReason).toContain(
+        "queued mail refused: mail.provider-failed (550): rejected",
+      );
+      expect(transportSend).toHaveBeenCalledTimes(1);
+    });
+
+    it("makes two attempts with the same job id for a transient failure when the job allows two", async () => {
+      const transportSend = vi
+        .fn()
+        .mockRejectedValue(new Error("socket hang up"));
+      const transport = useMailTransport({ id: "rec", send: transportSend });
+      try {
+        await queuedMail(orgA.id);
+        await createOutboxRelay({
+          queue: adder(),
+          jobs: [RETRYING_MAIL_JOB],
+        }).dispatchBatch();
+        await startWorker(RETRYING_MAIL_JOB);
+
+        await vi.waitFor(
+          async () => expect(await queue.getFailedCount()).toBe(1),
+          { timeout: 15_000, interval: 50 },
+        );
+      } finally {
+        transport.restore();
+      }
+
+      const [failed] = await queue.getFailed();
+      expect(failed?.attemptsMade).toBe(2);
+      expect(transportSend).toHaveBeenCalledTimes(2);
+      const firstContext = transportSend.mock.calls[0]?.[1];
+      const secondContext = transportSend.mock.calls[1]?.[1];
+      expect(firstContext.attempt).toBe(1);
+      expect(secondContext.attempt).toBe(2);
+      expect(firstContext.idempotencyKey).toBe(failed?.id);
+      expect(secondContext.idempotencyKey).toBe(failed?.id);
+      expect(firstContext.signal).toBeInstanceOf(AbortSignal);
     });
   },
 );
