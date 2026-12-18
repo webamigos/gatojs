@@ -93,7 +93,7 @@ async function registerInvitedUser(
   const body = {
     name: data.name,
     email: data.email,
-    password: randomBytes(24).toString("base64url"),
+    password: randomBytes(96).toString("base64url"),
     invitationId: data.invitationId,
   };
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import { changePasswordCommand } from "../services/commands/change-password-command";
 import {
   changePasswordSchema,
@@ -78,7 +79,9 @@ export function ChangePasswordForm({
             <Label htmlFor="newPassword">{t("new-password")}</Label>
             <PasswordInput
               id="newPassword"
-              placeholder={t("new-password-placeholder")}
+              placeholder={t("new-password-placeholder", {
+                min: passwordMinLength(),
+              })}
               disabled={impersonating}
               showPasswordLabel={t("show-password")}
               hidePasswordLabel={t("hide-password")}
@@ -86,7 +89,9 @@ export function ChangePasswordForm({
             />
             {errors.newPassword && (
               <p className="text-xs text-destructive">
-                {t("error-new-password-too-short")}
+                {t("error-new-password-too-short", {
+                  min: passwordMinLength(),
+                })}
               </p>
             )}
           </div>

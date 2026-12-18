@@ -7,7 +7,7 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
-import { authPlugins } from "@/server-registry.generated";
+import { authPlugins, gatoConfig } from "@/server-registry.generated";
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
@@ -26,6 +26,7 @@ import {
 import { isRedisConfigured } from "@/shared/lib/redis/client";
 import { createSharedRateLimitStorage } from "./rate-limit-config";
 import { USER_ROLES } from "./roles";
+import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { requiresAuthoritativeSession } from "./session-gate";
 import {
   assertGlobalAdmin,
@@ -108,6 +109,8 @@ async function sendCoreMail(
   }
 }
 
+const authSettings = resolveAuthSettings(gatoConfig);
+
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.APP_URL,
@@ -125,6 +128,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
+    minPasswordLength: authSettings.passwordMinLength,
+    maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url }, request) {
@@ -237,6 +242,8 @@ export const auth = betterAuth({
     },
   },
   session: {
+    expiresIn: authSettings.sessionExpiresInSeconds,
+    updateAge: authSettings.sessionUpdateAgeSeconds,
     additionalFields: {
       impersonationReason: {
         type: "string",

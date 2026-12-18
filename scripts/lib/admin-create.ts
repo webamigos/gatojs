@@ -6,7 +6,17 @@ import { ORG_ROLES, USER_ROLES } from "@/shared/lib/auth/roles";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { emitEvent } from "@/shared/lib/events";
 import { runOrganizationSetup } from "@/shared/lib/modules/setup";
+import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import { prisma } from "@/shared/lib/prisma";
+
+const GENERATED_PASSWORD_LENGTH = 20;
+
+function generatePassword(): string {
+  const length = Math.max(GENERATED_PASSWORD_LENGTH, passwordMinLength());
+  return randomBytes(Math.ceil((length * 3) / 4))
+    .toString("base64url")
+    .slice(0, length);
+}
 
 export type GlobalAdminRole = "admin" | "superadmin";
 
@@ -87,9 +97,7 @@ async function ensureUser(
     if (providedPassword === null && !options.interactive) {
       throw new AdminCreateError(NO_TERMINAL_PASSWORD_MESSAGE, null);
     }
-    const generatedPassword = providedPassword
-      ? null
-      : randomBytes(15).toString("base64url");
+    const generatedPassword = providedPassword ? null : generatePassword();
     const { user } = await auth.api.createUser({
       body: {
         email: options.email,

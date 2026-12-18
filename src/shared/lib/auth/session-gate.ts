@@ -1,4 +1,8 @@
-const AUTHORITATIVE_PATHS = ["/update-user", "/list-accounts"];
+const AUTHORITATIVE_PATHS = [
+  "/update-user",
+  "/list-accounts",
+  "/unlink-account",
+];
 const AUTHORITATIVE_PREFIX = "/organization/";
 
 export function requiresAuthoritativeSession(path: string): boolean {
