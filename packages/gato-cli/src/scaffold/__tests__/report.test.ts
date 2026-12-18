@@ -78,6 +78,40 @@ describe("humanReport", () => {
     );
     expect(stdout).toContain("listNotesQuery");
   });
+  it("prints each section with its title and joins keys and subjects with commas", () => {
+    expect(
+      humanReport({
+        ...detailed,
+        toTranslate: [
+          { path: "src/features/notes/i18n/pl.json", keys: ["nav", "title"] },
+        ],
+        tests: [
+          {
+            kind: "isolation",
+            path: "src/features/notes/services/__tests__/notes-isolation.integration.test.ts",
+            subjects: ["listNotesQuery", "createNoteCommand"],
+          },
+        ],
+      }).stdout,
+    ).toBe(
+      [
+        "created src/features/notes/module.ts",
+        "",
+        "Skipped:",
+        "  src/features/notes/i18n/en.json: key nav already has other text",
+        "",
+        "Translate these keys:",
+        "  src/features/notes/i18n/pl.json: nav, title",
+        "",
+        "Next steps:",
+        "  npx prisma migrate dev --name add-notes",
+        "",
+        "Tests for the test-writer:",
+        "  isolation src/features/notes/services/__tests__/notes-isolation.integration.test.ts: listNotesQuery, createNoteCommand",
+        "",
+      ].join("\n"),
+    );
+  });
 });
 
 describe("jsonReport", () => {
