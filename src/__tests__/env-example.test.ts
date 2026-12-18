@@ -14,7 +14,7 @@ describe(".env.example against the core env schema from @gatojs/env", () => {
     const example = dotenv.parse(readEnvExample());
     const e = parseEnv(example, []);
     expect(e.DATABASE_URL).toBe(example.DATABASE_URL);
-    expect(e.RESEND_API_KEY).toBeUndefined();
+    expect(Object.keys(e)).not.toContain("RESEND_API_KEY");
     expect(e.AUTH_PUBLIC_SIGNUP).toBe(false);
   });
 

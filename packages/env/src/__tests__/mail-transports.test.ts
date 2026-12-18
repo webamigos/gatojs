@@ -184,6 +184,36 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
     ]);
   });
 
+  it("a value one edit from two transports → suggests the one listed first", () => {
+    expect(
+      issuesOf({ MAIL_PROVIDER: "sas" }, [
+        SES,
+        { id: "sns", module: "acme-sns", enabled: true },
+      ]),
+    ).toEqual([
+      {
+        name: "MAIL_PROVIDER",
+        message:
+          'unknown mail provider "sas"; known: smtp, console, ses, sns (did you mean "ses"?)',
+      },
+    ]);
+  });
+
+  it("the tie follows the declared order, not the alphabet", () => {
+    expect(
+      issuesOf({ MAIL_PROVIDER: "sas" }, [
+        { id: "sns", module: "acme-sns", enabled: true },
+        SES,
+      ]),
+    ).toEqual([
+      {
+        name: "MAIL_PROVIDER",
+        message:
+          'unknown mail provider "sas"; known: smtp, console, sns, ses (did you mean "sns"?)',
+      },
+    ]);
+  });
+
   it("three edits from every id → no suggestion", () => {
     expect(issuesOf({ MAIL_PROVIDER: "sxyz" }, [SES])).toEqual([
       {
@@ -429,6 +459,16 @@ describe("detection without the transport module", () => {
         },
       ],
     });
+  });
+
+  it("only RESEND_API_KEY with other transports but not Resend → the key is read by a module that is not installed", () => {
+    expect(issuesOf({ RESEND_API_KEY: "re_1" }, [SES])).toEqual([
+      {
+        name: "RESEND_API_KEY",
+        message:
+          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run gato add mail-resend',
+      },
+    ]);
   });
 
   it("only RESEND_API_KEY with the Resend module disabled → the key is read by a disabled module", () => {
