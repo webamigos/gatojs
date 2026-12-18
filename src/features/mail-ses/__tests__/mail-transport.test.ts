@@ -4,7 +4,6 @@ import path from "node:path";
 import { checkEnv } from "@gatojs/env";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";
 import { mailTransportMessage } from "@/shared/lib/mail/testing";
 
 const sdk = vi.hoisted(() => ({
@@ -242,7 +241,7 @@ describe("the mail-ses SES client", () => {
   });
 });
 
-describe("mail-ses in the env check with the generated descriptors", () => {
+describe("mail-ses in the env check with its transport descriptor", () => {
   it("passes with MAIL_PROVIDER=ses and the module enabled", async () => {
     const { envSchema } = await import("../env");
 
@@ -250,10 +249,7 @@ describe("mail-ses in the env check with the generated descriptors", () => {
       { ...BASE, MAIL_PROVIDER: "ses", SES_REGION: "eu-west-1" },
       [envSchema],
       {
-        mailTransports: mailTransportDescriptorsOf(
-          [{ module: "mail-ses", value: mailTransport }],
-          {},
-        ),
+        mailTransports: [{ id: "ses", module: "mail-ses", enabled: true }],
       },
     );
 
@@ -265,10 +261,7 @@ describe("mail-ses in the env check with the generated descriptors", () => {
       { ...BASE, MAIL_PROVIDER: "ses", SES_REGION: "eu-west-1" },
       [],
       {
-        mailTransports: mailTransportDescriptorsOf(
-          [{ module: "mail-ses", value: mailTransport }],
-          { modules: { "mail-ses": { enabled: false } } },
-        ),
+        mailTransports: [{ id: "ses", module: "mail-ses", enabled: false }],
       },
     );
 
