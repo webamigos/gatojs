@@ -19,8 +19,8 @@ function findRepositoryRoot(start: string): string | null {
 describe("the repository's own gato/gato.json", () => {
   const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
-  it("is format 20", async () => {
-    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(20);
+  it("is format 21", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(21);
   });
 
   it("lists the four DX4 seed files in seedFiles", async () => {
