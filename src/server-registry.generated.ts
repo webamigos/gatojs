@@ -51,6 +51,8 @@ export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { mod
 export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "uploads", value: uploadsSchedules }];
 export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);
 export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);
+export const moduleMailTransports: never[] = [];
+export const mailTransportDescriptors: never[] = [];
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),
@@ -86,4 +88,4 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
 };
 export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "jobs", "legal", "uploads"] as const;
 export const projectMessageOverrides = null;
-export const env = createEnv(moduleEnvSchemas);
+export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });

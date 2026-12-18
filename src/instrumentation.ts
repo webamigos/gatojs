@@ -7,9 +7,11 @@ export async function register() {
 
   const { verifyEnvOnStartup, processStartupIo, resolveTargetEnv } =
     await import("@gatojs/env");
-  const { moduleEnvSchemas, logSinks, gatoConfig } =
+  const { moduleEnvSchemas, logSinks, gatoConfig, mailTransportDescriptors } =
     await import("@/server-registry.generated");
-  verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
+  verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas, {
+    mailTransports: mailTransportDescriptors,
+  });
   const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/logging-setup");
   installLogging({ sinks: logSinks, config: gatoConfig });

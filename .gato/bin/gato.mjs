@@ -21571,6 +21571,20 @@ function moduleEntries(name, entries) {
 function enabledModuleList(name, entries) {
   return entries.length === 0 ? `export const ${name}: never[] = [];` : `export const ${name} = enabledModuleEntries(${array2(entries)}, gatoConfig);`;
 }
+function mailTransportDescriptorsImport(count) {
+  return count === 0 ? [] : [
+    'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";'
+  ];
+}
+function mailTransportLists(count, entries) {
+  return count === 0 ? [
+    "export const moduleMailTransports: never[] = [];",
+    "export const mailTransportDescriptors: never[] = [];"
+  ] : [
+    `export const moduleMailTransports = enabledModuleEntries(${entries}, gatoConfig);`,
+    `export const mailTransportDescriptors = mailTransportDescriptorsOf(${entries}, gatoConfig);`
+  ];
+}
 function configImports(options, helpers) {
   return {
     config: options.hasGatoConfig ? PROJECT_CONFIG_IMPORT : EMPTY_CONFIG_IMPORT,
@@ -21701,6 +21715,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
+  const withMailTransport = modules.filter((m) => m.hasMailTransport);
+  const mailTransportEntries = array2(
+    withMailTransport.map((m) => entry(m, identifier(m.name, "MailTransport")))
+  );
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
@@ -21733,7 +21751,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21744,6 +21762,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
+    ...mailTransportDescriptorsImport(withMailTransport.length),
     DATA_MODULES_IMPORT,
     ...moduleImports,
     ...withEnv.map(
@@ -21778,6 +21797,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ),
     ...withMailAttachments.map(
       (m) => `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`
+    ),
+    ...withMailTransport.map(
+      (m) => `import { mailTransport as ${identifier(m.name, "MailTransport")} } from "@/features/${m.name}/mail-transport";`
     ),
     "",
     "export { modules };",
@@ -21826,8 +21848,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
         (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
       )
     ),
+    ...mailTransportLists(withMailTransport.length, mailTransportEntries),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
-    "export const env = createEnv(moduleEnvSchemas);",
+    "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     ""
   ].join("\n");
   const serverImports = configImports(options, []);
@@ -22359,6 +22382,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasJobRuntime: await exists2(join9(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists2(join9(base, "devtools.ts")),
     hasMailAttachments: await exists2(join9(base, "mail-attachments.ts")),
+    hasMailTransport: await exists2(join9(base, "mail-transport.ts")),
     version: version2,
     hasComponents: await exists2(join9(base, "components.ts")),
     locales: locales2

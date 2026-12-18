@@ -6,6 +6,7 @@ import { Client } from "pg";
 import {
   gatoConfig,
   logSinks,
+  mailTransportDescriptors,
   modules,
   moduleEnvSchemas,
   moduleJobs,
@@ -98,11 +99,12 @@ function loadRegistry(): LoadedRegistry {
 }
 
 function verifyEnv(): void {
-  const result = checkEnv(process.env, moduleEnvSchemas);
+  const mailEnvOptions = { mailTransports: mailTransportDescriptors };
+  const result = checkEnv(process.env, moduleEnvSchemas, mailEnvOptions);
   if (!result.ok) {
     throw new Error(formatEnvReport(result.issues));
   }
-  for (const warning of envWarnings(result.env)) {
+  for (const warning of envWarnings(result.env, mailEnvOptions)) {
     logger.warn(warning);
   }
 }

@@ -18,6 +18,7 @@ export type RegistryModule = {
   hasJobRuntime: boolean;
   hasDevtoolsTabs: boolean;
   hasMailAttachments: boolean;
+  hasMailTransport: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -96,6 +97,26 @@ function enabledModuleList(name: string, entries: string[]): string {
   return entries.length === 0
     ? `export const ${name}: never[] = [];`
     : `export const ${name} = enabledModuleEntries(${array(entries)}, gatoConfig);`;
+}
+
+function mailTransportDescriptorsImport(count: number): string[] {
+  return count === 0
+    ? []
+    : [
+        'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";',
+      ];
+}
+
+function mailTransportLists(count: number, entries: string): string[] {
+  return count === 0
+    ? [
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
+      ]
+    : [
+        `export const moduleMailTransports = enabledModuleEntries(${entries}, gatoConfig);`,
+        `export const mailTransportDescriptors = mailTransportDescriptorsOf(${entries}, gatoConfig);`,
+      ];
 }
 
 function configImports(
@@ -280,6 +301,10 @@ export function renderRegistry(
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
+  const withMailTransport = modules.filter((m) => m.hasMailTransport);
+  const mailTransportEntries = array(
+    withMailTransport.map((m) => entry(m, identifier(m.name, "MailTransport"))),
+  );
   const moduleImports = withModule.map(
     (m) =>
       `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
@@ -325,7 +350,8 @@ export function renderRegistry(
       enabledModuleEntries:
         withSubscribers.length > 0 ||
         withSetup.length > 0 ||
-        withMailAttachments.length > 0,
+        withMailAttachments.length > 0 ||
+        withMailTransport.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -337,6 +363,7 @@ export function renderRegistry(
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
+    ...mailTransportDescriptorsImport(withMailTransport.length),
     DATA_MODULES_IMPORT,
     ...moduleImports,
     ...withEnv.map(
@@ -382,6 +409,10 @@ export function renderRegistry(
     ...withMailAttachments.map(
       (m) =>
         `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`,
+    ),
+    ...withMailTransport.map(
+      (m) =>
+        `import { mailTransport as ${identifier(m.name, "MailTransport")} } from "@/features/${m.name}/mail-transport";`,
     ),
     "",
     "export { modules };",
@@ -430,8 +461,9 @@ export function renderRegistry(
         entry(m, identifier(m.name, "MailAttachmentSources")),
       ),
     ),
+    ...mailTransportLists(withMailTransport.length, mailTransportEntries),
     ...messageBlock(modules, locales, options.hasGatoMessages === true),
-    "export const env = createEnv(moduleEnvSchemas);",
+    "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     "",
   ].join("\n");
 

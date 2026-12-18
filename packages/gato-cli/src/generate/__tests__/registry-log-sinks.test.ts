@@ -21,6 +21,7 @@ const base = {
   hasDevtoolsTabs: false,
   hasMailAttachments: false,
   hasLogSink: false,
+  hasMailTransport: false,
   version: "1.0.0",
   locales: [],
 };

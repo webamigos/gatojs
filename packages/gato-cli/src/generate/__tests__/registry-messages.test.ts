@@ -9,6 +9,7 @@ const base = {
   hasAuthClient: false,
   hasAuditSink: false,
   hasLogSink: false,
+  hasMailTransport: false,
   hasEvents: false,
   hasSubscribers: false,
   hasCommandHooks: false,
