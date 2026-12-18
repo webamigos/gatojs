@@ -310,6 +310,7 @@ describe("gato new model: a second model in the same feature", () => {
 
   it("refuses the same model twice and leaves the file as it was", async () => {
     await run(["model", "notes", "Note"]);
+    runGenerate.mockClear();
     await expectRefusal(
       ["model", "notes", "Note"],
       "Model Note already exists in prisma/schema/notes.prisma",
