@@ -83,10 +83,14 @@ function smtpConfig(env: MailEnv): MailConfig {
 
 type Detection = { id: string; module: string; variable: string };
 
-function enabledOnly(
-  descriptors: readonly MailTransportDescriptor[],
-): MailTransportDescriptor[] {
-  return descriptors.filter(({ enabled }) => enabled);
+function transportsOf({ mailTransports = [] }: MailEnvOptions = {}): {
+  descriptors: readonly MailTransportDescriptor[];
+  enabled: readonly MailTransportDescriptor[];
+} {
+  return {
+    descriptors: mailTransports,
+    enabled: mailTransports.filter(({ enabled }) => enabled),
+  };
 }
 
 function detectionsOf(
@@ -94,9 +98,9 @@ function detectionsOf(
   transports: readonly { id: string; module: string; detectFrom?: string }[],
 ): Detection[] {
   return transports.flatMap(({ id, module, detectFrom }) =>
-    detectFrom !== undefined && isSet(env[detectFrom])
-      ? [{ id, module, variable: detectFrom }]
-      : [],
+    detectFrom === undefined || !isSet(env[detectFrom])
+      ? []
+      : [{ id, module, variable: detectFrom }],
   );
 }
 
@@ -107,7 +111,7 @@ function detectProvider(
   if (env.SMTP_URL || env.SMTP_HOST) {
     return "smtp";
   }
-  return detectionsOf(env, enabledOnly(options?.mailTransports ?? []))[0]?.id;
+  return detectionsOf(env, transportsOf(options).enabled)[0]?.id;
 }
 
 export function resolveMailConfig(
@@ -220,14 +224,14 @@ function editDistance(from: string, to: string): number {
 }
 
 function suggestion(value: string, known: readonly string[]): string {
-  let best: { id: string; distance: number } | undefined;
+  let best = { id: known[0], distance: editDistance(value, known[0]) };
   for (const id of known) {
     const distance = editDistance(value, id);
-    if (best === undefined || distance < best.distance) {
+    if (distance < best.distance) {
       best = { id, distance };
     }
   }
-  return best !== undefined && best.distance <= MAX_SUGGESTION_DISTANCE
+  return best.distance <= MAX_SUGGESTION_DISTANCE
     ? ` (did you mean "${best.id}"?)`
     : "";
 }
@@ -333,8 +337,7 @@ function reportDetection(
 }
 
 export function mailTransportRules(options: MailEnvOptions): EnvRule {
-  const descriptors = options.mailTransports ?? [];
-  const enabled = enabledOnly(descriptors);
+  const { descriptors, enabled } = transportsOf(options);
   return (env, ctx) => {
     reportDuplicates(enabled, ctx);
     const provider = normalized(env.MAIL_PROVIDER);
