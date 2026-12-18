@@ -92,6 +92,9 @@ export async function runNew(input: NewInput): Promise<NewOutcome> {
     values: parsed.values,
     distribution: input.distribution,
   });
+  if ("refused" in plan) {
+    return printed({ ok: false, problems: plan.refused }, parsed.json);
+  }
   if (plan.problems.length > 0) {
     return printed({ ok: false, problems: plan.problems }, parsed.json);
   }
@@ -100,7 +103,8 @@ export async function runNew(input: NewInput): Promise<NewOutcome> {
     fs: input.fs,
   });
   if (applied.writeFailed === true) {
-    return failure(applied.problems.join("\n"), parsed.json);
+    const [writeProblem] = applied.problems;
+    return failure(writeProblem, parsed.json);
   }
   if (applied.problems.length > 0) {
     return printed({ ok: false, problems: applied.problems }, parsed.json);

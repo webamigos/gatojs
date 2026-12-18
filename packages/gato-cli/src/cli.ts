@@ -38,6 +38,7 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
     `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
+    `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,

@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname12, join as join26, resolve as resolve9 } from "node:path";
+import { dirname as dirname12, join as join28, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -28173,6 +28173,7 @@ function usage(distribution) {
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
     `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
+    `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28588,6 +28589,9 @@ async function runNew(input2) {
     values: parsed.values,
     distribution: input2.distribution
   });
+  if ("refused" in plan) {
+    return printed({ ok: false, problems: plan.refused }, parsed.json);
+  }
   if (plan.problems.length > 0) {
     return printed({ ok: false, problems: plan.problems }, parsed.json);
   }
@@ -28596,7 +28600,8 @@ async function runNew(input2) {
     fs: input2.fs
   });
   if (applied.writeFailed === true) {
-    return failure2(applied.problems.join("\n"), parsed.json);
+    const [writeProblem] = applied.problems;
+    return failure2(writeProblem, parsed.json);
   }
   if (applied.problems.length > 0) {
     return printed({ ok: false, problems: applied.problems }, parsed.json);
@@ -28628,8 +28633,320 @@ async function runNew(input2) {
   return outcome;
 }
 
+// src/scaffold/kinds/feature.ts
+import { readFile as readFile16 } from "node:fs/promises";
+import { join as join27 } from "node:path";
+
+// src/scaffold/names.ts
+import { existsSync as existsSync9 } from "node:fs";
+import { join as join26 } from "node:path";
+var KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+var MIN_NAME_LENGTH = 2;
+var MAX_NAME_LENGTH = 50;
+var RESERVED_FEATURE_NAME = "app";
+var KEBAB_RULE = "use lowercase letters, digits and single hyphens, start with a letter, 2 to 50 characters";
+function isKebabName(name) {
+  return KEBAB_NAME.test(name) && name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH;
+}
+function owningGatoModule(name, facts) {
+  for (const [key, entry2] of Object.entries(facts.state.modules)) {
+    const features = entry2.manifest.files.map(featureNameFromGlob);
+    if (key === name || features.includes(name)) {
+      return key;
+    }
+  }
+  return null;
+}
+async function newFeatureProblem(name, facts) {
+  if (name === RESERVED_FEATURE_NAME) {
+    return `Feature name "${name}" is reserved`;
+  }
+  const owner = owningGatoModule(name, facts);
+  if (owner !== null) {
+    return `Feature name "${name}" belongs to the GatoJS module ${owner}`;
+  }
+  if (Object.hasOwn(facts.state.projectModules, name)) {
+    return `Feature ${name} already exists in projectModules`;
+  }
+  const folder = `src/features/${name}`;
+  if (existsSync9(join26(facts.projectDir, folder))) {
+    return `Folder ${folder} already exists`;
+  }
+  return null;
+}
+async function featureNameProblem(name, facts, mode) {
+  if (!isKebabName(name)) {
+    return `Feature name "${name}": ${KEBAB_RULE}`;
+  }
+  if (mode === "new") {
+    return newFeatureProblem(name, facts);
+  }
+  if (Object.hasOwn(facts.state.projectModules, name)) {
+    return null;
+  }
+  return `Feature ${name} is not a project feature; run: npm run gato -- new feature ${name}`;
+}
+function capitalize(word) {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+function pascalCase(kebab) {
+  return kebab.split("-").map(capitalize).join("");
+}
+function displayName2(kebab) {
+  return capitalize(kebab.replaceAll("-", " "));
+}
+
+// src/scaffold/state-edit.ts
+var INITIAL_VERSION = "0.1.0";
+function addProjectModule(state, entry2) {
+  const manifest = moduleManifestSchema.parse({
+    name: entry2.name,
+    version: INITIAL_VERSION,
+    description: entry2.description,
+    files: entry2.files
+  });
+  return {
+    ...state,
+    projectModules: { ...state.projectModules, [entry2.name]: { manifest } }
+  };
+}
+
+// src/scaffold/templates/extension-points.ts
+var NEW_ENTRY_STABILITY = "experimental";
+var SECTIONS2 = ["nav", "commands"];
+function withEntries(section2, descriptions) {
+  const entries = { ...section2 };
+  for (const [id, description] of Object.entries(descriptions)) {
+    if (!Object.hasOwn(entries, id)) {
+      entries[id] = { stability: NEW_ENTRY_STABILITY, description };
+    }
+  }
+  return entries;
+}
+function addCatalogEntries(previous, input2) {
+  const catalog = previous === null ? {
+    stability: NEW_ENTRY_STABILITY,
+    description: displayName2(input2.feature)
+  } : JSON.parse(previous);
+  for (const section2 of SECTIONS2) {
+    const descriptions = input2[section2];
+    if (descriptions !== void 0) {
+      catalog[section2] = withEntries(catalog[section2], descriptions);
+    }
+  }
+  return `${JSON.stringify(catalog, null, 2)}
+`;
+}
+
+// src/scaffold/templates/i18n.ts
+function mergeMessages(existing, added, prefix, report) {
+  const merged = { ...existing };
+  for (const [key, text] of Object.entries(added)) {
+    const current = merged[key];
+    if (!Object.hasOwn(merged, key)) {
+      merged[key] = text;
+    } else if (typeof current === "object" && typeof text === "object") {
+      merged[key] = mergeMessages(current, text, `${prefix}${key}.`, report);
+    } else if (current !== text) {
+      report(`${prefix}${key}`, current);
+    }
+  }
+  return merged;
+}
+function addMessages(previous, path2, messages) {
+  const existing = JSON.parse(previous ?? "{}");
+  const skipped = [];
+  const merged = mergeMessages(existing, messages, "", (key, kept) => {
+    skipped.push({
+      path: path2,
+      reason: `key ${key} has different text: kept ${JSON.stringify(kept)}`
+    });
+  });
+  return { next: `${JSON.stringify(merged, null, 2)}
+`, skipped };
+}
+
+// src/scaffold/templates/module.ts
+var NAV_ORDER = 100;
+function navBlock(feature, icon) {
+  return `  nav: [
+    {
+      id: "${feature}.home",
+      href: "/${feature}",
+      labelKey: "nav",
+      icon: "${icon}",
+      order: ${NAV_ORDER},
+    },
+  ],
+`;
+}
+function moduleTemplate(input2) {
+  const nav = input2.withPage ? navBlock(input2.feature, input2.icon) : "  nav: [],\n";
+  return `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "${input2.feature}",
+${nav}  routePrefixes: ["/${input2.feature}"],
+  commands: [],
+});
+`;
+}
+
+// src/scaffold/templates/page.ts
+var PRINT_WIDTH = 80;
+function pageComponentName(feature) {
+  return `${pascalCase(feature)}Page`;
+}
+function fitsOnLine(line) {
+  return line.length <= PRINT_WIDTH;
+}
+function statement(callee, argument) {
+  const line = `  ${callee}(${argument});`;
+  return fitsOnLine(line) ? line : `  ${callee}(
+    ${argument},
+  );`;
+}
+function signature(component) {
+  const line = `export default async function ${component}({ params }: ${component}Props) {`;
+  return fitsOnLine(line) ? line : `export default async function ${component}({
+  params,
+}: ${component}Props) {`;
+}
+function pageTemplate(input2) {
+  const [routeSegment] = input2.segments;
+  const component = pageComponentName(routeSegment);
+  const feature = JSON.stringify(input2.feature);
+  return `import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/shared/components/page-header";
+import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+
+interface ${component}Props {
+  params: Promise<{ locale: string }>;
+}
+
+${signature(component)}
+  const { locale } = await params;
+  setRequestLocale(locale);
+${statement("await requireModuleAccess", feature)}
+${statement("const t = await getTranslations", feature)}
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t("${input2.titleKey}")} />
+      <p className="text-sm text-muted-foreground">{t("empty")}</p>
+    </div>
+  );
+}
+`;
+}
+
+// src/scaffold/kinds/feature.ts
+var DEFAULT_ICON = "box";
+var ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+var SOURCE_LOCALE3 = "en";
+function iconProblem(icon) {
+  return ICON_NAME.test(icon) ? null : `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
+}
+function featureMessages(feature, withPage) {
+  const name = displayName2(feature);
+  const texts = { title: name, empty: `No ${name.toLowerCase()} yet` };
+  return withPage ? { nav: name, ...texts } : texts;
+}
+var featureKind = {
+  name: "feature",
+  usage: "feature <name> [--icon <lucide-name>] [--no-page]",
+  positionals: ["feature"],
+  options: {
+    icon: { type: "string", default: DEFAULT_ICON },
+    "no-page": { type: "boolean", default: false }
+  },
+  async plan({ facts, positionals, values, distribution }) {
+    const [feature] = positionals;
+    const icon = String(values.icon);
+    const problems = [
+      await featureNameProblem(feature, facts, "new"),
+      iconProblem(icon)
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    const withPage = values["no-page"] !== true;
+    const featureDir = `src/features/${feature}`;
+    const pageDir = `src/app/[locale]/(app)/${feature}`;
+    const messages = featureMessages(feature, withPage);
+    const localeFiles = facts.state.locales.map((locale) => ({
+      locale,
+      path: `${featureDir}/i18n/${locale}.json`
+    }));
+    const creates = [
+      {
+        path: `${featureDir}/module.ts`,
+        content: moduleTemplate({ feature, icon, withPage })
+      },
+      ...localeFiles.map(({ path: path2 }) => ({
+        path: path2,
+        content: addMessages(null, path2, messages).next
+      })),
+      {
+        path: `${featureDir}/extension-points.json`,
+        content: addCatalogEntries(null, {
+          feature,
+          nav: withPage ? {
+            [`${feature}.home`]: `${displayName2(feature)} link in the sidebar`
+          } : void 0
+        })
+      }
+    ];
+    if (withPage) {
+      creates.push({
+        path: `${pageDir}/page.tsx`,
+        content: pageTemplate({
+          feature,
+          segments: [feature],
+          titleKey: "title",
+          query: null
+        })
+      });
+    }
+    const toTranslate = localeFiles.filter(({ locale }) => locale !== SOURCE_LOCALE3).map(({ path: path2 }) => ({ path: path2, keys: Object.keys(messages) }));
+    const files = withPage ? [`${featureDir}/**`, `${pageDir}/**`] : [`${featureDir}/**`];
+    const previousState = await readFile16(
+      join27(facts.projectDir, GATO_STATE_PATH),
+      "utf8"
+    );
+    const nextState2 = renderState(
+      addProjectModule(facts.state, {
+        name: feature,
+        description: displayName2(feature),
+        files
+      })
+    );
+    return {
+      creates,
+      edits: [
+        { path: GATO_STATE_PATH, previous: previousState, next: nextState2 }
+      ],
+      problems: [],
+      skipped: [],
+      toTranslate,
+      nextSteps: [
+        `${commandPrefix(distribution)} new model ${feature} <Name>`,
+        "npm run verify"
+      ],
+      tests: withPage ? [
+        {
+          kind: "page",
+          path: `${pageDir}/__tests__/page.test.tsx`,
+          subjects: [pageComponentName(feature)]
+        }
+      ] : [],
+      generate: true
+    };
+  }
+};
+
 // src/scaffold/kinds/index.ts
-var SCAFFOLD_KINDS = [];
+var SCAFFOLD_KINDS = [featureKind];
 
 // src/bin.ts
 var identity = {
@@ -28639,7 +28956,7 @@ var identity = {
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join26(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join28(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -28672,7 +28989,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join26(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join28(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),

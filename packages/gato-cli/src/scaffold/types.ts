@@ -30,6 +30,8 @@ export type ScaffoldPlan = {
   generate: boolean;
 };
 
+export type ScaffoldRefusal = { refused: string[] };
+
 export type ProjectFacts = {
   projectDir: string;
   state: GatoState;
@@ -47,7 +49,7 @@ export type ScaffoldKind = {
     positionals: string[];
     values: Record<string, string | boolean | undefined>;
     distribution: CliDistribution;
-  }): Promise<ScaffoldPlan>;
+  }): Promise<ScaffoldPlan | ScaffoldRefusal>;
 };
 
 export type ScaffoldReport =

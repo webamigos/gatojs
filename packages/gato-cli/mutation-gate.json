@@ -394,13 +394,6 @@
       "original": "{\n    return false;\n  }",
       "replacement": "{}",
       "reason": "equivalent: exists() then resolves to undefined, which the only caller (!(await exists(current))) treats like false"
-    },
-    {
-      "file": "src/scaffold/index.ts",
-      "mutator": "StringLiteral",
-      "original": "\"\\n\"",
-      "replacement": "\"\"",
-      "reason": "equivalent: a failed write returns exactly one problem (writePlan stops at the first failing step), so the separator of applied.problems.join never appears"
     }
   ]
 }
