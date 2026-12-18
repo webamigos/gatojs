@@ -1,0 +1,234 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { fc, test } from "@fast-check/vitest";
+import {
+  USER_IMAGE_MAX_LENGTH,
+  USER_NAME_MAX_LENGTH,
+  profileProblems,
+  userImageSchema,
+  userNameSchema,
+} from "../user-profile-rules";
+
+const CONTROL_CHARACTERS = [
+  "\u0000",
+  "\u0007",
+  "\u0008",
+  "\t",
+  "\n",
+  "\u000b",
+  "\u000c",
+  "\r",
+  "\u001b",
+  "\u001f",
+  "\u007f",
+  "\u0080",
+  "\u0085",
+  "\u009f",
+];
+
+const visibleCharacter = fc.constantFrom(
+  "a",
+  "Z",
+  "ł",
+  "Ż",
+  "é",
+  "-",
+  "'",
+  ".",
+  "0",
+  "名",
+);
+
+const characterWithoutControl = fc
+  .string({ unit: "binary", minLength: 1, maxLength: 1 })
+  .filter((value) => !/\p{Cc}/u.test(value));
+
+const nameWithoutControl = fc
+  .string({ unit: characterWithoutControl, minLength: 1, maxLength: 100 })
+  .filter((value) => value.length <= 100 && value.trim().length > 0);
+
+describe("profile limit constants", () => {
+  it("limits a name to 100 characters", () => {
+    expect(USER_NAME_MAX_LENGTH).toBe(100);
+  });
+
+  it("limits an image address to 2048 characters", () => {
+    expect(USER_IMAGE_MAX_LENGTH).toBe(2048);
+  });
+});
+
+describe("profileProblems for the name", () => {
+  it.each([
+    ["a short name", "Ann"],
+    ["a name of exactly 100 characters", "a".repeat(100)],
+    ["a name with spaces around it", " Ann "],
+    ["a single character", "A"],
+    ["a name with Polish letters", "Łucja Żółć"],
+    ["100 characters inside surrounding spaces", `   ${"a".repeat(100)}   `],
+  ])("accepts %s", (_label, name) => {
+    expect(profileProblems({ name })).toEqual([]);
+  });
+
+  it.each([
+    ["a name of 101 characters", "a".repeat(101)],
+    ["an empty name", ""],
+    ["a name made only of spaces", "   "],
+    ["a name with a line break inside", "Ann\nBob"],
+    ["a name with a bell character", "Ann\u0007"],
+    ["a name with a carriage return inside", "Ann\rBob"],
+    ["a name with a delete character", "Ann\u007fBob"],
+    ["a name with a next-line character", "Ann\u0085Bob"],
+    ["a name with a NUL character", "Ann\u0000Bob"],
+  ])("refuses %s", (_label, name) => {
+    expect(profileProblems({ name })).toEqual(["INVALID_NAME"]);
+  });
+
+  it.each([
+    ["a number", 42],
+    ["null", null],
+    ["an object", { first: "Ann" }],
+    ["an array", ["Ann"]],
+    ["a boolean", true],
+  ])("refuses %s instead of a string", (_label, name) => {
+    expect(profileProblems({ name })).toEqual(["INVALID_NAME"]);
+  });
+
+  it.each(CONTROL_CHARACTERS)(
+    "refuses the control character %j between two letters",
+    (control) => {
+      expect(profileProblems({ name: `An${control}na` })).toEqual([
+        "INVALID_NAME",
+      ]);
+    },
+  );
+});
+
+describe("profileProblems for the image", () => {
+  it.each([
+    ["null", null],
+    ["an https address", "https://cdn.example.com/a.png"],
+    [
+      "an https address of exactly 2048 characters",
+      `https://example.com/${"a".repeat(2028)}`,
+    ],
+  ])("accepts %s", (_label, image) => {
+    expect(profileProblems({ image })).toEqual([]);
+  });
+
+  it.each([
+    ["an http address", "http://cdn.example.com/a.png"],
+    ["a javascript address", "javascript:alert(1)"],
+    ["a data address", "data:image/png;base64,AAAA"],
+    ["an ftp address", "ftp://x"],
+    ["a scheme that only starts with https", "httpss://cdn.example.com/a.png"],
+    [
+      "an address with a user and a password",
+      "https://user:pass@example.com/a.png",
+    ],
+    ["an address with a user only", "https://user@example.com/a.png"],
+    ["an address with a password only", "https://:pass@example.com/a.png"],
+    [
+      "an https address of 2049 characters",
+      `https://example.com/${"a".repeat(2029)}`,
+    ],
+    ["an empty string", ""],
+    ["text that is not an address", "not a url"],
+    ["a number", 42],
+  ])("refuses %s", (_label, image) => {
+    expect(profileProblems({ image })).toEqual(["INVALID_IMAGE"]);
+  });
+});
+
+describe("profileProblems with several keys", () => {
+  it("reports the name and then the image", () => {
+    expect(profileProblems({ name: "", image: "ftp://x" })).toEqual([
+      "INVALID_NAME",
+      "INVALID_IMAGE",
+    ]);
+  });
+
+  it("checks nothing when no key is present", () => {
+    expect(profileProblems({})).toEqual([]);
+  });
+
+  it("reports only the image when the name is valid", () => {
+    expect(
+      profileProblems({ name: "Ann", image: "http://cdn.example.com/a.png" }),
+    ).toEqual(["INVALID_IMAGE"]);
+  });
+
+  it("reports only the name when the image is valid", () => {
+    expect(
+      profileProblems({
+        name: "a".repeat(101),
+        image: "https://cdn.example.com/a.png",
+      }),
+    ).toEqual(["INVALID_NAME"]);
+  });
+});
+
+describe("userNameSchema", () => {
+  it("returns the trimmed name", () => {
+    expect(userNameSchema.parse("  Anna  ")).toBe("Anna");
+  });
+
+  it("refuses a name of 101 characters", () => {
+    expect(userNameSchema.safeParse("a".repeat(101)).success).toBe(false);
+  });
+
+  it("refuses a name with a line break inside", () => {
+    expect(userNameSchema.safeParse("Ann\nBob").success).toBe(false);
+  });
+});
+
+describe("userImageSchema", () => {
+  it("accepts null", () => {
+    expect(userImageSchema.parse(null)).toBeNull();
+  });
+
+  it("accepts an https address", () => {
+    expect(userImageSchema.parse("https://cdn.example.com/a.png")).toBe(
+      "https://cdn.example.com/a.png",
+    );
+  });
+
+  it("refuses an http address", () => {
+    expect(
+      userImageSchema.safeParse("http://cdn.example.com/a.png").success,
+    ).toBe(false);
+  });
+});
+
+describe("profileProblems properties", () => {
+  test.prop([
+    fc.string({ maxLength: 40 }),
+    visibleCharacter,
+    fc.constantFrom(...CONTROL_CHARACTERS),
+    visibleCharacter,
+    fc.string({ maxLength: 40 }),
+  ])(
+    "a name with a control character inside is always refused",
+    (prefix, before, control, after, suffix) => {
+      expect(
+        profileProblems({
+          name: `${prefix}${before}${control}${after}${suffix}`,
+        }),
+      ).toContain("INVALID_NAME");
+    },
+  );
+
+  test.prop([nameWithoutControl])(
+    "a name of 1 to 100 characters without control characters that is not only spaces passes",
+    (name) => {
+      expect(profileProblems({ name })).toEqual([]);
+    },
+  );
+
+  test.prop([
+    fc
+      .string({ minLength: 101, maxLength: 300 })
+      .filter((value) => value.trim().length > 100),
+  ])("a name longer than 100 characters after trimming is refused", (name) => {
+    expect(profileProblems({ name })).toEqual(["INVALID_NAME"]);
+  });
+});

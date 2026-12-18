@@ -2,6 +2,7 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { tenantScopeExtension } from "@/shared/lib/tenant-scope/tenant-scope-extension";
+import { userProfileExtension } from "@/shared/lib/auth/user-profile-prisma-extension";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: ScopedPrismaClient | undefined;
@@ -22,7 +23,9 @@ function createPrismaClient() {
     connectionTimeoutMillis: 10_000,
     statement_timeout: 30_000,
   });
-  return createBaseClient(adapter).$extends(tenantScopeExtension);
+  return createBaseClient(adapter)
+    .$extends(tenantScopeExtension)
+    .$extends(userProfileExtension);
 }
 
 function parseParams(raw: string): unknown {

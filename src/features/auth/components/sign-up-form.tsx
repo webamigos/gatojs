@@ -72,7 +72,9 @@ export function SignUpForm({ invitationId }: SignUpFormProps) {
             />
             {errors.name && (
               <p className="text-xs text-destructive">
-                {t("error-name-required")}
+                {errors.name.type === "too_big"
+                  ? t("error-name-too-long")
+                  : t("error-name-required")}
               </p>
             )}
           </div>

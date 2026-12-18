@@ -22,6 +22,7 @@
   "email-placeholder": "john@company.com",
   "role-label": "Organization role",
   "error-name-required": "Enter a name",
+  "error-name-too-long": "Use at most 100 characters for the name",
   "error-invalid-email": "Invalid email address",
   "password-reset-note": "You do not set a password yourself - the user receives an email with a link to set their own.",
   "submitting": "Sending...",
