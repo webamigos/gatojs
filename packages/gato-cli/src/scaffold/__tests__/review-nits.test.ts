@@ -97,6 +97,19 @@ describe("addInputSchema: imports", () => {
     );
   });
 
+  it("adds a z import when zod is imported without z", () => {
+    const previous =
+      'import { type ZodType } from "zod";\n\nexport const createNoteSchema = {};\n';
+    expect(
+      addInputSchema(previous, {
+        schemaName: "archiveNotesSchema",
+        withId: false,
+      }),
+    ).toBe(
+      'import { type ZodType } from "zod";\nimport { z } from "zod";\n\nexport const createNoteSchema = {};\n\nexport const archiveNotesSchema = z.object({});\n',
+    );
+  });
+
   it("adds no import at all for a schema without an id next to a zod type import", () => {
     const previous =
       'import { z, type ZodType } from "zod";\n\nexport const createNoteSchema = z.object({});\n';

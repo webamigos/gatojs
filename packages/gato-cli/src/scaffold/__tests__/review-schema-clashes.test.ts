@@ -19,6 +19,45 @@ const ORGANIZATIONS_WITH_MODULE_SETUPS = `model Organization {
 }
 `;
 
+const ORGANIZATIONS_WITHOUT_NOTES = `model Organization {
+  id   String @id @default(uuid(7)) @db.Uuid
+  name String
+
+  @@map("organizations")
+}
+`;
+
+const ORGANIZATIONS_THEN_OTHER = `model Organization {
+  id   String @id @default(uuid(7)) @db.Uuid
+  name String
+
+  @@map("organizations")
+}
+
+model Other {
+  id    String @id @default(uuid(7)) @db.Uuid
+  notes Note[]
+
+  @@map("others")
+}
+`;
+
+const OTHER_THEN_ORGANIZATION = `model Other {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  @@map("others")
+}
+
+model Organization {
+  id           String @id @default(uuid(7)) @db.Uuid
+  name         String
+
+  moduleSetups ModuleSetup[]
+
+  @@map("organizations")
+}
+`;
+
 const LEGACY_WITH_TABLE = (table: string): string =>
   `model Legacy {
   id String @id @default(uuid(7)) @db.Uuid
@@ -80,6 +119,36 @@ describe("gato new model: a relation field Organization already declares", () =>
   });
 });
 
+describe("gato new model: a schema file with two models", () => {
+  it("does not clash when only the other model declares the field", async () => {
+    const dir = await makeDataProject({
+      notesPrisma: null,
+      files: { "prisma/schema/organizations.prisma": ORGANIZATIONS_THEN_OTHER },
+    });
+    const outcome = await runNew({
+      argv: ["model", "notes", "Note"],
+      projectDir: dir,
+      distribution: "bundle",
+      kinds: SCAFFOLD_KINDS,
+      runGenerate,
+    });
+    expect(outcome.stderr).toBe("");
+    expect(outcome.exitCode).toBe(0);
+  });
+
+  it("still finds the clash when Organization is the second block", async () => {
+    const dir = await makeDataProject({
+      notesPrisma: null,
+      files: { "prisma/schema/organizations.prisma": OTHER_THEN_ORGANIZATION },
+    });
+    await expectRefusal(
+      dir,
+      ["model", "notes", "ModuleSetup"],
+      "Relation field Organization.moduleSetups already exists in prisma/schema/organizations.prisma; pass another model name",
+    );
+  });
+});
+
 describe("gato new model: a table another model already maps", () => {
   it("refuses a --table that another model maps with @@map", async () => {
     const dir = await makeDataProject({
@@ -108,7 +177,10 @@ describe("gato new model: a table another model already maps", () => {
   it("allows a table no model maps", async () => {
     const dir = await makeDataProject({
       notesPrisma: null,
-      files: { "prisma/schema/legacy.prisma": LEGACY_WITH_TABLE("legacies") },
+      files: {
+        "prisma/schema/organizations.prisma": ORGANIZATIONS_WITHOUT_NOTES,
+        "prisma/schema/legacy.prisma": LEGACY_WITH_TABLE("legacies"),
+      },
     });
     const outcome = await runNew({
       argv: ["model", "notes", "Note", "--table", "note_items"],

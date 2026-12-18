@@ -87,6 +87,33 @@ describe("gato new page --query list: a reserved or unsafe row name", () => {
   });
 });
 
+describe("gato new page --query get: an item name equal to a route param", () => {
+  it("falls back to item so the param is not declared twice", async () => {
+    await writeProjectFile(
+      projectDir,
+      "src/features/notes/services/queries/get-note-query.ts",
+      "export async function getNoteQuery(id: string): Promise<Row | null> {\n  return null;\n}\n",
+    );
+    const outcome = await runNew({
+      argv: ["page", "notes", "notes/[note]", "--query", "get-note"],
+      projectDir,
+      distribution: "bundle",
+      kinds: SCAFFOLD_KINDS,
+      runGenerate,
+    });
+    expect(outcome.stderr).toBe("");
+    expect(outcome.exitCode).toBe(0);
+    const page = await readFile(
+      join(projectDir, "src/app/[locale]/(app)/notes/[note]/page.tsx"),
+      "utf8",
+    );
+    expect(page).toContain("const item = await getNoteQuery(note);");
+    expect(page).toContain("if (item === null) {");
+    expect(page).toContain("{item.id}");
+    expect(page.match(/\bconst note\b/g)).toBeNull();
+  });
+});
+
 describe("gato new page --query: a safe derived name stays", () => {
   it("keeps note for get-note", async () => {
     const page = await pageFor(
