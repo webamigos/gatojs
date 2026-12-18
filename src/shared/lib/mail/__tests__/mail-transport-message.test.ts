@@ -5,7 +5,7 @@ import { mailTransportMessage } from "@/shared/lib/mail/testing";
 describe("mailTransportMessage defaults", () => {
   it("returns the documented default message", () => {
     expect(mailTransportMessage().message).toEqual({
-      from: { address: "noreply@example.com", name: "Gato Project" },
+      from: { address: "noreply@example.com", name: "Example App" },
       to: "jan@example.com",
       subject: "Test message",
       html: "<p>Test message</p>",
@@ -51,7 +51,7 @@ describe("mailTransportMessage overrides", () => {
     expect(context.idempotencyKey).toBe("test-idempotency-key");
     expect(context.delivery).toBe("direct");
     expect(message).toEqual({
-      from: { address: "noreply@example.com", name: "Gato Project" },
+      from: { address: "noreply@example.com", name: "Example App" },
       to: "anna@example.com",
       subject: "Test message",
       html: "<p>Test message</p>",

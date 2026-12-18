@@ -26,7 +26,7 @@ describe("buildRawMailMessage", () => {
     expect(text).toContain("Auto-Submitted: auto-generated");
     expect(text).toContain("Subject: Test message");
     expect(text).toContain("To: jan@example.com");
-    expect(text).toContain("From: Gato Project <noreply@example.com>");
+    expect(text).toContain("From: Example App <noreply@example.com>");
   });
 
   it("writes every custom header it is given", async () => {
