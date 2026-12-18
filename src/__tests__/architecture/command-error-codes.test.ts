@@ -5,6 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CORE_MODULE_KEYS } from "@/test/core-modules";
+import { projectLocales } from "../../../scripts/lib/architecture/project-locales";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const featuresRoot = path.join(repoRoot, "src/features");
@@ -12,6 +13,7 @@ const appMessagesRoot = path.join(repoRoot, "src/app/messages");
 
 const stateFile = path.join(repoRoot, ".gato/state.json");
 const FEATURE_GLOB = /^src\/features\/([^/]+)\//;
+const LOCALE_FILE = /^([a-z]{2,3}(?:-[A-Za-z0-9]+)*)\.json$/;
 
 const ALLOWLIST: readonly string[] = [];
 
@@ -211,20 +213,41 @@ function errorKeys(messagesFile: string): string[] {
   ];
 }
 
+interface ParityGap {
+  dir: string;
+  key: string;
+  missingIn: string;
+}
+
+function localesWithFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => {
+      const locale = entry.isFile() ? LOCALE_FILE.exec(entry.name)?.[1] : null;
+      return locale ? [locale] : [];
+    })
+    .sort();
+}
+
 function findCodeParityGaps(
   messageDirs: string[],
-): { dir: string; key: string; missingIn: "pl" | "en" }[] {
+  locales: readonly string[],
+): ParityGap[] {
   return messageDirs.flatMap((dir) => {
-    const pl = errorKeys(path.join(dir, "pl.json"));
-    const en = errorKeys(path.join(dir, "en.json"));
-    return [
-      ...pl
-        .filter((key) => !en.includes(key))
-        .map((key) => ({ dir, key, missingIn: "en" as const })),
-      ...en
-        .filter((key) => !pl.includes(key))
-        .map((key) => ({ dir, key, missingIn: "pl" as const })),
-    ];
+    const compared = [...new Set([...locales, ...localesWithFiles(dir)])];
+    const keysByLocale = compared.map(
+      (locale) =>
+        [locale, errorKeys(path.join(dir, `${locale}.json`))] as const,
+    );
+    const allKeys = [...new Set(keysByLocale.flatMap(([, keys]) => keys))];
+    return keysByLocale.flatMap(([locale, keys]) =>
+      allKeys
+        .filter((key) => !keys.includes(key))
+        .map((key) => ({ dir, key, missingIn: locale })),
+    );
   });
 }
 
@@ -490,7 +513,7 @@ describe("command error guard scope from .gato/state.json", () => {
   });
 });
 
-describe("code parity between pl and en", () => {
+describe("code parity between the locale files of a message directory", () => {
   let dir: string;
 
   beforeEach(() => {
@@ -508,14 +531,14 @@ describe("code parity between pl and en", () => {
 
   it("fails a code present in pl.json and absent from en.json", () => {
     writeLocales({ errors: { "ban-failed": "Nie udało się" } }, { errors: {} });
-    expect(findCodeParityGaps([dir])).toEqual([
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([
       { dir, key: "errors.ban-failed", missingIn: "en" },
     ]);
   });
 
   it("fails a code present in en.json and absent from pl.json", () => {
     writeLocales({ errors: {} }, { errors: { "ban-failed": "Failed" } });
-    expect(findCodeParityGaps([dir])).toEqual([
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([
       { dir, key: "errors.ban-failed", missingIn: "pl" },
     ]);
   });
@@ -525,7 +548,7 @@ describe("code parity between pl and en", () => {
       { errors: { "ban-failed": "Nie udało się" } },
       { errors: { "ban-failed": "Failed" } },
     );
-    expect(findCodeParityGaps([dir])).toEqual([]);
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([]);
   });
 
   it("checks the core.errors namespace", () => {
@@ -533,14 +556,83 @@ describe("code parity between pl and en", () => {
       { core: { errors: { denied: "Brak uprawnień" } } },
       { core: { errors: {} } },
     );
-    expect(findCodeParityGaps([dir])).toEqual([
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([
       { dir, key: "core.errors.denied", missingIn: "en" },
     ]);
   });
 
   it("ignores a directory without an errors namespace", () => {
     writeLocales({ title: "x" }, { title: "y" });
-    expect(findCodeParityGaps([dir])).toEqual([]);
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([]);
+  });
+
+  function writeLocale(locale: string, messages: unknown) {
+    fs.writeFileSync(
+      path.join(dir, `${locale}.json`),
+      JSON.stringify(messages),
+    );
+  }
+
+  it("passes a directory with only en.json when the project's locales are en", () => {
+    writeLocale("en", { errors: { "create-note-failed": "Failed" } });
+    expect(findCodeParityGaps([dir], ["en"])).toEqual([]);
+  });
+
+  it("fails a directory with only en.json when the project's locales are pl and en", () => {
+    writeLocale("en", { errors: { "create-note-failed": "Failed" } });
+    expect(findCodeParityGaps([dir], ["pl", "en"])).toEqual([
+      { dir, key: "errors.create-note-failed", missingIn: "pl" },
+    ]);
+  });
+
+  it("fails a missing file of any project locale, not only pl", () => {
+    writeLocale("en", { errors: { "create-note-failed": "Failed" } });
+    expect(findCodeParityGaps([dir], ["en", "de"])).toEqual([
+      { dir, key: "errors.create-note-failed", missingIn: "de" },
+    ]);
+  });
+
+  it("fails a code that one project locale file lacks among three", () => {
+    writeLocale("en", { errors: { a: "A", b: "B" } });
+    writeLocale("de", { errors: { a: "A", b: "B" } });
+    writeLocale("fr", { errors: { a: "A" } });
+    expect(findCodeParityGaps([dir], ["en", "de", "fr"])).toEqual([
+      { dir, key: "errors.b", missingIn: "fr" },
+    ]);
+  });
+
+  it("still compares a pl.json that is present when pl is not a project locale", () => {
+    writeLocales(
+      { errors: { "ban-failed": "Nie udało się" } },
+      { errors: { denied: "Denied" } },
+    );
+    expect(findCodeParityGaps([dir], ["en"])).toEqual([
+      { dir, key: "errors.ban-failed", missingIn: "en" },
+      { dir, key: "errors.denied", missingIn: "pl" },
+    ]);
+  });
+
+  it("passes a present pl.json in sync with en.json when the project's locales are en", () => {
+    writeLocales(
+      { errors: { "ban-failed": "Nie udało się" } },
+      { errors: { "ban-failed": "Failed" } },
+    );
+    expect(findCodeParityGaps([dir], ["en"])).toEqual([]);
+  });
+
+  it("ignores JSON files that are not named after a locale", () => {
+    writeLocale("en", { errors: { a: "A" } });
+    fs.writeFileSync(
+      path.join(dir, "catalogue.json"),
+      JSON.stringify({ errors: { b: "B" } }),
+    );
+    expect(findCodeParityGaps([dir], ["en"])).toEqual([]);
+  });
+
+  it("reports nothing for a missing directory with no locale files", () => {
+    expect(
+      findCodeParityGaps([path.join(dir, "missing")], ["pl", "en"]),
+    ).toEqual([]);
   });
 });
 
@@ -561,7 +653,9 @@ describe("the repository", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("has the same error codes in pl and en everywhere", () => {
-    expect(findCodeParityGaps(realMessageDirs())).toEqual([]);
+  it("has the same error codes in every locale file of the project everywhere", () => {
+    expect(
+      findCodeParityGaps(realMessageDirs(), projectLocales(repoRoot).locales),
+    ).toEqual([]);
   });
 });
