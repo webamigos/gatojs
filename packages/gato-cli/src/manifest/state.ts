@@ -96,10 +96,7 @@ export function validateProjectModules(state: GatoState): void {
   }
 }
 
-export async function writeState(
-  projectDir: string,
-  state: GatoState,
-): Promise<void> {
+export function renderState(state: GatoState): string {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b)),
   );
@@ -111,26 +108,30 @@ export async function writeState(
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b)),
   );
+  return `${JSON.stringify(
+    {
+      gatoVersion: state.kitVersion,
+      gatoRepo: state.kitRepo,
+      gatoFormat: state.kitFormat,
+      project: state.project,
+      locales: state.locales,
+      defaultLocale: state.defaultLocale,
+      modules: sortedModules,
+      projectModules: sortedProjectModules,
+      ejected: sortedEjected,
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+export async function writeState(
+  projectDir: string,
+  state: GatoState,
+): Promise<void> {
   const target = join(projectDir, GATO_STATE_PATH);
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(
-    target,
-    `${JSON.stringify(
-      {
-        gatoVersion: state.kitVersion,
-        gatoRepo: state.kitRepo,
-        gatoFormat: state.kitFormat,
-        project: state.project,
-        locales: state.locales,
-        defaultLocale: state.defaultLocale,
-        modules: sortedModules,
-        projectModules: sortedProjectModules,
-        ejected: sortedEjected,
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  await writeFile(target, renderState(state));
 }
 
 export function installedModules(state: GatoState): ModuleManifest[] {

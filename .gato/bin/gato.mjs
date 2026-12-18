@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname10, join as join23, resolve as resolve8 } from "node:path";
+import { dirname as dirname12, join as join26, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -1982,14 +1982,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error62) {
-  const lines = [];
+  const lines2 = [];
   const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines.push(`\u2716 ${issue2.message}`);
+    lines2.push(`\u2716 ${issue2.message}`);
     if (issue2.path?.length)
-      lines.push(`  \u2192 at ${toDotPath(issue2.path)}`);
+      lines2.push(`  \u2192 at ${toDotPath(issue2.path)}`);
   }
-  return lines.join("\n");
+  return lines2.join("\n");
 }
 
 // ../../node_modules/zod/v4/core/parse.js
@@ -2824,9 +2824,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines2 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines2.map((x) => x.length - x.trimStart().length));
+    const dedented = lines2.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -5309,7 +5309,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve9) {
+function isRecursive(inst, stack, resolve10) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5319,7 +5319,7 @@ function isRecursive(inst, stack, resolve9) {
   let result = NONE;
   const check3 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve9);
+      const answer = isRecursive(child, stack, resolve10);
       if (answer > result)
         result = answer;
     }
@@ -5330,7 +5330,7 @@ function isRecursive(inst, stack, resolve9) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve9) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve10) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5394,7 +5394,7 @@ function isRecursive(inst, stack, resolve9) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve9 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve10 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -20414,6 +20414,28 @@ function parseEjectArgs(argv) {
     kit: optionalValue(values.source, "--source")
   };
 }
+function parseNewArgs(argv, kind) {
+  const { values, positionals } = parseOptions(argv, {
+    ...kind.options,
+    "dry-run": { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
+    "no-generate": { type: "boolean", default: false }
+  });
+  assertMaxPositionals(positionals, kind.positionals.length);
+  const {
+    "dry-run": dryRun,
+    json: json2,
+    "no-generate": noGenerate,
+    ...kindValues
+  } = values;
+  return {
+    positionals,
+    values: kindValues,
+    dryRun: dryRun === true,
+    json: json2 === true,
+    generate: noGenerate !== true
+  };
+}
 
 // src/locales/files.ts
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -20662,8 +20684,8 @@ async function planProjectFill(projectDir, state, overrides) {
 function previewReport(planned2) {
   return planned2.map(({ preview }) => preview);
 }
-function filledReport(lines) {
-  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
+function filledReport(lines2) {
+  return lines2.length === 0 ? [] : ["Filled from English:", ...lines2.map((line) => `  ${line}`)];
 }
 
 // src/commands/add.ts
@@ -20700,9 +20722,9 @@ function replaceRegion(content, file2, marker, body) {
   const startToken = `${region}:start`;
   const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
-  const lines = content.split(/\r?\n/);
-  const starts = indicesOf(lines, startToken);
-  const ends = indicesOf(lines, endToken);
+  const lines2 = content.split(/\r?\n/);
+  const starts = indicesOf(lines2, startToken);
+  const ends = indicesOf(lines2, endToken);
   const [start] = starts;
   const [end] = ends;
   if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
@@ -20716,13 +20738,13 @@ function replaceRegion(content, file2, marker, body) {
       `${file2}: content of region ${region} contains a region marker`
     );
   }
-  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
+  return [...lines2.slice(0, start + 1), ...bodyLines, ...lines2.slice(end)].join(
     eol
   );
 }
-function indicesOf(lines, token) {
+function indicesOf(lines2, token) {
   const found = [];
-  lines.forEach((line, index) => {
+  lines2.forEach((line, index) => {
     if (line.includes(token)) {
       found.push(index);
     }
@@ -20888,11 +20910,11 @@ async function renderRegionTarget(target, context) {
 // src/assemble/hash.ts
 var REGION_START = /(wa|gato):([^:\s]+):start/;
 function stripRegions(content) {
-  const lines = content.split("\n");
+  const lines2 = content.split("\n");
   const kept = [];
   let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
+  while (index < lines2.length) {
+    const line = lines2[index];
     kept.push(line);
     index += 1;
     const match = REGION_START.exec(line);
@@ -20900,13 +20922,13 @@ function stripRegions(content) {
       continue;
     }
     const endToken = `${match[1]}:${match[2]}:end`;
-    const end = lines.findIndex(
+    const end = lines2.findIndex(
       (candidate, position) => position >= index && candidate.includes(endToken)
     );
     if (end === -1) {
       continue;
     }
-    kept.push(lines[end]);
+    kept.push(lines2[end]);
     index = end + 1;
   }
   return kept.join("\n");
@@ -20980,9 +21002,9 @@ function serialize(packageJson) {
   return `${JSON.stringify(packageJson, null, 2)}
 `;
 }
-function sumDependencies(manifests, section) {
+function sumDependencies(manifests, section2) {
   return sortedKeys(
-    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
+    Object.assign({}, ...manifests.map((manifest) => manifest[section2]))
   );
 }
 function projectPackageJson(kitPackageJson, manifests, names) {
@@ -21004,23 +21026,23 @@ function withCliDependency(packageJson, value) {
 }
 function addDependencies(packageJson, manifest) {
   const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    if (Object.keys(manifest[section]).length === 0) {
+  for (const section2 of SECTIONS) {
+    if (Object.keys(manifest[section2]).length === 0) {
       continue;
     }
-    const existing = parsed[section] ?? {};
-    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
+    const existing = parsed[section2] ?? {};
+    parsed[section2] = sortedKeys({ ...manifest[section2], ...existing });
   }
   return serialize(parsed);
 }
 function dependencyConflicts(packageJson, manifest) {
   const parsed = JSON.parse(packageJson);
-  return SECTIONS.flatMap((section) => {
-    const existing = parsed[section] ?? {};
-    return Object.entries(manifest[section]).filter(
+  return SECTIONS.flatMap((section2) => {
+    const existing = parsed[section2] ?? {};
+    return Object.entries(manifest[section2]).filter(
       ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
     ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
-      section,
+      section: section2,
       name,
       project: existing[name],
       module: version2
@@ -21029,21 +21051,21 @@ function dependencyConflicts(packageJson, manifest) {
 }
 function removeDependencies(packageJson, removed, remaining) {
   const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    const existing = parsed[section];
+  for (const section2 of SECTIONS) {
+    const existing = parsed[section2];
     if (!existing) {
       continue;
     }
     const stillNeeded = new Set(
-      remaining.flatMap((manifest) => Object.keys(manifest[section]))
+      remaining.flatMap((manifest) => Object.keys(manifest[section2]))
     );
     const next = { ...existing };
-    for (const name of Object.keys(removed[section])) {
+    for (const name of Object.keys(removed[section2])) {
       if (!stillNeeded.has(name)) {
         delete next[name];
       }
     }
-    parsed[section] = next;
+    parsed[section2] = next;
   }
   return serialize(parsed);
 }
@@ -21483,7 +21505,7 @@ function validateProjectModules(state) {
     }
   }
 }
-async function writeState(projectDir, state) {
+function renderState(state) {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b))
   );
@@ -21495,27 +21517,27 @@ async function writeState(projectDir, state) {
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b))
   );
+  return `${JSON.stringify(
+    {
+      gatoVersion: state.kitVersion,
+      gatoRepo: state.kitRepo,
+      gatoFormat: state.kitFormat,
+      project: state.project,
+      locales: state.locales,
+      defaultLocale: state.defaultLocale,
+      modules: sortedModules,
+      projectModules: sortedProjectModules,
+      ejected: sortedEjected
+    },
+    null,
+    2
+  )}
+`;
+}
+async function writeState(projectDir, state) {
   const target = join6(projectDir, GATO_STATE_PATH);
   await mkdir4(dirname4(target), { recursive: true });
-  await writeFile3(
-    target,
-    `${JSON.stringify(
-      {
-        gatoVersion: state.kitVersion,
-        gatoRepo: state.kitRepo,
-        gatoFormat: state.kitFormat,
-        project: state.project,
-        locales: state.locales,
-        defaultLocale: state.defaultLocale,
-        modules: sortedModules,
-        projectModules: sortedProjectModules,
-        ejected: sortedEjected
-      },
-      null,
-      2
-    )}
-`
-  );
+  await writeFile3(target, renderState(state));
 }
 function installedModules(state) {
   return Object.entries(state.modules).sort(([a], [b]) => compareModuleNames(a, b)).map(([, entry2]) => entry2.manifest);
@@ -23508,11 +23530,11 @@ function agentsReport(input2) {
       (name) => `no Claude link for ${name}; run npm run gato -- skills link`
     )
   ];
-  const lines = [...problems, ...warnings];
+  const lines2 = [...problems, ...warnings];
   return {
     exitCode: problems.length === 0 ? 0 : 1,
     lines: [
-      ...problems.length === 0 && warnings.length === 0 ? ["Agent setup: no problems"] : lines,
+      ...problems.length === 0 && warnings.length === 0 ? ["Agent setup: no problems"] : lines2,
       TASK_MODE_LINE
     ]
   };
@@ -23994,7 +24016,7 @@ function ejectedLine(entry2) {
 }
 function doctorFilesReport(report, { mode, cli }) {
   const problems = report.modified.length + report.deleted.length + report.staleEjected.length;
-  const lines = [
+  const lines2 = [
     ...report.modified.flatMap((path2) => [
       `  modified  ${path2}`,
       ...nextSteps2(path2, cli)
@@ -24008,7 +24030,7 @@ function doctorFilesReport(report, { mode, cli }) {
       (path2) => `  stale     ${path2}: no longer a GatoJS file; remove it from ejected in .gato/state.json`
     )
   ];
-  if (lines.length === 0) {
+  if (lines2.length === 0) {
     return { exitCode: 0, lines: ["GatoJS files: no changes"] };
   }
   const footer = problems === 0 ? [] : [
@@ -24019,7 +24041,7 @@ function doctorFilesReport(report, { mode, cli }) {
   ] : [];
   return {
     exitCode: mode === "block" && problems > 0 ? 1 : 0,
-    lines: ["GatoJS files:", ...lines, ...footer, ...warning]
+    lines: ["GatoJS files:", ...lines2, ...footer, ...warning]
   };
 }
 async function readIfExists5(path2) {
@@ -24057,13 +24079,13 @@ async function doctorFiles(options) {
     state,
     readProject: async (path2) => readIfExists5(await insideProject(projectDir, path2))
   });
-  const { exitCode, lines } = doctorFilesReport(report, {
+  const { exitCode, lines: lines2 } = doctorFilesReport(report, {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli
   });
   const coreMismatches = coreRangeMismatches(state);
   options.log(targetEnvReportLine(options.env ?? process.env));
-  lines.forEach((line) => options.log(line));
+  lines2.forEach((line) => options.log(line));
   coreMismatches.forEach((line) => options.log(line));
   return { exitCode: coreMismatches.length > 0 ? 1 : exitCode };
 }
@@ -24137,7 +24159,7 @@ async function doctorJobs(options) {
       ...password === void 0 ? {} : { password }
     });
   }
-  const lines = jobsDoctorLines({
+  const lines2 = jobsDoctorLines({
     jobsInstalled,
     scheduleFiles,
     redisUrl,
@@ -24145,7 +24167,7 @@ async function doctorJobs(options) {
     redis,
     now
   });
-  const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines;
+  const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines2;
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
 }
@@ -24197,14 +24219,14 @@ async function doctorAgents(options) {
     await insideProject(projectDir, AGENT_SKILLS_DIR)
   ) ?? [];
   const skillLinks = await linkedSkillNames(projectDir, skillDirs);
-  const { exitCode, lines } = agentsReport({
+  const { exitCode, lines: lines2 } = agentsReport({
     phase: phase === null ? null : phase.toString("utf8").trim(),
     settings: parseSettings(settings),
     skillDirs,
     skillLinks,
     agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength
   });
-  lines.forEach((line) => options.log(line));
+  lines2.forEach((line) => options.log(line));
   return { exitCode };
 }
 
@@ -24374,8 +24396,8 @@ function migratePrettierIgnore(content) {
     return `${DEVTOOLS_FILE2}
 `;
   }
-  const lines = content.split("\n");
-  if (lines.some(
+  const lines2 = content.split("\n");
+  if (lines2.some(
     (line) => line === DEVTOOLS_FILE2 || line === `${DEVTOOLS_FILE2}\r`
   )) {
     return content;
@@ -24388,21 +24410,21 @@ function migrateEslintIgnores(content) {
   if (content.includes(`"${DEVTOOLS_FILE2}"`)) {
     return content;
   }
-  const lines = content.split("\n");
-  const openingAt = lines.findIndex(
+  const lines2 = content.split("\n");
+  const openingAt = lines2.findIndex(
     (line) => GLOBAL_IGNORES_OPENING.test(line)
   );
   if (openingAt === -1) {
     return content;
   }
   const [, indent2, carriageReturn] = GLOBAL_IGNORES_OPENING.exec(
-    lines[openingAt]
+    lines2[openingAt]
   );
   const entry2 = `${indent2}  "${DEVTOOLS_FILE2}",${carriageReturn}`;
   return [
-    ...lines.slice(0, openingAt + 1),
+    ...lines2.slice(0, openingAt + 1),
     entry2,
-    ...lines.slice(openingAt + 1)
+    ...lines2.slice(openingAt + 1)
   ].join("\n");
 }
 
@@ -24956,11 +24978,11 @@ async function mergeFile(input2) {
       });
       return { content: stdout, conflicts: 0 };
     } catch (error62) {
-      const failure2 = error62;
-      if (typeof failure2.code === "number" && failure2.code <= MAX_CONFLICT_EXIT_CODE && Buffer.isBuffer(failure2.stdout)) {
-        return { content: failure2.stdout, conflicts: failure2.code };
+      const failure3 = error62;
+      if (typeof failure3.code === "number" && failure3.code <= MAX_CONFLICT_EXIT_CODE && Buffer.isBuffer(failure3.stdout)) {
+        return { content: failure3.stdout, conflicts: failure3.code };
       }
-      const stderr = failure2.stderr.toString("utf8").trim();
+      const stderr = failure3.stderr.toString("utf8").trim();
       throw new Error(`git merge-file: ${stderr || String(error62)}`, {
         cause: error62
       });
@@ -26517,9 +26539,9 @@ function useRef(val) {
 function useKeypress(userHandler) {
   const signal = useRef(userHandler);
   signal.current = userHandler;
-  const [failure2, setFailure] = useState(void 0);
-  if (failure2)
-    throw failure2.error;
+  const [failure3, setFailure] = useState(void 0);
+  if (failure3)
+    throw failure3.error;
   useEffect((rl) => {
     let ignore = false;
     const fail = (error62) => {
@@ -26968,8 +26990,8 @@ function usePagination({ items, active, renderItem, pageSize, loop = true }) {
   let bufferPointer = activeItemPosition + activeItem.length;
   let itemPointer = bound(active + 1);
   while (bufferPointer < pageSize && !itemVisited.has(itemPointer) && (loop && renderedLength > pageSize ? itemPointer !== active : itemPointer > active)) {
-    const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(0, pageSize - bufferPointer);
+    const lines2 = renderItemAtIndex(itemPointer);
+    const linesToAdd = lines2.slice(0, pageSize - bufferPointer);
     pageBuffer.splice(bufferPointer, linesToAdd.length, ...linesToAdd);
     itemVisited.add(itemPointer);
     bufferPointer += linesToAdd.length;
@@ -26978,8 +27000,8 @@ function usePagination({ items, active, renderItem, pageSize, loop = true }) {
   bufferPointer = activeItemPosition - 1;
   itemPointer = bound(active - 1);
   while (bufferPointer >= 0 && !itemVisited.has(itemPointer) && (loop && renderedLength > pageSize ? itemPointer !== active : itemPointer < active)) {
-    const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(Math.max(0, lines.length - bufferPointer - 1));
+    const lines2 = renderItemAtIndex(itemPointer);
+    const linesToAdd = lines2.slice(Math.max(0, lines2.length - bufferPointer - 1));
     pageBuffer.splice(bufferPointer - linesToAdd.length + 1, linesToAdd.length, ...linesToAdd);
     itemVisited.add(itemPointer);
     bufferPointer -= linesToAdd.length;
@@ -26994,13 +27016,13 @@ import { AsyncResource as AsyncResource3 } from "node:async_hooks";
 
 // ../../node_modules/@inquirer/core/node_modules/@inquirer/type/dist/utils.js
 function withResolver() {
-  let resolve9;
+  let resolve10;
   let reject;
   const promise2 = new Promise((res, rej) => {
-    resolve9 = res;
+    resolve10 = res;
     reject = rej;
   });
-  return { promise: promise2, resolve: resolve9, reject };
+  return { promise: promise2, resolve: resolve10, reject };
 }
 
 // ../../node_modules/@inquirer/core/dist/lib/create-prompt.js
@@ -27274,7 +27296,7 @@ var cursorTo = (x, y) => {
   return `${ESC2}${x + 1}G`;
 };
 var eraseLine = ESC2 + "2K";
-var eraseLines = (lines) => lines > 0 ? (eraseLine + cursorUp(1)).repeat(lines - 1) + eraseLine + cursorLeft : "";
+var eraseLines = (lines2) => lines2 > 0 ? (eraseLine + cursorUp(1)).repeat(lines2 - 1) + eraseLine + cursorLeft : "";
 
 // ../../node_modules/@inquirer/core/dist/lib/screen-manager.js
 var height = (content) => content.split("\n").length;
@@ -27382,7 +27404,7 @@ function createPrompt(view) {
     });
     output2.mute();
     const screen = new ScreenManager(rl);
-    const { promise: promise2, resolve: resolve9, reject } = withResolver();
+    const { promise: promise2, resolve: resolve10, reject } = withResolver();
     return withHooks(rl, (cycle) => {
       const clearEffects = AsyncResource3.bind(() => effectScheduler.clearAll());
       const settlePrompt = (settle2) => {
@@ -27393,7 +27415,7 @@ function createPrompt(view) {
           reject(error62);
         }
       };
-      const resolvePrompt = (value) => settlePrompt(() => resolve9(value));
+      const resolvePrompt = (value) => settlePrompt(() => resolve10(value));
       const rejectPrompt = (error62) => settlePrompt(() => reject(error62));
       const promptPromise = Object.assign(promise2.finally(() => {
         cleanups.forEach((cleanup) => cleanup());
@@ -27666,7 +27688,7 @@ var dist_default4 = createPrompt((config2, done) => {
     keys.push([shortcuts.invert, "invert"]);
   keys.push(["\u23CE", "submit"]);
   const helpLine = theme.style.keysHelpTip(keys);
-  const lines = [
+  const lines2 = [
     [prefix, message].filter(Boolean).join(" "),
     page,
     " ",
@@ -27674,7 +27696,7 @@ var dist_default4 = createPrompt((config2, done) => {
     errorMsg ? theme.style.error(errorMsg) : "",
     helpLine
   ].filter(Boolean).join("\n").trimEnd();
-  return `${lines}${cursorHide}`;
+  return `${lines2}${cursorHide}`;
 });
 
 // ../../node_modules/@inquirer/select/dist/index.js
@@ -27840,7 +27862,7 @@ var dist_default5 = createPrompt((config2, done) => {
     return [prefix, message, theme.style.answer(selectedChoice.short)].filter(Boolean).join(" ");
   }
   const { description } = selectedChoice;
-  const lines = [
+  const lines2 = [
     [prefix, message].filter(Boolean).join(" "),
     page,
     " ",
@@ -27848,7 +27870,7 @@ var dist_default5 = createPrompt((config2, done) => {
     errorMsg ? theme.style.error(errorMsg) : "",
     helpLine
   ].filter(Boolean).join("\n").trimEnd();
-  return `${lines}${cursorHide}`;
+  return `${lines2}${cursorHide}`;
 });
 
 // src/process/prompter.ts
@@ -27861,14 +27883,14 @@ function assertTerminal() {
 }
 async function readAnswer(question) {
   assertTerminal();
-  const lines = createInterface2({
+  const lines2 = createInterface2({
     input: process.stdin,
     output: process.stdout
   });
   try {
-    return (await lines.question(question)).trim();
+    return (await lines2.question(question)).trim();
   } finally {
-    lines.close();
+    lines2.close();
   }
 }
 async function promptOrAbort(prompt) {
@@ -27928,12 +27950,12 @@ var readlinePrompter = {
 
 // src/process/runner.ts
 import { spawn } from "node:child_process";
-var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
+var spawnRunner = (command, args, cwd) => new Promise((resolve10, reject) => {
   const child = spawn(command, args, { cwd, stdio: "inherit" });
   child.on("error", reject);
   child.on("close", (code) => {
     if (code === 0) {
-      resolve9();
+      resolve10();
       return;
     }
     reject(
@@ -28135,7 +28157,8 @@ var COMMANDS = [
   "generate",
   "locales",
   "doctor",
-  "eject"
+  "eject",
+  "new"
 ];
 function usage(distribution) {
   const name = commandPrefix(distribution);
@@ -28149,6 +28172,7 @@ function usage(distribution) {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
+    `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28221,6 +28245,392 @@ function cliDependency(input2) {
   return input2.distribution === "npm" ? `^${input2.version}` : null;
 }
 
+// src/scaffold/apply.ts
+import { existsSync as existsSync7 } from "node:fs";
+import * as nodeFs from "node:fs/promises";
+import { dirname as dirname11, join as join24 } from "node:path";
+
+// src/scaffold/paths.ts
+import { lstat as lstat4, realpath as realpath3 } from "node:fs/promises";
+import { dirname as dirname10, isAbsolute, join as join23, relative as relative5, resolve as resolve8, sep as sep5 } from "node:path";
+var TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+function isTestPath(path2) {
+  return TEST_PATH.test(path2.replaceAll("\\", "/"));
+}
+function leavesDirectory(relativePath) {
+  return relativePath.split(sep5)[0] === ".." || isAbsolute(relativePath);
+}
+async function exists4(path2) {
+  try {
+    await lstat4(path2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function nearestExisting(path2) {
+  let current = path2;
+  while (!await exists4(current)) {
+    current = dirname10(current);
+  }
+  return current;
+}
+async function resolvedTarget(absolute) {
+  const existing = await nearestExisting(absolute);
+  try {
+    return join23(await realpath3(existing), relative5(existing, absolute));
+  } catch {
+    return null;
+  }
+}
+function toPosix(path2) {
+  return path2.split(sep5).join("/");
+}
+function ownershipProblem(facts, candidates, path2) {
+  for (const candidate of candidates) {
+    const owner = facts.gatoFiles.get(candidate);
+    if (owner !== void 0) {
+      return `Refusing to write a GatoJS file: ${path2} (owned by ${owner})`;
+    }
+    if (facts.generatedFiles.includes(candidate)) {
+      return `Refusing to write a generated file: ${path2} (run npm run gato -- generate instead)`;
+    }
+    if (REGION_FILES.includes(candidate)) {
+      return `Refusing to write a file with GatoJS regions: ${path2} (run npm run gato -- generate instead)`;
+    }
+    if (isTestPath(candidate)) {
+      return `Refusing to write a test file: ${path2} (tests are written by the test-writer)`;
+    }
+  }
+  return null;
+}
+async function targetProblems(facts, path2) {
+  const projectDir = resolve8(facts.projectDir);
+  const absolute = resolve8(projectDir, path2);
+  if (leavesDirectory(relative5(projectDir, absolute))) {
+    return [`Refusing to write outside the project: ${path2}`];
+  }
+  const realProject = await realpath3(projectDir);
+  const real = await resolvedTarget(absolute);
+  if (real === null) {
+    return [`Refusing to write through a broken symbolic link: ${path2}`];
+  }
+  const realRelative = relative5(realProject, real);
+  if (leavesDirectory(realRelative)) {
+    return [
+      `Refusing to write outside the project: ${path2} resolves to ${real}`
+    ];
+  }
+  const candidates = [
+    toPosix(relative5(projectDir, absolute)),
+    toPosix(realRelative)
+  ];
+  const problem = ownershipProblem(facts, candidates, path2);
+  return problem === null ? [] : [problem];
+}
+
+// src/scaffold/apply.ts
+var NODE_FS = nodeFs;
+async function editProblem(facts, edit, fs) {
+  let current;
+  try {
+    current = await fs.readFile(join24(facts.projectDir, edit.path), "utf8");
+  } catch {
+    return `File to update is missing: ${edit.path}`;
+  }
+  return current === edit.previous ? null : `File changed since the plan was made: ${edit.path}`;
+}
+async function validatePlan(facts, plan, fs) {
+  const problems = [];
+  for (const edit of plan.edits) {
+    const pathProblems = await targetProblems(facts, edit.path);
+    const problem = pathProblems.length > 0 ? null : await editProblem(facts, edit, fs);
+    problems.push(...pathProblems, ...problem === null ? [] : [problem]);
+  }
+  for (const create2 of plan.creates) {
+    problems.push(...await targetProblems(facts, create2.path));
+    if (existsSync7(join24(facts.projectDir, create2.path))) {
+      problems.push(`File exists: ${create2.path}`);
+    }
+  }
+  return problems;
+}
+function outermostMissingDirectory(projectDir, path2) {
+  let missing = null;
+  let current = dirname11(path2);
+  while (!existsSync7(join24(projectDir, current))) {
+    missing = current;
+    current = dirname11(current);
+  }
+  return missing;
+}
+async function rollback(facts, written, fs) {
+  const failed = [];
+  const attempt = async (path2, step) => {
+    try {
+      await step();
+    } catch {
+      failed.push(path2);
+    }
+  };
+  for (const file2 of written.files.filter(
+    (path2) => existsSync7(join24(facts.projectDir, path2))
+  )) {
+    await attempt(file2, () => fs.rm(join24(facts.projectDir, file2)));
+  }
+  for (const directory of written.directories) {
+    await attempt(
+      directory,
+      () => fs.rm(join24(facts.projectDir, directory), { recursive: true })
+    );
+  }
+  for (const edit of written.edits) {
+    await attempt(
+      edit.path,
+      () => fs.writeFile(join24(facts.projectDir, edit.path), edit.previous)
+    );
+  }
+  return failed;
+}
+function writeFailure(path2, error62, failed) {
+  const reason = error62 instanceof Error ? error62.message : String(error62);
+  const outcome = failed.length === 0 ? "the run was rolled back" : `Rollback failed; restore these paths by hand: ${failed.join(", ")}`;
+  return `Could not write ${path2}: ${reason}; ${outcome}`;
+}
+function writeSteps(facts, plan, fs, written) {
+  const editSteps = plan.edits.map((edit) => ({
+    path: edit.path,
+    run: async () => {
+      written.edits.push(edit);
+      await fs.writeFile(join24(facts.projectDir, edit.path), edit.next);
+    }
+  }));
+  const createSteps = plan.creates.map((create2) => ({
+    path: create2.path,
+    run: async () => {
+      const directory = outermostMissingDirectory(
+        facts.projectDir,
+        create2.path
+      );
+      if (directory !== null) {
+        written.directories.push(directory);
+      }
+      await fs.mkdir(join24(facts.projectDir, dirname11(create2.path)), {
+        recursive: true
+      });
+      written.files.push(create2.path);
+      await fs.writeFile(join24(facts.projectDir, create2.path), create2.content);
+    }
+  }));
+  return [...editSteps, ...createSteps];
+}
+async function writePlan(facts, plan, fs) {
+  const written = { edits: [], files: [], directories: [] };
+  for (const step of writeSteps(facts, plan, fs, written)) {
+    try {
+      await step.run();
+    } catch (error62) {
+      const failed = await rollback(facts, written, fs);
+      return {
+        problems: [writeFailure(step.path, error62, failed)],
+        writeFailed: true
+      };
+    }
+  }
+  return { problems: [] };
+}
+async function applyPlan(facts, plan, options) {
+  const fs = options.fs ?? NODE_FS;
+  const problems = await validatePlan(facts, plan, fs);
+  if (problems.length > 0 || options.dryRun) {
+    return { problems };
+  }
+  return writePlan(facts, plan, fs);
+}
+
+// src/scaffold/project.ts
+import { existsSync as existsSync8 } from "node:fs";
+import { join as join25 } from "node:path";
+var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module";
+var ScaffoldRefusal = class extends Error {
+  name = "ScaffoldRefusal";
+};
+function refusalOutsideProject(projectDir) {
+  if (existsSync8(join25(projectDir, "gato", "gato.json"))) {
+    return GATOJS_REPOSITORY_MESSAGE;
+  }
+  if (!existsSync8(join25(projectDir, GATO_STATE_PATH))) {
+    return `No ${GATO_STATE_PATH} here: run gato new inside a GatoJS project`;
+  }
+  return null;
+}
+async function readProjectFacts(projectDir) {
+  const refusal = refusalOutsideProject(projectDir);
+  if (refusal !== null) {
+    throw new ScaffoldRefusal(refusal);
+  }
+  const state = await readState(projectDir);
+  const gatoFiles = /* @__PURE__ */ new Map();
+  for (const [key, entry2] of Object.entries(state.modules)) {
+    for (const file2 of Object.keys(entry2.files)) {
+      gatoFiles.set(file2, key);
+    }
+  }
+  return { projectDir, state, gatoFiles, generatedFiles: GENERATED_FILES };
+}
+
+// src/scaffold/report.ts
+function lines(items) {
+  return items.map((item) => `${item}
+`).join("");
+}
+function section(title, items) {
+  return items.length === 0 ? "" : `
+${title}
+${lines(items.map((item) => `  ${item}`))}`;
+}
+function refusalText(problems) {
+  return `Nothing was written:
+${lines(problems.map((problem) => `- ${problem}`))}`;
+}
+function humanReport(report) {
+  if (!report.ok) {
+    return { stdout: "", stderr: refusalText(report.problems) };
+  }
+  const [create2, update2] = report.dryRun ? ["would create", "would update"] : ["created", "updated"];
+  const stdout = [
+    lines(report.created.map((path2) => `${create2} ${path2}`)),
+    lines(report.updated.map((path2) => `${update2} ${path2}`)),
+    section(
+      "Skipped:",
+      report.skipped.map(({ path: path2, reason }) => `${path2}: ${reason}`)
+    ),
+    section(
+      "Translate these keys:",
+      report.toTranslate.map(({ path: path2, keys }) => `${path2}: ${keys.join(", ")}`)
+    ),
+    section("Next steps:", report.nextSteps),
+    section(
+      "Tests for the test-writer:",
+      report.tests.map(
+        ({ kind, path: path2, subjects }) => `${kind} ${path2}: ${subjects.join(", ")}`
+      )
+    )
+  ].join("");
+  return { stdout, stderr: "" };
+}
+function jsonReport(report) {
+  return `${JSON.stringify(report)}
+`;
+}
+
+// src/scaffold/index.ts
+function messageOf(error62) {
+  return error62 instanceof Error ? error62.message : String(error62);
+}
+function errorOutcome(message) {
+  return { exitCode: 1, stdout: "", stderr: `${message}
+` };
+}
+function printed(report, json2) {
+  const exitCode = report.ok ? 0 : 1;
+  if (json2) {
+    return { exitCode, stdout: jsonReport(report), stderr: "" };
+  }
+  return { exitCode, ...humanReport(report) };
+}
+function failure2(message, json2) {
+  if (json2) {
+    return printed({ ok: false, problems: [message] }, true);
+  }
+  return errorOutcome(message);
+}
+async function projectFacts(projectDir) {
+  try {
+    return await readProjectFacts(projectDir);
+  } catch (error62) {
+    return messageOf(error62);
+  }
+}
+function chooseKind(argv, kinds) {
+  const names = kinds.map((kind) => kind.name).join(", ");
+  const [name] = argv;
+  if (name === void 0) {
+    return `Specify what to create: ${names}`;
+  }
+  return kinds.find((kind) => kind.name === name) ?? `Unknown kind: ${name}. Kinds: ${names}`;
+}
+async function runNew(input2) {
+  const wantsJson = input2.argv.includes("--json");
+  const facts = await projectFacts(input2.projectDir);
+  if (typeof facts === "string") {
+    return printed({ ok: false, problems: [facts] }, wantsJson);
+  }
+  const kind = chooseKind(input2.argv, input2.kinds);
+  if (typeof kind === "string") {
+    return errorOutcome(kind);
+  }
+  let parsed;
+  try {
+    parsed = parseNewArgs(input2.argv.slice(1), kind);
+  } catch (error62) {
+    return errorOutcome(messageOf(error62));
+  }
+  const missing = kind.positionals.find(
+    (_, index) => parsed.positionals[index] === void 0
+  );
+  if (missing !== void 0) {
+    return errorOutcome(`Specify the ${missing}`);
+  }
+  const plan = await kind.plan({
+    facts,
+    positionals: parsed.positionals,
+    values: parsed.values,
+    distribution: input2.distribution
+  });
+  if (plan.problems.length > 0) {
+    return printed({ ok: false, problems: plan.problems }, parsed.json);
+  }
+  const applied = await applyPlan(facts, plan, {
+    dryRun: parsed.dryRun,
+    fs: input2.fs
+  });
+  if (applied.writeFailed === true) {
+    return failure2(applied.problems.join("\n"), parsed.json);
+  }
+  if (applied.problems.length > 0) {
+    return printed({ ok: false, problems: applied.problems }, parsed.json);
+  }
+  const generateCommand = `${commandPrefix(input2.distribution)} generate`;
+  const runsGenerate = plan.generate && parsed.generate && !parsed.dryRun;
+  const deferredGenerate = plan.generate && !parsed.generate;
+  const report = {
+    ok: true,
+    dryRun: parsed.dryRun,
+    created: plan.creates.map(({ path: path2 }) => path2),
+    updated: plan.edits.map(({ path: path2 }) => path2),
+    skipped: plan.skipped,
+    toTranslate: plan.toTranslate,
+    nextSteps: deferredGenerate ? [generateCommand, ...plan.nextSteps] : plan.nextSteps,
+    tests: plan.tests
+  };
+  const outcome = printed(report, parsed.json);
+  if (!runsGenerate) {
+    return outcome;
+  }
+  try {
+    await input2.runGenerate(input2.projectDir);
+  } catch (error62) {
+    const message = `Files written; gato generate failed: ${messageOf(error62)}. Fix it and run ${generateCommand}`;
+    return parsed.json ? failure2(message, true) : { exitCode: 1, stdout: outcome.stdout, stderr: `${message}
+` };
+  }
+  return outcome;
+}
+
+// src/scaffold/kinds/index.ts
+var SCAFFOLD_KINDS = [];
+
 // src/bin.ts
 var identity = {
   distribution: "bundle",
@@ -28229,7 +28639,7 @@ var identity = {
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join26(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -28262,7 +28672,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join26(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -28284,7 +28694,7 @@ function printSkillLinks(report) {
   return info.length + warnings.length > 0;
 }
 function bundleKitDir() {
-  return resolve8(dirname10(fileURLToPath(import.meta.url)), "../..");
+  return resolve9(dirname12(fileURLToPath(import.meta.url)), "../..");
 }
 async function main(argv) {
   const meta3 = runMetaCommand(argv, identity);
@@ -28389,11 +28799,23 @@ async function main(argv) {
     });
     return exitCode;
   }
+  if (command === "new") {
+    const outcome = await runNew({
+      argv: argv.slice(1),
+      projectDir: process.cwd(),
+      distribution: identity.distribution,
+      kinds: SCAFFOLD_KINDS,
+      runGenerate: (dir) => generate(dir).then(() => void 0)
+    });
+    process.stdout.write(outcome.stdout);
+    process.stderr.write(outcome.stderr);
+    return outcome.exitCode;
+  }
   if (command === "create") {
     const { kit, cliSource, ...parsed } = parseCreateArgs(argv.slice(1));
     await create({
       ...parsed,
-      cliSource: cliSource === null ? null : resolve8(cliSource),
+      cliSource: cliSource === null ? null : resolve9(cliSource),
       cliDependency: cliDependency({
         distribution: identity.distribution,
         version: identity.version,
@@ -28403,7 +28825,7 @@ async function main(argv) {
       kitDir: createKitDir({
         kitFlag: kit,
         distribution: identity.distribution,
-        bundleDir: dirname10(fileURLToPath(import.meta.url))
+        bundleDir: dirname12(fileURLToPath(import.meta.url))
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,
