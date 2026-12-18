@@ -258,6 +258,40 @@ describe("profileRulesPlugin on /update-user", () => {
   });
 });
 
+describe("profileRulesPlugin error messages", () => {
+  it("refuses a bad name with the fixed English message", async () => {
+    const headers = await signUpAnn();
+
+    const error = await rejection(
+      auth.api.updateUser({ body: { name: NAME_OF_101 }, headers }),
+    );
+
+    expect(error).toMatchObject({
+      body: {
+        code: "INVALID_NAME",
+        message:
+          "The name must be 1 to 100 characters long and must not contain control characters.",
+      },
+    });
+  });
+
+  it("refuses a bad image with the fixed English message", async () => {
+    const headers = await signUpAnn();
+
+    const error = await rejection(
+      auth.api.updateUser({ body: { image: "javascript:alert(1)" }, headers }),
+    );
+
+    expect(error).toMatchObject({
+      body: {
+        code: "INVALID_IMAGE",
+        message:
+          "The image must be an https:// address of at most 2048 characters.",
+      },
+    });
+  });
+});
+
 describe("profileRulesPlugin after a widening module plugin", () => {
   it("refuses a valid 100-character name that a module hook widened to 101", async () => {
     const instance = buildAuth(db, [wideningPlugin, profileRulesPlugin]);

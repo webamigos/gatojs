@@ -30,6 +30,33 @@ const client = new PrismaClient({
   .$extends(userProfileExtension)
   .$extends(terminalExtension);
 
+describe("userProfileExtension registration", () => {
+  it("registers a Prisma extension named user-profile-rules", () => {
+    const baseClient = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString:
+          "postgresql://nobody:nobody@127.0.0.1:1/unreachable_test",
+      }),
+    });
+    let registered: unknown;
+    const recordingClient = {
+      _runtimeDataModel: (
+        baseClient as unknown as { _runtimeDataModel: unknown }
+      )._runtimeDataModel,
+      $extends: (extension: unknown) => {
+        registered = extension;
+        return extension;
+      },
+    };
+
+    (userProfileExtension as unknown as (client: unknown) => unknown)(
+      recordingClient,
+    );
+
+    expect(registered).toMatchObject({ name: "user-profile-rules" });
+  });
+});
+
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
