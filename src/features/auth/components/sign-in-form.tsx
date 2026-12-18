@@ -23,7 +23,7 @@ import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MethodsSection } from "./methods-section";
 
-interface SignInFormProps {
+export interface SignInFormProps {
   next?: string;
   slots?: AuthFormSlots;
   signUpOpen?: boolean;

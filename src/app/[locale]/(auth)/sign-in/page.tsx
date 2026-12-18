@@ -4,7 +4,7 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
-import { SignInForm } from "@/features/auth/components/sign-in-form";
+import { OverridableSignInForm } from "@/features/auth/components/overridable-forms";
 
 interface SignInPageProps {
   params: Promise<{ locale: string }>;
@@ -20,7 +20,8 @@ export default async function SignInPage({
   const { next: rawNext } = await searchParams;
   const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
   return (
-    <SignInForm
+    <OverridableSignInForm
+      viewer={viewer}
       next={next}
       signUpOpen={env.AUTH_PUBLIC_SIGNUP}
       slots={{

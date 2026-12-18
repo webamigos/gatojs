@@ -23,7 +23,7 @@ import {
 } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
 
-interface ForgotPasswordFormProps {
+export interface ForgotPasswordFormProps {
   slots?: AuthFormSlots;
 }
 

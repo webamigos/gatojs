@@ -4,20 +4,26 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
-import { ResetPasswordForm } from "@/features/auth/components/reset-password-form";
+import { OverridableResetPasswordForm } from "@/features/auth/components/overridable-forms";
 
 interface ResetPasswordPageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
 }
 
 export default async function ResetPasswordPage({
   params,
+  searchParams,
 }: ResetPasswordPageProps) {
   const { locale } = await params;
   const viewer = authPageViewer();
+  const { token: rawToken } = await searchParams;
+  const token = Array.isArray(rawToken) ? rawToken[0] : rawToken;
   return (
     <Suspense fallback={null}>
-      <ResetPasswordForm
+      <OverridableResetPasswordForm
+        viewer={viewer}
+        token={token}
         slots={{
           header: hasVisibleContributions("auth.reset-password.header") ? (
             <Slot

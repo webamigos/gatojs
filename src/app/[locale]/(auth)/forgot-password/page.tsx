@@ -3,7 +3,7 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
-import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-form";
+import { OverridableForgotPasswordForm } from "@/features/auth/components/overridable-forms";
 
 interface ForgotPasswordPageProps {
   params: Promise<{ locale: string }>;
@@ -15,7 +15,8 @@ export default async function ForgotPasswordPage({
   const { locale } = await params;
   const viewer = authPageViewer();
   return (
-    <ForgotPasswordForm
+    <OverridableForgotPasswordForm
+      viewer={viewer}
       slots={{
         header: hasVisibleContributions("auth.forgot-password.header") ? (
           <Slot
