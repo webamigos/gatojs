@@ -18,7 +18,7 @@ export { LOCALE_CODE, localeCodeProblem } from "./locale-code.js";
 
 export type StorageProvider = "local" | "s3";
 
-export type MailProvider = "smtp" | "resend" | "console";
+export type MailProvider = "smtp" | "resend" | "ses" | "console";
 
 export type CreateCliArgs = {
   kind: "create";
@@ -46,6 +46,7 @@ export type CreateCliArgs = {
   smtpUser: string | null;
   smtpPass: string | null;
   resendApiKey: string | null;
+  sesRegion: string | null;
 };
 
 export type CliArgs = { kind: "help" } | { kind: "version" } | CreateCliArgs;
@@ -66,13 +67,14 @@ export const USAGE = [
   "  --s3-endpoint <url>          S3 endpoint (default http://localhost:9000, local MinIO)",
   "  --s3-access-key-id <id>      S3 access key id",
   "  --s3-secret-access-key <key> S3 secret access key",
-  "  --mail-provider <smtp|resend|console>",
+  "  --mail-provider <smtp|resend|ses|console>",
   "                               how the app sends mail (default smtp: local mailpit)",
   "  --smtp-host <host>           SMTP relay host (default 127.0.0.1, local mailpit)",
   "  --smtp-port <port>           SMTP relay port (default 587)",
   "  --smtp-user <user>           SMTP user (none = no authentication)",
   "  --smtp-pass <pass>           SMTP password",
   "  --resend-api-key <key>       Resend API key",
+  "  --ses-region <region>        Amazon SES region (with --mail-provider ses)",
   "",
   "Steps:",
   "  --yes                        accept defaults, ask nothing",
@@ -120,7 +122,7 @@ const SMTP_FLAGS = [
   "smtp-user",
   "smtp-pass",
 ] as const;
-const MAIL_PROVIDERS: readonly string[] = ["smtp", "resend", "console"];
+const MAIL_PROVIDERS: readonly string[] = ["smtp", "resend", "ses", "console"];
 
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
@@ -140,6 +142,7 @@ const OPTIONS = {
   "smtp-user": { type: "string" },
   "smtp-pass": { type: "string" },
   "resend-api-key": { type: "string" },
+  "ses-region": { type: "string" },
   yes: { type: "boolean" },
   setup: { type: "boolean" },
   "skip-docker": { type: "boolean" },
@@ -302,7 +305,7 @@ function isMailProvider(value: string): value is MailProvider {
 
 function envValue(
   values: Values,
-  flag: (typeof SMTP_FLAGS)[number] | "resend-api-key",
+  flag: (typeof SMTP_FLAGS)[number] | "resend-api-key" | "ses-region",
   label: string,
 ): string | null {
   return checked(values[flag], `--${flag}`, (value) =>
@@ -331,10 +334,11 @@ function parseMail(
   | "smtpUser"
   | "smtpPass"
   | "resendApiKey"
+  | "sesRegion"
 > {
   const provider = values["mail-provider"];
   if (provider !== undefined && !isMailProvider(provider)) {
-    throw new Error("--mail-provider: use smtp, resend or console");
+    throw new Error("--mail-provider: use smtp, resend, ses or console");
   }
   for (const flag of SMTP_FLAGS) {
     if (values[flag] !== undefined && provider !== "smtp") {
@@ -344,6 +348,12 @@ function parseMail(
   if (values["resend-api-key"] !== undefined && provider !== "resend") {
     throw new Error("--resend-api-key needs --mail-provider resend");
   }
+  if (values["ses-region"] !== undefined && provider !== "ses") {
+    throw new Error("--ses-region needs --mail-provider ses");
+  }
+  if (values["ses-region"] === "") {
+    throw new Error(missingValue("--ses-region"));
+  }
   return {
     mailProvider: provider ?? null,
     smtpHost: envValue(values, "smtp-host", "SMTP host"),
@@ -351,6 +361,7 @@ function parseMail(
     smtpUser: envValue(values, "smtp-user", "SMTP user"),
     smtpPass: envValue(values, "smtp-pass", "SMTP password"),
     resendApiKey: envValue(values, "resend-api-key", "Resend API key"),
+    sesRegion: envValue(values, "ses-region", "SES region"),
   };
 }
 
@@ -361,6 +372,11 @@ function assertMailCredentials(args: CreateCliArgs): void {
   if (args.mailProvider === "resend" && args.resendApiKey === null) {
     throw new Error(
       "--mail-provider resend needs --resend-api-key (or drop --yes to be asked)",
+    );
+  }
+  if (args.mailProvider === "ses" && args.sesRegion === null) {
+    throw new Error(
+      "--mail-provider ses needs --ses-region (or drop --yes to be asked)",
     );
   }
   if (args.smtpUser !== null && args.smtpPass === null) {

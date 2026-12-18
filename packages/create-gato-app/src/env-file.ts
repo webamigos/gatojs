@@ -79,6 +79,9 @@ function mailValues(mail: MailAnswer): Record<string, string> {
       SMTP_URL: "",
     };
   }
+  if (mail.provider === "ses") {
+    return { MAIL_PROVIDER: "ses", SES_REGION: mail.region, SMTP_URL: "" };
+  }
   if (mail.localMailpit) {
     return {};
   }

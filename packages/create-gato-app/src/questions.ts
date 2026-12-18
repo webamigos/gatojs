@@ -1,5 +1,6 @@
 import type { CreateCliArgs, MailProvider, StorageProvider } from "./args.js";
 import { defaultLocaleProblem, listOf, localesProblem } from "./locale-code.js";
+import { mailModules } from "./mail-modules.js";
 import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
@@ -70,6 +71,7 @@ export type MailAnswer =
       pass: string | null;
     }
   | { provider: "resend"; apiKey: string }
+  | { provider: "ses"; region: string }
   | { provider: "console" };
 
 export type Answers = {
@@ -335,6 +337,11 @@ async function askMailProvider({
       },
       { value: "resend", label: "resend", hint: "Resend API key" },
       {
+        value: "ses",
+        label: "ses",
+        hint: "Amazon SES over the AWS API, IAM role or AWS keys",
+      },
+      {
         value: "console",
         label: "console",
         hint: "send nothing, log emails to the console",
@@ -419,6 +426,21 @@ async function askSmtp(context: Context): Promise<MailAnswer> {
   return { provider: "smtp", localMailpit: false, host, port, user, pass };
 }
 
+const DEFAULT_SES_REGION = "us-east-1";
+
+async function askSes(context: Context): Promise<MailAnswer> {
+  if (context.args.sesRegion !== null) {
+    return { provider: "ses", region: context.args.sesRegion };
+  }
+  const region = await context.prompter.text({
+    message: "SES region",
+    defaultValue: DEFAULT_SES_REGION,
+    placeholder: DEFAULT_SES_REGION,
+    validate: (value) => optionalEnvValue("SES region", value),
+  });
+  return { provider: "ses", region: region.trim() || DEFAULT_SES_REGION };
+}
+
 async function askMail(context: Context): Promise<MailAnswer> {
   const provider = await askMailProvider(context);
   if (provider === "console") {
@@ -426,6 +448,9 @@ async function askMail(context: Context): Promise<MailAnswer> {
   }
   if (provider === "smtp") {
     return askSmtp(context);
+  }
+  if (provider === "ses") {
+    return askSes(context);
   }
   const apiKey =
     context.args.resendApiKey ??
@@ -473,7 +498,13 @@ export async function collectAnswers(input: {
   const mail = await askMail(context);
   const setup = await askSetup(context);
   return {
-    modules,
+    modules: [
+      ...modules,
+      ...mailModules(
+        mail,
+        input.modules.map((module) => module.name),
+      ).filter((name) => !modules.includes(name)),
+    ],
     locales,
     defaultLocale,
     title,

@@ -27,6 +27,7 @@ const DEFAULTS: CreateCliArgs = {
   smtpUser: null,
   smtpPass: null,
   resendApiKey: null,
+  sesRegion: null,
 };
 
 describe("parseCliArgs: pomoc i wersja", () => {
@@ -587,7 +588,7 @@ describe("parseCliArgs: wszystkie flagi razem", () => {
 });
 
 describe("parseCliArgs: mail", () => {
-  it.each(["smtp", "resend", "console"])(
+  it.each(["smtp", "resend", "ses", "console"])(
     "--mail-provider %s sets mailProvider",
     (value) => {
       expect(parseCliArgs(["my-app", "--mail-provider", value])).toStrictEqual({
@@ -603,11 +604,11 @@ describe("parseCliArgs: mail", () => {
     });
   });
 
-  it.each(["sendgrid", "SMTP", "ses", "smtp,resend"])(
+  it.each(["sendgrid", "postmark", "SMTP", "SES", "smtp,resend"])(
     "--mail-provider %j is rejected",
     (value) => {
       expect(() => parseCliArgs(["my-app", "--mail-provider", value])).toThrow(
-        "--mail-provider: use smtp, resend or console",
+        "--mail-provider: use smtp, resend, ses or console",
       );
     },
   );
@@ -858,7 +859,8 @@ describe("parseCliArgs: mail", () => {
 describe("USAGE", () => {
   it("describes every mail flag with its value", () => {
     for (const line of [
-      "--mail-provider <smtp|resend|console>",
+      "--mail-provider <smtp|resend|ses|console>",
+      "--ses-region <region>",
       "--smtp-host <host>",
       "--smtp-port <port>",
       "--smtp-user <user>",
@@ -1103,5 +1105,119 @@ describe("USAGE: GatoJS wording", () => {
     expect(USAGE).toMatch(/^ {2}--gato-version <x\.y\.z>/m);
     expect(USAGE).not.toMatch(/--kit(?![a-z])/);
     expect(USAGE).not.toContain("--kit-version");
+  });
+});
+
+describe("parseCliArgs: ses", () => {
+  it("keeps the SES region", () => {
+    expect(
+      parseCliArgs([
+        "my-app",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "eu-west-1",
+      ]),
+    ).toStrictEqual({
+      ...DEFAULTS,
+      mailProvider: "ses",
+      sesRegion: "eu-west-1",
+    });
+  });
+
+  it("--yes --mail-provider ses with a region is accepted", () => {
+    expect(
+      parseCliArgs([
+        "my-app",
+        "--yes",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "eu-west-1",
+      ]),
+    ).toMatchObject({ yes: true, mailProvider: "ses", sesRegion: "eu-west-1" });
+  });
+
+  it("--yes --mail-provider ses without --ses-region is rejected", () => {
+    expect(() =>
+      parseCliArgs(["my-app", "--yes", "--mail-provider", "ses"]),
+    ).toThrow(
+      "--mail-provider ses needs --ses-region (or drop --yes to be asked)",
+    );
+  });
+
+  it("--mail-provider ses without --yes leaves the region to the question", () => {
+    expect(parseCliArgs(["my-app", "--mail-provider", "ses"])).toStrictEqual({
+      ...DEFAULTS,
+      mailProvider: "ses",
+    });
+  });
+
+  it.each([["smtp"], ["resend"], ["console"]])(
+    "--ses-region with --mail-provider %s is rejected",
+    (provider) => {
+      expect(() =>
+        parseCliArgs([
+          "my-app",
+          "--mail-provider",
+          provider,
+          "--ses-region",
+          "eu-west-1",
+        ]),
+      ).toThrow("--ses-region needs --mail-provider ses");
+    },
+  );
+
+  it("--ses-region without --mail-provider is rejected", () => {
+    expect(() => parseCliArgs(["my-app", "--ses-region", "eu-west-1"])).toThrow(
+      "--ses-region needs --mail-provider ses",
+    );
+  });
+
+  it("an SES region unsafe in .env is rejected with the flag", () => {
+    expect(() =>
+      parseCliArgs([
+        "my-app",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "eu west",
+      ]),
+    ).toThrow(/^--ses-region: /);
+  });
+
+  it("an empty --ses-region is rejected", () => {
+    expect(() =>
+      parseCliArgs(["my-app", "--mail-provider", "ses", "--ses-region", ""]),
+    ).toThrow("--ses-region needs a value");
+  });
+
+  it("--yes --mail-provider ses needs no AWS keys", () => {
+    expect(
+      parseCliArgs([
+        "my-app",
+        "--yes",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "us-east-1",
+      ]),
+    ).toMatchObject({ smtpUser: null, smtpPass: null, resendApiKey: null });
+  });
+});
+
+describe("parseCliArgs: ses region label", () => {
+  it("an unsafe --ses-region is rejected with the flag and the SES region label", () => {
+    expect(() =>
+      parseCliArgs([
+        "my-app",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "eu west",
+      ]),
+    ).toThrow(
+      "--ses-region: SES region: no spaces, quotes, backslashes, #, $ or backticks",
+    );
   });
 });

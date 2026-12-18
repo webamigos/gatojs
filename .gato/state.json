@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.118.1",
+  "gatoVersion": "0.118.2",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 20,
   "project": {
@@ -117,6 +117,7 @@
           ".github/workflows/e2e.yml",
           ".github/workflows/helm.yml",
           ".github/workflows/mutation.yml",
+          ".github/workflows/pr-title.yml",
           ".github/workflows/security-audit.yml",
           ".github/workflows/security-secret-scan.yml",
           ".github/workflows/workflow-lint.yml",

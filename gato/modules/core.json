@@ -20,6 +20,7 @@
     ".github/workflows/e2e.yml",
     ".github/workflows/helm.yml",
     ".github/workflows/mutation.yml",
+    ".github/workflows/pr-title.yml",
     ".github/workflows/security-audit.yml",
     ".github/workflows/security-secret-scan.yml",
     ".github/workflows/workflow-lint.yml",
