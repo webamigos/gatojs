@@ -14,6 +14,7 @@
     "packages/create-gato-app/**",
     "packages/*/dist/**",
     "gato/**",
+    "scripts/gato/ci/scaffold-fixture/**",
     "docs/**",
     ".gato/**",
     ".superpowers/**",
