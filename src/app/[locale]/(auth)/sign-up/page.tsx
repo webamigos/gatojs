@@ -1,5 +1,10 @@
 import { redirect } from "@/i18n/routing";
 import { SignUpForm } from "@/features/auth/components/sign-up-form";
+import { Slot } from "@/shared/components/slot";
+import {
+  authPageViewer,
+  hasVisibleContributions,
+} from "@/features/auth/lib/anonymous-slots";
 import { env } from "@/env";
 
 interface SignUpPageProps {
@@ -12,13 +17,47 @@ export default async function SignUpPage({
   searchParams,
 }: SignUpPageProps) {
   const { locale } = await params;
+  const viewer = authPageViewer();
   const { invitationId } = await searchParams;
-  const invitation =
-    typeof invitationId === "string" ? invitationId : undefined;
+  const invitation = Array.isArray(invitationId)
+    ? invitationId[0]
+    : invitationId;
 
   if (!env.AUTH_PUBLIC_SIGNUP && !invitation) {
     redirect({ href: "/sign-in", locale });
   }
 
-  return <SignUpForm invitationId={invitation} />;
+  return (
+    <SignUpForm
+      invitationId={invitation}
+      slots={{
+        header: hasVisibleContributions("auth.sign-up.header") ? (
+          <Slot
+            id="auth.sign-up.header"
+            context={{ locale, invitationId: invitation }}
+            viewer={viewer}
+          />
+        ) : undefined,
+        footer: hasVisibleContributions("auth.sign-up.footer") ? (
+          <Slot
+            id="auth.sign-up.footer"
+            context={{ locale, invitationId: invitation }}
+            viewer={viewer}
+          />
+        ) : undefined,
+        methods: hasVisibleContributions("auth.methods") ? (
+          <Slot
+            id="auth.methods"
+            context={{
+              locale,
+              mode: "sign-up",
+              invitationId: invitation,
+              next: undefined,
+            }}
+            viewer={viewer}
+          />
+        ) : undefined,
+      }}
+    />
+  );
 }

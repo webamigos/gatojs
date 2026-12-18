@@ -19,12 +19,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { signUpSchema, type SignUpValues } from "../contracts/auth.schemas";
+import type { AuthFormSlots } from "./auth-form-slots";
+import { MethodsSection } from "./methods-section";
 
 interface SignUpFormProps {
   invitationId?: string;
+  slots?: AuthFormSlots;
 }
 
-export function SignUpForm({ invitationId }: SignUpFormProps) {
+export function SignUpForm({ invitationId, slots }: SignUpFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
@@ -62,6 +65,7 @@ export function SignUpForm({ invitationId }: SignUpFormProps) {
         <CardDescription>{t("sign-up-description")}</CardDescription>
       </CardHeader>
       <CardContent>
+        {slots?.header}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">{t("name")}</Label>
@@ -117,6 +121,8 @@ export function SignUpForm({ invitationId }: SignUpFormProps) {
             </Link>
           </p>
         </form>
+        {slots?.methods && <MethodsSection>{slots.methods}</MethodsSection>}
+        {slots?.footer}
       </CardContent>
     </Card>
   );

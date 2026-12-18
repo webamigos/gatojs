@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
-const { mockSignInForm } = vi.hoisted(() => ({ mockSignInForm: vi.fn() }));
+const { mockSignInForm, moduleSlots } = vi.hoisted(() => ({
+  mockSignInForm: vi.fn(),
+  moduleSlots: [] as Record<string, unknown>[],
+}));
+
+vi.mock("@/modules.generated", () => ({ moduleSlots }));
+vi.mock("@/modules.data.generated", () => ({ modules: [] }));
+vi.mock("@/env", () => ({
+  env: { MULTI_ORG: false, AUTH_PUBLIC_SIGNUP: true },
+}));
 
 vi.mock("@/features/auth/components/sign-in-form", () => ({
   SignInForm: (props: { next?: string }) => {
@@ -14,6 +23,7 @@ import SignInPage from "../page";
 
 async function renderPage(searchParams: Record<string, string | string[]>) {
   const page = await SignInPage({
+    params: Promise.resolve({ locale: "pl" }),
     searchParams: Promise.resolve(searchParams),
   });
   return render(page);

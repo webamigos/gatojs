@@ -21,12 +21,14 @@ import {
   resetPasswordSchema,
   type ResetPasswordValues,
 } from "../contracts/auth.schemas";
+import type { AuthFormSlots } from "./auth-form-slots";
 
 interface PasswordTokenFormProps {
   title: string;
   description: string;
   expiredTitle: string;
   expiredDescription: string;
+  slots?: AuthFormSlots;
 }
 
 export function PasswordTokenForm({
@@ -34,6 +36,7 @@ export function PasswordTokenForm({
   description,
   expiredTitle,
   expiredDescription,
+  slots,
 }: PasswordTokenFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -95,6 +98,7 @@ export function PasswordTokenForm({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
+        {slots?.header}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="password">{t("new-password")}</Label>
@@ -130,6 +134,7 @@ export function PasswordTokenForm({
             {isSubmitting ? tc("saving") : t("save-password")}
           </Button>
         </form>
+        {slots?.footer}
       </CardContent>
     </Card>
   );

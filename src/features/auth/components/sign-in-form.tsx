@@ -20,12 +20,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
+import type { AuthFormSlots } from "./auth-form-slots";
+import { MethodsSection } from "./methods-section";
 
 interface SignInFormProps {
   next?: string;
+  slots?: AuthFormSlots;
+  signUpOpen?: boolean;
 }
 
-export function SignInForm({ next }: SignInFormProps) {
+export function SignInForm({ next, slots, signUpOpen }: SignInFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
@@ -61,6 +65,7 @@ export function SignInForm({ next }: SignInFormProps) {
         <CardDescription>{t("sign-in-description")}</CardDescription>
       </CardHeader>
       <CardContent>
+        {slots?.header}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">{t("email")}</Label>
@@ -102,7 +107,17 @@ export function SignInForm({ next }: SignInFormProps) {
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? t("signing-in") : t("sign-in-submit")}
           </Button>
+          {signUpOpen && (
+            <p className="text-sm text-center text-muted-foreground">
+              {t("no-account")}{" "}
+              <Link href="/sign-up" className="text-primary underline">
+                {t("sign-up-submit")}
+              </Link>
+            </p>
+          )}
         </form>
+        {slots?.methods && <MethodsSection>{slots.methods}</MethodsSection>}
+        {slots?.footer}
       </CardContent>
     </Card>
   );
