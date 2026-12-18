@@ -269,6 +269,11 @@ jobs:
             exit "$status"
           fi
 
+      - name: Scaffold every kind
+        if: matrix.combo.name == 'core'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: bash "$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-smoke.sh"
+
       - name: Self-hosted stack is in the project
         working-directory: ${{ runner.temp }}/matrix-app
         env:
