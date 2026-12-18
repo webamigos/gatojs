@@ -29,6 +29,8 @@ import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
 import { readSourceManifests } from "./source/config.js";
 import { resolveSource } from "./source/fetch.js";
+import { runNew } from "./scaffold/index.js";
+import { SCAFFOLD_KINDS } from "./scaffold/kinds/index.js";
 import { GATO_STATE_PATH, readState } from "./manifest/state.js";
 import {
   cliDependency,
@@ -214,6 +216,18 @@ async function main(argv: string[]): Promise<number> {
       cliVersion: identity.version,
     });
     return exitCode;
+  }
+  if (command === "new") {
+    const outcome = await runNew({
+      argv: argv.slice(1),
+      projectDir: process.cwd(),
+      distribution: identity.distribution,
+      kinds: SCAFFOLD_KINDS,
+      runGenerate: (dir) => generate(dir).then(() => undefined),
+    });
+    process.stdout.write(outcome.stdout);
+    process.stderr.write(outcome.stderr);
+    return outcome.exitCode;
   }
   if (command === "create") {
     const { kit, cliSource, ...parsed } = parseCreateArgs(argv.slice(1));
