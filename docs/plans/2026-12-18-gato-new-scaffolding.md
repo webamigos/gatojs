@@ -2,6 +2,8 @@
 
 Spec: [`2026-12-18-gato-new-scaffolding.md`](../specs/2026-12-18-gato-new-scaffolding.md) (decided by the owner on 2026-12-18: D1 to D16 and open questions 1 to 5 as recommended; the command is `gato new`). Base: `origin/main` at `1af561b1` (GatoJS 0.119.0, core 0.74.0, `packages/gato-cli` 0.35.0, `create-gato-app` 0.6.0 pinning `gato-cli` 0.35.0, `gatoFormat` 21, latest ADR on `main` 102; ADR 101 is reserved by the user events plan and ADR 103 and 104 by the DX 5 plan, so this plan uses ADR 105 as the spec does). Task mode: strict (the GatoJS repository has `gato/gato.json`).
 
+Status: accepted; open questions 1 to 14 decided by the owner on 2026-12-18, as proposed. Tasks: todo.
+
 Integration branch: `feat/gato-new`, created from `origin/main` before T1. Each task is one branch and one PR into it. Why an integration branch: every merge to `main` is released (semantic-release), and a release with `gato new` but no kinds, or with kinds but a skill that does not name them, would ship a half feature in the core bundle. Versions are bumped once, in T7.
 
 ## Who this plan is for
@@ -317,9 +319,9 @@ Seams:
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
-Done when: behaviors green, bundle rebuilt, and in a created project `new feature notes`, `new model notes Note`, `npx prisma migrate dev --name add-note` and `npm run verify` pass.
+Done when: behaviors green, bundle rebuilt, and in a created project `new feature notes`, `new model notes Note`, `npx prisma migrate dev --name add-note`, `npm run db:generate` and `npm run verify` pass (`migrate dev` does not regenerate the Prisma Client in Prisma 7, so without `db:generate` the typecheck runs against a client with no `prisma.note`).
 
-How to verify yourself: in `/tmp/try-gato` (T2), start the database (`docker compose up -d db`), run the four commands above, then open `prisma/schema/organizations.prisma`: the `gato:relations` region holds `notes Note[]`.
+How to verify yourself: in `/tmp/try-gato` (T2, which already ran `new feature notes`), start the database (`docker compose up -d db`), run the other four commands above, then open `prisma/schema/organizations.prisma`: the `gato:relations` region holds `notes Note[]`.
 
 ## T5. `gato new page`
 
@@ -417,7 +419,7 @@ Fixture: `P2` = `P` after `new feature notes` and `new model notes Note`.
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill; the `gato-security-review` skill (generated tenant code).
 
-Done when: behaviors green, bundle rebuilt, and in a created project the eight commands of the T6 list and `npm run verify` pass.
+Done when: behaviors green, bundle rebuilt, and in a created project the first seven commands of the T6 list (all but `new page`, which T5 adds and which may not be merged yet), `npx prisma migrate dev --name add-note`, `npm run db:generate` and `npm run verify` pass. T6 runs all eight.
 
 How to verify yourself: in `/tmp/try-gato` after T3's steps, run `npm run gato -- new query notes list-notes`, `npm run gato -- new command notes create-note --json`, then `npm run verify`; read the JSON `tests` list and check the files it names do not exist (the generator writes no tests).
 
@@ -433,11 +435,12 @@ Seams:
 
 - `scripts/gato/ci/scaffold-smoke.sh` (new; the spec said `scripts/gato/`, this plan follows the existing `scripts/gato/ci/` layout, open question 2): runs in the created project, `set -euo pipefail`, then:
   1. `npm run gato -- new feature notes`, `new model notes Note`, `new query notes list-notes`, `new query notes get-note --kind get`, `new command notes create-note`, `new command notes delete-note --kind delete`, `new command notes archive-notes --kind custom`, `new page notes 'notes/[id]' --query get-note`;
-  2. refusal checks: `new feature notes` exits 1; `new query notes list-notes --dry-run` exits 1; `git status --porcelain` is unchanged by both;
-  3. `new command notes rename-note --kind custom --dry-run --json` prints JSON whose `ok` is `true` and changes no file;
-  4. `npx prettier --check src/features/notes "src/app/[locale]/(app)/notes"`;
-  5. copies `scripts/gato/ci/scaffold-fixture/notes-isolation.integration.test.ts` to `src/features/notes/services/__tests__/`;
-  6. `git add -A` (the job's later diff check compares the working tree with the index).
+  2. `npx prisma generate`: the project installed (and ran `postinstall`'s `prisma generate`) before `Note` existed, and in Prisma 7 the job's later `prisma migrate dev` does not regenerate the client, so without it `npm run verify` typechecks against a client with no `prisma.note` (the "Assemble fixtures" job does the same in `scripts/gato/ci/assemble-fixtures.sh`);
+  3. refusal checks: `new feature notes` exits 1; `new query notes list-notes --dry-run` exits 1; `git status --porcelain` is unchanged by both;
+  4. `new command notes rename-note --kind custom --dry-run --json` prints JSON whose `ok` is `true` and changes no file;
+  5. `npx prettier --check src/features/notes "src/app/[locale]/(app)/notes"`;
+  6. copies `scripts/gato/ci/scaffold-fixture/notes-isolation.integration.test.ts` to `src/features/notes/services/__tests__/`;
+  7. `git add -A` (the job's later diff check compares the working tree with the index).
 - `scripts/gato/ci/scaffold-fixture/notes-isolation.integration.test.ts` (new; modelled on `packages/gato-cli/src/__tests__/fixtures/invoices-module/src/features/invoices/__tests__/invoices-isolation.integration.test.ts`): two organizations; `createNoteCommand({})` as a member of A creates a note in A only; `listNotesQuery()` as A returns only A's notes; `getNoteQuery(<B's note id>)` as A -> `null`; `deleteNoteCommand({ id: <B's note id> })` as A -> `{ success: false, code: "notes.delete-note-not-found" }` and B's note still exists; a superadmin in service mode without confirmation -> `createNoteCommand({})` fails with the service mode code and creates nothing.
 - `.github/workflows/gatojs.yml`, job "Assemble": a step `Scaffold every kind` with `if: matrix.combo.name == 'core'`, working directory the created project, `run: bash "$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-smoke.sh"`, placed after "No placeholders left in the project" and before "Validate schema", so the existing migrate, generate diff, verify and integration steps run on the scaffold.
 - `scripts/gato/__tests__/gatojs-workflow-scaffold-smoke.test.ts` (new; repository-only, so not in `src/__tests__/`): reads the workflow and the script.
@@ -446,7 +449,7 @@ Seams:
 ### Behaviors
 
 1. The workflow's Assemble job has a step named `Scaffold every kind` whose `if` is `matrix.combo.name == 'core'` and whose `run` is `bash "$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-smoke.sh"`; its index is greater than that of `No placeholders left in the project` and less than that of `Validate schema`.
-2. `scaffold-smoke.sh` contains each of the eight `npm run gato -- new ...` lines of the seam, `git add -A` after them, and `set -euo pipefail` as its first command line.
+2. `scaffold-smoke.sh` contains each of the eight `npm run gato -- new ...` lines of the seam, `npx prisma generate` after them, `git add -A` after that, and `set -euo pipefail` as its first command line.
 3. The `core` combo of Assemble on the T6 pull request is green: `prisma validate`, `prisma migrate dev --name init` (the `notes` table is created), `gato generate` with `git diff --exit-code`, `npm run verify` (including `server-entrypoints-guard`, `command-error-codes`, `extension-points-exist`, `prisma-ids-are-native-uuids`, `i18n-keys-exist-in-every-locale`), and `npm run test:integration` with the fixture test.
 4. A deliberate break proves the gate (done once on a scratch commit, reverted before review, linked in the PR body): removing `organizationId` from the list query template makes the integration step fail; removing `runCommand` from the command template makes `npm run verify` fail.
 5. The other combos of Assemble do not run the step (their logs show it skipped).
@@ -455,6 +458,7 @@ Seams:
 
 - The `if` condition dropped or misspelt (the step runs everywhere or nowhere) -> behaviors 1, 5.
 - `git add -A` removed (the diff check fails on the scaffold's own changes) -> behaviors 2, 3.
+- `npx prisma generate` removed (the typecheck in `npm run verify` fails on `prisma.note`) -> behaviors 2, 3.
 
 Gates: `npm run verify`; the GatoJS workflow on the PR (Assemble `core` green); the `gato-code-review` skill.
 
@@ -544,22 +548,22 @@ If another lane bumps core, `gato-cli` or `create-gato-app` first, take the next
 
 ## Open questions
 
-Decisions this plan had to make that the spec did not settle. Each has the plan's choice, so the owner can answer "yes".
+Decisions this plan had to make that the spec did not settle. The owner accepted every one of them on 2026-12-18, as proposed.
 
-1. **Name pattern.** D6 reuses the project-name rule `^[a-z][a-z0-9-]{1,49}$`, which accepts `notes-` and `no--tes`; a command name like that gives an error code core rejects (`CODE_NAME` in `error-code-shape.ts`). Plan: every kebab name (feature, query, command) uses `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` with 2 to 50 characters.
-2. **Smoke script path.** Plan: `scripts/gato/ci/scaffold-smoke.sh` and `scripts/gato/ci/scaffold-fixture/`, next to the other CI scripts, instead of the spec's `scripts/gato/scaffold-smoke.sh`.
-3. **Integration branch.** The spec says each task is one PR; plan: one PR each into `feat/gato-new`, versions once in T7, because every merge to `main` is released.
-4. **Task split and order.** The spec's T7 becomes T7 (repository docs, versions, release) and T8 (gatojs-docs). T4 runs after T3 (bodies need the model reader); T5 runs next to T3 and detects a query's kind from the file's signature.
-5. **Defaults the spec did not give:** nav `order: 100`; manifest `description` = the display name; catalogue entries `stability: "experimental"`; page heading key `page-<segments>`; command error texts as in "Messages and locale"; `delete` and `update` return `<feature>.<name>-not-found` when nothing matched; `update` writes `updatedAt` so the generated call has data.
-6. **Reserved feature names.** Besides `app` and GatoJS module keys, the names of core features (from `featureNameFromGlob` over installed modules' `files`, e.g. `dashboard`) and any existing `src/features/<name>/` folder are refused.
-7. **JSON report.** The spec's six fields plus `ok` and `dryRun`; a refusal is `{ ok: false, problems }`; `skipped`, `toTranslate` and `tests` are objects (`{ path, reason }`, `{ path, keys }`, `{ kind, path, subjects }`), not strings.
-8. **`gato generate` failing after the writes.** The scaffold is not rolled back (its files are correct; the failure is elsewhere); exit 1 with `Files written; gato generate failed: <message>. Fix it and run npm run gato -- generate`.
-9. **State edits rewrite `.gato/state.json` canonically** through `renderState` (extracted from `writeState`), the same output `state sync` gives.
-10. **`--icon` is checked by pattern only.** `icon` is typed `string` and the bundle has no lucide list; an unknown name renders no icon. A later step could check against the project's `lucide-react`.
-11. **The page kind extends `files`** with `src/app/[locale]/(app)/<first segment>/**` when the page is under a route prefix that no glob covers.
-12. **`--permission`** must start with `<feature>.` and appear in `permissions` of `module.ts` (line scan); the command keeps `access: "module"` and adds `permission`.
-13. **Mutation gate entry timing.** The spec has T6 propose `src/scaffold/` for the CLI `critical` list. T1 already holds the path checks; plan: the owner adds the entry when T1 merges, and T6 only checks it is there.
-14. **Relation field clash.** `new model` refuses when `Organization.<field>` is already declared by any module's `schemaRelations`, instead of picking another name.
+1. [decided by the owner, 2026-12-18, as proposed] **Name pattern.** D6 reuses the project-name rule `^[a-z][a-z0-9-]{1,49}$`, which accepts `notes-` and `no--tes`; a command name like that gives an error code core rejects (`CODE_NAME` in `error-code-shape.ts`). Plan: every kebab name (feature, query, command) uses `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` with 2 to 50 characters.
+2. [decided by the owner, 2026-12-18, as proposed] **Smoke script path.** Plan: `scripts/gato/ci/scaffold-smoke.sh` and `scripts/gato/ci/scaffold-fixture/`, next to the other CI scripts, instead of the spec's `scripts/gato/scaffold-smoke.sh`.
+3. [decided by the owner, 2026-12-18, as proposed] **Integration branch.** The spec says each task is one PR; plan: one PR each into `feat/gato-new`, versions once in T7, because every merge to `main` is released.
+4. [decided by the owner, 2026-12-18, as proposed] **Task split and order.** The spec's T7 becomes T7 (repository docs, versions, release) and T8 (gatojs-docs). T4 runs after T3 (bodies need the model reader); T5 runs next to T3 and detects a query's kind from the file's signature.
+5. [decided by the owner, 2026-12-18, as proposed] **Defaults the spec did not give:** nav `order: 100`; manifest `description` = the display name; catalogue entries `stability: "experimental"`; page heading key `page-<segments>`; command error texts as in "Messages and locale"; `delete` and `update` return `<feature>.<name>-not-found` when nothing matched; `update` writes `updatedAt` so the generated call has data.
+6. [decided by the owner, 2026-12-18, as proposed] **Reserved feature names.** Besides `app` and GatoJS module keys, the names of core features (from `featureNameFromGlob` over installed modules' `files`, e.g. `dashboard`) and any existing `src/features/<name>/` folder are refused.
+7. [decided by the owner, 2026-12-18, as proposed] **JSON report.** The spec's six fields plus `ok` and `dryRun`; a refusal is `{ ok: false, problems }`; `skipped`, `toTranslate` and `tests` are objects (`{ path, reason }`, `{ path, keys }`, `{ kind, path, subjects }`), not strings.
+8. [decided by the owner, 2026-12-18, as proposed] **`gato generate` failing after the writes.** The scaffold is not rolled back (its files are correct; the failure is elsewhere); exit 1 with `Files written; gato generate failed: <message>. Fix it and run npm run gato -- generate`.
+9. [decided by the owner, 2026-12-18, as proposed] **State edits rewrite `.gato/state.json` canonically** through `renderState` (extracted from `writeState`), the same output `state sync` gives.
+10. [decided by the owner, 2026-12-18, as proposed] **`--icon` is checked by pattern only.** `icon` is typed `string` and the bundle has no lucide list; an unknown name renders no icon. A later step could check against the project's `lucide-react`.
+11. [decided by the owner, 2026-12-18, as proposed] **The page kind extends `files`** with `src/app/[locale]/(app)/<first segment>/**` when the page is under a route prefix that no glob covers.
+12. [decided by the owner, 2026-12-18, as proposed] **`--permission`** must start with `<feature>.` and appear in `permissions` of `module.ts` (line scan); the command keeps `access: "module"` and adds `permission`.
+13. [decided by the owner, 2026-12-18, as proposed] **Mutation gate entry timing.** The spec has T6 propose `src/scaffold/` for the CLI `critical` list. T1 already holds the path checks; plan: the owner adds the entry when T1 merges, and T6 only checks it is there.
+14. [decided by the owner, 2026-12-18, as proposed] **Relation field clash.** `new model` refuses when `Organization.<field>` is already declared by any module's `schemaRelations`, instead of picking another name.
 
 [terms]: ../specs/2026-12-18-gato-new-scaffolding.md#gatojs-terms-used-here
 [current]: ../specs/2026-12-18-gato-new-scaffolding.md#current-state
