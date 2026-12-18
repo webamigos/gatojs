@@ -170,7 +170,7 @@ export default defineMetrics({
 
 - `defineReport({ key, metrics, filters, thresholds, schedule, audience, channels, template })`.
 - A "needs attention" list is a report type: a threshold rule (for example "below plan and a falling trend", "stock for more than 120 days") returns rows, each with a reason.
-- Dashboards: sections in the existing `dashboard.sections` slot (**exists**); charting library to choose (D5).
+- Dashboards: sections in the existing `dashboard.sections` slot (**exists**); Recharts (D5).
 - Schedule: the existing `defineSchedules` (**exists**) with per-organization settings.
 - A scheduled report is rendered separately for each recipient, on their behalf: the job builds the recipient's context (organization, role, row scope from 5.2) and only then computes the metrics. Recipients may share one render only when both their row scope and their effective permissions on every metric in the report are identical; otherwise each gets their own render. A shared channel (Slack, Teams) receives a report only when every member of the channel would get that same render (same scope and same metric permissions), which in practice means unscoped reports with metrics every member may read.
 
@@ -203,7 +203,7 @@ Patterns worth porting from Firmoster (our own product; **exists** there, **prop
 | A `mcp.tool_call` log entry without arguments                                                                | route and adapter                                     | port                                                                                                         |
 | Tests through a real SDK client on the handler                                                               | `src/app/api/mcp/__tests__/route.test.ts`             | port the pattern                                                                                             |
 
-Not to port: the department layer (`dept_id`), Firmoster's role and module lists, personal API keys as MCP credentials (the GatoJS spec deliberately does not offer them; to revisit, D7), localized messages hard-coded in tools.
+Not to port: the department layer (`dept_id`), Firmoster's role and module lists, personal API keys as MCP credentials (the GatoJS spec deliberately does not offer them; D7 allows organization API keys for server-to-server integrations instead), localized messages hard-coded in tools.
 
 Changes to the GatoJS spec (proposed):
 
@@ -331,18 +331,24 @@ Total for the shared GatoJS modules: 49 to 66 person-days (47 to 63 if row scope
 
 Order (proposed): phases 1 and 2, then 3, then 4. Domain work in a project starts when phases 1 and 3 have a first version; phase 4 can run in parallel with it. Task breakdown: [plan](../plans/2026-12-16-data-reports-mcp.md).
 
-## 7. Open framework decisions
+## 7. Framework decisions
 
-1. **D1.** Are the generic parts (`data-sync`, `metrics`, `reports`, `delivery`, `mcp`) built as GatoJS modules from the first project, or first in a project and extracted later? Recommendation: GatoJS modules from the start for `data-sync`, `delivery` and `mcp`; `metrics` and `reports` after the first project.
-2. **D2.** Domain models: `projectModules` first (recommended), or shared domain modules in GatoJS from the start?
-3. **D3.** Aggregates: Prisma `groupBy` (no guard change), approved SQL queries with a filter test, or materialized views?
-4. **D4.** Warehouse: analytics tables in the same Postgres database (recommended at first) or a separate database or analytics engine?
-5. **D5.** Charting library for dashboards.
-6. **D6.** Scopes below the organization (teams, record owner): a new `defineDataScope` mechanism in core or in a domain module? Recommendation: in core, because document-centric and sales-type projects both need it.
-7. **D7.** MCP: OAuth only (as in the spec), or also API keys for server-to-server integrations?
-8. **D8.** LLM provider and region are chosen per project; GatoJS ships only the `defineAiProvider` interface (3.8). Confirm that no default provider ships.
-9. **D9.** Retention defaults: synchronized data, snapshots, AI access logs, recordings.
-10. **D10.** Slack or Teams as the first channel with interactive approval cards.
+Decided by the owner on 2026-12-19 (DEV-1037). The specs and the plan follow these answers.
+
+1. **D1. Where the generic parts live.** `data-sync`, `delivery` and `mcp` are GatoJS modules from the first project. `metrics` and `reports` start in the first project and move to GatoJS after it, once a second use confirms the shape.
+2. **D2. Domain models.** `projectModules` first. A domain model moves to a shared GatoJS module only when a second project needs the same one.
+3. **D3. Aggregates.** Prisma `groupBy` wherever it can express the query, with no guard change. A query it cannot express is an approved SQL query that goes through one helper that injects the `organization_id` filter, and an architecture test checks every such query (metrics spec M3). Materialized views only when a measurement shows the need. The load test with about one million records (ClickUp "rebuild part of a real business app and load-test lists") supplies that measurement.
+4. **D4. Warehouse.** Analytics tables live in the same Postgres database at first. A separate database or analytics engine waits for a measured need.
+5. **D5. Charting library.** Recharts, the library the shadcn chart components build on, so dashboards match the existing UI. The plan's spike task confirms bundle size, server rendering and accessibility, and proposes an alternative only if Recharts fails one of them.
+6. **D6. Scopes below the organization.** `defineDataScope` in core, because document-centric and sales-type projects both need teams and record owners. Every metric, report and MCP tool applies it.
+7. **D7. MCP credentials.** OAuth for people, as in the MCP spec. Organization API keys from the `api-keys` module for server-to-server integrations, read-only unless the key is granted more. Personal API keys as MCP credentials stay out.
+8. **D8. LLM provider.** No default provider ships. GatoJS ships only the `defineAiProvider` interface with declared `regions`; each project picks the provider and the region.
+9. **D9. Retention defaults.** Every value is a project setting; these are the defaults:
+   - synchronized data: kept while the source is connected, deleted 30 days after it is disconnected;
+   - snapshots: 13 months, so a year-on-year comparison works;
+   - AI access logs: 90 days;
+   - recordings: 30 days.
+10. **D10. First interactive channel.** Slack first, with interactive approval cards. Teams follows as a second adapter on the same delivery contract.
 
 ## 8. Out of scope: shared building blocks for apps built around business documents
 

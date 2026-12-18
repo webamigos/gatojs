@@ -42,6 +42,6 @@ Plan: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-rep
 
 ## Open questions
 
-1. Slack or Teams first for interactive cards (architecture D10)?
+1. ~~Slack or Teams first for interactive cards (architecture D10)?~~ Decided 2026-12-19: Slack first, Teams as the second adapter.
 2. Do we need per-user direct messages, or are channel messages enough?
 3. Message language: organization locale or recipient locale?
