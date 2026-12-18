@@ -1887,3 +1887,92 @@ describe("collectAnswers: mail providers add their modules", () => {
     );
   });
 });
+
+describe("collectAnswers: ses region and module de-duplication", () => {
+  const TAIL: ScriptedAnswer[] = [{ method: "confirm", answer: false }];
+  const HEAD: ScriptedAnswer[] = [
+    ...ENGLISH_ONLY,
+    { method: "text", answer: "Shop" },
+    { method: "text", answer: "" },
+  ];
+
+  it("the interactive SES region validator returns the labelled message", async () => {
+    const { answers, calls } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...HEAD,
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "eu-west-1" },
+      ...TAIL,
+    ]);
+    await answers;
+    const validate = validatorOf(callFor(calls, "SES region"));
+    expect(validate("eu west")).toBe(
+      "SES region: no spaces, quotes, backslashes, #, $ or backticks",
+    );
+    expect(validate("   ")).toBeUndefined();
+  });
+
+  it("an interactive region answer is trimmed", async () => {
+    const { answers } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...HEAD,
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "  eu-west-1 " },
+      ...TAIL,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      mail: { provider: "ses", region: "eu-west-1" },
+    });
+  });
+
+  it("a blank interactive region answer falls back to us-east-1", async () => {
+    const { answers } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: [] },
+      ...HEAD,
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "  " },
+      ...TAIL,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      mail: { provider: "ses", region: "us-east-1" },
+    });
+  });
+
+  it("mail-resend picked in the list and resend chosen appears once", async () => {
+    const { answers } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: ["mail-resend"] },
+      ...HEAD,
+      { method: "select", answer: "resend" },
+      { method: "password", answer: "re_1" },
+      ...TAIL,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      modules: ["mail-resend"],
+    });
+  });
+
+  it("mail-ses picked in the list and ses chosen appears once", async () => {
+    const { answers } = askWith(WITH_MAIL_MODULES, { yes: false }, [
+      { method: "multiselect", answer: ["mail-ses"] },
+      ...HEAD,
+      { method: "select", answer: "ses" },
+      { method: "text", answer: "eu-west-1" },
+      ...TAIL,
+    ]);
+    await expect(answers).resolves.toMatchObject({ modules: ["mail-ses"] });
+  });
+
+  it("--modules mail-ses with --mail-provider ses lists mail-ses once", async () => {
+    const { answers } = askWith(
+      WITH_MAIL_MODULES,
+      {
+        yes: true,
+        modules: ["mail-ses"],
+        mailProvider: "ses",
+        sesRegion: "eu-west-1",
+      },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({ modules: ["mail-ses"] });
+  });
+});

@@ -1205,3 +1205,19 @@ describe("parseCliArgs: ses", () => {
     ).toMatchObject({ smtpUser: null, smtpPass: null, resendApiKey: null });
   });
 });
+
+describe("parseCliArgs: ses region label", () => {
+  it("an unsafe --ses-region is rejected with the flag and the SES region label", () => {
+    expect(() =>
+      parseCliArgs([
+        "my-app",
+        "--mail-provider",
+        "ses",
+        "--ses-region",
+        "eu west",
+      ]),
+    ).toThrow(
+      "--ses-region: SES region: no spaces, quotes, backslashes, #, $ or backticks",
+    );
+  });
+});
