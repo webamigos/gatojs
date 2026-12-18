@@ -541,13 +541,13 @@ jobs:
       matrix:
         combo:
           - name: pl
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
             flags: "--locales pl"
           - name: en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
             flags: ""
           - name: de-en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
             flags: "--locales de,en --default-locale de"
     services:
       postgres:
