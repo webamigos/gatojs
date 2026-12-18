@@ -7,14 +7,12 @@ vi.hoisted(() => {
   process.env.JOBS_PREFIX = "jobs_unit_prefix";
 });
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: "smtp://127.0.0.1:1025" as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -29,11 +27,6 @@ const runtimes = vi.hoisted(() => ({
   modules: [] as unknown[],
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error: vi.fn(), warn, debug: vi.fn() },
@@ -49,6 +42,8 @@ vi.mock("@/server-registry.generated", async () => ({
   get jobRuntimes() {
     return runtimes.list;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 
@@ -178,7 +173,7 @@ describe("queued mail end to end", () => {
     });
     expect(sendMail).toHaveBeenCalledTimes(1);
     expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
-      from: "Gato Project <noreply@example.com>",
+      from: { name: "Gato Project", address: "noreply@example.com" },
       to: "ann@example.com",
       subject: "Hello Ann",
     });

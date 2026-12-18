@@ -28,6 +28,8 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   get gatoConfig() {
     return registry.config;
   },

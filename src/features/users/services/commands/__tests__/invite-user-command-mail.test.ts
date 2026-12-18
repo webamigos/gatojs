@@ -61,6 +61,8 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/shared/lib/audit", () => ({ trackAudit: vi.fn() }));
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
   auditSinks: [],
   moduleCommandHooks: [],

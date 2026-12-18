@@ -122,6 +122,7 @@ export const extensionPoints = {
   ],
   mail: [
     { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },
+    { key: "mail.transport", module: "app", stability: "stable", description: "Add a mail transport in src/features/<x>/mail-transport.ts with defineMailTransport; select it with MAIL_PROVIDER=<id>" },
   ],
   emails: [
     { key: "auth.password-reset", module: "auth", stability: "stable", description: "Password reset email with the reset link" },
@@ -144,5 +145,5 @@ export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revok
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
-export type MailPoint = "mail.send";
+export type MailPoint = "mail.send" | "mail.transport";
 export type EmailTemplateId = "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";

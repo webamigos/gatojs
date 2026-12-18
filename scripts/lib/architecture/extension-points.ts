@@ -54,9 +54,11 @@ const CORE_EVENTS_FILE = "src/shared/lib/events/core-events.ts";
 const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
 const FEATURES_DIRECTORY = "src/features";
 const MAIL_INDEX_FILE = "src/shared/lib/mail/index.ts";
-const MAIL_SEND_KEY = "mail.send";
-const SEND_EMAIL_EXPORT =
-  /\bexport\s+(?:async\s+)?function\s+sendEmail\b|\bexport\s*\{[^}]*\bsendEmail\b(?!\w)[^}]*\}/;
+const MAIL_EXPORTS: Readonly<Record<string, string>> = {
+  "mail.send": "sendEmail",
+  "mail.transport": "defineMailTransport",
+};
+const DEFAULT_MAIL_EXPORT = "sendEmail";
 const APP_MODULE = "app";
 const CORE_EVENT_MODULES: ReadonlySet<string> = new Set([
   "auth",
@@ -365,15 +367,21 @@ async function declaredJobDefinitions(
   return declared;
 }
 
+function exportsName(text: string, name: string): boolean {
+  return new RegExp(
+    `\\bexport\\s+(?:async\\s+)?function\\s+${name}\\b|\\bexport\\s*\\{[^}]*\\b${name}\\b(?!\\w)[^}]*\\}`,
+  ).test(text);
+}
+
 function declaredMail(root: string): Found[] {
   const file = path.join(root, MAIL_INDEX_FILE);
   if (!fs.existsSync(file)) {
     return [];
   }
   const text = withoutComments(fs.readFileSync(file, "utf8"));
-  return SEND_EMAIL_EXPORT.test(text)
-    ? [{ key: MAIL_SEND_KEY, file: MAIL_INDEX_FILE }]
-    : [];
+  return Object.entries(MAIL_EXPORTS)
+    .filter(([, name]) => exportsName(text, name))
+    .map(([key]) => ({ key, file: MAIL_INDEX_FILE }));
 }
 
 async function declaredAuthPaths(root: string): Promise<Found[]> {
@@ -409,7 +417,7 @@ function staleMessage(kind: Kind, { key, module }: CatalogRow): string {
     case "schedules":
       return `${key}: no schedule (expected in ${featureRepoPath(module, "jobs.ts")})`;
     case "mail":
-      return `${key}: no sendEmail export (expected in ${MAIL_INDEX_FILE})`;
+      return `${key}: no ${MAIL_EXPORTS[key] ?? DEFAULT_MAIL_EXPORT} export (expected in ${MAIL_INDEX_FILE})`;
   }
 }
 

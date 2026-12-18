@@ -7,7 +7,6 @@ import {
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
@@ -16,8 +15,7 @@ const warn = vi.hoisted(() => vi.fn());
 const debug = vi.hoisted(() => vi.fn());
 const read = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -34,11 +32,6 @@ const registry = vi.hoisted(() => ({
   moduleMailAttachmentSources: [] as unknown[],
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
@@ -56,6 +49,8 @@ vi.mock("@/server-registry.generated", async () => ({
   get moduleMailAttachmentSources() {
     return registry.moduleMailAttachmentSources;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 
@@ -173,15 +168,12 @@ function registerStorageSource(): void {
 
 beforeEach(async () => {
   envMock.MAIL_PROVIDER = undefined;
-  envMock.RESEND_API_KEY = undefined;
   envMock.SMTP_URL = "smtp://127.0.0.1:1025";
   envMock.SMTP_HOST = undefined;
   envMock.TARGET_ENV = "test";
   envMock.MAIL_MAX_MESSAGE_BYTES = 10485760;
   sendMail.mockReset();
   sendMail.mockResolvedValue({ messageId: "<smtp-1@example.com>" });
-  send.mockReset();
-  send.mockResolvedValue({ data: { id: "resend-1" }, error: null });
   info.mockReset();
   error.mockReset();
   warn.mockReset();
@@ -235,24 +227,38 @@ describe("in-memory attachments", () => {
     );
   });
 
-  it("hands the bytes to Resend as a Buffer with only filename and content", async () => {
-    envMock.SMTP_URL = undefined;
-    envMock.RESEND_API_KEY = "re_test_key";
+  it("hands the bytes to a module transport with filename and content type", async () => {
+    const transportSend = vi.fn();
+    transportSend.mockResolvedValue({ id: "rec-1" });
+    const transport = testing.useMailTransport({
+      id: "rec",
+      send: transportSend,
+    });
 
-    await sendRaw({ attachments: [inMemory(1000)] });
+    try {
+      await sendRaw({ attachments: [inMemory(1000)] });
+    } finally {
+      transport.restore();
+    }
 
-    const attachments = send.mock.calls[0]?.[0].attachments;
+    const attachments = transportSend.mock.calls[0]?.[0].attachments;
     expect(attachments).toHaveLength(1);
-    expect(Object.keys(attachments[0]).sort()).toEqual(["content", "filename"]);
+    expect(Object.keys(attachments[0]).sort()).toEqual([
+      "content",
+      "contentType",
+      "filename",
+    ]);
     expect(attachments[0].filename).toBe("invoice-42.pdf");
-    expect(Buffer.isBuffer(attachments[0].content)).toBe(true);
+    expect(attachments[0].contentType).toBe("application/pdf");
+    expect(attachments[0].content).toBeInstanceOf(Uint8Array);
     expect(attachments[0].content.length).toBe(1000);
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
-  it("sends without an attachments field when none are given", async () => {
+  it("sends no attachment part when none are given", async () => {
     await sendRaw();
 
-    expect(sendMail.mock.calls[0]?.[0].attachments).toBeUndefined();
+    expect(sendMail.mock.calls[0]?.[0].attachments ?? []).toEqual([]);
   });
 
   it("delivers directly under auto even though a job runtime is available", async () => {
@@ -422,7 +428,6 @@ describe("attachment count and message size", () => {
 
       expect(result).toEqual({ ok: false, code: "mail.too-large" });
       expect(sendMail).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
     });
 
     it("sends a total of exactly 10,000 bytes", async () => {

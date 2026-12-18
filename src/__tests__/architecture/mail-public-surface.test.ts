@@ -51,7 +51,7 @@ describe("findMailSurfaceViolations", () => {
   it("flags a relative import of deliver", () => {
     write(
       PRODUCTION,
-      'import { deliverMessage } from "../../../shared/lib/mail/deliver";\nexport const x = deliverMessage;\n',
+      'import { deliverThroughTransport } from "../../../shared/lib/mail/deliver";\nexport const x = deliverThroughTransport;\n',
     );
 
     expect(findMailSurfaceViolations(root)).toEqual([
@@ -157,7 +157,7 @@ describe("findMailSurfaceViolations", () => {
   it("passes internal imports between files inside the mail directory", () => {
     write(
       "src/shared/lib/mail/send-email.ts",
-      'import { renderEmail } from "./render";\nimport { deliverMessage } from "@/shared/lib/mail/deliver";\nexport const x = [renderEmail, deliverMessage];\n',
+      'import { renderEmail } from "./render";\nimport { deliverThroughTransport } from "@/shared/lib/mail/deliver";\nexport const x = [renderEmail, deliverThroughTransport];\n',
     );
     write(
       "src/shared/lib/mail/__tests__/send-email.test.ts",
@@ -237,6 +237,38 @@ describe("findMailSurfaceViolations", () => {
   it("ignores files whose extension only contains ts or tsx", () => {
     write("src/x/a.ts.snap", 'import "@/shared/lib/mail/send-email";\n');
     write("src/x/a.tsx.bak", 'import "@/shared/lib/mail/send-email";\n');
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes a module transport that imports defineMailTransport from the public entry", () => {
+    write(
+      "src/features/mail-ses/mail-transport.ts",
+      'import { MailTransportError, defineMailTransport } from "@/shared/lib/mail";\nexport default defineMailTransport({ id: "ses", send: async () => { throw new MailTransportError("x", { permanent: true }); } });\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it.each(["transport", "smtp-transport", "transports"])(
+    "flags a module transport that imports the internal %s file",
+    (file) => {
+      write(
+        "src/features/mail-ses/mail-transport.ts",
+        `import { x } from "@/shared/lib/mail/${file}";\nexport const y = x;\n`,
+      );
+
+      expect(findMailSurfaceViolations(root)).toEqual([
+        `src/features/mail-ses/mail-transport.ts imports @/shared/lib/mail/${file}; ${GUIDANCE}`,
+      ]);
+    },
+  );
+
+  it("passes useMailTransport imported from the testing helper in a test file", () => {
+    write(
+      "src/features/mail-ses/__tests__/mail-transport.test.ts",
+      'import { useMailTransport } from "@/shared/lib/mail/testing";\nexport const x = useMailTransport;\n',
+    );
 
     expect(findMailSurfaceViolations(root)).toEqual([]);
   });

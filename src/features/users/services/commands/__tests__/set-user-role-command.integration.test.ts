@@ -12,6 +12,8 @@ vi.mock("@/server-registry.generated", async () => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
   headerStore.current = new AsyncLocalStorage<Headers>();
   return {
+    moduleMailTransports: [],
+    mailTransportDescriptors: [],
     gatoConfig: {},
     env: (await import("@gatojs/env")).createEnv([]),
     authPlugins: [],

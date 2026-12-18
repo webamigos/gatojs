@@ -2,7 +2,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
@@ -10,8 +9,7 @@ const error = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const debug = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -22,11 +20,6 @@ const envMock = vi.hoisted(() => ({
   TARGET_ENV: "test" as string,
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
@@ -98,12 +91,10 @@ async function sendInvitation(
 describe("core emails", () => {
   beforeEach(async () => {
     envMock.MAIL_PROVIDER = undefined;
-    envMock.RESEND_API_KEY = undefined;
     envMock.SMTP_URL = "smtp://127.0.0.1:1025";
     envMock.SMTP_HOST = undefined;
     envMock.TARGET_ENV = "test";
     sendMail.mockReset();
-    send.mockReset();
     info.mockReset();
     error.mockReset();
     capture = null;

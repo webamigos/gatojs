@@ -126,14 +126,12 @@ describe("checkEnvExample", () => {
   });
 
   it("overrides NODE_ENV to development, so NODE_ENV=production without any mail provider passes", () => {
-    const withoutMail = [
-      "RESEND_API_KEY",
-      "SMTP_URL",
-      "SMTP_HOST",
-      "MAIL_PROVIDER",
-    ].reduce(withoutVariable, realEnvExample);
+    const withoutMail = ["SMTP_URL", "SMTP_HOST", "MAIL_PROVIDER"].reduce(
+      withoutVariable,
+      realEnvExample,
+    );
     writeEnvExample(
-      `${withoutMail}\nRESEND_API_KEY=\nSMTP_URL=\nSMTP_HOST=\nMAIL_PROVIDER=\nNODE_ENV=production\n`,
+      `${withoutMail}\nSMTP_URL=\nSMTP_HOST=\nMAIL_PROVIDER=\nNODE_ENV=production\n`,
     );
     expect(checkEnvExample(root)).toEqual([]);
   });

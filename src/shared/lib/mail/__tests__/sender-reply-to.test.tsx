@@ -3,16 +3,15 @@ import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
 const error = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const debug = vi.hoisted(() => vi.fn());
+const transportSend = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -24,11 +23,6 @@ const envMock = vi.hoisted(() => ({
   TARGET_ENV: "test" as string,
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
@@ -39,6 +33,8 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 vi.mock("@/shared/lib/prisma", () => ({
@@ -51,6 +47,11 @@ type Testing = typeof import("@/shared/lib/mail/testing");
 let mail: Mail;
 let testing: Testing;
 let capture: ReturnType<Testing["captureMail"]> | null;
+let transport: ReturnType<Testing["useMailTransport"]> | null;
+
+function useRecordingTransport() {
+  transport = testing.useMailTransport({ id: "rec", send: transportSend });
+}
 
 function greeting() {
   return mail.defineEmail({
@@ -74,24 +75,24 @@ function sendWith(extra: Record<string, unknown>) {
 
 function noProviderCall() {
   expect(sendMail).not.toHaveBeenCalled();
-  expect(send).not.toHaveBeenCalled();
+  expect(transportSend).not.toHaveBeenCalled();
 }
 
 describe("replyTo and senderName", () => {
   beforeEach(async () => {
     envMock.MAIL_PROVIDER = undefined;
-    envMock.RESEND_API_KEY = undefined;
     envMock.SMTP_URL = "smtp://127.0.0.1:1025";
     envMock.SMTP_HOST = undefined;
     envMock.EMAIL_FROM = "Gato Project <noreply@example.com>";
     sendMail.mockReset();
     sendMail.mockResolvedValue({ messageId: "<smtp-1@example.com>" });
-    send.mockReset();
-    send.mockResolvedValue({ data: { id: "resend-1" }, error: null });
     info.mockReset();
     error.mockReset();
     warn.mockReset();
+    transportSend.mockReset();
+    transportSend.mockResolvedValue({ id: "rec-1" });
     capture = null;
+    transport = null;
     vi.resetModules();
     mail = await import("@/shared/lib/mail");
     testing = await import("@/shared/lib/mail/testing");
@@ -99,6 +100,7 @@ describe("replyTo and senderName", () => {
 
   afterEach(() => {
     capture?.restore();
+    transport?.restore();
   });
 
   describe("replyTo", () => {
@@ -109,14 +111,15 @@ describe("replyTo and senderName", () => {
       expect(sendMail.mock.calls[0]?.[0].replyTo).toBe("help@acme.example");
     });
 
-    it("hands replyTo to Resend", async () => {
-      envMock.SMTP_URL = undefined;
-      envMock.RESEND_API_KEY = "re_test_key";
+    it("hands replyTo to a module transport", async () => {
+      useRecordingTransport();
 
       const result = await sendWith({ replyTo: "help@acme.example" });
 
       expect(result.ok).toBe(true);
-      expect(send.mock.calls[0]?.[0].replyTo).toBe("help@acme.example");
+      expect(transportSend.mock.calls[0]?.[0].replyTo).toBe(
+        "help@acme.example",
+      );
     });
 
     it("records replyTo in the captured entry and null without it", async () => {
@@ -158,9 +161,8 @@ describe("replyTo and senderName", () => {
       },
     );
 
-    it("refuses an invalid replyTo through Resend as well", async () => {
-      envMock.SMTP_URL = undefined;
-      envMock.RESEND_API_KEY = "re_test_key";
+    it("refuses an invalid replyTo through a module transport as well", async () => {
+      useRecordingTransport();
 
       const result = await sendWith({ replyTo: "not-an-address" });
 
@@ -179,31 +181,34 @@ describe("replyTo and senderName", () => {
       });
     });
 
-    it("replaces the display name and keeps the EMAIL_FROM address over Resend", async () => {
-      envMock.SMTP_URL = undefined;
-      envMock.RESEND_API_KEY = "re_test_key";
+    it("replaces the display name and keeps the EMAIL_FROM address over a module transport", async () => {
+      useRecordingTransport();
 
       await sendWith({ senderName: "Acme Sp. z o.o." });
 
-      expect(send.mock.calls[0]?.[0].from).toBe(
-        "Acme Sp. z o.o. <noreply@example.com>",
-      );
+      expect(transportSend.mock.calls[0]?.[0].from).toEqual({
+        name: "Acme Sp. z o.o.",
+        address: "noreply@example.com",
+      });
     });
 
     it("keeps the configured sender when no senderName is given", async () => {
       await sendWith({});
 
-      expect(sendMail.mock.calls[0]?.[0].from).toBe(
-        "Gato Project <noreply@example.com>",
-      );
+      expect(sendMail.mock.calls[0]?.[0].from).toEqual({
+        name: "Gato Project",
+        address: "noreply@example.com",
+      });
     });
 
-    it("sends a bare address as it is when EMAIL_FROM has no display name", async () => {
+    it("sends a bare address without a name when EMAIL_FROM has no display name", async () => {
       envMock.EMAIL_FROM = "noreply@example.com";
 
       await sendWith({});
 
-      expect(sendMail.mock.calls[0]?.[0].from).toBe("noreply@example.com");
+      expect(sendMail.mock.calls[0]?.[0].from).toEqual({
+        address: "noreply@example.com",
+      });
     });
 
     it("adds the name to a bare EMAIL_FROM address", async () => {

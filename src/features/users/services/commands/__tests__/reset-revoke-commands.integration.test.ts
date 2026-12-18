@@ -17,6 +17,8 @@ vi.mock("@/server-registry.generated", async () => {
   };
   return {
     ...(await import("@/test/message-registry")).messageRegistry(),
+    moduleMailTransports: [],
+    mailTransportDescriptors: [],
     gatoConfig: {},
     env: (await import("@gatojs/env")).createEnv([]),
     authPlugins: [],

@@ -1,15 +1,13 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
 const error = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -20,11 +18,6 @@ const envMock = vi.hoisted(() => ({
   TARGET_ENV: "test" as string,
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug: vi.fn() },
@@ -59,12 +52,10 @@ async function rejection(promise: Promise<unknown>): Promise<Error> {
 
 beforeEach(async () => {
   envMock.MAIL_PROVIDER = undefined;
-  envMock.RESEND_API_KEY = undefined;
   envMock.SMTP_URL = "smtp://127.0.0.1:1025";
   envMock.EMAIL_FROM = "Gato Project <noreply@example.com>";
   sendMail.mockReset();
   sendMail.mockResolvedValue({ messageId: "<smtp-1@example.com>" });
-  send.mockReset();
   info.mockReset();
   error.mockReset();
   warn.mockReset();
@@ -79,29 +70,44 @@ describe("runSendMail", () => {
     await runSendMail(PAYLOAD);
 
     expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(sendMail.mock.calls[0]?.[0]).toEqual({
-      from: "Gato Project <noreply@example.com>",
+    expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
+      from: { name: "Gato Project", address: "noreply@example.com" },
       to: "ann@example.com",
       subject: "Hello Ann",
       html: "<p>Hello Ann</p>",
       text: "Hello Ann",
-      headers: { "Auto-Submitted": "auto-generated" },
+    });
+    expect(sendMail.mock.calls[0]?.[0].headers).toEqual({
+      "Auto-Submitted": "auto-generated",
     });
   });
 
-  it("delivers through Resend when that is the provider", async () => {
-    envMock.SMTP_URL = undefined;
-    envMock.RESEND_API_KEY = "re_test_key";
-    send.mockResolvedValue({ data: { id: "resend-1" }, error: null });
+  it("delivers through a transport set with useMailTransport", async () => {
+    const transportSend = vi.fn();
+    transportSend.mockResolvedValue({ id: "rec-1" });
+    const transport = testing.useMailTransport({
+      id: "rec",
+      send: transportSend,
+    });
 
-    await runSendMail(PAYLOAD);
+    try {
+      await runSendMail(PAYLOAD);
+    } finally {
+      transport.restore();
+    }
 
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]?.[0]).toMatchObject({
-      from: "Gato Project <noreply@example.com>",
-      to: ["ann@example.com"],
+    expect(transportSend).toHaveBeenCalledTimes(1);
+    expect(transportSend.mock.calls[0]?.[0]).toMatchObject({
+      from: { name: "Gato Project", address: "noreply@example.com" },
+      to: "ann@example.com",
       subject: "Hello Ann",
     });
+    expect(transportSend.mock.calls[0]?.[1]).toMatchObject({
+      delivery: "queued",
+      templateId: "test.greeting",
+      sensitive: false,
+    });
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it("reads EMAIL_FROM when the job runs, not when it was loaded", async () => {
@@ -110,7 +116,7 @@ describe("runSendMail", () => {
     await runSendMail(PAYLOAD);
 
     expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
-      from: "Later Sender <later@example.com>",
+      from: { name: "Later Sender", address: "later@example.com" },
     });
   });
 
@@ -123,15 +129,22 @@ describe("runSendMail", () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
-  it("throws a plain retryable Error when Resend answers with an error", async () => {
-    envMock.SMTP_URL = undefined;
-    envMock.RESEND_API_KEY = "re_test_key";
-    send.mockResolvedValue({ data: null, error: { message: "rate limited" } });
+  it("throws a plain retryable Error when a module transport throws a plain error", async () => {
+    const transport = testing.useMailTransport({
+      id: "rec",
+      send: async () => {
+        throw new Error("rate limited");
+      },
+    });
 
-    const failure = await rejection(runSendMail(PAYLOAD));
+    try {
+      const failure = await rejection(runSendMail(PAYLOAD));
 
-    expect(failure).not.toBeInstanceOf(JobFailure);
-    expect(failure.message).toContain("rate limited");
+      expect(failure).not.toBeInstanceOf(JobFailure);
+      expect(failure.message).toBe("mail provider failed: rate limited");
+    } finally {
+      transport.restore();
+    }
   });
 
   it("throws a plain retryable Error when the SMTP transport fails", async () => {
@@ -161,7 +174,6 @@ describe("runSendMail", () => {
       );
       expect(failure.message).toContain("mail.invalid-recipient");
       expect(sendMail).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
     },
   );
 
@@ -179,7 +191,6 @@ describe("runSendMail", () => {
       );
       expect(failure.message).toContain("mail.invalid-header");
       expect(sendMail).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
     },
   );
 
@@ -198,9 +209,9 @@ describe("runSendMail", () => {
       "mail provider failed (ETIMEDOUT): x",
     ],
     [
-      "only a numeric response code",
-      Object.assign(new Error("x"), { responseCode: 550 }),
-      "mail provider failed (550): x",
+      "only a numeric 4xx response code",
+      Object.assign(new Error("x"), { responseCode: 451 }),
+      "mail provider failed (451): x",
     ],
     ["no code at all", new Error("x"), "mail provider failed: x"],
     [
@@ -225,19 +236,54 @@ describe("runSendMail", () => {
     },
   );
 
-  it("masks the recipient address inside a provider failure message", async () => {
+  it("masks the recipient address inside a transient provider failure message", async () => {
     sendMail.mockRejectedValue(
-      Object.assign(new Error("550 ann@example.com rejected"), {
+      Object.assign(new Error("450 ann@example.com mailbox busy"), {
         code: "EENVELOPE",
-        responseCode: 550,
+        responseCode: 450,
       }),
     );
 
     const failure = await rejection(runSendMail(PAYLOAD));
 
-    expect(failure.message).not.toContain("ann@example.com");
-    expect(failure.message).toContain("(EENVELOPE 550)");
+    expect(failure).not.toBeInstanceOf(JobFailure);
+    expect(failure.message).toBe(
+      "mail provider failed (EENVELOPE 450): 450 an*@example.com mailbox busy",
+    );
   });
+
+  it.each([
+    [
+      "a 550 envelope refusal",
+      Object.assign(new Error("550 ann@example.com rejected"), {
+        code: "EENVELOPE",
+        responseCode: 550,
+      }),
+    ],
+    [
+      "only a numeric 5xx response code",
+      Object.assign(new Error("x"), { responseCode: 550 }),
+    ],
+    [
+      "an auth failure without a response code",
+      Object.assign(new Error("bad credentials"), { code: "EAUTH" }),
+    ],
+  ])(
+    "fails for good without a retry for %s over SMTP",
+    async (_label, rejected) => {
+      sendMail.mockRejectedValue(rejected);
+
+      const failure = await rejection(runSendMail(PAYLOAD));
+
+      expect(failure).toBeInstanceOf(JobFailure);
+      expect((failure as InstanceType<typeof JobFailure>).retryable).toBe(
+        false,
+      );
+      expect(failure.message).toContain("mail.provider-failed");
+      expect(failure.message).not.toContain("ann@example.com");
+      expect(sendMail).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("logs the console delivery without a templateId key when the payload has none", async () => {
     envMock.MAIL_PROVIDER = "console";
@@ -268,7 +314,6 @@ describe("runSendMail", () => {
     await expect(runSendMail(PAYLOAD)).resolves.toBeUndefined();
 
     expect(sendMail).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
   });
 
   it("neither delivers nor records under an active captureMail", async () => {
@@ -278,7 +323,6 @@ describe("runSendMail", () => {
 
     expect(capture.sent).toEqual([]);
     expect(sendMail).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
     capture.restore();
   });
 

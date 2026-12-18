@@ -25,6 +25,18 @@ describe(".env.example against the core env schema from @gatojs/env", () => {
     expect(parseEnv(dotenv.parse(source), []).ADMIN_IMPERSONATION).toBe(false);
   });
 
+  it("declares no RESEND_API_KEY in the core part, because Resend lives in the mail-resend module", () => {
+    const coreSection = readEnvExample().split("# gato:modules:start")[0];
+    expect(Object.keys(dotenv.parse(coreSection))).not.toContain(
+      "RESEND_API_KEY",
+    );
+  });
+
+  it("sets no RESEND_API_KEY for the e2e servers, which send through SMTP", () => {
+    const e2eEnv = readFileSync(join(process.cwd(), "e2e/env.ts"), "utf8");
+    expect(e2eEnv).not.toContain("RESEND_API_KEY");
+  });
+
   it("the placeholder constant matches the value in .env.example", () => {
     const example = dotenv.parse(readEnvExample());
     expect(example.BETTER_AUTH_SECRET).toBe(EXAMPLE_BETTER_AUTH_SECRET);

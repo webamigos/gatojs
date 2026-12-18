@@ -44,6 +44,8 @@ vi.mock("@/server-registry.generated", async () => ({
   get jobRuntimes() {
     return registry.jobRuntimes;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 

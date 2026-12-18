@@ -1,5 +1,12 @@
 import type { MailErrorCode } from "./errors";
-import { getMailTap, setMailTap, type CapturedMail } from "./tap";
+import {
+  getMailTap,
+  getMailTransportOverride,
+  setMailTap,
+  setMailTransportOverride,
+  type CapturedMail,
+} from "./tap";
+import type { MailTransport } from "./transport";
 
 export type { CapturedMail } from "./tap";
 
@@ -33,6 +40,22 @@ export function captureMail(
     restore: () => {
       if (getMailTap() === tap) {
         setMailTap(null);
+      }
+    },
+  };
+}
+
+export function useMailTransport(transport: MailTransport): {
+  restore(): void;
+} {
+  if (getMailTransportOverride() !== null) {
+    throw new Error("useMailTransport is already active");
+  }
+  setMailTransportOverride(transport);
+  return {
+    restore: () => {
+      if (getMailTransportOverride() === transport) {
+        setMailTransportOverride(null);
       }
     },
   };

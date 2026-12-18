@@ -9,8 +9,7 @@ const warn = vi.hoisted(() => vi.fn());
 const enqueueJob = vi.hoisted(() => vi.fn());
 const observeMail = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -40,6 +39,8 @@ vi.mock("@/server-registry.generated", () => ({
   get jobRuntimes() {
     return registry.jobRuntimes;
   },
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 
@@ -67,7 +68,6 @@ function payloadError(code: string, message: string): Error {
 
 beforeEach(async () => {
   envMock.MAIL_PROVIDER = undefined;
-  envMock.RESEND_API_KEY = undefined;
   envMock.SMTP_URL = "smtp://127.0.0.1:1025";
   envMock.SMTP_HOST = undefined;
   sendMail.mockReset();

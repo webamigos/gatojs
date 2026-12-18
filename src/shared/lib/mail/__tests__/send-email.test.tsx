@@ -1,8 +1,7 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const send = vi.hoisted(() => vi.fn());
 const sendMail = vi.hoisted(() => vi.fn());
 const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 const info = vi.hoisted(() => vi.fn());
@@ -10,8 +9,7 @@ const error = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 const debug = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
-  MAIL_PROVIDER: undefined as "smtp" | "resend" | "console" | undefined,
-  RESEND_API_KEY: undefined as string | undefined,
+  MAIL_PROVIDER: undefined as string | undefined,
   SMTP_URL: undefined as string | undefined,
   SMTP_HOST: undefined as string | undefined,
   SMTP_PORT: 587,
@@ -22,11 +20,6 @@ const envMock = vi.hoisted(() => ({
   TARGET_ENV: "test" as string,
 }));
 
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send };
-  },
-}));
 vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
@@ -40,6 +33,8 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
+  moduleMailTransports: [],
+  mailTransportDescriptors: [],
   gatoConfig: {},
 }));
 
@@ -106,7 +101,6 @@ const ann = { to: "ann@example.com", props: { name: "Ann" } };
 describe("sendEmail", () => {
   beforeEach(async () => {
     envMock.MAIL_PROVIDER = undefined;
-    envMock.RESEND_API_KEY = undefined;
     envMock.SMTP_URL = undefined;
     envMock.SMTP_HOST = undefined;
     envMock.TARGET_ENV = "test";
@@ -131,7 +125,10 @@ describe("sendEmail", () => {
 
       expect(sendMail).toHaveBeenCalledTimes(1);
       const message = sendMail.mock.calls[0]?.[0];
-      expect(message.from).toBe("Gato Project <noreply@example.com>");
+      expect(message.from).toEqual({
+        name: "Gato Project",
+        address: "noreply@example.com",
+      });
       expect(message.to).toBe("ann@example.com");
       expect(message.subject).toBe("Hello Ann");
       expect(message.html).toContain("Hello Ann");
@@ -178,7 +175,6 @@ describe("sendEmail", () => {
       ).rejects.toBeInstanceOf(mail.MailOptionsError);
 
       expect(sendMail).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
     });
 
     it("returns provider-failed and logs the masked address when the transport rejects", async () => {
@@ -522,10 +518,23 @@ describe("sendEmail", () => {
     });
   });
 
-  describe("through Resend", () => {
-    beforeEach(() => {
-      envMock.RESEND_API_KEY = "re_test";
-      send.mockResolvedValue({ data: { id: "re_1" }, error: null });
+  describe("through a transport set with useMailTransport", () => {
+    const transportSend = vi.fn();
+    let restoreTransport: () => void;
+
+    beforeEach(async () => {
+      envMock.SMTP_URL = "smtp://127.0.0.1:1025";
+      transportSend.mockReset();
+      transportSend.mockResolvedValue({ id: "rec-1" });
+      const testing = await import("@/shared/lib/mail/testing");
+      restoreTransport = testing.useMailTransport({
+        id: "rec",
+        send: transportSend,
+      }).restore;
+    });
+
+    afterEach(() => {
+      restoreTransport();
     });
 
     it("sends rendered html and text with the auto-submitted header and no react element", async () => {
@@ -535,32 +544,43 @@ describe("sendEmail", () => {
         locale: "en",
       });
 
-      expect(send).toHaveBeenCalledTimes(1);
-      const message = send.mock.calls[0]?.[0];
-      expect(message.from).toBe("Gato Project <noreply@example.com>");
-      expect(message.to).toEqual(["ann@example.com"]);
+      expect(transportSend).toHaveBeenCalledTimes(1);
+      const message = transportSend.mock.calls[0]?.[0];
+      expect(message.from).toEqual({
+        name: "Gato Project",
+        address: "noreply@example.com",
+      });
+      expect(message.to).toBe("ann@example.com");
       expect(message.subject).toBe("Hello Ann");
       expect(message.html).toContain("Hello Ann");
       expect(message.text).toContain("Hello Ann");
       expect(message.text).not.toContain("<");
       expect(message).not.toHaveProperty("react");
       expect(message.headers).toEqual({ "Auto-Submitted": "auto-generated" });
-      expect(result).toEqual({ ok: true, queued: false, id: "re_1" });
+      expect(result).toEqual({ ok: true, queued: false, id: "rec-1" });
+      expect(sendMail).not.toHaveBeenCalled();
+    });
+
+    it("passes the template id to the transport context", async () => {
+      await mail.sendEmail({ template: fixtures.greeting, ...ann });
+
+      expect(transportSend.mock.calls[0]?.[1]).toMatchObject({
+        templateId: "test.greeting",
+        delivery: "direct",
+        attempt: 1,
+      });
     });
 
     it("sends no List-Unsubscribe and no Precedence header", async () => {
       await mail.sendEmail({ template: fixtures.greeting, ...ann });
 
-      expect(Object.keys(send.mock.calls[0]?.[0].headers)).toEqual([
+      expect(Object.keys(transportSend.mock.calls[0]?.[0].headers)).toEqual([
         "Auto-Submitted",
       ]);
     });
 
-    it("returns provider-failed and logs only the masked address when Resend answers with an error", async () => {
-      send.mockResolvedValue({
-        data: null,
-        error: { message: "rate limited" },
-      });
+    it("returns provider-failed and logs only the masked address when the transport throws", async () => {
+      transportSend.mockRejectedValue(new Error("rate limited"));
 
       const result = await mail.sendEmail({
         template: fixtures.greeting,
@@ -569,36 +589,21 @@ describe("sendEmail", () => {
 
       expect(result).toEqual({ ok: false, code: "mail.provider-failed" });
       expect(error).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ toMasked: "an*@example.com" }),
+        "[MAIL] Failed to send email",
+        expect.objectContaining({
+          toMasked: "an*@example.com",
+          err: "rate limited",
+        }),
       );
       expect(loggedText()).not.toContain("ann@example.com");
     });
 
-    it("returns provider-failed instead of throwing when the client rejects", async () => {
-      send.mockRejectedValue(new Error("socket hang up"));
+    it("resolves a null id when the transport reports none", async () => {
+      transportSend.mockResolvedValue({ id: null });
 
       await expect(
         mail.sendEmail({ template: fixtures.greeting, ...ann }),
-      ).resolves.toEqual({ ok: false, code: "mail.provider-failed" });
-    });
-  });
-
-  describe("deliverMessage through Resend", () => {
-    it("resolves a null id when Resend answers with neither data nor error", async () => {
-      send.mockResolvedValue({ data: null, error: null });
-      const { deliverMessage } = await import("@/shared/lib/mail/deliver");
-
-      await expect(
-        deliverMessage({ provider: "resend", apiKey: "re_test" } as never, {
-          from: "Gato Project <noreply@example.com>",
-          to: "ann@example.com",
-          subject: "Hi",
-          html: "<p>Hi</p>",
-          text: "Hi",
-          headers: {},
-        }),
-      ).resolves.toEqual({ id: null });
+      ).resolves.toEqual({ ok: true, queued: false, id: null });
     });
   });
 
@@ -613,7 +618,6 @@ describe("sendEmail", () => {
       });
 
       expect(sendMail).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
       expect(result).toEqual({ ok: true, queued: false, id: null });
       expect(info).toHaveBeenCalledWith(consoleLine, {
         toMasked: "an*@example.com",

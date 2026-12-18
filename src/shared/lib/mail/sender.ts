@@ -34,13 +34,6 @@ export function buildFrom(from: string, senderName?: string): SenderAddress {
     : { name, address: parsed.address };
 }
 
-export function resolveFrom(
-  from: string,
-  senderName: string | undefined,
-): string | SenderAddress {
-  return senderName === undefined ? from : buildFrom(from, senderName);
-}
-
 export function formatSender(sender: string | SenderAddress): string {
   if (typeof sender === "string") {
     return sender;

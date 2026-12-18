@@ -5,7 +5,6 @@ import {
   type MailAttachmentReference,
   type MailAttachmentSources,
 } from "./attachment-sources";
-import type { OutgoingAttachment } from "./deliver";
 import type { MailErrorCode } from "./errors";
 
 export type InMemoryMailAttachment = {
@@ -243,22 +242,4 @@ export function toAttachmentReferences(
       key,
       organizationId,
     }));
-}
-
-export function toOutgoingAttachments(list: readonly ResolvedAttachment[]): {
-  attachments?: OutgoingAttachment[];
-} {
-  return list.length === 0
-    ? {}
-    : {
-        attachments: list.map(({ filename, contentType, content }) => ({
-          filename,
-          content: Buffer.from(
-            content.buffer,
-            content.byteOffset,
-            content.byteLength,
-          ),
-          contentType,
-        })),
-      };
 }

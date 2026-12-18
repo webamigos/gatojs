@@ -1,54 +1,85 @@
-import type { LegacyMailConfig } from "./legacy-resend";
-import { getResend, getSmtpTransport } from "./providers";
-import { formatSender, type SenderAddress } from "./sender";
+import { randomUUID } from "node:crypto";
+import type { MailConfig } from "@gatojs/env";
+import type { ResolvedAttachment } from "./attachments";
+import { buildFrom } from "./sender";
+import { getMailTransportOverride } from "./tap";
+import type {
+  MailTransport,
+  MailTransportContext,
+  MailTransportMessage,
+} from "./transport";
+import { transportFor } from "./transports";
 
-export type OutgoingAttachment = {
-  filename: string;
-  content: Buffer;
-  contentType: string;
-};
+const AUTO_SUBMITTED_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  "Auto-Submitted": "auto-generated",
+});
 
-export type OutgoingMessage = {
-  from: string | SenderAddress;
+export type MailParts = {
   to: string;
   subject: string;
   html: string;
   text: string;
-  headers: Record<string, string>;
   replyTo?: string;
-  attachments?: OutgoingAttachment[];
+  senderName?: string;
 };
 
-function resendAttachments(attachments: OutgoingAttachment[] | undefined): {
-  attachments?: { filename: string; content: Buffer }[];
-} {
-  return attachments === undefined
-    ? {}
-    : {
-        attachments: attachments.map(({ filename, content }) => ({
-          filename,
-          content,
-        })),
-      };
+export type MailContextInput = Pick<
+  MailTransportContext,
+  "templateId" | "sensitive" | "delivery"
+> &
+  Partial<Pick<MailTransportContext, "idempotencyKey" | "attempt" | "signal">>;
+
+export function transportMessage(
+  emailFrom: string,
+  parts: MailParts,
+  attachments: readonly ResolvedAttachment[],
+): MailTransportMessage {
+  return {
+    from: buildFrom(emailFrom, parts.senderName),
+    to: parts.to,
+    replyTo: parts.replyTo,
+    subject: parts.subject,
+    html: parts.html,
+    text: parts.text,
+    headers: AUTO_SUBMITTED_HEADERS,
+    attachments: attachments.map(({ filename, contentType, content }) => ({
+      filename,
+      contentType,
+      content,
+    })),
+  };
 }
 
-export async function deliverMessage(
-  config: Exclude<LegacyMailConfig, { provider: "console" }>,
-  message: OutgoingMessage,
+export function transportContext(
+  input: MailContextInput,
+): MailTransportContext {
+  return {
+    templateId: input.templateId,
+    sensitive: input.sensitive,
+    delivery: input.delivery,
+    idempotencyKey: input.idempotencyKey ?? randomUUID(),
+    attempt: input.attempt ?? 1,
+    signal: input.signal ?? new AbortController().signal,
+  };
+}
+
+export function selectTransport(
+  config: MailConfig,
+  transports: ReadonlyMap<string, MailTransport>,
+): MailTransport | null {
+  const override = getMailTransportOverride();
+  if (override !== null) {
+    return override;
+  }
+  return config.provider === "console"
+    ? null
+    : transportFor(config, transports);
+}
+
+export function deliverThroughTransport(
+  transport: MailTransport,
+  message: MailTransportMessage,
+  context: MailTransportContext,
 ): Promise<{ id: string | null }> {
-  if (config.provider === "smtp") {
-    const info = await getSmtpTransport(config.transport).sendMail(message);
-    return { id: info.messageId ?? null };
-  }
-  const { attachments, ...rest } = message;
-  const response = await getResend(config.apiKey).emails.send({
-    ...rest,
-    ...resendAttachments(attachments),
-    from: formatSender(message.from),
-    to: [message.to],
-  });
-  if (response.error) {
-    throw new Error(response.error.message);
-  }
-  return { id: response.data?.id ?? null };
+  return transport.send(message, context);
 }
