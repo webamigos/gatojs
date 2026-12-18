@@ -48,7 +48,6 @@ describe("creation path classification against the endpoints of better-auth 1.7.
       "/sign-up/email",
       "/sign-in/social",
       "/callback/:id",
-      "/oauth2/callback/:providerId",
       "/magic-link/verify",
       "/sign-in/email-otp",
       "/admin/create-user",

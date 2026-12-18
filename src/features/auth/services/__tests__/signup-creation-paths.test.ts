@@ -28,12 +28,11 @@ const INV_OTHER_ID = "33333333-3333-4333-8333-333333333333";
 const segment = fc.stringMatching(/^[a-z0-9-]{1,12}$/);
 
 describe("creation path lists", () => {
-  it("self-service creation paths are exactly the six reviewed endpoints", () => {
+  it("self-service creation paths are exactly the five reviewed endpoints", () => {
     expect(SELF_SERVICE_CREATION_PATHS).toEqual([
       "/sign-up/email",
       "/sign-in/social",
       "/callback/:id",
-      "/oauth2/callback/:providerId",
       "/magic-link/verify",
       "/sign-in/email-otp",
     ]);
@@ -106,7 +105,6 @@ describe("classifyCreationPath", () => {
     "/sign-up/email",
     "/sign-in/social",
     "/callback/google",
-    "/oauth2/callback/okta",
     "/magic-link/verify",
     "/sign-in/email-otp",
   ])("%j is self-service", (path) => {
@@ -119,6 +117,7 @@ describe("classifyCreationPath", () => {
 
   it.each([
     "/sign-in/anonymous",
+    "/oauth2/callback/okta",
     "/admin/update-user",
     "/admin/impersonate-user",
     "/admin/create-user/extra",
