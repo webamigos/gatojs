@@ -9,6 +9,7 @@ import { mailTransportMessage } from "@/shared/lib/mail/testing";
 
 const sdk = vi.hoisted(() => ({
   loaded: false,
+  failNextConstruction: false,
   configs: [] as unknown[],
   send: vi.fn<(...args: unknown[]) => Promise<{ MessageId?: string }>>(),
 }));
@@ -19,6 +20,10 @@ vi.mock("@aws-sdk/client-sesv2", async (importOriginal) => {
   class FakeSesClient {
     constructor(config: unknown) {
       sdk.configs.push(config);
+      if (sdk.failNextConstruction) {
+        sdk.failNextConstruction = false;
+        throw new Error("could not load credentials provider");
+      }
     }
     send(...args: unknown[]) {
       return sdk.send(...args);
@@ -110,6 +115,7 @@ beforeEach(async () => {
   vi.stubEnv("AWS_REGION", "us-east-1");
   vi.stubEnv("SES_CONFIGURATION_SET", "app");
   sdk.loaded = false;
+  sdk.failNextConstruction = false;
   sdk.configs.length = 0;
   sdk.send.mockReset();
   sdk.send.mockResolvedValue({ MessageId: "0100-abc" });
@@ -165,6 +171,31 @@ describe("the mail-ses SES client", () => {
     ]);
 
     expect(sdk.configs).toHaveLength(1);
+  });
+
+  it("creates the client again on the next send after a failed first creation", async () => {
+    sdk.failNextConstruction = true;
+    const { message, context } = fixture();
+
+    await expect(mailTransport.send(message, context)).rejects.toThrow();
+    expect(sdk.send).not.toHaveBeenCalled();
+
+    await expect(mailTransport.send(message, context)).resolves.toEqual({
+      id: "0100-abc",
+    });
+    expect(sdk.configs).toHaveLength(2);
+    expect(sdk.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails the send with the region message when no region is set", async () => {
+    vi.stubEnv("SES_REGION", "");
+    vi.stubEnv("AWS_REGION", "");
+    const { message, context } = fixture();
+
+    await expect(mailTransport.send(message, context)).rejects.toThrow(
+      'SES_REGION or AWS_REGION is required when MAIL_PROVIDER is "ses"',
+    );
+    expect(sdk.send).not.toHaveBeenCalled();
   });
 
   it("uses AWS_REGION when SES_REGION is unset", async () => {

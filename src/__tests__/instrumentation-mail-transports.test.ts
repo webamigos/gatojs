@@ -59,6 +59,7 @@ describe("register: MAIL_PROVIDER against the generated mail transport descripto
   it("MAIL_PROVIDER=ses with an enabled ses descriptor → no report and no exit", async () => {
     stubValidEnv();
     vi.stubEnv("MAIL_PROVIDER", "ses");
+    vi.stubEnv("SES_REGION", "eu-west-1");
     const output = spyOnStartupOutput();
 
     await register();

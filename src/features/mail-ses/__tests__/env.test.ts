@@ -211,6 +211,27 @@ describe("readMailSesEnv", () => {
     ).toBeUndefined();
   });
 
+  it("throws the region message when neither SES_REGION nor AWS_REGION is set", () => {
+    expect(() => readMailSesEnv({ SES_CONFIGURATION_SET: "app" })).toThrow(
+      new Error(REGION_REQUIRED),
+    );
+  });
+
+  it("throws the region message when both region variables are blank", () => {
+    expect(() => readMailSesEnv({ SES_REGION: "", AWS_REGION: "  " })).toThrow(
+      new Error(REGION_REQUIRED),
+    );
+  });
+
+  it("trims the region and the configuration set", () => {
+    expect(
+      readMailSesEnv({
+        SES_REGION: " eu-west-1 ",
+        SES_CONFIGURATION_SET: " app ",
+      }),
+    ).toEqual({ region: "eu-west-1", configurationSet: "app" });
+  });
+
   it("reads process.env when no source is given", () => {
     vi.stubEnv("SES_REGION", "ap-south-1");
     vi.stubEnv("AWS_REGION", "us-east-1");

@@ -2,7 +2,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mailTransportMessage } from "@/shared/lib/mail/testing";
-import { MailTransportError } from "@/shared/lib/mail/transport";
+import { MailTransportError } from "@/shared/lib/mail";
 import {
   SES_MAX_RAW_MESSAGE_BYTES,
   classifySesError,

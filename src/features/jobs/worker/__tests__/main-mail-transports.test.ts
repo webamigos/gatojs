@@ -65,6 +65,7 @@ describe("worker --check: MAIL_PROVIDER against the generated mail transport des
   it("MAIL_PROVIDER=ses with an enabled ses descriptor → the env check passes and the worker exits 0", async () => {
     stubValidEnv();
     vi.stubEnv("MAIL_PROVIDER", "ses");
+    vi.stubEnv("SES_REGION", "eu-west-1");
 
     const { exitCodes, written } = await runWorkerCheck();
 
