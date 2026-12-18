@@ -18,7 +18,7 @@ In neither case does a module edit core files. Change core behaviour (a slot, a 
 
 Run `npm run task:mode` first.
 
-1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts` and `src/features/<x>/auth-client.ts`.
+1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts`, `src/features/<x>/auth-client.ts` and `src/features/<x>/mail-transport.ts` (a mail provider: `defineMailTransport`, see the `gato-extend` skill).
 2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npm run gato -- generate` prints `No changes` and the feature does not reach the registry.
 3. `npm run gato -- generate`. Don't fix generated files or `gato:*` regions by hand.
 4. **Schema:** the model in its own file `prisma/schema/<x>.prisma`, with `id String @id @default(uuid(7)) @db.Uuid`, a required `organizationId String @map("organization_id") @db.Uuid` (every foreign key is `@db.Uuid`; the architecture test `prisma-ids-are-native-uuids` fails otherwise), an `@@index([organizationId])` index and a relation to `Organization` with `onDelete: Cascade`. Declare the back-relation field on `Organization` (or `User`) in the manifest's `schemaRelations`; the generator writes it. Prisma generates the id, so a raw SQL insert passes `newId()` from `@/shared/lib/ids`, and contracts validate ids from clients with `idSchema` from the same place (a malformed id then behaves like an unknown one). A model with a scalar `organizationId` is covered by the organization guard automatically: a query without an `organizationId` filter throws `TenantScopeError`.
@@ -46,6 +46,7 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
    **Attachments:** `attachments` takes at most 10 files, a MIME allow-list with a matching extension, and a total under `MAIL_MAX_MESSAGE_BYTES`. Bytes in memory go with `delivery: "direct"` only; queued mail takes a storage reference `{ source: "storage", key, organizationId, filename, contentType }`. The `key` must come from a record the caller may read, never from user input.
 4. **Test:** `captureMail()` from `@/shared/lib/mail/testing` records what was sent, with the delivery decision, without a provider, a network or mailpit. To see queued mail run, pair it with `createMemoryJobRuntime` from `@/shared/lib/jobs/testing`.
 5. Never import `nodemailer`, `resend` or the mail config of `@gatojs/env` in a module, and never import other files under `@/shared/lib/mail/`.
+   The exception is a mail transport (`mail-transport.ts`): it imports its vendor SDK, `defineMailTransport` and `MailTransportError`, and `buildRawMailMessage` when the provider wants raw MIME, all from `@/shared/lib/mail`; never `nodemailer`.
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).
 
