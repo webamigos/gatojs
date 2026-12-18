@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commandPrefix } from "../../cli.js";
 import { GATO_STATE_PATH, renderState } from "../../manifest/state.js";
-import { displayName, featureNameProblem } from "../names.js";
+import { displayName, newFeatureNameProblem } from "../names.js";
 import { addProjectModule } from "../state-edit.js";
 import { addCatalogEntries } from "../templates/extension-points.js";
 import { addMessages } from "../templates/i18n.js";
@@ -41,7 +41,7 @@ export const featureKind: ScaffoldKind = {
     const [feature] = positionals;
     const icon = String(values.icon);
     const problems = [
-      await featureNameProblem(feature, facts, "new"),
+      await newFeatureNameProblem(feature, facts),
       iconProblem(icon),
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
