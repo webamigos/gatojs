@@ -6,7 +6,7 @@ import { readRoutePrefixes } from "../module-file.js";
 import {
   camelCase,
   displayName,
-  featureNameProblem,
+  existingFeatureNameProblem,
   kebabNameProblem,
   pagePathProblem,
 } from "../names.js";
@@ -150,7 +150,12 @@ async function planPage(
     facts.projectDir,
     `src/features/${feature}/module.ts`,
   );
-  const moduleSource = (await readOptional(modulePath)) ?? "";
+  const moduleSource = await readOptional(modulePath);
+  if (moduleSource === null) {
+    return {
+      refused: [`Module file not found: src/features/${feature}/module.ts`],
+    };
+  }
   const prefixes = readRoutePrefixes(moduleSource);
   const outside = prefixProblem(feature, path, prefixes);
   if (outside !== null) {
@@ -213,7 +218,7 @@ export const pageKind: ScaffoldKind = {
     const [feature, path] = positionals;
     const queryName = values.query as string | undefined;
     const problems = [
-      await featureNameProblem(feature, facts, "existing"),
+      await existingFeatureNameProblem(feature, facts),
       pagePathProblem(path),
       queryName === undefined ? null : kebabNameProblem("Query", queryName),
     ].filter((problem) => problem !== null);
