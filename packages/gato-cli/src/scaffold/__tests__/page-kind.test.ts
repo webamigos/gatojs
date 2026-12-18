@@ -60,6 +60,7 @@ async function makeProject(options: ProjectOptions = {}): Promise<string> {
   const state = {
     ...FIXTURE_STATE,
     locales,
+    defaultLocale: locales[0],
     projectModules: {
       notes: {
         manifest: {
@@ -247,6 +248,22 @@ describe("gato new page: notes/[id]", () => {
     ]);
   });
 
+  it("does not list a locale file that already holds the heading key with the same text", async () => {
+    await writeProjectFile(
+      projectDir,
+      "src/features/notes/i18n/pl.json",
+      NOTES_MESSAGES_WITH_ID_PAGE,
+    );
+    const { report } = await runJson(["notes", "notes/[id]"]);
+    expect(report.updated).toEqual(["src/features/notes/i18n/en.json"]);
+    expect(report.skipped).toEqual([]);
+  });
+
+  it("names only npm run verify as the next step", async () => {
+    const { report } = await runJson(["notes", "notes/[id]"]);
+    expect(report.nextSteps).toEqual(["npm run verify"]);
+  });
+
   it("with --dry-run reports the plan and writes nothing", async () => {
     const before = await snapshotDir(projectDir, []);
     const { outcome, report } = await runJson([
@@ -329,6 +346,17 @@ describe("gato new page: route prefixes", () => {
     );
     expect(await snapshotDir(projectDir, [])).toEqual(before);
     expect(runGenerate).not.toHaveBeenCalled();
+  });
+
+  it("lists every route prefix of the feature in the refusal", async () => {
+    const dir = await makeProject({ routePrefixes: '["/notes", "/memos"]' });
+    const outcome = await run(["notes", "billing/x"], dir);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toBe(
+      refusal(
+        'Page path "billing/x" is outside the routes of feature notes (/notes, /memos)',
+      ),
+    );
   });
 
   it("refuses a path that only starts with the prefix text, not at a segment boundary", async () => {
@@ -527,6 +555,9 @@ describe("gato new page: --query get", () => {
     expect(page).toMatch(/if \(note === null\) \{\s*notFound\(\);\s*\}/);
     expect(page).toContain("{note.id}");
     expect(page).toContain('{t("page-notes-id")}');
+    expect(page).not.toContain("<ul");
+    expect(page).not.toContain("<li");
+    expect(page).not.toContain("rows");
     inOrder(page, [
       "setRequestLocale(locale);",
       'await requireModuleAccess("notes");',
@@ -611,6 +642,23 @@ describe("gato new page: --query list", () => {
       't("empty")',
       "<ul",
     ]);
+  });
+
+  it("names the row after the query noun, not after its first word", async () => {
+    await writeProjectFile(
+      projectDir,
+      "src/features/notes/services/queries/list-user-notes-query.ts",
+      "export async function listUserNotesQuery(): Promise<Row[]> {\n  return [];\n}\n",
+    );
+    const outcome = await run([
+      "notes",
+      "notes/archive",
+      "--query",
+      "list-user-notes",
+    ]);
+    expect(outcome.exitCode).toBe(0);
+    const page = await read("src/app/[locale]/(app)/notes/archive/page.tsx");
+    expect(page).toContain("<li key={userNote.id}>{userNote.id}</li>");
   });
 
   it("accepts a list query on a path with a param", async () => {

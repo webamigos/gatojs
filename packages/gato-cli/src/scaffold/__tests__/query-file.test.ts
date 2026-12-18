@@ -40,6 +40,12 @@ describe("detectQuery", () => {
     ).toEqual({ kind: "list" });
   });
 
+  it("ignores spaces inside an empty parameter list", () => {
+    expect(
+      detectQuery("export function listNotesQuery( ) {}", "listNotesQuery"),
+    ).toEqual({ kind: "list" });
+  });
+
   it("looks at the named export only", () => {
     const source = `${LIST_SOURCE}\n${GET_SOURCE}`;
     expect(detectQuery(source, "getNoteQuery")).toEqual({ kind: "get" });
