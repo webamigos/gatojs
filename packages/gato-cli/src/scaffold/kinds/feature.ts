@@ -8,29 +8,11 @@ import { addCatalogEntries } from "../templates/extension-points.js";
 import { addMessages } from "../templates/i18n.js";
 import { moduleTemplate } from "../templates/module.js";
 import { pageComponentName, pageTemplate } from "../templates/page.js";
-import type {
-  PlannedCreate,
-  ScaffoldKind,
-  ScaffoldPlan,
-  TranslateEntry,
-} from "../types.js";
+import type { PlannedCreate, ScaffoldKind, TranslateEntry } from "../types.js";
 
 const DEFAULT_ICON = "box";
 const ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SOURCE_LOCALE = "en";
-
-function emptyPlan(problems: string[]): ScaffoldPlan {
-  return {
-    creates: [],
-    edits: [],
-    problems,
-    skipped: [],
-    toTranslate: [],
-    nextSteps: [],
-    tests: [],
-    generate: false,
-  };
-}
 
 function iconProblem(icon: string): string | null {
   return ICON_NAME.test(icon)
@@ -63,7 +45,7 @@ export const featureKind: ScaffoldKind = {
       iconProblem(icon),
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
-      return emptyPlan(problems);
+      return { refused: problems };
     }
     const withPage = values["no-page"] !== true;
     const featureDir = `src/features/${feature}`;
@@ -139,7 +121,7 @@ export const featureKind: ScaffoldKind = {
             {
               kind: "page",
               path: `${pageDir}/__tests__/page.test.tsx`,
-              subjects: [pageComponentName([feature])],
+              subjects: [pageComponentName(feature)],
             },
           ]
         : [],

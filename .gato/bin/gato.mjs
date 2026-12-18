@@ -28589,6 +28589,9 @@ async function runNew(input2) {
     values: parsed.values,
     distribution: input2.distribution
   });
+  if ("refused" in plan) {
+    return printed({ ok: false, problems: plan.refused }, parsed.json);
+  }
   if (plan.problems.length > 0) {
     return printed({ ok: false, problems: plan.problems }, parsed.json);
   }
@@ -28597,7 +28600,8 @@ async function runNew(input2) {
     fs: input2.fs
   });
   if (applied.writeFailed === true) {
-    return failure2(applied.problems.join("\n"), parsed.json);
+    const [writeProblem] = applied.problems;
+    return failure2(writeProblem, parsed.json);
   }
   if (applied.problems.length > 0) {
     return printed({ ok: false, problems: applied.problems }, parsed.json);
@@ -28790,23 +28794,27 @@ ${nav}  routePrefixes: ["/${input2.feature}"],
 
 // src/scaffold/templates/page.ts
 var PRINT_WIDTH = 80;
-function pageComponentName(segments) {
-  return `${segments.map(pascalCase).join("")}Page`;
+function pageComponentName(feature) {
+  return `${pascalCase(feature)}Page`;
+}
+function fitsOnLine(line) {
+  return line.length <= PRINT_WIDTH;
 }
 function statement(callee, argument) {
   const line = `  ${callee}(${argument});`;
-  return line.length <= PRINT_WIDTH ? line : `  ${callee}(
+  return fitsOnLine(line) ? line : `  ${callee}(
     ${argument},
   );`;
 }
 function signature(component) {
   const line = `export default async function ${component}({ params }: ${component}Props) {`;
-  return line.length <= PRINT_WIDTH ? line : `export default async function ${component}({
+  return fitsOnLine(line) ? line : `export default async function ${component}({
   params,
 }: ${component}Props) {`;
 }
 function pageTemplate(input2) {
-  const component = pageComponentName(input2.segments);
+  const [routeSegment] = input2.segments;
+  const component = pageComponentName(routeSegment);
   const feature = JSON.stringify(input2.feature);
   return `import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/shared/components/page-header";
@@ -28836,18 +28844,6 @@ ${statement("const t = await getTranslations", feature)}
 var DEFAULT_ICON = "box";
 var ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var SOURCE_LOCALE3 = "en";
-function emptyPlan(problems) {
-  return {
-    creates: [],
-    edits: [],
-    problems,
-    skipped: [],
-    toTranslate: [],
-    nextSteps: [],
-    tests: [],
-    generate: false
-  };
-}
 function iconProblem(icon) {
   return ICON_NAME.test(icon) ? null : `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
 }
@@ -28872,7 +28868,7 @@ var featureKind = {
       iconProblem(icon)
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
-      return emptyPlan(problems);
+      return { refused: problems };
     }
     const withPage = values["no-page"] !== true;
     const featureDir = `src/features/${feature}`;
@@ -28941,7 +28937,7 @@ var featureKind = {
         {
           kind: "page",
           path: `${pageDir}/__tests__/page.test.tsx`,
-          subjects: [pageComponentName([feature])]
+          subjects: [pageComponentName(feature)]
         }
       ] : [],
       generate: true

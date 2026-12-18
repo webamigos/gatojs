@@ -2,20 +2,22 @@ import { pascalCase } from "../names.js";
 
 const PRINT_WIDTH = 80;
 
-export function pageComponentName(segments: readonly string[]): string {
-  return `${segments.map(pascalCase).join("")}Page`;
+export function pageComponentName(feature: string): string {
+  return `${pascalCase(feature)}Page`;
+}
+
+function fitsOnLine(line: string): boolean {
+  return line.length <= PRINT_WIDTH;
 }
 
 function statement(callee: string, argument: string): string {
   const line = `  ${callee}(${argument});`;
-  return line.length <= PRINT_WIDTH
-    ? line
-    : `  ${callee}(\n    ${argument},\n  );`;
+  return fitsOnLine(line) ? line : `  ${callee}(\n    ${argument},\n  );`;
 }
 
 function signature(component: string): string {
   const line = `export default async function ${component}({ params }: ${component}Props) {`;
-  return line.length <= PRINT_WIDTH
+  return fitsOnLine(line)
     ? line
     : `export default async function ${component}({\n  params,\n}: ${component}Props) {`;
 }
@@ -26,7 +28,8 @@ export function pageTemplate(input: {
   titleKey: string;
   query: null | { kind: "list" | "get"; exportName: string; fileName: string };
 }): string {
-  const component = pageComponentName(input.segments);
+  const [routeSegment] = input.segments;
+  const component = pageComponentName(routeSegment);
   const feature = JSON.stringify(input.feature);
   return `import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/shared/components/page-header";
