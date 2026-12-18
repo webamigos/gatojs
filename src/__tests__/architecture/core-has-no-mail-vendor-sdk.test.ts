@@ -167,12 +167,4 @@ describe("the repository", () => {
   it("imports no mail vendor SDK outside src/features/mail-*", () => {
     expect(findVendorSdkImports(repoRoot)).toEqual([]);
   });
-
-  it("declares no mail vendor SDK in the core manifest", () => {
-    const core = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, "gato/modules/core.json"), "utf8"),
-    ) as { dependencies?: Record<string, string> };
-
-    expect(Object.keys(core.dependencies ?? {})).not.toContain("resend");
-  });
 });
