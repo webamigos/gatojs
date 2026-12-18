@@ -1,4 +1,9 @@
-import type { MailConfig, MailTransportDescriptor } from "@gatojs/env";
+import {
+  resolveMailConfig,
+  type MailConfig,
+  type MailEnv,
+  type MailTransportDescriptor,
+} from "@gatojs/env";
 import { smtpTransport } from "./smtp-transport";
 import type { MailTransport } from "./transport";
 
@@ -31,4 +36,36 @@ export function transportFor(
     throw new Error(`mail transport "${config.id}" is not loaded`);
   }
   return transport;
+}
+
+function detectionValues(
+  env: Record<string, unknown>,
+  descriptors: readonly MailTransportDescriptor[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    descriptors.flatMap(({ detectFrom }) =>
+      detectFrom === undefined
+        ? []
+        : [[detectFrom, env[detectFrom] ?? process.env[detectFrom]]],
+    ),
+  );
+}
+
+export function resolveTransportConfig(
+  env: MailEnv & Record<string, unknown>,
+  descriptors: readonly MailTransportDescriptor[],
+): MailConfig {
+  return resolveMailConfig(
+    {
+      MAIL_PROVIDER: env.MAIL_PROVIDER,
+      SMTP_URL: env.SMTP_URL,
+      SMTP_HOST: env.SMTP_HOST,
+      SMTP_PORT: env.SMTP_PORT,
+      SMTP_USER: env.SMTP_USER,
+      SMTP_PASS: env.SMTP_PASS,
+      SMTP_SECURE: env.SMTP_SECURE,
+      ...detectionValues(env, descriptors),
+    },
+    { mailTransports: descriptors },
+  );
 }

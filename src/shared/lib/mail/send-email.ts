@@ -19,7 +19,6 @@ import {
   type MailAttachment,
   type ResolvedAttachment,
 } from "./attachments";
-import { resolveMailConfig } from "@gatojs/env";
 import {
   deliverThroughTransport,
   selectTransport,
@@ -44,7 +43,8 @@ import { redactAddress } from "./redact";
 import { htmlToText, renderEmail } from "./render";
 import { isValidSenderName } from "./sender";
 import { getMailTap, type CapturedMail } from "./tap";
-import { loadMailTransports } from "./transports";
+import type { MailTransport } from "./transport";
+import { loadMailTransports, resolveTransportConfig } from "./transports";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
@@ -57,6 +57,7 @@ const ORGANIZATION_MISSING_LINE =
 const ORGANIZATION_ERROR_LINE =
   "[MAIL] Failed to load the organization name, sending without it";
 const DELIVERY_MODES = ["auto", "queued", "direct"] as const;
+const DIRECT_SEND_TIMEOUT_MS = 30_000;
 
 export type MailDelivery = (typeof DELIVERY_MODES)[number];
 
@@ -427,6 +428,40 @@ async function resolveOrRefuse(
   }
 }
 
+function providerFailed(
+  mail: DecidedMail,
+  delivery: CapturedMail["delivery"],
+  error: unknown,
+  transportId: string | null,
+): SendEmailResult {
+  logger.error(FAILURE_LINE, {
+    toMasked: maskEmail(mail.to),
+    ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+    ...(mail.organizationId === null
+      ? {}
+      : { organizationId: mail.organizationId }),
+    err: redactAddress(error, mail.to),
+  });
+  observeMail(
+    { ...mail, delivery, error: "mail.provider-failed" },
+    transportId,
+  );
+  return failed("mail.provider-failed");
+}
+
+function timeoutSignal(milliseconds: number): {
+  signal: AbortSignal;
+  clear: () => void;
+} {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () =>
+      controller.abort(new DOMException("mail send timed out", "TimeoutError")),
+    milliseconds,
+  );
+  return { signal: controller.signal, clear: () => clearTimeout(timer) };
+}
+
 async function deliverDirectly(
   mail: DecidedMail,
   sender: SenderOptions,
@@ -436,7 +471,7 @@ async function deliverDirectly(
   // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
   const { env } = await import("@/env");
   const { transports, descriptors } = await loadMailTransports();
-  const config = resolveMailConfig(env, { mailTransports: descriptors });
+  const config = resolveTransportConfig(env, descriptors);
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
   const resolved = await resolveOrRefuse(
@@ -456,12 +491,18 @@ async function deliverDirectly(
       ? { ok: true, queued: false, id: null }
       : failed(tap.failWith);
   }
-  const transport = selectTransport(config, transports);
+  let transport: MailTransport | null;
+  try {
+    transport = selectTransport(config, transports);
+  } catch (error) {
+    return providerFailed(mail, delivery, error, null);
+  }
   if (transport === null) {
     logConsole(mail.to, mail, env.TARGET_ENV);
     observeMail({ ...mail, delivery, error: null });
     return { ok: true, queued: false, id: null };
   }
+  const timeout = timeoutSignal(DIRECT_SEND_TIMEOUT_MS);
   try {
     const delivered = await deliverThroughTransport(
       transport,
@@ -480,24 +521,15 @@ async function deliverDirectly(
         templateId: mail.templateId,
         sensitive: mail.sensitive,
         delivery: "direct",
+        signal: timeout.signal,
       }),
     );
     observeMail({ ...mail, delivery, error: null }, transport.id);
     return { ok: true, queued: false, id: delivered.id };
   } catch (error) {
-    logger.error(FAILURE_LINE, {
-      toMasked: maskEmail(mail.to),
-      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
-      ...(mail.organizationId === null
-        ? {}
-        : { organizationId: mail.organizationId }),
-      err: redactAddress(error, mail.to),
-    });
-    observeMail(
-      { ...mail, delivery, error: "mail.provider-failed" },
-      transport.id,
-    );
-    return failed("mail.provider-failed");
+    return providerFailed(mail, delivery, error, transport.id);
+  } finally {
+    timeout.clear();
   }
 }
 

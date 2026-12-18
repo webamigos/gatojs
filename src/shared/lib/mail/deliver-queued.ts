@@ -1,4 +1,3 @@
-import { resolveMailConfig } from "@gatojs/env";
 import { logger } from "@/shared/lib/logger";
 import {
   loadMailAttachmentSources,
@@ -22,7 +21,7 @@ import { redactAddress } from "./redact";
 import { isValidSenderName } from "./sender";
 import { getMailTap } from "./tap";
 import { MailTransportError } from "./transport";
-import { loadMailTransports } from "./transports";
+import { loadMailTransports, resolveTransportConfig } from "./transports";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, queued email not sent";
@@ -127,7 +126,7 @@ export async function deliverQueuedMail(
     return { ok: true };
   }
   const { transports, descriptors } = await loadMailTransports();
-  const config = resolveMailConfig(env, { mailTransports: descriptors });
+  const config = resolveTransportConfig(env, descriptors);
   const transport = selectTransport(config, transports);
   if (transport === null) {
     logger.info(CONSOLE_LINE, {

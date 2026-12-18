@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { coreEnvSchema, type CoreEnv } from "./core-env-schema";
 import { loggingWarnings } from "./logging";
-import { envWarnings, mailTransportRules, type MailEnvOptions } from "./mail";
+import {
+  envWarnings,
+  mailTransportRules,
+  productionMailRule,
+  type MailEnvOptions,
+} from "./mail";
 
 export type EnvSource = Record<string, string | undefined>;
 
@@ -22,10 +27,14 @@ export interface StartupIo {
 const NEXT_PRODUCTION_BUILD_PHASE = "phase-production-build";
 
 function rawTransportRules(options: MailEnvOptions): z.ZodType {
-  const rules = mailTransportRules(options);
+  const rules = [productionMailRule(options), mailTransportRules(options)];
   return z
     .unknown()
-    .superRefine((source, ctx) => rules(source as Record<string, unknown>, ctx))
+    .superRefine((source, ctx) => {
+      for (const rule of rules) {
+        rule(source as Record<string, unknown>, ctx);
+      }
+    })
     .overwrite(() => ({}));
 }
 

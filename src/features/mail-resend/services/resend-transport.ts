@@ -1,5 +1,6 @@
 import {
   MailTransportError,
+  formatSender,
   type MailTransport,
   type MailTransportMessage,
 } from "@/shared/lib/mail";
@@ -22,9 +23,9 @@ type ResendClient = {
   };
 };
 
-const QUOTE_REQUIRED = /[,;:@()[\]\\]/;
 const REQUEST_TIMEOUT_STATUS = 408;
 const TOO_MANY_REQUESTS_STATUS = 429;
+const CONCURRENT_IDEMPOTENT_REQUESTS = "concurrent_idempotent_requests";
 
 function isResendFailure(error: unknown): error is ResendFailure {
   return (
@@ -36,9 +37,10 @@ function isResendFailure(error: unknown): error is ResendFailure {
   );
 }
 
-function isPermanentStatus(statusCode: number | null): boolean {
+function isPermanent(statusCode: number | null, name: unknown): boolean {
   return (
     statusCode !== null &&
+    name !== CONCURRENT_IDEMPOTENT_REQUESTS &&
     statusCode >= 400 &&
     statusCode < 500 &&
     statusCode !== REQUEST_TIMEOUT_STATUS &&
@@ -53,7 +55,7 @@ export function classifyResendError(error: unknown): MailTransportError {
   if (isResendFailure(error)) {
     const name = typeof error.name === "string" ? error.name : undefined;
     return new MailTransportError(error.message, {
-      permanent: isPermanentStatus(error.statusCode),
+      permanent: isPermanent(error.statusCode, error.name),
       status:
         error.statusCode === null
           ? undefined
@@ -65,16 +67,6 @@ export function classifyResendError(error: unknown): MailTransportError {
     error instanceof Error ? error.message : String(error),
     { permanent: false, cause: error },
   );
-}
-
-function formatSender(sender: MailTransportMessage["from"]): string {
-  if (sender.name === undefined) {
-    return sender.address;
-  }
-  const name = QUOTE_REQUIRED.test(sender.name)
-    ? `"${sender.name.replace(/\\/g, "\\\\")}"`
-    : sender.name;
-  return `${name} <${sender.address}>`;
 }
 
 function resendAttachments(attachments: MailTransportMessage["attachments"]) {
