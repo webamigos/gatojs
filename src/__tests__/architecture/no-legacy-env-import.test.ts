@@ -103,7 +103,7 @@ describe("the legacy env module is gone", () => {
 
     expect(source).toContain('import { createEnv } from "@gatojs/env";\n');
     expect(source).toContain(
-      "export const env = createEnv(moduleEnvSchemas);\n",
+      "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });\n",
     );
   });
 });
