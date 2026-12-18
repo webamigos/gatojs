@@ -8,7 +8,7 @@ import {
   redisUrl,
 } from "./fragments";
 import { logFormatField, logLevelField } from "./logging";
-import { MAIL_TRANSPORT_ID_PATTERN, mailRules } from "./mail";
+import { MAIL_TRANSPORT_ID_PATTERN, smtpMailRules } from "./mail";
 import {
   EXAMPLE_VALUE_REFUSED_MESSAGE,
   nodeEnvField,
@@ -72,7 +72,7 @@ function smtpPort() {
 const rawMailRules = z
   .unknown()
   .superRefine((source, ctx) =>
-    mailRules(source as Record<string, unknown>, ctx),
+    smtpMailRules(source as Record<string, unknown>, ctx),
   )
   .overwrite(() => ({}));
 

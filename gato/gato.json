@@ -1,7 +1,7 @@
 {
   "version": "0.118.2",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 20,
+  "gatoFormat": 21,
   "gatoOnly": [
     "gato/**",
     "packages/gato-cli/**",

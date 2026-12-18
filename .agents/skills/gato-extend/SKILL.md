@@ -74,9 +74,10 @@ export const mailTransport = defineMailTransport({
 - `id` matches `^[a-z][a-z0-9-]{1,31}$`; `smtp` and `console` are reserved. Operators set `MAIL_PROVIDER=<id>`; an unknown id fails at startup.
 - Put the transport in a project module (`projectModules`) with `src/features/<x>/mail-transport.ts` and `env.ts`; run `npm run gato -- generate`. The variables are validated in `env.ts` (`requiredForProvider("MAIL_PROVIDER", "<id>", [...])`); name secrets `*_API_KEY`, `*_TOKEN` or `*_SECRET` so logs mask them.
 - `detectFrom` is the variable that selects the transport when `MAIL_PROVIDER` is unset (SMTP still wins).
-- `context` carries `sensitive` (turn off click and open tracking), `idempotencyKey`, `attempt`, `signal` and `templateId`. Pass the signal to the vendor call.
+- `context` carries `sensitive` (turn off click and open tracking), `idempotencyKey`, `attempt`, `signal` and `templateId`. Pass the signal to the vendor call: a direct send aborts it after 30 seconds, a queued send passes the job's signal.
+- `mail-ses` cannot honour `sensitive`: SES has no per-message tracking switch. Keep click and open tracking off on the SES configuration set (`SES_CONFIGURATION_SET`), or SES rewrites the links in password reset and sign-in mail.
 - Throw `MailTransportError` with `permanent: true` for rejected recipients, bad credentials or a refused payload; any other error is retried on the queued path.
-- Load the vendor SDK inside `send`. For a provider that wants raw MIME, `buildRawMailMessage` from `@/shared/lib/mail` builds it.
+- Load the vendor SDK inside `send`. For a provider that wants raw MIME, `buildRawMailMessage` from `@/shared/lib/mail` builds it; `formatSender` from the same entry point turns `message.from` into a `From` header value.
 - Test the field mapping with `mailTransportMessage()` and the whole path with `useMailTransport(transport)` from `@/shared/lib/mail/testing`. The `mail-ses` module's tests are the model.
 
 ## Dev console tabs

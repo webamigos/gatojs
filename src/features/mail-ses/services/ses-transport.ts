@@ -20,6 +20,9 @@ const PERMANENT_SES_ERRORS: readonly string[] = [
   "SendingPausedException",
   "BadRequestException",
   "NotFoundException",
+  "UnrecognizedClientException",
+  "InvalidSignatureException",
+  "AccessDeniedException",
 ];
 
 export type SesClient = {

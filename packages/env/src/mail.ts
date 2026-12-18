@@ -173,34 +173,54 @@ const PROVIDER_VARIABLES = [
 type ProviderVariable = (typeof PROVIDER_VARIABLES)[number];
 
 function providerConfigured(
-  env: Partial<Record<ProviderVariable, unknown>>,
+  env: Partial<Record<ProviderVariable, unknown>> & Record<string, unknown>,
+  enabled: readonly MailTransportDescriptor[] = [],
 ): boolean {
-  return PROVIDER_VARIABLES.some((name) => isSet(env[name]));
+  return (
+    PROVIDER_VARIABLES.some((name) => isSet(env[name])) ||
+    detectionsOf(env, enabled).length > 0
+  );
 }
 
-const productionNeedsProvider: EnvRule = (env, ctx) => {
-  if (targetEnvOrUndefined(env) === "production" && !providerConfigured(env)) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["MAIL_PROVIDER"],
-      message:
-        "no mail provider configured for production: set SMTP_HOST, SMTP_URL or RESEND_API_KEY, or MAIL_PROVIDER=console to send no mail",
-    });
-  }
-};
+export function productionMailRule(options: MailEnvOptions = {}): EnvRule {
+  const { enabled } = transportsOf(options);
+  return (env, ctx) => {
+    if (
+      targetEnvOrUndefined(env) === "production" &&
+      !providerConfigured(env, enabled)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["MAIL_PROVIDER"],
+        message:
+          "no mail provider configured for production: set SMTP_HOST, SMTP_URL or RESEND_API_KEY, or MAIL_PROVIDER=console to send no mail",
+      });
+    }
+  };
+}
 
-const mailRuleList: readonly EnvRule[] = [
-  productionNeedsProvider,
+const smtpRuleList: readonly EnvRule[] = [
   smtpNeedsHostOrUrl,
   smtpUrlExcludesSplitSettings,
   allOrNone(["SMTP_USER", "SMTP_PASS"], "SMTP authentication"),
 ];
 
-export const mailRules: EnvRule = (env, ctx) => {
-  for (const rule of mailRuleList) {
-    rule(env, ctx);
-  }
-};
+const mailRuleList: readonly EnvRule[] = [
+  productionMailRule(),
+  ...smtpRuleList,
+];
+
+function runRules(rules: readonly EnvRule[]): EnvRule {
+  return (env, ctx) => {
+    for (const rule of rules) {
+      rule(env, ctx);
+    }
+  };
+}
+
+export const mailRules: EnvRule = runRules(mailRuleList);
+
+export const smtpMailRules: EnvRule = runRules(smtpRuleList);
 
 const MAX_SUGGESTION_DISTANCE = 2;
 
@@ -286,7 +306,7 @@ function reportUnknownProvider(
   if (hint !== undefined) {
     mailProviderIssue(
       ctx,
-      `mail transport "${provider}" is provided by module "${hint.module}"; run gato add ${hint.module}`,
+      `mail transport "${provider}" is provided by module "${hint.module}"; run npm run gato -- add ${hint.module}`,
     );
     return;
   }
@@ -331,7 +351,7 @@ function reportDetection(
     addIssue(
       ctx,
       variable,
-      `${variable} is read by module "${module}", which is not installed; run gato add ${module}`,
+      `${variable} is read by module "${module}", which is not installed; run npm run gato -- add ${module}`,
     );
   }
 }

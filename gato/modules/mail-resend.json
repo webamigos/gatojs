@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
   "requires": [],
+  "requiresCore": ">=0.74.0",
   "files": ["src/features/mail-resend/**"],
   "dependencies": { "resend": "^6.44.0" },
   "devDependencies": {},
