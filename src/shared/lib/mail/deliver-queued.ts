@@ -63,7 +63,7 @@ function permanentRefusal(
   return {
     ok: false,
     code: "mail.provider-failed",
-    ...(error.status === undefined ? {} : { status: error.status }),
+    status: error.status,
     reason: redactAddress(error, to),
   };
 }

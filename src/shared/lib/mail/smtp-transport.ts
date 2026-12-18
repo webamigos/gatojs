@@ -17,8 +17,7 @@ function failureFields(error: unknown): {
   code: string | undefined;
   responseCode: number | undefined;
 } {
-  const fields: SmtpFailure =
-    typeof error === "object" && error !== null ? error : {};
+  const fields: SmtpFailure = Object(error);
   return {
     code: typeof fields.code === "string" ? fields.code : undefined,
     responseCode:
@@ -80,7 +79,7 @@ function nodemailerMessage(message: MailTransportMessage) {
     html: message.html,
     text: message.text,
     headers: { ...message.headers },
-    ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
+    replyTo: message.replyTo,
     ...(message.attachments.length === 0
       ? {}
       : { attachments: nodemailerAttachments(message.attachments) }),

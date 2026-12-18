@@ -37,7 +37,7 @@ export function transportMessage(
   return {
     from: buildFrom(emailFrom, parts.senderName),
     to: parts.to,
-    ...(parts.replyTo === undefined ? {} : { replyTo: parts.replyTo }),
+    replyTo: parts.replyTo,
     subject: parts.subject,
     html: parts.html,
     text: parts.text,
