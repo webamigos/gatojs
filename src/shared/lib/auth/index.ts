@@ -48,6 +48,7 @@ import { eventsPlugin } from "./events-plugin";
 import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
+import { profileRulesPlugin } from "./profile-rules-plugin";
 import {
   isInviteSignup,
   recordInviteSignupMember,
@@ -336,5 +337,6 @@ export const auth = betterAuth({
     eventsPlugin,
     impersonationPlugin,
     ...authPlugins,
+    profileRulesPlugin,
   ],
 });

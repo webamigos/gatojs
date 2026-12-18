@@ -22,6 +22,7 @@
   "email-placeholder": "jan@firma.pl",
   "role-label": "Rola w organizacji",
   "error-name-required": "Podaj imię i nazwisko",
+  "error-name-too-long": "Imię i nazwisko może mieć najwyżej 100 znaków",
   "error-invalid-email": "Nieprawidłowy adres e-mail",
   "password-reset-note": "Hasła nie ustawiasz ręcznie - użytkownik otrzyma mailem link do ustawienia własnego hasła.",
   "submitting": "Wysyłanie...",

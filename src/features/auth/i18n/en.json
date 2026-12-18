@@ -41,6 +41,7 @@
   "password-changed": "Password changed",
   "error-invalid-email": "Enter a valid email address",
   "error-name-required": "Enter your full name",
+  "error-name-too-long": "Use at most 100 characters for your name",
   "error-password-required": "Enter your password",
   "show-password": "Show password",
   "hide-password": "Hide password",

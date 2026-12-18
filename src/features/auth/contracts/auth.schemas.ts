@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { userNameSchema } from "@/shared/lib/auth/user-profile-rules";
 
 export const forgotPasswordSchema = z.object({
   email: z.email(),
@@ -10,7 +11,7 @@ export const signInSchema = z.object({
 });
 
 export const signUpSchema = z.object({
-  name: z.string().min(1),
+  name: userNameSchema,
   email: z.email(),
   password: z.string().min(8),
 });
