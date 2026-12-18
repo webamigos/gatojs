@@ -20,11 +20,16 @@ export { LOG_FORMATS, LOG_LEVELS, loggingWarnings } from "./logging";
 export {
   envWarnings,
   MAIL_PROVIDERS,
+  MAIL_TRANSPORT_ID_PATTERN,
   mailRules,
+  mailTransportRules,
+  MODULE_MAIL_TRANSPORT_HINTS,
   resolveMailConfig,
   type MailConfig,
   type MailEnv,
+  type MailEnvOptions,
   type MailProvider,
+  type MailTransportDescriptor,
   type SmtpOptions,
   type WarningEnv,
 } from "./mail";

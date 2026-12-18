@@ -1,4 +1,3 @@
-import { resolveMailConfig } from "@gatojs/env";
 import { logger } from "@/shared/lib/logger";
 import {
   loadMailAttachmentSources,
@@ -13,6 +12,7 @@ import {
 } from "./attachments";
 import { deliverMessage } from "./deliver";
 import type { MailErrorCode } from "./errors";
+import { resolveLegacyMailConfig } from "./legacy-resend";
 import { maskEmail } from "./mask-email";
 import { redactAddress } from "./redact";
 import { isValidSenderName, resolveFrom } from "./sender";
@@ -116,7 +116,7 @@ export async function deliverQueuedMail(
   if (getMailTap() !== null) {
     return { ok: true };
   }
-  const config = resolveMailConfig(env);
+  const config = resolveLegacyMailConfig(env);
   if (config.provider === "console") {
     logger.info(CONSOLE_LINE, {
       toMasked: maskEmail(message.to),

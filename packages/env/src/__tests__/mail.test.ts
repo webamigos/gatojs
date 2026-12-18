@@ -89,12 +89,6 @@ describe("resolveMailConfig: detection when MAIL_PROVIDER is unset", () => {
     });
   });
 
-  it("RESEND_API_KEY alone → resend with the key", () => {
-    expect(
-      resolveMailConfig(parseCore({ RESEND_API_KEY: "re_x" })),
-    ).toStrictEqual({ provider: "resend", apiKey: "re_x" });
-  });
-
   it("SMTP_HOST and RESEND_API_KEY → SMTP wins", () => {
     expect(
       resolveMailConfig(
@@ -165,30 +159,6 @@ describe("resolveMailConfig: explicit MAIL_PROVIDER", () => {
     ).toStrictEqual({ provider: "console", explicit: true });
   });
 
-  it('" Resend " with RESEND_API_KEY and SMTP_URL → resend (explicit choice wins over detection)', () => {
-    expect(
-      resolveMailConfig(
-        parseCore({
-          MAIL_PROVIDER: " Resend ",
-          RESEND_API_KEY: "re_x",
-          SMTP_URL: "smtp://127.0.0.1:1025",
-        }),
-      ),
-    ).toStrictEqual({ provider: "resend", apiKey: "re_x" });
-  });
-
-  it("resend with SMTP_HOST and RESEND_API_KEY → resend", () => {
-    expect(
-      resolveMailConfig(
-        parseCore({
-          MAIL_PROVIDER: "resend",
-          SMTP_HOST: "relay.internal",
-          RESEND_API_KEY: "re_x",
-        }),
-      ),
-    ).toStrictEqual({ provider: "resend", apiKey: "re_x" });
-  });
-
   it("smtp with SMTP_HOST and RESEND_API_KEY → smtp options", () => {
     expect(
       resolveMailConfig(
@@ -222,7 +192,6 @@ describe("resolveMailConfig: explicit MAIL_PROVIDER", () => {
         SMTP_USER: "u",
         SMTP_PASS: "p",
         SMTP_SECURE: false,
-        RESEND_API_KEY: undefined,
       }),
     ).toStrictEqual({
       provider: "smtp",
@@ -246,7 +215,6 @@ describe("parseEnv: mail variables", () => {
   });
 
   it.each([
-    [" Resend ", "resend"],
     ["SMTP", "smtp"],
     ["\tConsole\n", "console"],
   ])("MAIL_PROVIDER %j → %j", (value, expected) => {
@@ -254,13 +222,12 @@ describe("parseEnv: mail variables", () => {
       parseCore({
         MAIL_PROVIDER: value,
         SMTP_HOST: "relay.internal",
-        RESEND_API_KEY: "re_x",
       }).MAIL_PROVIDER,
     ).toBe(expected);
   });
 
   test.prop([
-    fc.constantFrom("smtp", "resend", "console"),
+    fc.constantFrom("smtp", "console"),
     fc.array(fc.boolean(), { minLength: 7, maxLength: 7 }),
     fc.stringMatching(/^[ \t]{0,4}$/),
     fc.stringMatching(/^[ \t]{0,4}$/),
@@ -270,7 +237,6 @@ describe("parseEnv: mail variables", () => {
       const e = parseCore({
         MAIL_PROVIDER: `${before}${withCase(provider, upper)}${after}`,
         SMTP_HOST: "relay.internal",
-        RESEND_API_KEY: "re_x",
       });
       expect(e.MAIL_PROVIDER).toBe(provider);
       expect(resolveMailConfig(e).provider).toBe(provider);
@@ -280,9 +246,7 @@ describe("parseEnv: mail variables", () => {
   test.prop([
     fc
       .stringMatching(/^[a-zA-Z_-]{1,12}$/)
-      .filter(
-        (value) => !["smtp", "resend", "console"].includes(value.toLowerCase()),
-      ),
+      .filter((value) => !["smtp", "console"].includes(value.toLowerCase())),
   ])("an unknown MAIL_PROVIDER is reported on MAIL_PROVIDER", (value) => {
     expect(issuesOf({ MAIL_PROVIDER: value }).map(({ name }) => name)).toEqual([
       "MAIL_PROVIDER",
@@ -395,14 +359,9 @@ describe("checkEnv: production mail rule", () => {
     ['MAIL_PROVIDER=" Console "', { MAIL_PROVIDER: " Console " }],
     ["only SMTP_HOST", { SMTP_HOST: "relay.internal" }],
     ["only SMTP_URL", { SMTP_URL: "smtp://127.0.0.1:1025" }],
-    ["only RESEND_API_KEY", { RESEND_API_KEY: "re_live" }],
     [
       "MAIL_PROVIDER=smtp with SMTP_HOST",
       { MAIL_PROVIDER: "smtp", SMTP_HOST: "relay.internal" },
-    ],
-    [
-      "MAIL_PROVIDER=resend with RESEND_API_KEY",
-      { MAIL_PROVIDER: "resend", RESEND_API_KEY: "re_live" },
     ],
   ])("production with %s → no issue", (_, source) => {
     expect(issuesOf({ NODE_ENV: "production", ...source })).toEqual([]);
@@ -450,26 +409,6 @@ describe("checkEnv: explicit provider requirements", () => {
     ["SMTP_URL", { SMTP_URL: "smtp://127.0.0.1:1025" }],
   ])("MAIL_PROVIDER=smtp with only %s → no issue", (_, source) => {
     expect(issuesOf({ MAIL_PROVIDER: "smtp", ...source })).toEqual([]);
-  });
-
-  it("MAIL_PROVIDER=resend without a key → issue on RESEND_API_KEY", () => {
-    expect(issuesOf({ MAIL_PROVIDER: "resend" })).toEqual([
-      {
-        name: "RESEND_API_KEY",
-        message: 'RESEND_API_KEY is required when MAIL_PROVIDER is "resend"',
-      },
-    ]);
-  });
-
-  it("MAIL_PROVIDER=resend with only SMTP_HOST → issue on RESEND_API_KEY", () => {
-    expect(
-      issuesOf({ MAIL_PROVIDER: "resend", SMTP_HOST: "relay.internal" }),
-    ).toEqual([
-      {
-        name: "RESEND_API_KEY",
-        message: 'RESEND_API_KEY is required when MAIL_PROVIDER is "resend"',
-      },
-    ]);
   });
 
   it("MAIL_PROVIDER=console without anything else → no issue", () => {
@@ -596,22 +535,23 @@ describe("mailRules", () => {
     })
     .superRefine(mailRules);
 
-  it("used as a refinement on its own, reports a missing Resend key for MAIL_PROVIDER=resend", () => {
-    const result = providerOnly.safeParse({ MAIL_PROVIDER: "resend" });
-    expect(result.error?.issues).toMatchObject([
-      {
-        path: ["RESEND_API_KEY"],
-        message: 'RESEND_API_KEY is required when MAIL_PROVIDER is "resend"',
-      },
-    ]);
+  it("used as a refinement on its own, MAIL_PROVIDER=resend without a key is not a core issue", () => {
+    expect(providerOnly.safeParse({ MAIL_PROVIDER: "resend" }).success).toBe(
+      true,
+    );
   });
 
-  it("used as a refinement on its own, accepts MAIL_PROVIDER=resend with a key", () => {
+  it("used as a refinement on its own, MAIL_PROVIDER=smtp without host or URL → issue on SMTP_HOST", () => {
     expect(
-      providerOnly.safeParse({
-        MAIL_PROVIDER: "resend",
-        RESEND_API_KEY: "re_x",
-      }).success,
-    ).toBe(true);
+      providerOnly
+        .safeParse({ MAIL_PROVIDER: "smtp" })
+        .error?.issues.map(({ path, message }) => ({ path, message })),
+    ).toEqual([
+      {
+        path: ["SMTP_HOST"],
+        message:
+          'SMTP_HOST or SMTP_URL is required when MAIL_PROVIDER is "smtp"',
+      },
+    ]);
   });
 });

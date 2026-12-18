@@ -8,7 +8,7 @@ import {
   redisUrl,
 } from "./fragments";
 import { logFormatField, logLevelField } from "./logging";
-import { MAIL_PROVIDERS, mailRules } from "./mail";
+import { MAIL_TRANSPORT_ID_PATTERN, mailRules } from "./mail";
 import {
   EXAMPLE_VALUE_REFUSED_MESSAGE,
   nodeEnvField,
@@ -25,6 +25,8 @@ const MAX_IMPERSONATION_SESSION_SECONDS = 28800;
 const DEFAULT_IMPERSONATION_SESSION_SECONDS = 1800;
 const MAX_MAIL_MESSAGE_BYTES = 41_943_040;
 const DEFAULT_MAIL_MAX_MESSAGE_BYTES = 10_485_760;
+const MAIL_TRANSPORT_ID_MESSAGE =
+  'must be a mail transport id: lowercase letters, digits and "-", 2 to 32 characters, starting with a letter';
 const REDIS_URL_SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
 
 export const EXAMPLE_BETTER_AUTH_SECRET =
@@ -51,7 +53,9 @@ function mailProvider() {
     z
       .string()
       .transform((value) => value.trim().toLowerCase())
-      .pipe(z.enum(MAIL_PROVIDERS))
+      .pipe(
+        z.string().regex(MAIL_TRANSPORT_ID_PATTERN, MAIL_TRANSPORT_ID_MESSAGE),
+      )
       .optional(),
   );
 }
@@ -84,7 +88,6 @@ const coreEnvObject = z
       }),
     APP_URL: httpUrl(),
     MAIL_PROVIDER: mailProvider(),
-    RESEND_API_KEY: optionalString(),
     SMTP_URL: optionalString(),
     SMTP_HOST: optionalString(),
     SMTP_PORT: smtpPort(),
@@ -133,7 +136,6 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "BETTER_AUTH_SECRET",
   "APP_URL",
   "MAIL_PROVIDER",
-  "RESEND_API_KEY",
   "SMTP_URL",
   "SMTP_HOST",
   "SMTP_PORT",

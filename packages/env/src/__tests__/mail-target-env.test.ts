@@ -84,7 +84,6 @@ describe("checkEnv: the production mail rule follows TARGET_ENV", () => {
     ["MAIL_PROVIDER=console", { MAIL_PROVIDER: "console" }],
     ["only SMTP_HOST", { SMTP_HOST: "relay.internal" }],
     ["only SMTP_URL", { SMTP_URL: "smtp://127.0.0.1:1025" }],
-    ["only RESEND_API_KEY", { RESEND_API_KEY: "re_live" }],
   ])("TARGET_ENV=production with %s → valid", (_, mail) => {
     expect(issuesOf({ TARGET_ENV: "production", ...mail })).toEqual([]);
   });

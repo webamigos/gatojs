@@ -239,7 +239,7 @@ describe("parseEnv: APP_URL and BETTER_AUTH_SECRET", () => {
         {
           ...validCore,
           NODE_ENV: "production",
-          RESEND_API_KEY: "re_live",
+          SMTP_HOST: "relay.internal",
           BETTER_AUTH_SECRET: EXAMPLE_BETTER_AUTH_SECRET,
         },
         [],
@@ -379,14 +379,26 @@ describe("parseEnv: optional variables and production rules", () => {
     );
   });
 
-  it("production with only SMTP_HOST passes without RESEND_API_KEY", () => {
+  it("production with only SMTP_HOST passes", () => {
     expect(
       parseCore({
         ...validCore,
         NODE_ENV: "production",
         SMTP_HOST: "relay.internal",
-      }).RESEND_API_KEY,
-    ).toBeUndefined();
+      }).SMTP_HOST,
+    ).toBe("relay.internal");
+  });
+
+  it("the core schema does not output RESEND_API_KEY", () => {
+    expect(
+      Object.keys(
+        parseCore({
+          ...validCore,
+          SMTP_URL: "smtp://localhost:1025",
+          RESEND_API_KEY: "re_live",
+        }),
+      ),
+    ).not.toContain("RESEND_API_KEY");
   });
 
   it("optional variables with a value keep it unchanged", () => {
@@ -414,11 +426,11 @@ describe("parseEnv: optional variables and production rules", () => {
     const e = parseCore({
       ...validCore,
       NODE_ENV: "production",
-      RESEND_API_KEY: "re_live",
+      SMTP_URL: "smtp://relay.internal:587",
       BETTER_AUTH_SECRET: "p".repeat(48),
     });
     expect(e.NODE_ENV).toBe("production");
-    expect(e.RESEND_API_KEY).toBe("re_live");
+    expect(e.SMTP_URL).toBe("smtp://relay.internal:587");
     expect(e.BETTER_AUTH_SECRET).toBe("p".repeat(48));
   });
 
@@ -436,7 +448,6 @@ describe("parseEnv: optional variables and production rules", () => {
       SMTP_USER: "",
       SMTP_PASS: "",
     });
-    expect(e.RESEND_API_KEY).toBeUndefined();
     expect(e.SMTP_URL).toBeUndefined();
     expect(e.ADMIN_EMAIL).toBeUndefined();
     expect(e.ADMIN_PASSWORD).toBeUndefined();
@@ -462,7 +473,6 @@ describe("parseEnv: optional variables and production rules", () => {
       SMTP_USER: " ",
       SMTP_PASS: " \n ",
     });
-    expect(e.RESEND_API_KEY).toBeUndefined();
     expect(e.SMTP_URL).toBeUndefined();
     expect(e.ADMIN_EMAIL).toBeUndefined();
     expect(e.ADMIN_PASSWORD).toBeUndefined();

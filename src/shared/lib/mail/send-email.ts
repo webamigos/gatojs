@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import { resolveMailConfig } from "@gatojs/env";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { appName } from "@/shared/lib/app/identity";
 import { logger } from "@/shared/lib/logger";
@@ -22,6 +21,7 @@ import {
   type ResolvedAttachment,
 } from "./attachments";
 import { deliverMessage } from "./deliver";
+import { resolveLegacyMailConfig } from "./legacy-resend";
 import { createEmailTranslator } from "./email-messages";
 import {
   pickMessages,
@@ -431,7 +431,7 @@ async function deliverDirectly(
 ): Promise<SendEmailResult> {
   // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
   const { env } = await import("@/env");
-  const config = resolveMailConfig(env);
+  const config = resolveLegacyMailConfig(env);
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
   const resolved = await resolveOrRefuse(
