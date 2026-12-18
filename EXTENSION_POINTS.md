@@ -171,6 +171,7 @@ Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |
+| `mail.transport` | app | stable | Add a mail transport in src/features/<x>/mail-transport.ts with defineMailTransport; select it with MAIL_PROVIDER=<id> |
 
 ## Email templates
 

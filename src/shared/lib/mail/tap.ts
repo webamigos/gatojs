@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import type { MailErrorCode } from "./errors";
+import type { MailTransport } from "./transport";
 
 export type CapturedMail = {
   templateId: string | null;
@@ -30,4 +31,16 @@ export function setMailTap(tap: MailTap | null): void {
 
 export function getMailTap(): MailTap | null {
   return activeTap;
+}
+
+let transportOverride: MailTransport | null = null;
+
+export function setMailTransportOverride(
+  transport: MailTransport | null,
+): void {
+  transportOverride = transport;
+}
+
+export function getMailTransportOverride(): MailTransport | null {
+  return transportOverride;
 }

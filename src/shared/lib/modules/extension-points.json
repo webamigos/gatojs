@@ -21,6 +21,10 @@
     "mail.send": {
       "stability": "stable",
       "description": "Send a transactional email with sendEmail; define templates with defineEmail"
+    },
+    "mail.transport": {
+      "stability": "stable",
+      "description": "Add a mail transport in src/features/<x>/mail-transport.ts with defineMailTransport; select it with MAIL_PROVIDER=<id>"
     }
   }
 }

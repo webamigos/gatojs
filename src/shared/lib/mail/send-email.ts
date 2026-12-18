@@ -15,13 +15,17 @@ import {
   resolveAttachments,
   summarizeAttachments,
   toAttachmentReferences,
-  toOutgoingAttachments,
   validateAttachments,
   type MailAttachment,
   type ResolvedAttachment,
 } from "./attachments";
-import { deliverMessage } from "./deliver";
-import { resolveLegacyMailConfig } from "./legacy-resend";
+import { resolveMailConfig } from "@gatojs/env";
+import {
+  deliverThroughTransport,
+  selectTransport,
+  transportContext,
+  transportMessage,
+} from "./deliver";
 import { createEmailTranslator } from "./email-messages";
 import {
   pickMessages,
@@ -38,8 +42,9 @@ import { enqueueMail, type EnqueueMailOutcome } from "./queue";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import { redactAddress } from "./redact";
 import { htmlToText, renderEmail } from "./render";
-import { isValidSenderName, resolveFrom } from "./sender";
+import { isValidSenderName } from "./sender";
 import { getMailTap, type CapturedMail } from "./tap";
+import { loadMailTransports } from "./transports";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
@@ -51,7 +56,6 @@ const ORGANIZATION_MISSING_LINE =
   "[MAIL] organization not found, sending without organization branding";
 const ORGANIZATION_ERROR_LINE =
   "[MAIL] Failed to load the organization name, sending without it";
-const AUTO_SUBMITTED_HEADERS = { "Auto-Submitted": "auto-generated" };
 const DELIVERY_MODES = ["auto", "queued", "direct"] as const;
 
 export type MailDelivery = (typeof DELIVERY_MODES)[number];
@@ -431,7 +435,8 @@ async function deliverDirectly(
 ): Promise<SendEmailResult> {
   // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
   const { env } = await import("@/env");
-  const config = resolveLegacyMailConfig(env);
+  const { transports, descriptors } = await loadMailTransports();
+  const config = resolveMailConfig(env, { mailTransports: descriptors });
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
   const resolved = await resolveOrRefuse(
@@ -451,22 +456,32 @@ async function deliverDirectly(
       ? { ok: true, queued: false, id: null }
       : failed(tap.failWith);
   }
-  if (config.provider === "console") {
+  const transport = selectTransport(config, transports);
+  if (transport === null) {
     logConsole(mail.to, mail, env.TARGET_ENV);
     observeMail({ ...mail, delivery, error: null });
     return { ok: true, queued: false, id: null };
   }
   try {
-    const delivered = await deliverMessage(config, {
-      from: resolveFrom(env.EMAIL_FROM, sender.senderName),
-      to: mail.to,
-      subject: mail.subject,
-      html: mail.html,
-      text: mail.text,
-      headers: AUTO_SUBMITTED_HEADERS,
-      ...(sender.replyTo === undefined ? {} : { replyTo: sender.replyTo }),
-      ...toOutgoingAttachments(resolved),
-    });
+    const delivered = await deliverThroughTransport(
+      transport,
+      transportMessage(
+        env.EMAIL_FROM,
+        {
+          to: mail.to,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          ...sender,
+        },
+        resolved,
+      ),
+      transportContext({
+        templateId: mail.templateId,
+        sensitive: mail.sensitive,
+        delivery: "direct",
+      }),
+    );
     observeMail({ ...mail, delivery, error: null });
     return { ok: true, queued: false, id: delivered.id };
   } catch (error) {
