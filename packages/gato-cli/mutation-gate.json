@@ -6,7 +6,8 @@
     "src/commands/",
     "src/update/",
     "src/migrate/",
-    "src/source/"
+    "src/source/",
+    "src/scaffold/"
   ],
   "allowed": [
     {
@@ -379,6 +380,34 @@
       "original": "\"pl\"",
       "replacement": "\"\"",
       "reason": "equivalent: unreachable fallback; locales are non-empty after localesSchema.min(1) in every caller, so locales[0] ?? \"pl\" never uses \"pl\""
+    },
+    {
+      "file": "src/scaffold/report.ts",
+      "mutator": "StringLiteral",
+      "original": "\"Skipped:\"",
+      "replacement": "\"\"",
+      "reason": "message only: the Skipped section title in the human report; the section content and its order are tested, the heading text is not a contract"
+    },
+    {
+      "file": "src/scaffold/report.ts",
+      "mutator": "StringLiteral",
+      "original": "\"Translate these keys:\"",
+      "replacement": "\"\"",
+      "reason": "message only: the translation section title in the human report; the section content and its order are tested, the heading text is not a contract"
+    },
+    {
+      "file": "src/scaffold/report.ts",
+      "mutator": "StringLiteral",
+      "original": "\"Next steps:\"",
+      "replacement": "\"\"",
+      "reason": "message only: the next-steps section title in the human report; the section content and its order are tested, the heading text is not a contract"
+    },
+    {
+      "file": "src/scaffold/report.ts",
+      "mutator": "StringLiteral",
+      "original": "\"Tests for the test-writer:\"",
+      "replacement": "\"\"",
+      "reason": "message only: the test-writer section title in the human report; the section content and its order are tested, the heading text is not a contract"
     }
   ]
 }
