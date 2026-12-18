@@ -416,6 +416,21 @@ describe("useMailTransport", () => {
     ).not.toThrow();
   });
 
+  it("keeps a newer override when an older handle is restored again", async () => {
+    const older = vi.fn();
+    const first = testing.useMailTransport({ id: "older", send: older });
+    first.restore();
+    track(testing.useMailTransport(overrideTransport));
+
+    first.restore();
+    const result = await sendRaw();
+
+    expect(result).toEqual({ ok: true, queued: false, id: "override-1" });
+    expect(override).toHaveBeenCalledTimes(1);
+    expect(older).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
   it("leaves the decision to captureMail when both are active", async () => {
     track(testing.useMailTransport(overrideTransport));
     const capture = track(testing.captureMail());

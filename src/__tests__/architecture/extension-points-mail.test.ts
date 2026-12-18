@@ -180,6 +180,13 @@ describe("the mail transport extension point", () => {
     expect(result).toContain(TRANSPORT_MISSING);
   });
 
+  it("names sendEmail for an unknown mail catalog key", async () => {
+    catalog(["mail.send", "mail.transport", "mail.other"]);
+    await expect(problems()).resolves.toEqual([
+      "mail.other: no sendEmail export (expected in src/shared/lib/mail/index.ts)",
+    ]);
+  });
+
   it("reports a defineMailTransport export that the catalog does not list", async () => {
     catalog(["mail.send"]);
     await expect(problems()).resolves.toEqual([
