@@ -31,27 +31,6 @@
   ],
   "allowed": [
     {
-      "file": "src/features/auth/services/signup-gate.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{ id: true }",
-      "replacement": "{}",
-      "reason": "equivalent: the query result is only checked for null/presence, the selected fields do not affect behavior"
-    },
-    {
-      "file": "src/features/auth/services/signup-gate.ts",
-      "mutator": "BooleanLiteral",
-      "original": "true",
-      "replacement": "false",
-      "reason": "equivalent: the query result is only checked for null/presence, the selected fields do not affect behavior"
-    },
-    {
-      "file": "src/features/auth/services/signup-gate.ts",
-      "mutator": "BooleanLiteral",
-      "original": "false",
-      "replacement": "true",
-      "reason": "equivalent: with public signup, assertSignupAllowed allows the request regardless of hasInvitation"
-    },
-    {
       "file": "src/features/organizations/services/queries/default-organization-query.ts",
       "mutator": "StringLiteral",
       "original": "\"[AUTH] Failed to resolve active organization\"",

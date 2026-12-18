@@ -1,4 +1,5 @@
 import type { BetterAuthPlugin } from "better-auth";
+import { homePath } from "@/shared/lib/app/home-path";
 
 export interface StubSocialProfile {
   id: string;
@@ -86,7 +87,7 @@ export async function signInThroughStub(
       headers: { origin: ORIGIN, "content-type": "application/json" },
       body: JSON.stringify({
         provider: input.provider,
-        callbackURL: "/dashboard",
+        callbackURL: homePath(),
         errorCallbackURL: "/sign-in",
         disableRedirect: true,
         ...input.body,
