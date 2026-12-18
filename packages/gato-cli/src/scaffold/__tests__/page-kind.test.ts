@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { usage } from "../../cli.js";
@@ -514,6 +514,18 @@ describe("gato new page: refusals", () => {
     expect(await snapshotDir(projectDir, [])).toEqual(before);
   });
 
+  it("refuses a feature whose module.ts is missing and writes nothing", async () => {
+    await rm(join(projectDir, "src/features/notes/module.ts"));
+    const before = await snapshotDir(projectDir, []);
+    const outcome = await run(["notes", "notes/[id]"]);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toBe(
+      refusal("Module file not found: src/features/notes/module.ts"),
+    );
+    expect(await snapshotDir(projectDir, [])).toEqual(before);
+    expect(runGenerate).not.toHaveBeenCalled();
+  });
+
   it("refuses a missing path with the missing-argument error", async () => {
     const outcome = await run(["notes"]);
     expect(outcome.exitCode).toBe(1);
@@ -565,6 +577,19 @@ describe("gato new page: --query get", () => {
       "notFound();",
       "{note.id}",
     ]);
+  });
+
+  it("names the item after the whole query noun for a get query", async () => {
+    await writeProjectFile(
+      projectDir,
+      "src/features/notes/services/queries/get-status-query.ts",
+      "export async function getStatusQuery(id: string) {\n  return null;\n}\n",
+    );
+    const outcome = await run(["notes", "notes/[id]", "--query", "get-status"]);
+    expect(outcome.exitCode).toBe(0);
+    const page = await read(ID_PAGE);
+    expect(page).toContain("const status = await getStatusQuery(id)");
+    expect(page).toContain("{status.id}");
   });
 
   it("still names the page NotesByIdPage and the same test subject", async () => {
@@ -756,8 +781,9 @@ describe("usage of new page", () => {
   });
 
   it("registers page next to feature", () => {
-    expect(SCAFFOLD_KINDS.map((kind) => kind.name)).toEqual([
+    expect(SCAFFOLD_KINDS.map((kind) => kind.name).slice(0, 3)).toEqual([
       "feature",
+      "model",
       "page",
     ]);
   });

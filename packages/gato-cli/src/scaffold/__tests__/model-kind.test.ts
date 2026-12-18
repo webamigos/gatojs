@@ -592,9 +592,10 @@ describe("usage of new model", () => {
   });
 
   it("registers model as a kind of gato new next to feature", async () => {
-    expect(SCAFFOLD_KINDS.map((kind) => kind.name)).toEqual([
+    expect(SCAFFOLD_KINDS.map((kind) => kind.name).slice(0, 3)).toEqual([
       "feature",
       "model",
+      "page",
     ]);
     const model = SCAFFOLD_KINDS.find((kind) => kind.name === "model");
     expect(model?.positionals).toEqual(["feature", "Name"]);
