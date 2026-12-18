@@ -38,8 +38,8 @@ function isTrue(env: Env, name: string): boolean {
   return valueOf(env, name)?.toLowerCase() === "true";
 }
 
-// WHY: Resend stays in core until the mail-resend module replaces it on the
-// mail-transports integration branch; the core dispatch task removes this descriptor.
+// WHY: the snapshot reads no registry descriptors yet; the dev console task of the
+// mail-transports branch replaces this descriptor with the generated ones.
 const LEGACY_RESEND_TRANSPORT = {
   id: "resend",
   module: "core",

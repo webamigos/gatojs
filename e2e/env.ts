@@ -50,8 +50,6 @@ export function appEnv(options: {
       process.env.BETTER_AUTH_SECRET ??
       "e2e-secret-key-at-least-32-characters-long",
     APP_URL: baseUrlFor(options.port),
-    // WHY: production mode requires RESEND_API_KEY; SMTP_URL takes precedence, so this key is never used.
-    RESEND_API_KEY: "re_e2e_unused",
     SMTP_URL: process.env.SMTP_URL ?? `smtp://localhost:${mailpitSmtpPort}`,
     EMAIL_FROM: "Gato Project <noreply@test.pl>",
     AUTH_PUBLIC_SIGNUP: String(options.publicSignup),
