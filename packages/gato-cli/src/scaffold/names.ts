@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { commandPrefix, type CliDistribution } from "../cli.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import type { ProjectFacts } from "./types.js";
 
@@ -64,6 +65,7 @@ export async function newFeatureNameProblem(
 export async function existingFeatureNameProblem(
   name: string,
   facts: ProjectFacts,
+  distribution?: CliDistribution,
 ): Promise<string | null> {
   if (!isKebabName(name)) {
     return `Feature name "${name}": ${KEBAB_RULE}`;
@@ -71,17 +73,18 @@ export async function existingFeatureNameProblem(
   if (Object.hasOwn(facts.state.projectModules, name)) {
     return null;
   }
-  return `Feature ${name} is not a project feature; run: npm run gato -- new feature ${name}`;
+  return `Feature ${name} is not a project feature; run: ${commandPrefix(distribution)} new feature ${name}`;
 }
 
 export function featureNameProblem(
   name: string,
   facts: ProjectFacts,
   mode: "new" | "existing",
+  distribution?: CliDistribution,
 ): Promise<string | null> {
   return mode === "new"
     ? newFeatureNameProblem(name, facts)
-    : existingFeatureNameProblem(name, facts);
+    : existingFeatureNameProblem(name, facts, distribution);
 }
 
 export function kebabNameProblem(
