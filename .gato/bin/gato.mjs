@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname12, join as join28, resolve as resolve9 } from "node:path";
+import { dirname as dirname12, join as join30, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -28174,6 +28174,7 @@ function usage(distribution) {
     `  ${name} generate`,
     `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
+    `  ${name} new model <feature> <Name> [--table <name>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28641,6 +28642,7 @@ import { join as join27 } from "node:path";
 import { existsSync as existsSync9 } from "node:fs";
 import { join as join26 } from "node:path";
 var KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+var MODEL_NAME = /^[A-Z][A-Za-z0-9]{1,49}$/;
 var MIN_NAME_LENGTH = 2;
 var MAX_NAME_LENGTH = 50;
 var RESERVED_FEATURE_NAME = "app";
@@ -28686,6 +28688,9 @@ async function featureNameProblem(name, facts, mode) {
   }
   return `Feature ${name} is not a project feature; run: npm run gato -- new feature ${name}`;
 }
+function modelNameProblem(name) {
+  return MODEL_NAME.test(name) ? null : `Model name "${name}": start with a capital letter, then letters and digits, 2 to 50 characters`;
+}
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
@@ -28708,6 +28713,34 @@ function addProjectModule(state, entry2) {
   return {
     ...state,
     projectModules: { ...state.projectModules, [entry2.name]: { manifest } }
+  };
+}
+function sameRelation(a, b) {
+  return a.model === b.model && a.field === b.field;
+}
+function addManifestEntries(state, feature, add2) {
+  const entry2 = state.projectModules[feature];
+  if (entry2 === void 0) {
+    throw new Error(`Feature ${feature} is not in projectModules`);
+  }
+  const files = [...entry2.manifest.files];
+  for (const file2 of add2.files ?? []) {
+    if (!files.includes(file2)) {
+      files.push(file2);
+    }
+  }
+  const schemaRelations = [...entry2.manifest.schemaRelations];
+  for (const relation of add2.schemaRelations ?? []) {
+    if (!schemaRelations.some((known) => sameRelation(known, relation))) {
+      schemaRelations.push(relation);
+    }
+  }
+  return {
+    ...state,
+    projectModules: {
+      ...state.projectModules,
+      [feature]: { manifest: { ...entry2.manifest, files, schemaRelations } }
+    }
   };
 }
 
@@ -28945,8 +28978,200 @@ var featureKind = {
   }
 };
 
+// src/scaffold/kinds/model.ts
+import { existsSync as existsSync11 } from "node:fs";
+import { readFile as readFile18 } from "node:fs/promises";
+import { join as join29 } from "node:path";
+
+// src/scaffold/prisma-models.ts
+import { existsSync as existsSync10 } from "node:fs";
+import { readdir as readdir9, readFile as readFile17 } from "node:fs/promises";
+import { join as join28 } from "node:path";
+var SCHEMA_DIR = "prisma/schema";
+var MODEL_START = /^model\s+(\w+)\s*\{$/;
+function parseField(line) {
+  const [name, type, ...attributes] = line.split(/\s+/);
+  return { name, type, attributes: attributes.join(" ") };
+}
+function isFieldLine(line) {
+  return line !== "" && !line.startsWith("//") && !line.startsWith("@@");
+}
+function parseModels(content, file2) {
+  const blocks = [];
+  let current = null;
+  for (const raw of content.split("\n")) {
+    const line = raw.trim();
+    const start = MODEL_START.exec(line);
+    if (current === null) {
+      if (start !== null) {
+        current = { name: start[1], file: file2, fields: [] };
+      }
+    } else if (line === "}") {
+      blocks.push(current);
+      current = null;
+    } else if (isFieldLine(line)) {
+      current.fields.push(parseField(line));
+    }
+  }
+  return blocks;
+}
+async function schemaFiles(projectDir) {
+  const directory = join28(projectDir, SCHEMA_DIR);
+  if (!existsSync10(directory)) {
+    return [];
+  }
+  const entries = await readdir9(directory);
+  return entries.filter((entry2) => entry2.endsWith(".prisma"));
+}
+async function readPrismaModels(projectDir) {
+  const models = [];
+  for (const entry2 of await schemaFiles(projectDir)) {
+    const file2 = `${SCHEMA_DIR}/${entry2}`;
+    const content = await readFile17(join28(projectDir, file2), "utf8");
+    models.push(...parseModels(content, file2));
+  }
+  return models;
+}
+
+// src/scaffold/templates/prisma-model.ts
+var WORD_BOUNDARY = /([a-z0-9])([A-Z])/g;
+var SIBILANT_ENDING = /(s|x|z|ch|sh)$/;
+var CONSONANT_Y_ENDING = /[^aeiou]y$/;
+function pluralPascal(model) {
+  if (SIBILANT_ENDING.test(model)) {
+    return `${model}es`;
+  }
+  if (CONSONANT_Y_ENDING.test(model)) {
+    return `${model.slice(0, -1)}ies`;
+  }
+  return `${model}s`;
+}
+function modelWords(model, separator) {
+  return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
+}
+function snakePlural(model) {
+  return modelWords(pluralPascal(model), "_");
+}
+function relationFieldName(model) {
+  const plural2 = pluralPascal(model);
+  return `${plural2.charAt(0).toLowerCase()}${plural2.slice(1)}`;
+}
+function modelTemplate(input2) {
+  return `model ${input2.model} {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("${input2.table}")
+}
+`;
+}
+
+// src/scaffold/kinds/model.ts
+var TABLE_NAME = /^[a-z][a-z0-9_]*$/;
+var ORGANIZATION = "Organization";
+function tableProblem(table) {
+  return TABLE_NAME.test(table) ? null : `Table name "${table}": use lowercase letters, digits and underscores, start with a letter`;
+}
+function relationDeclaredBy(facts, field) {
+  const declared = {
+    ...facts.state.modules,
+    ...facts.state.projectModules
+  };
+  for (const [module, entry2] of Object.entries(declared)) {
+    const clashes = entry2.manifest.schemaRelations.some(
+      (relation) => relation.model === ORGANIZATION && relation.field.split(" ")[0] === field
+    );
+    if (clashes) {
+      return module;
+    }
+  }
+  return null;
+}
+function relationProblem(facts, field) {
+  const module = relationDeclaredBy(facts, field);
+  return module === null ? null : `Relation field ${ORGANIZATION}.${field} is already declared by module ${module}; pass another model name`;
+}
+async function modelProblem(facts, model) {
+  const nameProblem = modelNameProblem(model);
+  if (nameProblem !== null) {
+    return nameProblem;
+  }
+  const existing = (await readPrismaModels(facts.projectDir)).find(
+    (block) => block.name === model
+  );
+  if (existing !== void 0) {
+    return `Model ${model} already exists in ${existing.file}`;
+  }
+  return relationProblem(facts, relationFieldName(model));
+}
+var modelKind = {
+  name: "model",
+  usage: "model <feature> <Name> [--table <name>]",
+  positionals: ["feature", "Name"],
+  options: { table: { type: "string" } },
+  async plan({ facts, positionals, values }) {
+    const [feature, model] = positionals;
+    const table = typeof values.table === "string" ? values.table : snakePlural(model);
+    const relationField = relationFieldName(model);
+    const problems = [
+      await featureNameProblem(feature, facts, "existing"),
+      await modelProblem(facts, model),
+      typeof values.table === "string" ? tableProblem(table) : null
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    const file2 = `prisma/schema/${feature}.prisma`;
+    const block = modelTemplate({ model, table });
+    const creates = [];
+    const edits = [];
+    if (existsSync11(join29(facts.projectDir, file2))) {
+      const previous = await readFile18(join29(facts.projectDir, file2), "utf8");
+      edits.push({ path: file2, previous, next: `${previous}
+${block}` });
+    } else {
+      creates.push({ path: file2, content: block });
+    }
+    const previousState = await readFile18(
+      join29(facts.projectDir, GATO_STATE_PATH),
+      "utf8"
+    );
+    const nextState2 = renderState(
+      addManifestEntries(facts.state, feature, {
+        files: [file2],
+        schemaRelations: [
+          { model: ORGANIZATION, field: `${relationField} ${model}[]` }
+        ]
+      })
+    );
+    edits.push({
+      path: GATO_STATE_PATH,
+      previous: previousState,
+      next: nextState2
+    });
+    return {
+      creates,
+      edits,
+      problems: [],
+      skipped: [],
+      toTranslate: [],
+      nextSteps: [
+        `npx prisma migrate dev --name add-${modelWords(model, "-")}`,
+        "npm run db:generate"
+      ],
+      tests: [],
+      generate: true
+    };
+  }
+};
+
 // src/scaffold/kinds/index.ts
-var SCAFFOLD_KINDS = [featureKind];
+var SCAFFOLD_KINDS = [featureKind, modelKind];
 
 // src/bin.ts
 var identity = {
@@ -28956,7 +29181,7 @@ var identity = {
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join28(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join30(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -28989,7 +29214,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join28(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join30(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
