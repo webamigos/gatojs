@@ -36,19 +36,27 @@ function assertProfileFields(data: Record<string, unknown>): void {
   }
 }
 
-function relationTarget(
-  dataModel: ScopeDataModel,
-  model: string,
-  key: string,
-): string | undefined {
-  return dataModel[model]?.fields.find(
-    (field) => field.name === key && field.kind === "object",
-  )?.type;
+type Relations = readonly (readonly [field: string, target: string])[];
+
+type RelationIndex = Readonly<Record<string, { relations: Relations }>>;
+
+function relationIndexOf(dataModel: ScopeDataModel): RelationIndex {
+  return Object.fromEntries(
+    Object.entries(dataModel).map(([model, { fields }]) => [
+      model,
+      {
+        relations: fields
+          .filter((field) => field.kind === "object")
+          .map((field) => [field.name, field.type] as const),
+      },
+    ]),
+  );
 }
 
 function assertWrite(
-  dataModel: ScopeDataModel,
+  index: RelationIndex,
   model: string,
+  relations: Relations,
   data: unknown,
 ): void {
   if (!isRecord(data)) {
@@ -57,21 +65,18 @@ function assertWrite(
   if (model === USER_MODEL) {
     assertProfileFields(data);
   }
-  for (const [key, value] of Object.entries(data)) {
-    const target = relationTarget(dataModel, model, key);
-    if (target !== undefined && isRecord(value)) {
-      assertNestedWrites(dataModel, target, value);
+  for (const [field, target] of relations) {
+    const value = data[field];
+    if (isRecord(value)) {
+      assertNestedWrites(index, target, value);
     }
   }
 }
 
-function assertRows(
-  dataModel: ScopeDataModel,
-  model: string,
-  rows: unknown,
-): void {
+function assertRows(index: RelationIndex, model: string, rows: unknown): void {
+  const { relations } = index[model];
   for (const row of listOf(rows)) {
-    assertWrite(dataModel, model, row);
+    assertWrite(index, model, relations, row);
   }
 }
 
@@ -92,19 +97,16 @@ const NESTED_PAYLOADS = new Map<string, NestedPayloads>([
 ]);
 
 function assertNestedWrites(
-  dataModel: ScopeDataModel,
+  index: RelationIndex,
   model: string,
   relationWrite: Record<string, unknown>,
 ): void {
-  for (const [operation, payload] of Object.entries(relationWrite)) {
-    const payloadsOf = NESTED_PAYLOADS.get(operation);
-    if (payloadsOf === undefined) {
-      continue;
-    }
-    for (const entry of listOf(payload)) {
-      assertRows(dataModel, model, payloadsOf(entry));
-    }
-  }
+  const rows = Object.entries(relationWrite)
+    .filter(([operation]) => NESTED_PAYLOADS.has(operation))
+    .flatMap(([operation, payload]) =>
+      listOf(payload).flatMap(NESTED_PAYLOADS.get(operation)!),
+    );
+  assertRows(index, model, rows);
 }
 
 type WritePayloads = (args: Record<string, unknown>) => unknown[];
@@ -120,25 +122,25 @@ const WRITE_PAYLOADS = new Map<string, WritePayloads>([
 ]);
 
 function assertModelWrite(
-  dataModel: ScopeDataModel,
+  index: RelationIndex,
   model: string,
   operation: string,
   args: unknown,
 ): void {
   const payloadsOf = WRITE_PAYLOADS.get(operation);
   if (payloadsOf !== undefined && isRecord(args)) {
-    assertRows(dataModel, model, payloadsOf(args));
+    assertRows(index, model, payloadsOf(args));
   }
 }
 
 export const userProfileExtension = Prisma.defineExtension((client) => {
-  const dataModel = readScopeDataModel(client);
+  const index = relationIndexOf(readScopeDataModel(client));
   return client.$extends({
     name: "user-profile-rules",
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          assertModelWrite(dataModel, model, operation, args);
+          assertModelWrite(index, model, operation, args);
           return query(args);
         },
       },
