@@ -2,6 +2,8 @@
 
 Date: 2026-12-18 · Status: decided; D1 to D16 and all open questions decided by the owner on 2026-12-18, as recommended
 
+Plan: [`2026-12-18-gato-new-scaffolding.md`](../plans/2026-12-18-gato-new-scaffolding.md)
+
 From the owner conversation of 2026-12-18: `gato-cli` assembles, updates and wires projects, but nothing in it creates a project feature. Base: `origin/main` at `8b5a1d32` (GatoJS 0.118.1, core 0.73.1, `packages/gato-cli` 0.34.0, `create-gato-app` 0.5.1, `gatoFormat` 20, latest ADR on `main` 100; ADR numbers 101 to 104 are reserved by the user events, mail transports and DX 5 specs, so this spec uses ADR 105). Task mode of the GatoJS repository: strict.
 
 ## Brief
