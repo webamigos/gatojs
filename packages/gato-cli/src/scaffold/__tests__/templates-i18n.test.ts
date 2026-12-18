@@ -66,6 +66,29 @@ describe("addMessages", () => {
         "create-note-invalid": "Check the entered data",
       },
     });
+    expect(result.skipped).toEqual([
+      {
+        path: PATH,
+        reason: 'key errors.create-note-failed has different text: kept "Mine"',
+      },
+    ]);
+  });
+
+  it("keeps an existing text where the messages bring a nested group and reports it", () => {
+    const result = addMessages('{\n  "errors": "x"\n}\n', PATH, {
+      errors: { a: "A" },
+    });
+    expect(JSON.parse(result.next)).toEqual({ errors: "x" });
+    expect(result.skipped).toEqual([
+      { path: PATH, reason: 'key errors has different text: kept "x"' },
+    ]);
+  });
+
+  it("keeps an existing nested group where the messages bring a text", () => {
+    const result = addMessages('{\n  "nav": {\n    "a": "b"\n  }\n}\n', PATH, {
+      nav: "Notes",
+    });
+    expect(JSON.parse(result.next)).toEqual({ nav: { a: "b" } });
     expect(result.skipped).toHaveLength(1);
     expect(result.skipped[0]?.path).toBe(PATH);
   });

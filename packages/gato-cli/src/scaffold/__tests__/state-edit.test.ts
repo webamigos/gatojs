@@ -100,3 +100,53 @@ describe("addManifestEntries", () => {
     ]);
   });
 });
+
+describe("addManifestEntries edge cases", () => {
+  it("refuses a feature that is not in projectModules", () => {
+    expect(() =>
+      addManifestEntries(fixtureState(), "ghost", { files: ["x/**"] }),
+    ).toThrow("Feature ghost is not in projectModules");
+  });
+
+  it("leaves files unchanged when only relations are added", () => {
+    const next = addManifestEntries(fixtureState(), "notes", {
+      schemaRelations: [{ model: "Organization", field: "notes Note[]" }],
+    });
+    expect(next.projectModules.notes?.manifest.files).toEqual([
+      "src/features/notes/**",
+    ]);
+  });
+
+  it("leaves relations empty when only files are added", () => {
+    const next = addManifestEntries(fixtureState(), "notes", {
+      files: ["prisma/schema/notes.prisma"],
+    });
+    expect(next.projectModules.notes?.manifest.schemaRelations).toEqual([]);
+  });
+
+  it("keeps the first relation when a second one is added", () => {
+    const once = addManifestEntries(fixtureState(), "notes", {
+      schemaRelations: [{ model: "Organization", field: "notes Note[]" }],
+    });
+    const twice = addManifestEntries(once, "notes", {
+      schemaRelations: [{ model: "Organization", field: "tags NoteTag[]" }],
+    });
+    expect(twice.projectModules.notes?.manifest.schemaRelations).toEqual([
+      { model: "Organization", field: "notes Note[]" },
+      { model: "Organization", field: "tags NoteTag[]" },
+    ]);
+  });
+
+  it("treats the same field on another model as a different relation", () => {
+    const once = addManifestEntries(fixtureState(), "notes", {
+      schemaRelations: [{ model: "Organization", field: "notes Note[]" }],
+    });
+    const twice = addManifestEntries(once, "notes", {
+      schemaRelations: [{ model: "User", field: "notes Note[]" }],
+    });
+    expect(twice.projectModules.notes?.manifest.schemaRelations).toEqual([
+      { model: "Organization", field: "notes Note[]" },
+      { model: "User", field: "notes Note[]" },
+    ]);
+  });
+});

@@ -126,3 +126,101 @@ describe("pageTemplate without a query", () => {
     expect(timeOff).toContain('getTranslations("time-off")');
   });
 });
+
+const NOTES_PAGE_TSX = `import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/shared/components/page-header";
+import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+
+interface NotesPageProps {
+  params: Promise<{ locale: string }>;
+}
+
+export default async function NotesPage({ params }: NotesPageProps) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  await requireModuleAccess("notes");
+  const t = await getTranslations("notes");
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t("title")} />
+      <p className="text-sm text-muted-foreground">{t("empty")}</p>
+    </div>
+  );
+}
+`;
+
+const LONGEST_FEATURE = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+describe("pageTemplate layout", () => {
+  it("renders the whole notes page", () => {
+    expect(
+      pageTemplate({
+        feature: "notes",
+        segments: ["notes"],
+        titleKey: "title",
+        query: null,
+      }),
+    ).toBe(NOTES_PAGE_TSX);
+  });
+
+  it("wraps the signature and both calls the way Prettier does for a 50-character feature", () => {
+    const page = pageTemplate({
+      feature: LONGEST_FEATURE,
+      segments: [LONGEST_FEATURE],
+      titleKey: "title",
+      query: null,
+    });
+    expect(page).toContain(
+      "export default async function AaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaPage({\n  params,\n}: AaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaPageProps) {\n",
+    );
+    expect(page).toContain(
+      '  await requireModuleAccess(\n    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",\n  );\n',
+    );
+    expect(page).toContain(
+      '  const t = await getTranslations(\n    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",\n  );\n',
+    );
+  });
+
+  it("keeps requireModuleAccess on one 80-column line for a 48-character feature and wraps it at 49", () => {
+    const at48 = pageTemplate({
+      feature: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      segments: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      titleKey: "title",
+      query: null,
+    });
+    expect(at48).toContain(
+      '\n  await requireModuleAccess("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");\n',
+    );
+    const at49 = pageTemplate({
+      feature: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      segments: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      titleKey: "title",
+      query: null,
+    });
+    expect(at49).toContain(
+      '  await requireModuleAccess(\n    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",\n  );\n',
+    );
+  });
+
+  it("keeps getTranslations on one 80-column line for a 42-character feature and wraps it at 43", () => {
+    const at42 = pageTemplate({
+      feature: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      segments: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      titleKey: "title",
+      query: null,
+    });
+    expect(at42).toContain(
+      '\n  const t = await getTranslations("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");\n',
+    );
+    const at43 = pageTemplate({
+      feature: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      segments: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      titleKey: "title",
+      query: null,
+    });
+    expect(at43).toContain(
+      '  const t = await getTranslations(\n    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",\n  );\n',
+    );
+  });
+});
