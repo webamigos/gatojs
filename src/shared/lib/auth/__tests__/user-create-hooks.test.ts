@@ -11,7 +11,7 @@ const {
   timeline,
 } = vi.hoisted(() => ({
   mockPrisma: {
-    invitation: { findFirst: vi.fn(), update: vi.fn() },
+    invitation: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     organization: { findFirst: vi.fn(), create: vi.fn() },
     member: { create: vi.fn(), findFirst: vi.fn() },
     user: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
@@ -79,6 +79,20 @@ vi.mock("@/server-registry.generated", async () => ({
 
 import { auth } from "../index";
 import { withInviteSignup } from "../invite-signup-scope";
+import { rememberSignupMembership } from "../signup-membership-context";
+
+const INVITATION = {
+  id: testId("inv-1"),
+  organizationId: "org-invited",
+  role: "admin",
+};
+
+function invitationPending(): void {
+  mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+  mockPrisma.invitation.findMany.mockResolvedValue([
+    { ...INVITATION, createdAt: new Date("2026-11-20T00:00:00.000Z") },
+  ]);
+}
 
 const signupBody = {
   name: "Jan",
@@ -133,6 +147,14 @@ function afterUserCreate(): AfterUserCreate {
   return after;
 }
 
+function contextWith(
+  membership: Parameters<typeof rememberSignupMembership>[1],
+): Parameters<AfterUserCreate>[1] {
+  const context = { path: "/sign-up/email" };
+  rememberSignupMembership(context, membership);
+  return context as unknown as Parameters<AfterUserCreate>[1];
+}
+
 function stubUserPersistence() {
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.findUnique.mockResolvedValue(null);
@@ -177,6 +199,7 @@ beforeEach(() => {
   memberAdded.length = 0;
   timeline.length = 0;
   stubUserPersistence();
+  mockPrisma.invitation.findMany.mockResolvedValue([]);
 });
 
 describe("databaseHooks.user.create.after: auth.signed-up", () => {
@@ -223,11 +246,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
   it("signing up with an invitation emits auth.signed-up, users.invitation-accepted and organizations.member-added in that order", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: testId("inv-1"),
-      organizationId: "org-invited",
-      role: "admin",
-    });
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -269,11 +288,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
   it("signing up with an invitation emits auth.signed-up for the invitation's organization", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: testId("inv-1"),
-      organizationId: "org-invited",
-      role: "admin",
-    });
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -357,11 +372,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
   it("a failing membership transaction when joining by invitation emits no auth.signed-up", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: testId("inv-1"),
-      organizationId: "org-invited",
-      role: "admin",
-    });
+    invitationPending();
     mockPrisma.$transaction.mockRejectedValue(new Error("db down"));
 
     await auth.api
@@ -392,13 +403,14 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   });
 
   it("the hook called with a join membership in the context emits auth.signed-up with the membership organization", async () => {
-    await afterUserCreate()(createdUser, {
-      signupMembership: {
+    await afterUserCreate()(
+      createdUser,
+      contextWith({
         action: "join",
         organizationId: "org-7",
         role: "member",
-      },
-    } as unknown as Parameters<AfterUserCreate>[1]);
+      }),
+    );
 
     expect(signedUp).toEqual([
       {
@@ -428,14 +440,15 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   });
 
   it("the hook called with a join membership carrying an invitation emits users.invitation-accepted with the membership's invitation id", async () => {
-    await afterUserCreate()(createdUser, {
-      signupMembership: {
+    await afterUserCreate()(
+      createdUser,
+      contextWith({
         action: "join",
         organizationId: "org-7",
         role: "owner",
         invitationId: testId("inv-77"),
-      },
-    } as unknown as Parameters<AfterUserCreate>[1]);
+      }),
+    );
 
     expect(timeline).toEqual([
       "auth.signed-up",
@@ -487,16 +500,10 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   });
 });
 
-const INVITATION = {
-  id: testId("inv-1"),
-  organizationId: "org-invited",
-  role: "admin",
-};
-
 describe("databaseHooks.user.create.after: admin invite scope", () => {
   it("a sign-up inside withInviteSignup emits no auth.signed-up and still creates the invitation's membership", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await withInviteSignup(() =>
       auth.api.signUpEmail({
@@ -525,13 +532,14 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("the hook called directly inside withInviteSignup with a join membership emits nothing and still writes the membership", async () => {
     await withInviteSignup(() =>
-      afterUserCreate()(createdUser, {
-        signupMembership: {
+      afterUserCreate()(
+        createdUser,
+        contextWith({
           action: "join",
           organizationId: "org-7",
           role: "member",
-        },
-      } as unknown as Parameters<AfterUserCreate>[1]),
+        }),
+      ),
     );
 
     expect(signedUp).toEqual([]);
@@ -548,7 +556,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("a sign-up by invitation inside withInviteSignup resolves the created member's id as the outcome's memberId and emits nothing", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
     mockPrisma.member.create.mockImplementation(
       (args: { data: { userId: string } }) => ({ ...args, id: "mem-9" }),
     );
@@ -572,13 +580,14 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("the hook called directly inside withInviteSignup with a join membership records the written member's id", async () => {
     const outcome = await withInviteSignup(async () => {
-      await afterUserCreate()(createdUser, {
-        signupMembership: {
+      await afterUserCreate()(
+        createdUser,
+        contextWith({
           action: "join",
           organizationId: "org-7",
           role: "member",
-        },
-      } as unknown as Parameters<AfterUserCreate>[1]);
+        }),
+      );
       return "done";
     });
 
@@ -610,7 +619,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
   });
 
   it("an invite scope running concurrently with a public sign-up records only the invited user's member id", async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
     mockPrisma.organization.findFirst.mockResolvedValue({ id: "org-only" });
     mockPrisma.user.create.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
@@ -639,7 +648,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("a public sign-up after a finished invite scope emits auth.signed-up again", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
     await withInviteSignup(() =>
       auth.api.signUpEmail({
         body: {
@@ -685,7 +694,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
   });
 
   it("a public sign-up running concurrently with an invite scope still emits its own auth.signed-up", async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
     mockPrisma.organization.findFirst.mockResolvedValue({ id: "org-only" });
     mockPrisma.user.create.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
@@ -762,7 +771,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("a public sign-up by invitation with forged marker fields in the body still emits auth.signed-up for the invitation's organization", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -842,7 +851,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
   it("a public sign-up by invitation with forged marker headers still emits the three sign-up events", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -873,10 +882,30 @@ const unverifiedUser = {
   updatedAt: new Date("2026-11-26T00:00:00.000Z"),
 } as unknown as Parameters<BeforeUserCreate>[0];
 
+function invitedSignupContext(): Parameters<BeforeUserCreate>[1] {
+  return {
+    path: "/sign-up/email",
+    body: { ...signupBody, invitationId: testId("inv-1") },
+  } as unknown as Parameters<BeforeUserCreate>[1];
+}
+
 describe("databaseHooks.user.create.before: email verified only for an admin invite", () => {
+  beforeEach(() => {
+    invitationPending();
+  });
+
+  it("the hook called without a context refuses the sign-up even inside withInviteSignup", async () => {
+    await expect(
+      withInviteSignup(async () => beforeUserCreate()(unverifiedUser, null)),
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
+  });
+
   it("the hook called inside withInviteSignup returns the same user fields with emailVerified: true", async () => {
     const { result } = await withInviteSignup(async () =>
-      beforeUserCreate()(unverifiedUser, null),
+      beforeUserCreate()(unverifiedUser, invitedSignupContext()),
     );
 
     expect(result).toEqual({
@@ -892,7 +921,10 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
   });
 
   it("the hook called outside withInviteSignup does not mark the user verified", async () => {
-    const result = await beforeUserCreate()(unverifiedUser, null);
+    const result = await beforeUserCreate()(
+      unverifiedUser,
+      invitedSignupContext(),
+    );
 
     expect([
       undefined,
@@ -911,10 +943,13 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
 
   it("the hook called after a finished invite scope does not mark the user verified", async () => {
     await withInviteSignup(async () =>
-      beforeUserCreate()(unverifiedUser, null),
+      beforeUserCreate()(unverifiedUser, invitedSignupContext()),
     );
 
-    const result = await beforeUserCreate()(unverifiedUser, null);
+    const result = await beforeUserCreate()(
+      unverifiedUser,
+      invitedSignupContext(),
+    );
 
     expect([
       undefined,
@@ -933,7 +968,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
 
   it("signUpEmail inside withInviteSignup creates the user with emailVerified: true and the given email and name", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await withInviteSignup(() =>
       auth.api.signUpEmail({
@@ -968,7 +1003,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
 
   it("a public signUpEmail with an invitation creates the user with emailVerified: false", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -987,7 +1022,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
 
   it("a public signUpEmail with forged emailVerified, inviteSignup and isInviteSignup body fields and an x-invite-signup header creates the user with emailVerified: false", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
 
     await auth.api.signUpEmail({
       body: {
@@ -1009,7 +1044,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
   });
 
   it("a public signUpEmail running concurrently with an invite scope stays unverified while the invited user is verified", async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
+    invitationPending();
     mockPrisma.organization.findFirst.mockResolvedValue({ id: "org-only" });
 
     await Promise.all([

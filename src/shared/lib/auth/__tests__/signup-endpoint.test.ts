@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockEnv } = vi.hoisted(() => ({
   mockPrisma: {
-    invitation: { findFirst: vi.fn(), update: vi.fn() },
+    invitation: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     organization: { findFirst: vi.fn(), create: vi.fn() },
     member: { create: vi.fn(), findFirst: vi.fn() },
     user: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
@@ -61,12 +61,25 @@ function stubUserPersistence() {
   );
 }
 
+function pendingInvitation(role: "admin" | "member") {
+  const invitation = {
+    id: testId("inv-1"),
+    organizationId: "org-invited",
+    role,
+  };
+  mockPrisma.invitation.findFirst.mockResolvedValue(invitation);
+  mockPrisma.invitation.findMany.mockResolvedValue([
+    { ...invitation, createdAt: new Date("2026-11-20T00:00:00.000Z") },
+  ]);
+}
+
 describe("auth.api.signUpEmail", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
     mockEnv.MULTI_ORG = false;
     stubUserPersistence();
+    mockPrisma.invitation.findMany.mockResolvedValue([]);
   });
 
   it("zwraca 403 gdy publiczna rejestracja wyłączona i brak zaproszenia", async () => {
@@ -136,11 +149,7 @@ describe("auth.api.signUpEmail", () => {
   });
 
   it("rejestracja z zaproszeniem dołącza do organizacji zaproszenia i akceptuje zaproszenie", async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: testId("inv-1"),
-      organizationId: "org-invited",
-      role: "admin",
-    });
+    pendingInvitation("admin");
 
     await auth.api.signUpEmail({
       body: {
@@ -164,11 +173,7 @@ describe("auth.api.signUpEmail", () => {
   });
 
   it("publiczna rejestracja wyłączona: ważne zaproszenie przepuszcza bramkę", async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: testId("inv-1"),
-      organizationId: "org-invited",
-      role: "member",
-    });
+    pendingInvitation("member");
 
     await expect(
       auth.api.signUpEmail({
@@ -179,10 +184,9 @@ describe("auth.api.signUpEmail", () => {
       }),
     ).resolves.toMatchObject({ user: { id: "user-new" } });
 
-    expect(mockPrisma.invitation.findFirst).toHaveBeenCalledWith(
+    expect(mockPrisma.invitation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          id: testId("inv-1"),
           email: { equals: signupBody.email, mode: "insensitive" },
           status: "pending",
         }),
@@ -193,6 +197,7 @@ describe("auth.api.signUpEmail", () => {
 
   it("publiczna rejestracja wyłączona: nieważne zaproszenie → 403", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue(null);
+    mockPrisma.invitation.findMany.mockResolvedValue([]);
 
     await expect(
       auth.api.signUpEmail({
@@ -203,7 +208,10 @@ describe("auth.api.signUpEmail", () => {
       }),
     ).rejects.toMatchObject({
       statusCode: 403,
-      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+      body: {
+        code: "INVITATION_INVALID",
+        message: "The invitation is invalid or has expired",
+      },
     });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });

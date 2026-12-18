@@ -83,7 +83,7 @@ afterAll(async () => {
 });
 
 describe("sign-up with a malformed invitation id on a real database", () => {
-  it('AUTH_PUBLIC_SIGNUP=false and invitationId "x" → 403 sign-up disabled, no user', async () => {
+  it('AUTH_PUBLIC_SIGNUP=false and invitationId "x" → 403 invalid invitation, no user', async () => {
     envOverrides.AUTH_PUBLIC_SIGNUP = false;
 
     const response = await post("/sign-up/email", {
@@ -95,8 +95,8 @@ describe("sign-up with a malformed invitation id on a real database", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      code: "SIGNUP_DISABLED",
-      message: "Sign-up is disabled",
+      code: "INVITATION_INVALID",
+      message: "The invitation is invalid or has expired",
     });
     expect(await prisma.user.count()).toBe(0);
   });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockEnv } = vi.hoisted(() => ({
   mockPrisma: {
-    invitation: { findFirst: vi.fn(), update: vi.fn() },
+    invitation: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     organization: { findFirst: vi.fn(), create: vi.fn() },
     member: { create: vi.fn(), findFirst: vi.fn() },
     user: {
@@ -147,6 +147,59 @@ describe("profileRulesPlugin in the core auth instance", () => {
       status: "BAD_REQUEST",
       statusCode: 400,
       body: { code: "INVALID_IMAGE" },
+    });
+  });
+
+  it("a valid name created by the auth database layer outside any endpoint is refused by the sign-up gate", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.createUser(
+        { name: "Jan", email: "created@example.com", emailVerified: true },
+        { method: "admin" },
+      ),
+    );
+
+    expect(error).toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("a public sign-up passes both the profile rules and the sign-up gate: the trimmed name is stored and the membership written", async () => {
+    mockPrisma.user.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...data,
+        id: "user-new",
+      }),
+    );
+    mockPrisma.account.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...data,
+        id: "acc-new",
+      }),
+    );
+    mockPrisma.member.create.mockImplementation(
+      async (args: { data: Record<string, unknown> }) => ({
+        ...args.data,
+        id: "mem-new",
+      }),
+    );
+
+    await auth.api.signUpEmail({
+      body: {
+        name: "  Jan  ",
+        email: "jan@example.com",
+        password: "password123",
+      },
+    });
+
+    expect(mockPrisma.user.create.mock.calls[0]?.[0]).toMatchObject({
+      data: { name: "Jan", email: "jan@example.com" },
+    });
+    expect(mockPrisma.member.create.mock.calls[0]?.[0]).toEqual({
+      data: { organizationId: "org-only", userId: "user-new", role: "member" },
     });
   });
 });
