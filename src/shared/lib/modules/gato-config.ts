@@ -19,6 +19,7 @@ import type {
   ModulePermission,
 } from "./define-module";
 import { appProblems, type GatoApp } from "./gato-config-app";
+import { authProblems, type GatoAuth } from "./gato-config-auth";
 import { securityProblems, type GatoSecurity } from "./gato-config-security";
 
 export interface GatoNavOverride {
@@ -103,6 +104,7 @@ export interface GatoConfig {
   branding?: GatoBranding;
   app?: GatoApp;
   security?: GatoSecurity;
+  auth?: GatoAuth;
 }
 
 type CatalogKeyedMap<K extends string, V> = [K] extends [never]
@@ -411,6 +413,7 @@ export function gatoConfigProblems(
     ...loggingProblems(config),
     ...appProblems(modules, config),
     ...securityProblems(config),
+    ...authProblems(config),
   ];
 }
 
