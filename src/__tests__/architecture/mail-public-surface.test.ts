@@ -315,6 +315,28 @@ describe("findMailSurfaceViolations", () => {
     ]);
   });
 
+  it("still flags a .generated.tsx file, which is not a generated registry", () => {
+    write(
+      "src/x.generated.tsx",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/x.generated.tsx imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a generated file under a nested src directory", () => {
+    write(
+      "src/features/x/src/y.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/src/y.generated.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
   it("still flags a generated-looking file below src/features", () => {
     write(
       "src/features/x/server-registry.generated.ts",

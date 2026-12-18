@@ -241,14 +241,27 @@ const generatedRegistry = join(
 describe.skipIf(!existsSync(generatedRegistry))(
   "src/server-registry.generated.ts",
   () => {
-    it("declares empty transport lists right after moduleMailAttachmentSources and binds env to the descriptors", () => {
+    it("declares the transport lists right after moduleMailAttachmentSources with the registered modules and binds env to the descriptors", () => {
       const lines = readFileSync(generatedRegistry, "utf8").split("\n");
       const attachmentsAt = lines.findIndex((line) =>
         line.startsWith("export const moduleMailAttachmentSources"),
       );
+      const resendEntry =
+        '{ module: "mail-resend", value: mailResendMailTransport }';
 
-      expect(lines[attachmentsAt + 1]).toBe(EMPTY_TRANSPORTS);
-      expect(lines[attachmentsAt + 2]).toBe(EMPTY_DESCRIPTORS);
+      expect(lines[attachmentsAt + 1]).toMatch(
+        /^export const moduleMailTransports = enabledModuleEntries\(\[/,
+      );
+      expect(lines[attachmentsAt + 1]).toContain(resendEntry);
+      expect(lines[attachmentsAt + 1]).toMatch(/\], gatoConfig\);$/);
+      expect(lines[attachmentsAt + 2]).toMatch(
+        /^export const mailTransportDescriptors = mailTransportDescriptorsOf\(\[/,
+      );
+      expect(lines[attachmentsAt + 2]).toContain(resendEntry);
+      expect(lines[attachmentsAt + 2]).toMatch(/\], gatoConfig\);$/);
+      expect(lines).toContain(
+        'import { mailTransport as mailResendMailTransport } from "@/features/mail-resend/mail-transport";',
+      );
       expect(lines).toContain(ENV_EXPORT);
     });
   },
