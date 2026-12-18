@@ -35,6 +35,7 @@ gato remove <module>          remove a module's files and unused deps, regenerat
 gato list                     installed modules, modules available in GatoJS, project modules
 gato update <version>         move core and GatoJS modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and gato:* regions from .gato/state.json
+gato new <kind> <args>        scaffold a feature, model, query, command or page (--dry-run, --json)
 gato state sync               refresh .gato/state.json from gato/ (only inside the GatoJS repository)
 gato help                     also --help, -h
 gato version                  also --version, -v
@@ -83,6 +84,22 @@ gato add uploads
 gato remove uploads --force
 gato generate
 ```
+
+`gato new` scaffolds the boilerplate of a project feature; the logic stays yours:
+
+```bash
+gato new feature <name> [--icon <lucide-name>] [--no-page]
+gato new model <feature> <Name> [--table <name>]
+gato new query <feature> <name> [--kind list|get] [--model <Name>]
+gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]
+gato new page <feature> <path> [--query <name>]
+```
+
+- `--dry-run` prints what would be written and changes nothing; `--json` prints the report as JSON.
+- `--no-generate` skips the `gato generate` run after a kind that changes the module registry.
+- `feature` writes the module, locale files, extension points file, the `projectModules` entry and a page; `model` writes a Prisma model with `organizationId`; `query` and `command` write a guarded read and a `"use server"` command; `page` writes a route with its heading messages.
+- Generators write no tests (the report lists the tests to write) and never overwrite a file: an existing file, a Gato file, a generated file or a path outside the project is refused and nothing is written.
+- It refuses inside the GatoJS repository itself.
 
 After `add` and `remove` the database schema changes: create and commit a migration. `add` does not
 touch `.env`; copy the module's new variables from the `gato:modules` region of `.env.example`.

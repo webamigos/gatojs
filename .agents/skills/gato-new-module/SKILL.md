@@ -18,6 +18,32 @@ In neither case does a module edit core files. Change core behaviour (a slot, a 
 
 Run `npm run task:mode` first.
 
+Then scaffold the boilerplate with `gato new` and write the logic by hand:
+
+```bash
+npm run gato -- new feature <x> [--icon <lucide-name>] [--no-page]
+npm run gato -- new model <x> <Name> [--table <name>]
+npm run gato -- new query <x> <name> [--kind list|get] [--model <Name>]
+npm run gato -- new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]
+npm run gato -- new page <x> <path> [--query <name>]
+```
+
+- `--dry-run` prints the plan (files to create, files to edit, refusals) and writes nothing; run it first.
+- `--json` prints the same report as JSON for a tool or an agent; combine it with `--dry-run`.
+- `--no-generate` skips the `gato generate` run that follows a kind which changes the module registry.
+- A command never overwrites a file and never touches a Gato file, a generated file or a test path: it refuses and exits with code 1, and writes nothing (all or nothing). It also refuses inside the GatoJS repository; run it in a project.
+
+What each command writes:
+
+- `new feature`: `src/features/<x>/module.ts`, `src/features/<x>/i18n/<locale>.json` for every locale in `.gato/state.json`, `src/features/<x>/extension-points.json`, a `projectModules` entry, and (without `--no-page`) `src/app/[locale]/(app)/<x>/page.tsx` guarded by `requireModuleAccess`; then `gato generate`.
+- `new model`: a Prisma model in `prisma/schema/<x>.prisma` (native uuid id, `organizationId`, the index and the `Organization` relation) and the matching `schemaRelations` and `files` entries in the manifest. Run the migration yourself: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
+- `new query`: `src/features/<x>/services/queries/<name>-query.ts` after `getOrgContext()`, filtered by `organizationId`, and the row type in `contracts/`.
+- `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`, `assertServiceModeConfirmed`, a Zod schema in `contracts/` and the error messages in every locale file.
+- `new page`: `src/app/[locale]/(app)/<path>/page.tsx` for a route inside the feature, with the heading message in every locale file; `--query` binds it to an existing query.
+- No command writes tests. Each report lists the tests to write (an isolation test for a query or a command, a page test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
+
+Then the hand-written steps, which the commands do not replace:
+
 1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts`, `src/features/<x>/auth-client.ts` and `src/features/<x>/mail-transport.ts` (a mail provider: `defineMailTransport`, see the `gato-extend` skill).
 2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npm run gato -- generate` prints `No changes` and the feature does not reach the registry.
 3. `npm run gato -- generate`. Don't fix generated files or `gato:*` regions by hand.
