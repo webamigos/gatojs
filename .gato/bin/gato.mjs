@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname12, join as join30, resolve as resolve9 } from "node:path";
+import { dirname as dirname12, join as join31, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -28175,6 +28175,7 @@ function usage(distribution) {
     `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
     `  ${name} new model <feature> <Name> [--table <name>]`,
+    `  ${name} new page <feature> <path> [--query <name>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28646,6 +28647,7 @@ var MODEL_NAME = /^[A-Z][A-Za-z0-9]{1,49}$/;
 var MIN_NAME_LENGTH = 2;
 var MAX_NAME_LENGTH = 50;
 var RESERVED_FEATURE_NAME = "app";
+var PAGE_SEGMENT = /^([a-z0-9]+(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/;
 var KEBAB_RULE = "use lowercase letters, digits and single hyphens, start with a letter, 2 to 50 characters";
 function isKebabName(name) {
   return KEBAB_NAME.test(name) && name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH;
@@ -28688,11 +28690,21 @@ async function existingFeatureNameProblem(name, facts) {
   }
   return `Feature ${name} is not a project feature; run: npm run gato -- new feature ${name}`;
 }
+function kebabNameProblem(label, name) {
+  return isKebabName(name) ? null : `${label} name "${name}": ${KEBAB_RULE}`;
+}
 function modelNameProblem(name) {
   return MODEL_NAME.test(name) ? null : `Model name "${name}": start with a capital letter, then letters and digits, 2 to 50 characters`;
 }
+function pagePathProblem(path2) {
+  return path2.split("/").every((segment) => PAGE_SEGMENT.test(segment)) ? null : `Page path "${path2}": use segments of lowercase letters, digits and hyphens, or [param]`;
+}
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1);
+}
+function camelCase(kebab) {
+  const [first, ...rest] = kebab.split("-");
+  return [first, ...rest.map(capitalize)].join("");
 }
 function pascalCase(kebab) {
   return kebab.split("-").map(capitalize).join("");
@@ -28827,9 +28839,6 @@ ${nav}  routePrefixes: ["/${input2.feature}"],
 
 // src/scaffold/templates/page.ts
 var PRINT_WIDTH = 80;
-function pageComponentName(feature) {
-  return `${pascalCase(feature)}Page`;
-}
 function fitsOnLine(line) {
   return line.length <= PRINT_WIDTH;
 }
@@ -28845,28 +28854,87 @@ function signature(component) {
   params,
 }: ${component}Props) {`;
 }
+var PARAM_SEGMENT = /^\[(.+)\]$/;
+function paramName(segment) {
+  return PARAM_SEGMENT.exec(segment)?.[1] ?? null;
+}
+function segmentWords(segment) {
+  const param = paramName(segment);
+  return param === null ? pascalCase(segment) : `By${pascalCase(param)}`;
+}
+function pageComponentName(segments) {
+  return `${segments.map(segmentWords).join("")}Page`;
+}
+function pageHeadingKey(segments) {
+  return `page-${segments.map((segment) => paramName(segment) ?? segment).join("-")}`;
+}
+function queryImports(feature, query) {
+  if (query === null) {
+    return "";
+  }
+  const queryImport = `import { ${query.exportName} } from "@/features/${feature}/services/queries/${query.fileName}";
+`;
+  return query.kind === "get" ? `import { notFound } from "next/navigation";
+${queryImport}` : queryImport;
+}
+function queryStatements(query, lastParam) {
+  if (query === null) {
+    return "";
+  }
+  if (query.kind === "list") {
+    return `  const rows = await ${query.exportName}();
+`;
+  }
+  return `  const ${query.itemName} = await ${query.exportName}(${lastParam});
+  if (${query.itemName} === null) {
+    notFound();
+  }
+`;
+}
+function pageBody(query) {
+  const paragraph = (content) => `<p className="text-sm text-muted-foreground">${content}</p>`;
+  if (query === null) {
+    return `      ${paragraph('{t("empty")}')}`;
+  }
+  const item = query.itemName;
+  if (query.kind === "get") {
+    return `      ${paragraph(`{${item}.id}`)}`;
+  }
+  return `      {rows.length === 0 ? (
+        ${paragraph('{t("empty")}')}
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {rows.map((${item}) => (
+            <li key={${item}.id}>{${item}.id}</li>
+          ))}
+        </ul>
+      )}`;
+}
 function pageTemplate(input2) {
-  const [routeSegment] = input2.segments;
-  const component = pageComponentName(routeSegment);
+  const component = pageComponentName(input2.segments);
   const feature = JSON.stringify(input2.feature);
+  const params = input2.segments.map(paramName).filter((name) => name !== null);
+  const lastParam = params.at(-1);
+  const propsParams = ["locale", ...params].map((name) => `${name}: string`).join("; ");
+  const destructured = input2.query?.kind === "get" ? `locale, ${lastParam}` : "locale";
   return `import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/shared/components/page-header";
+${queryImports(input2.feature, input2.query)}import { PageHeader } from "@/shared/components/page-header";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 
 interface ${component}Props {
-  params: Promise<{ locale: string }>;
+  params: Promise<{ ${propsParams} }>;
 }
 
 ${signature(component)}
-  const { locale } = await params;
+  const { ${destructured} } = await params;
   setRequestLocale(locale);
 ${statement("await requireModuleAccess", feature)}
 ${statement("const t = await getTranslations", feature)}
-
+${queryStatements(input2.query, lastParam)}
   return (
     <div className="space-y-4">
       <PageHeader title={t("${input2.titleKey}")} />
-      <p className="text-sm text-muted-foreground">{t("empty")}</p>
+${pageBody(input2.query)}
     </div>
   );
 }
@@ -28970,7 +29038,7 @@ var featureKind = {
         {
           kind: "page",
           path: `${pageDir}/__tests__/page.test.tsx`,
-          subjects: [pageComponentName(feature)]
+          subjects: [pageComponentName([feature])]
         }
       ] : [],
       generate: true
@@ -29170,8 +29238,211 @@ ${block}` });
   }
 };
 
+// src/scaffold/kinds/page.ts
+import { existsSync as existsSync12 } from "node:fs";
+import { readFile as readFile19 } from "node:fs/promises";
+import { join as join30 } from "node:path";
+
+// src/scaffold/module-file.ts
+var ROUTE_PREFIXES_ARRAY = /^[ \t]*routePrefixes:[ \t]*\[([^\]]*)\]/m;
+var STRING_LITERAL = /^"([^"\\]*)"$/;
+function readRoutePrefixes(source) {
+  const match = ROUTE_PREFIXES_ARRAY.exec(source);
+  if (match === null) {
+    return null;
+  }
+  const items = match[1].split(",").map((item) => item.trim()).filter((item) => item !== "");
+  const prefixes = [];
+  for (const item of items) {
+    const literal2 = STRING_LITERAL.exec(item);
+    if (literal2 === null) {
+      return null;
+    }
+    prefixes.push(literal2[1]);
+  }
+  return prefixes;
+}
+
+// src/scaffold/query-file.ts
+var ID_PARAMETER = /^id\s*:\s*string\s*,?$/;
+function detectQuery(source, exportName) {
+  const declaration = new RegExp(
+    `export\\s+(?:async\\s+)?function\\s+${exportName}\\s*\\(([^)]*)\\)`
+  ).exec(source);
+  if (declaration === null) {
+    return null;
+  }
+  const parameters = declaration[1].trim();
+  if (parameters === "") {
+    return { kind: "list" };
+  }
+  return ID_PARAMETER.test(parameters) ? { kind: "get" } : null;
+}
+
+// src/scaffold/kinds/page.ts
+var SOURCE_LOCALE4 = "en";
+var PAGES_ROOT = "src/app/[locale]/(app)";
+var ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
+var QUERY_VERB = /^[a-z]+-/;
+function insidePrefix(path2, prefix) {
+  const base = prefix.slice(1);
+  return path2 === base || path2.startsWith(`${base}/`);
+}
+function prefixProblem(feature, path2, prefixes) {
+  const modulePath = `src/features/${feature}/module.ts`;
+  if (prefixes === null) {
+    return `Cannot read routePrefixes in ${modulePath}; keep it a plain array of strings`;
+  }
+  return prefixes.some((prefix) => insidePrefix(path2, prefix)) ? null : `Page path "${path2}" is outside the routes of feature ${feature} (${prefixes.join(", ")})`;
+}
+async function readOptional3(path2) {
+  return existsSync12(path2) ? readFile19(path2, "utf8") : null;
+}
+async function loadQuery(facts, feature, name, path2) {
+  const fileName = `${name}-query`;
+  const exportName = camelCase(fileName);
+  const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
+  const source = await readOptional3(join30(facts.projectDir, queryPath));
+  if (source === null) {
+    return { problem: `Query ${name} not found: ${queryPath}` };
+  }
+  const detected = detectQuery(source, exportName);
+  if (detected === null) {
+    return {
+      problem: `Cannot read the signature of ${exportName} in ${queryPath}`
+    };
+  }
+  if (detected.kind === "get" && !ENDS_WITH_PARAM.test(path2)) {
+    return {
+      problem: `Query ${name} takes an id; use a page path that ends with a [param] segment`
+    };
+  }
+  const noun = camelCase(name.replace(QUERY_VERB, ""));
+  const itemName = detected.kind === "get" ? noun : noun.replace(/s$/, "");
+  return {
+    query: { kind: detected.kind, exportName, fileName, itemName }
+  };
+}
+async function messageFiles(facts, feature, headingKey, text) {
+  const creates = [];
+  const edits = [];
+  const skipped = [];
+  const toTranslate = [];
+  for (const locale of facts.state.locales) {
+    const path2 = `src/features/${feature}/i18n/${locale}.json`;
+    const previous = await readOptional3(join30(facts.projectDir, path2));
+    const added = addMessages(previous, path2, { [headingKey]: text });
+    skipped.push(...added.skipped);
+    if (previous === null) {
+      creates.push({ path: path2, content: added.next });
+    } else if (added.next !== previous) {
+      edits.push({ path: path2, previous, next: added.next });
+    }
+    if (locale !== SOURCE_LOCALE4) {
+      toTranslate.push({ path: path2, keys: [headingKey] });
+    }
+  }
+  return { creates, edits, skipped, toTranslate };
+}
+async function stateEdit(facts, feature, glob) {
+  if (facts.state.projectModules[feature].manifest.files.includes(glob)) {
+    return null;
+  }
+  const previous = await readFile19(
+    join30(facts.projectDir, GATO_STATE_PATH),
+    "utf8"
+  );
+  const next = renderState(
+    addManifestEntries(facts.state, feature, { files: [glob] })
+  );
+  return { path: GATO_STATE_PATH, previous, next };
+}
+async function planPage(facts, feature, path2, queryName) {
+  const modulePath = join30(
+    facts.projectDir,
+    `src/features/${feature}/module.ts`
+  );
+  const moduleSource = await readOptional3(modulePath);
+  if (moduleSource === null) {
+    return {
+      refused: [`Module file not found: src/features/${feature}/module.ts`]
+    };
+  }
+  const prefixes = readRoutePrefixes(moduleSource);
+  const outside = prefixProblem(feature, path2, prefixes);
+  if (outside !== null) {
+    return { refused: [outside] };
+  }
+  const loaded = queryName === void 0 ? { query: null } : await loadQuery(facts, feature, queryName, path2);
+  if ("problem" in loaded) {
+    return { refused: [loaded.problem] };
+  }
+  const segments = path2.split("/");
+  const headingKey = pageHeadingKey(segments);
+  const pageDir = `${PAGES_ROOT}/${path2}`;
+  const messages = await messageFiles(
+    facts,
+    feature,
+    headingKey,
+    displayName2(feature)
+  );
+  const glob = `${PAGES_ROOT}/${segments[0]}/**`;
+  const state = await stateEdit(facts, feature, glob);
+  const component = pageComponentName(segments);
+  return {
+    creates: [
+      {
+        path: `${pageDir}/page.tsx`,
+        content: pageTemplate({
+          feature,
+          segments,
+          titleKey: headingKey,
+          query: loaded.query
+        })
+      },
+      ...messages.creates
+    ],
+    edits: [...messages.edits, ...state === null ? [] : [state]],
+    problems: [],
+    skipped: messages.skipped,
+    toTranslate: messages.toTranslate,
+    nextSteps: ["npm run verify"],
+    tests: [
+      {
+        kind: "page",
+        path: `${pageDir}/__tests__/page.test.tsx`,
+        subjects: [component]
+      }
+    ],
+    generate: state !== null
+  };
+}
+var pageKind = {
+  name: "page",
+  usage: "page <feature> <path> [--query <name>]",
+  positionals: ["feature", "path"],
+  options: { query: { type: "string" } },
+  async plan({ facts, positionals, values }) {
+    const [feature, path2] = positionals;
+    const queryName = values.query;
+    const problems = [
+      await existingFeatureNameProblem(feature, facts),
+      pagePathProblem(path2),
+      queryName === void 0 ? null : kebabNameProblem("Query", queryName)
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    return planPage(facts, feature, path2, queryName);
+  }
+};
+
 // src/scaffold/kinds/index.ts
-var SCAFFOLD_KINDS = [featureKind, modelKind];
+var SCAFFOLD_KINDS = [
+  featureKind,
+  modelKind,
+  pageKind
+];
 
 // src/bin.ts
 var identity = {
@@ -29181,7 +29452,7 @@ var identity = {
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join30(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join31(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -29214,7 +29485,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join30(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join31(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
