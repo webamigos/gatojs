@@ -228,6 +228,22 @@ describe("sign-in form sign-up link", () => {
     expect(link).toHaveAttribute("href", "/sign-up");
   });
 
+  it("separates the prompt from the link with one space in English", () => {
+    renderIn("en", <SignInForm signUpOpen />);
+
+    const paragraph = screen.getByText("No account yet?");
+    expect(paragraph.textContent).toBe("No account yet? Sign up");
+  });
+
+  it("separates the prompt from the link with one space in Polish", () => {
+    renderIn("pl", <SignInForm signUpOpen />);
+
+    const paragraph = screen.getByText("Nie masz jeszcze konta?");
+    expect(paragraph.textContent).toBe(
+      "Nie masz jeszcze konta? Zarejestruj się",
+    );
+  });
+
   it("puts the link inside the card", () => {
     renderIn("pl", <SignInForm signUpOpen />);
 
