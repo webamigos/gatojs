@@ -10,14 +10,16 @@ const SOURCE_FILE = /\.tsx?$/;
 const COMPONENT_FILE = /\.tsx$/;
 const GENERATED_REGISTRY_PATH = /^src\/[^/]+\.generated\.ts$/;
 const TEST_FILE_PATH = /(^|\/)__tests__\//;
-// WHY: the worker build reads the React Email path rule, and module attachment sources
-// run in the worker, so both are reachable without loading the React-based index.
+// WHY: the worker build reads the React Email path rule, module attachment sources run in
+// the worker, and the generated server registry builds the mail transport descriptors, so
+// these are reachable without loading the React-based index.
 const PUBLIC_ENTRIES = [
   "index",
   "emails",
   "layout",
   "react-email-paths",
   "attachment-sources",
+  "transport-descriptors",
 ];
 const INTERNAL_EMAIL_PREFIX = "emails/components/";
 const DEFINE_EMAIL_ENTRY = "define-email";
