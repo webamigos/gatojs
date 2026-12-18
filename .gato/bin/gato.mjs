@@ -28676,12 +28676,12 @@ async function newFeatureProblem(name, facts) {
   }
   return null;
 }
-async function featureNameProblem(name, facts, mode) {
+async function newFeatureNameProblem(name, facts) {
+  return isKebabName(name) ? newFeatureProblem(name, facts) : `Feature name "${name}": ${KEBAB_RULE}`;
+}
+async function existingFeatureNameProblem(name, facts) {
   if (!isKebabName(name)) {
     return `Feature name "${name}": ${KEBAB_RULE}`;
-  }
-  if (mode === "new") {
-    return newFeatureProblem(name, facts);
   }
   if (Object.hasOwn(facts.state.projectModules, name)) {
     return null;
@@ -28897,7 +28897,7 @@ var featureKind = {
     const [feature] = positionals;
     const icon = String(values.icon);
     const problems = [
-      await featureNameProblem(feature, facts, "new"),
+      await newFeatureNameProblem(feature, facts),
       iconProblem(icon)
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
@@ -29119,7 +29119,7 @@ var modelKind = {
     const table = typeof values.table === "string" ? values.table : snakePlural(model);
     const relationField = relationFieldName(model);
     const problems = [
-      await featureNameProblem(feature, facts, "existing"),
+      await existingFeatureNameProblem(feature, facts),
       await modelProblem(facts, model),
       typeof values.table === "string" ? tableProblem(table) : null
     ].filter((problem) => problem !== null);

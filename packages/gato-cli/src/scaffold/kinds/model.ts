@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GATO_STATE_PATH, renderState } from "../../manifest/state.js";
-import { featureNameProblem, modelNameProblem } from "../names.js";
+import { existingFeatureNameProblem, modelNameProblem } from "../names.js";
 import { readPrismaModels } from "../prisma-models.js";
 import { addManifestEntries } from "../state-edit.js";
 import {
@@ -80,7 +80,7 @@ export const modelKind: ScaffoldKind = {
       typeof values.table === "string" ? values.table : snakePlural(model);
     const relationField = relationFieldName(model);
     const problems = [
-      await featureNameProblem(feature, facts, "existing"),
+      await existingFeatureNameProblem(feature, facts),
       await modelProblem(facts, model),
       typeof values.table === "string" ? tableProblem(table) : null,
     ].filter((problem) => problem !== null);

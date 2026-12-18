@@ -52,21 +52,36 @@ async function newFeatureProblem(
   return null;
 }
 
-export async function featureNameProblem(
+export async function newFeatureNameProblem(
   name: string,
   facts: ProjectFacts,
-  mode: "new" | "existing",
+): Promise<string | null> {
+  return isKebabName(name)
+    ? newFeatureProblem(name, facts)
+    : `Feature name "${name}": ${KEBAB_RULE}`;
+}
+
+export async function existingFeatureNameProblem(
+  name: string,
+  facts: ProjectFacts,
 ): Promise<string | null> {
   if (!isKebabName(name)) {
     return `Feature name "${name}": ${KEBAB_RULE}`;
-  }
-  if (mode === "new") {
-    return newFeatureProblem(name, facts);
   }
   if (Object.hasOwn(facts.state.projectModules, name)) {
     return null;
   }
   return `Feature ${name} is not a project feature; run: npm run gato -- new feature ${name}`;
+}
+
+export function featureNameProblem(
+  name: string,
+  facts: ProjectFacts,
+  mode: "new" | "existing",
+): Promise<string | null> {
+  return mode === "new"
+    ? newFeatureNameProblem(name, facts)
+    : existingFeatureNameProblem(name, facts);
 }
 
 export function kebabNameProblem(
