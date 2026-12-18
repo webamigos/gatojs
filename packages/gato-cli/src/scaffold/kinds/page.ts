@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GATO_STATE_PATH, renderState } from "../../manifest/state.js";
@@ -17,7 +16,9 @@ import {
   pageComponentName,
   pageHeadingKey,
   pageTemplate,
+  safeLocalName,
 } from "../templates/page.js";
+import { readOptional, readOptionalJson } from "./data-access.js";
 import type {
   PlannedCreate,
   PlannedEdit,
@@ -33,6 +34,8 @@ const SOURCE_LOCALE = "en";
 const PAGES_ROOT = "src/app/[locale]/(app)";
 const ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
 const QUERY_VERB = /^[a-z]+-/;
+const GET_FALLBACK = "item";
+const LIST_FALLBACK = "row";
 
 type PageQuery = NonNullable<Parameters<typeof pageTemplate>[0]["query"]>;
 
@@ -55,10 +58,6 @@ function prefixProblem(
     : `Page path "${path}" is outside the routes of feature ${feature} (${prefixes.join(", ")})`;
 }
 
-async function readOptional(path: string): Promise<string | null> {
-  return existsSync(path) ? readFile(path, "utf8") : null;
-}
-
 async function loadQuery(
   facts: ProjectFacts,
   feature: string,
@@ -68,7 +67,7 @@ async function loadQuery(
   const fileName = `${name}-query`;
   const exportName = camelCase(fileName);
   const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
-  const source = await readOptional(join(facts.projectDir, queryPath));
+  const source = await readOptional(facts.projectDir, queryPath);
   if (source === null) {
     return { problem: `Query ${name} not found: ${queryPath}` };
   }
@@ -84,7 +83,11 @@ async function loadQuery(
     };
   }
   const noun = camelCase(name.replace(QUERY_VERB, ""));
-  const itemName = detected.kind === "get" ? noun : noun.replace(/s$/, "");
+  const segments = path.split("/");
+  const itemName =
+    detected.kind === "get"
+      ? safeLocalName(noun, GET_FALLBACK, segments)
+      : safeLocalName(noun.replace(/s$/, ""), LIST_FALLBACK, segments);
   return {
     query: { kind: detected.kind, exportName, fileName, itemName },
   };
@@ -107,7 +110,7 @@ async function messageFiles(
   const toTranslate: TranslateEntry[] = [];
   for (const locale of facts.state.locales) {
     const path = `src/features/${feature}/i18n/${locale}.json`;
-    const previous = await readOptional(join(facts.projectDir, path));
+    const previous = await readOptionalJson(facts.projectDir, path);
     const added = addMessages(previous, path, { [headingKey]: text });
     skipped.push(...added.skipped);
     if (previous === null) {
@@ -146,11 +149,10 @@ async function planPage(
   path: string,
   queryName: string | undefined,
 ): Promise<ScaffoldPlan | ScaffoldRefusal> {
-  const modulePath = join(
+  const moduleSource = await readOptional(
     facts.projectDir,
     `src/features/${feature}/module.ts`,
   );
-  const moduleSource = await readOptional(modulePath);
   if (moduleSource === null) {
     return {
       refused: [`Module file not found: src/features/${feature}/module.ts`],

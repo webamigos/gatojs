@@ -36,6 +36,7 @@ npm run gato -- new command notes create-note
 npm run gato -- new command notes delete-note --kind delete
 npm run gato -- new command notes archive-notes --kind custom
 npm run gato -- new page notes 'notes/[id]' --query get-note
+npm run gato -- new command notes rename-note --kind update
 
 # The project ran `prisma generate` on install, before Note existed.
 npx prisma generate
@@ -44,7 +45,7 @@ expect_refusal new feature notes
 expect_refusal new query notes list-notes --dry-run
 
 before_dry_run=$(tree_state)
-report=$(npm run --silent gato -- new command notes rename-note --kind custom --dry-run --json)
+report=$(npm run --silent gato -- new command notes tag-note --kind custom --dry-run --json)
 echo "$report"
 REPORT="$report" node -e '
   const report = JSON.parse(process.env.REPORT);
@@ -52,7 +53,7 @@ REPORT="$report" node -e '
     console.error("the dry-run report is not ok");
     process.exit(1);
   }
-' || fail "gato new command notes rename-note --dry-run --json did not report ok: true"
+' || fail "gato new command notes tag-note --dry-run --json did not report ok: true"
 [ "$before_dry_run" == "$(tree_state)" ] || fail "the dry run changed the working tree"
 
 npx prettier --check src/features/notes "src/app/[locale]/(app)/notes"

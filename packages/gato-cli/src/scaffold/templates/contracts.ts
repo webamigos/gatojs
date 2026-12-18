@@ -2,6 +2,7 @@ import { firstFitting } from "./print-width.js";
 
 const ZOD_IMPORT = 'import { z } from "zod";';
 const ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
+const ZOD_SOURCE = ' from "zod";';
 const IMPORT_LINE = /^import\s/;
 
 function rowTypeBlock(model: string): string {
@@ -38,11 +39,32 @@ function schemaStatement(schemaName: string, withId: boolean): string {
   );
 }
 
+function importsEnd(lines: readonly string[]): number {
+  let index = 0;
+  while (IMPORT_LINE.test(lines[index])) {
+    while (!lines[index].endsWith(";")) {
+      index += 1;
+    }
+    index += 1;
+  }
+  return index;
+}
+
+function importsZodZ(source: string): boolean {
+  return source.split("\n").some((line) => {
+    const specifiers = line
+      .slice(line.indexOf("{") + 1, line.indexOf("}"))
+      .replaceAll(" ", "");
+    return line.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
+  });
+}
+
 function withImports(source: string, imports: string[]): string {
-  const missing = imports.filter((line) => !source.includes(line));
+  const missing = imports.filter((line) =>
+    line === ZOD_IMPORT ? !importsZodZ(source) : !source.includes(line),
+  );
   const lines = source.split("\n");
-  const afterImports = lines.findIndex((line) => !IMPORT_LINE.test(line));
-  lines.splice(afterImports, 0, ...missing);
+  lines.splice(importsEnd(lines), 0, ...missing);
   return lines.join("\n");
 }
 

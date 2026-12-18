@@ -37,8 +37,8 @@ What each command writes:
 
 - `new feature`: `src/features/<x>/module.ts`, `src/features/<x>/i18n/<locale>.json` for every locale in `.gato/state.json`, `src/features/<x>/extension-points.json`, a `projectModules` entry, and (without `--no-page`) `src/app/[locale]/(app)/<x>/page.tsx` guarded by `requireModuleAccess`; then `gato generate`.
 - `new model`: a Prisma model in `prisma/schema/<x>.prisma` (native uuid id, `organizationId`, the index and the `Organization` relation) and the matching `schemaRelations` and `files` entries in the manifest. Run the migration yourself: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
-- `new query`: `src/features/<x>/services/queries/<name>-query.ts` after `getOrgContext()`, filtered by `organizationId`, and the row type in `contracts/`.
-- `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`, `assertServiceModeConfirmed`, a Zod schema in `contracts/` and the error messages in every locale file.
+- `new query`: `src/features/<x>/services/queries/<name>-query.ts` guarded by `requireModuleAccess("<x>")`, filtered by `organizationId`, and the row type in `contracts/`.
+- `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`: a command built with `defineCommand` and exported through `runCommand`, registered in the `commands` array of `module.ts` and in `extension-points.json`, with a Zod schema in `contracts/` and the error messages in every locale file.
 - `new page`: `src/app/[locale]/(app)/<path>/page.tsx` for a route inside the feature, with the heading message in every locale file; `--query` binds it to an existing query.
 - No command writes tests. Each report lists the tests to write (an isolation test for a query or a command, a page test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
 

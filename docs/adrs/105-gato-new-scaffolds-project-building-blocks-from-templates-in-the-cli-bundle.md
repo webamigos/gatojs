@@ -16,7 +16,7 @@ A new feature in a GatoJS project meant copying a module, a model, a query, a co
 - **Never overwrite.** A generator never overwrites a file. An existing file, a Gato file, a generated file, a test path or a path outside the project is refused. The plan is applied all or nothing: when anything is refused, nothing is written.
 - **Preview and report.** `--dry-run` prints the plan and writes nothing; `--json` prints the same report for a tool; `--no-generate` skips the `gato generate` run.
 - **Strict names.** Names are validated before any path is built, so a name cannot walk out of `src/features/<x>/`.
-- **Project only.** The command refuses inside the GatoJS repository. Generated code follows the project rules: queries and commands go through `getOrgContext()` with an `organizationId` filter, commands confirm service mode, messages exist in every locale of the project.
+- **Project only.** The command refuses inside the GatoJS repository. Generated code follows the project rules: queries are guarded by `requireModuleAccess(<feature>)` with an `organizationId` filter, commands are built with `defineCommand`, exported through `runCommand` and registered in the `commands` array of `module.ts` and in `extension-points.json`, messages exist in every locale of the project.
 - **Release.** Core 0.75.0, `gato-cli` 0.36.0 and `create-gato-app` 0.6.1 move together, so the skill and the router that name the commands ship with the bundle that has them. `gatoFormat` does not change.
 
 ## Rejected alternatives

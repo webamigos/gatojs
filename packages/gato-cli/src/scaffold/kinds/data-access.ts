@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { modelNameProblem } from "../names.js";
+import { ScaffoldRefusal } from "../project.js";
 import { type PrismaModelBlock, readPrismaModels } from "../prisma-models.js";
 import type { PlannedCreate, PlannedEdit, TestHint } from "../types.js";
 
@@ -18,6 +19,19 @@ export async function readOptional(
 ): Promise<string | null> {
   const file = join(projectDir, path);
   return existsSync(file) ? readFile(file, "utf8") : null;
+}
+
+export async function readOptionalJson(
+  projectDir: string,
+  path: string,
+): Promise<string | null> {
+  const content = await readOptional(projectDir, path);
+  try {
+    JSON.parse(content ?? "null");
+  } catch {
+    throw new ScaffoldRefusal(`Cannot read ${path}: invalid JSON`);
+  }
+  return content;
 }
 
 export function fileChange(

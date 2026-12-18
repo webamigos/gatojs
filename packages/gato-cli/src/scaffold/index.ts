@@ -55,7 +55,7 @@ function chooseKind(
 ): ScaffoldKind | string {
   const names = kinds.map((kind) => kind.name).join(", ");
   const [name] = argv;
-  if (name === undefined) {
+  if (name === undefined || name.startsWith("-")) {
     return `Specify what to create: ${names}`;
   }
   return (
@@ -72,26 +72,31 @@ export async function runNew(input: NewInput): Promise<NewOutcome> {
   }
   const kind = chooseKind(input.argv, input.kinds);
   if (typeof kind === "string") {
-    return errorOutcome(kind);
+    return failure(kind, wantsJson);
   }
   let parsed: ReturnType<typeof parseNewArgs>;
   try {
     parsed = parseNewArgs(input.argv.slice(1), kind);
   } catch (error) {
-    return errorOutcome(messageOf(error));
+    return failure(messageOf(error), wantsJson);
   }
   const missing = kind.positionals.find(
     (_, index) => parsed.positionals[index] === undefined,
   );
   if (missing !== undefined) {
-    return errorOutcome(`Specify the ${missing}`);
+    return failure(`Specify the ${missing}`, wantsJson);
   }
-  const plan = await kind.plan({
-    facts,
-    positionals: parsed.positionals,
-    values: parsed.values,
-    distribution: input.distribution,
-  });
+  let plan: Awaited<ReturnType<ScaffoldKind["plan"]>>;
+  try {
+    plan = await kind.plan({
+      facts,
+      positionals: parsed.positionals,
+      values: parsed.values,
+      distribution: input.distribution,
+    });
+  } catch (error) {
+    return printed({ ok: false, problems: [messageOf(error)] }, wantsJson);
+  }
   if ("refused" in plan) {
     return printed({ ok: false, problems: plan.refused }, parsed.json);
   }

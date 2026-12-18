@@ -1,6 +1,31 @@
+import { Script } from "node:vm";
 import { pascalCase } from "../names.js";
 
 const PRINT_WIDTH = 80;
+const LOCALE = "locale";
+const PARAMS = "params";
+const TRANSLATE = "t";
+const ROWS = "rows";
+const PAGE_LOCALS = [LOCALE, PARAMS, TRANSLATE, ROWS];
+
+function isDeclarable(name: string): boolean {
+  try {
+    // WHY: the parser knows every reserved word, strict-mode and async ones included.
+    new Script(`"use strict"; async () => { let ${name}; };`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function safeLocalName(
+  name: string,
+  fallback: string,
+  segments: readonly string[],
+): string {
+  const taken = [...PAGE_LOCALS, ...segments.map(paramName)];
+  return isDeclarable(name) && !taken.includes(name) ? name : fallback;
+}
 
 function fitsOnLine(line: string): boolean {
   return line.length <= PRINT_WIDTH;
@@ -12,10 +37,10 @@ function statement(callee: string, argument: string): string {
 }
 
 function signature(component: string): string {
-  const line = `export default async function ${component}({ params }: ${component}Props) {`;
+  const line = `export default async function ${component}({ ${PARAMS} }: ${component}Props) {`;
   return fitsOnLine(line)
     ? line
-    : `export default async function ${component}({\n  params,\n}: ${component}Props) {`;
+    : `export default async function ${component}({\n  ${PARAMS},\n}: ${component}Props) {`;
 }
 
 const PARAM_SEGMENT = /^\[(.+)\]$/;
@@ -62,7 +87,7 @@ function queryStatements(
     return "";
   }
   if (query.kind === "list") {
-    return `  const rows = await ${query.exportName}();\n`;
+    return `  const ${ROWS} = await ${query.exportName}();\n`;
   }
   return `  const ${query.itemName} = await ${query.exportName}(${lastParam});
   if (${query.itemName} === null) {
@@ -75,17 +100,17 @@ function pageBody(query: PageQuery | null): string {
   const paragraph = (content: string) =>
     `<p className="text-sm text-muted-foreground">${content}</p>`;
   if (query === null) {
-    return `      ${paragraph('{t("empty")}')}`;
+    return `      ${paragraph(`{${TRANSLATE}("empty")}`)}`;
   }
   const item = query.itemName;
   if (query.kind === "get") {
     return `      ${paragraph(`{${item}.id}`)}`;
   }
-  return `      {rows.length === 0 ? (
-        ${paragraph('{t("empty")}')}
+  return `      {${ROWS}.length === 0 ? (
+        ${paragraph(`{${TRANSLATE}("empty")}`)}
       ) : (
         <ul className="space-y-1 text-sm">
-          {rows.map((${item}) => (
+          {${ROWS}.map((${item}) => (
             <li key={${item}.id}>{${item}.id}</li>
           ))}
         </ul>
@@ -102,11 +127,11 @@ export function pageTemplate(input: {
   const feature = JSON.stringify(input.feature);
   const params = input.segments.map(paramName).filter((name) => name !== null);
   const lastParam = params.at(-1);
-  const propsParams = ["locale", ...params]
+  const propsParams = [LOCALE, ...params]
     .map((name) => `${name}: string`)
     .join("; ");
   const destructured =
-    input.query?.kind === "get" ? `locale, ${lastParam}` : "locale";
+    input.query?.kind === "get" ? `${LOCALE}, ${lastParam}` : LOCALE;
   return `import { getTranslations, setRequestLocale } from "next-intl/server";
 ${queryImports(input.feature, input.query)}import { PageHeader } from "@/shared/components/page-header";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
@@ -116,14 +141,14 @@ interface ${component}Props {
 }
 
 ${signature(component)}
-  const { ${destructured} } = await params;
-  setRequestLocale(locale);
+  const { ${destructured} } = await ${PARAMS};
+  setRequestLocale(${LOCALE});
 ${statement("await requireModuleAccess", feature)}
-${statement("const t = await getTranslations", feature)}
+${statement(`const ${TRANSLATE} = await getTranslations`, feature)}
 ${queryStatements(input.query, lastParam)}
   return (
     <div className="space-y-4">
-      <PageHeader title={t("${input.titleKey}")} />
+      <PageHeader title={${TRANSLATE}("${input.titleKey}")} />
 ${pageBody(input.query)}
     </div>
   );
