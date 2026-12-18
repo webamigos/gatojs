@@ -41,7 +41,8 @@ const GATO_CONFIG_REEXPORT = "export { gatoConfig };";
 const CLIENT_MODULES_FROM_DATA = "export const clientModules = modules;";
 const EMPTY_CLIENT_MODULES = "export const clientModules: never[] = [];";
 const EMPTY_DATA_MODULES = "export const modules: never[] = [];";
-const ENV_EXPORT = "export const env = createEnv(moduleEnvSchemas);";
+const ENV_EXPORT =
+  "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });";
 const EMPTY_MODULE_SLOTS =
   "export const moduleSlots = slotRegistry({ slots: [], clientSlots: [] }, gatoConfig);";
 const EMPTY_CLIENT_MODULE_SLOTS =
@@ -91,6 +92,8 @@ const EMPTY_JOB_LISTS = [
   "export const moduleSchedules: never[] = [];",
   "export const jobRuntimes: never[] = [];",
   "export const moduleMailAttachmentSources: never[] = [];",
+  "export const moduleMailTransports: never[] = [];",
+  "export const mailTransportDescriptors: never[] = [];",
 ];
 const BOTH = ["pl", "en"] as ("pl" | "en")[];
 
@@ -112,6 +115,7 @@ const base = {
   hasDevtoolsTabs: false,
   hasMailAttachments: false,
   hasLogSink: false,
+  hasMailTransport: false,
   version: "1.0.0",
   locales: [],
 };
@@ -135,6 +139,7 @@ const moduleRecord = fc.record({
   hasDevtoolsTabs: fc.boolean(),
   hasMailAttachments: fc.boolean(),
   hasLogSink: fc.boolean(),
+  hasMailTransport: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -158,6 +163,7 @@ const moduleRecordWithLocales = fc.record({
   hasDevtoolsTabs: fc.boolean(),
   hasMailAttachments: fc.boolean(),
   hasLogSink: fc.boolean(),
+  hasMailTransport: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });
@@ -185,6 +191,7 @@ describe("renderRegistry", () => {
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
           hasLogSink: false,
+          hasMailTransport: false,
           version: "1.0.0",
           locales: ["pl", "en"],
         },
@@ -307,6 +314,7 @@ describe("renderRegistry", () => {
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
     hasLogSink: false,
+    hasMailTransport: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -353,6 +361,8 @@ describe("renderRegistry", () => {
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
         "export const moduleMailAttachmentSources: never[] = [];",
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
         MESSAGE_LOADER_TYPE,
         CORE_MESSAGES_OPEN,
         CORE_PL,
@@ -368,7 +378,7 @@ describe("renderRegistry", () => {
         "};",
         'export const messageNamespaces = ["demo"] as const;',
         OVERRIDES_NULL,
-        "export const env = createEnv(moduleEnvSchemas);",
+        "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
         "",
       ].join("\n"),
     );
@@ -432,6 +442,7 @@ describe("renderRegistry", () => {
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
           hasLogSink: false,
+          hasMailTransport: false,
           version: "1.0.0",
           locales: [],
         },
@@ -848,6 +859,8 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "export const moduleSchedules: never[] = [];",
       "export const jobRuntimes: never[] = [];",
       "export const moduleMailAttachmentSources: never[] = [];",
+      "export const moduleMailTransports: never[] = [];",
+      "export const mailTransportDescriptors: never[] = [];",
       MESSAGE_LOADER_TYPE,
       CORE_MESSAGES_OPEN,
       CORE_PL,
@@ -879,7 +892,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "};",
       'export const messageNamespaces = ["account", "auth", "dashboard", "organizations", "users", "api-keys", "audit-logs", "legal", "uploads"] as const;',
       OVERRIDES_NULL,
-      "export const env = createEnv(moduleEnvSchemas);",
+      "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
       "",
     ]);
   });
@@ -918,6 +931,7 @@ describe("renderRegistry: modules.generated re-exports the server registry", () 
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
           hasLogSink: false,
+          hasMailTransport: false,
           hasSlots: true,
         },
       ],
@@ -1047,6 +1061,7 @@ describe("renderRegistry: the server registry exports gatoConfig", () => {
             hasDevtoolsTabs: false,
             hasMailAttachments: false,
             hasLogSink: false,
+            hasMailTransport: false,
           },
         ],
         BOTH,
@@ -1220,6 +1235,7 @@ describe("renderRegistry: gato.config", () => {
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
     hasLogSink: false,
+    hasMailTransport: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1726,6 +1742,7 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
     hasLogSink: false,
+    hasMailTransport: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -2112,11 +2129,17 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
       expect(lines[auditSinksAt + 9]).toMatch(
         /^export const moduleMailAttachmentSources\b/,
       );
-      expect(lines[auditSinksAt + 10]).toBe(MESSAGE_LOADER_TYPE);
-      expect(lines[auditSinksAt + 20]).toBe(OVERRIDES_NULL);
-      expect(lines[auditSinksAt + 21]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 22]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 23);
+      expect(lines[auditSinksAt + 10]).toMatch(
+        /^export const moduleMailTransports\b/,
+      );
+      expect(lines[auditSinksAt + 11]).toMatch(
+        /^export const mailTransportDescriptors\b/,
+      );
+      expect(lines[auditSinksAt + 12]).toBe(MESSAGE_LOADER_TYPE);
+      expect(lines[auditSinksAt + 22]).toBe(OVERRIDES_NULL);
+      expect(lines[auditSinksAt + 23]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 24]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 25);
       for (const name of [
         "logSinks",
         "moduleSetups",
@@ -2126,6 +2149,8 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "moduleSchedules",
         "jobRuntimes",
         "moduleMailAttachmentSources",
+        "moduleMailTransports",
+        "mailTransportDescriptors",
       ]) {
         expect(
           lines.filter((line) => line.startsWith(`export const ${name}`)),
@@ -2426,6 +2451,8 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleSchedules: never[] = [];",
         JOB_RUNTIMES,
         "export const moduleMailAttachmentSources: never[] = [];",
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",
@@ -2459,6 +2486,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
             hasDevtoolsTabs: false,
             hasMailAttachments: false,
             hasLogSink: false,
+            hasMailTransport: false,
           },
           { name: "invoices", ...base, hasModuleTs: true, hasJobs: true },
         ],
@@ -2495,6 +2523,8 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         'export const moduleSchedules = [{ module: "jobs", value: jobsSchedules }, { module: "invoices", value: invoicesSchedules }];',
         JOB_RUNTIMES,
         "export const moduleMailAttachmentSources: never[] = [];",
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",
@@ -2559,6 +2589,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
           hasDevtoolsTabs: false,
           hasMailAttachments: false,
           hasLogSink: false,
+          hasMailTransport: false,
         },
       ],
       BOTH,
@@ -3406,6 +3437,7 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     hasDevtoolsTabs: false,
     hasMailAttachments: false,
     hasLogSink: false,
+    hasMailTransport: false,
   });
 
   it("with no module having devtools.ts it declares an empty list and imports no helper", () => {

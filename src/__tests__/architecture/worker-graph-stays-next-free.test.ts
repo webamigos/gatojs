@@ -142,6 +142,36 @@ describe("findWorkerGraphViolations", () => {
     expect(viaPart(violations[0])).toContain("src/shared/lib/helper.ts");
   });
 
+  it("flags a module mail-transport.ts that reaches next/headers through a shared helper", () => {
+    write(
+      "src/features/acme-mail/mail-transport.ts",
+      'import { helper } from "@/shared/lib/helper";\nexport const mailTransport = { id: "acme", helper };\n',
+    );
+    write(
+      "src/shared/lib/helper.ts",
+      'import { headers } from "next/headers";\nexport const helper = headers;\n',
+    );
+
+    const violations = findWorkerGraphViolations(root);
+
+    expect(violations).toHaveLength(1);
+    expect(
+      violations[0].startsWith(
+        "src/features/acme-mail/mail-transport.ts reaches next/headers via ",
+      ),
+    ).toBe(true);
+    expect(viaPart(violations[0])).toContain("src/shared/lib/helper.ts");
+  });
+
+  it("does not treat a file named mail-transports.ts as a worker root", () => {
+    write(
+      "src/features/acme-mail/mail-transports.ts",
+      'import { headers } from "next/headers";\nexport const mailTransport = headers;\n',
+    );
+
+    expect(findWorkerGraphViolations(root)).toEqual([]);
+  });
+
   it("does not flag next and next-intl imported by the session layer and the i18n routing", () => {
     write(
       SUBSCRIBERS,

@@ -125,8 +125,11 @@ const EMPTY_JOB_LISTS = [
   "export const moduleSchedules: never[] = [];",
   "export const jobRuntimes: never[] = [];",
   "export const moduleMailAttachmentSources: never[] = [];",
+  "export const moduleMailTransports: never[] = [];",
+  "export const mailTransportDescriptors: never[] = [];",
 ];
-const ENV_EXPORT = "export const env = createEnv(moduleEnvSchemas);";
+const ENV_EXPORT =
+  "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });";
 const EMPTY_SERVER = [
   HEADER,
   EMPTY_CONFIG_IMPORT,
@@ -280,6 +283,60 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
     expect(await read(dir, "src/modules.client.generated.ts")).not.toContain(
       "log-sink",
     );
+  });
+
+  it("a module with mail-transport.ts lands in moduleMailTransports and mailTransportDescriptors, a module without it does not", async () => {
+    const dir = await makeProject({
+      "mail-ses": { files: ["src/features/mail-ses/**"] },
+      beta: { files: ["src/features/beta/**"] },
+    });
+    await put(
+      dir,
+      "src/features/mail-ses/mail-transport.ts",
+      "export const mailTransport = {};",
+    );
+    await put(dir, "src/features/beta/module.ts", "export default {};");
+    await generate(dir);
+    const serverRegistry = await read(dir, "src/server-registry.generated.ts");
+    expect(serverRegistry).toContain(
+      'import { mailTransport as mailSesMailTransport } from "@/features/mail-ses/mail-transport";\n',
+    );
+    expect(serverRegistry).toContain(
+      'export const moduleMailTransports = enabledModuleEntries([{ module: "mail-ses", value: mailSesMailTransport }], gatoConfig);\n',
+    );
+    expect(serverRegistry).toContain(
+      'export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "mail-ses", value: mailSesMailTransport }], gatoConfig);\n',
+    );
+    expect(serverRegistry).not.toContain("@/features/beta/mail-transport");
+    expect(await read(dir, "src/modules.client.generated.ts")).not.toContain(
+      "mail-transport",
+    );
+  });
+
+  it("a file named transport.ts or mail-transports.ts does not count as mail-transport.ts", async () => {
+    const dir = await makeProject({
+      "mail-ses": { files: ["src/features/mail-ses/**"] },
+    });
+    await put(dir, "src/features/mail-ses/module.ts", "export default {};");
+    await put(
+      dir,
+      "src/features/mail-ses/transport.ts",
+      "export const mailTransport = {};",
+    );
+    await put(
+      dir,
+      "src/features/mail-ses/mail-transports.ts",
+      "export const mailTransport = {};",
+    );
+    await generate(dir);
+    const serverRegistry = await read(dir, "src/server-registry.generated.ts");
+    expect(serverRegistry).toContain(
+      "export const moduleMailTransports: never[] = [];\n",
+    );
+    expect(serverRegistry).toContain(
+      "export const mailTransportDescriptors: never[] = [];\n",
+    );
+    expect(serverRegistry).not.toContain("mailSesMailTransport");
   });
 
   it("a file named audit-sink.ts or sink.ts does not count as log-sink.ts", async () => {
@@ -449,6 +506,8 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const moduleSchedules = [{ module: "invoices", value: invoicesSchedules }];',
         'export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);',
         "export const moduleMailAttachmentSources: never[] = [];",
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
         ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",

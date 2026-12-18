@@ -361,6 +361,8 @@ describe("generate", () => {
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
         "export const moduleMailAttachmentSources: never[] = [];",
+        "export const moduleMailTransports: never[] = [];",
+        "export const mailTransportDescriptors: never[] = [];",
         "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
         "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
         '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',
@@ -378,7 +380,7 @@ describe("generate", () => {
         "};",
         'export const messageNamespaces = ["auth", "demo", "notes"] as const;',
         "export const projectMessageOverrides = null;",
-        "export const env = createEnv(moduleEnvSchemas);",
+        "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
         "",
       ].join("\n"),
     );

@@ -19,6 +19,7 @@ const base = {
   hasDevtoolsTabs: false,
   hasMailAttachments: false,
   hasLogSink: false,
+  hasMailTransport: false,
   version: "1.0.0",
   locales: [],
 };
@@ -44,7 +45,7 @@ describe("renderRegistry: moduleMailAttachmentSources", () => {
     );
   });
 
-  it("places the list after jobRuntimes and before the message block", () => {
+  it("places the list after jobRuntimes and before the mail transport list", () => {
     const { serverRegistry } = renderRegistry(
       [{ name: "storage", ...base, hasMailAttachments: true }],
       ["pl"],
@@ -55,7 +56,7 @@ describe("renderRegistry: moduleMailAttachmentSources", () => {
 
     expect(lines[at - 1]).toBe("export const jobRuntimes: never[] = [];");
     expect(lines[at + 1]).toBe(
-      "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
+      "export const moduleMailTransports: never[] = [];",
     );
   });
 
