@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname10, join as join23, resolve as resolve8 } from "node:path";
+import { dirname as dirname12, join as join33, resolve as resolve9 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -1982,14 +1982,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error62) {
-  const lines = [];
+  const lines2 = [];
   const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines.push(`\u2716 ${issue2.message}`);
+    lines2.push(`\u2716 ${issue2.message}`);
     if (issue2.path?.length)
-      lines.push(`  \u2192 at ${toDotPath(issue2.path)}`);
+      lines2.push(`  \u2192 at ${toDotPath(issue2.path)}`);
   }
-  return lines.join("\n");
+  return lines2.join("\n");
 }
 
 // ../../node_modules/zod/v4/core/parse.js
@@ -2824,9 +2824,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines2 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines2.map((x) => x.length - x.trimStart().length));
+    const dedented = lines2.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -5309,7 +5309,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve9) {
+function isRecursive(inst, stack, resolve10) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5319,7 +5319,7 @@ function isRecursive(inst, stack, resolve9) {
   let result = NONE;
   const check3 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve9);
+      const answer = isRecursive(child, stack, resolve10);
       if (answer > result)
         result = answer;
     }
@@ -5330,7 +5330,7 @@ function isRecursive(inst, stack, resolve9) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve9) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve10) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5394,7 +5394,7 @@ function isRecursive(inst, stack, resolve9) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve9 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve10 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -20414,6 +20414,28 @@ function parseEjectArgs(argv) {
     kit: optionalValue(values.source, "--source")
   };
 }
+function parseNewArgs(argv, kind) {
+  const { values, positionals } = parseOptions(argv, {
+    ...kind.options,
+    "dry-run": { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
+    "no-generate": { type: "boolean", default: false }
+  });
+  assertMaxPositionals(positionals, kind.positionals.length);
+  const {
+    "dry-run": dryRun,
+    json: json2,
+    "no-generate": noGenerate,
+    ...kindValues
+  } = values;
+  return {
+    positionals,
+    values: kindValues,
+    dryRun: dryRun === true,
+    json: json2 === true,
+    generate: noGenerate !== true
+  };
+}
 
 // src/locales/files.ts
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -20662,8 +20684,8 @@ async function planProjectFill(projectDir, state, overrides) {
 function previewReport(planned2) {
   return planned2.map(({ preview }) => preview);
 }
-function filledReport(lines) {
-  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
+function filledReport(lines2) {
+  return lines2.length === 0 ? [] : ["Filled from English:", ...lines2.map((line) => `  ${line}`)];
 }
 
 // src/commands/add.ts
@@ -20700,9 +20722,9 @@ function replaceRegion(content, file2, marker, body) {
   const startToken = `${region}:start`;
   const endToken = `${region}:end`;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
-  const lines = content.split(/\r?\n/);
-  const starts = indicesOf(lines, startToken);
-  const ends = indicesOf(lines, endToken);
+  const lines2 = content.split(/\r?\n/);
+  const starts = indicesOf(lines2, startToken);
+  const ends = indicesOf(lines2, endToken);
   const [start] = starts;
   const [end] = ends;
   if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
@@ -20716,13 +20738,13 @@ function replaceRegion(content, file2, marker, body) {
       `${file2}: content of region ${region} contains a region marker`
     );
   }
-  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
+  return [...lines2.slice(0, start + 1), ...bodyLines, ...lines2.slice(end)].join(
     eol
   );
 }
-function indicesOf(lines, token) {
+function indicesOf(lines2, token) {
   const found = [];
-  lines.forEach((line, index) => {
+  lines2.forEach((line, index) => {
     if (line.includes(token)) {
       found.push(index);
     }
@@ -20888,11 +20910,11 @@ async function renderRegionTarget(target, context) {
 // src/assemble/hash.ts
 var REGION_START = /(wa|gato):([^:\s]+):start/;
 function stripRegions(content) {
-  const lines = content.split("\n");
+  const lines2 = content.split("\n");
   const kept = [];
   let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
+  while (index < lines2.length) {
+    const line = lines2[index];
     kept.push(line);
     index += 1;
     const match = REGION_START.exec(line);
@@ -20900,13 +20922,13 @@ function stripRegions(content) {
       continue;
     }
     const endToken = `${match[1]}:${match[2]}:end`;
-    const end = lines.findIndex(
+    const end = lines2.findIndex(
       (candidate, position) => position >= index && candidate.includes(endToken)
     );
     if (end === -1) {
       continue;
     }
-    kept.push(lines[end]);
+    kept.push(lines2[end]);
     index = end + 1;
   }
   return kept.join("\n");
@@ -20980,9 +21002,9 @@ function serialize(packageJson) {
   return `${JSON.stringify(packageJson, null, 2)}
 `;
 }
-function sumDependencies(manifests, section) {
+function sumDependencies(manifests, section2) {
   return sortedKeys(
-    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
+    Object.assign({}, ...manifests.map((manifest) => manifest[section2]))
   );
 }
 function projectPackageJson(kitPackageJson, manifests, names) {
@@ -21004,23 +21026,23 @@ function withCliDependency(packageJson, value) {
 }
 function addDependencies(packageJson, manifest) {
   const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    if (Object.keys(manifest[section]).length === 0) {
+  for (const section2 of SECTIONS) {
+    if (Object.keys(manifest[section2]).length === 0) {
       continue;
     }
-    const existing = parsed[section] ?? {};
-    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
+    const existing = parsed[section2] ?? {};
+    parsed[section2] = sortedKeys({ ...manifest[section2], ...existing });
   }
   return serialize(parsed);
 }
 function dependencyConflicts(packageJson, manifest) {
   const parsed = JSON.parse(packageJson);
-  return SECTIONS.flatMap((section) => {
-    const existing = parsed[section] ?? {};
-    return Object.entries(manifest[section]).filter(
+  return SECTIONS.flatMap((section2) => {
+    const existing = parsed[section2] ?? {};
+    return Object.entries(manifest[section2]).filter(
       ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
     ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
-      section,
+      section: section2,
       name,
       project: existing[name],
       module: version2
@@ -21029,21 +21051,21 @@ function dependencyConflicts(packageJson, manifest) {
 }
 function removeDependencies(packageJson, removed, remaining) {
   const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    const existing = parsed[section];
+  for (const section2 of SECTIONS) {
+    const existing = parsed[section2];
     if (!existing) {
       continue;
     }
     const stillNeeded = new Set(
-      remaining.flatMap((manifest) => Object.keys(manifest[section]))
+      remaining.flatMap((manifest) => Object.keys(manifest[section2]))
     );
     const next = { ...existing };
-    for (const name of Object.keys(removed[section])) {
+    for (const name of Object.keys(removed[section2])) {
       if (!stillNeeded.has(name)) {
         delete next[name];
       }
     }
-    parsed[section] = next;
+    parsed[section2] = next;
   }
   return serialize(parsed);
 }
@@ -21483,7 +21505,7 @@ function validateProjectModules(state) {
     }
   }
 }
-async function writeState(projectDir, state) {
+function renderState(state) {
   const sortedModules = Object.fromEntries(
     Object.entries(state.modules).sort(([a], [b]) => compareCodePoint(a, b))
   );
@@ -21495,27 +21517,27 @@ async function writeState(projectDir, state) {
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b))
   );
+  return `${JSON.stringify(
+    {
+      gatoVersion: state.kitVersion,
+      gatoRepo: state.kitRepo,
+      gatoFormat: state.kitFormat,
+      project: state.project,
+      locales: state.locales,
+      defaultLocale: state.defaultLocale,
+      modules: sortedModules,
+      projectModules: sortedProjectModules,
+      ejected: sortedEjected
+    },
+    null,
+    2
+  )}
+`;
+}
+async function writeState(projectDir, state) {
   const target = join6(projectDir, GATO_STATE_PATH);
   await mkdir4(dirname4(target), { recursive: true });
-  await writeFile3(
-    target,
-    `${JSON.stringify(
-      {
-        gatoVersion: state.kitVersion,
-        gatoRepo: state.kitRepo,
-        gatoFormat: state.kitFormat,
-        project: state.project,
-        locales: state.locales,
-        defaultLocale: state.defaultLocale,
-        modules: sortedModules,
-        projectModules: sortedProjectModules,
-        ejected: sortedEjected
-      },
-      null,
-      2
-    )}
-`
-  );
+  await writeFile3(target, renderState(state));
 }
 function installedModules(state) {
   return Object.entries(state.modules).sort(([a], [b]) => compareModuleNames(a, b)).map(([, entry2]) => entry2.manifest);
@@ -23508,11 +23530,11 @@ function agentsReport(input2) {
       (name) => `no Claude link for ${name}; run npm run gato -- skills link`
     )
   ];
-  const lines = [...problems, ...warnings];
+  const lines2 = [...problems, ...warnings];
   return {
     exitCode: problems.length === 0 ? 0 : 1,
     lines: [
-      ...problems.length === 0 && warnings.length === 0 ? ["Agent setup: no problems"] : lines,
+      ...problems.length === 0 && warnings.length === 0 ? ["Agent setup: no problems"] : lines2,
       TASK_MODE_LINE
     ]
   };
@@ -23994,7 +24016,7 @@ function ejectedLine(entry2) {
 }
 function doctorFilesReport(report, { mode, cli }) {
   const problems = report.modified.length + report.deleted.length + report.staleEjected.length;
-  const lines = [
+  const lines2 = [
     ...report.modified.flatMap((path2) => [
       `  modified  ${path2}`,
       ...nextSteps2(path2, cli)
@@ -24008,7 +24030,7 @@ function doctorFilesReport(report, { mode, cli }) {
       (path2) => `  stale     ${path2}: no longer a GatoJS file; remove it from ejected in .gato/state.json`
     )
   ];
-  if (lines.length === 0) {
+  if (lines2.length === 0) {
     return { exitCode: 0, lines: ["GatoJS files: no changes"] };
   }
   const footer = problems === 0 ? [] : [
@@ -24019,7 +24041,7 @@ function doctorFilesReport(report, { mode, cli }) {
   ] : [];
   return {
     exitCode: mode === "block" && problems > 0 ? 1 : 0,
-    lines: ["GatoJS files:", ...lines, ...footer, ...warning]
+    lines: ["GatoJS files:", ...lines2, ...footer, ...warning]
   };
 }
 async function readIfExists5(path2) {
@@ -24057,13 +24079,13 @@ async function doctorFiles(options) {
     state,
     readProject: async (path2) => readIfExists5(await insideProject(projectDir, path2))
   });
-  const { exitCode, lines } = doctorFilesReport(report, {
+  const { exitCode, lines: lines2 } = doctorFilesReport(report, {
     mode: options.mode ?? FILE_PROTECTION_MODE,
     cli: options.cli
   });
   const coreMismatches = coreRangeMismatches(state);
   options.log(targetEnvReportLine(options.env ?? process.env));
-  lines.forEach((line) => options.log(line));
+  lines2.forEach((line) => options.log(line));
   coreMismatches.forEach((line) => options.log(line));
   return { exitCode: coreMismatches.length > 0 ? 1 : exitCode };
 }
@@ -24137,7 +24159,7 @@ async function doctorJobs(options) {
       ...password === void 0 ? {} : { password }
     });
   }
-  const lines = jobsDoctorLines({
+  const lines2 = jobsDoctorLines({
     jobsInstalled,
     scheduleFiles,
     redisUrl,
@@ -24145,7 +24167,7 @@ async function doctorJobs(options) {
     redis,
     now
   });
-  const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines;
+  const reported = !jobsInstalled && scheduleFiles.length === 0 ? ["jobs: nothing to check"] : lines2;
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
 }
@@ -24197,14 +24219,14 @@ async function doctorAgents(options) {
     await insideProject(projectDir, AGENT_SKILLS_DIR)
   ) ?? [];
   const skillLinks = await linkedSkillNames(projectDir, skillDirs);
-  const { exitCode, lines } = agentsReport({
+  const { exitCode, lines: lines2 } = agentsReport({
     phase: phase === null ? null : phase.toString("utf8").trim(),
     settings: parseSettings(settings),
     skillDirs,
     skillLinks,
     agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength
   });
-  lines.forEach((line) => options.log(line));
+  lines2.forEach((line) => options.log(line));
   return { exitCode };
 }
 
@@ -24374,8 +24396,8 @@ function migratePrettierIgnore(content) {
     return `${DEVTOOLS_FILE2}
 `;
   }
-  const lines = content.split("\n");
-  if (lines.some(
+  const lines2 = content.split("\n");
+  if (lines2.some(
     (line) => line === DEVTOOLS_FILE2 || line === `${DEVTOOLS_FILE2}\r`
   )) {
     return content;
@@ -24388,21 +24410,21 @@ function migrateEslintIgnores(content) {
   if (content.includes(`"${DEVTOOLS_FILE2}"`)) {
     return content;
   }
-  const lines = content.split("\n");
-  const openingAt = lines.findIndex(
+  const lines2 = content.split("\n");
+  const openingAt = lines2.findIndex(
     (line) => GLOBAL_IGNORES_OPENING.test(line)
   );
   if (openingAt === -1) {
     return content;
   }
   const [, indent2, carriageReturn] = GLOBAL_IGNORES_OPENING.exec(
-    lines[openingAt]
+    lines2[openingAt]
   );
   const entry2 = `${indent2}  "${DEVTOOLS_FILE2}",${carriageReturn}`;
   return [
-    ...lines.slice(0, openingAt + 1),
+    ...lines2.slice(0, openingAt + 1),
     entry2,
-    ...lines.slice(openingAt + 1)
+    ...lines2.slice(openingAt + 1)
   ].join("\n");
 }
 
@@ -24956,11 +24978,11 @@ async function mergeFile(input2) {
       });
       return { content: stdout, conflicts: 0 };
     } catch (error62) {
-      const failure2 = error62;
-      if (typeof failure2.code === "number" && failure2.code <= MAX_CONFLICT_EXIT_CODE && Buffer.isBuffer(failure2.stdout)) {
-        return { content: failure2.stdout, conflicts: failure2.code };
+      const failure3 = error62;
+      if (typeof failure3.code === "number" && failure3.code <= MAX_CONFLICT_EXIT_CODE && Buffer.isBuffer(failure3.stdout)) {
+        return { content: failure3.stdout, conflicts: failure3.code };
       }
-      const stderr = failure2.stderr.toString("utf8").trim();
+      const stderr = failure3.stderr.toString("utf8").trim();
       throw new Error(`git merge-file: ${stderr || String(error62)}`, {
         cause: error62
       });
@@ -26517,9 +26539,9 @@ function useRef(val) {
 function useKeypress(userHandler) {
   const signal = useRef(userHandler);
   signal.current = userHandler;
-  const [failure2, setFailure] = useState(void 0);
-  if (failure2)
-    throw failure2.error;
+  const [failure3, setFailure] = useState(void 0);
+  if (failure3)
+    throw failure3.error;
   useEffect((rl) => {
     let ignore = false;
     const fail = (error62) => {
@@ -26968,8 +26990,8 @@ function usePagination({ items, active, renderItem, pageSize, loop = true }) {
   let bufferPointer = activeItemPosition + activeItem.length;
   let itemPointer = bound(active + 1);
   while (bufferPointer < pageSize && !itemVisited.has(itemPointer) && (loop && renderedLength > pageSize ? itemPointer !== active : itemPointer > active)) {
-    const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(0, pageSize - bufferPointer);
+    const lines2 = renderItemAtIndex(itemPointer);
+    const linesToAdd = lines2.slice(0, pageSize - bufferPointer);
     pageBuffer.splice(bufferPointer, linesToAdd.length, ...linesToAdd);
     itemVisited.add(itemPointer);
     bufferPointer += linesToAdd.length;
@@ -26978,8 +27000,8 @@ function usePagination({ items, active, renderItem, pageSize, loop = true }) {
   bufferPointer = activeItemPosition - 1;
   itemPointer = bound(active - 1);
   while (bufferPointer >= 0 && !itemVisited.has(itemPointer) && (loop && renderedLength > pageSize ? itemPointer !== active : itemPointer < active)) {
-    const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(Math.max(0, lines.length - bufferPointer - 1));
+    const lines2 = renderItemAtIndex(itemPointer);
+    const linesToAdd = lines2.slice(Math.max(0, lines2.length - bufferPointer - 1));
     pageBuffer.splice(bufferPointer - linesToAdd.length + 1, linesToAdd.length, ...linesToAdd);
     itemVisited.add(itemPointer);
     bufferPointer -= linesToAdd.length;
@@ -26994,13 +27016,13 @@ import { AsyncResource as AsyncResource3 } from "node:async_hooks";
 
 // ../../node_modules/@inquirer/core/node_modules/@inquirer/type/dist/utils.js
 function withResolver() {
-  let resolve9;
+  let resolve10;
   let reject;
   const promise2 = new Promise((res, rej) => {
-    resolve9 = res;
+    resolve10 = res;
     reject = rej;
   });
-  return { promise: promise2, resolve: resolve9, reject };
+  return { promise: promise2, resolve: resolve10, reject };
 }
 
 // ../../node_modules/@inquirer/core/dist/lib/create-prompt.js
@@ -27274,7 +27296,7 @@ var cursorTo = (x, y) => {
   return `${ESC2}${x + 1}G`;
 };
 var eraseLine = ESC2 + "2K";
-var eraseLines = (lines) => lines > 0 ? (eraseLine + cursorUp(1)).repeat(lines - 1) + eraseLine + cursorLeft : "";
+var eraseLines = (lines2) => lines2 > 0 ? (eraseLine + cursorUp(1)).repeat(lines2 - 1) + eraseLine + cursorLeft : "";
 
 // ../../node_modules/@inquirer/core/dist/lib/screen-manager.js
 var height = (content) => content.split("\n").length;
@@ -27382,7 +27404,7 @@ function createPrompt(view) {
     });
     output2.mute();
     const screen = new ScreenManager(rl);
-    const { promise: promise2, resolve: resolve9, reject } = withResolver();
+    const { promise: promise2, resolve: resolve10, reject } = withResolver();
     return withHooks(rl, (cycle) => {
       const clearEffects = AsyncResource3.bind(() => effectScheduler.clearAll());
       const settlePrompt = (settle2) => {
@@ -27393,7 +27415,7 @@ function createPrompt(view) {
           reject(error62);
         }
       };
-      const resolvePrompt = (value) => settlePrompt(() => resolve9(value));
+      const resolvePrompt = (value) => settlePrompt(() => resolve10(value));
       const rejectPrompt = (error62) => settlePrompt(() => reject(error62));
       const promptPromise = Object.assign(promise2.finally(() => {
         cleanups.forEach((cleanup) => cleanup());
@@ -27666,7 +27688,7 @@ var dist_default4 = createPrompt((config2, done) => {
     keys.push([shortcuts.invert, "invert"]);
   keys.push(["\u23CE", "submit"]);
   const helpLine = theme.style.keysHelpTip(keys);
-  const lines = [
+  const lines2 = [
     [prefix, message].filter(Boolean).join(" "),
     page,
     " ",
@@ -27674,7 +27696,7 @@ var dist_default4 = createPrompt((config2, done) => {
     errorMsg ? theme.style.error(errorMsg) : "",
     helpLine
   ].filter(Boolean).join("\n").trimEnd();
-  return `${lines}${cursorHide}`;
+  return `${lines2}${cursorHide}`;
 });
 
 // ../../node_modules/@inquirer/select/dist/index.js
@@ -27840,7 +27862,7 @@ var dist_default5 = createPrompt((config2, done) => {
     return [prefix, message, theme.style.answer(selectedChoice.short)].filter(Boolean).join(" ");
   }
   const { description } = selectedChoice;
-  const lines = [
+  const lines2 = [
     [prefix, message].filter(Boolean).join(" "),
     page,
     " ",
@@ -27848,7 +27870,7 @@ var dist_default5 = createPrompt((config2, done) => {
     errorMsg ? theme.style.error(errorMsg) : "",
     helpLine
   ].filter(Boolean).join("\n").trimEnd();
-  return `${lines}${cursorHide}`;
+  return `${lines2}${cursorHide}`;
 });
 
 // src/process/prompter.ts
@@ -27861,14 +27883,14 @@ function assertTerminal() {
 }
 async function readAnswer(question) {
   assertTerminal();
-  const lines = createInterface2({
+  const lines2 = createInterface2({
     input: process.stdin,
     output: process.stdout
   });
   try {
-    return (await lines.question(question)).trim();
+    return (await lines2.question(question)).trim();
   } finally {
-    lines.close();
+    lines2.close();
   }
 }
 async function promptOrAbort(prompt) {
@@ -27928,12 +27950,12 @@ var readlinePrompter = {
 
 // src/process/runner.ts
 import { spawn } from "node:child_process";
-var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
+var spawnRunner = (command, args, cwd) => new Promise((resolve10, reject) => {
   const child = spawn(command, args, { cwd, stdio: "inherit" });
   child.on("error", reject);
   child.on("close", (code) => {
     if (code === 0) {
-      resolve9();
+      resolve10();
       return;
     }
     reject(
@@ -28135,7 +28157,8 @@ var COMMANDS = [
   "generate",
   "locales",
   "doctor",
-  "eject"
+  "eject",
+  "new"
 ];
 function usage(distribution) {
   const name = commandPrefix(distribution);
@@ -28149,6 +28172,12 @@ function usage(distribution) {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
+    `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
+    `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
+    `  ${name} new model <feature> <Name> [--table <name>]`,
+    `  ${name} new page <feature> <path> [--query <name>]`,
+    `  ${name} new query <feature> <name> [--kind list|get] [--model <Name>]`,
+    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28221,15 +28250,2039 @@ function cliDependency(input2) {
   return input2.distribution === "npm" ? `^${input2.version}` : null;
 }
 
+// src/scaffold/apply.ts
+import { existsSync as existsSync7 } from "node:fs";
+import * as nodeFs from "node:fs/promises";
+import { dirname as dirname11, join as join24 } from "node:path";
+
+// src/scaffold/paths.ts
+import { lstat as lstat4, realpath as realpath3 } from "node:fs/promises";
+import { dirname as dirname10, isAbsolute, join as join23, relative as relative5, resolve as resolve8, sep as sep5 } from "node:path";
+var TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+function isTestPath(path2) {
+  return TEST_PATH.test(path2.replaceAll("\\", "/"));
+}
+function leavesDirectory(relativePath) {
+  return relativePath.split(sep5)[0] === ".." || isAbsolute(relativePath);
+}
+async function exists4(path2) {
+  try {
+    await lstat4(path2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function nearestExisting(path2) {
+  let current = path2;
+  while (!await exists4(current)) {
+    current = dirname10(current);
+  }
+  return current;
+}
+async function resolvedTarget(absolute) {
+  const existing = await nearestExisting(absolute);
+  try {
+    return join23(await realpath3(existing), relative5(existing, absolute));
+  } catch {
+    return null;
+  }
+}
+function toPosix(path2) {
+  return path2.split(sep5).join("/");
+}
+function ownershipProblem(facts, candidates, path2) {
+  for (const candidate of candidates) {
+    const owner = facts.gatoFiles.get(candidate);
+    if (owner !== void 0) {
+      return `Refusing to write a GatoJS file: ${path2} (owned by ${owner})`;
+    }
+    if (facts.generatedFiles.includes(candidate)) {
+      return `Refusing to write a generated file: ${path2} (run npm run gato -- generate instead)`;
+    }
+    if (REGION_FILES.includes(candidate)) {
+      return `Refusing to write a file with GatoJS regions: ${path2} (run npm run gato -- generate instead)`;
+    }
+    if (isTestPath(candidate)) {
+      return `Refusing to write a test file: ${path2} (tests are written by the test-writer)`;
+    }
+  }
+  return null;
+}
+async function targetProblems(facts, path2) {
+  const projectDir = resolve8(facts.projectDir);
+  const absolute = resolve8(projectDir, path2);
+  if (leavesDirectory(relative5(projectDir, absolute))) {
+    return [`Refusing to write outside the project: ${path2}`];
+  }
+  const realProject = await realpath3(projectDir);
+  const real = await resolvedTarget(absolute);
+  if (real === null) {
+    return [`Refusing to write through a broken symbolic link: ${path2}`];
+  }
+  const realRelative = relative5(realProject, real);
+  if (leavesDirectory(realRelative)) {
+    return [
+      `Refusing to write outside the project: ${path2} resolves to ${real}`
+    ];
+  }
+  const candidates = [
+    toPosix(relative5(projectDir, absolute)),
+    toPosix(realRelative)
+  ];
+  const problem = ownershipProblem(facts, candidates, path2);
+  return problem === null ? [] : [problem];
+}
+
+// src/scaffold/apply.ts
+var NODE_FS = nodeFs;
+async function editProblem(facts, edit, fs) {
+  let current;
+  try {
+    current = await fs.readFile(join24(facts.projectDir, edit.path), "utf8");
+  } catch {
+    return `File to update is missing: ${edit.path}`;
+  }
+  return current === edit.previous ? null : `File changed since the plan was made: ${edit.path}`;
+}
+async function validatePlan(facts, plan, fs) {
+  const problems = [];
+  for (const edit of plan.edits) {
+    const pathProblems = await targetProblems(facts, edit.path);
+    const problem = pathProblems.length > 0 ? null : await editProblem(facts, edit, fs);
+    problems.push(...pathProblems, ...problem === null ? [] : [problem]);
+  }
+  for (const create2 of plan.creates) {
+    problems.push(...await targetProblems(facts, create2.path));
+    if (existsSync7(join24(facts.projectDir, create2.path))) {
+      problems.push(`File exists: ${create2.path}`);
+    }
+  }
+  return problems;
+}
+function outermostMissingDirectory(projectDir, path2) {
+  let missing = null;
+  let current = dirname11(path2);
+  while (!existsSync7(join24(projectDir, current))) {
+    missing = current;
+    current = dirname11(current);
+  }
+  return missing;
+}
+async function rollback(facts, written, fs) {
+  const failed = [];
+  const attempt = async (path2, step) => {
+    try {
+      await step();
+    } catch {
+      failed.push(path2);
+    }
+  };
+  for (const file2 of written.files.filter(
+    (path2) => existsSync7(join24(facts.projectDir, path2))
+  )) {
+    await attempt(file2, () => fs.rm(join24(facts.projectDir, file2)));
+  }
+  for (const directory of written.directories) {
+    await attempt(
+      directory,
+      () => fs.rm(join24(facts.projectDir, directory), { recursive: true })
+    );
+  }
+  for (const edit of written.edits) {
+    await attempt(
+      edit.path,
+      () => fs.writeFile(join24(facts.projectDir, edit.path), edit.previous)
+    );
+  }
+  return failed;
+}
+function writeFailure(path2, error62, failed) {
+  const reason = error62 instanceof Error ? error62.message : String(error62);
+  const outcome = failed.length === 0 ? "the run was rolled back" : `Rollback failed; restore these paths by hand: ${failed.join(", ")}`;
+  return `Could not write ${path2}: ${reason}; ${outcome}`;
+}
+function writeSteps(facts, plan, fs, written) {
+  const editSteps = plan.edits.map((edit) => ({
+    path: edit.path,
+    run: async () => {
+      written.edits.push(edit);
+      await fs.writeFile(join24(facts.projectDir, edit.path), edit.next);
+    }
+  }));
+  const createSteps = plan.creates.map((create2) => ({
+    path: create2.path,
+    run: async () => {
+      const directory = outermostMissingDirectory(
+        facts.projectDir,
+        create2.path
+      );
+      if (directory !== null) {
+        written.directories.push(directory);
+      }
+      await fs.mkdir(join24(facts.projectDir, dirname11(create2.path)), {
+        recursive: true
+      });
+      written.files.push(create2.path);
+      try {
+        await fs.writeFile(
+          join24(facts.projectDir, create2.path),
+          create2.content,
+          {
+            flag: "wx"
+          }
+        );
+      } catch (error62) {
+        if (error62.code === "EEXIST") {
+          written.files.pop();
+        }
+        throw error62;
+      }
+    }
+  }));
+  return [...editSteps, ...createSteps];
+}
+async function writePlan(facts, plan, fs) {
+  const written = { edits: [], files: [], directories: [] };
+  for (const step of writeSteps(facts, plan, fs, written)) {
+    try {
+      await step.run();
+    } catch (error62) {
+      const failed = await rollback(facts, written, fs);
+      return {
+        problems: [writeFailure(step.path, error62, failed)],
+        writeFailed: true
+      };
+    }
+  }
+  return { problems: [] };
+}
+async function applyPlan(facts, plan, options) {
+  const fs = options.fs ?? NODE_FS;
+  const problems = await validatePlan(facts, plan, fs);
+  if (problems.length > 0 || options.dryRun) {
+    return { problems };
+  }
+  return writePlan(facts, plan, fs);
+}
+
+// src/scaffold/project.ts
+import { existsSync as existsSync8 } from "node:fs";
+import { join as join25 } from "node:path";
+var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module";
+var ScaffoldRefusal = class extends Error {
+  name = "ScaffoldRefusal";
+};
+function refusalOutsideProject(projectDir) {
+  if (existsSync8(join25(projectDir, "gato", "gato.json"))) {
+    return GATOJS_REPOSITORY_MESSAGE;
+  }
+  if (!existsSync8(join25(projectDir, GATO_STATE_PATH))) {
+    return `No ${GATO_STATE_PATH} here: run gato new inside a GatoJS project`;
+  }
+  return null;
+}
+async function readProjectFacts(projectDir) {
+  const refusal = refusalOutsideProject(projectDir);
+  if (refusal !== null) {
+    throw new ScaffoldRefusal(refusal);
+  }
+  const state = await readState(projectDir);
+  const gatoFiles = /* @__PURE__ */ new Map();
+  for (const [key, entry2] of Object.entries(state.modules)) {
+    for (const file2 of Object.keys(entry2.files)) {
+      gatoFiles.set(file2, key);
+    }
+  }
+  return { projectDir, state, gatoFiles, generatedFiles: GENERATED_FILES };
+}
+
+// src/scaffold/report.ts
+function lines(items) {
+  return items.map((item) => `${item}
+`).join("");
+}
+function section(title, items) {
+  return items.length === 0 ? "" : `
+${title}
+${lines(items.map((item) => `  ${item}`))}`;
+}
+function refusalText(problems) {
+  return `Nothing was written:
+${lines(problems.map((problem) => `- ${problem}`))}`;
+}
+function humanReport(report) {
+  if (!report.ok) {
+    return { stdout: "", stderr: refusalText(report.problems) };
+  }
+  const [create2, update2] = report.dryRun ? ["would create", "would update"] : ["created", "updated"];
+  const stdout = [
+    lines(report.created.map((path2) => `${create2} ${path2}`)),
+    lines(report.updated.map((path2) => `${update2} ${path2}`)),
+    section(
+      "Skipped:",
+      report.skipped.map(({ path: path2, reason }) => `${path2}: ${reason}`)
+    ),
+    section(
+      "Translate these keys:",
+      report.toTranslate.map(({ path: path2, keys }) => `${path2}: ${keys.join(", ")}`)
+    ),
+    section("Next steps:", report.nextSteps),
+    section(
+      "Tests for the test-writer:",
+      report.tests.map(
+        ({ kind, path: path2, subjects }) => `${kind} ${path2}: ${subjects.join(", ")}`
+      )
+    )
+  ].join("");
+  return { stdout, stderr: "" };
+}
+function jsonReport(report) {
+  return `${JSON.stringify(report)}
+`;
+}
+
+// src/scaffold/index.ts
+function messageOf(error62) {
+  return error62 instanceof Error ? error62.message : String(error62);
+}
+function errorOutcome(message) {
+  return { exitCode: 1, stdout: "", stderr: `${message}
+` };
+}
+function printed(report, json2) {
+  const exitCode = report.ok ? 0 : 1;
+  if (json2) {
+    return { exitCode, stdout: jsonReport(report), stderr: "" };
+  }
+  return { exitCode, ...humanReport(report) };
+}
+function failure2(message, json2) {
+  if (json2) {
+    return printed({ ok: false, problems: [message] }, true);
+  }
+  return errorOutcome(message);
+}
+async function projectFacts(projectDir) {
+  try {
+    return await readProjectFacts(projectDir);
+  } catch (error62) {
+    return messageOf(error62);
+  }
+}
+function chooseKind(argv, kinds) {
+  const names = kinds.map((kind) => kind.name).join(", ");
+  const [name] = argv;
+  if (name === void 0 || name.startsWith("-")) {
+    return `Specify what to create: ${names}`;
+  }
+  return kinds.find((kind) => kind.name === name) ?? `Unknown kind: ${name}. Kinds: ${names}`;
+}
+async function runNew(input2) {
+  const wantsJson = input2.argv.includes("--json");
+  const facts = await projectFacts(input2.projectDir);
+  if (typeof facts === "string") {
+    return printed({ ok: false, problems: [facts] }, wantsJson);
+  }
+  const kind = chooseKind(input2.argv, input2.kinds);
+  if (typeof kind === "string") {
+    return failure2(kind, wantsJson);
+  }
+  let parsed;
+  try {
+    parsed = parseNewArgs(input2.argv.slice(1), kind);
+  } catch (error62) {
+    return failure2(messageOf(error62), wantsJson);
+  }
+  const missing = kind.positionals.find(
+    (_, index) => parsed.positionals[index] === void 0
+  );
+  if (missing !== void 0) {
+    return failure2(`Specify the ${missing}`, wantsJson);
+  }
+  let plan;
+  try {
+    plan = await kind.plan({
+      facts,
+      positionals: parsed.positionals,
+      values: parsed.values,
+      distribution: input2.distribution
+    });
+  } catch (error62) {
+    return printed({ ok: false, problems: [messageOf(error62)] }, wantsJson);
+  }
+  if ("refused" in plan) {
+    return printed({ ok: false, problems: plan.refused }, parsed.json);
+  }
+  if (plan.problems.length > 0) {
+    return printed({ ok: false, problems: plan.problems }, parsed.json);
+  }
+  const applied = await applyPlan(facts, plan, {
+    dryRun: parsed.dryRun,
+    fs: input2.fs
+  });
+  if (applied.writeFailed === true) {
+    const [writeProblem] = applied.problems;
+    return failure2(writeProblem, parsed.json);
+  }
+  if (applied.problems.length > 0) {
+    return printed({ ok: false, problems: applied.problems }, parsed.json);
+  }
+  const generateCommand = `${commandPrefix(input2.distribution)} generate`;
+  const runsGenerate = plan.generate && parsed.generate && !parsed.dryRun;
+  const deferredGenerate = plan.generate && !parsed.generate;
+  const report = {
+    ok: true,
+    dryRun: parsed.dryRun,
+    created: plan.creates.map(({ path: path2 }) => path2),
+    updated: plan.edits.map(({ path: path2 }) => path2),
+    skipped: plan.skipped,
+    toTranslate: plan.toTranslate,
+    nextSteps: deferredGenerate ? [generateCommand, ...plan.nextSteps] : plan.nextSteps,
+    tests: plan.tests
+  };
+  const outcome = printed(report, parsed.json);
+  if (!runsGenerate) {
+    return outcome;
+  }
+  try {
+    await input2.runGenerate(input2.projectDir);
+  } catch (error62) {
+    const message = `Files written; gato generate failed: ${messageOf(error62)}. Fix it and run ${generateCommand}`;
+    return parsed.json ? failure2(message, true) : { exitCode: 1, stdout: outcome.stdout, stderr: `${message}
+` };
+  }
+  return outcome;
+}
+
+// src/scaffold/templates/print-width.ts
+var PRINT_WIDTH = 80;
+function fitsPrintWidth(text) {
+  return text.split("\n").every((line) => line.length <= PRINT_WIDTH);
+}
+function firstFitting(candidates, fallback) {
+  return candidates.find(fitsPrintWidth) ?? fallback;
+}
+function indented(lines2, indent2) {
+  return lines2.map((line) => `${indent2}${line}`).join("\n");
+}
+function callStatement(indent2, callee, args) {
+  return firstFitting(
+    [`${indent2}${callee}(${args.join(", ")});`],
+    `${indent2}${callee}(
+${indented(
+      args.map((arg) => `${arg},`),
+      `${indent2}  `
+    )}
+${indent2});`
+  );
+}
+function stringProperty(key, value) {
+  return firstFitting([`  ${key}: ${value},`], `  ${key}:
+    ${value},`);
+}
+
+// src/scaffold/module-file.ts
+var ROUTE_PREFIXES_ARRAY = /^[ \t]*routePrefixes:[ \t]*\[([^\]]*)\]/m;
+var STRING_LITERAL = /^"([^"\\]*)"$/;
+function readRoutePrefixes(source) {
+  const match = ROUTE_PREFIXES_ARRAY.exec(source);
+  if (match === null) {
+    return null;
+  }
+  const items = match[1].split(",").map((item) => item.trim()).filter((item) => item !== "");
+  const prefixes = [];
+  for (const item of items) {
+    const literal2 = STRING_LITERAL.exec(item);
+    if (literal2 === null) {
+      return null;
+    }
+    prefixes.push(literal2[1]);
+  }
+  return prefixes;
+}
+var COMMANDS_ARRAY = /^ {2}commands: \[([^\]]*)\],$/m;
+var PERMISSIONS_START = /^ {2}permissions: (.*)$/m;
+var PERMISSIONS_END = "  },";
+var PERMISSION_KEY = /^ {4}"([^"]+)":/;
+function commandsProperty(items) {
+  return firstFitting(
+    [`  commands: [${items.join(", ")}],`],
+    `  commands: [
+${indented(
+      items.map((item) => `${item},`),
+      "    "
+    )}
+  ],`
+  );
+}
+function commandKeyProblem(key) {
+  return `add "${key}" to its commands array by hand`;
+}
+function addCommandKey(source, key) {
+  const refusal = { problem: commandKeyProblem(key) };
+  const match = COMMANDS_ARRAY.exec(source);
+  if (match === null) {
+    return refusal;
+  }
+  const items = match[1].split(",").map((item) => item.trim()).filter((item) => item !== "");
+  if (!items.every((item) => STRING_LITERAL.test(item))) {
+    return refusal;
+  }
+  const quoted = JSON.stringify(key);
+  if (items.includes(quoted)) {
+    return { next: source };
+  }
+  return {
+    next: source.replace(match[0], commandsProperty([...items, quoted]))
+  };
+}
+function declaredPermissions(source) {
+  const start = PERMISSIONS_START.exec(source);
+  if (start === null) {
+    return [];
+  }
+  if (start[1] !== "{") {
+    return null;
+  }
+  const lines2 = source.slice(start.index + start[0].length).split("\n");
+  const body = lines2.slice(0, lines2.indexOf(PERMISSIONS_END));
+  return body.flatMap((line) => {
+    const key = PERMISSION_KEY.exec(line);
+    return key === null ? [] : [key[1]];
+  });
+}
+
+// src/scaffold/names.ts
+import { existsSync as existsSync10 } from "node:fs";
+import { join as join27 } from "node:path";
+
+// src/scaffold/routes.ts
+import { existsSync as existsSync9 } from "node:fs";
+import { readdir as readdir9, readFile as readFile16 } from "node:fs/promises";
+import { join as join26, sep as sep6 } from "node:path";
+var LOCALE_ROUTES = "src/app/[locale]";
+var ROUTE_GROUP_START = "(";
+function routeOf(relativePath) {
+  return join26(
+    ...relativePath.split(sep6).filter((segment) => !segment.startsWith(ROUTE_GROUP_START))
+  );
+}
+async function existingRouteDirectory(projectDir, feature) {
+  const root = join26(projectDir, LOCALE_ROUTES);
+  if (!existsSync9(root)) {
+    return null;
+  }
+  const entries = await readdir9(root, { recursive: true });
+  const match = entries.find((entry2) => routeOf(entry2) === feature);
+  return match === void 0 ? null : `${LOCALE_ROUTES}/${match.split(sep6).join("/")}`;
+}
+async function moduleUsingRoute(facts, feature) {
+  const declared = { ...facts.state.modules, ...facts.state.projectModules };
+  for (const [module, entry2] of Object.entries(declared)) {
+    const names = entry2.manifest.files.flatMap(
+      (glob) => featureNameFromGlob(glob) ?? []
+    );
+    for (const name of names) {
+      const modulePath = join26(
+        facts.projectDir,
+        `src/features/${name}/module.ts`
+      );
+      if (!existsSync9(modulePath)) {
+        continue;
+      }
+      const prefixes = readRoutePrefixes(await readFile16(modulePath, "utf8"));
+      if (prefixes?.some((prefix) => prefix.split("/")[1] === feature)) {
+        return module;
+      }
+    }
+  }
+  return null;
+}
+async function routeProblem(facts, feature) {
+  const directory = await existingRouteDirectory(facts.projectDir, feature);
+  if (directory !== null) {
+    return `Route /${feature} already exists: ${directory}`;
+  }
+  const module = await moduleUsingRoute(facts, feature);
+  return module === null ? null : `Route /${feature} is already used by module ${module}`;
+}
+
+// src/scaffold/names.ts
+var KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+var MODEL_NAME = /^[A-Z][A-Za-z0-9]{1,49}$/;
+var MIN_NAME_LENGTH = 2;
+var MAX_NAME_LENGTH = 50;
+var RESERVED_FEATURE_NAMES = ["app", "e2e"];
+var RESERVED_PARAM = "locale";
+var PAGE_SEGMENT = /^([a-z0-9]+(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/;
+var KEBAB_RULE = "use lowercase letters, digits and single hyphens, start with a letter, 2 to 50 characters";
+function isKebabName(name) {
+  return KEBAB_NAME.test(name) && name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH;
+}
+function owningGatoModule(name, facts) {
+  for (const [key, entry2] of Object.entries(facts.state.modules)) {
+    const features = entry2.manifest.files.map(featureNameFromGlob);
+    if (key === name || features.includes(name)) {
+      return key;
+    }
+  }
+  return null;
+}
+async function newFeatureProblem(name, facts) {
+  if (RESERVED_FEATURE_NAMES.includes(name)) {
+    return `Feature name "${name}" is reserved`;
+  }
+  const owner = owningGatoModule(name, facts);
+  if (owner !== null) {
+    return `Feature name "${name}" belongs to the GatoJS module ${owner}`;
+  }
+  if (Object.hasOwn(facts.state.projectModules, name)) {
+    return `Feature ${name} already exists in projectModules`;
+  }
+  const folder = `src/features/${name}`;
+  if (existsSync10(join27(facts.projectDir, folder))) {
+    return `Folder ${folder} already exists`;
+  }
+  return routeProblem(facts, name);
+}
+async function newFeatureNameProblem(name, facts) {
+  return isKebabName(name) ? newFeatureProblem(name, facts) : `Feature name "${name}": ${KEBAB_RULE}`;
+}
+async function existingFeatureNameProblem(name, facts, distribution) {
+  if (!isKebabName(name)) {
+    return `Feature name "${name}": ${KEBAB_RULE}`;
+  }
+  if (Object.hasOwn(facts.state.projectModules, name)) {
+    return null;
+  }
+  return `Feature ${name} is not a project feature; run: ${commandPrefix(distribution)} new feature ${name}`;
+}
+function kebabNameProblem(label, name) {
+  return isKebabName(name) ? null : `${label} name "${name}": ${KEBAB_RULE}`;
+}
+function modelNameProblem(name) {
+  return MODEL_NAME.test(name) ? null : `Model name "${name}": start with a capital letter, then letters and digits, 2 to 50 characters`;
+}
+function paramProblem(params) {
+  if (params.includes(RESERVED_PARAM)) {
+    return `the param name ${RESERVED_PARAM} is reserved`;
+  }
+  const repeated = params.find(
+    (param, index) => params.indexOf(param) !== index
+  );
+  return repeated === void 0 ? null : `the param ${repeated} appears twice`;
+}
+function pagePathProblem(path2) {
+  const segments = path2.split("/");
+  if (!segments.every((segment) => PAGE_SEGMENT.test(segment))) {
+    return `Page path "${path2}": use segments of lowercase letters, digits and hyphens, or [param]`;
+  }
+  const params = segments.filter((segment) => segment.startsWith("[")).map((segment) => segment.slice(1, -1));
+  const problem = paramProblem(params);
+  return problem === null ? null : `Page path "${path2}": ${problem}`;
+}
+function capitalize(word) {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+function camelCase(kebab) {
+  const [first, ...rest] = kebab.split("-");
+  return [first, ...rest.map(capitalize)].join("");
+}
+function pascalCase(kebab) {
+  return kebab.split("-").map(capitalize).join("");
+}
+function displayName2(kebab) {
+  return capitalize(kebab.replaceAll("-", " "));
+}
+
+// src/scaffold/prisma-models.ts
+import { existsSync as existsSync11 } from "node:fs";
+import { readdir as readdir10, readFile as readFile17 } from "node:fs/promises";
+import { join as join28 } from "node:path";
+var SCHEMA_DIR = "prisma/schema";
+var MODEL_START = /^model\s+(\w+)\s*\{$/;
+var RELATIONS_START = "// gato:relations:start";
+var RELATIONS_END = "// gato:relations:end";
+var TABLE_MAP_START = "@@map(";
+var FIXED_COLUMNS = ["id", "organizationId", "createdAt", "updatedAt"];
+function parseField(line) {
+  const [name, type, ...attributes] = line.split(/\s+/);
+  return { name, type, attributes: attributes.join(" ") };
+}
+function isFieldLine(line) {
+  return line !== "" && !line.startsWith("//") && !line.startsWith("@@");
+}
+function parsePrismaModels(content, file2) {
+  const blocks = [];
+  let current = null;
+  for (const raw of content.split("\n")) {
+    const line = raw.trim();
+    const start = MODEL_START.exec(line);
+    if (current === null) {
+      if (start !== null) {
+        current = { name: start[1], file: file2, fields: [] };
+      }
+    } else if (line === "}") {
+      blocks.push(current);
+      current = null;
+    } else if (line.startsWith(TABLE_MAP_START)) {
+      current.table = line.split('"')[1];
+    } else if (isFieldLine(line)) {
+      current.fields.push(parseField(line));
+    }
+  }
+  return blocks;
+}
+async function schemaFiles(projectDir) {
+  const directory = join28(projectDir, SCHEMA_DIR);
+  if (!existsSync11(directory)) {
+    return [];
+  }
+  const entries = await readdir10(directory);
+  return entries.filter((entry2) => entry2.endsWith(".prisma"));
+}
+function withoutRelationsRegion(content) {
+  const start = content.indexOf(RELATIONS_START);
+  const end = content.indexOf(RELATIONS_END);
+  return content.slice(0, start) + content.slice(end);
+}
+async function readModels(projectDir, contentOf3) {
+  const models = [];
+  for (const entry2 of await schemaFiles(projectDir)) {
+    const file2 = `${SCHEMA_DIR}/${entry2}`;
+    const content = await readFile17(join28(projectDir, file2), "utf8");
+    models.push(...parsePrismaModels(contentOf3(content), file2));
+  }
+  return models;
+}
+function readPrismaModels(projectDir) {
+  return readModels(projectDir, (content) => content);
+}
+function readHandWrittenPrismaModels(projectDir) {
+  return readModels(projectDir, withoutRelationsRegion);
+}
+function requiredColumns(block, knownModels) {
+  return block.fields.filter(
+    ({ name, type, attributes }) => !FIXED_COLUMNS.includes(name) && !type.endsWith("?") && !type.endsWith("[]") && !attributes.includes("@default") && !attributes.includes("@updatedAt") && !knownModels.includes(type)
+  ).map(({ name }) => name);
+}
+
+// src/scaffold/templates/query.ts
+function queryExportName(name) {
+  return `${camelCase(name)}Query`;
+}
+function prismaDelegate(model) {
+  return `prisma.${model.charAt(0).toLowerCase()}${model.slice(1)}`;
+}
+function listSignature(exportName, row) {
+  return firstFitting(
+    [`export async function ${exportName}(): Promise<${row}[]> {`],
+    `export async function ${exportName}(): Promise<
+  ${row}[]
+> {`
+  );
+}
+function getSignature(exportName, row) {
+  return firstFitting(
+    [
+      `export async function ${exportName}(id: string): Promise<${row} | null> {`
+    ],
+    `export async function ${exportName}(
+  id: string,
+): Promise<${row} | null> {`
+  );
+}
+function listBody(model) {
+  return `  return ${prismaDelegate(model)}.findMany({
+    where: { organizationId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, createdAt: true, updatedAt: true },
+  });`;
+}
+function getBody(model) {
+  return `  const parsed = idSchema.safeParse(id);
+  if (!parsed.success) {
+    return null;
+  }
+  return ${prismaDelegate(model)}.findFirst({
+    where: { id: parsed.data, organizationId },
+    select: { id: true, createdAt: true, updatedAt: true },
+  });`;
+}
+function queryTemplate(input2) {
+  const row = `${input2.model}Row`;
+  const exportName = queryExportName(input2.name);
+  const isGet = input2.kind === "get";
+  const idImport = isGet ? 'import { idSchema } from "@/shared/lib/ids";\n' : "";
+  const signature2 = isGet ? getSignature(exportName, row) : listSignature(exportName, row);
+  const body = isGet ? getBody(input2.model) : listBody(input2.model);
+  return `import "server-only";
+
+import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+${idImport}import { prisma } from "@/shared/lib/prisma";
+import type { ${row} } from "../../contracts/${input2.feature}.types";
+
+${signature2}
+${callStatement("  ", "const { organizationId } = await requireModuleAccess", [JSON.stringify(input2.feature)])}
+${body}
+}
+`;
+}
+
+// src/scaffold/templates/command.ts
+function commandExportName(name) {
+  return `${camelCase(name)}Command`;
+}
+function commandSchemaName(name) {
+  return `${camelCase(name)}Schema`;
+}
+function resultTypeAlias(resultType, returnsId) {
+  const head = `type ${resultType} =`;
+  if (!returnsId) {
+    return firstFitting(
+      [`${head} OperationResult<null>;`],
+      `${head}
+  OperationResult<null>;`
+    );
+  }
+  return firstFitting(
+    [
+      `${head} OperationResult<{ id: string }>;`,
+      `${head} OperationResult<{
+  id: string;
+}>;`
+    ],
+    `${head}
+  OperationResult<{ id: string }>;`
+  );
+}
+function runHead(parameters, resultType) {
+  return firstFitting(
+    [`  run: async (${parameters.join(", ")}): Promise<${resultType}> => {`],
+    `  run: async (
+${indented(
+      parameters.map((parameter) => `${parameter},`),
+      "    "
+    )}
+  ): Promise<${resultType}> => {`
+  );
+}
+function awaitedCall(target, call, properties) {
+  return firstFitting(
+    [
+      `    ${target} = await ${call}({
+${indented(properties, "      ")}
+    });`,
+      `    ${target} = await ${call}(
+      {
+${indented(properties, "        ")}
+      },
+    );`,
+      `    ${target} =
+      await ${call}({
+${indented(properties, "        ")}
+      });`
+    ],
+    `    ${target} =
+      await ${call}(
+        {
+${indented(properties, "          ")}
+        },
+      );`
+  );
+}
+function notFound(key) {
+  return `    if (count === 0) {
+${callStatement("      ", "return failure", [`"${key}-not-found"`])}
+    }`;
+}
+function customRun(resultType) {
+  return firstFitting(
+    [
+      `  run: async (): Promise<${resultType}> => ({ success: true, data: null }),`
+    ],
+    `  run: async (): Promise<${resultType}> => ({
+    success: true,
+    data: null,
+  }),`
+  );
+}
+function createRun(model, resultType) {
+  return `${runHead(["_input", "context"], resultType)}
+${awaitedCall("const created", `${prismaDelegate(model)}.create`, [
+    "data: { organizationId: context.organizationId },",
+    "select: { id: true },"
+  ])}
+    return { success: true, data: created };
+  },`;
+}
+function updateRun(model, names) {
+  return `${runHead(["{ id }", "context"], names.resultType)}
+${awaitedCall("const { count }", `${prismaDelegate(model)}.updateMany`, [
+    "where: { id, organizationId: context.organizationId },",
+    "data: { updatedAt: new Date() },"
+  ])}
+${notFound(names.key)}
+    return { success: true, data: { id } };
+  },`;
+}
+function deleteRun(model, names) {
+  return `${runHead(["{ id }", "context"], names.resultType)}
+${awaitedCall("const { count }", `${prismaDelegate(model)}.deleteMany`, [
+    "where: { id, organizationId: context.organizationId },"
+  ])}
+${notFound(names.key)}
+    return { success: true, data: null };
+  },`;
+}
+function runProperty(kind, model, names) {
+  if (model === null) {
+    return customRun(names.resultType);
+  }
+  if (kind === "create") {
+    return createRun(model, names.resultType);
+  }
+  return kind === "update" ? updateRun(model, names) : deleteRun(model, names);
+}
+function commandTemplate(input2) {
+  const names = {
+    key: `${input2.feature}.${input2.name}`,
+    command: camelCase(input2.name),
+    resultType: `${pascalCase(input2.name)}Result`
+  };
+  const { key, command, resultType } = names;
+  const schema = commandSchemaName(input2.name);
+  const model = input2.kind === "custom" ? null : input2.model;
+  const findsRow = model !== null && input2.kind !== "create";
+  const returnsId = model !== null && input2.kind !== "delete";
+  const failureImport = findsRow ? 'import { failure } from "@/shared/lib/commands/command-errors";\n' : "";
+  const prismaImport = model === null ? "" : 'import { prisma } from "@/shared/lib/prisma";\n';
+  const permission = input2.permission === null ? "" : `${stringProperty("permission", `"${input2.permission}"`)}
+`;
+  return `"use server";
+
+${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
+import { runCommand } from "@/shared/lib/commands/run-command";
+${prismaImport}import type { OperationResult } from "@/shared/types/common";
+import { ${schema} } from "../../contracts/${input2.feature}.schemas";
+
+${resultTypeAlias(resultType, returnsId)}
+
+const ${command} = defineCommand({
+  key: "${key}",
+  module: "${input2.feature}",
+  access: "module",
+${permission}  input: ${schema},
+${stringProperty("failureCode", `"${key}-failed"`)}
+${stringProperty("deniedCode", `"${key}-denied"`)}
+${firstFitting(
+    [`  invalidInputCode: () => "${key}-invalid",`],
+    `  invalidInputCode: () =>
+    "${key}-invalid",`
+  )}
+${runProperty(input2.kind, model, names)}
+});
+
+export async function ${commandExportName(input2.name)}(
+  input: unknown,
+  confirmation?: unknown,
+): Promise<${resultType}> {
+${callStatement("  ", "return runCommand", [command, "input", "confirmation"])}
+}
+`;
+}
+
+// src/scaffold/templates/contracts.ts
+var ZOD_IMPORT = 'import { z } from "zod";';
+var ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
+var ZOD_SOURCE = ' from "zod";';
+var IMPORT_LINE = /^import\s/;
+function rowTypeBlock(model) {
+  return `export type ${model}Row = {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+`;
+}
+function addRowType(previous, model) {
+  const rowName = `${model}Row`;
+  if (previous === null) {
+    return rowTypeBlock(model);
+  }
+  const declared = new RegExp(`\\b(?:type|interface)\\s+${rowName}\\b`);
+  return declared.test(previous) ? previous : `${previous}
+${rowTypeBlock(model)}`;
+}
+function schemaStatement(schemaName, withId) {
+  const head = `export const ${schemaName} =`;
+  const shape = withId ? "{ id: idSchema }" : "{}";
+  const hugged = withId ? [`${head} z.object({
+  id: idSchema,
+});`] : [];
+  return firstFitting(
+    [
+      `${head} z.object(${shape});`,
+      ...hugged,
+      `${head} z.object(
+  ${shape},
+);`
+    ],
+    `${head}
+  z.object(${shape});`
+  );
+}
+function importsEnd(lines2) {
+  let index = 0;
+  while (IMPORT_LINE.test(lines2[index])) {
+    while (!lines2[index].endsWith(";")) {
+      index += 1;
+    }
+    index += 1;
+  }
+  return index;
+}
+function importsZodZ(source) {
+  return source.split("\n").some((line) => {
+    const specifiers = line.slice(line.indexOf("{") + 1, line.indexOf("}")).replaceAll(" ", "");
+    return line.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
+  });
+}
+function withImports(source, imports) {
+  const missing = imports.filter(
+    (line) => line === ZOD_IMPORT ? !importsZodZ(source) : !source.includes(line)
+  );
+  const lines2 = source.split("\n");
+  lines2.splice(importsEnd(lines2), 0, ...missing);
+  return lines2.join("\n");
+}
+function addInputSchema(previous, input2) {
+  const imports = input2.withId ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
+  const statement2 = schemaStatement(input2.schemaName, input2.withId);
+  if (previous === null) {
+    return `${imports.join("\n")}
+
+${statement2}
+`;
+  }
+  if (new RegExp(`\\bconst\\s+${input2.schemaName}\\b`).test(previous)) {
+    return previous;
+  }
+  return `${withImports(previous, imports)}
+${statement2}
+`;
+}
+
+// src/scaffold/templates/extension-points.ts
+var NEW_ENTRY_STABILITY = "experimental";
+var SECTIONS2 = ["nav", "commands"];
+function withEntries(section2, descriptions) {
+  const entries = { ...section2 };
+  for (const [id, description] of Object.entries(descriptions)) {
+    if (!Object.hasOwn(entries, id)) {
+      entries[id] = { stability: NEW_ENTRY_STABILITY, description };
+    }
+  }
+  return entries;
+}
+function addCatalogEntries(previous, input2) {
+  const catalog = previous === null ? {
+    stability: NEW_ENTRY_STABILITY,
+    description: displayName2(input2.feature)
+  } : JSON.parse(previous);
+  for (const section2 of SECTIONS2) {
+    const descriptions = input2[section2];
+    if (descriptions !== void 0) {
+      catalog[section2] = withEntries(catalog[section2], descriptions);
+    }
+  }
+  return `${JSON.stringify(catalog, null, 2)}
+`;
+}
+
+// src/scaffold/templates/i18n.ts
+function mergeMessages(existing, added, prefix, report) {
+  const merged = { ...existing };
+  for (const [key, text] of Object.entries(added)) {
+    const current = merged[key];
+    if (!Object.hasOwn(merged, key)) {
+      merged[key] = text;
+    } else if (typeof current === "object" && typeof text === "object") {
+      merged[key] = mergeMessages(current, text, `${prefix}${key}.`, report);
+    } else if (current !== text) {
+      report(`${prefix}${key}`, current);
+    }
+  }
+  return merged;
+}
+function addMessages(previous, path2, messages) {
+  const existing = JSON.parse(previous ?? "{}");
+  const skipped = [];
+  const merged = mergeMessages(existing, messages, "", (key, kept) => {
+    skipped.push({
+      path: path2,
+      reason: `key ${key} has different text: kept ${JSON.stringify(kept)}`
+    });
+  });
+  return { next: `${JSON.stringify(merged, null, 2)}
+`, skipped };
+}
+
+// src/scaffold/templates/prisma-model.ts
+var WORD_BOUNDARY = /([a-z0-9])([A-Z])/g;
+var SIBILANT_ENDING = /(s|x|z|ch|sh)$/;
+var CONSONANT_Y_ENDING = /[^aeiou]y$/;
+function pluralPascal(model) {
+  if (SIBILANT_ENDING.test(model)) {
+    return `${model}es`;
+  }
+  if (CONSONANT_Y_ENDING.test(model)) {
+    return `${model.slice(0, -1)}ies`;
+  }
+  return `${model}s`;
+}
+function modelWords(model, separator) {
+  return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
+}
+function modelKebab(model) {
+  return modelWords(model, "-");
+}
+function snakePlural(model) {
+  return modelWords(pluralPascal(model), "_");
+}
+function relationFieldName(model) {
+  const plural2 = pluralPascal(model);
+  return `${plural2.charAt(0).toLowerCase()}${plural2.slice(1)}`;
+}
+function modelTemplate(input2) {
+  return `model ${input2.model} {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("${input2.table}")
+}
+`;
+}
+
+// src/scaffold/kinds/data-access.ts
+import { existsSync as existsSync12 } from "node:fs";
+import { readFile as readFile18 } from "node:fs/promises";
+import { join as join29 } from "node:path";
+async function readOptional3(projectDir, path2) {
+  const file2 = join29(projectDir, path2);
+  return existsSync12(file2) ? readFile18(file2, "utf8") : null;
+}
+async function readOptionalJson(projectDir, path2) {
+  const content = await readOptional3(projectDir, path2);
+  try {
+    JSON.parse(content ?? "null");
+  } catch {
+    throw new ScaffoldRefusal(`Cannot read ${path2}: invalid JSON`);
+  }
+  return content;
+}
+function fileChange(path2, previous, next) {
+  if (previous === null) {
+    return { creates: [{ path: path2, content: next }], edits: [] };
+  }
+  return {
+    creates: [],
+    edits: previous === next ? [] : [{ path: path2, previous, next }]
+  };
+}
+function mergeChanges(changes) {
+  return {
+    creates: changes.flatMap(({ creates }) => creates),
+    edits: changes.flatMap(({ edits }) => edits)
+  };
+}
+function kindProblem(kind, kinds) {
+  return kinds.includes(kind) ? null : `--kind "${kind}": use one of ${kinds.join(", ")}`;
+}
+function isolationTestHint(feature, subject) {
+  return {
+    kind: "isolation",
+    path: `src/features/${feature}/services/__tests__/${feature}-isolation.integration.test.ts`,
+    subjects: [subject]
+  };
+}
+async function bindModel(projectDir, input2) {
+  const file2 = `prisma/schema/${input2.feature}.prisma`;
+  const models = await readPrismaModels(projectDir);
+  const knownModels = models.map(({ name }) => name);
+  const own2 = models.filter((block) => block.file === file2);
+  if (input2.requested !== void 0) {
+    const block = own2.find(({ name }) => name === input2.requested);
+    const problem = modelNameProblem(input2.requested) ?? `Model ${input2.requested} is not in ${file2}`;
+    return block === void 0 ? { problem } : { block, knownModels };
+  }
+  if (own2.length === 0) {
+    return { problem: input2.noModelProblem };
+  }
+  if (own2.length > 1) {
+    const names = own2.map(({ name }) => name).join(", ");
+    return {
+      problem: `Feature ${input2.feature} has several models (${names}); pass --model <Name>`
+    };
+  }
+  return { block: own2[0], knownModels };
+}
+
+// src/scaffold/kinds/command.ts
+var COMMAND_KINDS = ["create", "update", "delete", "custom"];
+var SOURCE_LOCALE3 = "en";
+function errorMessages(request, model) {
+  const messages = {
+    [`${request.name}-failed`]: `Could not ${request.name.replaceAll("-", " ")}`,
+    [`${request.name}-denied`]: "You do not have access to this action",
+    [`${request.name}-invalid`]: "Check the entered data"
+  };
+  if (model !== null && request.kind !== "create") {
+    messages[`${request.name}-not-found`] = `${displayName2(modelKebab(model))} not found`;
+  }
+  return messages;
+}
+function permissionProblem(request, moduleSource, modulePath) {
+  const { permission, feature } = request;
+  if (permission === void 0) {
+    return null;
+  }
+  if (!permission.startsWith(`${feature}.`)) {
+    return `Permission "${permission}" must start with "${feature}."`;
+  }
+  const declared = declaredPermissions(moduleSource);
+  if (declared === null) {
+    return `Cannot read permissions in ${modulePath}; write the command's permission by hand`;
+  }
+  return declared.includes(permission) ? null : `Permission ${permission} is not declared in ${modulePath}`;
+}
+async function resolveModel(facts, request, distribution) {
+  if (request.kind === "custom") {
+    return { model: null };
+  }
+  const binding = await bindModel(facts.projectDir, {
+    feature: request.feature,
+    requested: request.model,
+    noModelProblem: `Feature ${request.feature} has no model; run: ${commandPrefix(distribution)} new model ${request.feature} <Name>, or use --kind custom`
+  });
+  if ("problem" in binding) {
+    return binding;
+  }
+  const { name } = binding.block;
+  const required2 = request.kind === "delete" ? [] : requiredColumns(binding.block, binding.knownModels);
+  return required2.length === 0 ? { model: name } : {
+    problem: `Model ${name} has required columns: ${required2.join(", ")}. Use --kind custom, or write the command by hand`
+  };
+}
+function commandsRefusal(modulePath, problem) {
+  return `Cannot edit commands in ${modulePath}; ${problem}`;
+}
+function problemOf(result) {
+  return "problem" in result ? String(result.problem) : null;
+}
+async function localeChanges(facts, featureDir, messages) {
+  const changes = [];
+  const skipped = [];
+  const toTranslate = [];
+  const keys = Object.keys(messages).map((key) => `errors.${key}`);
+  for (const locale of facts.state.locales) {
+    const path2 = `${featureDir}/i18n/${locale}.json`;
+    const previous = await readOptionalJson(facts.projectDir, path2);
+    const added = addMessages(previous, path2, { errors: messages });
+    changes.push(fileChange(path2, previous, added.next));
+    skipped.push(...added.skipped);
+    if (locale !== SOURCE_LOCALE3) {
+      toTranslate.push({ path: path2, keys });
+    }
+  }
+  return { changes, skipped, toTranslate };
+}
+var commandKind = {
+  name: "command",
+  usage: "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]",
+  positionals: ["feature", "name"],
+  options: {
+    kind: { type: "string", default: "create" },
+    model: { type: "string" },
+    permission: { type: "string" }
+  },
+  async plan({ facts, positionals, values, distribution }) {
+    const [feature, name] = positionals;
+    const kind = String(values.kind);
+    const nameProblems = [
+      await existingFeatureNameProblem(feature, facts, distribution),
+      kebabNameProblem("Command", name),
+      kindProblem(kind, COMMAND_KINDS)
+    ].filter((problem) => problem !== null);
+    if (nameProblems.length > 0) {
+      return { refused: nameProblems };
+    }
+    const request = {
+      feature,
+      name,
+      kind,
+      model: values.model,
+      permission: values.permission
+    };
+    const key = `${feature}.${name}`;
+    const featureDir = `src/features/${feature}`;
+    const modulePath = `${featureDir}/module.ts`;
+    const moduleSource = await readOptional3(facts.projectDir, modulePath);
+    if (moduleSource === null) {
+      return {
+        refused: [commandsRefusal(modulePath, commandKeyProblem(key))]
+      };
+    }
+    const resolved = await resolveModel(facts, request, distribution);
+    const moduleEdit = addCommandKey(moduleSource, key);
+    const permission = permissionProblem(request, moduleSource, modulePath);
+    if ("problem" in resolved || "problem" in moduleEdit || permission !== null) {
+      const moduleProblem = problemOf(moduleEdit);
+      return {
+        refused: [
+          permission,
+          problemOf(resolved),
+          moduleProblem === null ? null : commandsRefusal(modulePath, moduleProblem)
+        ].filter((problem) => problem !== null)
+      };
+    }
+    const { model } = resolved;
+    const schemasPath = `${featureDir}/contracts/${feature}.schemas.ts`;
+    const catalogPath = `${featureDir}/extension-points.json`;
+    const previousSchemas = await readOptional3(facts.projectDir, schemasPath);
+    const previousCatalog = await readOptionalJson(
+      facts.projectDir,
+      catalogPath
+    );
+    const locales2 = await localeChanges(
+      facts,
+      featureDir,
+      errorMessages(request, model)
+    );
+    const exportName = commandExportName(name);
+    const { creates, edits } = mergeChanges([
+      fileChange(
+        `${featureDir}/services/commands/${name}-command.ts`,
+        null,
+        commandTemplate({
+          feature,
+          name,
+          kind: request.kind,
+          model,
+          permission: request.permission ?? null
+        })
+      ),
+      fileChange(
+        schemasPath,
+        previousSchemas,
+        addInputSchema(previousSchemas, {
+          schemaName: commandSchemaName(name),
+          withId: request.kind === "update" || request.kind === "delete"
+        })
+      ),
+      fileChange(modulePath, moduleSource, moduleEdit.next),
+      fileChange(
+        catalogPath,
+        previousCatalog,
+        addCatalogEntries(previousCatalog, {
+          feature,
+          commands: { [key]: displayName2(name) }
+        })
+      ),
+      ...locales2.changes
+    ]);
+    return {
+      creates,
+      edits,
+      problems: [],
+      skipped: locales2.skipped,
+      toTranslate: locales2.toTranslate,
+      nextSteps: ["npm run verify"],
+      tests: [
+        isolationTestHint(feature, exportName),
+        {
+          kind: "unit",
+          path: `${featureDir}/services/commands/__tests__/${name}-command.test.ts`,
+          subjects: [exportName]
+        }
+      ],
+      generate: true
+    };
+  }
+};
+
+// src/scaffold/kinds/feature.ts
+import { readFile as readFile19 } from "node:fs/promises";
+import { join as join30 } from "node:path";
+
+// src/scaffold/state-edit.ts
+var INITIAL_VERSION = "0.1.0";
+function addProjectModule(state, entry2) {
+  const manifest = moduleManifestSchema.parse({
+    name: entry2.name,
+    version: INITIAL_VERSION,
+    description: entry2.description,
+    files: entry2.files
+  });
+  return {
+    ...state,
+    projectModules: { ...state.projectModules, [entry2.name]: { manifest } }
+  };
+}
+function sameRelation(a, b) {
+  return a.model === b.model && a.field === b.field;
+}
+function addManifestEntries(state, feature, add2) {
+  const entry2 = state.projectModules[feature];
+  if (entry2 === void 0) {
+    throw new Error(`Feature ${feature} is not in projectModules`);
+  }
+  const files = [...entry2.manifest.files];
+  for (const file2 of add2.files ?? []) {
+    if (!files.includes(file2)) {
+      files.push(file2);
+    }
+  }
+  const schemaRelations = [...entry2.manifest.schemaRelations];
+  for (const relation of add2.schemaRelations ?? []) {
+    if (!schemaRelations.some((known) => sameRelation(known, relation))) {
+      schemaRelations.push(relation);
+    }
+  }
+  return {
+    ...state,
+    projectModules: {
+      ...state.projectModules,
+      [feature]: { manifest: { ...entry2.manifest, files, schemaRelations } }
+    }
+  };
+}
+
+// src/scaffold/templates/module.ts
+var NAV_ORDER = 100;
+function navBlock(feature, icon) {
+  return `  nav: [
+    {
+      id: "${feature}.home",
+      href: "/${feature}",
+      labelKey: "nav",
+      icon: "${icon}",
+      order: ${NAV_ORDER},
+    },
+  ],
+`;
+}
+function moduleTemplate(input2) {
+  const nav = input2.withPage ? navBlock(input2.feature, input2.icon) : "  nav: [],\n";
+  return `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "${input2.feature}",
+${nav}  routePrefixes: ["/${input2.feature}"],
+  commands: [],
+});
+`;
+}
+
+// src/scaffold/templates/page.ts
+import { Script } from "node:vm";
+var PRINT_WIDTH2 = 80;
+var LOCALE = "locale";
+var PARAMS = "params";
+var TRANSLATE = "t";
+var ROWS = "rows";
+var PAGE_LOCALS = [LOCALE, PARAMS, TRANSLATE, ROWS];
+function isDeclarable(name) {
+  try {
+    new Script(`"use strict"; async () => { let ${name}; };`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function safeLocalName(name, fallback, segments) {
+  const taken = [...PAGE_LOCALS, ...segments.map(paramName)];
+  return isDeclarable(name) && !taken.includes(name) ? name : fallback;
+}
+function fitsOnLine(line) {
+  return line.length <= PRINT_WIDTH2;
+}
+function statement(callee, argument) {
+  const line = `  ${callee}(${argument});`;
+  return fitsOnLine(line) ? line : `  ${callee}(
+    ${argument},
+  );`;
+}
+function signature(component) {
+  const line = `export default async function ${component}({ ${PARAMS} }: ${component}Props) {`;
+  return fitsOnLine(line) ? line : `export default async function ${component}({
+  ${PARAMS},
+}: ${component}Props) {`;
+}
+var PARAM_SEGMENT = /^\[(.+)\]$/;
+function paramName(segment) {
+  return PARAM_SEGMENT.exec(segment)?.[1] ?? null;
+}
+function segmentWords(segment) {
+  const param = paramName(segment);
+  return param === null ? pascalCase(segment) : `By${pascalCase(param)}`;
+}
+function pageComponentName(segments) {
+  return `${segments.map(segmentWords).join("")}Page`;
+}
+function pageHeadingKey(segments) {
+  return `page-${segments.map((segment) => paramName(segment) ?? segment).join("-")}`;
+}
+function queryImports(feature, query) {
+  if (query === null) {
+    return "";
+  }
+  const queryImport = `import { ${query.exportName} } from "@/features/${feature}/services/queries/${query.fileName}";
+`;
+  return query.kind === "get" ? `import { notFound } from "next/navigation";
+${queryImport}` : queryImport;
+}
+function queryStatements(query, lastParam) {
+  if (query === null) {
+    return "";
+  }
+  if (query.kind === "list") {
+    return `  const ${ROWS} = await ${query.exportName}();
+`;
+  }
+  return `  const ${query.itemName} = await ${query.exportName}(${lastParam});
+  if (${query.itemName} === null) {
+    notFound();
+  }
+`;
+}
+function pageBody(query) {
+  const paragraph = (content) => `<p className="text-sm text-muted-foreground">${content}</p>`;
+  if (query === null) {
+    return `      ${paragraph(`{${TRANSLATE}("empty")}`)}`;
+  }
+  const item = query.itemName;
+  if (query.kind === "get") {
+    return `      ${paragraph(`{${item}.id}`)}`;
+  }
+  return `      {${ROWS}.length === 0 ? (
+        ${paragraph(`{${TRANSLATE}("empty")}`)}
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {${ROWS}.map((${item}) => (
+            <li key={${item}.id}>{${item}.id}</li>
+          ))}
+        </ul>
+      )}`;
+}
+function pageTemplate(input2) {
+  const component = pageComponentName(input2.segments);
+  const feature = JSON.stringify(input2.feature);
+  const params = input2.segments.map(paramName).filter((name) => name !== null);
+  const lastParam = params.at(-1);
+  const propsParams = [LOCALE, ...params].map((name) => `${name}: string`).join("; ");
+  const destructured = input2.query?.kind === "get" ? `${LOCALE}, ${lastParam}` : LOCALE;
+  return `import { getTranslations, setRequestLocale } from "next-intl/server";
+${queryImports(input2.feature, input2.query)}import { PageHeader } from "@/shared/components/page-header";
+import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+
+interface ${component}Props {
+  params: Promise<{ ${propsParams} }>;
+}
+
+${signature(component)}
+  const { ${destructured} } = await ${PARAMS};
+  setRequestLocale(${LOCALE});
+${statement("await requireModuleAccess", feature)}
+${statement(`const ${TRANSLATE} = await getTranslations`, feature)}
+${queryStatements(input2.query, lastParam)}
+  return (
+    <div className="space-y-4">
+      <PageHeader title={${TRANSLATE}("${input2.titleKey}")} />
+${pageBody(input2.query)}
+    </div>
+  );
+}
+`;
+}
+
+// src/scaffold/kinds/feature.ts
+var DEFAULT_ICON = "box";
+var ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+var SOURCE_LOCALE4 = "en";
+function iconProblem(icon) {
+  return ICON_NAME.test(icon) ? null : `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
+}
+function featureMessages(feature, withPage) {
+  const name = displayName2(feature);
+  const texts = { title: name, empty: `No ${name.toLowerCase()} yet` };
+  return withPage ? { nav: name, ...texts } : texts;
+}
+var featureKind = {
+  name: "feature",
+  usage: "feature <name> [--icon <lucide-name>] [--no-page]",
+  positionals: ["feature"],
+  options: {
+    icon: { type: "string", default: DEFAULT_ICON },
+    "no-page": { type: "boolean", default: false }
+  },
+  async plan({ facts, positionals, values, distribution }) {
+    const [feature] = positionals;
+    const icon = String(values.icon);
+    const problems = [
+      await newFeatureNameProblem(feature, facts),
+      iconProblem(icon)
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    const withPage = values["no-page"] !== true;
+    const featureDir = `src/features/${feature}`;
+    const pageDir = `src/app/[locale]/(app)/${feature}`;
+    const messages = featureMessages(feature, withPage);
+    const localeFiles = facts.state.locales.map((locale) => ({
+      locale,
+      path: `${featureDir}/i18n/${locale}.json`
+    }));
+    const creates = [
+      {
+        path: `${featureDir}/module.ts`,
+        content: moduleTemplate({ feature, icon, withPage })
+      },
+      ...localeFiles.map(({ path: path2 }) => ({
+        path: path2,
+        content: addMessages(null, path2, messages).next
+      })),
+      {
+        path: `${featureDir}/extension-points.json`,
+        content: addCatalogEntries(null, {
+          feature,
+          nav: withPage ? {
+            [`${feature}.home`]: `${displayName2(feature)} link in the sidebar`
+          } : void 0
+        })
+      }
+    ];
+    if (withPage) {
+      creates.push({
+        path: `${pageDir}/page.tsx`,
+        content: pageTemplate({
+          feature,
+          segments: [feature],
+          titleKey: "title",
+          query: null
+        })
+      });
+    }
+    const toTranslate = localeFiles.filter(({ locale }) => locale !== SOURCE_LOCALE4).map(({ path: path2 }) => ({ path: path2, keys: Object.keys(messages) }));
+    const files = withPage ? [`${featureDir}/**`, `${pageDir}/**`] : [`${featureDir}/**`];
+    const previousState = await readFile19(
+      join30(facts.projectDir, GATO_STATE_PATH),
+      "utf8"
+    );
+    const nextState2 = renderState(
+      addProjectModule(facts.state, {
+        name: feature,
+        description: displayName2(feature),
+        files
+      })
+    );
+    return {
+      creates,
+      edits: [
+        { path: GATO_STATE_PATH, previous: previousState, next: nextState2 }
+      ],
+      problems: [],
+      skipped: [],
+      toTranslate,
+      nextSteps: [
+        `${commandPrefix(distribution)} new model ${feature} <Name>`,
+        "npm run verify"
+      ],
+      tests: withPage ? [
+        {
+          kind: "page",
+          path: `${pageDir}/__tests__/page.test.tsx`,
+          subjects: [pageComponentName([feature])]
+        }
+      ] : [],
+      generate: true
+    };
+  }
+};
+
+// src/scaffold/kinds/model.ts
+import { existsSync as existsSync13 } from "node:fs";
+import { readFile as readFile20 } from "node:fs/promises";
+import { join as join31 } from "node:path";
+var TABLE_NAME = /^[a-z][a-z0-9_]*$/;
+var ORGANIZATION = "Organization";
+function tableProblem(table) {
+  return TABLE_NAME.test(table) ? null : `Table name "${table}": use lowercase letters, digits and underscores, start with a letter`;
+}
+function relationDeclaredBy(facts, field) {
+  const declared = {
+    ...facts.state.modules,
+    ...facts.state.projectModules
+  };
+  for (const [module, entry2] of Object.entries(declared)) {
+    const clashes = entry2.manifest.schemaRelations.some(
+      (relation) => relation.model === ORGANIZATION && relation.field.split(" ")[0] === field
+    );
+    if (clashes) {
+      return module;
+    }
+  }
+  return null;
+}
+function relationProblem(facts, field) {
+  const module = relationDeclaredBy(facts, field);
+  return module === null ? null : `Relation field ${ORGANIZATION}.${field} is already declared by module ${module}; pass another model name`;
+}
+async function organizationFieldProblem(projectDir, field) {
+  const organization = (await readHandWrittenPrismaModels(projectDir)).find(
+    (block) => block.name === ORGANIZATION
+  );
+  return organization?.fields.some(({ name }) => name === field) ? `Relation field ${ORGANIZATION}.${field} already exists in ${organization.file}; pass another model name` : null;
+}
+function mappedTableProblem(models, table) {
+  const mapped = models.find((block) => block.table === table);
+  return mapped === void 0 ? null : `Table ${table} is already mapped by model ${mapped.name} in ${mapped.file}; pass another --table`;
+}
+async function modelProblem(facts, model, table) {
+  const nameProblem = modelNameProblem(model);
+  if (nameProblem !== null) {
+    return nameProblem;
+  }
+  const models = await readPrismaModels(facts.projectDir);
+  const existing = models.find((block) => block.name === model);
+  if (existing !== void 0) {
+    return `Model ${model} already exists in ${existing.file}`;
+  }
+  const field = relationFieldName(model);
+  return relationProblem(facts, field) ?? mappedTableProblem(models, table) ?? await organizationFieldProblem(facts.projectDir, field);
+}
+var modelKind = {
+  name: "model",
+  usage: "model <feature> <Name> [--table <name>]",
+  positionals: ["feature", "Name"],
+  options: { table: { type: "string" } },
+  async plan({ facts, positionals, values, distribution }) {
+    const [feature, model] = positionals;
+    const table = typeof values.table === "string" ? values.table : snakePlural(model);
+    const relationField = relationFieldName(model);
+    const problems = [
+      await existingFeatureNameProblem(feature, facts, distribution),
+      await modelProblem(facts, model, table),
+      typeof values.table === "string" ? tableProblem(table) : null
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    const file2 = `prisma/schema/${feature}.prisma`;
+    const block = modelTemplate({ model, table });
+    const creates = [];
+    const edits = [];
+    if (existsSync13(join31(facts.projectDir, file2))) {
+      const previous = await readFile20(join31(facts.projectDir, file2), "utf8");
+      edits.push({
+        path: file2,
+        previous,
+        next: `${previous.trimEnd()}
+
+${block}`
+      });
+    } else {
+      creates.push({ path: file2, content: block });
+    }
+    const previousState = await readFile20(
+      join31(facts.projectDir, GATO_STATE_PATH),
+      "utf8"
+    );
+    const nextState2 = renderState(
+      addManifestEntries(facts.state, feature, {
+        files: [file2],
+        schemaRelations: [
+          { model: ORGANIZATION, field: `${relationField} ${model}[]` }
+        ]
+      })
+    );
+    edits.push({
+      path: GATO_STATE_PATH,
+      previous: previousState,
+      next: nextState2
+    });
+    return {
+      creates,
+      edits,
+      problems: [],
+      skipped: [],
+      toTranslate: [],
+      nextSteps: [
+        `npx prisma migrate dev --name add-${modelKebab(model)}`,
+        "npm run db:generate"
+      ],
+      tests: [],
+      generate: true
+    };
+  }
+};
+
+// src/scaffold/kinds/page.ts
+import { readFile as readFile21 } from "node:fs/promises";
+import { join as join32 } from "node:path";
+
+// src/scaffold/query-file.ts
+var ID_PARAMETER = /^id\s*:\s*string\s*,?$/;
+function detectQuery(source, exportName) {
+  const declaration = new RegExp(
+    `export\\s+(?:async\\s+)?function\\s+${exportName}\\s*\\(([^)]*)\\)`
+  ).exec(source);
+  if (declaration === null) {
+    return null;
+  }
+  const parameters = declaration[1].trim();
+  if (parameters === "") {
+    return { kind: "list" };
+  }
+  return ID_PARAMETER.test(parameters) ? { kind: "get" } : null;
+}
+
+// src/scaffold/kinds/page.ts
+var SOURCE_LOCALE5 = "en";
+var PAGES_ROOT = "src/app/[locale]/(app)";
+var ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
+var QUERY_VERB = /^[a-z]+-/;
+var GET_FALLBACK = "item";
+var LIST_FALLBACK = "row";
+function insidePrefix(path2, prefix) {
+  const base = prefix.slice(1);
+  return path2 === base || path2.startsWith(`${base}/`);
+}
+function prefixProblem(feature, path2, prefixes) {
+  const modulePath = `src/features/${feature}/module.ts`;
+  if (prefixes === null) {
+    return `Cannot read routePrefixes in ${modulePath}; keep it a plain array of strings`;
+  }
+  return prefixes.some((prefix) => insidePrefix(path2, prefix)) ? null : `Page path "${path2}" is outside the routes of feature ${feature} (${prefixes.join(", ")})`;
+}
+async function loadQuery(facts, feature, name, path2) {
+  const fileName = `${name}-query`;
+  const exportName = camelCase(fileName);
+  const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
+  const source = await readOptional3(facts.projectDir, queryPath);
+  if (source === null) {
+    return { problem: `Query ${name} not found: ${queryPath}` };
+  }
+  const detected = detectQuery(source, exportName);
+  if (detected === null) {
+    return {
+      problem: `Cannot read the signature of ${exportName} in ${queryPath}`
+    };
+  }
+  if (detected.kind === "get" && !ENDS_WITH_PARAM.test(path2)) {
+    return {
+      problem: `Query ${name} takes an id; use a page path that ends with a [param] segment`
+    };
+  }
+  const noun = camelCase(name.replace(QUERY_VERB, ""));
+  const segments = path2.split("/");
+  const itemName = detected.kind === "get" ? safeLocalName(noun, GET_FALLBACK, segments) : safeLocalName(noun.replace(/s$/, ""), LIST_FALLBACK, segments);
+  return {
+    query: { kind: detected.kind, exportName, fileName, itemName }
+  };
+}
+async function messageFiles(facts, feature, headingKey, text) {
+  const creates = [];
+  const edits = [];
+  const skipped = [];
+  const toTranslate = [];
+  for (const locale of facts.state.locales) {
+    const path2 = `src/features/${feature}/i18n/${locale}.json`;
+    const previous = await readOptionalJson(facts.projectDir, path2);
+    const added = addMessages(previous, path2, { [headingKey]: text });
+    skipped.push(...added.skipped);
+    if (previous === null) {
+      creates.push({ path: path2, content: added.next });
+    } else if (added.next !== previous) {
+      edits.push({ path: path2, previous, next: added.next });
+    }
+    if (locale !== SOURCE_LOCALE5) {
+      toTranslate.push({ path: path2, keys: [headingKey] });
+    }
+  }
+  return { creates, edits, skipped, toTranslate };
+}
+async function stateEdit(facts, feature, glob) {
+  if (facts.state.projectModules[feature].manifest.files.includes(glob)) {
+    return null;
+  }
+  const previous = await readFile21(
+    join32(facts.projectDir, GATO_STATE_PATH),
+    "utf8"
+  );
+  const next = renderState(
+    addManifestEntries(facts.state, feature, { files: [glob] })
+  );
+  return { path: GATO_STATE_PATH, previous, next };
+}
+async function planPage(facts, feature, path2, queryName) {
+  const moduleSource = await readOptional3(
+    facts.projectDir,
+    `src/features/${feature}/module.ts`
+  );
+  if (moduleSource === null) {
+    return {
+      refused: [`Module file not found: src/features/${feature}/module.ts`]
+    };
+  }
+  const prefixes = readRoutePrefixes(moduleSource);
+  const outside = prefixProblem(feature, path2, prefixes);
+  if (outside !== null) {
+    return { refused: [outside] };
+  }
+  const loaded = queryName === void 0 ? { query: null } : await loadQuery(facts, feature, queryName, path2);
+  if ("problem" in loaded) {
+    return { refused: [loaded.problem] };
+  }
+  const segments = path2.split("/");
+  const headingKey = pageHeadingKey(segments);
+  const pageDir = `${PAGES_ROOT}/${path2}`;
+  const messages = await messageFiles(
+    facts,
+    feature,
+    headingKey,
+    displayName2(feature)
+  );
+  const glob = `${PAGES_ROOT}/${segments[0]}/**`;
+  const state = await stateEdit(facts, feature, glob);
+  const component = pageComponentName(segments);
+  return {
+    creates: [
+      {
+        path: `${pageDir}/page.tsx`,
+        content: pageTemplate({
+          feature,
+          segments,
+          titleKey: headingKey,
+          query: loaded.query
+        })
+      },
+      ...messages.creates
+    ],
+    edits: [...messages.edits, ...state === null ? [] : [state]],
+    problems: [],
+    skipped: messages.skipped,
+    toTranslate: messages.toTranslate,
+    nextSteps: ["npm run verify"],
+    tests: [
+      {
+        kind: "page",
+        path: `${pageDir}/__tests__/page.test.tsx`,
+        subjects: [component]
+      }
+    ],
+    generate: state !== null
+  };
+}
+var pageKind = {
+  name: "page",
+  usage: "page <feature> <path> [--query <name>]",
+  positionals: ["feature", "path"],
+  options: { query: { type: "string" } },
+  async plan({ facts, positionals, values }) {
+    const [feature, path2] = positionals;
+    const queryName = values.query;
+    const problems = [
+      await existingFeatureNameProblem(feature, facts),
+      pagePathProblem(path2),
+      queryName === void 0 ? null : kebabNameProblem("Query", queryName)
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    return planPage(facts, feature, path2, queryName);
+  }
+};
+
+// src/scaffold/kinds/query.ts
+var QUERY_KINDS = ["list", "get"];
+var queryKind = {
+  name: "query",
+  usage: "query <feature> <name> [--kind list|get] [--model <Name>]",
+  positionals: ["feature", "name"],
+  options: {
+    kind: { type: "string", default: "list" },
+    model: { type: "string" }
+  },
+  async plan({ facts, positionals, values, distribution }) {
+    const [feature, name] = positionals;
+    const kind = String(values.kind);
+    const problems = [
+      await existingFeatureNameProblem(feature, facts, distribution),
+      kebabNameProblem("Query", name),
+      kindProblem(kind, QUERY_KINDS)
+    ].filter((problem) => problem !== null);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    const binding = await bindModel(facts.projectDir, {
+      feature,
+      requested: values.model,
+      noModelProblem: `Feature ${feature} has no model; run: ${commandPrefix(distribution)} new model ${feature} <Name>`
+    });
+    if ("problem" in binding) {
+      return { refused: [binding.problem] };
+    }
+    const model = binding.block.name;
+    const featureDir = `src/features/${feature}`;
+    const typesPath = `${featureDir}/contracts/${feature}.types.ts`;
+    const previousTypes = await readOptional3(facts.projectDir, typesPath);
+    const { creates, edits } = mergeChanges([
+      fileChange(
+        `${featureDir}/services/queries/${name}-query.ts`,
+        null,
+        queryTemplate({ feature, name, kind, model })
+      ),
+      fileChange(typesPath, previousTypes, addRowType(previousTypes, model))
+    ]);
+    return {
+      creates,
+      edits,
+      problems: [],
+      skipped: [],
+      toTranslate: [],
+      nextSteps: ["npm run verify"],
+      tests: [isolationTestHint(feature, queryExportName(name))],
+      generate: false
+    };
+  }
+};
+
+// src/scaffold/kinds/index.ts
+var SCAFFOLD_KINDS = [
+  featureKind,
+  modelKind,
+  pageKind,
+  queryKind,
+  commandKind
+];
+
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.35.0"
+  version: "0.36.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join33(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -28262,7 +30315,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join33(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -28284,7 +30337,7 @@ function printSkillLinks(report) {
   return info.length + warnings.length > 0;
 }
 function bundleKitDir() {
-  return resolve8(dirname10(fileURLToPath(import.meta.url)), "../..");
+  return resolve9(dirname12(fileURLToPath(import.meta.url)), "../..");
 }
 async function main(argv) {
   const meta3 = runMetaCommand(argv, identity);
@@ -28389,11 +30442,23 @@ async function main(argv) {
     });
     return exitCode;
   }
+  if (command === "new") {
+    const outcome = await runNew({
+      argv: argv.slice(1),
+      projectDir: process.cwd(),
+      distribution: identity.distribution,
+      kinds: SCAFFOLD_KINDS,
+      runGenerate: (dir) => generate(dir).then(() => void 0)
+    });
+    process.stdout.write(outcome.stdout);
+    process.stderr.write(outcome.stderr);
+    return outcome.exitCode;
+  }
   if (command === "create") {
     const { kit, cliSource, ...parsed } = parseCreateArgs(argv.slice(1));
     await create({
       ...parsed,
-      cliSource: cliSource === null ? null : resolve8(cliSource),
+      cliSource: cliSource === null ? null : resolve9(cliSource),
       cliDependency: cliDependency({
         distribution: identity.distribution,
         version: identity.version,
@@ -28403,7 +30468,7 @@ async function main(argv) {
       kitDir: createKitDir({
         kitFlag: kit,
         distribution: identity.distribution,
-        bundleDir: dirname10(fileURLToPath(import.meta.url))
+        bundleDir: dirname12(fileURLToPath(import.meta.url))
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,

@@ -22,6 +22,7 @@ const COMMANDS = [
   "locales",
   "doctor",
   "eject",
+  "new",
 ];
 
 export function usage(distribution: CliDistribution): string {
@@ -36,6 +37,12 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
+    `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
+    `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
+    `  ${name} new model <feature> <Name> [--table <name>]`,
+    `  ${name} new page <feature> <path> [--query <name>]`,
+    `  ${name} new query <feature> <name> [--kind list|get] [--model <Name>]`,
+    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -94,7 +101,7 @@ export function runMetaCommand(
   };
 }
 
-export function commandPrefix(distribution: CliDistribution): string {
+export function commandPrefix(distribution?: CliDistribution): string {
   return distribution === "npm" ? "gato" : "npm run gato --";
 }
 

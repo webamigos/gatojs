@@ -285,3 +285,37 @@ export function parseEjectArgs(argv: string[]): EjectArgs {
     kit: optionalValue(values.source, "--source"),
   };
 }
+
+export type NewArgs = {
+  positionals: string[];
+  values: Record<string, string | boolean | undefined>;
+  dryRun: boolean;
+  json: boolean;
+  generate: boolean;
+};
+
+export function parseNewArgs(
+  argv: string[],
+  kind: { positionals: readonly string[]; options: ParseArgsOptionsConfig },
+): NewArgs {
+  const { values, positionals } = parseOptions(argv, {
+    ...kind.options,
+    "dry-run": { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
+    "no-generate": { type: "boolean", default: false },
+  });
+  assertMaxPositionals(positionals, kind.positionals.length);
+  const {
+    "dry-run": dryRun,
+    json,
+    "no-generate": noGenerate,
+    ...kindValues
+  } = values as Record<string, string | boolean | undefined>;
+  return {
+    positionals,
+    values: kindValues,
+    dryRun: dryRun === true,
+    json: json === true,
+    generate: noGenerate !== true,
+  };
+}

@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import path from "path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +25,7 @@ export default defineConfig({
       "src/**/*.integration.test.ts",
       "scripts/**/*.integration.test.ts",
     ],
+    exclude: [...configDefaults.exclude, "scripts/gato/ci/scaffold-fixture/**"],
     globalSetup: ["./src/test/integration/global-setup.ts"],
     setupFiles: ["./src/test/integration/setup-env.ts"],
     fileParallelism: false,

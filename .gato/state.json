@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.119.1",
+  "gatoVersion": "0.120.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 21,
   "project": {
@@ -94,10 +94,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.74.0",
+      "version": "0.75.0",
       "manifest": {
         "name": "core",
-        "version": "0.74.0",
+        "version": "0.75.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [

@@ -1,0 +1,95 @@
+import { lstat, realpath } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { REGION_FILES } from "../generate/targets.js";
+import type { ProjectFacts } from "./types.js";
+
+const TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+
+export function isTestPath(path: string): boolean {
+  return TEST_PATH.test(path.replaceAll("\\", "/"));
+}
+
+function leavesDirectory(relativePath: string): boolean {
+  return relativePath.split(sep)[0] === ".." || isAbsolute(relativePath);
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function nearestExisting(path: string): Promise<string> {
+  let current = path;
+  while (!(await exists(current))) {
+    current = dirname(current);
+  }
+  return current;
+}
+
+async function resolvedTarget(absolute: string): Promise<string | null> {
+  const existing = await nearestExisting(absolute);
+  try {
+    return join(await realpath(existing), relative(existing, absolute));
+  } catch {
+    return null;
+  }
+}
+
+function toPosix(path: string): string {
+  return path.split(sep).join("/");
+}
+
+function ownershipProblem(
+  facts: ProjectFacts,
+  candidates: readonly string[],
+  path: string,
+): string | null {
+  for (const candidate of candidates) {
+    const owner = facts.gatoFiles.get(candidate);
+    if (owner !== undefined) {
+      return `Refusing to write a GatoJS file: ${path} (owned by ${owner})`;
+    }
+    if (facts.generatedFiles.includes(candidate)) {
+      return `Refusing to write a generated file: ${path} (run npm run gato -- generate instead)`;
+    }
+    if (REGION_FILES.includes(candidate)) {
+      return `Refusing to write a file with GatoJS regions: ${path} (run npm run gato -- generate instead)`;
+    }
+    if (isTestPath(candidate)) {
+      return `Refusing to write a test file: ${path} (tests are written by the test-writer)`;
+    }
+  }
+  return null;
+}
+
+export async function targetProblems(
+  facts: ProjectFacts,
+  path: string,
+): Promise<string[]> {
+  const projectDir = resolve(facts.projectDir);
+  const absolute = resolve(projectDir, path);
+  if (leavesDirectory(relative(projectDir, absolute))) {
+    return [`Refusing to write outside the project: ${path}`];
+  }
+  const realProject = await realpath(projectDir);
+  const real = await resolvedTarget(absolute);
+  if (real === null) {
+    return [`Refusing to write through a broken symbolic link: ${path}`];
+  }
+  const realRelative = relative(realProject, real);
+  if (leavesDirectory(realRelative)) {
+    return [
+      `Refusing to write outside the project: ${path} resolves to ${real}`,
+    ];
+  }
+  const candidates = [
+    toPosix(relative(projectDir, absolute)),
+    toPosix(realRelative),
+  ];
+  const problem = ownershipProblem(facts, candidates, path);
+  return problem === null ? [] : [problem];
+}

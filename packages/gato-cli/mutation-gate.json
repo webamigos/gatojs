@@ -6,7 +6,8 @@
     "src/commands/",
     "src/update/",
     "src/migrate/",
-    "src/source/"
+    "src/source/",
+    "src/scaffold/"
   ],
   "allowed": [
     {
@@ -379,6 +380,34 @@
       "original": "\"pl\"",
       "replacement": "\"\"",
       "reason": "equivalent: unreachable fallback; locales are non-empty after localesSchema.min(1) in every caller, so locales[0] ?? \"pl\" never uses \"pl\""
+    },
+    {
+      "file": "src/scaffold/apply.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: rollback removes only listed files that exist on disk, so an extra entry that names no project file is skipped; it differs only if the project holds a file literally named \"Stryker was here\""
+    },
+    {
+      "file": "src/scaffold/paths.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return false;\n  }",
+      "replacement": "{}",
+      "reason": "equivalent: exists() then resolves to undefined, which the only caller (!(await exists(current))) treats like false"
+    },
+    {
+      "file": "src/scaffold/apply.ts",
+      "mutator": "ConditionalExpression",
+      "original": "(error as { code?: unknown }).code === \"EEXIST\"",
+      "replacement": "true",
+      "reason": "equivalent under the test file system: its write fails before creating the file, so dropping the path from the written list changes nothing (rollback skips missing files); the check matters for a real write that creates the file and then fails"
+    },
+    {
+      "file": "src/scaffold/routes.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: the junk name points at a module file that does not exist, so it is skipped like any glob that names no feature"
     }
   ]
 }

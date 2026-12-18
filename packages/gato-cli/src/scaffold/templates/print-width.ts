@@ -1,0 +1,34 @@
+const PRINT_WIDTH = 80;
+
+function fitsPrintWidth(text: string): boolean {
+  return text.split("\n").every((line) => line.length <= PRINT_WIDTH);
+}
+
+export function firstFitting(
+  candidates: readonly string[],
+  fallback: string,
+): string {
+  return candidates.find(fitsPrintWidth) ?? fallback;
+}
+
+export function indented(lines: readonly string[], indent: string): string {
+  return lines.map((line) => `${indent}${line}`).join("\n");
+}
+
+export function callStatement(
+  indent: string,
+  callee: string,
+  args: readonly string[],
+): string {
+  return firstFitting(
+    [`${indent}${callee}(${args.join(", ")});`],
+    `${indent}${callee}(\n${indented(
+      args.map((arg) => `${arg},`),
+      `${indent}  `,
+    )}\n${indent});`,
+  );
+}
+
+export function stringProperty(key: string, value: string): string {
+  return firstFitting([`  ${key}: ${value},`], `  ${key}:\n    ${value},`);
+}
