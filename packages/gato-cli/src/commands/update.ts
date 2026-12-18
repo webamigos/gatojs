@@ -51,7 +51,12 @@ import type { Runner } from "../process/runner.js";
 import { installingLines, newRequiredModules } from "../update/new-modules.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, UpdatePlan } from "../update/plan.js";
-import { planReport, successHints } from "../update/report.js";
+import {
+  movedVariableHints,
+  planReport,
+  successHints,
+} from "../update/report.js";
+import { readProjectEnv } from "../update/project-env.js";
 import { readSourceSnapshot } from "../update/snapshot.js";
 import type { KitFile, SourceSnapshot } from "../update/snapshot.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
@@ -475,9 +480,11 @@ export async function update(
     await readSourceSnapshot(options.baseKitDir, modules, names),
   );
   const targetConfig = await readSourceConfig(options.targetKitDir);
+  const targetManifests = await readSourceManifests(options.targetKitDir);
+  const projectEnv = await readProjectEnv(projectDir);
   const added = newRequiredModules({
     installed: modules,
-    manifests: await readSourceManifests(options.targetKitDir),
+    manifests: targetManifests,
     version: targetConfig.version,
   });
   const target = await readSourceSnapshot(
@@ -620,7 +627,14 @@ export async function update(
     );
   }
   filledReport(filled).forEach((line) => log(line));
-  successHints(base, target).forEach((line) => log(line));
+  [
+    ...successHints(base, target),
+    ...movedVariableHints({
+      projectEnv,
+      installed: modules,
+      target: { ...target, manifests: targetManifests },
+    }),
+  ].forEach((line) => log(line));
   if (migrating) {
     [...(await leftoverLines(projectDir)), ...undoLines].forEach((line) =>
       log(line),
