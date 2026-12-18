@@ -11,6 +11,7 @@ import {
 import {
   authProblems,
   resolveAuthSettings,
+  SOCIAL_PROVIDER_IDS,
   socialProviderEnvNames,
   type GatoAuth,
 } from "../gato-config-auth";
@@ -740,4 +741,158 @@ describe("defineGatoConfig: auth types", () => {
     );
     expect(auths).toHaveLength(3);
   });
+});
+
+const GUID_SAMPLE = "123e4567-e89b-12d3-a456-426614174000";
+
+function withinOneEdit(left: string, right: string): boolean {
+  if (Math.abs(left.length - right.length) > 1) {
+    return false;
+  }
+  const [short, long] =
+    left.length <= right.length ? [left, right] : [right, left];
+  let index = 0;
+  while (index < short.length && short[index] === long[index]) {
+    index += 1;
+  }
+  if (short.length === long.length) {
+    return short.slice(index + 1) === long.slice(index + 1);
+  }
+  return short.slice(index) === long.slice(index + 1);
+}
+
+describe("authProblems: mutation gaps", () => {
+  it("bounds refresh by the default 7 days when expiresInDays is out of range", () => {
+    expect(
+      authProblems(
+        withAuth({ session: { expiresInDays: 100, refreshAfterHours: 200 } }),
+      ),
+    ).toEqual([
+      "auth.session.expiresInDays: must be an integer from 1 to 90: 100",
+      "auth.session.refreshAfterHours: must be an integer from 1 to 168: 200",
+    ]);
+  });
+
+  it("accepts refresh within the default bound when expiresInDays is out of range", () => {
+    expect(
+      authProblems(
+        withAuth({ session: { expiresInDays: 100, refreshAfterHours: 168 } }),
+      ),
+    ).toEqual([
+      "auth.session.expiresInDays: must be an integer from 1 to 90: 100",
+    ]);
+  });
+
+  it("accepts a refresh value with no expiresInDays", () => {
+    expect(
+      authProblems(withAuth({ session: { refreshAfterHours: 24 } })),
+    ).toEqual([]);
+  });
+
+  it("gives no hint for an id far from every provider", () => {
+    expect(authProblems(withProviders({ id: "googlexyz" }))).toEqual([
+      "auth.socialProviders[0].id: unknown provider: googlexyz",
+    ]);
+  });
+
+  it("suggests a provider at edit distance 2", () => {
+    expect(authProblems(withProviders({ id: "gthb" }))).toEqual([
+      'auth.socialProviders[0].id: unknown provider: gthb (did you mean "github"?)',
+    ]);
+  });
+
+  it("gives no hint for a non-string id", () => {
+    expect(authProblems(withProviders({ id: 5 }))).toEqual([
+      "auth.socialProviders[0].id: unknown provider: 5",
+    ]);
+  });
+
+  it("rejects a non-string label", () => {
+    expect(authProblems(withProviders({ id: "google", label: 5 }))).toEqual([
+      "auth.socialProviders[0].label: must be 1 to 40 characters",
+    ]);
+  });
+
+  it("reports only the foreign option for tenantId on github", () => {
+    expect(
+      authProblems(withProviders({ id: "github", tenantId: "x" })),
+    ).toEqual(["auth.socialProviders[0].tenantId: not an option for github"]);
+  });
+
+  it("rejects a non-string microsoft tenantId even when it wraps a GUID", () => {
+    expect(
+      authProblems(withProviders({ id: "microsoft", tenantId: [GUID_SAMPLE] })),
+    ).toEqual([
+      `auth.socialProviders[0].tenantId: must be "common", "organizations", "consumers" or a tenant GUID: ${GUID_SAMPLE}`,
+    ]);
+  });
+
+  it("rejects a microsoft tenantId with a character before the GUID", () => {
+    expect(
+      authProblems(
+        withProviders({ id: "microsoft", tenantId: `x${GUID_SAMPLE}` }),
+      ),
+    ).toEqual([
+      `auth.socialProviders[0].tenantId: must be "common", "organizations", "consumers" or a tenant GUID: x${GUID_SAMPLE}`,
+    ]);
+  });
+
+  it("rejects a microsoft tenantId with a character after the GUID", () => {
+    expect(
+      authProblems(
+        withProviders({ id: "microsoft", tenantId: `${GUID_SAMPLE}x` }),
+      ),
+    ).toEqual([
+      `auth.socialProviders[0].tenantId: must be "common", "organizations", "consumers" or a tenant GUID: ${GUID_SAMPLE}x`,
+    ]);
+  });
+
+  it("accepts a bare microsoft tenant GUID", () => {
+    expect(
+      authProblems(withProviders({ id: "microsoft", tenantId: GUID_SAMPLE })),
+    ).toEqual([]);
+  });
+
+  it("rejects an unknown prompt value on google with only the prompt problem", () => {
+    expect(
+      authProblems(withProviders({ id: "google", prompt: "bogus" })),
+    ).toEqual([
+      'auth.socialProviders[0].prompt: must be "select_account", "consent" or "login": bogus',
+    ]);
+  });
+
+  it("rejects an unknown prompt value on microsoft with only the prompt problem", () => {
+    expect(
+      authProblems(withProviders({ id: "microsoft", prompt: "bogus" })),
+    ).toEqual([
+      'auth.socialProviders[0].prompt: must be "select_account", "consent" or "login": bogus',
+    ]);
+  });
+
+  it("reports only the foreign option for a bogus prompt on github", () => {
+    expect(
+      authProblems(withProviders({ id: "github", prompt: "bogus" })),
+    ).toEqual(["auth.socialProviders[0].prompt: not an option for github"]);
+  });
+
+  test.prop([fc.constantFrom(...SOCIAL_PROVIDER_IDS), fc.nat({ max: 20 })], {
+    numRuns: 200,
+  })(
+    "suggests the original id when one character is deleted and no other provider is as close",
+    (id, position) => {
+      const at = position % id.length;
+      const mutated = id.slice(0, at) + id.slice(at + 1);
+      const rivals = SOCIAL_PROVIDER_IDS.filter(
+        (candidate) => candidate !== id && withinOneEdit(mutated, candidate),
+      );
+      fc.pre(
+        mutated.length >= 3 &&
+          id.length >= 4 &&
+          !(SOCIAL_PROVIDER_IDS as readonly string[]).includes(mutated) &&
+          rivals.length === 0,
+      );
+      const [problem] = authProblems(withProviders({ id: mutated }));
+      expect(problem).toContain(`did you mean "${id}"?`);
+    },
+  );
 });
