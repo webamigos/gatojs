@@ -468,7 +468,7 @@ describe("sign-up fields on an invite-only app", () => {
           email: "invited@example.com",
           password: PASSWORD,
           invitationId: INV_A,
-        },
+        } as { name: string; email: string; password: string },
       }),
     );
 

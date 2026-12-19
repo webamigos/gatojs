@@ -127,6 +127,8 @@ const EMPTY_JOB_LISTS = [
   "export const moduleMailAttachmentSources: never[] = [];",
   "export const moduleMailTransports: never[] = [];",
   "export const mailTransportDescriptors: never[] = [];",
+  "export const signupFieldDefinitions: never[] = [];",
+  "export const signupHandlers: never[] = [];",
 ];
 const ENV_EXPORT =
   "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });";
@@ -220,6 +222,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const clientModuleSlots = clientSlotRegistry([], gatoConfig);",
         "export const clientComponentOverrides = componentOverrideRegistry([], gatoConfig);",
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );
@@ -508,6 +511,8 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleMailAttachmentSources: never[] = [];",
         "export const moduleMailTransports: never[] = [];",
         "export const mailTransportDescriptors: never[] = [];",
+        "export const signupFieldDefinitions: never[] = [];",
+        "export const signupHandlers: never[] = [];",
         ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
@@ -671,6 +676,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const clientModuleSlots = clientSlotRegistry([{ module: "alpha", value: alphaClientSlots }, { module: "beta", value: betaClientSlots }], gatoConfig);',
         "export const clientComponentOverrides = componentOverrideRegistry([], gatoConfig);",
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );
@@ -747,6 +753,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const clientModuleSlots = clientSlotRegistry([], gatoConfig);",
         "export const clientComponentOverrides = componentOverrideRegistry([], gatoConfig);",
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );
@@ -858,6 +865,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const clientModuleSlots = clientSlotRegistry([], gatoConfig);",
         'export const clientComponentOverrides = componentOverrideRegistry([{ module: "alpha", value: alphaComponents }], gatoConfig);',
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );
@@ -903,6 +911,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const clientModuleSlots = clientSlotRegistry([{ module: "alpha", value: alphaClientSlots }], gatoConfig);',
         'export const clientComponentOverrides = componentOverrideRegistry([{ module: "alpha", value: alphaComponents }], gatoConfig);',
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );

@@ -26,6 +26,8 @@ describe("the split generated registries", () => {
       "moduleSubscribers",
       "modules",
       "projectMessageOverrides",
+      "signupFieldDefinitions",
+      "signupHandlers",
     ]);
   });
 
@@ -53,6 +55,8 @@ describe("the split generated registries", () => {
       "moduleSubscribers",
       "modules",
       "projectMessageOverrides",
+      "signupFieldDefinitions",
+      "signupHandlers",
     ]);
   });
 
@@ -69,6 +73,7 @@ describe("the split generated registries", () => {
       "clientModuleSlots",
       "clientModules",
       "gatoBranding",
+      "signupFields",
     ]);
   });
 

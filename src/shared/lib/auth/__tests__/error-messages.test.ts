@@ -54,6 +54,8 @@ const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["PASSWORD_TOO_SHORT", "auth.error-password-too-short"],
   ["PASSWORD_TOO_LONG", "core.auth-errors.password-too-long"],
   ["INVALID_EMAIL", "auth.error-invalid-email"],
+  ["SIGNUP_FIELD_INVALID", "auth.error-signup-field-invalid"],
+  ["SIGNUP_CONSENT_OUTDATED", "auth.error-consent-outdated"],
   ["INVALID_NAME", "core.auth-errors.invalid-name"],
   ["INVALID_IMAGE", "core.auth-errors.invalid-image"],
   [

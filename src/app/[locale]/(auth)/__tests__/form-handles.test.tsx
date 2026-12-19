@@ -16,6 +16,7 @@ const { overrides, mockEnv, mockSearch } = vi.hoisted(() => ({
 vi.mock("@/modules.client.generated", () => ({
   clientComponentOverrides: overrides,
   clientModules: [],
+  signupFields: [],
 }));
 vi.mock("@/modules.data.generated", () => ({ modules: [] }));
 vi.mock("@/modules.generated", () => ({ moduleSlots: [] }));

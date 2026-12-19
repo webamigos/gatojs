@@ -109,6 +109,12 @@ describe("renderRegistry: moduleMailTransports and mailTransportDescriptors", ()
     );
     expect(lines[transportsAt + 1]).toBe(SES_DESCRIPTORS);
     expect(lines[transportsAt + 2]).toBe(
+      "export const signupFieldDefinitions: never[] = [];",
+    );
+    expect(lines[transportsAt + 3]).toBe(
+      "export const signupHandlers: never[] = [];",
+    );
+    expect(lines[transportsAt + 4]).toBe(
       "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
     );
   });
