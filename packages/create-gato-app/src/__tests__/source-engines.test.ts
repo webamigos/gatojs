@@ -48,7 +48,7 @@ describe("nodeRangesFromPackageJson", () => {
   it("niezrozumiały zakres daje >=22 i ostrzeżenie z tym zakresem", () => {
     expect(nodeRangesFromPackageJson({ engines: { node: "22.x" } })).toEqual({
       ranges: [{ from: "22.0.0" }],
-      warning: `The kit's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
+      warning: `This GatoJS version's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
     });
   });
 });

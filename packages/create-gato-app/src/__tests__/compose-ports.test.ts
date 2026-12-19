@@ -711,41 +711,72 @@ describe("portAssignments", () => {
   );
 });
 
-const TESTS_READ_MOVED_PORTS =
-  "npm run test:integration and npm run test:e2e read the moved ports from .env.";
+const REDIS: PublishedPort = {
+  service: "redis",
+  variable: "REDIS_PORT",
+  port: 6379,
+};
+const QUEUE: PublishedPort = {
+  service: "queue",
+  variable: "QUEUE_PORT",
+  port: 5672,
+};
 
 describe("movedPortsReport", () => {
-  it("a moved database port ends the report with the tests line", () => {
-    const report = movedPortsReport({
-      busy: [DB],
-      free: new Map([[5432, 5433]]),
-      envText: ENV_TEXT,
-      shellEnv: {},
-    });
-    expect(report.at(-1)).toBe(TESTS_READ_MOVED_PORTS);
+  it("a moved database port gives one plain line naming the database and .env", () => {
     expect(
-      report.filter((line) => line === TESTS_READ_MOVED_PORTS),
-    ).toHaveLength(1);
-    expect(report.length).toBeGreaterThan(1);
+      movedPortsReport({
+        busy: [DB],
+        free: new Map([[5432, 5434]]),
+        envText: ENV_TEXT,
+        shellEnv: {},
+      }),
+    ).toEqual(["Port 5432 was taken: the database uses 5434 (saved in .env)."]);
   });
 
-  it("two moved ports still give one tests line at the end", () => {
-    const report = movedPortsReport({
-      busy: [DB, MAIL_SMTP],
-      free: new Map([
-        [5432, 5433],
-        [1025, 1026],
-      ]),
-      envText: ENV_TEXT,
-      shellEnv: {},
-    });
-    expect(report.at(-1)).toBe(TESTS_READ_MOVED_PORTS);
+  it("two moved ports give one line each, in order, and nothing about the tests", () => {
     expect(
-      report.filter((line) => line === TESTS_READ_MOVED_PORTS),
-    ).toHaveLength(1);
+      movedPortsReport({
+        busy: [DB, MAIL_SMTP],
+        free: new Map([
+          [5432, 5433],
+          [1025, 1026],
+        ]),
+        envText: ENV_TEXT,
+        shellEnv: {},
+      }),
+    ).toEqual([
+      "Port 5432 was taken: the database uses 5433 (saved in .env).",
+      "Port 1025 was taken: mailpit uses 1026 (saved in .env).",
+    ]);
   });
 
-  it("no busy ports give no tests line", () => {
+  it.each([
+    [MAIL_UI, 8026, "Port 8025 was taken: mailpit uses 8026 (saved in .env)."],
+    [MINIO, 9002, "Port 9000 was taken: MinIO uses 9002 (saved in .env)."],
+    [
+      MINIO_CONSOLE,
+      9003,
+      "Port 9001 was taken: MinIO uses 9003 (saved in .env).",
+    ],
+    [REDIS, 6380, "Port 6379 was taken: Redis uses 6380 (saved in .env)."],
+    [
+      QUEUE,
+      5673,
+      "Port 5672 was taken: the queue service uses 5673 (saved in .env).",
+    ],
+  ])("%o moved to %i reads %j", (busy, to, line) => {
+    expect(
+      movedPortsReport({
+        busy: [busy],
+        free: new Map([[busy.port, to]]),
+        envText: ENV_TEXT,
+        shellEnv: {},
+      }),
+    ).toEqual([line]);
+  });
+
+  it("no busy ports give no lines", () => {
     expect(
       movedPortsReport({
         busy: [],
@@ -753,10 +784,10 @@ describe("movedPortsReport", () => {
         envText: ENV_TEXT,
         shellEnv: {},
       }),
-    ).not.toContain(TESTS_READ_MOVED_PORTS);
+    ).toEqual([]);
   });
 
-  it("a busy port that could not move gives no tests line", () => {
+  it("a busy port that could not move gives no line", () => {
     expect(
       movedPortsReport({
         busy: [DB],
@@ -764,10 +795,10 @@ describe("movedPortsReport", () => {
         envText: ENV_TEXT,
         shellEnv: {},
       }),
-    ).not.toContain(TESTS_READ_MOVED_PORTS);
+    ).toEqual([]);
   });
 
-  it("a busy port whose variable is set in the shell gives no tests line", () => {
+  it("a busy port whose variable is set in the shell gives no line", () => {
     expect(
       movedPortsReport({
         busy: [DB],
@@ -775,10 +806,10 @@ describe("movedPortsReport", () => {
         envText: ENV_TEXT,
         shellEnv: { DB_PORT: "5432" },
       }),
-    ).not.toContain(TESTS_READ_MOVED_PORTS);
+    ).toEqual([]);
   });
 
-  it("one moved and one unmovable port end with the tests line", () => {
+  it("one moved and one unmovable port report only the moved one", () => {
     expect(
       movedPortsReport({
         busy: [DB, WEB],
@@ -788,7 +819,22 @@ describe("movedPortsReport", () => {
         ]),
         envText: ENV_TEXT,
         shellEnv: {},
-      }).at(-1),
-    ).toBe(TESTS_READ_MOVED_PORTS);
+      }),
+    ).toEqual(["Port 5432 was taken: the database uses 5433 (saved in .env)."]);
+  });
+
+  it("never mentions the test commands", () => {
+    expect(
+      movedPortsReport({
+        busy: [DB, MAIL_UI, MAIL_SMTP],
+        free: new Map([
+          [5432, 5433],
+          [8025, 8026],
+          [1025, 1026],
+        ]),
+        envText: ENV_TEXT,
+        shellEnv: {},
+      }).join("\n"),
+    ).not.toContain("test:");
   });
 });
