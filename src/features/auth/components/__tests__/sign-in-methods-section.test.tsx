@@ -281,6 +281,68 @@ describe("SignInMethodsSection", () => {
   });
 });
 
+describe("SignInMethodsSection for a password-only user", () => {
+  it("shows the password row and the configured provider with Connect instead of rendering nothing", async () => {
+    useConfig({ auth: { socialProviders: [{ id: "google" }] } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    const { element } = await renderSection();
+
+    expect(element).not.toBeNull();
+    expect(screen.getByText("Password")).toBeVisible();
+    expect(screen.getByText("Google")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: "Disconnect" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("SignInMethodsSection provider labels", () => {
+  it("uses the label from the settings for a linked provider", async () => {
+    useConfig({
+      auth: {
+        socialProviders: [{ id: "github", label: "Company GitHub" }],
+      },
+    });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GITHUB_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText("Company GitHub")).toBeVisible();
+    expect(screen.queryByText("GitHub")).not.toBeInTheDocument();
+  });
+
+  it("uses the label from the settings for a provider offered with Connect", async () => {
+    useConfig({
+      auth: {
+        socialProviders: [{ id: "github", label: "Company GitHub" }],
+      },
+    });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText("Company GitHub")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+  });
+
+  it("shows the raw provider id for a linked provider that is neither tested nor configured", async () => {
+    useConfig({ auth: { socialProviders: [{ id: "google" }] } });
+    listUserAccounts.mockResolvedValue([
+      PASSWORD_ROW,
+      { id: "row-okta", providerId: "okta", accountId: "okta-1" },
+    ]);
+
+    await renderSection();
+
+    expect(screen.getByText("okta")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Disconnect" })).toHaveLength(
+      1,
+    );
+  });
+});
+
 describe("auth slot contribution of the section", () => {
   it("adds one contribution to account.sections with priority 50", () => {
     expect(slots).toEqual([

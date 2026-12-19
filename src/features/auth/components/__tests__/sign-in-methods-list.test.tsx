@@ -257,3 +257,144 @@ describe("SignInMethodsList when disconnecting succeeds", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 });
+
+describe("SignInMethodsList hint for a password-only user", () => {
+  it("shows no hint when the password is the only method", () => {
+    renderList({ methods: [PASSWORD], available: [] });
+
+    expect(
+      screen.queryByText("You cannot disconnect your only sign-in method."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows no hint and does not crash when there are no methods", () => {
+    renderList({ methods: [], available: [] });
+
+    expect(
+      screen.queryByText("You cannot disconnect your only sign-in method."),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("SignInMethodsList refresh after disconnecting", () => {
+  it("refreshes the page once after a successful disconnect", async () => {
+    unlinkAccount.mockResolvedValue({ data: { status: true }, error: null });
+    renderList({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not refresh the page when the disconnect fails", async () => {
+    unlinkAccount.mockResolvedValue({ data: null, error: { message: "x" } });
+    renderList({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("SignInMethodsList when connecting fails", () => {
+  it("shows the English error toast", async () => {
+    linkSocial.mockResolvedValue({ data: null, error: {} });
+    renderList({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not connect the sign-in method.",
+      ),
+    );
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the Polish error toast", async () => {
+    linkSocial.mockResolvedValue({ data: null, error: {} });
+    renderList({}, "pl");
+
+    fireEvent.click(screen.getByRole("button", { name: "Połącz" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Nie udało się połączyć metody logowania.",
+      ),
+    );
+  });
+
+  it("shows no error toast when connecting succeeds", async () => {
+    renderList({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    await waitFor(() => expect(linkSocial).toHaveBeenCalledTimes(1));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("SignInMethodsList while a request is pending", () => {
+  function allButtons() {
+    return [
+      ...screen.getAllByRole("button", { name: "Connect" }),
+      ...screen.getAllByRole("button", { name: "Disconnect" }),
+    ];
+  }
+
+  it("disables every Connect and Disconnect button while a disconnect is pending and enables them after", async () => {
+    let settle: (value: unknown) => void = () => undefined;
+    unlinkAccount.mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    renderList({
+      methods: [PASSWORD, GITHUB, GOOGLE],
+      available: [{ id: "microsoft", label: "Microsoft" }],
+    });
+    expect(allButtons()).toHaveLength(3);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Disconnect" })[0]!);
+
+    await waitFor(() => expect(unlinkAccount).toHaveBeenCalledTimes(1));
+    for (const button of allButtons()) {
+      expect(button).toBeDisabled();
+    }
+
+    settle({ data: { status: true }, error: null });
+
+    await waitFor(() => {
+      for (const button of allButtons()) {
+        expect(button).toBeEnabled();
+      }
+    });
+  });
+
+  it("disables every Connect and Disconnect button while a connect is pending and enables them after", async () => {
+    let settle: (value: unknown) => void = () => undefined;
+    linkSocial.mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    renderList({});
+    expect(allButtons()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    await waitFor(() => expect(linkSocial).toHaveBeenCalledTimes(1));
+    for (const button of allButtons()) {
+      expect(button).toBeDisabled();
+    }
+
+    settle({ data: {}, error: null });
+
+    await waitFor(() => {
+      for (const button of allButtons()) {
+        expect(button).toBeEnabled();
+      }
+    });
+  });
+});
