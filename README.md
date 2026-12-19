@@ -10,7 +10,7 @@ Documentation: https://docs.gatojs.com. It describes the latest GatoJS version; 
 
 ## Getting started
 
-Created with `npm create gato-app`? Finish any “Next steps” the wizard printed (none if it set everything up), then run `npm run dev`; your ports are in `.env`.
+Created with `npm create gato-app`? Follow the “Next steps” the wizard printed: they finish any remaining setup and start the app. Your ports are in `.env`.
 
 ### Manual setup (cloned without the wizard)
 
