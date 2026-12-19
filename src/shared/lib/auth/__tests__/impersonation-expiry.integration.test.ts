@@ -9,6 +9,8 @@ const { headerStore, mockRedirect } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],

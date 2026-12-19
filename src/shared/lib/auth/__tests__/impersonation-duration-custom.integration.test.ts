@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],

@@ -14,6 +14,8 @@ vi.mock("@/server-registry.generated", async () => {
   const { stubSocialProvider } =
     await import("@/test/integration/stub-social-provider");
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     moduleMailTransports: [],
     mailTransportDescriptors: [],
     gatoConfig: { auth: { socialSignInForSuperadmin: true } },

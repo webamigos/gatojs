@@ -15,6 +15,8 @@ const { envOverrides, githubEmail } = vi.hoisted(() => {
 vi.mock("@/server-registry.generated", async () => {
   const realEnv = (await import("@gatojs/env")).createEnv([]);
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     moduleMailTransports: [],
     mailTransportDescriptors: [],
     gatoConfig: {

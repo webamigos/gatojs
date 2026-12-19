@@ -20,6 +20,8 @@ vi.mock("@/shared/config/project", () => ({
   project: { name: "Acme", slug: "acme" },
 }));
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],

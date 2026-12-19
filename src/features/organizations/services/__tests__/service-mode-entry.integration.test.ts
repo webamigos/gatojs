@@ -7,6 +7,8 @@ const { recordedEvents, sinkBehaviour } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   moduleMailTransports: [],
   mailTransportDescriptors: [],
   gatoConfig: {},
