@@ -1,6 +1,6 @@
 {
   "name": "create-gato-app",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Create a GatoJS project (Next.js starter) with one command",
   "license": "Apache-2.0",
   "type": "module",
@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
-    "gato-cli": "0.36.0"
+    "gato-cli": "0.37.0"
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.6.2",
