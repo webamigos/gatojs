@@ -21,6 +21,7 @@ export type SignupFieldFormValues = Record<string, RawValue>;
 export type SignupFieldsForm = UseFormReturn<SignupFieldFormValues>;
 
 const CONSENT_OUTDATED_ERROR = "consent-outdated";
+const REQUIRED_ERROR = "required";
 const CONSENT_LINK_TAGS = ["terms", "link"] as const;
 
 function inputName(index: number): string {
@@ -63,7 +64,14 @@ function signupFieldsResolver(
     fields.forEach((field, index) => {
       const name = inputName(index);
       if (!isFieldValid(field, values[name])) {
-        errors[name] = { type: "invalid", message: "" };
+        const missing = wireValue(field, values[name]) === undefined;
+        errors[name] = {
+          type:
+            missing && field.required && field.requiredMessage !== undefined
+              ? REQUIRED_ERROR
+              : "invalid",
+          message: "",
+        };
       }
     });
     return Object.keys(errors).length === 0
@@ -164,16 +172,25 @@ function ConsentLink({
   );
 }
 
-function FieldError({ type }: { type: string | undefined }) {
-  const t = useTranslations("auth");
+function FieldError({
+  type,
+  requiredMessage,
+}: {
+  type: string | undefined;
+  requiredMessage: string | undefined;
+}) {
+  const t = useTranslations();
   if (type === undefined) {
     return null;
+  }
+  if (type === REQUIRED_ERROR && requiredMessage !== undefined) {
+    return <p className="text-xs text-destructive">{t(requiredMessage)}</p>;
   }
   return (
     <p className="text-xs text-destructive">
       {type === CONSENT_OUTDATED_ERROR
-        ? t("error-consent-outdated")
-        : t("error-signup-field-invalid")}
+        ? t("auth.error-consent-outdated")
+        : t("auth.error-signup-field-invalid")}
     </p>
   );
 }
@@ -225,7 +242,7 @@ function CheckboxFieldInput({ field, name, form }: SignupFieldInputProps) {
         </Label>
       </div>
       <FieldHelp messageKey={field.help} />
-      <FieldError type={error} />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }
@@ -250,7 +267,7 @@ function SelectFieldInput({ field, name, form }: SignupFieldInputProps) {
         ))}
       </select>
       <FieldHelp messageKey={field.help} />
-      <FieldError type={error} />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }
@@ -268,7 +285,7 @@ function TextFieldInput({ field, name, form }: SignupFieldInputProps) {
         {...form.register(name)}
       />
       <FieldHelp messageKey={field.help} />
-      <FieldError type={error} />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }

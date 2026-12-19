@@ -24,5 +24,7 @@
   "category-marketing": "Marketingowe",
   "category-marketing-description": "Służą do mierzenia i dopasowania reklam.",
   "change-cookie-settings": "Zmień ustawienia cookies",
-  "footer-label": "Informacje prawne"
+  "footer-label": "Informacje prawne",
+  "signup-terms-label": "Akceptuję <terms>regulamin</terms>",
+  "signup-terms-required": "Zaakceptuj regulamin, aby się zarejestrować"
 }

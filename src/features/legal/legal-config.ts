@@ -15,6 +15,7 @@ export interface LegalConfig {
   readonly consentVersion: number;
   readonly consentCookieName?: string;
   readonly consentMaxAgeDays?: number;
+  readonly signupTermsAcceptance?: boolean;
 }
 
 export class LegalConfigError extends Error {
@@ -28,6 +29,7 @@ const FAIL_CLOSED_CONFIG: LegalConfig = {
   consentVersion: 1,
   consentCookieName: DEFAULT_CONSENT_COOKIE_NAME,
   consentMaxAgeDays: DEFAULT_CONSENT_MAX_AGE_DAYS,
+  signupTermsAcceptance: false,
 };
 
 function describeProblems(error: z.ZodError): string {
@@ -39,6 +41,13 @@ function describeProblems(error: z.ZodError): string {
     .join("; ");
 }
 
+function withSignupDefaults(config: LegalConfig): LegalConfig {
+  return {
+    ...config,
+    signupTermsAcceptance: config.signupTermsAcceptance ?? false,
+  };
+}
+
 export function defineLegalConfig(input: LegalConfig): LegalConfig {
   const parsed = legalConfigSchema.safeParse(input);
   if (!parsed.success) {
@@ -46,7 +55,7 @@ export function defineLegalConfig(input: LegalConfig): LegalConfig {
       `Invalid legal config: ${describeProblems(parsed.error)}`,
     );
   }
-  return parsed.data;
+  return withSignupDefaults(parsed.data);
 }
 
 export function resolveLegalConfig(input: unknown): {
@@ -62,5 +71,5 @@ export function resolveLegalConfig(input: unknown): {
       ),
     };
   }
-  return { config: parsed.data, error: null };
+  return { config: withSignupDefaults(parsed.data), error: null };
 }

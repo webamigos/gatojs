@@ -19,6 +19,7 @@ export interface SignupFieldDefinition {
   kind: SignupFieldKind;
   label: string;
   help?: string;
+  requiredMessage?: string;
   required: boolean;
   schema?: ZodType;
   options?: readonly SignupFieldOption[];
