@@ -39,6 +39,8 @@
     "gato/**",
     "scripts/gato/ci/scaffold-fixture/**",
     "docs/**",
+    ".e2e-build/**",
+    "scripts/gato/e2e/overlay/**",
     ".gato/**",
     ".superpowers/**",
     ".claude/**",

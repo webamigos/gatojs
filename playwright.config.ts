@@ -14,6 +14,17 @@ const servers = [
   { port: E2E_PORTS.multiOrg, multiOrg: true, publicSignup: true },
 ];
 
+const serverEntry =
+  process.env.E2E_SERVER_ENTRY ?? ".next/standalone/server.js";
+const gatoOverlay = process.env.E2E_SERVER_ENTRY !== undefined;
+
+const gatoOverlayEnv: Record<string, string> = gatoOverlay
+  ? {
+      AUTH_GOOGLE_CLIENT_ID: "e2e-google-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "e2e-google-secret",
+    }
+  : {};
+
 const jobsInstalled = existsSync("src/features/jobs");
 
 const workerServer = {
@@ -73,6 +84,7 @@ export default defineConfig({
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
+            ...(gatoOverlay ? ["**/gato/social-sign-in.spec.ts"] : []),
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.core) },
         },
@@ -83,6 +95,12 @@ export default defineConfig({
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
+            ...(gatoOverlay
+              ? [
+                  "**/gato/social-sign-in.spec.ts",
+                  "**/gato/signup-fields.spec.ts",
+                ]
+              : []),
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
         },
@@ -91,9 +109,9 @@ export default defineConfig({
     ? [devConsoleServer]
     : [
         ...servers.map((server) => ({
-          command: "node .next/standalone/server.js",
+          command: `node ${serverEntry}`,
           url: `${baseUrlFor(server.port)}/sign-in`,
-          env: appEnv(server),
+          env: { ...appEnv(server), ...gatoOverlayEnv },
           reuseExistingServer: false,
           timeout: 120_000,
         })),

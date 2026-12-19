@@ -7,6 +7,7 @@
     "packages/gato-cli/**",
     "packages/create-gato-app/**",
     "scripts/gato/**",
+    "e2e/gato/**",
     "mutation-gate.json",
     "ratchet-floor.json",
     ".agents/skills/gato-ratchet/**",
