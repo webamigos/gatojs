@@ -1,14 +1,16 @@
 # Outbound webhooks module: plan
 
-Spec: [`2026-12-19-webhooks-module.md`](../specs/2026-12-19-webhooks-module.md). **This plan assumes the spec's recommendations are accepted (D1 to D16 and open questions 1 to 7 as recommended). The spec is still a draft; the owner reviews both documents together. If an answer differs from a recommendation, the tasks it names change before they start.** Base: `origin/main` at `a90a1618` (GatoJS 0.120.1, core 0.75.0, `jobs` 0.14.0, `encryption` 0.4.0, `api-keys` 0.9.0, `uploads` 0.11.0, `packages/gato-cli` 0.36.0, `gatoFormat` 21, latest ADR file 105, ADR 101, 103, 104 reserved). Task mode: strict (`npm run task:mode`; the GatoJS repository has `gato/gato.json`).
+Spec: [`2026-12-19-webhooks-module.md`](../specs/2026-12-19-webhooks-module.md). **Decisions accepted by the owner on 2026-12-19:** spec D1 to D16 and open questions 1 to 7 as recommended, except open question 2: the transactional emit is not a task of this plan; it is task T1b of the user events plan (see "Prerequisites"). The plan's own open questions are answered at the end. Base when written: `origin/main` at `a90a1618` (GatoJS 0.120.1, core 0.75.0, `jobs` 0.14.0, `encryption` 0.4.0, `api-keys` 0.9.0, `uploads` 0.11.0, `packages/gato-cli` 0.36.0, `gatoFormat` 21, latest ADR file 105, ADR 101, 103, 104 reserved). Task mode: strict (`npm run task:mode`; the GatoJS repository has `gato/gato.json`).
 
-Integration branch: `feat/webhooks`, created from `origin/main` before T1. Every task is one branch and one PR into it; versions are bumped once, in T11, which opens the PR from `feat/webhooks` to `main`.
+**Prerequisites:** task T1b "Queued subscribers enqueue in the emitter's transaction" of the user events plan ([`2026-12-17-user-events-and-self-commands.md`](2026-12-17-user-events-and-self-commands.md), ClickUp task [Events: queued subscribers enqueue in the same transaction as the write](https://app.clickup.com/t/1k61qurbwg9)) merged to `main` with that plan's release (its T10). It gives `emit(name, payload, { tx })` in commands and `emitEvent(origin, name, payload, { tx })` outside them, converts `api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete` and `organizations.update-timezone` to pass `tx`, and brings the user event scope that D4 checks against. Re-read the base versions above when `feat/webhooks` is created; they will have moved.
+
+Integration branch: `feat/webhooks`, created from `origin/main` after the prerequisite has merged, before T1. Every task is one branch and one PR into it; versions are bumped once, in T10, which opens the PR from `feat/webhooks` to `main`.
 
 ## Who this plan is for
 
-A developer joining in January 2027 should be able to take any task without reading the rest of the repository first. Read in this order: the spec sections "Brief" and "Terms used in this spec", then `AGENTS.md` ("Data and organizations", "Tests that try to break the code"), then the task. Each task names why it exists, its files and signatures, its behaviors with literal expected values, the mutations its tests must kill, what "done" means and how to check it yourself. Skills: `.agents/skills/gato-task/SKILL.md` (how a task runs), `.agents/skills/gato-ship/SKILL.md` (task to PR), `.agents/skills/gato-new-module/SKILL.md` (T7), `.agents/skills/gato-security-review/SKILL.md` (T3, T8, T11).
+A developer joining in January 2027 should be able to take any task without reading the rest of the repository first. Read in this order: the spec sections "Brief" and "Terms used in this spec", then `AGENTS.md` ("Data and organizations", "Tests that try to break the code"), then the task. Each task names why it exists, its files and signatures, its behaviors with literal expected values, the mutations its tests must kill, what "done" means and how to check it yourself. Skills: `.agents/skills/gato-task/SKILL.md` (how a task runs), `.agents/skills/gato-ship/SKILL.md` (task to PR), `.agents/skills/gato-new-module/SKILL.md` (T6), `.agents/skills/gato-security-review/SKILL.md` (T2, T7, T10).
 
-What the feature does, in three lines: an organization admin registers an HTTPS endpoint and picks events; the app sends each event as a signed JSON POST from the background worker, with retries over three days, a delivery log, resend, and automatic disabling. Core gets an event id, a transactional emit, an SSRF guard and signing helpers that other modules reuse.
+What the feature does, in three lines: an organization admin registers an HTTPS endpoint and picks events; the app sends each event as a signed JSON POST from the background worker, with retries over three days, a delivery log, resend, and automatic disabling. Core gets an event id, an SSRF guard and signing helpers that other modules reuse; the transactional emit comes from the user events plan (prerequisite).
 
 ## Process per task
 
@@ -57,6 +59,7 @@ User-visible messages are i18n keys in `src/features/webhooks/i18n/{en,pl}.json`
 | `webhooks.errors.endpoint-not-found`        | Nie znaleziono endpointu.                                                                                              | Endpoint not found.                                                                                                   |
 | `webhooks.errors.delivery-not-found`        | Nie znaleziono dostawy.                                                                                                | Delivery not found.                                                                                                   |
 | `webhooks.errors.endpoint-disabled`         | Endpoint jest wyłączony.                                                                                               | The endpoint is disabled.                                                                                             |
+| `webhooks.errors.rotation-pending`          | Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.               | The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.              |
 | `webhooks.errors.failed`                    | Nie udało się zapisać zmian webhooka.                                                                                  | The webhook change could not be saved.                                                                                |
 | `webhooks.emails.endpoint-disabled.subject` | Webhook „{description}” został wyłączony                                                                               | Webhook "{description}" was disabled                                                                                  |
 | `webhooks.emails.endpoint-disabled.body`    | Od {days} dni nie udało się dostarczyć zdarzeń do {host}. Ostatni błąd: {error}. Sprawdź endpoint i włącz go ponownie. | Events could not be delivered to {host} for {days} days. Last error: {error}. Check the endpoint and enable it again. |
@@ -76,31 +79,30 @@ User-visible messages are i18n keys in `src/features/webhooks/i18n/{en,pl}.json`
 
 | Wave        | Tasks          | Notes                                                                                                                                                                                                                                                                                |
 | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1           | T1, T3, T4, T5 | disjoint files: events library; `src/shared/lib/outbound/` and `gato-config-security.ts`; `src/shared/lib/signing/` and `outbound/retry.ts` (T4 creates only `retry.ts` in the folder T3 owns, agree the file split up front); `packages/gato-cli` and `extension-points.json` files |
-| 2           | T2, T6, T7     | T2 after T1 (same `event-bus.ts`); T6 after T5; T7 after T3, T4, T5. T2 edits commands in `api-keys`, `uploads`, `organizations`, `users`; T7 only `src/features/webhooks/` and `prisma/schema/webhooks.prisma`                                                                      |
-| 3           | T8             | needs T1, T2, T3, T4, T7                                                                                                                                                                                                                                                             |
-| 4           | T9, T10        | UI; docs and ADRs                                                                                                                                                                                                                                                                    |
-| 5           | T11            | versions, release note, security and branch review, PR to `main`                                                                                                                                                                                                                     |
-| after merge | T12            | gatojs-docs and gatojs-website                                                                                                                                                                                                                                                       |
+| 1           | T1, T2, T3, T4 | disjoint files: events library; `src/shared/lib/outbound/` and `gato-config-security.ts`; `src/shared/lib/signing/` and `outbound/retry.ts` (T3 creates only `retry.ts` in the folder T2 owns, agree the file split up front); `packages/gato-cli` and `extension-points.json` files |
+| 2           | T5, T6         | T5 after T4; T6 after T2, T3, T4. T6 edits only `src/features/webhooks/` and `prisma/schema/webhooks.prisma`                                                                                                                                                                         |
+| 3           | T7             | needs T1, T2, T3, T6                                                                                                                                                                                                                                                                 |
+| 4           | T8, T9         | UI; docs and ADRs                                                                                                                                                                                                                                                                    |
+| 5           | T10            | versions, release note, security and branch review, PR to `main`                                                                                                                                                                                                                     |
+| after merge | T11            | gatojs-docs and gatojs-website                                                                                                                                                                                                                                                       |
 
 ## Task table
 
-| Task | Title                                                       | Branch                       | Depends on         | Who                        | Model  | Estimate |
-| ---- | ----------------------------------------------------------- | ---------------------------- | ------------------ | -------------------------- | ------ | -------- |
-| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`  | none               | senior                     | opus   | 0.5 day  |
-| T2   | Transactional emit                                          | `feat/webhooks-t2-tx-emit`   | T1                 | senior                     | opus   | 1.5 days |
-| T3   | Outbound guard and `security.outbound`                      | `feat/webhooks-t3-outbound`  | none               | senior                     | opus   | 2 days   |
-| T4   | Signing and retry helpers                                   | `feat/webhooks-t4-signing`   | none               | senior with junior pairing | opus   | 1 day    |
-| T5   | `webhook` flag in the extension point catalog               | `feat/webhooks-t5-catalog`   | none               | senior                     | opus   | 1 day    |
-| T6   | Payload contract snapshot and comparator                    | `feat/webhooks-t6-schemas`   | T5                 | senior                     | opus   | 1.5 days |
-| T7   | Module, data model, endpoint commands and queries           | `feat/webhooks-t7-module`    | T3, T4, T5         | senior                     | opus   | 2.5 days |
-| T8   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t8-delivery`  | T1, T2, T3, T4, T7 | senior                     | opus   | 3 days   |
-| T9   | Webhooks pages                                              | `feat/webhooks-t9-ui`        | T7, T8             | junior with senior review  | sonnet | 2 days   |
-| T10  | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t10-adr`      | T8                 | junior                     | sonnet | 1 day    |
-| T11  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t11-release` | T1 to T10          | junior with senior review  | sonnet | 0.5 day  |
-| T12  | gatojs-docs and gatojs-website                              | (other repositories)         | T11 merged         | junior                     | sonnet | 1 day    |
+| Task | Title                                                       | Branch                       | Depends on     | Who                        | Model  | Estimate |
+| ---- | ----------------------------------------------------------- | ---------------------------- | -------------- | -------------------------- | ------ | -------- |
+| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`  | none           | senior                     | opus   | 0.5 day  |
+| T2   | Outbound guard and `security.outbound`                      | `feat/webhooks-t2-outbound`  | none           | senior                     | opus   | 2 days   |
+| T3   | Signing and retry helpers                                   | `feat/webhooks-t3-signing`   | none           | senior with junior pairing | opus   | 1 day    |
+| T4   | `webhook` flag in the extension point catalog               | `feat/webhooks-t4-catalog`   | none           | senior                     | opus   | 1 day    |
+| T5   | Payload contract snapshot and comparator                    | `feat/webhooks-t5-schemas`   | T4             | senior                     | opus   | 1.5 days |
+| T6   | Module, data model, endpoint commands and queries           | `feat/webhooks-t6-module`    | T2, T3, T4     | senior                     | opus   | 2.5 days |
+| T7   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t7-delivery`  | T1, T2, T3, T6 | senior                     | opus   | 3.5 days |
+| T8   | Webhooks pages                                              | `feat/webhooks-t8-ui`        | T6, T7         | junior with senior review  | sonnet | 2 days   |
+| T9   | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t9-adr`       | T7             | junior                     | sonnet | 1 day    |
+| T10  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t10-release` | T1 to T9       | junior with senior review  | sonnet | 0.5 day  |
+| T11  | gatojs-docs and gatojs-website                              | (other repositories)         | T10 merged     | junior                     | sonnet | 1 day    |
 
-Total: about 17.5 working days for one developer with review; with two lanes about 11. Critical path: T3 (or T5), T7, T8, T9, T11 (about 10 days).
+Total: about 16.5 working days for one developer with review (the transactional emit, 1.5 days, moved to the user events plan; T7 grew by half a day for the stalled-delivery recovery); with two lanes about 11. Critical path: T2 (or T4), T6, T7, T8, T10 (about 10.5 days).
 
 ## T1. Event id and `occurredAt` on every event
 
@@ -108,12 +110,14 @@ Total: about 17.5 working days for one developer with review; with two lanes abo
 
 Why: a webhook receiver deduplicates by `webhook-id`, which must be the same for every retry and resend of one event, so the event needs an id when it is emitted. Today the envelope has none (`src/shared/lib/events/define-events.ts:20-27`). Spec D1.
 
+Why this task stays here and not in the user events plan: the transactional emit (user events T1b) does not need a public id, and the user events plan needs only an internal per-emit id for user-event job keys (its decision 12, one `randomUUID()` per `emit`). Webhooks are the first consumer of a public `event.id`. This task makes that per-emit id the envelope's `id`, so there is one id per emit, not two.
+
 Versions: none (integration branch).
 
 Seams:
 
 - `src/shared/lib/events/define-events.ts`: `DomainEvent` gains `readonly id: string` and `readonly occurredAt: string` (ISO 8601 with milliseconds and `Z`).
-- `src/shared/lib/events/event-bus.ts`: `EventBusInput` gains `newId?: () => string` and `now?: () => Date` (defaults `newId` from `@/shared/lib/ids` and `() => new Date()`); `emit` sets both on the frozen envelope after the payload parse; `defaultJobKey` is unchanged.
+- `src/shared/lib/events/event-bus.ts`: `EventBusInput` gains `newId?: () => string` and `now?: () => Date` (defaults `newId` from `@/shared/lib/ids` and `() => new Date()`); `emit` sets both on the frozen envelope after the payload parse, for organization and user events; `defaultJobKey` is unchanged for organization events, and for user events it hashes `event.id` in place of the per-emit `randomUUID()` of user events decision 12 (same behavior: one job per emit). The transactional path of user events T1b (`emit(..., { tx })` and its `afterCommit`) reuses the same envelope, so the queued and the plain subscribers see the same `id`.
 - `src/shared/lib/devtools/kinds.ts`: `EventEntryData` gains `id: string | null` (`null` for rejected emits).
 - Tests that build envelopes by hand (`src/shared/lib/events/__tests__/`, audit subscriber tests) get the two fields; no behavior of an existing subscriber changes.
 
@@ -121,9 +125,10 @@ Seams:
 
 1. A bus built with `newId: () => "0190a000-0000-7000-8000-000000000001"` and `now: () => new Date("2026-12-19T10:00:00.000Z")`; `emit({ organizationId: "org-1", actorUserId: "u-1" }, "organizations.timezone-changed", { previous: null, timezone: "Europe/Warsaw" })` -> the subscriber receives `{ id: "0190a000-0000-7000-8000-000000000001", occurredAt: "2026-12-19T10:00:00.000Z", name: "organizations.timezone-changed", organizationId: "org-1", actorUserId: "u-1", serviceMode: false, impersonatedBy: null, payload: { previous: null, timezone: "Europe/Warsaw" } }`, frozen.
 2. Two emits with the same origin and payload on a bus with the real `newId` -> two different `id` values, both matching `/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/`.
-3. A queued subscriber without `jobKey` receives two emits with an identical payload -> `enqueueJob` called twice with the **same** `jobKey` (unchanged deduplication); a queued subscriber with `jobKey: (event) => event.id` -> two different keys.
+3. A queued subscriber without `jobKey` receives two emits with an identical payload -> `enqueueJob` called twice with the **same** `jobKey` (unchanged deduplication); a queued subscriber with `jobKey: (event) => event.id` -> two different keys. A user event emitted twice with the same payload -> two different default keys (user events decision 12 still holds).
 4. An emit with an invalid payload -> the dev console entry has `id: null` and `rejected: "invalid-payload"`; a successful emit -> `id` equals the envelope id.
 5. A subscriber that tries `event.id = "x"` in strict mode -> throws `TypeError`; the next subscriber sees the original id.
+6. `emit(origin, "api-keys.created", payload, { tx: "tx-1" })` with one queued and one plain subscriber, then `afterCommit()` -> the queued payload function and the plain subscriber see the same `event.id`.
 
 ### Mutations to kill
 
@@ -131,6 +136,7 @@ Seams:
 - One id per bus instead of per emit -> behavior 2.
 - `defaultJobKey` switched to the event id -> behavior 3.
 - Envelope not frozen after adding fields -> behavior 5.
+- A second id minted in `afterCommit` -> behavior 6.
 
 Done when: every behavior passes, existing event, command and audit tests pass with only the added fields, `npm run verify` is green.
 
@@ -138,51 +144,9 @@ How to verify yourself: `npm run test -- src/shared/lib/events src/features/audi
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
-## T2. Transactional emit
+## T2. Outbound guard and `security.outbound`
 
-**Branch:** `feat/webhooks-t2-tx-emit` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1.5 days
-
-Why: a queued subscriber inserts its outbox row after the command's transaction (`run-command.ts:251-265`), so a crash between commit and insert loses a webhook with no trace. This task implements the ClickUp task "Events: queued subscribers enqueue in the same transaction as the write". Spec D2, open question 2. ADR-74 (outbox with `tx`).
-
-Versions: none (integration branch).
-
-Seams:
-
-- `src/shared/lib/events/event-bus.ts`: `EventBus.emit(origin, name, payload, options?: { tx?: unknown })`. With `tx`: parse, build the envelope (one `id`), run every **queued** subscriber's enqueue with `{ tx, jobKey }` and await it (an error rethrows, so the caller's transaction rolls back), and return `{ afterCommit(): Promise<void> }` that runs the **plain** subscribers with the same envelope; without `tx`: today's behavior, returning an `afterCommit` that does nothing.
-- `src/shared/lib/events/emit-event.ts`: `emitEvent<N extends EventName>(origin, name, payload, options?: { tx?: unknown }): Promise<{ afterCommit(): Promise<void> }>`.
-- `src/shared/lib/commands/define-command.ts`: `CommandEmit<E>` becomes overloaded: `(name, payload) => void` and `(name, payload, options: { tx: unknown }) => Promise<void>`.
-- `src/shared/lib/commands/run-command.ts`: the recorder, given `tx`, calls `emitEvent(eventOrigin(context), name, payload, { tx })` at once and keeps the returned `afterCommit`; after `result.success` it calls the kept `afterCommit`s and emits the events recorded without `tx`, in recording order; on failure it calls none.
-- Commands that pass `tx` (each already writes in `prisma.$transaction`, or gains one around its write): `src/features/api-keys/services/commands/api-key-commands.ts` (three), `src/features/uploads/services/commands/upload-commands.ts` (`uploads.delete`), `src/features/organizations/services/commands/update-timezone-command.ts`, `src/features/users/services/commands/invite-user-command.ts` (`users.invited`, `organizations.member-added`, only for the part that runs in its own transaction; the better-auth sign-up step is outside, as today).
-
-### Behaviors
-
-1. Unit, fake enqueuer: a command whose `run` calls `emit("organizations.timezone-changed", payload, { tx: "tx-1" })` with one queued and one plain subscriber -> `enqueueJob` called with options `{ tx: "tx-1", jobKey: <key> }` **before** `run` returns; the plain subscriber runs once, after `run` returned `{ success: true }`, with the same `event.id` the queued payload function saw.
-2. The same command returning `{ success: false, code: "organizations.update-failed" }` -> the plain subscriber never runs.
-3. A queued subscriber whose enqueue throws `JobPayloadError` inside `emit(..., { tx })` -> the error propagates out of `emit`, `run` throws, the command result is the failure code; the plain subscriber never runs. (Without `tx` the error is only logged, unchanged.)
-4. Integration (real Postgres): `api-keys.create` for `org-1` with the webhooks-style queued subscriber of a test module on `api-keys.created` -> after the command, one `job_outbox` row and one `api_keys` row exist; the same command with a stub that throws after the outbox insert and before the transaction ends -> no `api_keys` row and no `job_outbox` row.
-5. Integration: `api-keys.revoke` of `org-1`'s key with the context of `org-2` -> code `api-keys.key-not-found` as today, no outbox row for either organization.
-6. `emitEvent(origin, "uploads.deleted", { uploadId: "up-1" }, { tx })` outside a command, then `afterCommit()` -> queued enqueue happened with `tx`; the plain subscriber ran only when `afterCommit()` was called; calling `afterCommit()` twice runs it once.
-7. Recording order: `run` emits A with `tx`, then B without `tx` -> after success the plain subscribers see A then B.
-8. Types (`expectTypeOf`): `emit("api-keys.created", payload)` returns `void`; `emit("api-keys.created", payload, { tx })` returns `Promise<void>`; `emit("uploads.deleted", ...)` in a command that does not declare it does not compile.
-
-### Mutations to kill
-
-- Queued enqueue without `tx` -> behaviors 1, 4.
-- `afterCommit` run on a failed result, or plain subscribers run inside the transaction -> behaviors 1, 2.
-- Enqueue error swallowed in the `tx` path -> behavior 3.
-- A new event id in `afterCommit` -> behavior 1.
-- `afterCommit` not idempotent -> behavior 6.
-- Recording order lost -> behavior 7.
-
-Done when: behaviors pass, the existing command and event tests pass, the converted commands keep their current tests green, `npm run test:integration -- api-keys uploads organizations users` passes.
-
-How to verify yourself: `npm run test -- src/shared/lib/commands src/shared/lib/events`; `npm run test:integration -- tx-emit`.
-
-Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
-
-## T3. Outbound guard and `security.outbound`
-
-**Branch:** `feat/webhooks-t3-outbound` · Depends on: none · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/webhooks-t2-outbound` · Depends on: none · Status: todo · Who: senior · Estimate: 2 days
 
 Why: the worker will POST to URLs typed by organization admins. Without a guard, `https://169.254.169.254/...`, `http://localhost:5432` or a hostname that later resolves to `10.0.0.5` (DNS rebinding) reaches internal services. Spec D10, security review section 9 (`docs/specs/2026-12-05-security-review.md:122`). The guard is core so the delivery channels module reuses it (D15).
 
@@ -228,9 +192,9 @@ How to verify yourself: `npm run test -- src/shared/lib/outbound src/shared/lib/
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
-## T4. Signing and retry helpers
+## T3. Signing and retry helpers
 
-**Branch:** `feat/webhooks-t4-signing` · Depends on: none · Status: todo · Who: senior with junior pairing · Estimate: 1 day
+**Branch:** `feat/webhooks-t3-signing` · Depends on: none · Status: todo · Who: senior with junior pairing · Estimate: 1 day
 
 Why: receivers verify messages with Standard Webhooks libraries, so the signature must match the specification byte for byte; data-sync will verify inbound calls with the same code, and delivery channels will retry on the same schedule. Spec D7, D9, D15.
 
@@ -267,19 +231,19 @@ How to verify yourself: `npm run test -- src/shared/lib/signing src/shared/lib/o
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
-## T5. `webhook` flag in the extension point catalog
+## T4. `webhook` flag in the extension point catalog
 
-**Branch:** `feat/webhooks-t5-catalog` · Depends on: none · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/webhooks-t4-catalog` · Depends on: none · Status: todo · Who: senior · Estimate: 1 day
 
 Why: `stable` promises a stable event key to in-process subscribers; publishing a payload to third parties is a separate opt-in that lives next to the event. Spec D3, D4, open question 1.
 
-Versions: none (integration branch); T11 bumps `gato-cli` and `gatoFormat`.
+Versions: none (integration branch); T10 bumps `gato-cli` and `gatoFormat`.
 
 Seams:
 
 - `packages/gato-cli/src/generate/` (the extension point generator): event entries accept `"webhook": true` and `"webhookDeprecated": "<replacement event or empty>"`; `src/extension-points.generated.ts` `ExtensionPoint` gains `webhook?: true` and `webhookDeprecated?: string` on events; `EXTENSION_POINTS.md` Events table gets a `Webhook` column (`yes`, `deprecated` or empty).
 - Generator problems (fail `gato generate`): `event <key>: webhook requires stability "stable"`; `event <key>: webhookDeprecated requires webhook`.
-- `src/shared/lib/events/webhook-events.ts` (new, core, worker-safe): `export function webhookEventNames(catalog: typeof extensionPoints): readonly string[]` (sorted); `export function webhookEventProblems(input: { catalog; core: EventMap; events: readonly ModuleEntry<EventMap>[] }): string[]` (`webhook event <key> is not declared on the bus`; once the user events plan lands, `webhook event <key> is user-scoped`).
+- `src/shared/lib/events/webhook-events.ts` (new, core, worker-safe): `export function webhookEventNames(catalog: typeof extensionPoints): readonly string[]` (sorted); `export function webhookEventProblems(input: { catalog; core: EventMap; events: readonly ModuleEntry<EventMap>[] }): string[]` (`webhook event <key> is not declared on the bus`; `webhook event <key> is user-scoped`, using `eventScope` from the user events plan, which is on `main` before this plan starts).
 - `"webhook": true` on the 11 events of spec D3 in `src/features/organizations/extension-points.json`, `src/features/users/extension-points.json`, `src/features/api-keys/extension-points.json`, `src/features/uploads/extension-points.json`.
 - `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`: the real catalog and registry -> no problems.
 
@@ -288,14 +252,14 @@ Seams:
 1. A catalog fixture with `"organizations.member-added": { "stability": "stable", "webhook": true, ... }` -> generated line contains `webhook: true`; the Markdown row ends with `| yes |`.
 2. `"webhook": true` with `"stability": "experimental"` -> `gato generate` exits non-zero with `event x.y: webhook requires stability "stable"`.
 3. `webhookEventNames(real catalog)` -> exactly `["api-keys.created", "api-keys.deleted", "api-keys.revoked", "organizations.member-added", "organizations.member-removed", "organizations.member-role-changed", "organizations.timezone-changed", "uploads.deleted", "users.invitation-accepted", "users.invitation-canceled", "users.invited"]`.
-4. A catalog entry `"ghost.event": { webhook: true }` with no bus declaration -> `webhookEventProblems` returns `["webhook event ghost.event is not declared on the bus"]`.
+4. A catalog entry `"ghost.event": { webhook: true }` with no bus declaration -> `webhookEventProblems` returns `["webhook event ghost.event is not declared on the bus"]`; `"webhook": true` on the user-scoped `users.banned` -> `["webhook event users.banned is user-scoped"]`.
 5. `npm run gato -- generate` on the branch leaves no diff (CI check).
 
 ### Mutations to kill
 
 - Stability check removed -> behavior 2.
 - Flag not carried into the generated file -> behaviors 1, 3.
-- Undeclared event accepted -> behavior 4.
+- Undeclared or user-scoped event accepted -> behavior 4.
 
 Done when: behaviors pass, `EXTENSION_POINTS.md` shows the column, `npm run verify` is green.
 
@@ -303,9 +267,9 @@ How to verify yourself: `npm run gato -- generate && git diff --stat`; `npm run 
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
-## T6. Payload contract snapshot and comparator
+## T5. Payload contract snapshot and comparator
 
-**Branch:** `feat/webhooks-t6-schemas` · Depends on: T5 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/webhooks-t5-schemas` · Depends on: T4 · Status: todo · Who: senior · Estimate: 1.5 days
 
 Why: once a payload is public, removing or retyping a field breaks receivers the project never sees. A committed snapshot and a comparator make such a change fail in CI. Spec D6.
 
@@ -316,7 +280,8 @@ Seams:
 - `src/shared/lib/events/webhook-schemas.ts` (core): `export type WebhookSchemaSnapshot = Record<string, unknown>` (event name to JSON Schema from `z.toJSONSchema(schema, { io: "output" })`); `export function webhookSchemaSnapshot(input: { names: readonly string[]; core: EventMap; events: readonly ModuleEntry<EventMap>[] }): WebhookSchemaSnapshot`; `export interface BreakingChange { event: string; path: string; change: "event-removed" | "property-removed" | "type-changed" | "became-required" | "new-required" | "became-optional" | "became-nullable" | "enum-value-removed" }`; `export function breakingChanges(previous: WebhookSchemaSnapshot, current: WebhookSchemaSnapshot): BreakingChange[]`.
 - `webhook-schemas.gato.json` (repository root, Gato file listed in the core manifest) and `webhook-schemas.project.json` (project-owned, created empty `{}` by `gato generate` when missing; GatoJS events go to the first, project-module events to the second by module origin).
 - `src/shared/lib/events/__tests__/webhook-schemas-contract.test.ts`: compares both files with the current schemas; fails on any breaking change with `webhook payload <event> <path>: <change>`; fails when the files differ from the current snapshot with `webhook schemas changed additively; run WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`; with that variable set and no breaking change, it rewrites the files.
-- `src/features/webhooks` does not exist yet; the old-shape delivery check is T8 behavior 9.
+- Release baseline (a PR cannot edit it): `scripts/gato/webhook-schemas-baseline.ts` (repository only, not shipped): `export function releaseBaselineProblems(input: { baseline: WebhookSchemaSnapshot | null; current: WebhookSchemaSnapshot; baselineFormat: number; currentFormat: number }): string[]`; `null` baseline (the file did not exist at the tag) -> `[]`; any breaking change while `currentFormat <= baselineFormat` -> `webhook payload <event> <path>: <change> since <tag>; a breaking change needs a gatoFormat bump and a deprecation period`. `scripts/gato/__tests__/webhook-schemas-release-baseline.test.ts` reads the baseline with `git show <tag>:webhook-schemas.gato.json` and `<tag>:gato/gato.json`, where `<tag>` is `git describe --tags --abbrev=0 --match "v[0-9]*" HEAD` (the last release reachable from the branch; CI checks out with `fetch-depth: 0`, so tags are present). Editing the snapshot in the same PR therefore no longer hides a removed property: the comparison is against the released file. In a project, `webhook-schemas.gato.json` is a Gato file, so a hand edit is reported by `npm run gato -- doctor --files` (part of `npm run verify`); `webhook-schemas.project.json` belongs to the project and the docs say its diff needs a reviewer's eye.
+- `src/features/webhooks` does not exist yet; the old-shape delivery check is T7 behavior 9.
 
 ### Behaviors
 
@@ -328,22 +293,25 @@ Seams:
 6. Nested object property removed at `user.email` -> path `"user.email"`.
 7. The committed `webhook-schemas.gato.json` equals `webhookSchemaSnapshot` of the real registry (test passes on the branch).
 8. Property: for any snapshot `s`, `breakingChanges(s, s)` -> `[]`.
+9. `releaseBaselineProblems({ baseline: { "a.b": <schema with x required> }, current: { "a.b": <schema without x> }, baselineFormat: 22, currentFormat: 22 })` -> `["webhook payload a.b x: property-removed since <tag>; a breaking change needs a gatoFormat bump and a deprecation period"]` (the test injects `<tag>` = `v0.130.0`); the same with `currentFormat: 23` -> `[]`; `baseline: null` -> `[]`.
+10. A branch that removes a property and rewrites `webhook-schemas.gato.json` to match -> the contract test of behavior 7 passes, the release baseline test fails with the line of behavior 9 (the case a snapshot alone cannot catch).
 
 ### Mutations to kill
 
 - Each change kind not detected -> behaviors 2 to 6.
 - Enum additions reported as breaking -> behavior 4.
 - Nested paths not walked -> behavior 6.
+- Release baseline ignored, or the format check inverted -> behaviors 9, 10.
 
-Done when: behaviors pass, both JSON files are committed, `npm run verify` is green.
+Done when: behaviors pass, both JSON files are committed, the release baseline test runs in CI, `npm run verify` is green.
 
 How to verify yourself: add an optional field to `uploads.deleted` locally, run `npm test -- webhook-schemas-contract` (fails with the write hint), then remove a field (fails with `property-removed`); revert.
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
-## T7. Module, data model, endpoint commands and queries
+## T6. Module, data model, endpoint commands and queries
 
-**Branch:** `feat/webhooks-t7-module` · Depends on: T3, T4, T5 · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `feat/webhooks-t6-module` · Depends on: T2, T3, T4 · Status: todo · Who: senior · Estimate: 2.5 days
 
 Why: endpoints are organization data written by admins, so they follow every rule of `AGENTS.md` "Data and organizations": commands with service-mode confirmation, permission, audit, isolation tests. Spec D7, D11, D12. Follow `.agents/skills/gato-new-module/SKILL.md`.
 
@@ -351,13 +319,13 @@ Versions: none (integration branch).
 
 Seams:
 
-- `gato/modules/webhooks.json`: `name: "webhooks"`, `version: "0.1.0"`, `requires: ["jobs", "encryption"]`, `requiresCore` set in T11, files `prisma/schema/webhooks.prisma`, `src/features/webhooks/**`, `src/app/[locale]/(app)/webhooks/**`; `schemaRelations` `Organization` -> `webhookEndpoints WebhookEndpoint[]`, `webhookEvents WebhookEvent[]`, `webhookDeliveries WebhookDelivery[]`, `webhookAttempts WebhookAttempt[]`.
+- `gato/modules/webhooks.json`: `name: "webhooks"`, `version: "0.1.0"`, `requires: ["jobs", "encryption"]`, `requiresCore` set in T10, files `prisma/schema/webhooks.prisma`, `src/features/webhooks/**`, `src/app/[locale]/(app)/webhooks/**`; `schemaRelations` `Organization` -> `webhookEndpoints WebhookEndpoint[]`, `webhookEvents WebhookEvent[]`, `webhookDeliveries WebhookDelivery[]`, `webhookAttempts WebhookAttempt[]`.
 - `prisma/schema/webhooks.prisma` and a migration: the four models of spec D11, ids `@default(uuid(7)) @db.Uuid`, `@@unique([endpointId, eventId, sequence])`, indexes `(organizationId, createdAt)` on each.
 - `src/features/webhooks/module.ts`: `key: "webhooks"`, nav `webhooks.list` (`/webhooks`, icon `webhook`, order 86), `routePrefixes: ["/webhooks"]`, `roles: ["owner", "admin"]`, `permissions: { "webhooks.manage": { defaultRoles: ["owner", "admin"], labelKey: "permissions.manage" } }`, `auditActions` for the nine actions of the Messages table, `commands` (the seven of spec D12).
 - `src/features/webhooks/extension-points.json`: module `experimental`; nav, commands, permission, event `webhooks.endpoint-disabled` (experimental, no `webhook` flag).
 - `src/features/webhooks/events.ts`: `webhooks.endpoint-disabled` `{ endpointId: z.string(), reason: z.enum(["failures", "gone"]) }`.
 - `src/features/webhooks/contracts/webhook.schemas.ts`: `endpointUrlSchema(policy)`, `createEndpointSchema`, `updateEndpointSchema`, `endpointIdSchema`, `deliveryIdSchema` (description 1 to 200 characters, `events` 1 to 50 unique names from `webhookEventNames`).
-- `src/features/webhooks/services/endpoint-secret.ts`: `export async function sealSecret(organizationId: string, secret: string): Promise<string>`; `export async function openSecrets(endpoint: { organizationId: string; secretCiphertext: string; previousSecretCiphertext: string | null; previousSecretExpiresAt: Date | null }, now: Date): Promise<string[]>` (new first; old only before expiry).
+- `src/features/webhooks/services/endpoint-secret.ts`: `export async function sealSecret(organizationId: string, secret: string): Promise<string>`; `export async function openSecrets(endpoint: { organizationId: string; secretCiphertext: string; previousSecretCiphertext: string | null; previousSecretExpiresAt: Date | null }, now: Date): Promise<string[]>` (new first; old only before expiry). One previous slot only: `rotateWebhookSecret` refuses with `webhooks.errors.rotation-pending` while `previousSecretExpiresAt` is in the future, so a second rotation can never cut the first one's 24-hour window short (spec D7).
 - `src/features/webhooks/services/commands/endpoint-commands.ts` (`"use server"`): `createWebhookEndpoint(input, confirmation?)`, `updateWebhookEndpoint`, `setWebhookEndpointEnabled`, `rotateWebhookSecret`, `deleteWebhookEndpoint`, each `runCommand` of a `defineCommand` from spec D12. Limit 10 under `pg_advisory_xact_lock(hashtext(organizationId))` as in `api-key-commands.ts`.
 - `src/features/webhooks/services/queries/endpoint-queries.ts`: `listWebhookEndpoints()`, `getWebhookEndpoint(id)`; return `{ id, url, description, events, enabled, disabledReason, lastSuccessAt, createdAt }`, never ciphertext.
 - `src/features/webhooks/i18n/{en,pl}.json`, `src/features/webhooks/contracts/error-codes.ts`.
@@ -376,6 +344,7 @@ Seams:
 10. `setWebhookEndpointEnabled({ id, enabled: true })` on an endpoint with `consecutiveFailures: 25`, `disabledReason: "failures"` -> `enabled: true`, `consecutiveFailures: 0`, `firstFailureAt: null`, `disabledReason: null`; audit `webhook.endpoint_enabled`.
 11. `listWebhookEndpoints()` result objects have no key containing `secret` or `Ciphertext`.
 12. The module test (`src/features/webhooks/__tests__/module.test.ts`) -> nav, permissions, commands and audit actions match the manifest; `npm run gato -- generate` registers the module.
+13. Repeated rotation: after the rotation of behavior 9 (secret A to B at 10:00), a second `rotateWebhookSecret({ id })` at `2026-12-19T11:00:00Z` -> `{ success: false, code: "webhooks.errors.rotation-pending" }`, message `The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.`; the row is unchanged and `openSecrets(row, 2026-12-19T12:00Z)` still returns `[B, A]`; at `2026-12-20T10:00:01Z` the rotation succeeds (B becomes the previous secret until `2026-12-21T10:00:01.000Z`).
 
 ### Mutations to kill
 
@@ -385,41 +354,43 @@ Seams:
 - Advisory lock removed -> behavior 4 (parallel case).
 - Secret stored in plain text or in the audit row -> behavior 1.
 - Rotation window not 24 h, or old secret returned after expiry -> behavior 9.
+- A second rotation inside the window allowed (it would overwrite the previous slot) -> behavior 13.
 - URL check skipped in `update` -> behavior 2 (repeat for update).
 
 Done when: behaviors pass (8 and 4 as integration tests on two organizations), the migration applies on a fresh `_test` database, the architecture test `server-entrypoints-guard` passes, `npm run verify` is green.
 
-How to verify yourself: `npm run test:integration -- webhooks`; `npm run gato -- generate`; in `npm run dev`, call the create command from a test page or the T9 UI once it lands.
+How to verify yourself: `npm run test:integration -- webhooks`; `npm run gato -- generate`; in `npm run dev`, call the create command from a test page or the T8 UI once it lands.
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
-## T8. Delivery pipeline, auto-disable, resend and test
+## T7. Delivery pipeline, auto-disable, resend and test
 
-**Branch:** `feat/webhooks-t8-delivery` · Depends on: T1, T2, T3, T4, T7 · Status: todo · Who: senior · Estimate: 3 days
+**Branch:** `feat/webhooks-t7-delivery` · Depends on: T1, T2, T3, T6 (and the prerequisite) · Status: todo · Who: senior · Estimate: 3.5 days
 
-Why: this is the part that sends: fan-out per event, one signed POST per endpoint, retries on the shared schedule, a log, and the rules that stop a dead endpoint. Spec D5, D8, D9, D11, D12.
+Why: this is the part that sends: fan-out per event, one signed POST per endpoint, retries on the shared schedule, a log, and the rules that stop a dead endpoint. Spec D5, D8, D9, D11, D12. The queued subscribers below enqueue in the emitter's transaction for events whose emitter passes `tx` (prerequisite, user events T1b); the six events emitted at the better-auth edge keep the gap that spec D2 lists.
 
 Versions: none (integration branch).
 
 Seams:
 
 - `src/features/webhooks/subscribers.ts`: one queued subscriber per name in `webhookEventNames(extensionPoints)`, id `webhooks.fan-out.<event name>`, `queued: { job: "webhooks.fan-out", payload: (event) => ({ eventId: event.id, type: event.name, occurredAt: event.occurredAt, data: event.payload }), jobKey: (event) => "webhooks.fan-out:" + event.id }`.
-- `src/features/webhooks/jobs.ts`: `webhooks.fan-out` (organization, payload `{ eventId: idSchema, type: z.string(), occurredAt: z.string(), data: z.record(z.string(), z.unknown()) }`, attempts 5); `webhooks.deliver` (organization, payload `{ deliveryId: idSchema, attempt: z.number().int().min(1) }`, attempts 1, `timeoutMs` 30 000, `concurrency` 10); `webhooks.prune` (system, `{ days: z.number().int().min(1) }`); schedule `webhooks.prune-daily` (`45 3 * * *`, enabled by default, `{ days: 30 }`).
-- `src/features/webhooks/services/fan-out.ts`: `export async function fanOutWebhookEvent(payload, ctx: OrganizationJobContext): Promise<{ deliveries: number }>` (upsert `WebhookEvent`, `createMany` deliveries with `skipDuplicates`, enqueue `webhooks.deliver` attempt 1 with `jobKey` `<deliveryId>:1`).
+- `src/features/webhooks/jobs.ts`: `webhooks.fan-out` (organization, payload `{ eventId: idSchema, type: z.string(), occurredAt: z.string(), data: z.record(z.string(), z.unknown()) }`, attempts 5); `webhooks.deliver` (organization, payload `{ deliveryId: idSchema, attempt: z.number().int().min(1) }`, attempts 1, `timeoutMs` 30 000, `concurrency` 10); `webhooks.prune` (system, `{ days: z.number().int().min(1) }`); schedule `webhooks.prune-daily` (`45 3 * * *`, enabled by default, `{ days: 30 }`); `webhooks.recover` (system, `{ stalledForMs: z.number().int().min(60_000) }`); schedule `webhooks.recover-stalled` (`*/5 * * * *`, enabled by default, `{ stalledForMs: 600_000 }`).
+- `src/features/webhooks/services/fan-out.ts`: `export async function fanOutWebhookEvent(payload, ctx: OrganizationJobContext): Promise<{ deliveries: number }>` (upsert `WebhookEvent`; select endpoints with `organizationId`, `enabled: true`, `events: { has: type }` and `createdAt: { lte: occurredAt }`, so an endpoint created after the event never receives it; `createMany` deliveries with `skipDuplicates` and `nextAttemptAt: now`; enqueue `webhooks.deliver` attempt 1 with `jobKey` `<deliveryId>:1`).
 - `src/features/webhooks/services/message.ts`: `export function webhookBody(event: { id; type; occurredAt; organizationId; data }): string` (keys in order `id`, `type`, `timestamp`, `organizationId`, `data`); `export const WEBHOOK_MAX_BODY_BYTES = 65_536`.
-- `src/features/webhooks/services/deliver.ts`: `export async function deliverWebhook(payload, ctx, io?: { fetch?: typeof safeFetch; now?: () => Date; random?: () => number }): Promise<DeliveryOutcome>`; `export type DeliveryOutcome = "succeeded" | "retry-scheduled" | "failed" | "canceled" | "endpoint-disabled"`.
+- `src/features/webhooks/services/deliver.ts`: `export async function deliverWebhook(payload, ctx, io?: { fetch?: typeof safeFetch; now?: () => Date; random?: () => number }): Promise<DeliveryOutcome>`; `export type DeliveryOutcome = "succeeded" | "retry-scheduled" | "failed" | "canceled" | "endpoint-disabled" | "stale"`. A job whose `attempt` is not `delivery.attempts + 1`, or whose delivery is no longer `pending`, ends as `stale` without an HTTP call (so a recovered job and a late original never both send). After the HTTP call, one `prisma.$transaction` records the `WebhookAttempt`, updates the delivery (`attempts`, `status`, `nextAttemptAt`, `lastStatusCode`, `lastError`) and the endpoint counters, and enqueues the next attempt with `ctx.enqueue(..., { tx, delayMs, jobKey })`; if that transaction fails, the delivery keeps its old `nextAttemptAt` and the recovery job picks it up.
+- `src/features/webhooks/services/recover.ts`: `export async function recoverStalledDeliveries(input: { stalledForMs: number }, ctx: SystemJobContext): Promise<{ requeued: number }>`: for each organization (the system job's per-organization dispatch), deliveries with `status: "pending"` and `nextAttemptAt < now - stalledForMs`; for each, in one transaction, set `nextAttemptAt: now` and enqueue `webhooks.deliver` `{ deliveryId, attempt: attempts + 1 }` with `jobKey` `<deliveryId>:<attempt>:recovered:<old nextAttemptAt in ms>` (unique per stalled state, so two sweeps do not double-enqueue). Logs the count; writes no audit row.
 - `src/features/webhooks/services/endpoint-health.ts`: `export function shouldAutoDisable(endpoint: { consecutiveFailures: number; lastSuccessAt: Date | null; firstFailureAt: Date | null; createdAt: Date }, now: Date): boolean` (20 failures and 5 days since the later of `lastSuccessAt` and `createdAt`); `export async function disableEndpoint(endpointId, reason: "failures" | "gone", ctx)` (update, cancel pending deliveries, audit `webhook.endpoint_auto_disabled` with `actorUserId: null`, emit `webhooks.endpoint-disabled`, send the email).
 - `src/features/webhooks/emails/endpoint-disabled.tsx`: `defineEmail({ id: "webhooks.endpoint-disabled", props: { description, host, days, error, url } })`; recipients: members of the organization with role `owner` or `admin`.
 - `src/features/webhooks/services/commands/delivery-commands.ts` (`"use server"`): `resendWebhookDelivery({ deliveryId }, confirmation?)`, `sendWebhookTest({ id }, confirmation?)`.
 - `src/features/webhooks/services/queries/delivery-queries.ts`: `listWebhookDeliveries({ endpointId, cursor? })` (50 per page, newest first), `getWebhookDelivery(id)` with attempts.
-- Headers sent: `content-type: application/json`, `user-agent: GatoJS-Webhooks/1`, `webhook-id` (event id; a test message's own id), `webhook-timestamp` (Unix seconds at send), `webhook-signature` (T4).
+- Headers sent: `content-type: application/json`, `user-agent: GatoJS-Webhooks/1`, `webhook-id` (event id; a test message's own id), `webhook-timestamp` (Unix seconds at send), `webhook-signature` (T3).
 
 ### Behaviors
 
 1. Event `uploads.deleted` id `0190a000-0000-7000-8000-000000000001`, `occurredAt` `2026-12-19T10:00:00.000Z`, org `org-1`, payload `{ uploadId: "up-1" }`; endpoint A subscribed to `uploads.deleted`, endpoint B subscribed to `api-keys.created`, endpoint C of `org-2` subscribed to `uploads.deleted` -> exactly one delivery, for A; the body is `{"id":"0190a000-0000-7000-8000-000000000001","type":"uploads.deleted","timestamp":"2026-12-19T10:00:00.000Z","organizationId":"org-1","data":{"uploadId":"up-1"}}`.
 2. The same fan-out payload run twice -> still one `WebhookEvent` and one delivery for A (idempotent).
 3. Fake `safeFetch` answering `204` at `now` `2026-12-19T10:00:05Z` -> outcome `succeeded`; delivery `status: "succeeded"`, `attempts: 1`, `lastStatusCode: 204`; endpoint `consecutiveFailures: 0`, `lastSuccessAt` set; headers include `webhook-id: 0190a000-0000-7000-8000-000000000001`, `webhook-timestamp: "1797674405"`, and a `webhook-signature` that `verifyWebhook` accepts with the endpoint's secret.
-4. Fake answering `500` on attempt 1, `random: () => 0.5` -> outcome `retry-scheduled`; `ctx.enqueue("webhooks.deliver", { deliveryId, attempt: 2 }, { delayMs: 5000, jobKey: "<deliveryId>:2" })`; one `WebhookAttempt` `{ number: 1, statusCode: 500, error: "http-status" }`; endpoint `consecutiveFailures: 1`.
+4. Fake answering `500` on attempt 1, `random: () => 0.5`, `now` `2026-12-19T10:00:05Z` -> outcome `retry-scheduled`; `ctx.enqueue("webhooks.deliver", { deliveryId, attempt: 2 }, { tx: <the transaction>, delayMs: 5000, jobKey: "<deliveryId>:2" })`; one `WebhookAttempt` `{ number: 1, statusCode: 500, error: "http-status" }`; delivery `nextAttemptAt` `2026-12-19T10:00:10.000Z`; endpoint `consecutiveFailures: 1`.
 5. Fake answering `500` on attempt 10 -> outcome `failed`, no enqueue, delivery `status: "failed"`.
 6. `302` -> attempt recorded `error: "redirect"`, retried; `SafeFetchError` `blocked-address` -> outcome `failed` at once (no retry), `lastError: "blocked-address"`; `timeout` -> retried.
 7. `410` -> outcome `endpoint-disabled`; endpoint `enabled: false`, `disabledReason: "gone"`; other pending deliveries of the endpoint `canceled`; one email to each owner and admin of `org-1` (assert with `captureMail()`: two recipients for an organization with one owner and one admin, none to a member).
@@ -432,6 +403,9 @@ Seams:
 14. End to end (integration, real Postgres and Redis, a local receiver on `127.0.0.1` reached with a test policy `allowPrivateNetworks` plus a test-only loopback override): `api-keys.create` in `org-1` with an endpoint on `api-keys.created` -> the receiver gets one POST within 10 s whose signature verifies; `org-2`'s endpoint gets nothing.
 15. `webhooks.prune` with `days: 30` at `2027-01-20` -> deletes events, deliveries and attempts created before `2026-12-21`, keeps newer ones, across organizations through the system job's per-organization dispatch.
 16. No log line, audit row or job payload produced in behaviors 3 to 13 contains the endpoint secret (search the captured logger output and outbox rows for the plaintext).
+17. Endpoint D of `org-1`, subscribed to `uploads.deleted`, with `createdAt` `2026-12-19T10:00:01.000Z` (one second after the event's `occurredAt`) -> no delivery for D; endpoint A of behavior 1 (created `2026-12-18`) still gets one.
+18. As behavior 4, with `ctx.enqueue` throwing inside the transaction -> the job throws; no `WebhookAttempt` row, delivery `attempts: 0`, `nextAttemptAt` unchanged. `recoverStalledDeliveries({ stalledForMs: 600000 })` 11 minutes later -> `{ requeued: 1 }`, one enqueue of `{ deliveryId, attempt: 1 }` with `jobKey` `<deliveryId>:1:recovered:<old nextAttemptAt in ms>`; a second sweep at once -> `{ requeued: 0 }`. A delivery that is `succeeded`, `failed` or `canceled`, or whose `nextAttemptAt` is 5 minutes old -> not requeued.
+19. A `webhooks.deliver` job for attempt 2 when the delivery already has `attempts: 2` -> outcome `stale`, no HTTP call, no row written.
 
 ### Mutations to kill
 
@@ -440,6 +414,9 @@ Seams:
 - Signature over a different body than the one sent -> behavior 3.
 - Retry delay not from `retryDelayMs`, or `jobKey` without the attempt -> behavior 4.
 - Last attempt retried -> behavior 5.
+- `createdAt <= occurredAt` filter removed from fan-out -> behavior 17.
+- Next attempt enqueued outside the attempt's transaction, or the recovery query ignoring `status` or `stalledForMs` -> behavior 18.
+- Attempt-number check removed (a recovered and an original job both send) -> behavior 19.
 - `blocked-address` retried, or `3xx` treated as success -> behavior 6.
 - `410` not disabling -> behavior 7.
 - Either auto-disable condition dropped -> behavior 8.
@@ -453,9 +430,9 @@ How to verify yourself: run `npm run dev:local`, start a receiver (`npx http-ech
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
-## T9. Webhooks pages
+## T8. Webhooks pages
 
-**Branch:** `feat/webhooks-t9-ui` · Depends on: T7, T8 · Status: todo · Who: junior with senior review · Estimate: 2 days
+**Branch:** `feat/webhooks-t8-ui` · Depends on: T6, T7 · Status: todo · Who: junior with senior review · Estimate: 2 days
 
 Why: admins manage endpoints and read the delivery log without database access. Spec D13.
 
@@ -490,24 +467,23 @@ How to verify yourself: `npm run dev`, sign in as the owner, open `/webhooks`.
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-ui-screenshots` skills.
 
-## T10. ADR-106, amendments, AGENTS.md, skills
+## T9. ADR-106, amendments, AGENTS.md, skills
 
-**Branch:** `docs/webhooks-t10-adr` · Depends on: T8 · Status: todo · Who: junior · Estimate: 1 day
+**Branch:** `docs/webhooks-t9-adr` · Depends on: T7 · Status: todo · Who: junior · Estimate: 1 day
 
-Why: the next developer must find the rules (who may add a URL, what the guard blocks, how payloads may change) without reading the code. Spec D2, D6, D10, D16.
+Why: the next developer must find the rules (who may add a URL, what the guard blocks, how payloads may change) without reading the code. Spec D2, D6, D10, D16. The ADR-61 and ADR-74 amendments for the transactional emit are written by user events T1b, not here.
 
 Versions: none (integration branch).
 
 Seams:
 
-- `docs/adrs/106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md` (from `docs/adrs/TEMPLATE.md`): D3 to D12 decisions, rejected alternatives, the better-auth edge gap of D2.
+- `docs/adrs/106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md` (from `docs/adrs/TEMPLATE.md`): D3 to D12 decisions, rejected alternatives, and the better-auth edge gap of D2 with the six affected webhook events named (`organizations.member-added`, `organizations.member-removed`, `organizations.member-role-changed`, `users.invited`, `users.invitation-accepted`, `users.invitation-canceled`).
 - `docs/adrs/66-*.md`: section "Amendment: webhooks" (D10 text: configured endpoints plus admin-registered URLs when the module is enabled, worker only, outbound guard, `security.outbound`, the default install's sealed run unchanged, a webhook leg of the egress check as follow-up).
-- `docs/adrs/61-*.md`: section "Amendment: event identity and transactional emit" (`id`, `occurredAt`, `emit(..., { tx })`, `afterCommit`, the `webhook` flag and the additive payload rule).
+- `docs/adrs/61-*.md`: section "Amendment: event identity and webhook events" (`id`, `occurredAt`, the `webhook` flag and the additive payload rule); it follows the "Amendment: transactional emit" section that user events T1b adds.
 - `docs/adrs/README.md` index line.
 - `AGENTS.md` Task Router: one row "Outbound webhooks (`webhooks` module)" pointing to `src/features/webhooks/`, `src/shared/lib/outbound/`, `src/shared/lib/signing/` and the docs page; one line in "Data and organizations" is not needed (the existing rules cover it). Do not run Prettier on `AGENTS.md`; the instruction budget test (`npm run gato -- doctor --agents`) must stay green.
 - `.agents/skills/gato-extend/SKILL.md`: "Publish an event as a webhook" (add `"webhook": true`, run the schema snapshot write, the additive rule).
 - `.agents/skills/gato-security-review/SKILL.md` section 9: name `safeFetch` and `checkOutboundUrl` as the required path for any user-supplied destination.
-- `docs/19b-jobs-module-usage.md` (or the current jobs usage doc): the transactional emit replaces "enqueue it yourself with `tx`".
 
 ### Behaviors
 
@@ -517,7 +493,7 @@ Seams:
 
 ### Mutations to kill
 
-- None (documentation); the reviewer checks that every rule in ADR-106 matches a test named in T3 to T8.
+- None (documentation); the reviewer checks that every rule in ADR-106 matches a test named in T2 to T7.
 
 Done when: the documents are merged into `feat/webhooks`, `npm run verify` is green.
 
@@ -525,9 +501,9 @@ How to verify yourself: read ADR-106 next to spec D3 to D12; run `npm run gato -
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
-## T11. Versions, `gatoFormat`, release note, reviews, PR to `main`
+## T10. Versions, `gatoFormat`, release note, reviews, PR to `main`
 
-**Branch:** `chore/webhooks-t11-release` · Depends on: T1 to T10 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `chore/webhooks-t10-release` · Depends on: T1 to T9 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
 
 Why: an integration branch bumps versions once (ADR-87). Spec D16.
 
@@ -536,7 +512,7 @@ Versions: see "Versions" below.
 Seams:
 
 - `gato/modules/core.json`, `gato/modules/webhooks.json` (`requiresCore`), `gato/modules/api-keys.json`, `gato/modules/uploads.json`, `packages/gato-cli/package.json`, `gato/gato.json` (`gatoFormat`), release note under `gato/release/`.
-- Release note lines: new optional module `webhooks` (`gato add webhooks`, needs `jobs` and `encryption`); every event now has `id` and `occurredAt`; commands may pass `{ tx }` to `emit`; `security.outbound` in `src/gato.config.ts`; the `Webhook` column in `EXTENSION_POINTS.md`; the 11 webhook events and the additive payload rule; ADR-66 amendment in one sentence.
+- Release note lines: new optional module `webhooks` (`gato add webhooks`, needs `jobs` and `encryption`); every event now has `id` and `occurredAt`; `security.outbound` in `src/gato.config.ts`; the `Webhook` column in `EXTENSION_POINTS.md`; the 11 webhook events and the additive payload rule; the six events emitted at the better-auth edge are not durable from the write (one sentence, link to ADR-106); ADR-66 amendment in one sentence.
 
 ### Behaviors
 
@@ -554,9 +530,9 @@ How to verify yourself: `npm run verify`; `npm run test:integration`; `npm run t
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:gate`; the `gato-code-review` and `gato-security-review` skills.
 
-## T12. gatojs-docs and gatojs-website
+## T11. gatojs-docs and gatojs-website
 
-**Branch:** in the gatojs-docs and gatojs-website repositories · Depends on: T11 merged · Status: todo · Who: junior · Estimate: 1 day
+**Branch:** in the gatojs-docs and gatojs-website repositories · Depends on: T10 merged · Status: todo · Who: junior · Estimate: 1 day
 
 Why: users learn features from the docs site, which describes the latest version.
 
@@ -566,23 +542,23 @@ Why: users learn features from the docs site, which describes the latest version
 
 Done when: both PRs are merged; links from `AGENTS.md` resolve.
 
-## Versions (the one bump, in T11)
+## Versions (the one bump, in T10)
 
-| Package or module                                                    | From      | To                    | Why                                                                                                                                             |
-| -------------------------------------------------------------------- | --------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| core                                                                 | 0.75.0    | 0.76.0 (or next free) | event `id`/`occurredAt`, transactional emit, `src/shared/lib/outbound/`, `src/shared/lib/signing/`, `security.outbound`, `webhook` catalog type |
-| `webhooks`                                                           | new       | 0.1.0                 | the module, `experimental`, `requires: ["jobs", "encryption"]`, `requiresCore` = the core version above                                         |
-| `api-keys`                                                           | 0.9.0     | 0.9.1                 | commands pass `tx`; `webhook: true` on three events                                                                                             |
-| `uploads`                                                            | 0.11.0    | 0.11.1                | `uploads.delete` passes `tx`; `webhook: true` on `uploads.deleted`                                                                              |
-| `packages/gato-cli`                                                  | 0.36.0    | 0.37.0 (or next)      | `webhook` and `webhookDeprecated` in the catalog generator and the Markdown column                                                              |
-| `gatoFormat`                                                         | 21        | 22 (or next)          | the generated catalog's shape changes                                                                                                           |
-| `jobs`, `encryption`, `audit-logs`, `@gatojs/env`, `create-gato-app` | unchanged | unchanged             | no change expected; `create-gato-app` gets no wizard choice in this release                                                                     |
+| Package or module                                                    | From      | To                    | Why                                                                                                                         |
+| -------------------------------------------------------------------- | --------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| core                                                                 | 0.75.0    | 0.76.0 (or next free) | event `id`/`occurredAt`, `src/shared/lib/outbound/`, `src/shared/lib/signing/`, `security.outbound`, `webhook` catalog type |
+| `webhooks`                                                           | new       | 0.1.0                 | the module, `experimental`, `requires: ["jobs", "encryption"]`, `requiresCore` = the core version above                     |
+| `api-keys`                                                           | 0.9.0     | 0.9.1                 | `webhook: true` on three events (their commands pass `tx` since the user events release)                                    |
+| `uploads`                                                            | 0.11.0    | 0.11.1                | `webhook: true` on `uploads.deleted` (`uploads.delete` passes `tx` since the user events release)                           |
+| `packages/gato-cli`                                                  | 0.36.0    | 0.37.0 (or next)      | `webhook` and `webhookDeprecated` in the catalog generator and the Markdown column                                          |
+| `gatoFormat`                                                         | 21        | 22 (or next)          | the generated catalog's shape changes                                                                                       |
+| `jobs`, `encryption`, `audit-logs`, `@gatojs/env`, `create-gato-app` | unchanged | unchanged             | no change expected; `create-gato-app` gets no wizard choice in this release                                                 |
 
-ADRs: ADR-106 (new), ADR-66 amendment, ADR-61 amendment, all in T10.
+ADRs: ADR-106 (new), ADR-66 amendment, ADR-61 amendment (event identity and webhook events), all in T9. The ADR-61 and ADR-74 amendments for the transactional emit belong to the user events plan (T1b).
 
 ## Open questions
 
-The plan follows the spec's recommendations for spec open questions 1 to 7. Plan-specific:
+All answered by the owner on 2026-12-19. Spec open questions 1 to 7: see the spec (all as recommended, except question 2: the transactional emit moved to the user events plan as T1b). Plan-specific:
 
-1. [open] Should T2 convert only the commands that emit webhook events (six commands), or every command that emits an event? Recommendation: only those six now; the rest when they gain a queued subscriber, to keep T2 reviewable.
-2. [open] Should the webhooks module ship as `experimental` in 0.1.0 (the catalog label), so its own commands and the `webhooks.endpoint-disabled` event may still change? Recommendation: yes; the public promise is the message format and the 11 payloads, which are covered by the snapshot from the first release.
+1. [answered 2026-12-19: as recommended, and the scope moves with the task] Should the transactional emit convert only the commands that emit webhook events (six commands), or every command that emits an event? Answer: only those six (`api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete`, `organizations.update-timezone`, `users.invite`); the scope moved with the task to user events T1b, where the new user-event emitters of its T3 pass `tx` too. The rest convert when they gain a queued subscriber.
+2. [answered 2026-12-19: yes] Should the webhooks module ship as `experimental` in 0.1.0 (the catalog label), so its own commands and the `webhooks.endpoint-disabled` event may still change? Answer: yes; the public promise is the message format and the 11 payloads, which are covered by the snapshot and the release baseline from the first release.
