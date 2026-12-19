@@ -17,8 +17,7 @@ The order follows the rule "refuse before anything is written":
 
 1. **Checks the flags, the directory and the project name.** The last segment of `<dir>` becomes the project
    name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters; a wrong name gets a
-   suggestion such as `Try: my-app`); the directory must be missing or empty (`.DS_Store`, `Thumbs.db`, `.idea` and
-   `.vscode` do not count). `--title` and `--admin-email` are validated here.
+   suggestion such as `Try: my-app`); the directory must be missing or empty. `--title` and `--admin-email` are validated here.
 2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the highest `v<x.y.z>` tag of `webamigos/gatojs`) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
    whether Node is too old, an unsupported odd-numbered release line, or too new. `--yes` does not bypass it;

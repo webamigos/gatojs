@@ -26,6 +26,7 @@ npm run dev
 ```
 
 A new project's languages: `npm create gato-app` takes `--locales <codes>` and `--default-locale <code>` (only `en` by default); later `npx gato locales <codes>`.
+Working in the GatoJS repository itself? Use `npm run gato -- <command>` there; the workspace CLI is not installed as a binary.
 
 One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
 
