@@ -3,7 +3,6 @@ import {
   resolveMailConfig,
   type EnvCheckOptions,
   type EnvSource,
-  type MailProvider,
   type StartupIo,
   type TargetEnv,
 } from "@gatojs/env";
@@ -13,7 +12,7 @@ import type { AuthSettings } from "@/shared/lib/modules/gato-config-auth";
 export interface AuthStartupInput {
   settings: AuthSettings;
   targetEnv: TargetEnv;
-  mailProvider: MailProvider | null;
+  mailProvider: ReturnType<typeof resolveMailConfig>["provider"] | null;
   publicSignup: boolean;
   multiOrg: boolean;
 }
@@ -66,7 +65,7 @@ export function verifyAuthOnStartup(input: {
   const { errors, warnings } = authStartupFindings({
     settings: input.settings,
     targetEnv: checked.env.TARGET_ENV,
-    mailProvider: mail.provider === "transport" ? null : mail.provider,
+    mailProvider: mail.provider,
     publicSignup: checked.env.AUTH_PUBLIC_SIGNUP,
     multiOrg: checked.env.MULTI_ORG,
   });
@@ -74,7 +73,9 @@ export function verifyAuthOnStartup(input: {
     input.io.warn(warning);
   }
   if (errors.length > 0) {
-    input.io.error(errors.join("\n"));
+    for (const error of errors) {
+      input.io.error(error);
+    }
     input.io.exit(1);
   }
 }
