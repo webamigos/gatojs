@@ -73,6 +73,12 @@
       "instruction": "Kliknij poniższy przycisk, aby ustawić nowe hasło:",
       "button": "Zresetuj hasło",
       "footer": "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin."
+    },
+    "email-verification": {
+      "subject": "Potwierdź adres e-mail",
+      "intro": "Potwierdź, że ten adres należy do Ciebie, aby dokończyć zakładanie konta.",
+      "button": "Potwierdź adres e-mail",
+      "footer": "Jeśli nie zakładasz konta, zignoruj tę wiadomość. Link wygasa po 24 godzinach."
     }
   },
   "sign-in-methods-title": "Metody logowania",
@@ -84,5 +90,10 @@
   "error-disconnect": "Nie udało się odłączyć metody logowania.",
   "error-connect": "Nie udało się połączyć metody logowania.",
   "error-signup-field-invalid": "Sprawdź to pole",
-  "error-consent-outdated": "Warunki zmieniły się od otwarcia tej strony. Odśwież stronę i zaakceptuj aktualną wersję."
+  "error-consent-outdated": "Warunki zmieniły się od otwarcia tej strony. Odśwież stronę i zaakceptuj aktualną wersję.",
+  "verify-email-sent": "Wysłaliśmy link potwierdzający na adres {email}. Otwórz go, aby dokończyć rejestrację.",
+  "verify-email-resend": "Wyślij link ponownie",
+  "verify-email-resent": "Jeśli konto wymaga potwierdzenia, wysłaliśmy nowy link.",
+  "email-verified": "Adres e-mail potwierdzony. Możesz się zalogować.",
+  "error-verify-link-invalid": "Link potwierdzający jest nieprawidłowy albo wygasł. Zaloguj się, aby dostać nowy."
 }

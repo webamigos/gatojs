@@ -71,6 +71,10 @@
     "auth.password-reset": {
       "stability": "stable",
       "description": "Password reset email with the reset link"
+    },
+    "auth.email-verification": {
+      "stability": "experimental",
+      "description": "Email address confirmation with the verification link, sent when auth.emailVerification is \"required\""
     }
   }
 }

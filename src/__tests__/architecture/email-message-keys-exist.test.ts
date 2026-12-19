@@ -390,6 +390,7 @@ describe("repository email templates", () => {
     });
 
     expect(files.map((file) => file.id).sort()).toEqual([
+      "auth.email-verification",
       "auth.password-reset",
       "organizations.invitation",
       "users.impersonation-notice",

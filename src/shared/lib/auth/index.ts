@@ -28,7 +28,14 @@ import {
   targetRoleOf,
 } from "./admin-guard";
 import { isRedisConfigured } from "@/shared/lib/redis/client";
-import { createSharedRateLimitStorage } from "./rate-limit-config";
+import {
+  AUTH_RATE_LIMIT_RULES,
+  createSharedRateLimitStorage,
+} from "./rate-limit-config";
+import {
+  EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
+  withVerifiedCallback,
+} from "./email-verification";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { requiresAuthoritativeSession } from "./session-gate";
@@ -153,6 +160,8 @@ function signupFieldsOfBody(body: unknown): unknown {
 
 const appUrl = env.APP_URL.replace(/\/$/, "");
 
+const verificationRequired = authSettings.emailVerification === "required";
+
 const validateSocialLink = validateSocialUserInfo(
   authSettings.socialSignInForSuperadmin,
 );
@@ -181,12 +190,36 @@ export const auth = betterAuth({
       (await refuseUnverifiedSocialSignup(data, context)) ??
       validateSocialLink(data, context),
   },
-  ...(isRedisConfigured()
-    ? { rateLimit: { customStorage: createSharedRateLimitStorage() } }
+  rateLimit: {
+    customRules: AUTH_RATE_LIMIT_RULES,
+    ...(isRedisConfigured()
+      ? { customStorage: createSharedRateLimitStorage() }
+      : {}),
+  },
+  ...(verificationRequired
+    ? {
+        emailVerification: {
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: false,
+          expiresIn: EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
+          async sendVerificationEmail({ user, url }, request) {
+            await sendCoreMail(request, (mail, emails, locale) =>
+              mail.sendEmail({
+                template: emails.emailVerificationEmail,
+                to: user.email,
+                props: { verifyUrl: withVerifiedCallback(url) },
+                locale,
+              }),
+            );
+          },
+        },
+      }
     : {}),
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
+    requireEmailVerification: verificationRequired,
     minPasswordLength: authSettings.passwordMinLength,
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
