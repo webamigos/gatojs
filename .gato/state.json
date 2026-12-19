@@ -472,13 +472,19 @@
         "requires": [],
         "requiresCore": ">=0.72.0",
         "files": [
+          "prisma/schema/legal.prisma",
           "src/features/legal/**",
           "src/app/[locale]/(legal)/**"
         ],
         "dependencies": {},
         "devDependencies": {},
         "env": [],
-        "schemaRelations": [],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "legalTermsAcceptances LegalTermsAcceptance[]"
+          }
+        ],
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,

@@ -24,5 +24,7 @@
   "category-marketing": "Marketing",
   "category-marketing-description": "Measure and personalise advertising.",
   "change-cookie-settings": "Change cookie settings",
-  "footer-label": "Legal"
+  "footer-label": "Legal",
+  "signup-terms-label": "I accept the <terms>terms of service</terms>",
+  "signup-terms-required": "Accept the terms of service to sign up"
 }

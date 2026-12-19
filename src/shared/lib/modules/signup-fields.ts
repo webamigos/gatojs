@@ -36,6 +36,16 @@ export class SignupFieldDefinitionError extends Error {
   }
 }
 
+const LABEL_SUFFIX = "-label";
+
+export function signupFieldRequiredMessageKey(
+  field: SignupFieldDefinition,
+): string | undefined {
+  return field.label.endsWith(LABEL_SUFFIX)
+    ? `${field.label.slice(0, -LABEL_SUFFIX.length)}-required`
+    : undefined;
+}
+
 export function defineSignupFields(
   fields: readonly SignupFieldDefinition[],
 ): readonly SignupFieldDefinition[] {
