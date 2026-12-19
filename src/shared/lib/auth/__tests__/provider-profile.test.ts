@@ -5,7 +5,7 @@ import { normalizeProviderProfile } from "../provider-profile";
 const EMAIL = "ada@example.com";
 const IMAGE = "https://img.example.com/a.png";
 const CONTROL_CHARACTER = /\p{Cc}/u;
-const CONTROL_OR_FORMAT_CHARACTER = /[\p{Cc}\p{Cf}]/u;
+const FORBIDDEN_NAME_CHARACTER = /(?![\u200C\u200D])[\p{Cc}\p{Cf}]/u;
 
 const nameCharacter = fc.oneof(
   fc.string({ unit: "binary", minLength: 1, maxLength: 1 }),
@@ -18,6 +18,8 @@ const nameCharacter = fc.oneof(
     "\u2066",
     "\u00AD",
     "\uFEFF",
+    "\u200C",
+    "\u200D",
     "a",
   ),
 );
@@ -74,6 +76,26 @@ describe("normalizeProviderProfile name", () => {
     expect(
       normalizeProviderProfile({ name, email: EMAIL, image: null }).name,
     ).toBe("Ada Lovelace");
+  });
+
+  it("keeps a zero-width non-joiner inside a Persian name", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "علی\u200Cرضا",
+        email: EMAIL,
+        image: null,
+      }).name,
+    ).toBe("علی\u200Cرضا");
+  });
+
+  it("keeps a zero-width joiner inside an emoji sequence", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "👩\u200D💻 Ada",
+        email: EMAIL,
+        image: null,
+      }).name,
+    ).toBe("👩\u200D💻 Ada");
   });
 
   it("falls back to the email local part for a name made only of format characters", () => {
@@ -227,7 +249,7 @@ describe("normalizeProviderProfile invariants", () => {
     (name, image, email) => {
       const result = normalizeProviderProfile({ name, email, image });
 
-      expect(CONTROL_OR_FORMAT_CHARACTER.test(result.name)).toBe(false);
+      expect(FORBIDDEN_NAME_CHARACTER.test(result.name)).toBe(false);
       expect(result.name.length).toBeLessThanOrEqual(100);
       expect(result.name.trim()).toBe(result.name);
       if (result.image !== null) {

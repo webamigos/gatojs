@@ -56,7 +56,7 @@ const visibleCharacter = fc.constantFrom(
 
 const characterWithoutControl = fc
   .string({ unit: "binary", minLength: 1, maxLength: 1 })
-  .filter((value) => !/[\p{Cc}\p{Cf}]/u.test(value));
+  .filter((value) => !/(?![\u200C\u200D])[\p{Cc}\p{Cf}]/u.test(value));
 
 const nameWithoutControl = fc
   .string({ unit: characterWithoutControl, minLength: 1, maxLength: 100 })
@@ -206,6 +206,14 @@ describe("userNameSchema", () => {
 
   it("refuses a name with a line break inside", () => {
     expect(userNameSchema.safeParse("Ann\nBob").success).toBe(false);
+  });
+
+  it("accepts a Persian name with a zero-width non-joiner", () => {
+    expect(userNameSchema.parse("علی\u200Cرضا")).toBe("علی\u200Cرضا");
+  });
+
+  it("accepts a name with an emoji sequence joined by a zero-width joiner", () => {
+    expect(userNameSchema.parse("👩\u200D💻 Ada")).toBe("👩\u200D💻 Ada");
   });
 
   it("refuses a name with a right-to-left override inside", () => {
