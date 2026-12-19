@@ -38,6 +38,15 @@ import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import { profileRulesPlugin } from "./profile-rules-plugin";
 import { readImpersonationStart } from "./impersonation-start-scope";
+import { ACCOUNT_OPTIONS } from "./account-linking";
+import { configuredSocialProviders } from "./social-provider-credentials";
+import { buildSocialProviders } from "./social-providers";
+import { beforeSocialSignIn } from "./social-sign-in-hook";
+import {
+  assertSocialSessionAllowed,
+  validateSocialUserInfo,
+} from "./superadmin-social";
+import { socialProviderEnvNames } from "@/shared/lib/modules/gato-config-auth";
 import {
   assertEmailSignupAdmitted,
   userCreateAfter,
@@ -111,6 +120,26 @@ async function sendCoreMail(
 
 const authSettings = resolveAuthSettings(gatoConfig);
 
+function stringOrUndefined(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+// WHY: provider keys are not part of the parsed env schema, so a key missing there is read from the process.
+function socialProviderKeys(): Record<string, string | undefined> {
+  const parsed = env as unknown as Record<string, unknown>;
+  const names = authSettings.socialProviders.flatMap(({ id }) =>
+    Object.values(socialProviderEnvNames(id)),
+  );
+  return Object.fromEntries(
+    names.map((name) => [
+      name,
+      stringOrUndefined(parsed[name]) ?? process.env[name],
+    ]),
+  );
+}
+
+const appUrl = env.APP_URL.replace(/\/$/, "");
+
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.APP_URL,
@@ -121,6 +150,19 @@ export const auth = betterAuth({
     database: {
       generateId: "uuid",
     },
+    disableOriginCheck: false,
+  },
+  onAPIError: { errorURL: `${appUrl}/sign-in` },
+  socialProviders: buildSocialProviders({
+    settings: authSettings,
+    credentials: configuredSocialProviders(authSettings, socialProviderKeys()),
+    requiredSignupField: false,
+  }),
+  account: ACCOUNT_OPTIONS,
+  user: {
+    validateUserInfo: validateSocialUserInfo(
+      authSettings.socialSignInForSuperadmin,
+    ),
   },
   ...(isRedisConfigured()
     ? { rateLimit: { customStorage: createSharedRateLimitStorage() } }
@@ -157,9 +199,13 @@ export const auth = betterAuth({
         ctx.body,
         ctx.query,
       );
-      await assertNotImpersonating(ctx.path, ctx.body, () =>
-        getAuthoritativeSessionFromCtx(ctx),
+      await assertNotImpersonating(
+        ctx.path,
+        ctx.body,
+        () => getAuthoritativeSessionFromCtx(ctx),
+        (url) => ctx.redirect(url),
       );
+      await beforeSocialSignIn(ctx);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {
@@ -212,7 +258,12 @@ export const auth = betterAuth({
         },
       },
       create: {
-        before: async (session) => {
+        before: async (session, context?: GenericEndpointContext | null) => {
+          await assertSocialSessionAllowed({
+            path: context?.path,
+            userId: session.userId,
+            allowSuperadmin: authSettings.socialSignInForSuperadmin,
+          });
           const start = readImpersonationStart();
           const impersonating =
             "impersonatedBy" in session && Boolean(session.impersonatedBy);
