@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider, useFormatter } from "next-intl";
+import { useFormatter } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TestIntlProvider } from "@/test/intl";
 
 type RequestConfig = (input: {
   requestLocale: Promise<string | undefined>;
@@ -52,30 +53,22 @@ function NewYearClock() {
 }
 
 describe("request config time zone in the client provider", () => {
-  it("formats dates in the project time zone without an environment fallback error", async () => {
+  it("formats dates in the project time zone without an intl error", async () => {
     const config = await loadRequestConfig("Asia/Tokyo");
     const requestConfig = await config({
       requestLocale: Promise.resolve("en"),
     });
-    const onError = vi.fn();
 
     render(
-      <NextIntlClientProvider
+      <TestIntlProvider
         locale={requestConfig.locale}
         messages={requestConfig.messages}
         timeZone={requestConfig.timeZone}
-        onError={onError}
       >
         <NewYearClock />
-      </NextIntlClientProvider>,
+      </TestIntlProvider>,
     );
 
     expect(screen.getByText("09:00")).toBeInTheDocument();
-    expect(
-      onError.mock.calls.some(
-        ([error]) =>
-          (error as { code?: string }).code === "ENVIRONMENT_FALLBACK",
-      ),
-    ).toBe(false);
   });
 });
