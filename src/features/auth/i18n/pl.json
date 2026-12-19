@@ -74,5 +74,13 @@
       "button": "Zresetuj hasło",
       "footer": "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin."
     }
-  }
+  },
+  "sign-in-methods-title": "Metody logowania",
+  "sign-in-methods-description": "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.",
+  "password-method": "Hasło",
+  "connect": "Połącz",
+  "disconnect": "Odłącz",
+  "last-method-hint": "Nie możesz odłączyć jedynej metody logowania.",
+  "error-disconnect": "Nie udało się odłączyć metody logowania.",
+  "error-connect": "Nie udało się połączyć metody logowania."
 }

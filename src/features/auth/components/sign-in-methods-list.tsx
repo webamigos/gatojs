@@ -1,0 +1,121 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/routing";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/shared/lib/auth/client";
+
+const PASSWORD_PROVIDER_ID = "credential";
+
+interface Method {
+  providerId: string;
+  accountId: string;
+  label: string;
+}
+
+interface SignInMethodsListProps {
+  methods: readonly Method[];
+  available: readonly { id: string; label: string }[];
+  canConnect: boolean;
+  impersonating: boolean;
+}
+
+export function SignInMethodsList({
+  methods,
+  available,
+  canConnect,
+  impersonating,
+}: SignInMethodsListProps): ReactNode {
+  const t = useTranslations("auth");
+  const router = useRouter();
+  const [pending, setPending] = useState<string | null>(null);
+
+  const isOnlyMethod = methods.length === 1;
+  const showHint =
+    isOnlyMethod &&
+    methods[0]?.providerId !== PASSWORD_PROVIDER_ID &&
+    !impersonating;
+
+  async function connect(provider: string) {
+    setPending(provider);
+    const result = await authClient.linkSocial({
+      provider,
+      callbackURL: "/account",
+    });
+    setPending(null);
+    if (result.error) {
+      toast.error(t("error-connect"));
+    }
+  }
+
+  async function disconnect(accountId: string) {
+    setPending(accountId);
+    const result = await authClient.unlinkAccount({ accountId });
+    setPending(null);
+    if (result.error) {
+      toast.error(t("error-disconnect"));
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y rounded-md border">
+        {methods.map((method) => {
+          const removable =
+            method.providerId !== PASSWORD_PROVIDER_ID &&
+            !isOnlyMethod &&
+            !impersonating;
+          return (
+            <li
+              key={method.accountId}
+              className="flex items-center justify-between gap-3 p-3"
+            >
+              <span className="text-sm font-medium">
+                {method.providerId === PASSWORD_PROVIDER_ID
+                  ? t("password-method")
+                  : method.label}
+              </span>
+              {removable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pending !== null}
+                  onClick={() => disconnect(method.accountId)}
+                >
+                  {t("disconnect")}
+                </Button>
+              ) : null}
+            </li>
+          );
+        })}
+        {available.map((provider) => (
+          <li
+            key={provider.id}
+            className="flex items-center justify-between gap-3 p-3"
+          >
+            <span className="text-sm font-medium">{provider.label}</span>
+            {canConnect && !impersonating ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending !== null}
+                onClick={() => connect(provider.id)}
+              >
+                {t("connect")}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {showHint ? (
+        <p className="text-xs text-muted-foreground">{t("last-method-hint")}</p>
+      ) : null}
+    </div>
+  );
+}
