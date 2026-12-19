@@ -194,6 +194,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `auth.email-verification` | auth | experimental | Email address confirmation with the verification link, sent when auth.emailVerification is "required" |
 | `auth.password-reset` | auth | stable | Password reset email with the reset link |
 | `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |

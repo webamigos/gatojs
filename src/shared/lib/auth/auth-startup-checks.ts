@@ -1,0 +1,80 @@
+import {
+  checkEnv,
+  resolveMailConfig,
+  type EnvCheckOptions,
+  type EnvSource,
+  type MailProvider,
+  type StartupIo,
+  type TargetEnv,
+} from "@gatojs/env";
+import type { z } from "zod";
+import type { AuthSettings } from "@/shared/lib/modules/gato-config-auth";
+
+export interface AuthStartupInput {
+  settings: AuthSettings;
+  targetEnv: TargetEnv;
+  mailProvider: MailProvider | null;
+  publicSignup: boolean;
+  multiOrg: boolean;
+}
+
+export interface AuthStartupFindings {
+  errors: string[];
+  warnings: string[];
+}
+
+const MAIL_NEVER_ARRIVES =
+  'auth.emailVerification is "required" but MAIL_PROVIDER is console: verification mail would never arrive';
+const OPEN_SIGNUP_GAP =
+  'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
+
+export function authStartupFindings(
+  input: AuthStartupInput,
+): AuthStartupFindings {
+  const findings: AuthStartupFindings = { errors: [], warnings: [] };
+  const production = input.targetEnv === "production";
+  if (!production && input.targetEnv !== "staging") {
+    return findings;
+  }
+  const required = input.settings.emailVerification === "required";
+  if (required && input.mailProvider === "console") {
+    (production ? findings.errors : findings.warnings).push(MAIL_NEVER_ARRIVES);
+  }
+  if (!required && input.publicSignup && input.multiOrg) {
+    findings.warnings.push(OPEN_SIGNUP_GAP);
+  }
+  return findings;
+}
+
+const NEXT_PRODUCTION_BUILD_PHASE = "phase-production-build";
+
+export function verifyAuthOnStartup(input: {
+  source: EnvSource;
+  io: StartupIo;
+  moduleSchemas: readonly z.ZodType[];
+  options: EnvCheckOptions;
+  settings: AuthSettings;
+}): void {
+  if (input.source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
+    return;
+  }
+  const checked = checkEnv(input.source, input.moduleSchemas, input.options);
+  if (!checked.ok) {
+    return;
+  }
+  const mail = resolveMailConfig(checked.env, input.options);
+  const { errors, warnings } = authStartupFindings({
+    settings: input.settings,
+    targetEnv: checked.env.TARGET_ENV,
+    mailProvider: mail.provider === "transport" ? null : mail.provider,
+    publicSignup: checked.env.AUTH_PUBLIC_SIGNUP,
+    multiOrg: checked.env.MULTI_ORG,
+  });
+  for (const warning of warnings) {
+    input.io.warn(warning);
+  }
+  if (errors.length > 0) {
+    input.io.error(errors.join("\n"));
+    input.io.exit(1);
+  }
+}

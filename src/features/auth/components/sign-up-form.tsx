@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { passwordMinLength } from "@/shared/lib/app/password-min-length";
+import { emailVerificationRequired } from "@/shared/lib/app/email-verification";
 import type { SignupFieldDefinition } from "@/shared/lib/modules/signup-fields";
 import { signupFields as registeredSignupFields } from "@/modules.client.generated";
 import { signUpSchema, type SignUpValues } from "../contracts/auth.schemas";
@@ -125,7 +126,11 @@ export function SignUpForm({
         return;
       }
 
-      toast.success(t("sign-up-success"));
+      toast.success(
+        emailVerificationRequired()
+          ? t("verify-email-sent", { email: values.email })
+          : t("sign-up-success"),
+      );
       router.push("/sign-in");
     } catch {
       toast.error(te("connection"));

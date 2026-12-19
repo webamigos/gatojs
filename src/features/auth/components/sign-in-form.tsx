@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,6 +9,7 @@ import { Link, useRouter } from "@/i18n/routing";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
+import { EMAIL_VERIFIED_CALLBACK_PATH } from "@/shared/lib/app/email-verification";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -32,19 +34,26 @@ export interface SignInFormProps {
   slots?: AuthFormSlots;
   signUpOpen?: boolean;
   error?: SocialErrorProp;
+  notice?: SocialErrorProp;
 }
+
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
 export function SignInForm({
   next,
   slots,
   signUpOpen,
   error,
+  notice,
 }: SignInFormProps) {
   useSocialErrorToast(error);
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const tAll = useTranslations();
   const authErrorMessage = useAuthErrorMessage();
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
 
   const {
     register,
@@ -55,8 +64,14 @@ export function SignInForm({
   });
 
   async function onSubmit(values: SignInValues) {
+    setUnverifiedEmail(null);
     try {
       const result = await authClient.signIn.email(values);
+
+      if (result.error?.code === EMAIL_NOT_VERIFIED) {
+        setUnverifiedEmail(values.email);
+        return;
+      }
 
       if (result.error) {
         toast.error(authErrorMessage(result.error, t("error-sign-in")));
@@ -69,6 +84,21 @@ export function SignInForm({
     }
   }
 
+  async function resendVerification(email: string) {
+    setResending(true);
+    try {
+      await authClient.sendVerificationEmail({
+        email,
+        callbackURL: EMAIL_VERIFIED_CALLBACK_PATH,
+      });
+      toast.success(t("verify-email-resent"));
+    } catch {
+      toast.error(te("connection"));
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
@@ -77,6 +107,25 @@ export function SignInForm({
       </CardHeader>
       <CardContent>
         {slots?.header}
+        {notice && (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            {tAll(notice.key, notice.values)}
+          </p>
+        )}
+        {unverifiedEmail !== null && (
+          <div role="alert" className="mb-4 space-y-2 text-sm">
+            <p className="text-destructive">{t("error-email-not-verified")}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={resending}
+              onClick={() => void resendVerification(unverifiedEmail)}
+            >
+              {t("verify-email-resend")}
+            </Button>
+          </div>
+        )}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">{t("email")}</Label>
