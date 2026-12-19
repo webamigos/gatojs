@@ -78,6 +78,9 @@ export const legalConfigSchema = z.object({
   consentMaxAgeDays: consentMaxAgeDaysSchema.default(
     DEFAULT_CONSENT_MAX_AGE_DAYS,
   ),
+  signupTermsAcceptance: z
+    .boolean({ error: "signupTermsAcceptance must be true or false" })
+    .optional(),
 });
 
 export type LegalConfigInput = z.input<typeof legalConfigSchema>;

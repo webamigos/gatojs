@@ -1,0 +1,12 @@
+model LegalTermsAcceptance {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @db.Uuid
+  version    Int
+  acceptedAt DateTime @default(now()) @db.Timestamptz
+  method     String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version])
+  @@map("legal_terms_acceptances")
+}

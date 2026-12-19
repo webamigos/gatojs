@@ -43,6 +43,8 @@ import { jobRuntime as jobsJobRuntime } from "@/features/jobs/job-runtime";
 import { mailAttachmentSources as storageMailAttachmentSources } from "@/features/storage/mail-attachments";
 import { mailTransport as mailResendMailTransport } from "@/features/mail-resend/mail-transport";
 import { mailTransport as mailSesMailTransport } from "@/features/mail-ses/mail-transport";
+import { signupFields as legalSignupFields } from "@/features/legal/signup";
+import { signupHandler as legalSignupHandler } from "@/features/legal/signup.server";
 
 export { modules };
 export { gatoConfig };
@@ -60,8 +62,8 @@ export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRunti
 export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);
 export const moduleMailTransports = enabledModuleEntries([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
 export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
-export const signupFieldDefinitions: never[] = [];
-export const signupHandlers: never[] = [];
+export const signupFieldDefinitions = enabledModuleEntries([{ module: "legal", value: legalSignupFields }], gatoConfig);
+export const signupHandlers = enabledModuleEntries([{ module: "legal", value: legalSignupHandler }], gatoConfig);
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),

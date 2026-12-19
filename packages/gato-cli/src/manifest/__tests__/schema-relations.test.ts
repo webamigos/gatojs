@@ -430,6 +430,15 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "legal",
+        [
+          {
+            model: "User",
+            field: "legalTermsAcceptances LegalTermsAcceptance[]",
+          },
+        ],
+      ],
+      [
         "uploads",
         [
           { model: "User", field: "uploads Upload[]" },

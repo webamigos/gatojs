@@ -4,11 +4,17 @@
   "description": "Public terms and privacy pages and an opt-in cookie consent banner",
   "requiresCore": ">=0.72.0",
   "requires": [],
-  "files": ["src/features/legal/**", "src/app/[locale]/(legal)/**"],
+  "files": [
+    "prisma/schema/legal.prisma",
+    "src/features/legal/**",
+    "src/app/[locale]/(legal)/**"
+  ],
   "dependencies": {},
   "devDependencies": {},
   "env": [],
-  "schemaRelations": [],
+  "schemaRelations": [
+    { "model": "User", "field": "legalTermsAcceptances LegalTermsAcceptance[]" }
+  ],
   "compose": null,
   "workspaces": []
 }
