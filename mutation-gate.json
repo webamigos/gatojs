@@ -428,20 +428,6 @@
       "original": "parts.find((part) => part.type === type)?.value",
       "replacement": "parts.find(part => part.type === type).value",
       "reason": "equivalent: formatToParts returns every requested part type, so find never returns undefined"
-    },
-    {
-      "file": "src/shared/lib/auth/signup-handlers.ts",
-      "mutator": "StringLiteral",
-      "original": "\"We could not finish creating your account. Try again.\"",
-      "replacement": "\"\"",
-      "reason": "message only: clients read the SIGNUP_HANDLER_FAILED code and translate core.auth-errors.signup-handler-failed; the English API message is not a contract"
-    },
-    {
-      "file": "src/shared/lib/auth/signup-handlers.ts",
-      "mutator": "StringLiteral",
-      "original": "\"unknown\"",
-      "replacement": "\"\"",
-      "reason": "log only: the err field of the \"[AUTH] Sign-up handler failed\" log line for a non-Error throw; log text is not a contract"
     }
   ]
 }

@@ -203,6 +203,52 @@ describe("runSignupHandlers", () => {
     });
   });
 
+  it("rejects with the BAD_REQUEST status, the code and the English message when a handler throws", async () => {
+    const failing = defineSignupHandler(async () => {
+      throw new Error("boom");
+    });
+
+    const error = await rejection(
+      runSignupHandlers({
+        handlers: [{ module: "fixture", value: failing }],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(APIError);
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      body: {
+        code: "SIGNUP_HANDLER_FAILED",
+        message: "We could not finish creating your account. Try again.",
+      },
+    });
+  });
+
+  it("logs err as unknown with the user id and the module key when a handler throws a value that is not an Error", async () => {
+    const failing = defineSignupHandler(async () => {
+      throw "boom";
+    });
+
+    await rejection(
+      runSignupHandlers({
+        handlers: [{ module: "fixture", value: failing }],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    );
+
+    const errors = logs.records.filter((record) => record.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toBe("[AUTH] Sign-up handler failed");
+    expect(errors[0]?.attributes).toMatchObject({
+      userId: USER_ID,
+      module: "fixture",
+      err: "unknown",
+    });
+  });
+
   it("never writes a field value to the log", async () => {
     const failing = defineSignupHandler(async () => {
       throw new Error("boom");
