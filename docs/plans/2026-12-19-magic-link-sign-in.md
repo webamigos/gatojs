@@ -4,7 +4,7 @@ Spec: [`2026-12-19-magic-link-sign-in.md`](../specs/2026-12-19-magic-link-sign-i
 
 Integration branch: `feat/magic-link`, created from `origin/main` before T1 starts. Every task is one branch and one PR into `feat/magic-link`; T6 opens the final PR from `feat/magic-link` to `main`. Versions are bumped once, in T6.
 
-Deadline: 2026-12-26. The server part (T2) and the UI (T3) ship first. Passwords-off mode (T5) is the last code task and the first to cut: if T5 is not merged into `feat/magic-link` by the evening of 2026-12-24, T6 releases without it and T5 moves to the next release unchanged.
+Schedule: the owner moved magic link after webhooks on 2026-12-19 (the 2026-12-26 deadline is dropped; the wave dates below are relative). The server part (T2) and the UI (T3) ship first. Passwords-off mode (T5) is the last code task and the first to cut: if T5 is not merged into `feat/magic-link` by the agreed release day, T6 releases without it and T5 moves to the next release unchanged.
 
 ## Process per task
 
@@ -34,7 +34,7 @@ Found while planning (all recorded in the spec's Current state on 2026-12-19):
 5. **The welcome mail id is `users.welcome-sign-in`** (texts in `src/features/users/i18n`), next to the existing `users.welcome`; not `auth.welcome-sign-in`.
 6. **The e2e fixture config already exists.** `npm run test:e2e:gato` builds a copy with `scripts/gato/e2e/overlay/src/gato.config.ts`; T4 adds `magicLink: true` there. That build also enables the fixture module with required sign-up fields, so magic link cannot create users in it (spec D2): the e2e covers existing users and the neutral answer, and new-user paths are covered by T2's integration tests.
 7. **The request body is trimmed to what GatoJS reads.** The form sends `{ email, callbackURL }` only. The mail link is built by GatoJS from the token and a re-checked `callbackURL`; `newUserCallbackURL` and `errorCallbackURL` are built by the landing page, so values a client puts in the request body never reach the verify URL.
-8. **ADR 106 is also reserved by the webhooks plan** (`docs/plans/2026-12-19-webhooks-module.md` T9). Magic link is due first and takes 106 if it merges first; otherwise the next free number (see Open questions).
+8. **ADR 106 belongs to the webhooks plan** (`docs/plans/2026-12-19-webhooks-module.md` T9), which the owner placed before magic link on 2026-12-19, so magic link takes ADR 107.
 9. **No new critical entries** in `mutation-gate.json`: the new rules live under paths already listed. **No separate `users` version**: `src/features/users/**` is part of the core module.
 
 ## Messages and locale
@@ -96,7 +96,7 @@ At most two lanes run at once (T2 and T3).
 | T3 | Sign-in card, landing page, error map | `feat/magic-link-t3-ui` | `feat/magic-link` | T1 (error map: T2's recording) | sonnet | 1.5 |
 | T4 | End to end on the overlay build | `test/magic-link-t4-e2e` | `feat/magic-link` | T2, T3 | sonnet | 0.5 |
 | T5 | Passwords-off mode | `feat/magic-link-t5-passwords-off` | `feat/magic-link` | T2, T3 | opus | 1.5 |
-| T6 | Release: versions, ADR 106, docs in the repo | `chore/magic-link-t6-release` | `feat/magic-link`, then PR to `main` | T1 to T4 (T5 when merged) | sonnet | 0.5 |
+| T6 | Release: versions, ADR 107, docs in the repo | `chore/magic-link-t6-release` | `feat/magic-link`, then PR to `main` | T1 to T4 (T5 when merged) | sonnet | 0.5 |
 | T7 | gatojs-docs and gatojs-website | `docs/magic-link` in each repository | their `main` | T6 merged to `main` | sonnet | 0.5 |
 
 Total about 7 days of work over 7 calendar days, with T2 and T3 in parallel. Critical path: T1, T2, T4, T6 (about 3.5 days); T5 fills the remaining days and is cut first.
@@ -170,7 +170,7 @@ Seams:
 - `src/shared/lib/auth/impersonation-block.ts`: `/sign-in/magic-link` and `/magic-link/verify` join `IMPERSONATION_BLOCKED_PATHS`; `impersonationRefusal("/magic-link/verify")` -> `{ redirect: "${appUrl}/sign-in?method=magic-link&error=IMPERSONATION_BLOCKED" }`.
 - `src/shared/lib/auth/auth-startup-checks.ts`: a warning when `settings.magicLink` is set and mail is `console` in `production` or `staging`.
 - `src/features/auth/extension-points.json`: `authPaths` entries `/sign-in/magic-link` ("better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address") and `/magic-link/verify` ("better-auth signs in with a link and may create the user; the sign-up gate decides"); then `npm run gato -- generate` (regenerates `EXTENSION_POINTS.md` and `src/extension-points.generated.ts`).
-- `docs/adrs/106-magic-link-is-a-core-sign-in-method-set-in-gato-config-and-passwords-can-be-turned-off.md` from `docs/adrs/TEMPLATE.md` (D1 to D9, rejected alternatives: a module, docs only, a direct verify link, sign-in only), plus its row in `docs/adrs/README.md`. If 106 is taken when T2 merges, take the next free number and update every reference in this plan's later tasks.
+- `docs/adrs/107-magic-link-is-a-core-sign-in-method-set-in-gato-config-and-passwords-can-be-turned-off.md` from `docs/adrs/TEMPLATE.md` (D1 to D9, rejected alternatives: a module, docs only, a direct verify link, sign-in only), plus its row in `docs/adrs/README.md`. If 107 is taken when T2 merges, take the next free number and update every reference in this plan's later tasks.
 
 ### Behaviors
 
@@ -232,7 +232,7 @@ Gates: `npm run verify`; `npm run test:integration`; the `gato-code-review` skil
 
 How to verify yourself: with `docker compose up -d`, set `auth: { magicLink: true }` in your local `src/gato.config.ts`, run `npm run dev`, then `curl -s -X POST localhost:3000/api/auth/sign-in/magic-link -H 'content-type: application/json' -H 'origin: http://localhost:3000' -d '{"email":"<your admin>"}'`; open mailpit (`http://localhost:8025`) and check the link goes to `/magic-link?token=...`. Repeat with an unknown address: same answer, no mail. Revert the config.
 
-Done when: every behaviour above is green on real Postgres, the recorded values are in the PR description, ADR 106 is written, and `EXTENSION_POINTS.md` lists both paths.
+Done when: every behaviour above is green on real Postgres, the recorded values are in the PR description, ADR 107 is written, and `EXTENSION_POINTS.md` lists both paths.
 
 ## T3. Sign-in card, landing page, error map
 
@@ -394,8 +394,8 @@ Seams:
 - `docs/notes/2026-12-2x-magic-link-release.md` (the merge date): the `auth.magicLink` and `auth.password.enabled` keys (add them by hand: `src/gato.config.ts` is a seed file), the landing page and its one extra click, the 15-minute default, the per-address cooldown, the D4 behaviour change (an unverified password user loses the password and social links on the first link sign-in, and can set a new password through "forgot password"), `SignupMethod` widened with `{ kind: "magic-link" }` (handlers that switch on `kind` need a branch), magic link creates no users while a module declares a required sign-up field, a replaced sign-in form calls `authClient.signIn.magicLink({ email, callbackURL })`, passwords-off mode (if T5 shipped), and a lesson section with the `?error=` values T2 recorded.
 - `AGENTS.md` Task Router row "Auth customization (...)": add `magicLink`, `password.enabled` to the list of `auth` keys (a few words; the file is 29097 B of the 31744 B budget in `scripts/lib/architecture/agent-instructions-budget.ts`). Edit by hand: no prettier on `AGENTS.md`.
 - `.agents/skills/gato-extend/SKILL.md`: a row "turn on sign-in by email link, or turn passwords off" -> project config `auth.magicLink: true` (or `{ expiresInMinutes }` 5 to 60) and `auth.password.enabled: false` (needs magic link and a real mail provider).
-- `docs/specs/2026-12-04-auth-methods.md`: a status line "Magic link (D17) replaced by `2026-12-19-magic-link-sign-in.md` (core setting, ADR 106)".
-- `docs/adrs/README.md` and ADR 106: status Accepted, number checked against `main`.
+- `docs/specs/2026-12-04-auth-methods.md`: a status line "Magic link (D17) replaced by `2026-12-19-magic-link-sign-in.md` (core setting, ADR 107)".
+- `docs/adrs/README.md` and ADR 107: status Accepted, number checked against `main`.
 - Whole-branch review, then the PR from `feat/magic-link` to `main` (title `feat(auth): magic link sign-in`, release note in the description).
 
 ### Behaviors
@@ -464,6 +464,6 @@ better-auth stays at `^1.7.29` (1.7.30 locked). The recorded-values test (T2) an
 
 The spec settled every product decision. These came up while planning; each has a recommendation the plan already follows, so the owner can answer "yes".
 
-1. **ADR number.** The webhooks plan reserves ADR 106 too. Options: (a) magic link takes 106 because it merges first (deadline 2026-12-26), and the webhooks plan moves to the next free number when its T9 runs (Recommended); (b) magic link takes 107 now and leaves 106 to webhooks.
-2. **Passwords-off mode in e2e.** The overlay build runs social and sign-up-field tests that need passwords, so T5 has integration and component tests only. Options: (a) no e2e for passwords-off in this release (Recommended); (b) a second overlay config and a third Playwright project (about half a day, more CI time).
+1. **ADR number.** Decided 2026-12-19: webhooks keep ADR 106 (owner placed webhooks before magic link), magic link takes ADR 107.
+2. **Passwords-off mode in e2e.** Decided 2026-12-19: no e2e for passwords-off in this release; integration and component tests cover it.
 3. **`?email=` prefill in alongside mode.** T5 adds the prefill for the welcome link. Options: (a) the prefill works in both modes (harmless, one code path) (Recommended); (b) only in passwords-off mode.

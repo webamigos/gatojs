@@ -87,7 +87,7 @@ A user types their email on the sign-in card and clicks "Email me a sign-in link
 | `users` is part of the core module (`src/features/users/**` in `gato/modules/core.json`), so there is no separate `users` version (D9) | verified | `gato/modules/core.json` |
 | `src/shared/lib/auth/index.ts` is on the worker's import graph. Code it imports stays Next-free and loads mail through the dynamic import in `sendCoreMail` | verified | `docs/lessons/the-worker-reaches-the-registry-through-seven-core-files.md`, `src/__tests__/architecture/worker-graph-stays-next-free.test.ts` |
 | `mutation-gate.json` already lists `src/shared/lib/auth/`, `src/features/auth/services/` and `src/features/users/services/` as critical, so no new entry is needed when the new rules live there (D9) | verified | `mutation-gate.json` |
-| The webhooks plan also reserves ADR 106 (`docs/plans/2026-12-19-webhooks-module.md` T9). Whichever release merges first takes 106 | verified | that plan |
+| The webhooks plan reserves ADR 106 (`docs/plans/2026-12-19-webhooks-module.md` T9); webhooks ship first (owner, 2026-12-19), so magic link takes ADR 107 | verified | that plan |
 
 ## Decisions
 
@@ -112,7 +112,7 @@ auth: {
 - `true` or an object turns it on. `expiresInMinutes` is an integer from 5 to 60, default 15.
 - `password.enabled` defaults to `true` (D3).
 - `authProblems` reports `auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: <v>` and `auth.password.enabled: false needs auth.magicLink`.
-- New ADR 106: "Magic link is a core sign-in method set in `gato.config.ts`; passwords can be turned off".
+- New ADR 107: "Magic link is a core sign-in method set in `gato.config.ts`; passwords can be turned off".
 
 Decided by: owner, 2026-12-19 (option (a), as recommended).
 
@@ -297,7 +297,7 @@ Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule
 - `create-gato-app` unchanged.
 
 **Docs.**
-- ADR 106.
+- ADR 107.
 - Release note `docs/notes/2026-12-2x-magic-link-release.md`. Its behaviour changes: unverified password users lose the password on first link use (D4), and `SignupMethod` is widened.
 - `EXTENSION_POINTS.md`, regenerated.
 - gatojs-docs: the auth-and-roles page (methods, gate), a "Magic link" guide (config, modes, scanners, superadmin) and the upgrade guide.
@@ -310,7 +310,7 @@ The plan [`2026-12-19-magic-link-sign-in.md`](../plans/2026-12-19-magic-link-sig
 
 | Task | Content | Depends on | Target |
 | --- | --- | --- | --- |
-| T1 Server | `auth.magicLink` and `password.enabled` types and validation, plugin and client wiring, `sendMagicLink` (eligibility, cooldown, detached delivery), `auth.magic-link` mail, name fallback, `SignupMethod` `magic-link`, impersonation paths, startup checks, recorded `?error=` values, ADR 106 | none | 12-20 to 12-21 |
+| T1 Server | `auth.magicLink` and `password.enabled` types and validation, plugin and client wiring, `sendMagicLink` (eligibility, cooldown, detached delivery), `auth.magic-link` mail, name fallback, `SignupMethod` `magic-link`, impersonation paths, startup checks, recorded `?error=` values, ADR 107 | none | 12-20 to 12-21 |
 | T2 UI | Sign-in card (both modes), "check your inbox" state, landing page, error map, i18n `pl`/`en` | T1 signatures (tests can start in parallel) | 12-22 |
 | T3 Magic-link-only | Password endpoint refusal, page redirects, account page, accept-invitation links, `auth.welcome-sign-in` and the invite command, `admin:create` output | T1 | 12-23 |
 | T4 Release | e2e with mailpit, release note, `EXTENSION_POINTS.md`, mutation gate run, gatojs-docs PR | T1 to T3 | 12-24 |
