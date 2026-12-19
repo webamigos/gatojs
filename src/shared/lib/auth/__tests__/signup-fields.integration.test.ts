@@ -128,6 +128,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { signupFields as fixtureFields } from "@/test/fixtures/signup-module/signup";
 import { fixtureSignupRecorder } from "@/test/fixtures/signup-module/signup.server";
 import {
+  createInvitation,
   createOrganization,
   createUser,
   resetDatabase,
@@ -236,6 +237,47 @@ async function invite(email: string): Promise<void> {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
+}
+
+async function seedSettledInvitations(): Promise<{
+  acceptedSameOrg: string;
+  canceledOtherOrg: string;
+}> {
+  const orgB = await createOrganization({
+    name: "Org B",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members: [{ userId: world.ownerId, role: "owner" }],
+  });
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const accepted = await createInvitation({
+    organizationId: world.orgA,
+    inviterId: world.ownerId,
+    email: "taken@example.com",
+    status: "accepted",
+    expiresAt,
+  });
+  const canceled = await createInvitation({
+    organizationId: orgB.id,
+    inviterId: world.ownerId,
+    email: "dropped@example.com",
+    status: "canceled",
+    expiresAt,
+  });
+  return { acceptedSameOrg: accepted.id, canceledOtherOrg: canceled.id };
+}
+
+async function invitationStatus(id: string): Promise<string> {
+  const invitation = await prisma.invitation.findUniqueOrThrow({
+    where: { id },
+    select: { status: true },
+  });
+  return invitation.status;
+}
+
+function failFixtureHandler(): void {
+  fixtureSignupRecorder.onCall = async () => {
+    throw new Error("boom");
+  };
 }
 
 function fixtureTerms() {
@@ -465,6 +507,22 @@ describe("password sign-up with sign-up fields (public, MULTI_ORG)", () => {
     expect(JSON.stringify(logs.records)).not.toContain("Acme");
   });
 
+  it("a throwing handler on an organization-creating sign-up leaves every existing invitation status unchanged", async () => {
+    const settled = await seedSettledInvitations();
+    failFixtureHandler();
+
+    const response = await signUp({ signupFields: VALID });
+
+    expect(await response.json()).toMatchObject({
+      code: "SIGNUP_HANDLER_FAILED",
+    });
+    expect(await invitationStatus(settled.acceptedSameOrg)).toBe("accepted");
+    expect(await invitationStatus(settled.canceledOtherOrg)).toBe("canceled");
+    expect(
+      await prisma.invitation.count({ where: { status: "pending" } }),
+    ).toBe(0);
+  });
+
   it("the address of a failed sign-up can sign up again once the handler works", async () => {
     fixtureSignupRecorder.onCall = async () => {
       throw new Error("boom");
@@ -586,6 +644,24 @@ describe("sign-up fields on an invite-only app", () => {
     expect(signedUp).toEqual([]);
   });
 
+  it("an invitation sign-up whose handler throws resets only the consumed invitation to pending", async () => {
+    const settled = await seedSettledInvitations();
+    await invite("ada@example.com");
+    failFixtureHandler();
+
+    const response = await signUp({ invitationId: INV_A, signupFields: VALID });
+
+    expect(await response.json()).toMatchObject({
+      code: "SIGNUP_HANDLER_FAILED",
+    });
+    expect(await invitationStatus(INV_A)).toBe("pending");
+    expect(await invitationStatus(settled.acceptedSameOrg)).toBe("accepted");
+    expect(await invitationStatus(settled.canceledOtherOrg)).toBe("canceled");
+    expect(
+      await prisma.invitation.count({ where: { status: "pending" } }),
+    ).toBe(1);
+  });
+
   it("a social invitation sign-up whose handler throws lands with SIGNUP_HANDLER_FAILED, leaves no user and keeps the invitation pending", async () => {
     await invite("social@example.com");
     fixtureSignupRecorder.onCall = async () => {
@@ -642,6 +718,35 @@ describe("sign-up fields on an invite-only app", () => {
         invitationId: INV_A,
       },
     ]);
+  });
+});
+
+describe("public password sign-up joining the only organization (MULTI_ORG off)", () => {
+  beforeEach(() => {
+    envOverrides.AUTH_PUBLIC_SIGNUP = true;
+    envOverrides.MULTI_ORG = false;
+  });
+
+  it("a throwing handler on a join without an invitation leaves no user, keeps the member count and touches no invitation", async () => {
+    const settled = await seedSettledInvitations();
+    failFixtureHandler();
+    const membersBefore = await prisma.member.count({
+      where: { organizationId: world.orgA },
+    });
+
+    const response = await signUp({ signupFields: VALID });
+
+    expect(await response.json()).toMatchObject({
+      code: "SIGNUP_HANDLER_FAILED",
+    });
+    expect(
+      await prisma.user.count({ where: { email: "ada@example.com" } }),
+    ).toBe(0);
+    expect(
+      await prisma.member.count({ where: { organizationId: world.orgA } }),
+    ).toBe(membersBefore);
+    expect(await invitationStatus(settled.acceptedSameOrg)).toBe("accepted");
+    expect(await invitationStatus(settled.canceledOtherOrg)).toBe("canceled");
   });
 });
 
