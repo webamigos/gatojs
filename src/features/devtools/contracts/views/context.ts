@@ -23,14 +23,27 @@ function latestContext(entries: DevtoolsEntry[]): ContextEntryData | null {
   return newest.data as ContextEntryData;
 }
 
+function uniqueByName<T extends { name: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.name)) {
+      return false;
+    }
+    seen.add(item.name);
+    return true;
+  });
+}
+
 export function contextSummary(
   entries: DevtoolsEntry[],
   snapshot: DevtoolsSnapshot | null,
 ): ContextSummary {
   return {
     latest: latestContext(entries),
-    envPresence: (snapshot?.modules ?? []).flatMap((module) =>
-      module.env.map(({ name, present }) => ({ name, present })),
+    envPresence: uniqueByName(
+      (snapshot?.modules ?? []).flatMap((module) =>
+        module.env.map(({ name, present }) => ({ name, present })),
+      ),
     ),
     flags: { ...snapshot?.flags },
   };

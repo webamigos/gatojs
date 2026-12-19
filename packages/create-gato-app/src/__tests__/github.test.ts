@@ -319,7 +319,7 @@ const calls: Call[] = [
   },
   {
     label: "fetchKitTarball",
-    what: "kit v0.1.0",
+    what: "GatoJS v0.1.0",
     invoke: (fetch, token) =>
       fetchKitTarball({ fetch, token, version: "0.1.0" }),
   },
@@ -402,6 +402,37 @@ describe.each(calls)("HTTP errors in $label", ({ what, invoke }) => {
     expect(message).toContain("Could not reach GitHub");
     expect(message).toContain("ENOTFOUND");
     expect(message).not.toContain(SECRET);
+  });
+});
+
+describe("fetch failures", () => {
+  it("show the cause code and how to go on without the network", async () => {
+    const fetch: FetchLike = async () => {
+      throw new TypeError("fetch failed", {
+        cause: Object.assign(
+          new Error("getaddrinfo ENOTFOUND api.github.com"),
+          {
+            code: "ENOTFOUND",
+          },
+        ),
+      });
+    };
+    await expect(fetchTagNames({ fetch, token: SECRET })).rejects.toThrow(
+      new Error(
+        "Could not reach GitHub for the tag list: fetch failed (ENOTFOUND). Check your connection, or pass --source <path> to a local GatoJS checkout.",
+      ),
+    );
+  });
+
+  it("without a cause code keep the message and the hint", async () => {
+    const fetch: FetchLike = async () => {
+      throw new Error("socket hang up");
+    };
+    await expect(fetchTagNames({ fetch, token: null })).rejects.toThrow(
+      new Error(
+        "Could not reach GitHub for the tag list: socket hang up. Check your connection, or pass --source <path> to a local GatoJS checkout.",
+      ),
+    );
   });
 });
 
@@ -534,7 +565,7 @@ describe("fetchKitPackageJson", () => {
     await expect(
       fetchKitPackageJson({ fetch, token: null, version: "0.9.0" }),
     ).rejects.toThrow(
-      "GitHub returned an unexpected package.json for kit v0.9.0",
+      "GitHub returned an unexpected package.json for GatoJS v0.9.0",
     );
   });
 
@@ -566,6 +597,15 @@ describe("fetchKitPackageJson", () => {
     );
     expect(message).toContain("GitHub returned 404");
     expect(message).toContain("may be private");
+  });
+
+  it("names the package.json of GatoJS v<version> in an HTTP error", async () => {
+    const { fetch } = fakeFetch({ [CONTENTS_090]: statusResponse(500) });
+    await expect(
+      fetchKitPackageJson({ fetch, token: null, version: "0.9.0" }),
+    ).rejects.toThrow(
+      new Error("GitHub returned 500 for package.json of GatoJS v0.9.0."),
+    );
   });
 
   it("404 z tokenem nie wypisuje tokenu", async () => {

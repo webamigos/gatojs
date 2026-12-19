@@ -95,6 +95,14 @@ describe("parseCliArgs: katalog projektu", () => {
     );
   });
 
+  it("an unknown option points to --help", () => {
+    expect(() => parseCliArgs(["my-app", "--foo"])).toThrow(
+      new Error(
+        "Unknown option: --foo. Run create-gato-app --help for the list of options.",
+      ),
+    );
+  });
+
   it("nieznana flaga z wartością po = jest odrzucona po nazwie", () => {
     expect(() => parseCliArgs(["my-app", "--frobnicate=1"])).toThrow(
       /^Unknown option: --frobnicate/,
@@ -135,6 +143,21 @@ describe("parseCliArgs: --modules", () => {
       parseCliArgs(["my-app", "--modules", "api-keys, uploads"]),
     ).toMatchObject({
       modules: ["api-keys", "uploads"],
+    });
+  });
+
+  it.each(["none", "NONE", " None "])(
+    "--modules %j means no modules, like the None option",
+    (value) => {
+      expect(parseCliArgs(["my-app", "--modules", value])).toMatchObject({
+        modules: [],
+      });
+    },
+  );
+
+  it("--modules=none means no modules", () => {
+    expect(parseCliArgs(["my-app", "--modules=none"])).toMatchObject({
+      modules: [],
     });
   });
 
@@ -250,6 +273,20 @@ describe("parseCliArgs: --title i --admin-email", () => {
       );
     },
   );
+
+  it("an invalid title names the flag once, without a second Title label", () => {
+    expect(() => parseCliArgs(["my-app", "--title", 'A"B'])).toThrow(
+      new Error(
+        "--title: use 1-60 characters without quotes, backslashes, <, >, $, backticks or control characters",
+      ),
+    );
+  });
+
+  it("an invalid admin email names the flag once, without a second Admin email label", () => {
+    expect(() => parseCliArgs(["my-app", "--admin-email", "nope"])).toThrow(
+      new Error("--admin-email: expected an address like admin@example.com"),
+    );
+  });
 
   it("poprawny e-mail jest zachowany", () => {
     expect(parseCliArgs(["my-app", "--admin-email", "a@b.co"])).toMatchObject({
@@ -904,9 +941,10 @@ describe("USAGE", () => {
   });
 
   it("opisuje token jako obejście limitów, nie dostęp do prywatnego repozytorium", () => {
-    expect(USAGE.split("\n")).toContain(
-      "Rate limits: set GITHUB_TOKEN or GH_TOKEN, or log in with `gh auth login`.",
+    expect(USAGE.split("\n").at(-1)).toBe(
+      "Optional: if GitHub rate-limits you, set GITHUB_TOKEN or GH_TOKEN, or run gh auth login.",
     );
+    expect(USAGE).not.toContain("Rate limits:");
     expect(
       USAGE.split("\n").filter((line) => line.startsWith("Private repository")),
     ).toEqual([]);
@@ -1089,6 +1127,17 @@ describe("parseCliArgs: deprecated --kit and --kit-version aliases", () => {
     } finally {
       stderr.restore();
     }
+  });
+});
+
+describe("USAGE: --modules", () => {
+  it("says none or an empty value means core only and links the modules overview", () => {
+    expect(USAGE.split("\n")).toContain(
+      '  --modules <a,b|none>         GatoJS modules besides the core ("none" or "" = core only)',
+    );
+    expect(USAGE.split("\n")).toContain(
+      "                               list: https://docs.gatojs.com/modules/overview",
+    );
   });
 });
 

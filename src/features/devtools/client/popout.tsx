@@ -9,7 +9,7 @@ import type { DevConsoleProps } from "./dev-console";
 import { clearServerEntries } from "./clear-entries";
 import { ConsoleViewContext } from "./console-view-context";
 import { devtoolsEntryStore } from "./entry-store-instance";
-import { messagesForLocale } from "./messages";
+import { consoleMessages } from "./messages";
 import { ConsolePanel } from "./panel";
 import { createSettingsStore } from "./settings-store";
 import { CORE_TABS } from "./tabs";
@@ -137,11 +137,11 @@ function PopoutShell() {
   );
 }
 
-function renderDevConsolePopout({ locale }: DevConsoleProps) {
+function renderDevConsolePopout({ locale, appMessages }: DevConsoleProps) {
   return (
     <NextIntlClientProvider
       locale={locale}
-      messages={messagesForLocale(locale)}
+      messages={consoleMessages(locale, appMessages ?? {})}
     >
       <PopoutShell />
     </NextIntlClientProvider>

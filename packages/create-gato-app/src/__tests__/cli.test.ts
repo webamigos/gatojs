@@ -17,7 +17,7 @@ import { run, type CliDeps } from "../cli.js";
 import type { FetchLike, HttpResponse } from "../github.js";
 import type { Spawn, SpawnResult } from "../source-download.js";
 import { CancelledError } from "../questions.js";
-import type { Ui } from "../ui.js";
+import { InterruptedError, type Ui } from "../ui.js";
 import { bytesResponse, jsonResponse, statusResponse } from "./fake-http.js";
 import {
   scriptedPrompter,
@@ -73,6 +73,12 @@ const COMMIT =
   "git commit -q --no-verify -m chore: initial commit from GatoJS v0.9.0";
 const ADMIN_CREATE = "npm run admin:create -- --email a@b.co";
 const COMMIT_HINT = 'git add -A && git commit -m "chore: initial commit"';
+const OPEN_APP = "Open http://localhost:3000";
+const OPEN_AND_SIGN_IN =
+  "Open http://localhost:3000 and sign in as a@b.co (the password is printed above)";
+const MAILPIT_LINE = "Emails: http://localhost:8025 (mailpit)";
+const STOPPED =
+  "Stopped. The partly created project is in my-app; delete it before running create-gato-app again.";
 const RETRY_WARNING = "GitHub rejected the token (401); retrying without it.";
 const RANDOM_PATTERN = [0, 1, 2, 35, 36, 255];
 const AUTH_SECRET = "s".repeat(43);
@@ -540,7 +546,10 @@ describe("run: katalog docelowy i terminal", () => {
     await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
       1,
     );
-    expect(lines(h)).toContain("Cancelled; nothing was written.");
+    expect(h.uiLines).toContain(
+      "Cancelled. Nothing was created. Run npx create-gato-app again to start over.",
+    );
+    expect(h.errors).toEqual([]);
     expect(steps(h)).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(false);
   });
@@ -652,18 +661,30 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
     ).toEqual(["COMPOSE_PROJECT_NAME=keep-me"]);
   });
 
-  it("następne kroki to Docker, migracja, admin i dev, bez npm install i commita", async () => {
+  it("następne kroki to własna baza, migracja, admin i dev, bez Dockera, npm install i commita", async () => {
     const h = await harness();
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "docker compose up -d",
+      "Point DATABASE_URL in .env to your PostgreSQL, then:",
       "npx prisma migrate dev --name init",
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
       "npm run dev",
+      OPEN_APP,
     ]);
+  });
+
+  it("does not say the project is ready when the database is not set up", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.uiLines.at(-1)).toBe(
+      "Created My App in my-app. Finish the setup with the steps below.",
+    );
+    expect(output(h)).not.toContain("Done:");
   });
 
   it("wyjście gato create nie trafia do użytkownika, gdy się udało", async () => {
@@ -763,9 +784,12 @@ describe("run: pełna konfiguracja z --yes", () => {
     expect(callNamed(h, MIGRATE).cwd).toBe(h.projectDir);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
       "npm run dev",
+      OPEN_APP,
+      MAILPIT_LINE,
     ]);
+    expect(h.uiLines.at(-1)).toBe("Done: My App is ready in my-app.");
   });
 
   it("sprawdza porty db i mail przed docker info", async () => {
@@ -808,7 +832,59 @@ describe("run: pełna konfiguracja z --yes", () => {
     ]);
     expect(callNamed(h, ADMIN_CREATE).stdio).toBe("inherit");
     expect(callNamed(h, ADMIN_CREATE).cwd).toBe(h.projectDir);
-    expect(nextStepsOf(h)).toEqual(["cd my-app", "npm run dev"]);
+    expect(nextStepsOf(h)).toEqual([
+      "cd my-app",
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT_LINE,
+    ]);
+  });
+
+  it("the app address in the next steps comes from APP_URL in the project .env", async () => {
+    const h = await harness({
+      projectEnvExtra: "APP_URL=http://localhost:3100\n",
+    });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(
+      "Open http://localhost:3100 and sign in as a@b.co (the password is printed above)",
+    );
+  });
+
+  it("a mail provider other than the local mailpit gives no Emails line", async () => {
+    const h = await harness();
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--mail-provider", "console"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h).some((step) => step.startsWith("Emails:"))).toBe(
+      false,
+    );
+  });
+
+  it("--modules none creates the project with no modules", async () => {
+    const h = await harness();
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          "--modules",
+          "none",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(callNamed(h, GATO_CREATE).args).toContain("--modules=");
   });
 
   it("uploads z S3 uruchamia profil s3, sprawdza porty MinIO i zapisuje magazyn w .env", async () => {
@@ -1474,7 +1550,7 @@ describe("run: pobieranie kitu", () => {
       ),
     ).resolves.toBe(0);
     expect(output(h)).toContain(
-      `The kit's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
+      `This GatoJS version's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
     );
   });
 
@@ -2006,36 +2082,34 @@ describe("run: busy ports move to free ports before docker compose up", () => {
     expect(h.envAtComposeUp[0]?.split("\n")).toContain("DB_PORT=5433");
   });
 
-  it("busy 5432 reports the move from 5432 to 5433 on one line naming DB_PORT", async () => {
+  it("busy 5432 reports the move from 5432 to 5433 on one plain line", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
-    expect(
-      lines(h).some(
-        (line) =>
-          line.includes("DB_PORT") &&
-          line.includes("5432") &&
-          line.includes("5433"),
-      ),
-    ).toBe(true);
+    expect(h.uiLines).toContain(
+      "Port 5432 was taken: the database uses 5433 (saved in .env).",
+    );
     expect(output(h)).not.toContain(
       "is already in use, so the Docker services were not started",
     );
   });
 
-  it("busy 5432 tells that the tests read the moved ports from .env", async () => {
+  it("busy 5432 says nothing about the test commands", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
-    expect(
-      lines(h).filter(
-        (line) =>
-          line.trim() ===
-          "npm run test:integration and npm run test:e2e read the moved ports from .env.",
-      ),
-    ).toHaveLength(1);
+    expect(output(h)).not.toContain("read the moved ports from .env");
+    expect(output(h)).not.toContain("npm run test:integration");
+  });
+
+  it("busy 8025 puts the moved mailpit port in the Emails line", async () => {
+    const h = await harness({ busy: [8025] });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain("Emails: http://localhost:8026 (mailpit)");
   });
 
   it("all ports free say nothing about moved ports for the tests", async () => {
@@ -2413,5 +2487,180 @@ describe("run: checkouts without any gato layout", () => {
     expect(steps(h)).toEqual([]);
     expect(h.tempDirs).toHaveLength(1);
     expect(h.removed).toEqual(h.tempDirs);
+  });
+});
+
+describe("run: the target directory must be empty", () => {
+  it("refuses a directory with only .DS_Store, Thumbs.db, .idea and .vscode, because gato create refuses it too", async () => {
+    const h = await harness();
+    await mkdir(join(h.projectDir, ".idea"), { recursive: true });
+    await mkdir(join(h.projectDir, ".vscode"));
+    await writeFile(join(h.projectDir, ".DS_Store"), "x");
+    await writeFile(join(h.projectDir, "Thumbs.db"), "x");
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(lines(h)).toContain(
+      `Directory ${h.projectDir} exists and is not empty; choose another name or empty it.`,
+    );
+    expect(h.calls).toEqual([]);
+  });
+});
+
+describe("run: the project name error suggests a fix", () => {
+  it.each([
+    ["Bad Name", "bad-name"],
+    ["My_App", "my-app"],
+    ["UPPER", "upper"],
+    ["123app", "app"],
+    ["ąę", "ae"],
+    [FIFTY_ONE, FIFTY],
+  ])("%j suggests %j on the next line", async (target, suggestion) => {
+    const h = await harness();
+    await expect(
+      run([target, "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `Project name "${target}": ${NAME_ERROR_SUFFIX}\nTry: ${suggestion}`,
+    ]);
+  });
+
+  it.each(["a", "1", "_-_", "ł"])(
+    "%j has no valid fix, so there is no suggestion",
+    async (target) => {
+      const h = await harness();
+      await expect(
+        run([target, "--source", h.kitDir, "--yes"], h.deps),
+      ).resolves.toBe(1);
+      expect(h.errors).toEqual([
+        `Project name "${target}": ${NAME_ERROR_SUFFIX}`,
+      ]);
+    },
+  );
+});
+
+describe("run: unknown options", () => {
+  it("point to --help", async () => {
+    const h = await harness();
+    await expect(run(["my-app", "--foo"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "Unknown option: --foo. Run create-gato-app --help for the list of options.",
+    ]);
+  });
+});
+
+describe("run: Ctrl+C during a step", () => {
+  it("exits 130, says where the partly created project is and runs nothing after it", async () => {
+    const h = await harness();
+    const task = h.deps.ui.task;
+    h.deps.ui = {
+      ...h.deps.ui,
+      task: async (taskLabel, work) => {
+        if (taskLabel === "Installing dependencies (npm install)") {
+          await work();
+          throw new InterruptedError();
+        }
+        return task(taskLabel, work);
+      },
+    };
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(130);
+    expect(h.errors).toEqual([STOPPED]);
+    expect(steps(h)).toEqual([
+      GATO_CREATE,
+      DOCKER_INFO,
+      COMPOSE_UP,
+      GIT_INIT,
+      NPM_INSTALL,
+    ]);
+    expect(h.notes).toEqual([]);
+  });
+
+  it("names the project directory as the user gave it", async () => {
+    const h = await harness();
+    h.projectDir = join(h.cwd, "nested", "my-app");
+    h.deps.ui = {
+      ...h.deps.ui,
+      task: async () => {
+        throw new InterruptedError();
+      },
+    };
+    await expect(
+      run(["nested/my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.errors).toEqual([
+      "Stopped. The partly created project is in nested/my-app; delete it before running create-gato-app again.",
+    ]);
+  });
+});
+
+describe("run: no terminal for the admin's generated password", () => {
+  it("skips admin:create with an info line and keeps it in the next steps", async () => {
+    const h = await harness({ interactive: false });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(steps(h)).not.toContain(ADMIN_CREATE);
+    expect(steps(h)).toContain(MIGRATE);
+    expect(h.uiLines).toContain(
+      "Skipped creating the admin: no terminal to show its generated password. Run it later in a terminal: npm run admin:create -- --email a@b.co",
+    );
+    expect(nextStepsOf(h)).toContain("npm run admin:create -- --email a@b.co");
+    expect(nextStepsOf(h)).toContain(OPEN_APP);
+  });
+
+  it("creates the admin when ADMIN_PASSWORD is set in the shell", async () => {
+    const h = await harness({
+      interactive: false,
+      env: { ADMIN_PASSWORD: "a-long-enough-password" },
+    });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(steps(h)).toContain(ADMIN_CREATE);
+    expect(output(h)).not.toContain("Skipped creating the admin");
+    expect(nextStepsOf(h)).toContain(
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+    );
+    expect(output(h)).not.toContain("the password is printed above");
+  });
+
+  it("with a terminal and ADMIN_PASSWORD set, the next steps name ADMIN_PASSWORD too", async () => {
+    const h = await harness({
+      env: { ADMIN_PASSWORD: "a-long-enough-password" },
+    });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+    );
+  });
+
+  it("a blank ADMIN_PASSWORD counts as unset", async () => {
+    const h = await harness({
+      interactive: false,
+      env: { ADMIN_PASSWORD: "" },
+    });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(steps(h)).not.toContain(ADMIN_CREATE);
   });
 });

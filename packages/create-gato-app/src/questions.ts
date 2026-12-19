@@ -106,6 +106,14 @@ function orUndefined(message: string | null): string | undefined {
 
 type Context = { args: CreateCliArgs; prompter: Prompter; ask: boolean };
 
+// WHY: module manifests require a non-empty name, so an empty value can never collide with a module.
+const NO_MODULES = "";
+const NO_MODULES_OPTION: Option<string> = {
+  value: NO_MODULES,
+  label: "None",
+  hint: "add modules later with: npx gato add <module>",
+};
+
 async function askModules(
   { args, prompter, ask }: Context,
   modules: KitModule[],
@@ -117,15 +125,21 @@ async function askModules(
     return [];
   }
   const chosen = await prompter.multiselect({
-    message: "Modules (space to toggle, enter to confirm)",
-    options: modules.map((module) => ({
-      value: module.name,
-      label: module.name,
-      hint: module.description,
-    })),
+    message: "Modules (optional: space to toggle, enter to confirm)",
+    options: [
+      NO_MODULES_OPTION,
+      ...modules.map((module) => ({
+        value: module.name,
+        label: module.name,
+        hint: module.description,
+      })),
+    ],
     initialValues: [],
   });
-  return withRequired(chosen, modules);
+  return withRequired(
+    chosen.filter((name) => name !== NO_MODULES),
+    modules,
+  );
 }
 
 function otherLocalesError(

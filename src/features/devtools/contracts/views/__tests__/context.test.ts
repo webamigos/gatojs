@@ -143,6 +143,62 @@ describe("contextSummary", () => {
     ]);
   });
 
+  it("lists each env name once when several modules declare it, in first-seen order", () => {
+    const base = snapshot();
+    const [uploads] = base.modules;
+    const shared = [
+      { name: "APP_URL", present: true },
+      { name: "DATABASE_URL", present: false },
+    ];
+    const summary = contextSummary([], {
+      ...base,
+      modules: [
+        { ...uploads, key: "auth", env: shared },
+        { ...uploads, key: "users", env: shared },
+        {
+          ...uploads,
+          key: "jobs",
+          env: [{ name: "REDIS_URL", present: true }],
+        },
+      ],
+    });
+
+    expect(summary.envPresence).toEqual([
+      { name: "APP_URL", present: true },
+      { name: "DATABASE_URL", present: false },
+      { name: "REDIS_URL", present: true },
+    ]);
+  });
+
+  it("keeps a name repeated later in the list at its first position", () => {
+    const base = snapshot();
+    const [uploads] = base.modules;
+    const summary = contextSummary([], {
+      ...base,
+      modules: [
+        { ...uploads, key: "auth", env: [{ name: "APP_URL", present: true }] },
+        {
+          ...uploads,
+          key: "jobs",
+          env: [{ name: "REDIS_URL", present: false }],
+        },
+        {
+          ...uploads,
+          key: "users",
+          env: [
+            { name: "REDIS_URL", present: false },
+            { name: "APP_URL", present: true },
+          ],
+        },
+      ],
+    });
+
+    expect(summary.envPresence).toEqual([
+      { name: "APP_URL", present: true },
+      { name: "REDIS_URL", present: false },
+    ]);
+  });
+
   it("picks the highest seq even when entries arrive out of order", () => {
     const summary = contextSummary(
       [

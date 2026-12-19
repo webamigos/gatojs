@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const moduleEnabled = vi.hoisted(() => vi.fn());
 const bindRequestToSession = vi.hoisted(() => vi.fn());
+const getMessages = vi.hoisted(() => vi.fn());
 
 vi.mock("@/shared/lib/modules/require-module-enabled", () => ({
   isModuleEnabled: moduleEnabled,
 }));
 vi.mock("../../services/attribution", () => ({ bindRequestToSession }));
+vi.mock("next-intl/server", () => ({ getMessages }));
 
 async function render(locale: string) {
   const { default: ConsoleSlot } = await import("../console-slot");
@@ -17,6 +19,10 @@ async function render(locale: string) {
 beforeEach(() => {
   moduleEnabled.mockReturnValue(true);
   bindRequestToSession.mockResolvedValue(undefined);
+  getMessages.mockResolvedValue({
+    serviceMode: { "dialog-confirm": "Zmień" },
+    jobs: { title: "Zadania" },
+  });
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("TARGET_ENV", "local");
   vi.stubEnv("GATO_DEVTOOLS", undefined);
@@ -35,7 +41,33 @@ describe("ConsoleSlot", () => {
     };
 
     expect(element.type.displayName).toBe("__GATO_DEVTOOLS_CLIENT__");
-    expect(element.props).toEqual({ targetEnv: "local", locale: "pl" });
+    expect(element.props).toEqual({
+      targetEnv: "local",
+      locale: "pl",
+      appMessages: {
+        serviceMode: { "dialog-confirm": "Zmień" },
+        jobs: { title: "Zadania" },
+      },
+    });
+  });
+
+  it("passes the app messages of the request to the dev console", async () => {
+    getMessages.mockResolvedValue({ devtools: { mail: { empty: "No mail" } } });
+
+    const element = (await render("en")) as {
+      props: Record<string, unknown>;
+    };
+
+    expect(element.props.appMessages).toEqual({
+      devtools: { mail: { empty: "No mail" } },
+    });
+  });
+
+  it("returns null without reading messages when the console is off", async () => {
+    vi.stubEnv("GATO_DEVTOOLS", "false");
+    getMessages.mockRejectedValue(new Error("no request scope"));
+
+    expect(await render("pl")).toBeNull();
   });
 
   it("returns null when NODE_ENV is production even if everything else enables it", async () => {

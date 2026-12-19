@@ -8,8 +8,12 @@ export interface EntryStoreSnapshot {
   counts: Record<string, number>;
 }
 
+export interface AppendOptions {
+  notify?: "now" | "microtask";
+}
+
 export interface EntryStore {
-  append(entries: DevtoolsEntry[]): void;
+  append(entries: DevtoolsEntry[], options?: AppendOptions): void;
   reset(epoch: string): void;
   adoptEpoch(epoch: string): void;
   clear(): void;
@@ -56,15 +60,45 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
   const listeners = new Set<() => void>();
   const appendListeners = new Set<(entries: DevtoolsEntry[]) => void>();
 
-  const changed = (): void => {
-    cached = null;
+  let pendingFresh: DevtoolsEntry[] = [];
+  let flushScheduled = false;
+
+  const notifyListeners = (): void => {
     for (const listener of [...listeners]) {
       listener();
     }
   };
 
+  const changed = (): void => {
+    cached = null;
+    notifyListeners();
+  };
+
+  const notifyAppended = (fresh: DevtoolsEntry[]): void => {
+    for (const listener of [...appendListeners]) {
+      listener(fresh);
+    }
+  };
+
+  const flushPending = (): void => {
+    flushScheduled = false;
+    const batch = pendingFresh;
+    pendingFresh = [];
+    notifyListeners();
+    notifyAppended(batch);
+  };
+
+  const notifyInMicrotask = (fresh: DevtoolsEntry[]): void => {
+    cached = null;
+    pendingFresh.push(...fresh);
+    if (!flushScheduled) {
+      flushScheduled = true;
+      queueMicrotask(flushPending);
+    }
+  };
+
   return {
-    append(incoming) {
+    append(incoming, appendOptions) {
       const fresh: DevtoolsEntry[] = [];
       for (const entry of incoming) {
         if (isBrowserRecord(entry) || !serverSeqs.has(entry.seq)) {
@@ -80,10 +114,12 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
       for (const entry of fresh) {
         lastSeq = Math.max(lastSeq, entry.seq);
       }
-      changed();
-      for (const listener of [...appendListeners]) {
-        listener(fresh);
+      if (appendOptions?.notify === "microtask") {
+        notifyInMicrotask(fresh);
+        return;
       }
+      changed();
+      notifyAppended(fresh);
     },
     reset(nextEpoch) {
       epoch = nextEpoch;

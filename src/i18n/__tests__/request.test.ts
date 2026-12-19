@@ -2,9 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 type RequestConfig = (input: {
   requestLocale: Promise<string | undefined>;
-}) => Promise<{ locale: string; messages: Record<string, unknown> }>;
+}) => Promise<{
+  locale: string;
+  messages: Record<string, unknown>;
+  timeZone?: string;
+}>;
 
-async function loadRequestConfig(): Promise<RequestConfig> {
+async function loadRequestConfig(
+  gatoConfig: { timezone?: string } = {},
+): Promise<RequestConfig> {
   vi.resetModules();
   vi.doMock("next-intl/server", () => ({
     getRequestConfig: (config: RequestConfig) => config,
@@ -12,6 +18,7 @@ async function loadRequestConfig(): Promise<RequestConfig> {
   vi.doMock("@/i18n/routing", () => ({
     routing: { locales: ["pl", "en"], defaultLocale: "pl" },
   }));
+  vi.doMock("@/gato.config", () => ({ default: gatoConfig }));
   vi.doMock("@/server-registry.generated", () => ({
     coreMessages: {
       en: async () => ({ common: { save: "Save" } }),
@@ -29,6 +36,7 @@ async function loadRequestConfig(): Promise<RequestConfig> {
 afterEach(() => {
   vi.doUnmock("next-intl/server");
   vi.doUnmock("@/i18n/routing");
+  vi.doUnmock("@/gato.config");
   vi.doUnmock("@/server-registry.generated");
 });
 
@@ -39,6 +47,7 @@ describe("request config", () => {
     expect(await config({ requestLocale: Promise.resolve("de") })).toEqual({
       locale: "pl",
       messages: { common: { save: "Zachowaj" } },
+      timeZone: "UTC",
     });
   });
 
@@ -49,6 +58,7 @@ describe("request config", () => {
       {
         locale: "pl",
         messages: { common: { save: "Zachowaj" } },
+        timeZone: "UTC",
       },
     );
   });
@@ -59,6 +69,36 @@ describe("request config", () => {
     expect(await config({ requestLocale: Promise.resolve("en") })).toEqual({
       locale: "en",
       messages: { common: { save: "Save" } },
+      timeZone: "UTC",
     });
+  });
+
+  it("uses the time zone from the project config for a supported locale", async () => {
+    const config = await loadRequestConfig({ timezone: "Europe/Warsaw" });
+
+    expect(await config({ requestLocale: Promise.resolve("en") })).toEqual({
+      locale: "en",
+      messages: { common: { save: "Save" } },
+      timeZone: "Europe/Warsaw",
+    });
+  });
+
+  it("uses the time zone from the project config when the requested locale falls back", async () => {
+    const config = await loadRequestConfig({ timezone: "Europe/Warsaw" });
+
+    expect(await config({ requestLocale: Promise.resolve("de") })).toEqual({
+      locale: "pl",
+      messages: { common: { save: "Zachowaj" } },
+      timeZone: "Europe/Warsaw",
+    });
+  });
+
+  it("returns the same time zone on a second call", async () => {
+    const config = await loadRequestConfig({ timezone: "Europe/Warsaw" });
+
+    await config({ requestLocale: Promise.resolve("pl") });
+    const second = await config({ requestLocale: Promise.resolve("pl") });
+
+    expect(second.timeZone).toBe("Europe/Warsaw");
   });
 });
