@@ -1,7 +1,7 @@
 node_modules
 .next
 .e2e-build
-scripts/e2e/overlay
+scripts/gato/e2e/overlay
 dist
 coverage
 package-lock.json

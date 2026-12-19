@@ -193,8 +193,11 @@ export async function signUp(
   await page.getByLabel(LABELS.name).fill(user.name);
   await page.getByLabel(LABELS.email).fill(user.email);
   await page.locator("input#password").fill(user.password);
-  await page.getByLabel("Company name").fill("Acme");
-  await page.getByLabel(/I accept the terms/).check();
+  const company = page.getByLabel("Company name");
+  if ((await company.count()) > 0) {
+    await company.fill("Acme");
+    await page.getByLabel(/I accept the terms/).check();
+  }
   await page.getByRole("button", { name: LABELS.signUpSubmit }).click();
   await page.waitForURL(/\/(sign-in|dashboard)$/);
 }

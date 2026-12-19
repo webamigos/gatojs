@@ -10,7 +10,7 @@ const eslintConfig = defineConfig([
     "gato/**",
     "docs/**",
     ".e2e-build/**",
-    "scripts/e2e/overlay/**",
+    "scripts/gato/e2e/overlay/**",
     ".gato/**",
     ".superpowers/**",
     ".claude/**",

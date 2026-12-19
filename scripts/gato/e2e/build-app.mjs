@@ -11,9 +11,9 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-const root = resolve(import.meta.dirname, "../..");
+const root = resolve(import.meta.dirname, "../../..");
 const copy = join(root, ".e2e-build");
-const overlay = join(root, "scripts/e2e/overlay");
+const overlay = join(root, "scripts/gato/e2e/overlay");
 const fixtureSignup = join(root, "src/test/fixtures/signup-module");
 const SKIPPED = new Set([
   "node_modules",
@@ -77,4 +77,13 @@ const server = join(copy, ".next/standalone/.e2e-build");
 rmSync(join(server, ".next/static"), { recursive: true, force: true });
 cpSync(join(copy, ".next/static"), join(server, ".next/static"), {
   recursive: true,
+});
+
+execFileSync("npx", ["playwright", "test", ...process.argv.slice(2)], {
+  cwd: root,
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    E2E_SERVER_ENTRY: ".e2e-build/.next/standalone/.e2e-build/server.js",
+  },
 });
