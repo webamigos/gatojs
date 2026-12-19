@@ -3,10 +3,12 @@ import { slotConfigProblems, slotRegistry } from "@/shared/lib/modules/slots";
 import { slotDefinitions as accountSlotDefinitions } from "@/features/account/slots";
 import { slotDefinitions, slots } from "../slots";
 
+const signInMethods = slots.filter(({ id }) => id === "auth.sign-in-methods");
+
 const input = {
   slots: [
     { module: "account", value: { slotDefinitions: accountSlotDefinitions } },
-    { module: "auth", value: { slotDefinitions, slots } },
+    { module: "auth", value: { slotDefinitions, slots: signInMethods } },
   ],
   clientSlots: [],
 };

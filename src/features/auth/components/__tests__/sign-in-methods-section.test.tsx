@@ -345,7 +345,7 @@ describe("SignInMethodsSection provider labels", () => {
 
 describe("auth slot contribution of the section", () => {
   it("adds one contribution to account.sections with priority 50", () => {
-    expect(slots).toEqual([
+    expect(slots.filter(({ id }) => id === "auth.sign-in-methods")).toEqual([
       {
         slot: "account.sections",
         id: "auth.sign-in-methods",
@@ -356,7 +356,9 @@ describe("auth slot contribution of the section", () => {
   });
 
   it("loads the section component", async () => {
-    const loaded = await slots[0]?.component();
+    const loaded = await slots
+      .find(({ id }) => id === "auth.sign-in-methods")
+      ?.component();
 
     expect(loaded?.default).toBe(SignInMethodsSection);
   });
