@@ -1,4 +1,5 @@
 import { resolveTargetEnv } from "@gatojs/env";
+import { getMessages } from "next-intl/server";
 import { DevConsole } from "@/features/devtools/client";
 import type { SlotContext } from "@/shared/lib/modules/slots";
 import { bindRequestToSession } from "../services/attribution";
@@ -10,6 +11,10 @@ export default async function ConsoleSlot({ locale }: SlotContext<"app.root">) {
   }
   await bindRequestToSession();
   return (
-    <DevConsole targetEnv={resolveTargetEnv(process.env)} locale={locale} />
+    <DevConsole
+      targetEnv={resolveTargetEnv(process.env)}
+      locale={locale}
+      appMessages={await getMessages()}
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { resolveTargetEnv } from "@gatojs/env";
 import { notFound } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
+import { getMessages, setRequestLocale } from "next-intl/server";
 import { DevConsolePopout } from "@/features/devtools/client";
 import { isDevtoolsEnabled } from "@/features/devtools/services/enabled";
 
@@ -20,6 +20,7 @@ export default async function DevtoolsPopoutPage({
     <DevConsolePopout
       targetEnv={resolveTargetEnv(process.env)}
       locale={locale}
+      appMessages={await getMessages()}
     />
   );
 }
