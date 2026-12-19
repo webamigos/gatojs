@@ -178,6 +178,22 @@ describe("passwordSchemas(12).initialAccountSchema", () => {
       }).success,
     ).toBe(true);
   });
+
+  it("refuses differing passwords with the mismatch message on confirmPassword", () => {
+    const result = schema.safeParse({
+      ...identity,
+      password: "twelve chars",
+      confirmPassword: "twelve chaRs",
+    });
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map((issue) => ({
+        path: issue.path,
+        message: issue.message,
+      })),
+    ).toEqual([{ path: ["confirmPassword"], message: "passwords_mismatch" }]);
+  });
 });
 
 describe("exported schemas built from the default configuration", () => {
