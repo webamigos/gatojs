@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import { signUpSchema, type SignUpValues } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MethodsSection } from "./methods-section";
@@ -107,7 +108,7 @@ export function SignUpForm({ invitationId, slots }: SignUpFormProps) {
             />
             {errors.password && (
               <p className="text-xs text-destructive">
-                {t("error-password-too-short")}
+                {t("error-password-too-short", { min: passwordMinLength() })}
               </p>
             )}
           </div>

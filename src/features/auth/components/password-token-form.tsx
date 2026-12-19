@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import {
   resetPasswordSchema,
   type ResetPasswordValues,
@@ -113,7 +114,7 @@ export function PasswordTokenForm({
             />
             {errors.password && (
               <p className="text-xs text-destructive">
-                {t("error-password-too-short")}
+                {t("error-password-too-short", { min: passwordMinLength() })}
               </p>
             )}
           </div>
