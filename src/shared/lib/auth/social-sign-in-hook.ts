@@ -3,6 +3,11 @@ import { idSchema } from "@/shared/lib/ids";
 
 export const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
 
+const ID_TOKEN_REFUSED_PATHS: readonly string[] = [
+  SOCIAL_SIGN_IN_PATH,
+  "/link-social",
+];
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -20,7 +25,7 @@ export async function beforeSocialSignIn(ctx: {
   path: string;
   body: unknown;
 }): Promise<void> {
-  if (ctx.path !== SOCIAL_SIGN_IN_PATH || !isRecord(ctx.body)) {
+  if (!ID_TOKEN_REFUSED_PATHS.includes(ctx.path) || !isRecord(ctx.body)) {
     return;
   }
   if (ctx.body.idToken !== undefined) {
@@ -28,6 +33,9 @@ export async function beforeSocialSignIn(ctx: {
       code: "SOCIAL_ID_TOKEN_NOT_SUPPORTED",
       message: "Sign-in with an ID token is not supported",
     });
+  }
+  if (ctx.path !== SOCIAL_SIGN_IN_PATH) {
+    return;
   }
   const invitationId = invitationHintOf(ctx.body);
   if (invitationId !== null) {

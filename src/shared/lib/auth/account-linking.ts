@@ -9,3 +9,5 @@ export const ACCOUNT_OPTIONS = {
     allowUnlinkingAll: false,
   },
 } as const;
+
+export const WITHOUT_ID_TOKEN = { data: { idToken: null } };

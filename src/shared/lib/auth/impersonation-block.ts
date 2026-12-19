@@ -26,6 +26,7 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/organization/accept-invitation",
   "/organization/create",
   "/sign-in/social",
+  "/account-info",
 ];
 
 export const IMPERSONATION_BLOCKED_PREFIXES: readonly string[] = [

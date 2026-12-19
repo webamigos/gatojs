@@ -32,11 +32,11 @@ export async function assertSocialSessionAllowed(input: {
   if (input.allowSuperadmin || !isSocialSessionPath(input.path)) {
     return;
   }
-  const user = await prisma.user.findUnique({
+  const user = await prisma.user.findUniqueOrThrow({
     where: { id: input.userId },
     select: { role: true },
   });
-  if (user?.role === USER_ROLES.SUPERADMIN) {
+  if (user.role === USER_ROLES.SUPERADMIN) {
     throw new APIError("FORBIDDEN", {
       code: SOCIAL_SIGN_IN_NOT_ALLOWED,
       message: SOCIAL_SIGN_IN_NOT_ALLOWED_MESSAGE,

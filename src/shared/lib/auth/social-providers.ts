@@ -36,16 +36,14 @@ function providerSpecificOptions(
 ): Record<string, unknown> {
   if (provider.id === "google") {
     return {
-      ...(provider.hostedDomain === undefined
-        ? {}
-        : { hd: provider.hostedDomain }),
+      hd: provider.hostedDomain,
       prompt: provider.prompt ?? DEFAULT_GOOGLE_PROMPT,
     };
   }
   if (provider.id === "microsoft") {
     return {
       tenantId: provider.tenantId ?? DEFAULT_MICROSOFT_TENANT,
-      ...(provider.prompt === undefined ? {} : { prompt: provider.prompt }),
+      prompt: provider.prompt,
     };
   }
   return {};
@@ -67,9 +65,7 @@ export function buildSocialProviders(input: {
         ...(provider.scopes === undefined
           ? {}
           : { scope: [...provider.scopes] }),
-        ...(provider.disableSignUp === undefined
-          ? {}
-          : { disableSignUp: provider.disableSignUp }),
+        disableSignUp: provider.disableSignUp,
         disableImplicitSignUp: input.requiredSignupField,
         requireEmailVerification,
         ...providerSpecificOptions(provider),

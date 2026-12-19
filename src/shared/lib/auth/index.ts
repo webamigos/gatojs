@@ -38,7 +38,7 @@ import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import { profileRulesPlugin } from "./profile-rules-plugin";
 import { readImpersonationStart } from "./impersonation-start-scope";
-import { ACCOUNT_OPTIONS } from "./account-linking";
+import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
 import { configuredSocialProviders } from "./social-provider-credentials";
 import { buildSocialProviders } from "./social-providers";
 import { beforeSocialSignIn } from "./social-sign-in-hook";
@@ -46,6 +46,7 @@ import {
   assertSocialSessionAllowed,
   validateSocialUserInfo,
 } from "./superadmin-social";
+import { refuseUnverifiedSocialSignup } from "./unverified-social-signup";
 import { socialProviderEnvNames } from "@/shared/lib/modules/gato-config-auth";
 import {
   assertEmailSignupAdmitted,
@@ -120,25 +121,22 @@ async function sendCoreMail(
 
 const authSettings = resolveAuthSettings(gatoConfig);
 
-function stringOrUndefined(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
 // WHY: provider keys are not part of the parsed env schema, so a key missing there is read from the process.
 function socialProviderKeys(): Record<string, string | undefined> {
-  const parsed = env as unknown as Record<string, unknown>;
+  const parsed = env as unknown as Record<string, string | undefined>;
   const names = authSettings.socialProviders.flatMap(({ id }) =>
     Object.values(socialProviderEnvNames(id)),
   );
   return Object.fromEntries(
-    names.map((name) => [
-      name,
-      stringOrUndefined(parsed[name]) ?? process.env[name],
-    ]),
+    names.map((name) => [name, parsed[name] ?? process.env[name]]),
   );
 }
 
 const appUrl = env.APP_URL.replace(/\/$/, "");
+
+const validateSocialLink = validateSocialUserInfo(
+  authSettings.socialSignInForSuperadmin,
+);
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -160,9 +158,9 @@ export const auth = betterAuth({
   }),
   account: ACCOUNT_OPTIONS,
   user: {
-    validateUserInfo: validateSocialUserInfo(
-      authSettings.socialSignInForSuperadmin,
-    ),
+    validateUserInfo: async (data, context) =>
+      (await refuseUnverifiedSocialSignup(data, context)) ??
+      validateSocialLink(data, context),
   },
   ...(isRedisConfigured()
     ? { rateLimit: { customStorage: createSharedRateLimitStorage() } }
@@ -242,6 +240,10 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
+    account: {
+      create: { before: async () => WITHOUT_ID_TOKEN },
+      update: { before: async () => WITHOUT_ID_TOKEN },
+    },
     user: {
       create: {
         before: userCreateBefore,

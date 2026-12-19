@@ -26,7 +26,7 @@ type UserCreateHooks = NonNullable<
 
 const OAUTH_CALLBACK_PATH = "/callback/:id";
 
-async function oauthServerContextOf(
+export async function oauthServerContextOf(
   path: string | undefined,
 ): Promise<unknown> {
   if (path === undefined || !pathMatches(OAUTH_CALLBACK_PATH, path)) {
