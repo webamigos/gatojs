@@ -447,7 +447,7 @@ describe("SignUpForm: server refusals and where they show", () => {
     expect(mockToastError).not.toHaveBeenCalled();
   });
 
-  it("a SIGNUP_FIELD_INVALID with an empty fieldId shows a toast and marks no field", async () => {
+  it("a SIGNUP_FIELD_INVALID with an empty fieldId shows the generic sign-up failure toast and marks no field", async () => {
     const user = userEvent.setup();
     serverRefusal({
       code: "SIGNUP_FIELD_INVALID",
@@ -459,7 +459,9 @@ describe("SignUpForm: server refusals and where they show", () => {
     await submitValidFixture(user);
 
     await waitFor(() =>
-      expect(mockToastError).toHaveBeenCalledWith("Check this field"),
+      expect(mockToastError).toHaveBeenCalledWith(
+        "Could not create the account",
+      ),
     );
     expect(screen.queryByText("Check this field")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Company")).toHaveAttribute(
@@ -467,6 +469,28 @@ describe("SignUpForm: server refusals and where they show", () => {
       "false",
     );
     expect(termsCheckbox()).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("a SIGNUP_FIELD_INVALID with an empty fieldId shows the Polish generic sign-up failure toast in pl", async () => {
+    const user = userEvent.setup();
+    serverRefusal({
+      code: "SIGNUP_FIELD_INVALID",
+      message: "Invalid sign-up field",
+      fieldId: "",
+    });
+    renderForm(PL);
+
+    await fillAccount(user, PL);
+    await user.type(screen.getByLabelText("Firma"), "Acme");
+    await user.click(termsCheckbox(PL));
+    await user.click(screen.getByRole("button", { name: PL.submit }));
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith(
+        "Nie udało się utworzyć konta",
+      ),
+    );
+    expect(screen.queryByText("Sprawdź to pole")).not.toBeInTheDocument();
   });
 
   it("a SIGNUP_DISABLED carrying a fieldId shows the sign-up disabled toast, not an error under the field", async () => {
