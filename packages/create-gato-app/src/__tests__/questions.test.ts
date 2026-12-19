@@ -16,7 +16,12 @@ import {
   type ScriptedAnswer,
 } from "./fake-prompter.js";
 
-const M_MODULES = "Modules (space to toggle, enter to confirm)";
+const M_MODULES = "Modules (optional: space to toggle, enter to confirm)";
+const NONE_OPTION = {
+  value: "",
+  label: "None",
+  hint: "add modules later with: npm run gato -- add <module>",
+};
 const M_LANGUAGES: string = expect.stringMatching(/^Languages/);
 const M_OTHER_LOCALES: string = expect.stringMatching(/^Other language codes/);
 const M_TITLE = "Display name";
@@ -332,11 +337,12 @@ describe("collectAnswers interaktywnie", () => {
     ]);
   });
 
-  it("lista modułów pokazuje każdy moduł z opisem i nic nie zaznacza", async () => {
+  it("lista modułów zaczyna się od None, pokazuje każdy moduł z opisem i nic nie zaznacza", async () => {
     const { answers, calls } = ask({}, FULL_SCRIPT);
     await answers;
     const multiselect = callFor(calls, M_MODULES);
     expect(multiselect.input.options).toEqual([
+      NONE_OPTION,
       { value: "api-keys", label: "api-keys", hint: "API keys" },
       { value: "demo", label: "demo", hint: "Demo" },
       { value: "needs-demo", label: "needs-demo", hint: "Needs demo" },
@@ -367,6 +373,35 @@ describe("collectAnswers interaktywnie", () => {
     ]);
     expect(callFor(calls, M_SETUP).input.initialValue).toBe(true);
   });
+
+  const NO_STORAGE_QUESTION: ScriptedAnswer[] = [];
+  const LOCAL_STORAGE: ScriptedAnswer[] = [
+    { method: "select", answer: "local" },
+  ];
+
+  it.each([
+    { chosen: [""], storage: NO_STORAGE_QUESTION, modules: [] },
+    {
+      chosen: ["", "uploads"],
+      storage: LOCAL_STORAGE,
+      modules: ["storage", "uploads"],
+    },
+    { chosen: [], storage: NO_STORAGE_QUESTION, modules: [] },
+  ])(
+    "module answer $chosen gives modules $modules",
+    async ({ chosen, storage, modules }) => {
+      const { answers } = ask({}, [
+        { method: "multiselect", answer: chosen },
+        ...ENGLISH_ONLY,
+        { method: "text", answer: "Acme Shop" },
+        { method: "text", answer: "" },
+        ...storage,
+        MAIL_CONSOLE,
+        { method: "confirm", answer: true },
+      ]);
+      await expect(answers).resolves.toMatchObject({ modules });
+    },
+  );
 
   it("wybór modułu z wymaganiami dokłada wymagany moduł", async () => {
     const { answers } = ask({}, [
