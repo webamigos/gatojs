@@ -93,8 +93,14 @@ function useSession(overrides: Record<string, unknown> = {}) {
 
 async function renderSection(locale: "en" | "pl" = "en") {
   state.locale = locale;
+  const authMessages: Record<string, unknown> =
+    locale === "en" ? authEn : authPl;
   state.messages = {
-    auth: (locale === "en" ? authEn : authPl) as Record<string, string>,
+    auth: Object.fromEntries(
+      Object.entries(authMessages).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    ),
   };
   const element = (await SignInMethodsSection({
     userId: USER_ID,

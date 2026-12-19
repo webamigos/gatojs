@@ -34,7 +34,7 @@ describe("auth contribution to account.sections", () => {
   it("lets the config remove the section", () => {
     const config = {
       modules: {
-        auth: {
+        account: {
           slots: { "account.sections": { "auth.sign-in-methods": null } },
         },
       },
