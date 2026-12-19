@@ -111,7 +111,7 @@ const NO_MODULES = "";
 const NO_MODULES_OPTION: Option<string> = {
   value: NO_MODULES,
   label: "None",
-  hint: "add modules later with: npm run gato -- add <module>",
+  hint: "add modules later with: npx gato add <module>",
 };
 
 async function askModules(
