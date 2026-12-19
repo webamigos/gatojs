@@ -55,6 +55,14 @@
   "error-new-passwords-mismatch": "New passwords do not match",
   "error-new-password-too-short": "New password must be at least {min} characters",
   "error-current-password-required": "Enter your current password",
+  "continue-with": "Continue with {provider}",
+  "error-account-not-linked": "An account with this email already exists. Sign in with your password, then connect {provider} on your account page.",
+  "error-social-sign-up-first": "There is no account for this identity yet. Sign up first.",
+  "error-provider-no-email": "{provider} did not share an email address. Allow access to your email address and try again.",
+  "error-social-not-allowed": "This account cannot sign in with {provider}. Sign in with your password.",
+  "error-social-impersonating": "Stop acting as another user before signing in with {provider}.",
+  "error-social-generic": "Could not sign in with the external provider. Try again or use your password.",
+  "error-email-not-verified": "Confirm your email address first. You will find the link in your inbox.",
   "errors": {
     "password-change-failed": "Could not change the password. Check your current password."
   },

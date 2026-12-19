@@ -22,14 +22,25 @@ import {
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MethodsSection } from "./methods-section";
+import {
+  useSocialErrorToast,
+  type SocialErrorProp,
+} from "./use-social-error-toast";
 
 export interface SignInFormProps {
   next?: string;
   slots?: AuthFormSlots;
   signUpOpen?: boolean;
+  error?: SocialErrorProp;
 }
 
-export function SignInForm({ next, slots, signUpOpen }: SignInFormProps) {
+export function SignInForm({
+  next,
+  slots,
+  signUpOpen,
+  error,
+}: SignInFormProps) {
+  useSocialErrorToast(error);
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
