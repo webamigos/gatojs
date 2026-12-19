@@ -70,7 +70,7 @@ Property (`test.prop`): for any string, a name accepted by `userNameSchema` cont
 
 ## E. Small fixes
 
-- Invite password: `invite-user-command.ts` uses `randomBytes(96).toString("base64url")`, exactly 128 characters, equal to `maxPasswordLength`. Use `randomBytes(48)` (64 characters). Behaviour: the password passed to `signUpEmail` in an admin invite is 64 characters long and matches `/^[A-Za-z0-9_-]+$/`.
+- Invite password: dropped. `auth.password.minLength` may be up to 128, so the invite password must stay at the 128-character maximum (`randomBytes(96)`); `invite-user-command.test.ts` pins it.
 - `src/features/auth/extension-points.json`: the `auth.forgot-password-form` and `auth.reset-password-form` descriptions drop "sends signupFields as documented" and "never posts natively to /api/auth/sign-in/social" (those forms do neither): "Replace or wrap the forgot-password form. A replacement calls authClient." and the same for reset-password. Then `npm run gato -- generate`. Check whether the `auth` key description lists a "set-password" page; drop it if that page has no slot or handle.
 - ADR-103 and the release note: the open sign-up warning fires only when `TARGET_ENV` is `staging` or `production`; say so.
 
@@ -93,7 +93,6 @@ No new tests for the docs and the JSON description; the existing generated-file 
 - Sending the verification mail when `emailVerified` is `true` (removing the early return, flipping the condition).
 - Removing `\p{Zl}` or `\p{Zp}` from either regex; removing any blank filler from the visible-character check; allowing an all-blank name.
 - The provider-profile fallback not applied to a blank-looking name.
-- The invite password length back at 96 bytes.
 
 ## Owner decisions (2026-12-19), sections F–H
 
