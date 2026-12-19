@@ -228,6 +228,30 @@ describe("social sign-up with an email the provider has not verified (public sig
     expect(await accountsOfProvider("stub")).toBe(0);
   });
 
+  it("is refused without an invitation hint even when a pending invitation exists for the address", async () => {
+    stubProfile.emailVerified = false;
+    await invite({ id: INV_A, email: "new@example.com" });
+
+    const callback = await socialSignIn("stub");
+
+    expect(landing(callback)).toEqual({
+      page: SIGN_IN_PAGE,
+      error: "email_not_verified",
+    });
+    expect(await usersWithEmail("new@example.com")).toBe(0);
+  });
+
+  it("a returning user signs in even when the provider now reports the email as unverified", async () => {
+    await socialSignIn("stub");
+    expect(await usersWithEmail("new@example.com")).toBe(1);
+    stubProfile.emailVerified = false;
+
+    const callback = await socialSignIn("stub");
+
+    expect(callback.headers.get("location")).toBe("/dashboard");
+    expect(await usersWithEmail("new@example.com")).toBe(1);
+  });
+
   it("a provider that verified the email still creates the user and signs it in", async () => {
     const callback = await socialSignIn("stub");
 
