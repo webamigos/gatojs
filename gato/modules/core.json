@@ -71,6 +71,8 @@
     "src/__tests__/env-example-impersonation-seconds.test.ts",
     "src/__tests__/env-example-mail-max-message-bytes.test.ts",
     "src/__tests__/env-example-logging.test.ts",
+    "src/__tests__/env-example-social-providers.test.ts",
+    "src/__tests__/instrumentation-social-providers.test.ts",
     "src/__tests__/eslint-error-name.test.ts",
     "src/__tests__/eslint-shared-config.test.ts",
     "src/__tests__/instrumentation-mail-transports.test.ts",

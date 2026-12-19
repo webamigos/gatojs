@@ -1,44 +1,8 @@
+import { SOCIAL_PROVIDER_IDS, socialProviderEnvNames } from "@gatojs/env";
 import { isSensitiveKey } from "@/shared/lib/redaction/sensitive-keys";
 import type { GatoConfig } from "./gato-config";
 
-export const SOCIAL_PROVIDER_IDS = [
-  "apple",
-  "atlassian",
-  "cloudflare",
-  "cognito",
-  "discord",
-  "facebook",
-  "figma",
-  "github",
-  "microsoft",
-  "google",
-  "huggingface",
-  "slack",
-  "spotify",
-  "twitch",
-  "twitter",
-  "dropbox",
-  "kick",
-  "linear",
-  "linkedin",
-  "gitlab",
-  "tiktok",
-  "reddit",
-  "roblox",
-  "salesforce",
-  "vk",
-  "zoom",
-  "notion",
-  "kakao",
-  "naver",
-  "line",
-  "paybin",
-  "paypal",
-  "polar",
-  "railway",
-  "vercel",
-  "wechat",
-] as const;
+export { SOCIAL_PROVIDER_IDS, socialProviderEnvNames };
 
 export type SocialProviderId = (typeof SOCIAL_PROVIDER_IDS)[number];
 
@@ -112,17 +76,6 @@ export function resolveAuthSettings(config: GatoConfig): AuthSettings {
     emailVerification: auth?.emailVerification ?? "off",
     socialProviders: auth?.socialProviders ?? [],
     socialSignInForSuperadmin: auth?.socialSignInForSuperadmin ?? false,
-  };
-}
-
-export function socialProviderEnvNames(id: string): {
-  clientId: string;
-  clientSecret: string;
-} {
-  const prefix = `AUTH_${id.toUpperCase().replaceAll("-", "_")}`;
-  return {
-    clientId: `${prefix}_CLIENT_ID`,
-    clientSecret: `${prefix}_CLIENT_SECRET`,
   };
 }
 

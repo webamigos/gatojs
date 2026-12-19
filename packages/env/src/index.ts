@@ -5,6 +5,7 @@ export {
   processStartupIo,
   verifyEnvOnStartup,
   type EnvCheck,
+  type EnvCheckOptions,
   type EnvIssue,
   type EnvSource,
   type StartupIo,
@@ -43,3 +44,9 @@ export {
 } from "./target-env";
 export { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
 export { allOrNone, requiredForProvider, type EnvRule } from "./rules";
+export {
+  SOCIAL_PROVIDER_IDS,
+  socialProviderEnvNames,
+  socialProviderEnvRules,
+  socialProviderEnvWarnings,
+} from "./social-providers";
