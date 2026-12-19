@@ -1,0 +1,14 @@
+{
+  "name": "fixture",
+  "version": "0.1.0",
+  "description": "Sign-up fields, a sign-in banner and a sign-in form wrap for the e2e build only",
+  "requires": [],
+  "files": ["src/features/fixture/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [],
+  "compose": null,
+  "ciSteps": null,
+  "workspaces": []
+}

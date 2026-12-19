@@ -14,6 +14,11 @@ const servers = [
   { port: E2E_PORTS.multiOrg, multiOrg: true, publicSignup: true },
 ];
 
+const socialProviderKeys = {
+  AUTH_GOOGLE_CLIENT_ID: "e2e-google-id",
+  AUTH_GOOGLE_CLIENT_SECRET: "e2e-google-secret",
+};
+
 const jobsInstalled = existsSync("src/features/jobs");
 
 const workerServer = {
@@ -73,6 +78,7 @@ export default defineConfig({
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
+            "**/social-sign-in.spec.ts",
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.core) },
         },
@@ -83,6 +89,8 @@ export default defineConfig({
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
+            "**/social-sign-in.spec.ts",
+            "**/signup-fields.spec.ts",
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
         },
@@ -91,9 +99,9 @@ export default defineConfig({
     ? [devConsoleServer]
     : [
         ...servers.map((server) => ({
-          command: "node .next/standalone/server.js",
+          command: "node .e2e-build/.next/standalone/.e2e-build/server.js",
           url: `${baseUrlFor(server.port)}/sign-in`,
-          env: appEnv(server),
+          env: { ...appEnv(server), ...socialProviderKeys },
           reuseExistingServer: false,
           timeout: 120_000,
         })),

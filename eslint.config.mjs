@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
     "packages/create-gato-app/**",
     "gato/**",
     "docs/**",
+    ".e2e-build/**",
+    "scripts/e2e/overlay/**",
     ".gato/**",
     ".superpowers/**",
     ".claude/**",
