@@ -11,6 +11,7 @@ export type Outcome = {
   adminCreated: boolean;
   adminEmail: string | null;
   ownDatabase: boolean;
+  adminPasswordFromEnv: boolean;
   appUrl: string;
   mailpitUrl: string | null;
 };
@@ -45,10 +46,13 @@ function composeUp(profiles: string[]): string {
 }
 
 function openAppStep(outcome: Outcome): string {
-  if (outcome.adminCreated && outcome.adminEmail !== null) {
-    return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} (the password is printed above)`;
+  if (!outcome.adminCreated || outcome.adminEmail === null) {
+    return `Open ${outcome.appUrl}`;
   }
-  return `Open ${outcome.appUrl}`;
+  if (outcome.adminPasswordFromEnv) {
+    return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} with the ADMIN_PASSWORD you set.`;
+  }
+  return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} (the password is printed above)`;
 }
 
 export function nextSteps(outcome: Outcome): string[] {

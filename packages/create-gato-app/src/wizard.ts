@@ -263,8 +263,12 @@ async function createAdmin(context: Context, email: string): Promise<boolean> {
   return true;
 }
 
+function adminPasswordFromEnv(deps: CliDeps): boolean {
+  return Boolean(deps.env.ADMIN_PASSWORD);
+}
+
 function canShowAdminPassword(deps: CliDeps): boolean {
-  return deps.interactive || Boolean(deps.env.ADMIN_PASSWORD);
+  return deps.interactive || adminPasswordFromEnv(deps);
 }
 
 async function readProjectEnv(
@@ -379,6 +383,7 @@ async function setUp(
     adminCreated: false,
     adminEmail: answers.adminEmail,
     ownDatabase: args.install && !args.docker,
+    adminPasswordFromEnv: adminPasswordFromEnv(deps),
     appUrl: DEFAULT_APP_URL,
     mailpitUrl: null,
   };

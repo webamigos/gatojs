@@ -53,7 +53,8 @@ The order follows the rule "refuse before anything is written":
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
 9. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
-   and sign in as you@example.com (the password is printed above)` when it created the admin) and, when it started
+   and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
+   password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
    Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With `--skip-docker` the next steps say
    `Point DATABASE_URL in .env to your PostgreSQL, then:` instead of `docker compose up -d`, and the last line says
    `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
