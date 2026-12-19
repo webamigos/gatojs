@@ -2,14 +2,18 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { register } from "@/instrumentation";
 
-const { authConfig } = vi.hoisted(() => ({
+const { authConfig, fakeTransports } = vi.hoisted(() => ({
   authConfig: { current: {} as Record<string, unknown> },
+  fakeTransports: { current: undefined as unknown[] | undefined },
 }));
 
 vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
   return {
     ...original,
+    get mailTransportDescriptors() {
+      return fakeTransports.current ?? original.mailTransportDescriptors;
+    },
     get gatoConfig() {
       return {
         ...(original.gatoConfig as object),
@@ -29,10 +33,7 @@ function stubValidEnv(targetEnv: "staging" | "production") {
   vi.stubEnv("NEXT_PHASE", undefined);
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("TARGET_ENV", targetEnv);
-  vi.stubEnv(
-    "DATABASE_URL",
-    "postgresql://app:db-password-7f3a@db.internal:5432/app",
-  );
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost:5432/app");
   vi.stubEnv("BETTER_AUTH_SECRET", "k".repeat(40));
   vi.stubEnv("APP_URL", "https://app.example.com");
   vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
@@ -80,6 +81,7 @@ describe("register: auth startup checks", () => {
 
   afterEach(() => {
     authConfig.current = {};
+    fakeTransports.current = undefined;
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -178,7 +180,15 @@ describe("register: auth startup checks", () => {
   it("a configured mail transport keeps the env valid so the open sign-up gap warning is still printed", async () => {
     stubValidEnv("production");
     vi.stubEnv("SMTP_URL", undefined);
-    vi.stubEnv("RESEND_API_KEY", "re_test_4f8a2b");
+    fakeTransports.current = [
+      {
+        id: "fake",
+        module: "mail-fake",
+        enabled: true,
+        detectFrom: "FAKE_MAIL_TOKEN",
+      },
+    ];
+    vi.stubEnv("FAKE_MAIL_TOKEN", "fake-token");
     vi.stubEnv("AUTH_PUBLIC_SIGNUP", "true");
     vi.stubEnv("MULTI_ORG", "true");
     authConfig.current = {};
