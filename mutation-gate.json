@@ -67,13 +67,6 @@
     },
     {
       "file": "src/features/users/services/commands/invite-user-command.ts",
-      "mutator": "StringLiteral",
-      "original": "\"Nieprawidłowe dane\"",
-      "replacement": "\"\"",
-      "reason": "equivalent: a failed safeParse always has at least one issue with a message"
-    },
-    {
-      "file": "src/features/users/services/commands/invite-user-command.ts",
       "mutator": "ObjectLiteral",
       "original": "{ id: true }",
       "replacement": "{}",
@@ -442,13 +435,6 @@
       "original": "parts.find((part) => part.type === type)?.value",
       "replacement": "parts.find(part => part.type === type).value",
       "reason": "equivalent: formatToParts returns every requested part type, so find never returns undefined"
-    },
-    {
-      "file": "src/features/users/services/commands/invite-user-command.ts",
-      "mutator": "OptionalChaining",
-      "original": "error.issues[0]?.message",
-      "replacement": "error.issues[0].message",
-      "reason": "equivalent: a failed safeParse always has at least one issue with a message"
     }
   ]
 }
