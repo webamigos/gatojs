@@ -203,7 +203,7 @@ Patterns worth porting from Firmoster (our own product; **exists** there, **prop
 | A `mcp.tool_call` log entry without arguments                                                                | route and adapter                                     | port                                                                                                         |
 | Tests through a real SDK client on the handler                                                               | `src/app/api/mcp/__tests__/route.test.ts`             | port the pattern                                                                                             |
 
-Not to port: the department layer (`dept_id`), Firmoster's role and module lists, personal API keys as MCP credentials (the GatoJS spec deliberately does not offer them; D7 allows organization API keys for server-to-server integrations instead), localized messages hard-coded in tools.
+Not to port: the department layer (`dept_id`), Firmoster's role and module lists, personal API keys as MCP credentials (the GatoJS spec deliberately does not offer them; organization API keys are excluded from MCP v1 until a key principal is designed, D7), localized messages hard-coded in tools.
 
 Changes to the GatoJS spec (proposed):
 
@@ -341,7 +341,7 @@ Decided by the owner on 2026-12-19 (DEV-1037). The specs and the plan follow the
 4. **D4. Warehouse.** Analytics tables live in the same Postgres database at first. A separate database or analytics engine waits for a measured need.
 5. **D5. Charting library.** Recharts, the library the shadcn chart components build on, so dashboards match the existing UI. The plan's spike task confirms bundle size, server rendering and accessibility, and proposes an alternative only if Recharts fails one of them.
 6. **D6. Scopes below the organization.** `defineDataScope` in core, because document-centric and sales-type projects both need teams and record owners. Every metric, report and MCP tool applies it.
-7. **D7. MCP credentials.** OAuth for people, as in the MCP spec. Organization API keys from the `api-keys` module for server-to-server integrations, read-only unless the key is granted more. Personal API keys as MCP credentials stay out.
+7. **D7. MCP credentials.** MCP v1 accepts OAuth only, as in the MCP spec: every call acts as one user in one organization, through `getOrgContext`, `can` and the tenant-scope guard. Organization API keys from the `api-keys` module are excluded from MCP v1, because a key identifies no user, so a call made with it would have no defined role, permissions or row scope (D6). The identity of a key-based call (a service principal with its own granted permissions, an explicit row scope and the key as the audit actor) is designed when the MCP lane resumes, before keys are accepted. Personal API keys as MCP credentials stay out.
 8. **D8. LLM provider.** No default provider ships. GatoJS ships only the `defineAiProvider` interface with declared `regions`; each project picks the provider and the region.
 9. **D9. Retention defaults.** Every value is a project setting; these are the defaults:
    - synchronized data: kept while the source is connected, deleted 30 days after it is disconnected;
