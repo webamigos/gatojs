@@ -13,3 +13,4 @@ export const clientModules = modules;
 export const clientModuleSlots = clientSlotRegistry([{ module: "account", value: accountClientSlots }], gatoConfig);
 export const clientComponentOverrides = componentOverrideRegistry([{ module: "auth", value: authComponents }, { module: "users", value: usersComponents }], gatoConfig);
 export const gatoBranding = gatoBrandingOf(gatoConfig);
+export const signupFields: never[] = [];

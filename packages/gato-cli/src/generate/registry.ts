@@ -19,6 +19,8 @@ export type RegistryModule = {
   hasDevtoolsTabs: boolean;
   hasMailAttachments: boolean;
   hasMailTransport: boolean;
+  hasSignup?: boolean;
+  hasSignupServer?: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -302,6 +304,15 @@ export function renderRegistry(
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
+  const withSignup = modules.filter((m) => m.hasSignup === true);
+  const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const signupFieldEntries = withSignup.map((m) =>
+    entry(m, identifier(m.name, "SignupFields")),
+  );
+  const signupFieldImports = withSignup.map(
+    (m) =>
+      `import { signupFields as ${identifier(m.name, "SignupFields")} } from "@/features/${m.name}/signup";`,
+  );
   const mailTransportEntries = array(
     withMailTransport.map((m) => entry(m, identifier(m.name, "MailTransport"))),
   );
@@ -351,7 +362,9 @@ export function renderRegistry(
         withSubscribers.length > 0 ||
         withSetup.length > 0 ||
         withMailAttachments.length > 0 ||
-        withMailTransport.length > 0,
+        withMailTransport.length > 0 ||
+        withSignup.length > 0 ||
+        withSignupServer.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -414,6 +427,11 @@ export function renderRegistry(
       (m) =>
         `import { mailTransport as ${identifier(m.name, "MailTransport")} } from "@/features/${m.name}/mail-transport";`,
     ),
+    ...signupFieldImports,
+    ...withSignupServer.map(
+      (m) =>
+        `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`,
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -462,6 +480,13 @@ export function renderRegistry(
       ),
     ),
     ...mailTransportLists(withMailTransport.length, mailTransportEntries),
+    enabledModuleList("signupFieldDefinitions", signupFieldEntries),
+    enabledModuleList(
+      "signupHandlers",
+      withSignupServer.map((m) =>
+        entry(m, identifier(m.name, "SignupHandler")),
+      ),
+    ),
     ...messageBlock(modules, locales, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     "",
@@ -486,7 +511,7 @@ export function renderRegistry(
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withAuthClient.length > 0,
-      enabledModuleEntries: false,
+      enabledModuleEntries: withSignup.length > 0,
       gatoBrandingOf: true,
     }),
   );
@@ -506,6 +531,7 @@ export function renderRegistry(
     ),
     ...withClientSlots.map(clientSlotsImport),
     ...withComponents.map(componentsImport),
+    ...signupFieldImports,
     "",
     enabledList(
       "authClientPlugins",
@@ -519,6 +545,7 @@ export function renderRegistry(
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
     `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig${options.hasGatoComponents === true ? ", gatoComponents" : ""});`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+    enabledModuleList("signupFields", signupFieldEntries),
     "",
   ].join("\n");
 

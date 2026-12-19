@@ -7,7 +7,11 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
-import { authPlugins, gatoConfig } from "@/server-registry.generated";
+import {
+  authPlugins,
+  gatoConfig,
+  signupFieldDefinitions,
+} from "@/server-registry.generated";
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
@@ -50,9 +54,16 @@ import { refuseUnverifiedSocialSignup } from "./unverified-social-signup";
 import { socialProviderEnvNames } from "@/shared/lib/modules/gato-config-auth";
 import {
   assertEmailSignupAdmitted,
+  SIGNUP_FIELDS_CONTEXT_KEY,
   userCreateAfter,
   userCreateBefore,
 } from "./user-create-hooks";
+import { isInviteSignup } from "./invite-signup-scope";
+import {
+  hasRequiredSignupField,
+  validatedSignupFields,
+} from "./signup-field-validation";
+import { assertSignupFieldDefinitions } from "@/shared/lib/modules/signup-fields";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -132,6 +143,14 @@ function socialProviderKeys(): Record<string, string | undefined> {
   );
 }
 
+assertSignupFieldDefinitions(signupFieldDefinitions);
+
+function signupFieldsOfBody(body: unknown): unknown {
+  return typeof body === "object" && body !== null
+    ? (body as Record<string, unknown>).signupFields
+    : undefined;
+}
+
 const appUrl = env.APP_URL.replace(/\/$/, "");
 
 const validateSocialLink = validateSocialUserInfo(
@@ -154,7 +173,7 @@ export const auth = betterAuth({
   socialProviders: buildSocialProviders({
     settings: authSettings,
     credentials: configuredSocialProviders(authSettings, socialProviderKeys()),
-    requiredSignupField: false,
+    requiredSignupField: hasRequiredSignupField(signupFieldDefinitions),
   }),
   account: ACCOUNT_OPTIONS,
   user: {
@@ -203,7 +222,7 @@ export const auth = betterAuth({
         () => getAuthoritativeSessionFromCtx(ctx),
         (url) => ctx.redirect(url),
       );
-      await beforeSocialSignIn(ctx);
+      await beforeSocialSignIn(ctx, signupFieldDefinitions);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {
@@ -236,6 +255,14 @@ export const auth = betterAuth({
       }
       if (ctx.path === "/sign-up/email") {
         await assertEmailSignupAdmitted(ctx.body);
+        if (isInviteSignup()) {
+          return;
+        }
+        const valuesByModule = validatedSignupFields({
+          definitions: signupFieldDefinitions,
+          values: signupFieldsOfBody(ctx.body),
+        });
+        return { context: { [SIGNUP_FIELDS_CONTEXT_KEY]: valuesByModule } };
       }
     }),
   },
