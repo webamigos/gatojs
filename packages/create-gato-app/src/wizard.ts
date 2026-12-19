@@ -20,12 +20,21 @@ import {
 } from "./env-file.js";
 import type { SpawnResult } from "./source-download.js";
 import { readSourceModules } from "./source-modules.js";
-import { displayDir, nextSteps, type Outcome } from "./next-steps.js";
+import {
+  displayDir,
+  nextSteps,
+  shellQuote,
+  type Outcome,
+} from "./next-steps.js";
 import { collectAnswers, type Answers } from "./questions.js";
+import { InterruptedError } from "./ui.js";
 
 const OUTPUT_TAIL_LINES = 40;
 const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const S3_PROFILE = "s3";
+const DEFAULT_APP_URL = "http://localhost:3000";
+const DEFAULT_MAILPIT_UI_PORT = "8025";
+export const INTERRUPTED_EXIT_CODE = 130;
 
 type Context = { deps: CliDeps; projectDir: string };
 
@@ -254,6 +263,20 @@ async function createAdmin(context: Context, email: string): Promise<boolean> {
   return true;
 }
 
+function canShowAdminPassword(deps: CliDeps): boolean {
+  return deps.interactive || Boolean(deps.env.ADMIN_PASSWORD);
+}
+
+async function readProjectEnv(
+  context: Context,
+): Promise<Record<string, string>> {
+  return envEntries(await readFile(join(context.projectDir, ".env"), "utf8"));
+}
+
+function usesLocalMailpit(answers: Answers): boolean {
+  return answers.mail.provider === "smtp" && answers.mail.localMailpit;
+}
+
 async function commit(context: Context, version: string): Promise<boolean> {
   const add = await runQuiet(context, "git", ["add", "-A"]);
   const result =
@@ -314,14 +337,26 @@ async function readShippedLocales(kitDir: string): Promise<string[]> {
     .sort();
 }
 
-export async function runWizard(
-  deps: CliDeps,
+function finalMessage(
+  failed: boolean,
+  outcome: Outcome,
+  title: string,
+): string {
+  if (failed) {
+    return `The project is in ${outcome.dir}, but some steps did not finish (see above).`;
+  }
+  if (!outcome.migrated) {
+    return `Created ${title} in ${outcome.dir}. Finish the setup with the steps below.`;
+  }
+  return `Done: ${title} is ready in ${outcome.dir}.`;
+}
+
+async function setUp(
+  context: Context,
   args: CreateCliArgs,
   kitDir: string,
-  projectDir: string,
 ): Promise<number> {
-  const context: Context = { deps, projectDir };
-  deps.ui.intro("create-gato-app");
+  const { deps, projectDir } = context;
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
@@ -343,6 +378,9 @@ export async function runWizard(
     migrated: false,
     adminCreated: false,
     adminEmail: answers.adminEmail,
+    ownDatabase: args.install && !args.docker,
+    appUrl: DEFAULT_APP_URL,
+    mailpitUrl: null,
   };
   let failed = false;
   if (answers.setup) {
@@ -367,17 +405,44 @@ export async function runWizard(
     failed ||= !outcome.migrated;
   }
   if (outcome.migrated && answers.adminEmail !== null) {
-    outcome.adminCreated = await createAdmin(context, answers.adminEmail);
-    failed ||= !outcome.adminCreated;
+    if (canShowAdminPassword(deps)) {
+      outcome.adminCreated = await createAdmin(context, answers.adminEmail);
+      failed ||= !outcome.adminCreated;
+    } else {
+      deps.ui.info(
+        `Skipped creating the admin: no terminal to show its generated password. Run it later in a terminal: npm run admin:create -- --email ${shellQuote(answers.adminEmail)}`,
+      );
+    }
   }
   if (outcome.git && outcome.installed) {
     outcome.committed = await commit(context, version);
   }
+  const projectEnv = { ...(await readProjectEnv(context)), ...deps.env };
+  outcome.appUrl = projectEnv.APP_URL || DEFAULT_APP_URL;
+  if (outcome.dockerUp && usesLocalMailpit(answers)) {
+    outcome.mailpitUrl = `http://localhost:${projectEnv.MAILPIT_UI_PORT || DEFAULT_MAILPIT_UI_PORT}`;
+  }
   deps.ui.note("Next steps", nextSteps(outcome));
-  deps.ui.outro(
-    failed
-      ? `The project is in ${outcome.dir}, but some steps did not finish (see above).`
-      : `Done: ${answers.title} is ready in ${outcome.dir}.`,
-  );
+  deps.ui.outro(finalMessage(failed, outcome, answers.title));
   return failed ? 1 : 0;
+}
+
+export async function runWizard(
+  deps: CliDeps,
+  args: CreateCliArgs,
+  kitDir: string,
+  projectDir: string,
+): Promise<number> {
+  deps.ui.intro("create-gato-app");
+  try {
+    return await setUp({ deps, projectDir }, args, kitDir);
+  } catch (error) {
+    if (!(error instanceof InterruptedError)) {
+      throw error;
+    }
+    deps.error(
+      `Stopped. The partly created project is in ${displayDir(deps.cwd, projectDir)}; delete it before running create-gato-app again.`,
+    );
+    return INTERRUPTED_EXIT_CODE;
+  }
 }

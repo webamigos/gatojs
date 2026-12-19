@@ -120,8 +120,14 @@ async function assertGatoLayout(
   throw refusalFor(version);
 }
 
+const IGNORED_ENTRIES = new Set([".DS_Store", "Thumbs.db", ".idea", ".vscode"]);
+
 async function assertEmptyTarget(projectDir: string): Promise<void> {
-  if (existsSync(projectDir) && (await readdir(projectDir)).length > 0) {
+  if (!existsSync(projectDir)) {
+    return;
+  }
+  const entries = await readdir(projectDir);
+  if (entries.some((entry) => !IGNORED_ENTRIES.has(entry))) {
     throw new StopError(
       `Directory ${projectDir} exists and is not empty; choose another name or empty it.`,
     );

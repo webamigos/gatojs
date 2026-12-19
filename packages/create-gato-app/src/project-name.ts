@@ -1,12 +1,28 @@
 import { basename, resolve } from "node:path";
 
 const PROJECT_NAME_PATTERN = /^[a-z][a-z0-9-]{1,49}$/;
+const PROJECT_NAME_MAX_LENGTH = 50;
+const COMBINING_MARKS = /[̀-ͯ]/g;
+
+export function suggestProjectName(name: string): string | null {
+  const suggestion = name
+    .normalize("NFKD")
+    .replace(COMBINING_MARKS, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, PROJECT_NAME_MAX_LENGTH)
+    .replace(/-+$/, "");
+  return PROJECT_NAME_PATTERN.test(suggestion) ? suggestion : null;
+}
 
 export function assertProjectName(cwd: string, target: string): void {
   const name = basename(resolve(cwd, target));
   if (!PROJECT_NAME_PATTERN.test(name)) {
+    const suggestion = suggestProjectName(name);
+    const hint = suggestion === null ? "" : `\nTry: ${suggestion}`;
     throw new Error(
-      `Project name "${name}": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters`,
+      `Project name "${name}": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters${hint}`,
     );
   }
 }

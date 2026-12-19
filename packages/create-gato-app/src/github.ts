@@ -15,6 +15,8 @@ export type FetchLike = (
 ) => Promise<HttpResponse>;
 
 const TAGS_PAGE_SIZE = 100;
+const OFFLINE_HINT =
+  "Check your connection, or pass --source <path> to a local GatoJS checkout.";
 
 export class GitHubTokenRejectedError extends Error {
   name = "GitHubTokenRejectedError";
@@ -87,6 +89,19 @@ function httpErrorMessage(
   return prefix;
 }
 
+function causeCodeOf(error: Error): string | null {
+  const code = (error.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : null;
+}
+
+function networkDetail(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const code = causeCodeOf(error);
+  return code === null ? error.message : `${error.message} (${code})`;
+}
+
 async function request(
   fetch: FetchLike,
   url: string,
@@ -97,10 +112,10 @@ async function request(
   try {
     response = await fetch(url, { headers: githubHeaders(token) });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not reach GitHub for ${what}: ${detail}`, {
-      cause: error,
-    });
+    throw new Error(
+      `Could not reach GitHub for ${what}: ${networkDetail(error)}. ${OFFLINE_HINT}`,
+      { cause: error },
+    );
   }
   if (response.status === 401 && token !== null) {
     throw new GitHubTokenRejectedError(
@@ -172,7 +187,7 @@ export async function fetchKitTarball(input: {
     input.fetch,
     tarballUrl(input.version, input.token),
     input.token,
-    `kit v${input.version}`,
+    `GatoJS v${input.version}`,
   );
   return new Uint8Array(await response.arrayBuffer());
 }
@@ -200,7 +215,7 @@ export async function fetchKitPackageJson(input: {
   token: string | null;
   version: string;
 }): Promise<unknown> {
-  const what = `package.json of kit v${input.version}`;
+  const what = `package.json of GatoJS v${input.version}`;
   const response = await request(
     input.fetch,
     packageJsonUrl(input.version),
@@ -208,7 +223,7 @@ export async function fetchKitPackageJson(input: {
     what,
   );
   const text = decodedContent(await response.json());
-  const unexpected = `GitHub returned an unexpected package.json for kit v${input.version}`;
+  const unexpected = `GitHub returned an unexpected package.json for GatoJS v${input.version}`;
   if (text === null) {
     throw new Error(unexpected);
   }
