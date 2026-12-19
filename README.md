@@ -102,7 +102,14 @@ npm run test:e2e
 
 ## Railway
 
-1. Create a project with a PostgreSQL service and an app service from this repository. Build: `Dockerfile` (`railway.toml`).
+GatoJS ships no Railway config file: Railway deprecated `railway.toml`/`railway.json` in favour of
+[Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) (files stop being read on 2027-01-01,
+[config as code](https://docs.railway.com/config-as-code)). Set these in the Railway dashboard or in your own IaC file:
+builder `Dockerfile`, pre-deploy command `node_modules/.bin/prisma migrate deploy`, start command `node server.js`,
+healthcheck path `/api/healthcheck`, restart policy on failure (at most 3 retries).
+More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
+
+1. Create a project with a PostgreSQL service and an app service from this repository, with the settings above.
 2. Set the variables: `DATABASE_URL` (a reference to Postgres), `BETTER_AUTH_SECRET`, `APP_URL`
    (the public address), `RESEND_API_KEY`, `EMAIL_FROM`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`.
 3. Commit the `prisma/migrations` directory: before every deployment Railway runs `node_modules/.bin/prisma migrate deploy`.
