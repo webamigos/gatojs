@@ -76,7 +76,7 @@ describe("seed README", () => {
     const lines = readme.split("\n");
     const heading = lines.indexOf("## Getting started");
     expect(lines.slice(heading + 1).find((line) => line !== "")).toBe(
-      "Created with `npm create gato-app`? Everything below is done. Run `npm run dev`; your ports are in `.env`.",
+      "Created with `npm create gato-app`? Finish any “Next steps” the wizard printed (none if it set everything up), then run `npm run dev`; your ports are in `.env`.",
     );
   });
 

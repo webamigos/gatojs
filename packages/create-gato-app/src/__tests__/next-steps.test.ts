@@ -20,6 +20,7 @@ const NOTHING_DONE: Outcome = {
   adminCreated: false,
   adminEmail: null,
   ownDatabase: false,
+  adminPasswordFromEnv: false,
   appUrl: "http://localhost:3000",
   mailpitUrl: null,
 };
@@ -35,6 +36,7 @@ const EVERYTHING_DONE: Outcome = {
   adminCreated: true,
   adminEmail: "a@b.co",
   ownDatabase: false,
+  adminPasswordFromEnv: false,
   appUrl: "http://localhost:3000",
   mailpitUrl: "http://localhost:8025",
 };
@@ -207,6 +209,27 @@ describe("nextSteps", () => {
     ).toContain(
       "Open http://localhost:3100 and sign in as a@b.co (the password is printed above)",
     );
+  });
+
+  it("an admin password from ADMIN_PASSWORD is not said to be printed above", () => {
+    expect(
+      nextSteps({ ...EVERYTHING_DONE, adminPasswordFromEnv: true }),
+    ).toEqual([
+      "cd my-app",
+      "npm run dev",
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+      MAILPIT,
+    ]);
+  });
+
+  it("ADMIN_PASSWORD without a created admin keeps the plain Open step", () => {
+    expect(
+      nextSteps({
+        ...EVERYTHING_DONE,
+        adminCreated: false,
+        adminPasswordFromEnv: true,
+      }),
+    ).toContain(OPEN_APP);
   });
 
   it("the mailpit line names the mailpit URL it is given", () => {

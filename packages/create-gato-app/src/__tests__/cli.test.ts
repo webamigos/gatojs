@@ -2640,6 +2640,25 @@ describe("run: no terminal for the admin's generated password", () => {
     ).resolves.toBe(0);
     expect(steps(h)).toContain(ADMIN_CREATE);
     expect(output(h)).not.toContain("Skipped creating the admin");
+    expect(nextStepsOf(h)).toContain(
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+    );
+    expect(output(h)).not.toContain("the password is printed above");
+  });
+
+  it("with a terminal and ADMIN_PASSWORD set, the next steps name ADMIN_PASSWORD too", async () => {
+    const h = await harness({
+      env: { ADMIN_PASSWORD: "a-long-enough-password" },
+    });
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+    );
   });
 
   it("a blank ADMIN_PASSWORD counts as unset", async () => {
