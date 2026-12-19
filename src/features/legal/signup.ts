@@ -10,6 +10,7 @@ export const signupFields = defineSignupFields(
           id: "legal.terms",
           kind: "consent",
           label: "legal.signup-terms-label",
+          requiredMessage: "legal.signup-terms-required",
           required: true,
           consent: { href: "/terms", version: consentVersion },
         },

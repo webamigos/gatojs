@@ -12,7 +12,6 @@ import { Link } from "@/i18n/routing";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  signupFieldRequiredMessageKey,
   signupFieldSchema,
   type SignupFieldDefinition,
 } from "@/shared/lib/modules/signup-fields";
@@ -67,7 +66,10 @@ function signupFieldsResolver(
       if (!isFieldValid(field, values[name])) {
         const missing = wireValue(field, values[name]) === undefined;
         errors[name] = {
-          type: missing && field.required ? REQUIRED_ERROR : "invalid",
+          type:
+            missing && field.required && field.requiredMessage !== undefined
+              ? REQUIRED_ERROR
+              : "invalid",
           message: "",
         };
       }
@@ -181,11 +183,7 @@ function FieldError({
   if (type === undefined) {
     return null;
   }
-  if (
-    type === REQUIRED_ERROR &&
-    requiredMessage !== undefined &&
-    t.has(requiredMessage)
-  ) {
+  if (type === REQUIRED_ERROR && requiredMessage !== undefined) {
     return <p className="text-xs text-destructive">{t(requiredMessage)}</p>;
   }
   return (
@@ -244,10 +242,7 @@ function CheckboxFieldInput({ field, name, form }: SignupFieldInputProps) {
         </Label>
       </div>
       <FieldHelp messageKey={field.help} />
-      <FieldError
-        type={error}
-        requiredMessage={signupFieldRequiredMessageKey(field)}
-      />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }
@@ -272,10 +267,7 @@ function SelectFieldInput({ field, name, form }: SignupFieldInputProps) {
         ))}
       </select>
       <FieldHelp messageKey={field.help} />
-      <FieldError
-        type={error}
-        requiredMessage={signupFieldRequiredMessageKey(field)}
-      />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }
@@ -293,10 +285,7 @@ function TextFieldInput({ field, name, form }: SignupFieldInputProps) {
         {...form.register(name)}
       />
       <FieldHelp messageKey={field.help} />
-      <FieldError
-        type={error}
-        requiredMessage={signupFieldRequiredMessageKey(field)}
-      />
+      <FieldError type={error} requiredMessage={field.requiredMessage} />
     </div>
   );
 }

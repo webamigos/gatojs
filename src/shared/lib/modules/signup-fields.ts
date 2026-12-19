@@ -19,6 +19,7 @@ export interface SignupFieldDefinition {
   kind: SignupFieldKind;
   label: string;
   help?: string;
+  requiredMessage?: string;
   required: boolean;
   schema?: ZodType;
   options?: readonly SignupFieldOption[];
@@ -34,16 +35,6 @@ export class SignupFieldDefinitionError extends Error {
   constructor(readonly problems: readonly string[]) {
     super(`Invalid sign-up fields:\n${problems.join("\n")}`);
   }
-}
-
-const LABEL_SUFFIX = "-label";
-
-export function signupFieldRequiredMessageKey(
-  field: SignupFieldDefinition,
-): string | undefined {
-  return field.label.endsWith(LABEL_SUFFIX)
-    ? `${field.label.slice(0, -LABEL_SUFFIX.length)}-required`
-    : undefined;
 }
 
 export function defineSignupFields(
