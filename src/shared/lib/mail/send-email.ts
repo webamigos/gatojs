@@ -58,6 +58,7 @@ const ORGANIZATION_ERROR_LINE =
   "[MAIL] Failed to load the organization name, sending without it";
 const DELIVERY_MODES = ["auto", "queued", "direct"] as const;
 const DIRECT_SEND_TIMEOUT_MS = 30_000;
+const DIRECT_TIMEOUT_LINE = "[MAIL] Direct send timed out";
 
 export type MailDelivery = (typeof DELIVERY_MODES)[number];
 
@@ -462,6 +463,52 @@ function timeoutSignal(milliseconds: number): {
   return { signal: controller.signal, clear: () => clearTimeout(timer) };
 }
 
+class DirectSendTimeoutError extends Error {
+  name = "DirectSendTimeoutError";
+}
+
+function beforeDeadline<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DirectSendTimeoutError());
+    if (signal.aborted) {
+      onAbort();
+    } else {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+    work.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+function directSendTimedOut(
+  mail: DecidedMail,
+  delivery: CapturedMail["delivery"],
+  transportId: string,
+): SendEmailResult {
+  logger.error(DIRECT_TIMEOUT_LINE, {
+    toMasked: maskEmail(mail.to),
+    ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+    ...(mail.organizationId === null
+      ? {}
+      : { organizationId: mail.organizationId }),
+    transport: transportId,
+    timeoutMs: DIRECT_SEND_TIMEOUT_MS,
+  });
+  observeMail(
+    { ...mail, delivery, error: "mail.provider-failed" },
+    transportId,
+  );
+  return failed("mail.provider-failed");
+}
+
 async function deliverDirectly(
   mail: DecidedMail,
   sender: SenderOptions,
@@ -504,7 +551,7 @@ async function deliverDirectly(
   }
   const timeout = timeoutSignal(DIRECT_SEND_TIMEOUT_MS);
   try {
-    const delivered = await deliverThroughTransport(
+    const sending = deliverThroughTransport(
       transport,
       transportMessage(
         env.EMAIL_FROM,
@@ -524,9 +571,13 @@ async function deliverDirectly(
         signal: timeout.signal,
       }),
     );
+    const delivered = await beforeDeadline(sending, timeout.signal);
     observeMail({ ...mail, delivery, error: null }, transport.id);
     return { ok: true, queued: false, id: delivered.id };
   } catch (error) {
+    if (error instanceof DirectSendTimeoutError) {
+      return directSendTimedOut(mail, delivery, transport.id);
+    }
     return providerFailed(mail, delivery, error, transport.id);
   } finally {
     timeout.clear();
