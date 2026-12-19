@@ -10,7 +10,8 @@ const { envOverrides, stubProfile, legalState } = vi.hoisted(() => ({
   },
   legalState: {
     cookieCategories: [] as string[],
-    consentVersion: 3,
+    consentVersion: 1,
+    termsVersion: 3,
     consentCookieName: "cookie_consent",
     consentMaxAgeDays: 180,
     signupTermsAcceptance: true,
@@ -162,8 +163,8 @@ function termsConsent(): { href: string; version: number } {
   return consent as { href: string; version: number };
 }
 
-function setConsentVersion(version: number): void {
-  legalState.consentVersion = version;
+function setTermsVersion(version: number): void {
+  legalState.termsVersion = version;
   termsConsent().version = version;
 }
 
@@ -181,7 +182,7 @@ beforeEach(async () => {
     name: "Social",
     emailVerified: true,
   });
-  setConsentVersion(3);
+  setTermsVersion(3);
   mailCapture.clear();
   await resetDatabase();
   const owner = await createUser({ email: "owner@example.com", role: "admin" });
@@ -262,8 +263,21 @@ describe("terms acceptance through password sign-up", () => {
     expect(await acceptances()).toEqual([]);
   });
 
-  it("the version follows a raised consentVersion", async () => {
-    setConsentVersion(7);
+  it("terms version 1 submitted while termsVersion is 2 → 400 SIGNUP_CONSENT_OUTDATED and no row", async () => {
+    setTermsVersion(2);
+
+    const response = await signUp({ "legal.terms": 1 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "SIGNUP_CONSENT_OUTDATED",
+      fieldId: "legal.terms",
+    });
+    expect(await acceptances()).toEqual([]);
+  });
+
+  it("the version follows a raised termsVersion", async () => {
+    setTermsVersion(7);
 
     const response = await signUp({ "legal.terms": 7 });
 
@@ -296,9 +310,9 @@ describe("terms acceptance through social sign-up", () => {
     expect(await acceptances()).toEqual([]);
   });
 
-  it("consentVersion raised to 4 during the provider round trip still records the accepted version 3", async () => {
+  it("termsVersion raised to 4 during the provider round trip still records the accepted version 3", async () => {
     const started = await startSocial({ "legal.terms": 3 });
-    setConsentVersion(4);
+    setTermsVersion(4);
 
     const callback = await finishSocial(started);
 
@@ -317,7 +331,7 @@ describe("the legal sign-up handler", () => {
 
   it("records the version from the submitted value, not from the config", async () => {
     const user = await seededUser("direct@example.com");
-    setConsentVersion(9);
+    setTermsVersion(9);
 
     await signupHandler({
       userId: user.id,

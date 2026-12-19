@@ -75,6 +75,7 @@ describe("legal module with an invalid project config", () => {
       consentVersion: 1,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
+      termsVersion: 1,
       signupTermsAcceptance: false,
     });
     expect(legalSettings.error?.message).toBe(

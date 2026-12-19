@@ -378,7 +378,7 @@ describe("invite-only /callback/stub on a real database", () => {
     expect(await statusOf(INV_A)).toBe("pending");
   });
 
-  it("an unverified provider email with the server hint of its own invitation joins ORG_A", async () => {
+  it("an unverified provider email with the server hint of its own invitation is refused with email_not_verified and the invitation stays pending", async () => {
     stubProfile.emailVerified = false;
     await invite({
       id: INV_A,
@@ -391,10 +391,13 @@ describe("invite-only /callback/stub on a real database", () => {
       provider: "stub",
     });
 
-    expect(callback?.headers.get("location")).toBe("/dashboard");
-    expect(await membershipsOf("new@example.com")).toEqual([
-      { organizationId: world.orgA, role: "member" },
-    ]);
+    expect(errorCodeOf(callback)).toBe("email_not_verified");
+    expect(await usersWithEmail("new@example.com")).toBe(0);
+    expect(await prisma.account.count({ where: { providerId: "stub" } })).toBe(
+      0,
+    );
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
   });
 
   it("an unverified provider email with another email's invitation in additionalData → redirected with SIGNUP_DISABLED", async () => {

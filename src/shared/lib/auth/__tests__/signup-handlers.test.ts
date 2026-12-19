@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { APIError } from "better-auth/api";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
   defineSignupHandler,
@@ -30,6 +31,15 @@ beforeEach(() => {
 afterEach(() => {
   logs.restore();
 });
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  return null;
+}
 
 function recorder() {
   const calls: SignupHandlerInput[] = [];
@@ -105,7 +115,35 @@ describe("runSignupHandlers", () => {
     ]);
   });
 
-  it("keeps running the other handlers after one throws and resolves", async () => {
+  it("rejects with SIGNUP_HANDLER_FAILED when a handler throws, after running the earlier one and without running the later one", async () => {
+    const first = recorder();
+    const last = recorder();
+    const failing = defineSignupHandler(async () => {
+      throw new Error("boom");
+    });
+
+    const error = await rejection(
+      runSignupHandlers({
+        handlers: [
+          { module: "a", value: first.handler },
+          { module: "b", value: failing },
+          { module: "c", value: last.handler },
+        ],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(APIError);
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      body: { code: "SIGNUP_HANDLER_FAILED" },
+    });
+    expect(first.calls).toHaveLength(1);
+    expect(last.calls).toEqual([]);
+  });
+
+  it("rejects when the first of two handlers throws and never runs the second", async () => {
     const extra = recorder();
     const failing = defineSignupHandler(async () => {
       throw new Error("boom");
@@ -120,27 +158,48 @@ describe("runSignupHandlers", () => {
         valuesByModule: VALUES,
         base: BASE,
       }),
-    ).resolves.toBeUndefined();
+    ).rejects.toMatchObject({ body: { code: "SIGNUP_HANDLER_FAILED" } });
 
-    expect(extra.calls).toHaveLength(1);
+    expect(extra.calls).toEqual([]);
   });
 
-  it("logs one error line with the user id and the module key for a throwing handler", async () => {
+  it("rejects with SIGNUP_HANDLER_FAILED when a handler throws a value that is not an Error", async () => {
+    const failing = defineSignupHandler(async () => {
+      throw "plain string";
+    });
+
+    await expect(
+      runSignupHandlers({
+        handlers: [{ module: "fixture", value: failing }],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    ).rejects.toMatchObject({ body: { code: "SIGNUP_HANDLER_FAILED" } });
+  });
+
+  it("logs one error line with the user id and the failing module key", async () => {
+    const first = recorder();
     const failing = defineSignupHandler(async () => {
       throw new Error("boom");
     });
 
-    await runSignupHandlers({
-      handlers: [{ module: "fixture", value: failing }],
-      valuesByModule: VALUES,
-      base: BASE,
-    });
+    await rejection(
+      runSignupHandlers({
+        handlers: [
+          { module: "a", value: first.handler },
+          { module: "b", value: failing },
+        ],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    );
 
     const errors = logs.records.filter((record) => record.level === "error");
     expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toBe("[AUTH] Sign-up handler failed");
     expect(errors[0]?.attributes).toMatchObject({
       userId: USER_ID,
-      module: "fixture",
+      module: "b",
     });
   });
 
@@ -149,13 +208,34 @@ describe("runSignupHandlers", () => {
       throw new Error("boom");
     });
 
-    await runSignupHandlers({
-      handlers: [{ module: "fixture", value: failing }],
-      valuesByModule: VALUES,
-      base: BASE,
-    });
+    await rejection(
+      runSignupHandlers({
+        handlers: [{ module: "fixture", value: failing }],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    );
 
     expect(JSON.stringify(logs.records)).not.toContain("Acme");
+  });
+
+  it("resolves and runs every handler once when all succeed", async () => {
+    const fixture = recorder();
+    const extra = recorder();
+
+    await expect(
+      runSignupHandlers({
+        handlers: [
+          { module: "fixture", value: fixture.handler },
+          { module: "extra", value: extra.handler },
+        ],
+        valuesByModule: VALUES,
+        base: BASE,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(fixture.calls).toHaveLength(1);
+    expect(extra.calls).toHaveLength(1);
   });
 
   it("logs nothing at error level when every handler succeeds", async () => {

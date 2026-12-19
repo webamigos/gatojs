@@ -28,6 +28,7 @@ describe("defineLegalConfig", () => {
       consentVersion: 1,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
+      termsVersion: 1,
       signupTermsAcceptance: false,
     });
   });
@@ -43,6 +44,7 @@ describe("defineLegalConfig", () => {
       consentVersion: 3,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
+      termsVersion: 1,
       signupTermsAcceptance: false,
     });
   });
@@ -58,6 +60,7 @@ describe("defineLegalConfig", () => {
       consentVersion: 1,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
+      termsVersion: 1,
       signupTermsAcceptance: false,
     });
   });
@@ -143,6 +146,7 @@ describe("defineLegalConfig consent cookie settings", () => {
       consentVersion: 1,
       consentCookieName: "acme_consent",
       consentMaxAgeDays: 30,
+      termsVersion: 1,
       signupTermsAcceptance: false,
     });
   });
@@ -295,6 +299,7 @@ const FAIL_CLOSED = {
   consentVersion: 1,
   consentCookieName: "cookie_consent",
   consentMaxAgeDays: 180,
+  termsVersion: 1,
   signupTermsAcceptance: false,
 };
 
@@ -317,6 +322,7 @@ describe("resolveLegalConfig", () => {
         consentVersion: 2,
         consentCookieName: "cookie_consent",
         consentMaxAgeDays: 180,
+        termsVersion: 1,
         signupTermsAcceptance: false,
       },
       error: null,
@@ -337,6 +343,7 @@ describe("resolveLegalConfig", () => {
         consentVersion: 4,
         consentCookieName: "acme_consent",
         consentMaxAgeDays: 30,
+        termsVersion: 1,
         signupTermsAcceptance: false,
       },
       error: null,
@@ -474,6 +481,7 @@ describe("resolveLegalConfig", () => {
         config: {
           cookieCategories,
           consentVersion,
+          termsVersion: 1,
           signupTermsAcceptance: false,
           consentCookieName: "cookie_consent",
           consentMaxAgeDays,

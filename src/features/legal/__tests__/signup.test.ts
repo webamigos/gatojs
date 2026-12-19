@@ -36,10 +36,11 @@ describe("legal sign-up fields", () => {
     expect(signupFields).toEqual([]);
   });
 
-  it("declares a required terms consent at /terms with the configured version", async () => {
+  it("declares a required terms consent at /terms with the configured terms version", async () => {
     const { signupFields } = await fieldsFor({
       cookieCategories: [],
-      consentVersion: 3,
+      consentVersion: 1,
+      termsVersion: 3,
       signupTermsAcceptance: true,
     });
 
@@ -55,14 +56,36 @@ describe("legal sign-up fields", () => {
     ]);
   });
 
-  it("follows another consentVersion", async () => {
+  it("follows another termsVersion", async () => {
     const { signupFields } = await fieldsFor({
       cookieCategories: [],
-      consentVersion: 11,
+      consentVersion: 1,
+      termsVersion: 11,
       signupTermsAcceptance: true,
     });
 
     expect(signupFields[0]?.consent).toEqual({ href: "/terms", version: 11 });
+  });
+
+  it("does not take the cookie consentVersion into the sign-up terms", async () => {
+    const { signupFields } = await fieldsFor({
+      cookieCategories: [],
+      consentVersion: 2,
+      termsVersion: 1,
+      signupTermsAcceptance: true,
+    });
+
+    expect(signupFields[0]?.consent).toEqual({ href: "/terms", version: 1 });
+  });
+
+  it("uses terms version 1 when termsVersion is not set, whatever the consentVersion", async () => {
+    const { signupFields } = await fieldsFor({
+      cookieCategories: [],
+      consentVersion: 5,
+      signupTermsAcceptance: true,
+    });
+
+    expect(signupFields[0]?.consent).toEqual({ href: "/terms", version: 1 });
   });
 
   it("is never pre-checked", async () => {

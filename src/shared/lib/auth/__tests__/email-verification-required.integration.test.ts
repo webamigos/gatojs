@@ -9,8 +9,34 @@ import {
   vi,
 } from "vitest";
 
-const { envOverrides } = vi.hoisted(() => ({
+const { envOverrides, currentHeaders } = vi.hoisted(() => ({
   envOverrides: {} as Record<string, unknown>,
+  currentHeaders: { value: new Headers() },
+}));
+
+vi.mock("@/gato.config", () => ({
+  default: { auth: { emailVerification: "required" } },
+}));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => currentHeaders.value),
+}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+vi.mock("next-intl/server", async () => {
+  const { createIntlMock } =
+    await import("@/shared/lib/commands/__tests__/intl-fixture");
+  return createIntlMock({
+    locale: "en",
+    failTranslations: false,
+    translationCalls: 0,
+  });
+});
+vi.mock("@/i18n/routing", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
 }));
 
 vi.mock("@/server-registry.generated", async () => {
@@ -46,10 +72,14 @@ import { captureMail } from "@/shared/lib/mail/testing";
 
 const mailCapture = captureMail();
 
+import { serializeSignedCookie } from "better-call";
+import "@/shared/lib/audit";
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
+import { inviteUserCommand } from "@/features/users/services/commands/invite-user-command";
 import {
   createOrganization,
+  createSession,
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
@@ -144,6 +174,25 @@ async function sessionsOf(email: string): Promise<number> {
   return prisma.session.count({ where: { user: { email } } });
 }
 
+const world = { ownerId: "", orgA: "" };
+
+async function actAsOwner(): Promise<void> {
+  const session = await createSession({
+    userId: world.ownerId,
+    activeOrganizationId: world.orgA,
+  });
+  const { token } = await prisma.session.findUniqueOrThrow({
+    where: { id: session.id },
+    select: { token: true },
+  });
+  const cookie = await serializeSignedCookie(
+    "better-auth.session_token",
+    token,
+    process.env.BETTER_AUTH_SECRET ?? "",
+  );
+  currentHeaders.value = new Headers({ cookie: cookie.split(";")[0] ?? "" });
+}
+
 beforeEach(async () => {
   for (const key of Object.keys(envOverrides)) {
     delete envOverrides[key];
@@ -151,13 +200,15 @@ beforeEach(async () => {
   envOverrides.AUTH_PUBLIC_SIGNUP = true;
   envOverrides.MULTI_ORG = false;
   mailCapture.clear();
+  currentHeaders.value = new Headers();
   await resetDatabase();
   const owner = await createUser({ email: "owner@example.com", role: "admin" });
-  await createOrganization({
+  world.ownerId = owner.id;
+  world.orgA = await createOrganization({
     name: "Org A",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     members: [{ userId: owner.id, role: "owner" }],
-  });
+  }).then((organization) => organization.id);
 });
 
 afterEach(() => {
@@ -439,5 +490,27 @@ describe("the residual multi-org case with required verification", () => {
         },
       }),
     ).toBe(0);
+  });
+});
+
+describe("an admin invitation with required email verification", () => {
+  it("mails the invitee the invitation and no verification mail", async () => {
+    await actAsOwner();
+    mailCapture.clear();
+
+    const result = await inviteUserCommand({
+      name: "Invitee",
+      email: "invitee@example.com",
+      role: "member",
+    });
+
+    expect(result.success).toBe(true);
+    expect((await storedUser("invitee@example.com"))?.emailVerified).toBe(true);
+    expect(
+      mailCapture.sent
+        .filter((entry) => entry.to === "invitee@example.com")
+        .map((entry) => entry.templateId),
+    ).toEqual(["users.welcome"]);
+    expect(verificationMailsTo("invitee@example.com")).toEqual([]);
   });
 });

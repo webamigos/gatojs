@@ -12,6 +12,7 @@ describe("legalConfigSchema", () => {
     expect(result.data).toEqual({
       cookieCategories: [],
       consentVersion: 1,
+      termsVersion: 1,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
     });
@@ -29,6 +30,7 @@ describe("legalConfigSchema", () => {
     expect(result.data).toEqual({
       cookieCategories: ["analytics", "marketing"],
       consentVersion: 3,
+      termsVersion: 1,
       consentCookieName: "acme_consent",
       consentMaxAgeDays: 30,
     });
@@ -128,4 +130,51 @@ describe("legalConfigSchema reserved cookie names", () => {
     expect(result.success).toBe(true);
     expect(result.data?.consentCookieName).toBe(name);
   });
+});
+
+describe("legalConfigSchema termsVersion", () => {
+  it("defaults termsVersion to 1", () => {
+    expect(
+      legalConfigSchema.parse({ cookieCategories: [], consentVersion: 4 })
+        .termsVersion,
+    ).toBe(1);
+  });
+
+  it("keeps termsVersion 3 next to consentVersion 1", () => {
+    const parsed = legalConfigSchema.parse({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: 3,
+    });
+
+    expect(parsed.termsVersion).toBe(3);
+    expect(parsed.consentVersion).toBe(1);
+  });
+
+  it.each([
+    ["0", 0],
+    ["a fraction", 1.5],
+    ["a string", "2"],
+    ["a negative number", -1],
+    ["null", null],
+  ])(
+    "rejects termsVersion %s with the positive integer message",
+    (_label, termsVersion) => {
+      const result = legalConfigSchema.safeParse({
+        cookieCategories: [],
+        consentVersion: 1,
+        termsVersion,
+      });
+
+      expect(result.success).toBe(false);
+      expect(
+        result.error?.issues.map(({ path, message }) => ({ path, message })),
+      ).toEqual([
+        {
+          path: ["termsVersion"],
+          message: "termsVersion must be a positive integer",
+        },
+      ]);
+    },
+  );
 });
