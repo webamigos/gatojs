@@ -1550,7 +1550,7 @@ describe("run: pobieranie kitu", () => {
       ),
     ).resolves.toBe(0);
     expect(output(h)).toContain(
-      `The kit's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
+      `This GatoJS version's Node range "22.x" is not one create-gato-app understands; checking against >=22 instead.`,
     );
   });
 
