@@ -26,6 +26,21 @@ const CONTROL_CHARACTERS = [
   "\u009f",
 ];
 
+const FORMAT_CHARACTERS = [
+  "\u00ad",
+  "\u061c",
+  "\u200b",
+  "\u200e",
+  "\u200f",
+  "\u202a",
+  "\u202d",
+  "\u202e",
+  "\u2066",
+  "\u2067",
+  "\u2069",
+  "\ufeff",
+];
+
 const visibleCharacter = fc.constantFrom(
   "a",
   "Z",
@@ -41,7 +56,7 @@ const visibleCharacter = fc.constantFrom(
 
 const characterWithoutControl = fc
   .string({ unit: "binary", minLength: 1, maxLength: 1 })
-  .filter((value) => !/\p{Cc}/u.test(value));
+  .filter((value) => !/[\p{Cc}\p{Cf}]/u.test(value));
 
 const nameWithoutControl = fc
   .string({ unit: characterWithoutControl, minLength: 1, maxLength: 100 })
@@ -91,6 +106,19 @@ describe("profileProblems for the name", () => {
     ["a boolean", true],
   ])("refuses %s instead of a string", (_label, name) => {
     expect(profileProblems({ name })).toEqual(["INVALID_NAME"]);
+  });
+
+  it.each(FORMAT_CHARACTERS)(
+    "refuses the format character %j between two letters",
+    (format) => {
+      expect(profileProblems({ name: `An${format}na` })).toEqual([
+        "INVALID_NAME",
+      ]);
+    },
+  );
+
+  it("refuses a name that ends with a right-to-left override", () => {
+    expect(profileProblems({ name: "Anna\u202e" })).toEqual(["INVALID_NAME"]);
   });
 
   it.each(CONTROL_CHARACTERS)(
@@ -179,6 +207,10 @@ describe("userNameSchema", () => {
   it("refuses a name with a line break inside", () => {
     expect(userNameSchema.safeParse("Ann\nBob").success).toBe(false);
   });
+
+  it("refuses a name with a right-to-left override inside", () => {
+    expect(userNameSchema.safeParse("Ann\u202eBob").success).toBe(false);
+  });
 });
 
 describe("userImageSchema", () => {
@@ -217,8 +249,25 @@ describe("profileProblems properties", () => {
     },
   );
 
+  test.prop([
+    fc.string({ maxLength: 40 }),
+    visibleCharacter,
+    fc.constantFrom(...FORMAT_CHARACTERS),
+    visibleCharacter,
+    fc.string({ maxLength: 40 }),
+  ])(
+    "a name with a format character inside is always refused",
+    (prefix, before, format, after, suffix) => {
+      expect(
+        profileProblems({
+          name: `${prefix}${before}${format}${after}${suffix}`,
+        }),
+      ).toContain("INVALID_NAME");
+    },
+  );
+
   test.prop([nameWithoutControl])(
-    "a name of 1 to 100 characters without control characters that is not only spaces passes",
+    "a name of 1 to 100 characters without control or format characters that is not only spaces passes",
     (name) => {
       expect(profileProblems({ name })).toEqual([]);
     },

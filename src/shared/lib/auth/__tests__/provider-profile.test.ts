@@ -5,6 +5,22 @@ import { normalizeProviderProfile } from "../provider-profile";
 const EMAIL = "ada@example.com";
 const IMAGE = "https://img.example.com/a.png";
 const CONTROL_CHARACTER = /\p{Cc}/u;
+const CONTROL_OR_FORMAT_CHARACTER = /[\p{Cc}\p{Cf}]/u;
+
+const nameCharacter = fc.oneof(
+  fc.string({ unit: "binary", minLength: 1, maxLength: 1 }),
+  fc.constantFrom(
+    " ",
+    "\t",
+    "\u0007",
+    "\u202E",
+    "\u200B",
+    "\u2066",
+    "\u00AD",
+    "\uFEFF",
+    "a",
+  ),
+);
 
 describe("normalizeProviderProfile name", () => {
   it("trims the name and strips control characters", () => {
@@ -32,6 +48,42 @@ describe("normalizeProviderProfile name", () => {
     ).toBe(
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
+  });
+
+  it("drops the space left at the end by the cut to 100 characters", () => {
+    expect(
+      normalizeProviderProfile({
+        name: `${"a".repeat(99)} b`,
+        email: EMAIL,
+        image: null,
+      }).name,
+    ).toBe(
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+  });
+
+  it.each([
+    ["a right-to-left override", "Ada\u202E Lovelace"],
+    ["a left-to-right override", "Ada\u202D Lovelace"],
+    ["a right-to-left isolate", "Ada\u2067 Lovelace\u2069"],
+    ["a zero-width space", "Ada\u200B Lovelace"],
+    ["a byte order mark", "\uFEFFAda Lovelace"],
+    ["an Arabic letter mark", "Ada \u061CLovelace"],
+    ["a soft hyphen", "Ada Love\u00ADlace"],
+  ])("strips %s from the name", (_label, name) => {
+    expect(
+      normalizeProviderProfile({ name, email: EMAIL, image: null }).name,
+    ).toBe("Ada Lovelace");
+  });
+
+  it("falls back to the email local part for a name made only of format characters", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "\u202E\u200B\u2066",
+        email: EMAIL,
+        image: null,
+      }),
+    ).toEqual({ name: "ada", image: null });
   });
 
   it("keeps a name of exactly 100 characters", () => {
@@ -159,6 +211,28 @@ describe("normalizeProviderProfile invariants", () => {
       expect(
         normalizeProviderProfile({ name: "Ada", email: EMAIL, image }).image,
       ).toBe(image);
+    },
+  );
+
+  test.prop([
+    fc.string({ unit: nameCharacter, maxLength: 400 }),
+    fc.oneof(
+      fc.string({ unit: "binary" }),
+      fc.webUrl({ validSchemes: ["https", "http"] }),
+      fc.string({ unit: "binary" }).map((rest) => `https://${rest}`),
+    ),
+    fc.emailAddress(),
+  ])(
+    "any name and image become a clean name of at most 100 characters and an https image or null",
+    (name, image, email) => {
+      const result = normalizeProviderProfile({ name, email, image });
+
+      expect(CONTROL_OR_FORMAT_CHARACTER.test(result.name)).toBe(false);
+      expect(result.name.length).toBeLessThanOrEqual(100);
+      expect(result.name.trim()).toBe(result.name);
+      if (result.image !== null) {
+        expect(result.image.startsWith("https://")).toBe(true);
+      }
     },
   );
 });

@@ -820,3 +820,98 @@ describe("callback URL origin check", () => {
     expect(new URL(body.url ?? "").host).toBe("stub-provider.invalid");
   });
 });
+
+describe("the ID token form of /link-social", () => {
+  it("is refused with 400 SOCIAL_ID_TOKEN_NOT_SUPPORTED and no account row is added", async () => {
+    const userId = await localUser({
+      email: "u@example.com",
+      emailVerified: true,
+    });
+    stubProfile.email = "u@example.com";
+    const cookie = await ownSessionCookie(userId);
+
+    const response = await post(
+      "/link-social",
+      { provider: "stub", idToken: { token: "x" }, callbackURL: "/account" },
+      [cookie],
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "SOCIAL_ID_TOKEN_NOT_SUPPORTED",
+      message: "Sign-in with an ID token is not supported",
+    });
+    expect(await stubAccounts()).toEqual([]);
+  });
+});
+
+describe("provider account info during an impersonation", () => {
+  async function linkedTarget(): Promise<{
+    userId: string;
+    accountId: string;
+  }> {
+    const userId = await localUser({
+      email: "new@example.com",
+      emailVerified: true,
+    });
+    await signInWithStub();
+    const account = await prisma.account.findFirstOrThrow({
+      where: { userId, providerId: "stub" },
+      select: { id: true },
+    });
+    return { userId, accountId: account.id };
+  }
+
+  function accountInfo(accountId: string, cookie: string): Promise<Response> {
+    return auth.handler(
+      new Request(
+        `${ORIGIN}/api/auth/account-info?accountId=${encodeURIComponent(accountId)}`,
+        { method: "GET", headers: { origin: ORIGIN, cookie } },
+      ),
+    );
+  }
+
+  it("GET /account-info in the impersonation session is refused with 403 IMPERSONATION_BLOCKED", async () => {
+    const { userId, accountId } = await linkedTarget();
+    const actorId = await localUser({
+      email: "serwis@example.com",
+      emailVerified: true,
+      role: "superadmin",
+    });
+    await prisma.session.create({
+      data: {
+        userId,
+        token: "token-impersonation-account-info",
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        activeOrganizationId: world.orgA,
+        impersonatedBy: actorId,
+      },
+    });
+
+    const response = await accountInfo(
+      accountId,
+      await sessionCookieFor("token-impersonation-account-info"),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "IMPERSONATION_BLOCKED",
+      message: "This action is not available while you act as another user",
+    });
+  });
+
+  it("GET /account-info in the user's own session returns the provider profile", async () => {
+    const { userId, accountId } = await linkedTarget();
+
+    const response = await accountInfo(
+      accountId,
+      await ownSessionCookie(userId),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      user: { email: "new@example.com" },
+      account: { id: accountId, providerId: "stub" },
+    });
+  });
+});

@@ -73,3 +73,57 @@ describe("beforeSocialSignIn ignores anything else that is not a valid hint", ()
     );
   });
 });
+
+describe("beforeSocialSignIn on /link-social", () => {
+  it.each([
+    ["an ID token object", { provider: "google", idToken: { token: "x" } }],
+    [
+      "an ID token with a callback URL",
+      {
+        provider: "stub",
+        idToken: { token: "x", nonce: "n" },
+        callbackURL: "/account",
+      },
+    ],
+  ])("%s → 400 SOCIAL_ID_TOKEN_NOT_SUPPORTED", async (_label, body) => {
+    const error = await rejection(
+      beforeSocialSignIn({ path: "/link-social", body }),
+    );
+
+    expect(error).toMatchObject({
+      status: "BAD_REQUEST",
+      statusCode: 400,
+      body: {
+        code: "SOCIAL_ID_TOKEN_NOT_SUPPORTED",
+        message: "Sign-in with an ID token is not supported",
+      },
+    });
+  });
+
+  it("lets a plain link request through", async () => {
+    expect(
+      await rejection(
+        beforeSocialSignIn({
+          path: "/link-social",
+          body: { provider: "google", callbackURL: "/account" },
+        }),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("beforeSocialSignIn on other paths", () => {
+  it.each(["/list-accounts", "/sign-in/email", "/callback/google", "/sign-in"])(
+    "ignores an ID token body on %s",
+    async (path) => {
+      expect(
+        await rejection(
+          beforeSocialSignIn({
+            path,
+            body: { provider: "google", idToken: { token: "x" } },
+          }),
+        ),
+      ).toBeNull();
+    },
+  );
+});

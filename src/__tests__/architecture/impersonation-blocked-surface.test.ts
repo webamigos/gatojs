@@ -38,6 +38,7 @@ const BLOCKED_PATHS = [
   "/organization/accept-invitation",
   "/organization/create",
   "/sign-in/social",
+  "/account-info",
 ];
 
 const BLOCKED_PREFIXES = ["/admin/", "/callback/", "/passkey/", "/two-factor/"];
@@ -47,7 +48,6 @@ const ALLOWED_PATHS = ["/admin/stop-impersonating"];
 const CONDITIONALLY_BLOCKED_PATHS = ["/update-user"];
 
 const REVIEWED_ALLOWED_PATHS = [
-  "/account-info",
   "/error",
   "/get-session",
   "/list-accounts",

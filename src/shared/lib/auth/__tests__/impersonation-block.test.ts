@@ -40,6 +40,7 @@ const EXACT_PATHS = [
   "/organization/accept-invitation",
   "/organization/create",
   "/sign-in/social",
+  "/account-info",
 ];
 
 const OPEN_PATHS = [
@@ -76,7 +77,7 @@ function sessionLoader<T>(session: T): () => Promise<T> {
 }
 
 describe("the blocked surface", () => {
-  it("lists exactly the twenty-four blocked exact paths", () => {
+  it("lists exactly the twenty-five blocked exact paths", () => {
     expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
       [...EXACT_PATHS].sort(),
     );

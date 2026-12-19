@@ -196,8 +196,9 @@ describe("GitHub configured through auth.socialProviders", () => {
 });
 
 describe("email verification required on providers", () => {
-  it("an unverified GitHub email creates the unverified user without a session and lands on email_not_verified", async () => {
+  it("an unverified GitHub email creates no user and no session and lands on email_not_verified", async () => {
     githubProfile.verified = false;
+    const sessionsBefore = await prisma.session.count();
 
     const callback = await signInWithGitHub();
 
@@ -207,9 +208,11 @@ describe("email verification required on providers", () => {
       "http://localhost:3000/sign-in",
     );
     expect(location.searchParams.get("error")).toBe("email_not_verified");
-    const user = await storedUser();
-    expect(user?.emailVerified).toBe(false);
-    expect(await prisma.session.count({ where: { userId: user?.id } })).toBe(0);
+    expect(await storedUser()).toBeNull();
+    expect(
+      await prisma.account.count({ where: { providerId: "github" } }),
+    ).toBe(0);
+    expect(await prisma.session.count()).toBe(sessionsBefore);
   });
 
   it("a verified GitHub email signs the new user in", async () => {

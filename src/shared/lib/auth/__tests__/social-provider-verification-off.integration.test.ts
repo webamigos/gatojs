@@ -1,12 +1,15 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { envOverrides } = vi.hoisted(() => {
+const { envOverrides, githubEmail } = vi.hoisted(() => {
   const credentials = {
     AUTH_GITHUB_CLIENT_ID: "gh-client-id",
     AUTH_GITHUB_CLIENT_SECRET: "gh-client-secret",
   };
   Object.assign(process.env, credentials);
-  return { envOverrides: { ...credentials } as Record<string, unknown> };
+  return {
+    envOverrides: { ...credentials } as Record<string, unknown>,
+    githubEmail: { verified: false },
+  };
 });
 
 vi.mock("@/server-registry.generated", async () => {
@@ -78,7 +81,13 @@ function fakeGitHub(input: RequestInfo | URL): Promise<Response> {
   }
   if (url === "https://api.github.com/user/emails") {
     return Promise.resolve(
-      json([{ email: "ada@example.com", primary: true, verified: false }]),
+      json([
+        {
+          email: "ada@example.com",
+          primary: true,
+          verified: githubEmail.verified,
+        },
+      ]),
     );
   }
   return Promise.reject(new Error(`unexpected network call to ${url}`));
@@ -116,6 +125,7 @@ async function signInWithGitHub(): Promise<Response> {
 }
 
 beforeEach(async () => {
+  githubEmail.verified = false;
   envOverrides.AUTH_PUBLIC_SIGNUP = true;
   envOverrides.MULTI_ORG = false;
   vi.spyOn(globalThis, "fetch").mockImplementation(fakeGitHub);
@@ -134,7 +144,26 @@ afterAll(async () => {
 });
 
 describe("email verification off on providers", () => {
-  it("an unverified GitHub email gets a session and the user row keeps emailVerified false", async () => {
+  it("an unverified GitHub email creates no user and lands on email_not_verified", async () => {
+    const callback = await signInWithGitHub();
+
+    expect(callback.status).toBe(302);
+    const location = new URL(callback.headers.get("location") ?? "", ORIGIN);
+    expect(`${location.origin}${location.pathname}`).toBe(
+      "http://localhost:3000/sign-in",
+    );
+    expect(location.searchParams.get("error")).toBe("email_not_verified");
+    expect(
+      await prisma.user.count({ where: { email: "ada@example.com" } }),
+    ).toBe(0);
+    expect(
+      await prisma.account.count({ where: { providerId: "github" } }),
+    ).toBe(0);
+  });
+
+  it("a verified GitHub email gets a session and the user row has emailVerified true", async () => {
+    githubEmail.verified = true;
+
     const callback = await signInWithGitHub();
 
     expect(callback.status).toBe(302);
@@ -143,7 +172,7 @@ describe("email verification off on providers", () => {
       where: { email: "ada@example.com" },
       select: { id: true, emailVerified: true },
     });
-    expect(user.emailVerified).toBe(false);
+    expect(user.emailVerified).toBe(true);
     expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1);
   });
 });

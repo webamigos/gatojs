@@ -336,6 +336,36 @@ describe("mapProfileToUser", () => {
     }
   });
 
+  it.each(["image", "picture", "avatar_url", "image_url"])(
+    "takes the image from the %s field of the profile",
+    async (field) => {
+      const user = await mapperOf("google")({
+        name: "Ada",
+        email: "ada@example.com",
+        [field]: "https://img.example.com/a.png",
+      });
+
+      expect(user.image).toBe("https://img.example.com/a.png");
+    },
+  );
+
+  it("skips an image field that is not a string and takes the picture", async () => {
+    const user = await mapperOf("google")({
+      name: "Ada",
+      email: "ada@example.com",
+      image: 42,
+      picture: "https://img.example.com/p.png",
+    });
+
+    expect(user.image).toBe("https://img.example.com/p.png");
+  });
+
+  it("maps a profile with an empty name and no email to an empty name and no image", async () => {
+    const user = await mapperOf("github")({ name: "" });
+
+    expect(user).toEqual({ name: "", image: null });
+  });
+
   it("never keeps an http image", async () => {
     const user = await mapperOf("google")({
       name: "Ada",

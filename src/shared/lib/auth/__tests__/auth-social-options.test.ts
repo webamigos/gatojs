@@ -77,6 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  mockEnv.APP_URL = "http://localhost:3000";
 });
 
 describe("better-auth account options", () => {
@@ -99,6 +100,14 @@ describe("better-auth account options", () => {
 
 describe("better-auth error page", () => {
   it("sends callback errors to the app's own sign-in page", async () => {
+    const options = await optionsFor({});
+
+    expect(options.onAPIError?.errorURL).toBe("http://localhost:3000/sign-in");
+  });
+
+  it("builds the error page address without a double slash when APP_URL ends with a slash", async () => {
+    mockEnv.APP_URL = "http://localhost:3000/";
+
     const options = await optionsFor({});
 
     expect(options.onAPIError?.errorURL).toBe("http://localhost:3000/sign-in");
@@ -208,5 +217,17 @@ describe("better-auth social providers from the config and env", () => {
     });
 
     expect(providers(options).google?.disableImplicitSignUp).toBe(false);
+  });
+
+  it("reads provider keys set only in the process environment", async () => {
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_ID", "id-g");
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_SECRET", "secret-g");
+
+    const options = await optionsFor({
+      auth: { socialProviders: [{ id: "google" }] },
+    });
+
+    expect(providers(options).google?.clientId).toBe("id-g");
+    expect(providers(options).google?.clientSecret).toBe("secret-g");
   });
 });

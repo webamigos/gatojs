@@ -197,6 +197,20 @@ describe("validateSocialUserInfo", () => {
     ).toBeUndefined();
   });
 
+  it("refuses linking a provider to a user id it cannot find", async () => {
+    const validate = validateSocialUserInfo(false);
+
+    const result = await validate?.(
+      linkAccountData(
+        "aaaaaaaa-0000-4000-8000-0000000000ff",
+        "ghost@example.com",
+      ),
+      endpointContext,
+    );
+
+    expect(result).toMatchObject({ error: "SOCIAL_SIGN_IN_NOT_ALLOWED" });
+  });
+
   it("lets a superadmin link a provider when the switch is on", async () => {
     const validate = validateSocialUserInfo(true);
 
