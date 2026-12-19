@@ -37,7 +37,9 @@ export function installWindowSink(store: EntryStore): () => void {
           durationMs: null,
           data: redact(data),
         };
-        store.append([entry]);
+        // WHY: probes fire while other components render (can() in a nav useMemo);
+        // a synchronous notification would set console state mid-render.
+        store.append([entry], { notify: "microtask" });
         const epoch = store.snapshot().epoch;
         if (epoch !== null) {
           channel.postMessage({ v: CHANNEL_VERSION, epoch, entry });
