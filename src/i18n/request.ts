@@ -1,4 +1,6 @@
 import { getRequestConfig } from "next-intl/server";
+import gatoConfig from "@/gato.config";
+import { resolveTimezone } from "@/shared/lib/timezone";
 import { loadMessages } from "./load-messages";
 import { routing } from "./routing";
 
@@ -14,5 +16,6 @@ export default getRequestConfig(async ({ requestLocale }) => {
   return {
     locale,
     messages: await loadMessages(locale),
+    timeZone: resolveTimezone(null, gatoConfig.timezone),
   };
 });
