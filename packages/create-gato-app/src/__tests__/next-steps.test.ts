@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { displayDir, nextSteps, shellQuote, type Outcome } from "../next-steps.js";
+import {
+  displayDir,
+  nextSteps,
+  shellQuote,
+  type Outcome,
+} from "../next-steps.js";
 
 const NOTHING_DONE: Outcome = {
   dir: "my-app",
@@ -14,6 +19,10 @@ const NOTHING_DONE: Outcome = {
   migrated: false,
   adminCreated: false,
   adminEmail: null,
+  ownDatabase: false,
+  adminPasswordFromEnv: false,
+  appUrl: "http://localhost:3000",
+  mailpitUrl: null,
 };
 
 const EVERYTHING_DONE: Outcome = {
@@ -26,7 +35,16 @@ const EVERYTHING_DONE: Outcome = {
   migrated: true,
   adminCreated: true,
   adminEmail: "a@b.co",
+  ownDatabase: false,
+  adminPasswordFromEnv: false,
+  appUrl: "http://localhost:3000",
+  mailpitUrl: "http://localhost:8025",
 };
+
+const OPEN_APP = "Open http://localhost:3000";
+const OPEN_AND_SIGN_IN =
+  "Open http://localhost:3000 and sign in as a@b.co (the password is printed above)";
+const MAILPIT = "Emails: http://localhost:8025 (mailpit)";
 
 const COMMIT_LINE = 'git add -A && git commit -m "chore: initial commit"';
 
@@ -43,12 +61,16 @@ describe("shellQuote", () => {
     expect(shellQuote(value)).toBe(expected);
   });
 
-  test.prop([fc.string({ maxLength: 20 }).filter((value) => !value.includes("\u0000"))], { numRuns: 40 })(
-    "powłoka odczytuje zacytowaną wartość jako tę samą wartość",
-    (value) => {
-      expect(execFileSync("sh", ["-c", `printf %s ${shellQuote(value)}`], { encoding: "utf8" })).toBe(value);
-    },
-  );
+  test.prop(
+    [fc.string({ maxLength: 20 }).filter((value) => !value.includes("\u0000"))],
+    { numRuns: 40 },
+  )("powłoka odczytuje zacytowaną wartość jako tę samą wartość", (value) => {
+    expect(
+      execFileSync("sh", ["-c", `printf %s ${shellQuote(value)}`], {
+        encoding: "utf8",
+      }),
+    ).toBe(value);
+  });
 });
 
 describe("displayDir", () => {
@@ -71,26 +93,45 @@ describe("nextSteps", () => {
       "docker compose up -d",
       "npx prisma migrate dev --name init",
       COMMIT_LINE,
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
       "npm run dev",
+      OPEN_APP,
     ]);
   });
 
-  it("wszystko zrobiono: zostaje cd i npm run dev", () => {
-    expect(nextSteps(EVERYTHING_DONE)).toEqual(["cd my-app", "npm run dev"]);
+  it("wszystko zrobiono: zostaje cd, npm run dev, adres aplikacji z logowaniem i mailpit", () => {
+    expect(nextSteps(EVERYTHING_DONE)).toEqual([
+      "cd my-app",
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
   });
 
   it("katalog . nie ma kroku cd", () => {
-    expect(nextSteps({ ...EVERYTHING_DONE, dir: "." })).toEqual(["npm run dev"]);
+    expect(nextSteps({ ...EVERYTHING_DONE, dir: "." })).toEqual([
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
   });
 
   it("katalog ze spacją jest cytowany", () => {
-    expect(nextSteps({ ...EVERYTHING_DONE, dir: "a b" })).toEqual(["cd 'a b'", "npm run dev"]);
+    expect(nextSteps({ ...EVERYTHING_DONE, dir: "a b" })).toEqual([
+      "cd 'a b'",
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
   });
 
   it("profil s3 trafia do docker compose up", () => {
-    expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).toContain("docker compose --profile s3 up -d");
-    expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).not.toContain("docker compose up -d");
+    expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).toContain(
+      "docker compose --profile s3 up -d",
+    );
+    expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).not.toContain(
+      "docker compose up -d",
+    );
   });
 
   it("kilka profili trafia do docker compose up w podanej kolejności", () => {
@@ -105,15 +146,18 @@ describe("nextSteps", () => {
       "npm install",
       "docker compose up -d",
       "npx prisma migrate dev --name init",
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
       "npm run dev",
+      OPEN_APP,
     ]);
   });
 
   it("podany e-mail administratora trafia do admin:create", () => {
-    expect(nextSteps({ ...NOTHING_DONE, adminEmail: "a@b.co" })).toContain("npm run admin:create -- --email a@b.co");
+    expect(nextSteps({ ...NOTHING_DONE, adminEmail: "a@b.co" })).toContain(
+      "npm run admin:create -- --email a@b.co",
+    );
     expect(nextSteps({ ...NOTHING_DONE, adminEmail: "a@b.co" })).not.toContain(
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
     );
   });
 
@@ -124,20 +168,107 @@ describe("nextSteps", () => {
       "cd my-app",
       "docker compose up -d",
       "npx prisma migrate dev --name init",
-      "npm run admin:create -- --email <your-email>",
+      "npm run admin:create -- --email you@example.com",
       "npm run dev",
+      OPEN_APP,
     ]);
   });
 
   it("po instalacji, Dockerze i migracji bez commita zostaje commit, admin i dev", () => {
     expect(
-      nextSteps({ ...NOTHING_DONE, installed: true, dockerUp: true, migrated: true }),
-    ).toEqual(["cd my-app", COMMIT_LINE, "npm run admin:create -- --email <your-email>", "npm run dev"]);
+      nextSteps({
+        ...NOTHING_DONE,
+        installed: true,
+        dockerUp: true,
+        migrated: true,
+      }),
+    ).toEqual([
+      "cd my-app",
+      COMMIT_LINE,
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      OPEN_APP,
+    ]);
   });
 
-  it("po migracji bez administratora zostaje admin:create", () => {
+  it("po migracji bez administratora zostaje admin:create, a adres aplikacji jest bez logowania", () => {
     expect(
       nextSteps({ ...EVERYTHING_DONE, adminCreated: false, adminEmail: null }),
-    ).toEqual(["cd my-app", "npm run admin:create -- --email <your-email>", "npm run dev"]);
+    ).toEqual([
+      "cd my-app",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      OPEN_APP,
+      MAILPIT,
+    ]);
+  });
+
+  it("the app address comes from appUrl", () => {
+    expect(
+      nextSteps({ ...EVERYTHING_DONE, appUrl: "http://localhost:3100" }),
+    ).toContain(
+      "Open http://localhost:3100 and sign in as a@b.co (the password is printed above)",
+    );
+  });
+
+  it("an admin password from ADMIN_PASSWORD is not said to be printed above", () => {
+    expect(
+      nextSteps({ ...EVERYTHING_DONE, adminPasswordFromEnv: true }),
+    ).toEqual([
+      "cd my-app",
+      "npm run dev",
+      "Open http://localhost:3000 and sign in as a@b.co with the ADMIN_PASSWORD you set.",
+      MAILPIT,
+    ]);
+  });
+
+  it("ADMIN_PASSWORD without a created admin keeps the plain Open step", () => {
+    expect(
+      nextSteps({
+        ...EVERYTHING_DONE,
+        adminCreated: false,
+        adminPasswordFromEnv: true,
+      }),
+    ).toContain(OPEN_APP);
+  });
+
+  it("the mailpit line names the mailpit URL it is given", () => {
+    expect(
+      nextSteps({ ...EVERYTHING_DONE, mailpitUrl: "http://localhost:8026" }),
+    ).toContain("Emails: http://localhost:8026 (mailpit)");
+  });
+
+  it("without a mailpit URL there is no Emails line", () => {
+    expect(
+      nextSteps({ ...EVERYTHING_DONE, mailpitUrl: null }).some((step) =>
+        step.startsWith("Emails:"),
+      ),
+    ).toBe(false);
+  });
+
+  it("an own database replaces docker compose up with the DATABASE_URL step before migrate", () => {
+    expect(
+      nextSteps({
+        ...NOTHING_DONE,
+        installed: true,
+        committed: true,
+        ownDatabase: true,
+      }),
+    ).toEqual([
+      "cd my-app",
+      "Point DATABASE_URL in .env to your PostgreSQL, then:",
+      "npx prisma migrate dev --name init",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      OPEN_APP,
+    ]);
+  });
+
+  it("an own database never prints a docker compose step, also with profiles", () => {
+    expect(
+      nextSteps({ ...NOTHING_DONE, ownDatabase: true, profiles: ["s3"] }).some(
+        (step) => step.startsWith("docker compose"),
+      ),
+    ).toBe(false);
   });
 });

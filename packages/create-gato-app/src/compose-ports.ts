@@ -237,17 +237,24 @@ export function portAssignments(input: PortInput): {
   };
 }
 
+const SERVICE_NAMES: Record<string, string> = {
+  db: "the database",
+  mail: "mailpit",
+  minio: "MinIO",
+  redis: "Redis",
+};
+
+function serviceName(service: string): string {
+  return Object.hasOwn(SERVICE_NAMES, service)
+    ? (SERVICE_NAMES[service] as string)
+    : `the ${service} service`;
+}
+
 export function movedPortsReport(input: PortInput): string[] {
-  const lines = portMoves(input).moves.map(
-    ({ service, variable, port, to, values }) =>
-      `Port ${port} (${variable}, service ${service}) is in use; using ${to} and updated ${Object.keys(values).join(", ")} in .env.`,
+  return portMoves(input).moves.map(
+    ({ service, port, to }) =>
+      `Port ${port} was taken: ${serviceName(service)} uses ${to} (saved in .env).`,
   );
-  if (lines.length > 0) {
-    lines.push(
-      "npm run test:integration and npm run test:e2e read the moved ports from .env.",
-    );
-  }
-  return lines;
 }
 
 export function busyPortsReport(

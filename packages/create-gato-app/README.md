@@ -3,7 +3,7 @@
 Create a new [GatoJS](https://github.com/webamigos/gatojs) project, the open-source Next.js starter, with one command:
 
 ```bash
-npx create-gato-app my-app
+npx create-gato-app@latest my-app
 # or
 npm create gato-app@latest my-app
 ```
@@ -16,14 +16,15 @@ today), `git`, and Docker for the database.
 The order follows the rule "refuse before anything is written":
 
 1. **Checks the flags, the directory and the project name.** The last segment of `<dir>` becomes the project
-   name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters); the directory must be
-   missing or empty. `--title` and `--admin-email` are validated here.
+   name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters; a wrong name gets a
+   suggestion such as `Try: my-app`); the directory must be missing or empty. `--title` and `--admin-email` are validated here.
 2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the highest `v<x.y.z>` tag of `webamigos/gatojs`) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
    whether Node is too old, an unsupported odd-numbered release line, or too new. `--yes` does not bypass it;
    `--skip-install` turns it into a warning. GatoJS versions without `engines.node` are checked against `>=22`.
 3. **Downloads GatoJS** tag tarball into a temporary directory (no clone, no history), removed at the end.
-4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version, locales,
+4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version (none is
+   fine: add them later in the project with `npx gato add <module>`, the same as `npm run gato -- add <module>`), locales,
    display name, first admin's email, file storage when `uploads` is chosen (`local`, or `s3` with endpoint and
    keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), how the app sends mail
    (`smtp`, `resend` or `console`), and whether to set up the database now. A flag skips its question.
@@ -41,17 +42,25 @@ The order follows the rule "refuse before anything is written":
    `docker-compose.yml` publishes for the services it starts (plus the `s3` profile for a local MinIO). A busy port
    moves to the next free port: the wizard writes its `*_PORT` variable and every `.env` value on
    `localhost:<port>` or `127.0.0.1:<port>` (`DATABASE_URL`, `SMTP_URL`, `S3_ENDPOINT`) to `.env`, prints one line
-   per moved port and a note that `npm run test:integration` and `npm run test:e2e` read the moved ports from `.env`,
-   then runs `docker compose up -d --wait`. A busy port that cannot move (a literal port, a
+   per moved port (`Port 5432 was taken: the database uses 5434 (saved in .env).`), then runs
+   `docker compose up -d --wait`. The project README says that `npm run test:integration` and `npm run test:e2e`
+   read the moved ports from `.env`. A busy port that cannot move (a literal port, a
    `*_PORT` variable set in the shell environment, which Compose prefers over `.env`, or no free port in the next
    100) stops this step with the variables to set in `.env` (and the URLs that use them).
 8. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (when an email was given; the
-   generated password is printed once), then **the first commit**. The commit comes last so it holds the lockfile
+   generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
+   unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
-9. **Prints the next steps**, listing only what it did not do.
+9. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
+   and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
+   password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
+   Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With `--skip-docker` the next steps say
+   `Point DATABASE_URL in .env to your PostgreSQL, then:` instead of `docker compose up -d`, and the last line says
+   `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
 
 Exit code 1 means a step the run wanted did not finish (a busy port that cannot move, Docker not running, a failed install or
-migration); the project stays in place and the next steps say how to continue.
+migration); the project stays in place and the next steps say how to continue. Ctrl+C during a step exits with 130
+and prints `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`
 
 `--skip-install` writes files only: no `npm install`, Docker, migration or first commit (a commit before the first
 `npm install` would be dirty right away, because npm rewrites the lockfile). `git init` still runs.
@@ -60,7 +69,7 @@ migration); the project stays in place and the next steps say how to continue.
 
 | Flag                             | Meaning                                                                           |
 | -------------------------------- | --------------------------------------------------------------------------------- |
-| `--modules a,b`                  | GatoJS modules besides the core (`--modules ""` = core only).                        |
+| `--modules a,b`                  | GatoJS modules besides the core (`--modules none` or `--modules ""` = core only; list: https://docs.gatojs.com/modules/overview). |
 | `--locales pl\|pl,en`            | App locales (`pl` is required).                                                   |
 | `--title <text>`                 | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks). |
 | `--admin-email <email>`          | First admin's email.                                                              |
@@ -88,13 +97,13 @@ migration); the project stays in place and the next steps say how to continue.
 Examples:
 
 ```bash
-npx create-gato-app my-app
-npx create-gato-app my-app --yes --modules uploads,api-keys --admin-email you@example.com
-npx create-gato-app my-app --yes --modules uploads --storage s3 \
+npx create-gato-app@latest my-app
+npx create-gato-app@latest my-app --yes --modules uploads,api-keys --admin-email you@example.com
+npx create-gato-app@latest my-app --yes --modules uploads --storage s3 \
   --s3-endpoint https://s3.example.com --s3-access-key-id AKIA… --s3-secret-access-key …
-npx create-gato-app my-app --yes --mail-provider smtp --smtp-host smtp.example.com \
+npx create-gato-app@latest my-app --yes --mail-provider smtp --smtp-host smtp.example.com \
   --smtp-user app --smtp-pass …
-npx create-gato-app my-app --source ../gatojs --yes --skip-install --no-git
+npx create-gato-app@latest my-app --source ../gatojs --yes --skip-install --no-git
 ```
 
 ## GitHub token
@@ -107,7 +116,7 @@ rate limited (60 per hour); a token raises the limit. `create-gato-app` sends a 
 3. `gh auth token`, when the [GitHub CLI](https://cli.github.com) is installed and logged in.
 
 ```bash
-GITHUB_TOKEN=$(gh auth token) npx create-gato-app my-app
+GITHUB_TOKEN=$(gh auth token) npx create-gato-app@latest my-app
 ```
 
 The token is only sent to `api.github.com`; it is never printed. When GitHub rejects the token (401),

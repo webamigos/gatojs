@@ -11,7 +11,7 @@ export type Spawn = (
 ) => Promise<SpawnResult>;
 
 const GIT_REQUIRED =
-  "create-gato-app needs git to read the kit files (`gato create` lists them with git ls-files)";
+  "create-gato-app needs git to read the GatoJS files (`gato create` lists them with git ls-files)";
 
 async function runGit(
   spawn: Spawn,
@@ -51,7 +51,7 @@ export async function downloadKit(input: {
   );
   if (extracted.code !== 0) {
     throw new Error(
-      `Could not extract the kit tarball: ${extracted.stderr.trim()}`,
+      `Could not extract the GatoJS tarball: ${extracted.stderr.trim()}`,
     );
   }
   // WHY: a tarball has no .git, and `gato create` lists kit files with git ls-files; the tarball holds exactly

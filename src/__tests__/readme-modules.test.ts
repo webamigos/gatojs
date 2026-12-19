@@ -17,7 +17,7 @@ describe("seed README", () => {
     "docker compose --profile s3 up -d",
     "`worker:build`",
     "`worker:start`",
-    "npm run gato -- doctor --jobs",
+    "npx gato doctor --jobs",
     "/admin/jobs",
     "https://docs.gatojs.com/modules/jobs",
   ])("mentions %s", (literal) => {
@@ -70,5 +70,59 @@ describe("seed README", () => {
 
   it("never mentions the old wa-worker image name", () => {
     expect(readme).not.toContain("wa-worker");
+  });
+
+  it("opens Getting started with what the wizard already did", () => {
+    const lines = readme.split("\n");
+    const heading = lines.indexOf("## Getting started");
+    expect(lines.slice(heading + 1).find((line) => line !== "")).toBe(
+      "Created with `npm create gato-app`? Follow the “Next steps” the wizard printed: they finish any remaining setup and start the app. Your ports are in `.env`.",
+    );
+  });
+
+  it("marks the rest of Getting started as the manual setup", () => {
+    const lines = readme.split("\n");
+    const heading = lines.indexOf("## Getting started");
+    const manual = lines.indexOf(
+      "### Manual setup (cloned without the wizard)",
+    );
+    expect(manual).toBeGreaterThan(heading);
+    expect(lines.indexOf("## Environment variables")).toBeGreaterThan(manual);
+  });
+
+  it("states the Node requirement from engines", () => {
+    expect(readme.split("\n")).toContain(
+      "Requirements: Node `^22.12 || ^24 || ^26` (`engines` in `package.json`), npm, Docker.",
+    );
+    expect(readme).not.toContain("Requirements: Node 22,");
+  });
+
+  it("says the tests read ports the wizard moved from .env", () => {
+    expect(readme).toContain(
+      "`npm run test:integration` and `npm run test:e2e` read the moved ports from `.env`.",
+    );
+  });
+
+  it("tells contributors to the GatoJS repository to use npm run gato there", () => {
+    const lines = readme.split("\n");
+    const firstCliExample = lines.findIndex((line) =>
+      line.includes("npx gato "),
+    );
+    const note = lines.indexOf(
+      "Working in the GatoJS repository itself? Use `npm run gato -- <command>` there; the workspace CLI is not installed as a binary.",
+    );
+    expect(note).toBeGreaterThan(firstCliExample);
+    expect(note - firstCliExample).toBeLessThanOrEqual(2);
+  });
+
+  it("uses npx gato for gato commands; npm run gato appears only as the equivalent and the repository note", () => {
+    expect(readme).toContain(
+      "`npx gato <command>` runs the project's gato-cli; `npm run gato -- <command>` does the same.",
+    );
+    expect(readme.match(/npm run gato --/g)).toHaveLength(2);
+    expect(readme).toContain("npx gato generate");
+    expect(readme).toContain("npx gato list");
+    expect(readme).toContain("npx gato add <module>");
+    expect(readme).toContain("npx gato locales <codes>");
   });
 });
