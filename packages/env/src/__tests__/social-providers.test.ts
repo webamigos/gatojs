@@ -248,6 +248,15 @@ describe("checkEnv: a half-set pair is always an error", () => {
   });
 });
 
+describe("verifyEnvOnStartup: TARGET_ENV derived from NODE_ENV", () => {
+  it("TARGET_ENV unset with NODE_ENV=development → warns that the button is hidden", () => {
+    const io = startupOutput({ NODE_ENV: "development" }, ["google"]);
+
+    expect(io.warn.mock.calls).toEqual([[GOOGLE_NOT_SET_WARNING]]);
+    expect(io.exit).not.toHaveBeenCalled();
+  });
+});
+
 describe("verifyEnvOnStartup: keys for a provider that is not listed", () => {
   it("a github pair while only google is listed → ok and the unlisted warning", () => {
     const io = startupOutput(
@@ -335,6 +344,23 @@ describe("socialProviderEnvWarnings", () => {
   it("listed but missing with TARGET_ENV=staging → no warning, because it is an error", () => {
     expect(
       socialProviderEnvWarnings({ TARGET_ENV: "staging" }, ["google"]),
+    ).toEqual([]);
+  });
+
+  it("hidden-button warnings come before unlisted-provider warnings", () => {
+    expect(
+      socialProviderEnvWarnings({ TARGET_ENV: "local", ...GITHUB_PAIR }, [
+        "google",
+      ]),
+    ).toEqual([
+      GOOGLE_NOT_SET_WARNING,
+      "AUTH_GITHUB_CLIENT_ID is set but auth.socialProviders does not list github",
+    ]);
+  });
+
+  it("an unrecognised TARGET_ENV with a listed provider missing → no warning", () => {
+    expect(
+      socialProviderEnvWarnings({ TARGET_ENV: "bogus" }, ["google"]),
     ).toEqual([]);
   });
 
