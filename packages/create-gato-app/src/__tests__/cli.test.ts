@@ -2490,8 +2490,8 @@ describe("run: checkouts without any gato layout", () => {
   });
 });
 
-describe("run: an empty directory may hold editor and OS files", () => {
-  it("accepts a directory with only .DS_Store, Thumbs.db, .idea and .vscode", async () => {
+describe("run: the target directory must be empty", () => {
+  it("refuses a directory with only .DS_Store, Thumbs.db, .idea and .vscode, because gato create refuses it too", async () => {
     const h = await harness();
     await mkdir(join(h.projectDir, ".idea"), { recursive: true });
     await mkdir(join(h.projectDir, ".vscode"));
@@ -2499,17 +2499,6 @@ describe("run: an empty directory may hold editor and OS files", () => {
     await writeFile(join(h.projectDir, "Thumbs.db"), "x");
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
-    ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
-  });
-
-  it("still refuses a directory with any other file next to them", async () => {
-    const h = await harness();
-    await mkdir(h.projectDir);
-    await writeFile(join(h.projectDir, ".DS_Store"), "x");
-    await writeFile(join(h.projectDir, "notes.txt"), "x");
-    await expect(
-      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(lines(h)).toContain(
       `Directory ${h.projectDir} exists and is not empty; choose another name or empty it.`,

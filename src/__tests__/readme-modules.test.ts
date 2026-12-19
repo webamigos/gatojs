@@ -103,11 +103,23 @@ describe("seed README", () => {
     );
   });
 
-  it("uses npx gato for gato commands and names npm run gato once as the equivalent", () => {
+  it("tells contributors to the GatoJS repository to use npm run gato there", () => {
+    const lines = readme.split("\n");
+    const firstCliExample = lines.findIndex((line) =>
+      line.includes("npx gato "),
+    );
+    const note = lines.indexOf(
+      "Working in the GatoJS repository itself? Use `npm run gato -- <command>` there; the workspace CLI is not installed as a binary.",
+    );
+    expect(note).toBeGreaterThan(firstCliExample);
+    expect(note - firstCliExample).toBeLessThanOrEqual(2);
+  });
+
+  it("uses npx gato for gato commands; npm run gato appears only as the equivalent and the repository note", () => {
     expect(readme).toContain(
       "`npx gato <command>` runs the project's gato-cli; `npm run gato -- <command>` does the same.",
     );
-    expect(readme.match(/npm run gato --/g)).toHaveLength(1);
+    expect(readme.match(/npm run gato --/g)).toHaveLength(2);
     expect(readme).toContain("npx gato generate");
     expect(readme).toContain("npx gato list");
     expect(readme).toContain("npx gato add <module>");
