@@ -4,7 +4,7 @@ Spec: [`2026-12-19-magic-link-sign-in.md`](../specs/2026-12-19-magic-link-sign-i
 
 Integration branch: `feat/magic-link`, created from `origin/main` before T1 starts. Every task is one branch and one PR into `feat/magic-link`; T6 opens the final PR from `feat/magic-link` to `main`. Versions are bumped once, in T6.
 
-Schedule: the owner moved magic link after webhooks on 2026-12-19 (the 2026-12-26 deadline is dropped; the wave dates below are relative). The server part (T2) and the UI (T3) ship first. Passwords-off mode (T5) is the last code task and the first to cut: if T5 is not merged into `feat/magic-link` by the agreed release day, T6 releases without it and T5 moves to the next release unchanged.
+Schedule: the owner moved magic link after webhooks on 2026-12-19 (the 2026-12-26 deadline is dropped; the wave dates below are relative). The server part (T2) and the UI (T3) ship first. Passwords-off mode (T5) is the last code task and the first to cut: if T5 is not merged into `feat/magic-link` by the agreed release day, T6 releases without it and T5 moves to the next release unchanged. Because T1 refuses `auth.password.enabled: false` and only T5 accepts it (Changes against the spec, 10), a release without T5 fails at startup on `false` instead of silently keeping passwords on.
 
 ## Process per task
 
@@ -19,7 +19,7 @@ Rules for every task:
 - Tests use the Vitest test locales (`src/test/test-locales.ts`: `pl` and `en`, default `pl`), so a `pl` URL has no locale prefix and an `en` URL starts with `/en`.
 - Integration tests set `INTEGRATION_DATABASE_URL` (and `INTEGRATION_REDIS_URL` where Redis is used) to the agent's own containers, never a shared database. They run the production instance from `src/shared/lib/auth/index.ts` with `@/gato.config` mocked (as `email-verification-required.integration.test.ts` does) and capture mail with `captureMail` from `@/shared/lib/mail/testing`. No test mocks `magic-link-*.ts`, `impersonation-block.ts`, `signup-policy.ts`, `user-create-hooks.ts` or any other module whose rule it tests.
 - Integration env (from `src/test/integration/setup-env.ts`): `APP_URL=http://localhost:3000`, `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`, unless a behaviour says otherwise. "Now" is 2026-12-20T10:00:00Z where a behaviour depends on time.
-- Fixtures: organizations `ORG_A` and `ORG_B` from the helpers in `src/test/integration/`; users `known@example.com` (verified, password), `unverified@example.com` (password, `emailVerified: false`), `banned@example.com` (`banned: true`, `banExpires: null`), `lifted@example.com` (`banned: true`, `banExpires` 2026-12-19), `root@example.com` (role `superadmin`); invitations `INV_A` = `11111111-1111-4111-8111-111111111111` (`ORG_A`, role `member`, email `invited@example.com`, pending, expires 2026-12-27), `INV_OLD` = `22222222-2222-4222-8222-222222222222` (`ORG_A`, email `late@example.com`, pending, expired 2026-12-19), `INV_B` = `33333333-3333-4333-8333-333333333333` (`ORG_B`, email `other@example.com`, pending).
+- Fixtures: organizations `ORG_A` and `ORG_B` from the helpers in `src/test/integration/`; users `known@example.com` (verified, password), `unverified@example.com` (password, `emailVerified: false`), `banned@example.com` (`banned: true`, `banExpires: null`), `lifted@example.com` (`banned: true`, `banExpires` 2026-12-19), `root@example.com` (role `superadmin`); invitations `INV_A` = `11111111-1111-4111-8111-111111111111` (`ORG_A`, role `member`, email `invited@example.com`, pending, expires 2026-12-27), `INV_OLD` = `22222222-2222-4222-8222-222222222222` (`ORG_A`, email `late@example.com`, pending, expired 2026-12-19), `INV_B` = `33333333-3333-4333-8333-333333333333` (`ORG_B`, email `other@example.com`, pending); `INV_TWICE_A` = `44444444-4444-4444-8444-444444444444` (`ORG_A`, email `twice@example.com`, pending, created 2026-12-18, expires 2026-12-27) and `INV_TWICE_B` = `55555555-5555-4555-8555-555555555555` (`ORG_B`, email `twice@example.com`, pending, created 2026-12-19, expires 2026-12-27).
 - Code that `src/shared/lib/auth/index.ts` imports stays Next-free: that file is on the worker's import graph (`docs/lessons/the-worker-reaches-the-registry-through-seven-core-files.md`). Mail goes through the core mail registry by the dynamic import in `sendCoreMail` (`index.ts`), never by a static import of a template. `src/__tests__/architecture/worker-graph-stays-next-free.test.ts` is the check.
 - No comments in code except `// WHY:` (max 3 lines). Config problems are developer text in English (`<path>: <problem>`); user-visible text is an i18n key with `pl` and `en` text (table below).
 
@@ -36,6 +36,9 @@ Found while planning (all recorded in the spec's Current state on 2026-12-19):
 7. **The request body is trimmed to what GatoJS reads.** The form sends `{ email, callbackURL }` only. The mail link is built by GatoJS from the token and a re-checked `callbackURL`; `newUserCallbackURL` and `errorCallbackURL` are built by the landing page, so values a client puts in the request body never reach the verify URL.
 8. **ADR 106 belongs to the webhooks plan** (`docs/plans/2026-12-19-webhooks-module.md` T9), which the owner placed before magic link on 2026-12-19, so magic link takes ADR 107.
 9. **No new critical entries** in `mutation-gate.json`: the new rules live under paths already listed. **No separate `users` version**: `src/features/users/**` is part of the core module.
+10. **`password.enabled: false` is accepted only in T5** (review, 2026-12-19). T1 accepts `password.enabled` absent or `true` and refuses `false`; T5 accepts `false` together with its enforcement. A release cut without T5 therefore refuses `false` at startup.
+11. **The landing page names the account** (review, 2026-12-19, login CSRF, spec D6.7). T2 adds a server read of the token's email that never consumes the row; T3 shows "Continue as {email}" and a "This is not me" link that touches nothing.
+12. **An invitation page's link carries a server-side invitation hint** (review, 2026-12-19, spec D2). Without it a new user with two pending invitations joins the oldest one. T2 stores the invitation id from a safe `callbackURL` of `/accept-invitation/<id>` next to the verification row, only when that invitation is pending for the requested email, and passes it to the gate at verify.
 
 ## Messages and locale
 
@@ -52,8 +55,9 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.magic-link-resend-in` | Wyślij ponownie za {seconds} s | Send again in {seconds} s |
 | `auth.magic-link-change-email` | Użyj innego adresu e-mail | Use a different email |
 | `auth.magic-link-continue-title` | Dokończ logowanie | Finish signing in |
-| `auth.magic-link-continue-description` | Kliknij przycisk, aby się zalogować. | Click the button to sign in. |
-| `auth.magic-link-continue` | Kontynuuj | Continue |
+| `auth.magic-link-continue-description` | Ten link zaloguje Cię jako {email}. Jeśli to nie Twoje konto, nie kontynuuj. | This link signs you in as {email}. If this is not your account, do not continue. |
+| `auth.magic-link-continue` | Kontynuuj jako {email} | Continue as {email} |
+| `auth.magic-link-not-me` | To nie ja | This is not me |
 | `auth.error-magic-link-invalid` | Ten link do logowania wygasł albo został już użyty. Poproś o nowy. | This sign-in link has expired or was already used. Request a new one. |
 | `auth.error-magic-link-impersonating` | Zakończ działanie jako inny użytkownik, zanim użyjesz linku do logowania. | Stop acting as another user before you use a sign-in link. |
 | `auth.error-magic-link-generic` | Nie udało się zalogować tym linkiem. Poproś o nowy. | Could not sign you in with this link. Request a new one. |
@@ -105,7 +109,7 @@ Total about 7 days of work over 7 calendar days, with T2 and T3 in parallel. Cri
 
 **Branch:** `feat/magic-link-t1-config` · Depends on: none · Status: todo · Model: sonnet · Estimate: 0.5 day
 
-Why: every later task reads the same two settings, and both lanes of wave 2 need the messages. A project turns magic link on with one key in `src/gato.config.ts` (spec Goal 1, D1) and can turn passwords off only together with it (D3). Without the key nothing changes (Goal 7).
+Why: every later task reads the magic link setting, and both lanes of wave 2 need the messages. A project turns magic link on with one key in `src/gato.config.ts` (spec Goal 1, D1). Without the key nothing changes (Goal 7). T1 accepts `password.enabled` only absent or `true`: turning passwords off is accepted in T5, together with its enforcement, so a release without T5 refuses it (Changes against the spec, 10).
 
 Versions: none (integration branch).
 
@@ -113,9 +117,9 @@ Seams:
 
 - `src/shared/lib/modules/gato-config-auth.ts`:
   - `GatoAuth` gains `magicLink?: boolean | { expiresInMinutes?: number }` and `password?: { minLength?: number; enabled?: boolean }`.
-  - `AuthSettings` gains `magicLink: { expiresInMinutes: number } | null` and `passwordEnabled: boolean`.
+  - `AuthSettings` gains `magicLink: { expiresInMinutes: number } | null` (`passwordEnabled` comes in T5).
   - `export const DEFAULT_MAGIC_LINK_MINUTES = 15`, `MIN_MAGIC_LINK_MINUTES = 5`, `MAX_MAGIC_LINK_MINUTES = 60`.
-  - `resolveAuthSettings` fills both; `authProblems` gains `magicLinkProblems(auth)` and `passwordSwitchProblems(auth)`, reusing `rangeProblem`.
+  - `resolveAuthSettings` fills `magicLink`; `authProblems` gains `magicLinkProblems(auth)` and `passwordSwitchProblems(auth)`, reusing `rangeProblem`. In T1 `passwordSwitchProblems` refuses every `false`; T5 relaxes it.
 - `src/features/auth/i18n/pl.json`, `en.json`: every key of the Messages table not marked T5.
 - No change to `scripts/lib/architecture/gato-config-keys.ts`: it already validates through `gatoConfigProblems`.
 
@@ -125,24 +129,24 @@ Seams:
 2. `{ magicLink: { expiresInMinutes: 5 } }`, `15`, `60` -> `[]` each.
 3. `{ magicLink: { expiresInMinutes: 4 } }` -> `["auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: 4"]`; `61` -> `["auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: 61"]`; `7.5` -> `["auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: 7.5"]`.
 4. `{ magicLink: "yes" }` -> `["auth.magicLink: must be true, false or an object"]`.
-5. `{ password: { enabled: false } }` -> `["auth.password.enabled: false needs auth.magicLink"]`; `{ password: { enabled: false }, magicLink: false }` -> the same one line; `{ password: { enabled: false }, magicLink: true }` -> `[]`; `{ password: { enabled: true } }` -> `[]`.
+5. `{ password: { enabled: false } }` -> `["auth.password.enabled: false is not supported in this version"]`; `{ password: { enabled: false }, magicLink: true }` -> the same one line; `{ password: { enabled: true } }` -> `[]`; `{ password: {} }` -> `[]`. (T5 replaces this behaviour.)
 6. `{ password: { enabled: "no" } }` -> `["auth.password.enabled: must be true or false"]`.
-7. `resolveAuthSettings({})` -> `magicLink: null`, `passwordEnabled: true`, `passwordMinLength: 8` (unchanged); `{ auth: { magicLink: true } }` -> `magicLink: { expiresInMinutes: 15 }`; `{ auth: { magicLink: {} } }` -> `{ expiresInMinutes: 15 }`; `{ auth: { magicLink: { expiresInMinutes: 30 } } }` -> `{ expiresInMinutes: 30 }`; `{ auth: { magicLink: false } }` -> `null`; `{ auth: { password: { enabled: false }, magicLink: true } }` -> `passwordEnabled: false`.
-8. `gatoConfigProblems` on `{ auth: { magicLink: { expiresInMinutes: 4 } } }` contains the line of behaviour 3 (the problem reaches the existing `GatoConfigError`).
+7. `resolveAuthSettings({})` -> `magicLink: null`, `passwordMinLength: 8` (unchanged); `{ auth: { magicLink: true } }` -> `magicLink: { expiresInMinutes: 15 }`; `{ auth: { magicLink: {} } }` -> `{ expiresInMinutes: 15 }`; `{ auth: { magicLink: { expiresInMinutes: 30 } } }` -> `{ expiresInMinutes: 30 }`; `{ auth: { magicLink: false } }` -> `null`.
+8. `gatoConfigProblems` on `{ auth: { magicLink: { expiresInMinutes: 4 } } }` contains the line of behaviour 3, and on `{ auth: { magicLink: true, password: { enabled: false } } }` the line of behaviour 5 (both reach the existing `GatoConfigError`, so startup fails).
 9. Key parity: every T1 key of the Messages table exists in `src/features/auth/i18n/pl.json` and `en.json` with exactly the text in the table (the `en` text of `auth.magic-link-sent` for `{ email: "jan@example.com", minutes: 15 }` formats to `If jan@example.com can sign in here, a link is on its way. It works for 15 minutes.`; the `pl` text with `minutes: 15` to `... Link działa przez 15 minut.`, with `minutes: 5` to `... przez 5 minut.`, with `minutes: 22` to `... przez 22 minuty.`).
 
 ### Mutations to kill
 
 - Default 15 changed to 5 -> behaviour 7.
 - `>= 5` changed to `> 5`, or `<= 60` to `< 60` -> behaviour 2.
-- The `password.enabled: false` rule removed, or `magicLink: false` counted as on -> behaviour 5.
+- The `password.enabled: false` refusal removed, or skipped when `magicLink` is on -> behaviours 5, 8.
 - `magicLink: false` resolved to an object -> behaviour 7.
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
 How to verify yourself: `npx vitest run src/shared/lib/modules`; put `auth: { magicLink: { expiresInMinutes: 4 } }` in your local `src/gato.config.ts`, run `npm run dev` and read the startup error, then revert.
 
-Done when: the two settings resolve with their defaults, every bad value has its literal problem line, and the messages exist in `pl` and `en`.
+Done when: `auth.magicLink` resolves with its defaults, every bad value (including `password.enabled: false`) has its literal problem line, and the messages exist in `pl` and `en`.
 
 ## T2. Server: request, delivery, verify
 
@@ -164,6 +168,14 @@ Seams:
 - `src/shared/lib/auth/magic-link-url.ts` (new, Next-free, shared with T3): `export function localizedPath(locale: Locale, path: string): string` (default locale: unchanged; other locales: `/<locale>` prefix, unless the path already starts with `/<locale>/` or equals `/<locale>`); `export function magicLinkLandingUrl(input: { appUrl: string; locale: Locale; token: string; next: string }): string`.
 - `src/shared/lib/auth/magic-link-delivery.ts` (new): `export function createSendMagicLink(input: { expiresInMinutes: number; send: SendCoreMail; now?: () => Date }): (data: { email: string; url: string; token: string }, ctx?: GenericEndpointContext) => Promise<void>`. Order for every address: eligibility, then cooldown (both awaited), then, only when both pass, delivery started **without awaiting** (`void` of a promise whose rejection is logged as `logger.error("[AUTH] Sign-in link not delivered", { to: maskEmail(email) })`). `next` = `safeNextPath(new URL(data.url).searchParams.get("callbackURL"))`; locale from `localeFromRequest(ctx?.request)` inside `send`. Never throws.
 - `src/shared/lib/mail/emails/magic-link.tsx` (new): `export const magicLinkEmail = defineEmail({ id: "auth.magic-link", props: z.object({ signInUrl: z.string().url(), expiresInMinutes: z.number().int() }), sensitive: true, ... })`; exported from `src/shared/lib/mail/emails/index.ts`. Texts under `emails.magic-link` of `src/features/auth/i18n` (T1).
+- `src/shared/lib/auth/magic-link-preview.ts` (new, Next-free): `export async function magicLinkEmailForToken(token: string, now: Date): Promise<string | null>`. It reads the verification row `magic-link:<base64url SHA-256 of token>` with `prisma.verification.findFirst({ where: { identifier, expiresAt: { gt: now } } })` and returns the `email` of its JSON value, or `null`. It never deletes, updates or consumes the row. T3's landing page calls it (spec D6.5, D6.7: login CSRF).
+- `src/shared/lib/auth/magic-link-invitation-hint.ts` (new, Next-free):
+  - `export function invitationIdFromNext(next: string): string | null` -> the lower-cased id when `next` is exactly `/accept-invitation/<uuid>`, else `null`.
+  - `export function magicLinkInvitationHintIdentifier(token: string): string` -> `magic-link-invitation:<base64url SHA-256 of token>`.
+  - `export async function findHintableInvitation(input: { invitationId: string; email: string; now: Date }): Promise<string | null>`: the id when that invitation is pending, unexpired and its email equals `email` case-insensitively.
+  - `export async function readMagicLinkInvitationHint(token: string, now: Date): Promise<string | null>`.
+  - `createSendMagicLink` runs `findHintableInvitation` in the same `Promise.all` as the eligibility queries for every request whose `next` yields an id (so the timing does not depend on the answer), and writes the hint row (`value` = the id, `expiresAt` = the link's expiry) in the detached part, before the mail.
+  - `user-create-hooks.ts`: for `/magic-link/verify`, reads the hint by `ctx.query.token` and passes it to `admitSignup`. `SignupAdmissionInput` gains `magicLinkInvitationId: string | null`, and `invitationHint` returns it for that path. The gate's `chooseInvitation` re-checks it against the pending candidates for the verified email; a stale hint falls back to the oldest. Nothing in the verify URL, the request body or `metadata` is read as a hint.
 - `src/shared/lib/auth/magic-link-request.ts` (new): `export function magicLinkSignupName(email: string): string` (local part, trimmed, cut to 100 characters). `index.ts` `hooks.before`: on `ctx.path === "/sign-in/magic-link"`, after `assertNotImpersonating`, return `{ context: { body: { ...body, name: magicLinkSignupName(body.email) } } }`.
 - `src/shared/lib/auth/magic-link-verify-error.ts` (new): `export function magicLinkVerifyErrorLocation(input: { returned: unknown; errorCallbackURL: string | undefined; appUrl: string }): string | null` (a coded `APIError` -> the error callback, or `${appUrl}/sign-in?method=magic-link`, with `error=<code>` set; anything else -> `null`). `index.ts` `hooks.after`: on `/magic-link/verify`, a non-null location is returned as a redirect.
 - `src/shared/lib/auth/signup-handlers.ts`: `SignupMethod` gains `{ kind: "magic-link" }`. `src/shared/lib/auth/user-create-hooks.ts`: `signupMethodOf` maps `/magic-link/verify` to it.
@@ -188,6 +200,7 @@ Unit:
 8. Mail: `magicLinkEmail` rendered in `en` with `{ signInUrl: "https://app.example.com/en/magic-link?token=abc&next=%2F", expiresInMinutes: 15 }` -> subject `Your sign-in link`, body contains `Click the button below to sign in.`, a button `Sign in` linking to that URL, and `The link works once, for 15 minutes.`; in `pl` -> subject `Twój link do logowania`, `Link działa jeden raz, przez 15 minut.`; `magicLinkEmail.sensitive` -> `true`.
 9. `authStartupFindings` with `magicLink: { expiresInMinutes: 15 }`, mail `console`, `production` -> warnings contain `auth.magicLink is on but MAIL_PROVIDER is console: sign-in links would never arrive`, errors `[]`; the same in `staging` -> the same warning; in `development` -> no finding.
 10. `signupMethodOf("/magic-link/verify")` (through the sign-up handler call in `userCreateAfter`) -> `{ kind: "magic-link" }`; `"/sign-up/email"` -> `{ kind: "password" }` (unchanged).
+10a. `invitationIdFromNext("/accept-invitation/55555555-5555-4555-8555-555555555555")` -> `55555555-5555-4555-8555-555555555555`; the same with the id upper-cased -> the lower-cased id; `"/accept-invitation/55555555-5555-4555-8555-555555555555/x"` -> `null`; `"/accept-invitation/not-an-id"` -> `null`; `"/settings"` -> `null`.
 
 Integration (`src/shared/lib/auth/__tests__/magic-link.integration.test.ts`, real Postgres):
 
@@ -211,6 +224,12 @@ Integration (`src/shared/lib/auth/__tests__/magic-link.integration.test.ts`, rea
 28. Client-supplied `name: "<script>"` and `metadata: { a: 1 }` in the request body for `founder@example.com` with public sign-up on -> the created user's name is `founder`.
 29. Config `{}` (magic link off) -> `POST /api/auth/sign-in/magic-link` -> 404; `GET /api/auth/magic-link/verify?token=x` -> 404.
 30. Dev console: a request entry recorded for `GET /api/auth/magic-link/verify?token=abc&callbackURL=%2F` has path `/api/auth/magic-link/verify` and the string `abc` appears nowhere in the stored entry (`src/features/devtools/services/telemetry.ts`).
+31. Two invitations, link from invitation B: invite-only, request for `twice@example.com` with `callbackURL: "/accept-invitation/55555555-5555-4555-8555-555555555555"` -> one mail; verify -> 302 `Location: http://localhost:3000/en/dashboard`; the new user has one member row, in `ORG_B`; `INV_TWICE_B` has status `accepted`; `INV_TWICE_A` still has status `pending`; the user has no member row in `ORG_A`.
+32. Two invitations, no hint: the same with `callbackURL: "/settings"` -> verify -> the new user is a member of `ORG_A` only; `INV_TWICE_A` `accepted`, `INV_TWICE_B` `pending` (the gate's oldest-first rule, unchanged).
+33. Hint for another address: request for `twice@example.com` with `callbackURL: "/accept-invitation/33333333-3333-4333-8333-333333333333"` (`INV_B`, for `other@example.com`) -> no verification row whose identifier starts with `magic-link-invitation:`; verify -> member of `ORG_A` only; `INV_B` still `pending`.
+34. The verify URL cannot set the hint: a link requested with `callbackURL: "/settings"` for `twice@example.com`, verified with `&invitationId=55555555-5555-4555-8555-555555555555&callbackURL=%2Fen%2Faccept-invitation%2F55555555-5555-4555-8555-555555555555` added -> member of `ORG_A` only, `INV_TWICE_B` `pending`.
+35. Stale hint: link from invitation B's page, then `INV_TWICE_B` set to `canceled` by the test before verify -> verify -> member of `ORG_A` only.
+36. Landing read: after behaviour 11, `magicLinkEmailForToken(<token>, now)` -> `known@example.com`, and the `magic-link:` row still exists; verify with the token afterwards still -> 302 `Location: http://localhost:3000/en/settings`; after that verify, `magicLinkEmailForToken(<token>, now)` -> `null`; `magicLinkEmailForToken("unknown-token", now)` -> `null`; for an expired row (inserted with `expiresAt` 2026-12-20T09:00:00Z) -> `null`.
 
 ### Mutations to kill
 
@@ -227,6 +246,11 @@ Integration (`src/shared/lib/auth/__tests__/magic-link.integration.test.ts`, rea
 - The verify `hooks.after` removed -> behaviour 20.
 - `signupMethodOf` mapping removed -> behaviour 10.
 - `localizedPath` double-prefixes or skips the prefix -> behaviour 3.
+- The invitation hint not stored, not read at verify, or not passed to the gate -> behaviour 31.
+- The hint stored without the email or pending check -> behaviours 33, 35.
+- The hint read from the verify query instead of the server-side row -> behaviour 34.
+- `invitationIdFromNext` accepts a prefix match or a non-uuid -> behaviour 10a.
+- `magicLinkEmailForToken` consumes or deletes the row, or ignores `expiresAt` -> behaviour 36.
 
 Gates: `npm run verify`; `npm run test:integration`; the `gato-code-review` skill; the `gato-security-review` skill (auth path).
 
@@ -238,7 +262,7 @@ Done when: every behaviour above is green on real Postgres, the recorded values 
 
 **Branch:** `feat/magic-link-t3-ui` · Depends on: T1 (the error-map behaviours use the values recorded in T2's first commit) · Status: todo · Model: sonnet · Estimate: 1.5 days
 
-Why: users need the button, a neutral "check your inbox" state that reveals nothing (D6.1), and a landing page that link scanners cannot burn (D6.5). Errors must show magic-link texts, not social ones (Changes against the spec, 3). Spec: D6, D8.
+Why: users need the button, a neutral "check your inbox" state that reveals nothing (D6.1), and a landing page that link scanners cannot burn (D6.5) and that names the account before the session exists, so a link sent by an attacker cannot sign the victim into the attacker's account (D6.7, login CSRF). Errors must show magic-link texts, not social ones (Changes against the spec, 3). Spec: D6, D8.
 
 Versions: none (integration branch).
 
@@ -250,7 +274,7 @@ Seams:
 - `src/features/auth/lib/magic-link-error.ts` (new): `export function magicLinkErrorMessage(error: unknown): { key: string } | null`.
 - `src/features/auth/lib/sign-in-page-notice.ts`: `signInPageMessages` reads `method`; `"magic-link"` -> `magicLinkErrorMessage(error)`; otherwise unchanged.
 - `src/features/auth/lib/magic-link-verify-url.ts` (new, client-safe): `export function magicLinkVerifyUrl(input: { token: string; next: unknown; locale: Locale; homePath: string }): string` using `localizedPath` and `safeNextPath`.
-- `src/app/[locale]/(auth)/magic-link/page.tsx` (new): server component; `export const metadata = { referrer: "no-referrer" }`; reads `token` and `next`; without a token renders `auth.error-magic-link-invalid` and a link `auth.forgot-password-back` to `/sign-in`; with one renders `auth.magic-link-continue-title`, `auth.magic-link-continue-description` and `src/features/auth/components/magic-link-continue.tsx` (client: a `<button>` whose click calls `window.location.assign(magicLinkVerifyUrl(...))`; no `<a href>` to the verify URL in the HTML).
+- `src/app/[locale]/(auth)/magic-link/page.tsx` (new): server component; `export const metadata = { referrer: "no-referrer" }`; reads `token` and `next`; calls `magicLinkEmailForToken(token, new Date())` (T2) on the server. Without a token, or when it returns `null`, renders `auth.error-magic-link-invalid` and a link `auth.forgot-password-back` to `/sign-in`. With an email renders `auth.magic-link-continue-title`, `auth.magic-link-continue-description` with `{email}`, `src/features/auth/components/magic-link-continue.tsx` (client: a `<button>` labelled `auth.magic-link-continue` with `{email}` whose click calls `window.location.assign(magicLinkVerifyUrl(...))`; no `<a href>` to the verify URL in the HTML) and a plain link `auth.magic-link-not-me` to the localized `/sign-in` (no request touches the token).
 - `src/features/auth/extension-points.json`: the `auth.sign-in-form` description adds "A replacement requests a link with authClient.signIn.magicLink({ email, callbackURL }) only."
 
 ### Behaviors
@@ -267,8 +291,8 @@ Component tests on jsdom, `en` messages.
 8. `signInPageMessages({ method: "magic-link", error: "INVALID_TOKEN" })` -> `{ error: { key: "auth.error-magic-link-invalid" } }`; `signInPageMessages({ error: "INVALID_TOKEN" })` -> `{ error: { key: "auth.error-social-generic" } }` (unchanged social path); `signInPageMessages({ method: "magic-link" })` -> `{}`.
 9. `/en/sign-in?method=magic-link&error=INVALID_TOKEN` -> toast `This sign-in link has expired or was already used. Request a new one.`
 10. `magicLinkVerifyUrl({ token: "abc", next: "/settings", locale: "en", homePath: "/dashboard" })` -> `/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Fsettings&newUserCallbackURL=%2Fen%2Fdashboard&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link`; with `locale: "pl"` -> `/api/auth/magic-link/verify?token=abc&callbackURL=%2Fsettings&newUserCallbackURL=%2Fdashboard&errorCallbackURL=%2Fsign-in%3Fmethod%3Dmagic-link`; `next: "//evil.com"` -> `callbackURL=%2Fen%2Fdashboard`; `next: undefined` -> `callbackURL=%2Fen%2Fdashboard`.
-11. Landing page `/en/magic-link?token=abc&next=%2Fsettings` -> heading `Finish signing in`, text `Click the button to sign in.`, button `Continue`; the rendered HTML does not contain `/magic-link/verify`; clicking `Continue` calls `window.location.assign` with the behaviour 10 URL.
-12. Landing page without `token` -> `This sign-in link has expired or was already used. Request a new one.` and a link `Back to sign in` to `/en/sign-in`; no `Continue` button.
+11. Landing page `/en/magic-link?token=abc&next=%2Fsettings` with `magicLinkEmailForToken` answering `jan@example.com` for `abc` (the only I/O mocked here; the read itself is T2's behaviour 36) -> heading `Finish signing in`, text `This link signs you in as jan@example.com. If this is not your account, do not continue.`, button `Continue as jan@example.com`, link `This is not me` with `href` `/en/sign-in`; the rendered HTML does not contain `/magic-link/verify`; clicking `Continue as jan@example.com` calls `window.location.assign` with the behaviour 10 URL; clicking `This is not me` calls neither `window.location.assign` nor `fetch`.
+12. Landing page without `token` -> `This sign-in link has expired or was already used. Request a new one.` and a link `Back to sign in` to `/en/sign-in`; no `Continue as` button. The same when `magicLinkEmailForToken` answers `null` (unknown, used or expired token), and the page then shows no email.
 13. The landing page's `metadata.referrer` -> `"no-referrer"`.
 14. `typeof authClient.signIn.magicLink` -> `"function"`.
 
@@ -279,11 +303,14 @@ Component tests on jsdom, `en` messages.
 - `signInPageMessages` ignores `method` -> behaviour 8.
 - The resend timer removed or set to 0 -> behaviour 5.
 - The landing page renders the verify URL as a link -> behaviour 11.
+- The landing page without the email (button `Continue` or a description without `{email}`) -> behaviour 11.
+- A `Continue` button rendered when the token reads as `null` -> behaviour 12.
+- `This is not me` wired to the verify URL or to any request -> behaviour 11.
 - A map entry swapped (for example `IMPERSONATION_BLOCKED` to the social key) -> behaviour 7.
 
 Gates: `npm run verify`; the `gato-code-review` skill; the `gato-ui-screenshots` skill (sign-in card with the link button, "check your inbox", landing page; light and dark, desktop and mobile, `/en`).
 
-How to verify yourself: with T2 merged into your branch and `auth: { magicLink: true }` locally, run `npm run dev`, open `/en/sign-in`, request a link for your admin, open it from mailpit: the landing page shows "Continue"; click it and you land on the dashboard; open the same link again: the sign-in page shows the expired-link toast.
+How to verify yourself: with T2 merged into your branch and `auth: { magicLink: true }` locally, run `npm run dev`, open `/en/sign-in`, request a link for your admin, open it from mailpit: the landing page shows "Continue as <your admin email>" and "This is not me"; click "Continue as ..." and you land on the dashboard; open the same link again: the sign-in page shows the expired-link toast.
 
 Done when: the card, the inbox state and the landing page render in `pl` and `en`, screenshots are on the PR, and the error map matches T2's recording.
 
@@ -306,8 +333,8 @@ Seams:
 
 Overlay build (`npm run test:e2e:gato`), project `core-auth` (`AUTH_PUBLIC_SIGNUP=false`, the fixture module declares required sign-up fields):
 
-1. A user created by the admin invite (as in `core-auth.spec.ts`) requests a link on `/en/sign-in` -> the card shows `t("auth.magic-link-sent", { email, minutes: 15 })`; `getLastMail(email)` has the subject `t("auth.emails.magic-link.subject")`; its link opens a page with the heading `t("auth.magic-link-continue-title")`; `Continue` -> the URL ends with the home path and the user menu shows the user's email.
-2. Opening the same link again and clicking `Continue` -> the URL contains `/sign-in?method=magic-link&error=INVALID_TOKEN` and the toast `t("auth.error-magic-link-invalid")` is visible.
+1. A user created by the admin invite (as in `core-auth.spec.ts`) requests a link on `/en/sign-in` -> the card shows `t("auth.magic-link-sent", { email, minutes: 15 })`; `getLastMail(email)` has the subject `t("auth.emails.magic-link.subject")`; its link opens a page with the heading `t("auth.magic-link-continue-title")` and the button `t("auth.magic-link-continue", { email })`; that button -> the URL ends with the home path and the user menu shows the user's email.
+2. Opening the same link again -> the page shows `t("auth.error-magic-link-invalid")` and no continue button (the landing read finds no row); the verify URL opened directly with that token -> the URL contains `/sign-in?method=magic-link&error=INVALID_TOKEN` and the toast `t("auth.error-magic-link-invalid")` is visible.
 3. An unknown address `nobody-<random>@example.com` -> the same inbox text as behaviour 1 (with that address); mailpit has no message to it after 3 s.
 4. No console message containing `Content Security Policy` during behaviours 1 and 2.
 
@@ -337,6 +364,7 @@ Versions: none (integration branch).
 
 Seams:
 
+- `src/shared/lib/modules/gato-config-auth.ts`: `GatoAuth.password` gains `enabled?: boolean`; `AuthSettings` gains `passwordEnabled: boolean`; `passwordSwitchProblems` now accepts `false` when magic link is on and reports `auth.password.enabled: false needs auth.magicLink` otherwise (replaces T1's refusal; Changes against the spec, 10).
 - `src/shared/lib/auth/password-switch.ts` (new): `export const PASSWORD_PATHS: readonly string[] = ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password", "/change-password", "/set-password", "/send-verification-email"]`; `export function assertPasswordPathAllowed(input: { path: string; request: Request | undefined; passwordEnabled: boolean }): void` (throws `APIError("FORBIDDEN", { code: "PASSWORD_SIGN_IN_DISABLED", message: "Password sign-in is turned off" })` for a listed path when `request` is set and passwords are off). Called first in `hooks.before` of `src/shared/lib/auth/index.ts`. `/reset-password/:token` (the GET that redirects) is matched by prefix.
 - `src/shared/lib/auth/error-messages.ts`: `PASSWORD_SIGN_IN_DISABLED: "auth.error-password-sign-in-disabled"`.
 - Pages `src/app/[locale]/(auth)/forgot-password/page.tsx`, `reset-password/page.tsx`, `set-password/page.tsx`, `sign-up/page.tsx`: `redirect` to `/sign-in` when passwords are off (sign-up keeps no `invitationId`).
@@ -365,6 +393,8 @@ Config `{ auth: { magicLink: true, password: { enabled: false } } }` unless stat
 9. `admin:create --email boss@example.com` without `--password`, non-interactive -> exit 0, output contains `Sign in at http://localhost:3000/sign-in?email=boss%40example.com` and no `Generated password`.
 10. `useAuthErrorMessage` on `{ code: "PASSWORD_SIGN_IN_DISABLED" }` -> `Password sign-in is turned off. Use a sign-in link.`
 11. Mail `welcomeSignInEmail` in `pl` with `{ name: "Ola", signInUrl: "https://app.example.com/sign-in?email=ola%40example.com" }` and project name `Acme` -> subject `Witaj w Acme`, `Cześć Ola,`, a `Zaloguj się` button to that URL.
+12. `authProblems({ auth: { password: { enabled: false } } })` -> `["auth.password.enabled: false needs auth.magicLink"]`; `{ password: { enabled: false }, magicLink: false }` -> the same one line; `{ password: { enabled: false }, magicLink: true }` -> `[]`; `{ password: { enabled: true } }` -> `[]`; the T1 text `auth.password.enabled: false is not supported in this version` appears for none of them.
+13. `resolveAuthSettings({})` -> `passwordEnabled: true`; `{ auth: { password: { enabled: false }, magicLink: true } }` -> `passwordEnabled: false`; `{ auth: { magicLink: true } }` -> `passwordEnabled: true`.
 
 ### Mutations to kill
 
@@ -373,6 +403,8 @@ Config `{ auth: { magicLink: true, password: { enabled: false } } }` unless stat
 - The switch applied when passwords are on -> behaviour 3.
 - The invite sends the set-password mail when passwords are off -> behaviour 2.
 - Startup error downgraded to a warning in `production` -> behaviour 4.
+- The `needs auth.magicLink` rule removed, or `magicLink: false` counted as on -> behaviour 12.
+- `passwordEnabled` resolved to `false` by default -> behaviour 13.
 
 Gates: `npm run verify`; `npm run test:integration`; the `gato-code-review` skill; the `gato-security-review` skill; the `gato-ui-screenshots` skill (sign-in card in passwords-off mode, account page).
 
@@ -418,22 +450,23 @@ Done when: the PR to `main` is open with green CI and the release note in its de
 
 **Branch:** `docs/magic-link` in `webamigos/gatojs-docs` and in `webamigos/gatojs-website` · Depends on: T6 merged to `main` · Status: todo · Model: sonnet · Estimate: 0.5 day
 
-Why: a newcomer looks for sign-in methods in the docs and on the site first; both still say magic links are on the roadmap.
+Why: a newcomer looks for sign-in methods in the docs and on the site first; both still say magic links are on the roadmap. Passwords-off mode and `users.welcome-sign-in` are published only if T5 shipped in T6's release (as T6's release note does); otherwise those items wait for the release that ships T5.
 
 Versions: none.
 
 Seams:
 
-- gatojs-docs `concepts/sign-in-methods.mdx` (the "Sign-in methods" page from the DX 5 docs branch `docs/dx5-auth-customization`; if that branch is not merged yet, rebase on it): a "Magic link" row in the methods table and a section: config (`auth.magicLink`, `expiresInMinutes` 5 to 60, default 15), sign-up rules (invite-only, public, `MULTI_ORG`, required sign-up fields), the landing page and link scanners, the cooldown and rate limits, superadmins (allowed), unverified password users (D4), passwords-off mode, a replaced sign-in form.
+- gatojs-docs `concepts/sign-in-methods.mdx` (the "Sign-in methods" page from the DX 5 docs branch `docs/dx5-auth-customization`; if that branch is not merged yet, rebase on it): a "Magic link" row in the methods table and a section: config (`auth.magicLink`, `expiresInMinutes` 5 to 60, default 15), sign-up rules (invite-only, public, `MULTI_ORG`, required sign-up fields), the landing page and link scanners, the cooldown and rate limits, superadmins (allowed), unverified password users (D4), a replaced sign-in form, and, only if T5 shipped, passwords-off mode.
 - gatojs-docs `release-notes.mdx`: the core 0.77.0 entry, from T6's release note.
-- gatojs-docs `guides/email.mdx`: the core emails list gains `auth.magic-link` (sensitive) and `users.welcome-sign-in`.
-- gatojs-website `src/data/core.ts`, item "Sign-in and invitations": mention sign-in by email link and the passwords-off mode.
+- gatojs-docs `guides/email.mdx`: the core emails list gains `auth.magic-link` (sensitive) and, only if T5 shipped, `users.welcome-sign-in`.
+- gatojs-website `src/data/core.ts`, item "Sign-in and invitations": mention sign-in by email link and, only if T5 shipped, the passwords-off mode.
 - gatojs-website `src/data/roadmap.ts`, item "More ways to sign in": drop "Magic links" (leaves email codes, two-factor and passkeys).
 
 ### Behaviors
 
-1. Every config line and error text on the docs page equals the literals in T1 behaviours 3 to 6.
+1. Every config line and error text on the docs page equals the literals in T1 behaviours 3, 4 and 6, and, if T5 shipped, T5 behaviour 12.
 2. The roadmap item text no longer contains `Magic links`; the core item contains `email link`.
+3. If T5 did not ship: neither site mentions passwords-off mode, `auth.password.enabled: false` or `users.welcome-sign-in`.
 
 ### Mutations to kill
 

@@ -53,7 +53,7 @@ A user types their email on the sign-in card and clicks "Email me a sign-in link
 | Plugin rate limit: 5 per 60 s on paths starting with `/sign-in/magic-link` and `/magic-link/verify` (better-auth keys it by IP and path) | verified | `index.mjs` `rateLimit` |
 | Callback URLs on verify pass better-auth `originCheck` (trusted origins), and the request endpoint uses `formCsrfMiddleware` | verified | same file |
 | `/magic-link/verify` is in `SELF_SERVICE_CREATION_PATHS`, so the gate classifies it as self-service | verified | `src/features/auth/services/signup-policy.ts` |
-| For `emailVerified: true` the gate picks the oldest pending, unexpired invitation for the email (no id needed). Without one, it refuses with `SIGNUP_DISABLED` unless public sign-up is on | verified | `src/shared/lib/auth/signup-decision.ts` (`admitSignup`, `chooseInvitation`) |
+| For `emailVerified: true` the gate picks the oldest pending, unexpired invitation for the email (no id needed). Without one, it refuses with `SIGNUP_DISABLED` unless public sign-up is on. A hinted invitation id wins when it is among those candidates (pending, unexpired, same email); the hint comes from the `/sign-up/email` body or, for OAuth, from the server-side OAuth state (`serverContextHint`), never from a callback URL. So a new user with invitations to two organizations joins the oldest one unless a hint names the other (D2) | verified | `src/shared/lib/auth/signup-decision.ts` (`admitSignup`, `invitationHint`, `serverContextHint`), `src/features/auth/services/signup-policy.ts` (`chooseInvitation`) |
 | While any enabled module declares a required sign-up field, `userCreateBefore` refuses every self-service path except `/sign-up/email` and `/callback/:id` with `SIGNUP_DISABLED` | verified | `src/shared/lib/auth/user-create-hooks.ts` (`requiresSignupFields`) |
 | `legal` declares its terms field only when `signupTermsAcceptance` is true (default `false`) | verified | `src/features/legal/signup.ts`, `legal-config.ts` |
 | Sign-up handlers get `method` from `signupMethodOf`, which answers `{ kind: "password" }` for every non-OAuth path, so a magic-link sign-up would be reported as `password` | verified | `user-create-hooks.ts`, `signup-handlers.ts` (`SignupMethod`) |
@@ -112,6 +112,7 @@ auth: {
 - `true` or an object turns it on. `expiresInMinutes` is an integer from 5 to 60, default 15.
 - `password.enabled` defaults to `true` (D3).
 - `authProblems` reports `auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: <v>` and `auth.password.enabled: false needs auth.magicLink`.
+- `password.enabled: false` is accepted only by the release that also enforces it (the passwords-off task). A release without that task refuses `false` at startup, so a project can never believe passwords are off while the endpoints still accept them.
 - New ADR 107: "Magic link is a core sign-in method set in `gato.config.ts`; passwords can be turned off".
 
 Decided by: owner, 2026-12-19 (option (a), as recommended).
@@ -133,7 +134,12 @@ Details:
 
   Otherwise there is no mail and the response is the same (D6). This keeps the app from mailing arbitrary addresses in invite-only mode.
 - **Invite-only, unknown email.** No mail. The card always shows the same "check your inbox" state.
-- **Invitation.** An organization invitation's "Sign in" path works unchanged: the gate joins the invitation's organization on verify. The verify call sets `newUserCallbackURL` to the home path, because a new user's invitation was already accepted by the gate. `callbackURL` keeps `next` for an existing user, who still accepts on `/accept-invitation/<id>`.
+- **Invitation.** The "Sign in" path from an invitation page does **not** work unchanged: without a hint the gate joins the oldest pending invitation for the verified email, so a new user invited to two organizations who opens the second invitation's link would join the first one. GatoJS therefore carries the invitation as a server-side hint, the way DX 5 carries the OAuth one:
+  - At request time, when the safe `callbackURL` is `/accept-invitation/<id>` (the invitation page's `next`), `sendMagicLink` looks the id up together with the eligibility queries (for every such request, so timing does not depend on the answer). Only when that invitation is pending, unexpired and addressed to the requested email does GatoJS store the id server-side next to the link's verification row (a row keyed by the stored token, expiring with the link).
+  - At verify, the user-creation hook reads the hint by the token, never from the verify URL, the request body or `metadata`, and passes it to the gate as its invitation hint. The gate's existing rule re-checks it: a hint counts only while the invitation is still pending, unexpired and for that email; otherwise the gate falls back to the oldest pending invitation.
+  - Without a hint (sign-in started anywhere else) the gate keeps picking the oldest pending invitation.
+
+  The verify call sets `newUserCallbackURL` to the home path, because a new user's invitation was already accepted by the gate. `callbackURL` keeps `next` for an existing user, who still accepts on `/accept-invitation/<id>`.
 - **Public sign-up, `MULTI_ORG=true`.** The new user owns a new organization named after the local part (existing rule).
 - **Name.** On the magic-link path `userCreateBefore` fills an empty `name` with the email's local part, the value membership already uses, so the account page and member lists never show an empty name. The user can change it on the account page.
 - **Required sign-up fields (ADR-104).** The rule stays: magic link does not create users while a required field exists. Eligibility mirrors it, so such an address gets no mail. The UI shows the same neutral state, plus the card's existing "No account yet? Sign up" link when public sign-up is on. If a link created before the field appeared is used anyway, verify redirects with `SIGNUP_DISABLED`, and the sign-in page shows `core.auth-errors.signup-disabled`.
@@ -198,13 +204,15 @@ Decided by: owner, 2026-12-19 (superadmin option (a): allowed by default, no opt
 2. **No enumeration, same timing.** `sendMagicLink` runs the same eligibility queries for every address, then starts delivery **without awaiting it**: the promise is detached, and failures are logged with the masked address (`mask-email.ts`) and never thrown. The endpoint then returns in the same time whether or not mail goes out. better-auth writes the verification row for every request either way. Rows for ineligible addresses expire unused. The alternative, padding every response to a fixed floor, is rejected: SMTP latency varies beyond any fixed floor.
 3. **Expiry.** 15 minutes default, 5 to 60 configurable (D1). Corporate mail delays and switching to a mail client make 5 minutes (better-auth default) too short. Decided (former open question 5).
 4. **Single use, hashed.** Consumed atomically on verify (verified). `storeToken: "hashed"`, so a leaked `verification` table holds no usable links.
-5. **Link scanners.** The mail does not link to the consuming GET. It links to a GatoJS landing page, `/{locale}/magic-link?token=...&next=...`. The page consumes nothing and shows "Continue to {app}" with a button that navigates to `/api/auth/magic-link/verify?token=...&callbackURL=<safe next>&newUserCallbackURL=<home>&errorCallbackURL=/{locale}/sign-in`. Outlook Safe Links, Defender and Mimecast prefetch the URL but do not click, so links survive in Microsoft 365 companies (the main internal-app case). The cost is one click. The page sends `Referrer-Policy: no-referrer` and loads no third-party resource, and the token is never rendered as text. Decided (former open question 4).
+5. **Link scanners.** The mail does not link to the consuming GET. It links to a GatoJS landing page, `/{locale}/magic-link?token=...&next=...`. The page consumes nothing. On the server it reads the email of the token's verification row (by the token's hash, without deleting, updating or consuming the row) and shows "Continue as {email}" (D6.7) with a button that navigates to `/api/auth/magic-link/verify?token=...&callbackURL=<safe next>&newUserCallbackURL=<home>&errorCallbackURL=/{locale}/sign-in`. Outlook Safe Links, Defender and Mimecast prefetch the URL but do not click, so links survive in Microsoft 365 companies (the main internal-app case). An unknown, used or expired token shows the invalid-link text and no button. The cost is one click. The page sends `Referrer-Policy: no-referrer` and loads no third-party resource, and the token is never rendered as text. Decided (former open question 4).
 6. **Rate limits.**
    - The plugin's 5 per 60 s per IP on both paths stays, with Redis-backed storage when Redis is configured.
    - On top of it, a per-address cooldown: one mail per address per 60 s, claimed as a `verification` row `throttle:magic-link:<sha256(lower(email))>` through `reserveVerificationValue`, which is exclusive under concurrency and needs no migration.
    - A suppressed request returns the same response.
    - `AUTH_RATE_LIMIT_RULES` gains nothing else.
-7. **Other device or browser.** The link works on any device (phone mail, desktop browser) and is not bound to the requesting browser. Whoever opens a forwarded mail within its lifetime signs in, which the mail's footer says. An attacker who requests a link for a victim gains nothing: the session goes to whoever opens the mail.
+7. **Other device or browser, and login CSRF.** The link works on any device (phone mail, desktop browser) and is not bound to the requesting browser. Whoever opens a forwarded mail within its lifetime signs in, which the mail's footer says. An attacker who requests a link for a victim gains nothing: the session goes to whoever opens the mail.
+
+   The reverse is a login CSRF: an attacker requests a link for **their own** account and sends it to the victim. If the landing page did not name the account, "Continue" would sign the victim into the attacker's account, and whatever the victim then types (data, uploads) would land there. So the landing page names the account before any session exists: "Continue as {email}", plus a "This is not me" link back to `/{locale}/sign-in` that sends no request touching the token (the token stays unconsumed and simply expires). The user confirms the account with the click; cross-device use keeps working. Showing the email to whoever holds the link is acceptable: the link was mailed to that address, and the holder can already sign in as it.
 8. **Redirects.** The form passes `safeNextPath(next)`. better-auth origin-checks all three callback URLs. The landing page re-applies `safeNextPath` to `next` before building the verify URL. `errorCallbackURL` is always the locale's `/sign-in`.
 9. **Secrets in logs.** The mail is `sensitive: true` (never queued, body redacted where mail is observed). The token never appears in GatoJS logs. T1 checks that the dev console redacts the `token` query parameter on `/api/auth/magic-link/verify` and the landing page (`token` is already in `sensitive-keys.ts`).
 10. **Locale.** The mail locale comes from `localeFromRequest(ctx.request)`, like password reset. The landing page and the error redirect use the locale from the link.
@@ -235,7 +243,7 @@ Recommendation: (a). The link reuses the card's email field, and a slot contribu
   - `auth.magic-link-sent` (with `{email}` and `{minutes}`);
   - "Send again" (`auth.magic-link-resend`), disabled for 60 s with a visible countdown;
   - "Use a different email" (`auth.magic-link-change-email`).
-- **Landing page** `src/app/[locale]/(auth)/magic-link/page.tsx`. It shows `auth.magic-link-continue-title`, a description and the button `auth.magic-link-continue`. A missing token shows `auth.error-magic-link-invalid` with a link back to sign-in.
+- **Landing page** `src/app/[locale]/(auth)/magic-link/page.tsx`. It shows `auth.magic-link-continue-title`, a description naming the account's email, the button `auth.magic-link-continue` ("Continue as {email}") and the link `auth.magic-link-not-me` ("This is not me") back to sign-in (D6.7). A missing, unknown, used or expired token shows `auth.error-magic-link-invalid` with a link back to sign-in. The page reads the email server-side without consuming the token.
 - **Errors.** `?error=` on `/sign-in` maps **recorded** values only (DX 5 lesson). T1's integration test records every value and the map follows it. The expected set, all to be confirmed:
 
   | `?error=` value | Key |
@@ -264,6 +272,8 @@ Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule
 
 **Integration** (`npm run test:integration`, real Postgres, the production hook factories plus `magicLink` with a capturing sender). The test-writer writes these before the code:
 - invite-only: an unknown email gets no mail and the same body; an email with a pending invitation gets a mail, and verify creates the user in the invitation's organization, marks the invitation accepted and redirects to `newUserCallbackURL`;
+- two pending invitations for one address: a link requested from invitation B's page makes the new user a member of B's organization and leaves invitation A pending; a link requested elsewhere joins the oldest; a hint for another address's invitation is not stored;
+- the landing page's server read returns the token's email and leaves the row, so verify still succeeds afterwards; an unknown, used or expired token reads as none;
 - an existing user signs in;
 - public sign-up with `MULTI_ORG=true` creates an organization named after the local part, and the user's `name` is the local part;
 - a reused token gives `INVALID_TOKEN` (recorded);
@@ -310,9 +320,9 @@ The plan [`2026-12-19-magic-link-sign-in.md`](../plans/2026-12-19-magic-link-sig
 
 | Task | Content | Depends on | Target |
 | --- | --- | --- | --- |
-| T1 Server | `auth.magicLink` and `password.enabled` types and validation, plugin and client wiring, `sendMagicLink` (eligibility, cooldown, detached delivery), `auth.magic-link` mail, name fallback, `SignupMethod` `magic-link`, impersonation paths, startup checks, recorded `?error=` values, ADR 107 | none | 12-20 to 12-21 |
+| T1 Server | `auth.magicLink` types and validation (`password.enabled` accepts only `true` until T3), plugin and client wiring, `sendMagicLink` (eligibility, cooldown, detached delivery), `auth.magic-link` mail, name fallback, `SignupMethod` `magic-link`, impersonation paths, startup checks, recorded `?error=` values, ADR 107 | none | 12-20 to 12-21 |
 | T2 UI | Sign-in card (both modes), "check your inbox" state, landing page, error map, i18n `pl`/`en` | T1 signatures (tests can start in parallel) | 12-22 |
-| T3 Magic-link-only | Password endpoint refusal, page redirects, account page, accept-invitation links, `auth.welcome-sign-in` and the invite command, `admin:create` output | T1 | 12-23 |
+| T3 Magic-link-only | `password.enabled: false` accepted, password endpoint refusal, page redirects, account page, accept-invitation links, `auth.welcome-sign-in` and the invite command, `admin:create` output | T1 | 12-23 |
 | T4 Release | e2e with mailpit, release note, `EXTENSION_POINTS.md`, mutation gate run, gatojs-docs PR | T1 to T3 | 12-24 |
 | Buffer | Review fixes, owner check | none | 12-25 to 12-26 |
 
