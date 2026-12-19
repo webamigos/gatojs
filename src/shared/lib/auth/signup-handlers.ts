@@ -1,3 +1,4 @@
+import { APIError } from "better-auth/api";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 
@@ -13,6 +14,21 @@ export interface SignupHandlerInput {
 }
 
 export type SignupHandler = (input: SignupHandlerInput) => Promise<void>;
+
+export const SIGNUP_HANDLER_FAILED = "SIGNUP_HANDLER_FAILED";
+
+export function signupHandlerFailedError(): APIError {
+  return new APIError("BAD_REQUEST", {
+    code: SIGNUP_HANDLER_FAILED,
+    message: "We could not finish creating your account. Try again.",
+  });
+}
+
+export function isSignupHandlerFailure(error: unknown): error is APIError {
+  return (
+    error instanceof APIError && error.body?.code === SIGNUP_HANDLER_FAILED
+  );
+}
 
 export function defineSignupHandler(handler: SignupHandler): SignupHandler {
   return handler;
@@ -35,6 +51,7 @@ export async function runSignupHandlers(input: {
         module,
         err: error instanceof Error ? error.name : "unknown",
       });
+      throw signupHandlerFailedError();
     }
   }
 }

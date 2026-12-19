@@ -64,6 +64,7 @@
     },
     "auth-errors": {
       "signup-disabled": "Sign-up is disabled",
+      "signup-handler-failed": "We could not finish creating your account. Try again.",
       "invitation-invalid": "The invitation is invalid or has expired",
       "app-not-configured": "The app is not set up yet. Contact the administrator.",
       "organization-admin-required": "Managing the organization requires the admin role",

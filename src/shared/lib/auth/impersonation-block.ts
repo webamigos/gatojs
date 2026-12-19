@@ -100,8 +100,11 @@ export function impersonationRefusal(
 ): { redirect: string } | { json: typeof IMPERSONATION_BLOCKED_ERROR_BODY } {
   if (path.startsWith(BROWSER_NAVIGATION_PREFIX)) {
     const appUrl = env.APP_URL.replace(/\/$/, "");
+    const provider = encodeURIComponent(
+      path.slice(BROWSER_NAVIGATION_PREFIX.length),
+    );
     return {
-      redirect: `${appUrl}/sign-in?error=${IMPERSONATION_BLOCKED_CODE}`,
+      redirect: `${appUrl}/sign-in?error=${IMPERSONATION_BLOCKED_CODE}&provider=${provider}`,
     };
   }
   return { json: IMPERSONATION_BLOCKED_ERROR_BODY };

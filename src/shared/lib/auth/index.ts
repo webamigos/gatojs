@@ -15,7 +15,6 @@ import {
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
-import type { Locale } from "@/i18n/config";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -34,7 +33,8 @@ import {
 } from "./rate-limit-config";
 import {
   EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
-  withVerifiedCallback,
+  sendVerificationEmailUnlessVerified,
+  type SendCoreMail,
 } from "./email-verification";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
@@ -110,17 +110,7 @@ async function isImpersonationSessionRequest(
   return Boolean(row?.impersonatedBy);
 }
 
-type MailLibrary = typeof import("@/shared/lib/mail");
-type CoreEmails = typeof import("@/shared/lib/mail/emails");
-
-async function sendCoreMail(
-  request: Request | undefined,
-  send: (
-    mail: MailLibrary,
-    emails: CoreEmails,
-    locale: Locale,
-  ) => ReturnType<MailLibrary["sendEmail"]>,
-): Promise<void> {
+const sendCoreMail: SendCoreMail = async (request, send) => {
   try {
     const [mail, emails] = await Promise.all([
       import("@/shared/lib/mail"),
@@ -135,6 +125,13 @@ async function sendCoreMail(
       err: error instanceof Error ? error.name : "unknown",
     });
   }
+};
+
+const PROVIDER_ID_PARAM = ":id";
+
+function pathWithProviderId(path: string, params: unknown): string {
+  const id = (params as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" ? path.replace(PROVIDER_ID_PARAM, id) : path;
 }
 
 const authSettings = resolveAuthSettings(gatoConfig);
@@ -203,16 +200,8 @@ export const auth = betterAuth({
           sendOnSignIn: true,
           autoSignInAfterVerification: false,
           expiresIn: EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
-          async sendVerificationEmail({ user, url }, request) {
-            await sendCoreMail(request, (mail, emails, locale) =>
-              mail.sendEmail({
-                template: emails.emailVerificationEmail,
-                to: user.email,
-                props: { verifyUrl: withVerifiedCallback(url) },
-                locale,
-              }),
-            );
-          },
+          sendVerificationEmail: (data, request) =>
+            sendVerificationEmailUnlessVerified(data, request, sendCoreMail),
         },
       }
     : {}),
@@ -250,7 +239,7 @@ export const auth = betterAuth({
         ctx.query,
       );
       await assertNotImpersonating(
-        ctx.path,
+        pathWithProviderId(ctx.path, ctx.params),
         ctx.body,
         () => getAuthoritativeSessionFromCtx(ctx),
         (url) => ctx.redirect(url),

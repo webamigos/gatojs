@@ -1,17 +1,23 @@
-import { USER_NAME_MAX_LENGTH, userImageSchema } from "./user-profile-rules";
+import {
+  USER_NAME_MAX_LENGTH,
+  hasVisibleCharacter,
+  userImageSchema,
+} from "./user-profile-rules";
 
 // WHY: the zero-width joiners stay: Persian names and emoji sequences need them.
-const CONTROL_OR_FORMAT_CHARACTERS = /(?![‌‍])[\p{Cc}\p{Cf}]/gu;
+const CONTROL_FORMAT_OR_SEPARATOR_CHARACTERS =
+  /(?![‌‍])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 function cleanName(value: unknown): string {
   if (typeof value !== "string") {
     return "";
   }
-  return value
-    .replace(CONTROL_OR_FORMAT_CHARACTERS, "")
+  const cleaned = value
+    .replace(CONTROL_FORMAT_OR_SEPARATOR_CHARACTERS, "")
     .trim()
     .slice(0, USER_NAME_MAX_LENGTH)
     .trimEnd();
+  return hasVisibleCharacter(cleaned) ? cleaned : "";
 }
 
 function safeImage(value: unknown): string | null {

@@ -64,6 +64,7 @@
     },
     "auth-errors": {
       "signup-disabled": "Rejestracja jest wyłączona",
+      "signup-handler-failed": "Nie udało się dokończyć zakładania konta. Spróbuj ponownie.",
       "invitation-invalid": "Zaproszenie jest nieprawidłowe lub wygasło",
       "app-not-configured": "Aplikacja nie jest jeszcze skonfigurowana. Skontaktuj się z administratorem.",
       "organization-admin-required": "Zarządzanie organizacją wymaga roli administratora",

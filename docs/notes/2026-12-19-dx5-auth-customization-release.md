@@ -21,9 +21,12 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - **ID-token sign-in and linking are refused** (`SOCIAL_ID_TOKEN_NOT_SUPPORTED`, 400); the `idToken` from a provider is never stored.
 - **Password messages carry `{min}`**: `error-password-too-short`, `new-password-placeholder`, `error-new-password-too-short` and `PASSWORD_TOO_SHORT`. Overrides in `src/gato.messages.ts` without `{min}` stay valid (ADR-97) but show no number.
 - **Invite passwords**: the random password of an admin invite is now 128 characters; `admin:create` generates `max(20, minLength)` characters.
-- **Email verification locks out existing unverified users** until they verify: turning on `emailVerification: "required"` on a live app means every user with `emailVerified: false` sees "verify your email" at the next sign-in. Startup refuses `production` when verification is required but mail only goes to the console (`staging` warns), and warns when public sign-up and `MULTI_ORG` are on while verification is off (the residual pre-registration case of the spec).
+- **Email verification locks out existing unverified users** until they verify: turning on `emailVerification: "required"` on a live app means every user with `emailVerified: false` sees "verify your email" at the next sign-in. Startup refuses `production` when verification is required but mail only goes to the console (`staging` warns), and warns when public sign-up and `MULTI_ORG` are on while verification is off (the residual pre-registration case of the spec); both checks run only when `TARGET_ENV` is `staging` or `production`. An admin invitee (already verified) gets no verification mail next to the invitation.
 - **Replaced auth forms and the CSP**: a form replaced through a component handle must call `authClient.signIn.social(...)` and send `signupFields`; a native `<form action="/api/auth/sign-in/social">` is blocked by the CSP `form-action` rule.
-- **Names**: Unicode format characters (`\p{Cf}`) are stripped from provider profiles and refused by the name rules, except U+200C and U+200D.
+- **Names**: Unicode format characters (`\p{Cf}`) and line and paragraph separators (U+2028, U+2029) are stripped from provider profiles and refused by the name rules, except U+200C and U+200D. A name with no visible character (only white space, joiners or blank fillers such as U+3164 and U+2800) is refused; a provider name like that falls back to the email local part.
+- **A failing sign-up handler fails the sign-up** (owner decision 2026-12-19, T14b): when a `defineSignupHandler` throws, later handlers do not run, the sign-up is undone (the user, an organization it created, an accepted invitation back to `pending`) and no sign-up event is emitted. `/sign-up/email` answers 400 `SIGNUP_HANDLER_FAILED` and the OAuth callback redirects with `?error=SIGNUP_HANDLER_FAILED` (`core.auth-errors.signup-handler-failed`).
+- **`termsVersion` in the legal config** (owner decision 2026-12-19, T14b): the sign-up terms field uses a new `termsVersion` (positive integer, default `1`) instead of the cookie banner's `consentVersion`, so re-asking about cookies no longer refuses open sign-up forms with `SIGNUP_CONSENT_OUTDATED`. A project that raised `consentVersion` for its terms sets `termsVersion` to the version its users accepted.
+- **Connecting a sign-in method that fails** returns to the account page with an error toast instead of the sign-in page; an impersonation refusal on an OAuth callback names the provider (`&provider=<id>`).
 
 ## Lesson: the real `?error=` values
 
@@ -31,7 +34,7 @@ The spec inferred the callback error values; the T5 integration tests recorded w
 
 ## Decisions to confirm by the owner
 
-1. **Unverified provider email in `required` mode** (T5 security review, PR #528): an unverified provider email creates no user in both verification modes unless the server-side invitation hint matches the email. Plan behavior 13 expected an unverified row plus a verification mail in `required` mode. Recommended: keep the refusal.
+1. **Unverified provider email** (T5 security review, PR #528; owner decision 2026-12-19, T14b): an unverified provider email creates no user in either verification mode, even with an invitation; an invitee whose provider does not verify the email signs up with a password from the invitation link. Plan behavior 13 expected an unverified row plus a verification mail in `required` mode. Decided: refuse.
 2. **Joiners in names** (PR #528): U+200C and U+200D stay allowed for Persian and Indic scripts and emoji sequences; every other format character is stripped or refused. Recommended: keep.
 3. **`BANNED_USER` on the callback shows the generic message** (PR #529), as the plan says ("anything else → generic"); a specific banned-user text would be a spec change. Recommended: keep generic (it reveals nothing about the account).
 4. **Invited sign-up still needs email verification** in `required` mode (PR #534): the spec does not say whether an emailed invitation proves the address. Recommended: keep verification for now; counting the invitation as proof is a later, separate decision.
@@ -43,7 +46,7 @@ Collected from PR #528 (T5) and #531 (T10) and from a final `npm run test:mutati
 
 Equivalent:
 
-- `src/shared/lib/auth/unverified-social-signup.ts`: `admission.kind === "admitted"` → `true` (`exempt` only happens on the admin path, which never reaches this check); the `catch` block → `{}` and the refusal object → `{}` (the user-create gate refuses again with the same code); `error instanceof APIError && error.body?.code` → `true` (only coded `APIError`s or database errors reach it).
+- `src/shared/lib/auth/unverified-social-signup.ts`: the `catch` block → `{}` and the refusal object → `{}` (the user-create gate refuses again with the same code); `error instanceof APIError && error.body?.code` → `true` (only coded `APIError`s or database errors reach it).
 - `src/shared/lib/auth/social-sign-in-hook.ts:57` `invitationId !== null` → `false` and its block → `{}` (the hint is read only on user creation and only picks among the email's own invitations).
 - `src/shared/lib/auth/superadmin-social.ts:59` `typeof user.id === "string"` → `true` (`findUserById(undefined)` returns null, so the refusal is the same).
 - `src/shared/lib/auth/social-providers.ts:19` `key === undefined` → `false` (the result is the same `null`).

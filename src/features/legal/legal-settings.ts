@@ -1,11 +1,11 @@
 import { legalConfig } from "./legal.config";
 import {
   resolveLegalConfig,
-  type LegalConfig,
+  type ResolvedLegalConfig,
   type LegalConfigError,
 } from "./legal-config";
 
 export const legalSettings: {
-  config: LegalConfig;
+  config: ResolvedLegalConfig;
   error: LegalConfigError | null;
 } = resolveLegalConfig(legalConfig);

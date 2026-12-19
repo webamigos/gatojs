@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
@@ -8,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/shared/lib/auth/client";
 
 const PASSWORD_PROVIDER_ID = "credential";
+const PROVIDER_CANCELLED_ERROR = "access_denied";
+const ACCOUNT_PATH = "/account";
 
 interface Method {
   providerId: string;
@@ -31,6 +34,18 @@ export function SignInMethodsList({
   const t = useTranslations("auth");
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
+  const connectError = useSearchParams().get("error");
+  const connectErrorShown = useRef(false);
+
+  useEffect(() => {
+    if (connectErrorShown.current) {
+      return;
+    }
+    connectErrorShown.current = true;
+    if (connectError && connectError !== PROVIDER_CANCELLED_ERROR) {
+      toast.error(t("error-connect"));
+    }
+  }, [connectError, t]);
 
   const isOnlyMethod = methods.length === 1;
   const showHint =
@@ -42,7 +57,8 @@ export function SignInMethodsList({
     setPending(provider);
     const result = await authClient.linkSocial({
       provider,
-      callbackURL: "/account",
+      callbackURL: ACCOUNT_PATH,
+      errorCallbackURL: ACCOUNT_PATH,
     });
     setPending(null);
     if (result.error) {

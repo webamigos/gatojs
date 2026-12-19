@@ -4,6 +4,7 @@ export interface AuthErrorLike {
 
 export const AUTH_ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   SIGNUP_DISABLED: "core.auth-errors.signup-disabled",
+  SIGNUP_HANDLER_FAILED: "core.auth-errors.signup-handler-failed",
   INVITATION_INVALID: "core.auth-errors.invitation-invalid",
   APP_NOT_CONFIGURED: "core.auth-errors.app-not-configured",
   ORGANIZATION_ADMIN_REQUIRED: "core.auth-errors.organization-admin-required",
