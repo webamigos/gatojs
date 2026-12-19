@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { slotRegistry } from "@/shared/lib/modules/slots";
 import { slotDefinitions, slots } from "../slots";
 
-const authEntry = { module: "auth", value: { slotDefinitions, slots } };
+const socialProviders = slots.filter(
+  ({ id }) => id === "auth.social-providers",
+);
+const authEntry = {
+  module: "auth",
+  value: { slotDefinitions, slots: socialProviders },
+};
 
 const OFF = {
   modules: {
@@ -13,6 +19,13 @@ const OFF = {
 };
 
 describe("auth social providers contribution", () => {
+  it("auth slots contain exactly the social providers and sign-in methods contributions", () => {
+    expect(slots.map(({ id }) => id).sort()).toEqual([
+      "auth.sign-in-methods",
+      "auth.social-providers",
+    ]);
+  });
+
   it("contributes auth.social-providers to auth.methods with priority 10", () => {
     const registered = slotRegistry(
       { slots: [authEntry], clientSlots: [] },

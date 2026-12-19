@@ -74,5 +74,13 @@
       "button": "Reset password",
       "footer": "If you did not ask for a password reset, ignore this message. The link expires in 48 hours."
     }
-  }
+  },
+  "sign-in-methods-title": "Sign-in methods",
+  "sign-in-methods-description": "Connect your account to an external provider to sign in without a password.",
+  "password-method": "Password",
+  "connect": "Connect",
+  "disconnect": "Disconnect",
+  "last-method-hint": "You cannot disconnect your only sign-in method.",
+  "error-disconnect": "Could not disconnect the sign-in method.",
+  "error-connect": "Could not connect the sign-in method."
 }

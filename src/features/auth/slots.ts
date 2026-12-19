@@ -44,4 +44,9 @@ export const slots: SlotContribution[] = [
     priority: 10,
     component: () => import("./components/social-providers-contribution"),
   }),
+  defineContribution("account.sections", {
+    id: "auth.sign-in-methods",
+    priority: 50,
+    component: () => import("./components/sign-in-methods-section"),
+  }),
 ];

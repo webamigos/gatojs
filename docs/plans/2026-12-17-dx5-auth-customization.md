@@ -508,7 +508,7 @@ Seams:
 
 - `src/features/auth/slots.ts`: contribution `auth.sign-in-methods` to `account.sections`, priority 50.
 - `src/features/auth/components/sign-in-methods-section.tsx` (new, server): reads the session with `getOrgContext()` (fresh, not cookie-cached) for `impersonatedBy` and `userRole`, lists accounts through `auth.api.listUserAccounts({ headers })`, renders nothing when no provider is configured and the user has no social account.
-- `src/features/auth/components/sign-in-methods-list.tsx` (new, client): `export function SignInMethodsList(props: { methods: readonly { providerId: string; accountId: string; label: string }[]; available: readonly { id: string; label: string }[]; canConnect: boolean; impersonating: boolean }): ReactNode`; Connect -> `authClient.linkSocial({ provider, callbackURL: "/account" })`; Disconnect -> `authClient.unlinkAccount({ providerId, accountId })`.
+- `src/features/auth/components/sign-in-methods-list.tsx` (new, client): `export function SignInMethodsList(props: { methods: readonly { providerId: string; accountId: string; label: string }[]; available: readonly { id: string; label: string }[]; canConnect: boolean; impersonating: boolean }): ReactNode`; Connect -> `authClient.linkSocial({ provider, callbackURL: "/account" })`; Disconnect -> `authClient.unlinkAccount({ accountId })`, where `accountId` is the better-auth account row id (`account.id` from `listUserAccounts`), not the provider's account id.
 
 ### Behaviors
 
