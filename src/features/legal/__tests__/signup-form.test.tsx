@@ -52,7 +52,8 @@ async function renderFormWith(legalConfig: unknown, locale = EN) {
 
 const ENABLED = {
   cookieCategories: [],
-  consentVersion: 3,
+  consentVersion: 1,
+  termsVersion: 3,
   signupTermsAcceptance: true,
 };
 
