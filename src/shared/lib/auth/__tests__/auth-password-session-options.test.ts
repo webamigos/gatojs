@@ -26,6 +26,8 @@ vi.mock("@/server-registry.generated", () => ({
   moduleCommandHooks: [],
   moduleEvents: [],
   moduleSubscribers: [],
+  signupFieldDefinitions: [],
+  signupHandlers: [],
 }));
 vi.mock("@/gato.config", () => ({
   get default() {

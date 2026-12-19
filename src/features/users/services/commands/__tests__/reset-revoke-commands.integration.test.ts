@@ -16,6 +16,8 @@ vi.mock("@/server-registry.generated", async () => {
     domainEvents.push(event);
   };
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     ...(await import("@/test/message-registry")).messageRegistry(),
     moduleMailTransports: [],
     mailTransportDescriptors: [],

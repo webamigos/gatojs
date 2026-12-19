@@ -13,6 +13,8 @@ vi.mock("@/server-registry.generated", async () => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
   headerStore.current = new AsyncLocalStorage<Headers>();
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     moduleMailTransports: [],
     mailTransportDescriptors: [],
     gatoConfig: {},

@@ -119,6 +119,8 @@ async function detectFeature(
     hasDevtoolsTabs: await exists(join(base, "devtools.ts")),
     hasMailAttachments: await exists(join(base, "mail-attachments.ts")),
     hasMailTransport: await exists(join(base, "mail-transport.ts")),
+    hasSignup: await exists(join(base, "signup.ts")),
+    hasSignupServer: await exists(join(base, "signup.server.ts")),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,

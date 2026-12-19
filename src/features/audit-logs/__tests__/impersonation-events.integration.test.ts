@@ -26,6 +26,8 @@ vi.mock("@/server-registry.generated", async () => {
   headerStore.current = new AsyncLocalStorage<Headers>();
   const realEnv = (await import("@gatojs/env")).createEnv([]);
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     gatoConfig: {},
     env: new Proxy(
       {},

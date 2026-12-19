@@ -29,6 +29,8 @@ vi.mock("@/server-registry.generated", async () => {
     },
   };
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     gatoConfig: {},
     env: (await import("@gatojs/env")).createEnv([]),
     authPlugins: [fakePlugin],

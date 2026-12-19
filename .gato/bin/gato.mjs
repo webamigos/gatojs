@@ -21740,6 +21740,14 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
+  const withSignup = modules.filter((m) => m.hasSignup === true);
+  const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const signupFieldEntries = withSignup.map(
+    (m) => entry(m, identifier(m.name, "SignupFields"))
+  );
+  const signupFieldImports = withSignup.map(
+    (m) => `import { signupFields as ${identifier(m.name, "SignupFields")} } from "@/features/${m.name}/signup";`
+  );
   const mailTransportEntries = array2(
     withMailTransport.map((m) => entry(m, identifier(m.name, "MailTransport")))
   );
@@ -21775,7 +21783,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21825,6 +21833,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ...withMailTransport.map(
       (m) => `import { mailTransport as ${identifier(m.name, "MailTransport")} } from "@/features/${m.name}/mail-transport";`
     ),
+    ...signupFieldImports,
+    ...withSignupServer.map(
+      (m) => `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -21873,6 +21885,13 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       )
     ),
     ...mailTransportLists(withMailTransport.length, mailTransportEntries),
+    enabledModuleList("signupFieldDefinitions", signupFieldEntries),
+    enabledModuleList(
+      "signupHandlers",
+      withSignupServer.map(
+        (m) => entry(m, identifier(m.name, "SignupHandler"))
+      )
+    ),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     ""
@@ -21894,7 +21913,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withAuthClient.length > 0,
-      enabledModuleEntries: false,
+      enabledModuleEntries: withSignup.length > 0,
       gatoBrandingOf: true
     })
   );
@@ -21912,6 +21931,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ),
     ...withClientSlots.map(clientSlotsImport),
     ...withComponents.map(componentsImport),
+    ...signupFieldImports,
     "",
     enabledList(
       "authClientPlugins",
@@ -21923,6 +21943,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
     `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig${options.hasGatoComponents === true ? ", gatoComponents" : ""});`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+    enabledModuleList("signupFields", signupFieldEntries),
     ""
   ].join("\n");
   const devtoolsImports = configImports(
@@ -22407,6 +22428,8 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasDevtoolsTabs: await exists2(join9(base, "devtools.ts")),
     hasMailAttachments: await exists2(join9(base, "mail-attachments.ts")),
     hasMailTransport: await exists2(join9(base, "mail-transport.ts")),
+    hasSignup: await exists2(join9(base, "signup.ts")),
+    hasSignupServer: await exists2(join9(base, "signup.server.ts")),
     version: version2,
     hasComponents: await exists2(join9(base, "components.ts")),
     locales: locales2

@@ -21,6 +21,8 @@ const {
 }));
 
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   moduleMailTransports: [],
   mailTransportDescriptors: [],
   gatoConfig: {},

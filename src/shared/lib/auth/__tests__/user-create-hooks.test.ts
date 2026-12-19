@@ -39,6 +39,8 @@ vi.mock("@/server-registry.generated", async () => ({
   gatoConfig: {},
   authPlugins: [],
   auditSinks: [],
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   moduleEvents: [],
   moduleSubscribers: [
     {

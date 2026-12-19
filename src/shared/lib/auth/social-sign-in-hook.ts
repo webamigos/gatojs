@@ -1,5 +1,7 @@
 import { addOAuthServerContext, APIError } from "better-auth/api";
 import { idSchema } from "@/shared/lib/ids";
+import type { SignupFieldEntry } from "@/shared/lib/modules/signup-fields";
+import { validatedSignupFields } from "./signup-field-validation";
 
 export const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
 
@@ -21,10 +23,15 @@ function invitationHintOf(body: Record<string, unknown>): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-export async function beforeSocialSignIn(ctx: {
-  path: string;
-  body: unknown;
-}): Promise<void> {
+function signupFieldsHintOf(body: Record<string, unknown>): unknown {
+  const additionalData = body.additionalData;
+  return isRecord(additionalData) ? additionalData.signupFields : undefined;
+}
+
+export async function beforeSocialSignIn(
+  ctx: { path: string; body: unknown },
+  signupFieldDefinitions: readonly SignupFieldEntry[] = [],
+): Promise<void> {
   if (!ID_TOKEN_REFUSED_PATHS.includes(ctx.path) || !isRecord(ctx.body)) {
     return;
   }
@@ -36,6 +43,15 @@ export async function beforeSocialSignIn(ctx: {
   }
   if (ctx.path !== SOCIAL_SIGN_IN_PATH) {
     return;
+  }
+  if (ctx.body.requestSignUp === true) {
+    const valuesByModule = validatedSignupFields({
+      definitions: signupFieldDefinitions,
+      values: signupFieldsHintOf(ctx.body),
+    });
+    await addOAuthServerContext({
+      signupFields: Object.fromEntries(valuesByModule),
+    });
   }
   const invitationId = invitationHintOf(ctx.body);
   if (invitationId !== null) {

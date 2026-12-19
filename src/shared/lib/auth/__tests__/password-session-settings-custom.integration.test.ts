@@ -15,6 +15,8 @@ const { settings } = vi.hoisted(() => ({
 
 vi.mock("@/gato.config", () => ({ default: settings }));
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   moduleMailTransports: [],
   mailTransportDescriptors: [],
   gatoConfig: settings,

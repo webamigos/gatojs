@@ -1,9 +1,18 @@
 import type { BetterAuthOptions } from "better-auth";
 import { getOAuthState } from "better-auth/api";
+import { z } from "zod";
 import { readBodyString } from "@/features/auth/services/signup-gate";
-import { pathMatches } from "@/features/auth/services/signup-policy";
+import {
+  classifyCreationPath,
+  pathMatches,
+  signupDisabledError,
+} from "@/features/auth/services/signup-policy";
 import { applySignupMembership } from "@/features/organizations/services/signup-membership";
 import { env } from "@/env";
+import {
+  signupFieldDefinitions,
+  signupHandlers,
+} from "@/server-registry.generated";
 import { emitEvent } from "@/shared/lib/events";
 import {
   isInviteSignup,
@@ -15,6 +24,8 @@ import {
   EMAIL_SIGNUP_PATH,
 } from "./signup-decision";
 import { signupEvents } from "./signup-events";
+import { hasRequiredSignupField } from "./signup-field-validation";
+import { runSignupHandlers, type SignupMethod } from "./signup-handlers";
 import {
   readSignupMembership,
   rememberSignupMembership,
@@ -26,10 +37,74 @@ type UserCreateHooks = NonNullable<
 
 const OAUTH_CALLBACK_PATH = "/callback/:id";
 
+export const SIGNUP_FIELDS_CONTEXT_KEY = "signupFields";
+
+const valuesByModuleSchema = z.record(
+  z.string(),
+  z.record(z.string(), z.unknown()),
+);
+
+type ValuesByModule = Map<string, Record<string, unknown>>;
+
+function valuesByModuleOf(value: unknown): ValuesByModule {
+  if (value instanceof Map) {
+    return value as ValuesByModule;
+  }
+  const parsed = valuesByModuleSchema.safeParse(value);
+  return parsed.success ? new Map(Object.entries(parsed.data)) : new Map();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isOAuthCallback(path: string | undefined): path is string {
+  return path !== undefined && pathMatches(OAUTH_CALLBACK_PATH, path);
+}
+
+type EndpointContext = Parameters<NonNullable<UserCreateHooks["after"]>>[1];
+
+async function signupValuesOf(
+  path: string | undefined,
+  context: EndpointContext,
+): Promise<ValuesByModule> {
+  if (isOAuthCallback(path)) {
+    const serverContext = await oauthServerContextOf(path);
+    return valuesByModuleOf(
+      isRecord(serverContext)
+        ? serverContext[SIGNUP_FIELDS_CONTEXT_KEY]
+        : undefined,
+    );
+  }
+  return valuesByModuleOf(
+    (context as Record<string, unknown> | null | undefined)?.[
+      SIGNUP_FIELDS_CONTEXT_KEY
+    ],
+  );
+}
+
+function signupMethodOf(
+  path: string | undefined,
+  context: EndpointContext,
+): SignupMethod {
+  return isOAuthCallback(path)
+    ? { kind: "social", providerId: context?.params?.id as string }
+    : { kind: "password" };
+}
+
+function requiresSignupFields(path: string | undefined): boolean {
+  return (
+    hasRequiredSignupField(signupFieldDefinitions) &&
+    classifyCreationPath(path) === "self-service" &&
+    path !== EMAIL_SIGNUP_PATH &&
+    !isOAuthCallback(path)
+  );
+}
+
 export async function oauthServerContextOf(
   path: string | undefined,
 ): Promise<unknown> {
-  if (path === undefined || !pathMatches(OAUTH_CALLBACK_PATH, path)) {
+  if (!isOAuthCallback(path)) {
     return null;
   }
   const state = await getOAuthState();
@@ -57,6 +132,9 @@ export const userCreateBefore: NonNullable<UserCreateHooks["before"]> = async (
   context,
 ) => {
   const path = context?.path;
+  if (requiresSignupFields(path)) {
+    throw signupDisabledError();
+  }
   const decision = await decideSignup({
     path,
     user: {
@@ -90,6 +168,18 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
     recordInviteSignupMember(applied.memberId);
     return;
   }
+  const path = context?.path;
+  await runSignupHandlers({
+    handlers: signupHandlers,
+    valuesByModule: await signupValuesOf(path, context),
+    base: {
+      userId: user.id,
+      organizationId: applied.organizationId,
+      method: signupMethodOf(path, context),
+      invitationId:
+        membership.action === "join" ? (membership.invitationId ?? null) : null,
+    },
+  });
   const emits = signupEvents({
     userId: user.id,
     email: user.email,

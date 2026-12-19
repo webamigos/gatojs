@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { defaultLocale } from "@/i18n/config";
 import { authClient } from "@/shared/lib/auth/client";
 import { socialCallbackUrls } from "../lib/social-redirects";
+import { useAuthFormContext } from "./auth-form-context";
 import { SocialProviderIcon } from "./social-provider-icon";
 
 interface SocialProviderButtonsProps {
@@ -25,12 +26,28 @@ export function SocialProviderButtons({
   invitationId,
 }: SocialProviderButtonsProps): ReactNode {
   const t = useTranslations("auth");
+  const { collectSignupFields } = useAuthFormContext();
 
   if (providers.length === 0) {
     return null;
   }
 
+  async function signUpData(): Promise<Record<string, unknown> | null> {
+    const signupFields = await collectSignupFields();
+    if (signupFields === null) {
+      return null;
+    }
+    return {
+      ...(invitationId === undefined ? {} : { invitationId }),
+      ...(Object.keys(signupFields).length === 0 ? {} : { signupFields }),
+    };
+  }
+
   async function start(provider: string) {
+    const additionalData = mode === "sign-up" ? await signUpData() : {};
+    if (additionalData === null) {
+      return;
+    }
     const urls = socialCallbackUrls({
       mode,
       locale,
@@ -44,10 +61,7 @@ export function SocialProviderButtons({
         provider,
         ...urls,
         requestSignUp: mode === "sign-up",
-        additionalData:
-          mode === "sign-up" && invitationId !== undefined
-            ? { invitationId }
-            : {},
+        additionalData,
       });
       if (result?.error) {
         toast.error(t("error-social-generic"));

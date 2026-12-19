@@ -22,6 +22,7 @@ const BRANDING_ONLY_IMPORT =
   'import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";';
 const BRANDING_EXPORT =
   "export const gatoBranding = gatoBrandingOf(gatoConfig);";
+const EMPTY_SIGNUP_FIELDS = "export const signupFields: never[] = [];";
 const LOCALE_IMPORT =
   'import type { MessageLocale } from "@/i18n/messages.generated";';
 const CREATE_ENV_IMPORT = 'import { createEnv } from "@gatojs/env";';
@@ -94,6 +95,8 @@ const EMPTY_JOB_LISTS = [
   "export const moduleMailAttachmentSources: never[] = [];",
   "export const moduleMailTransports: never[] = [];",
   "export const mailTransportDescriptors: never[] = [];",
+  "export const signupFieldDefinitions: never[] = [];",
+  "export const signupHandlers: never[] = [];",
 ];
 const BOTH = ["pl", "en"] as ("pl" | "en")[];
 
@@ -251,6 +254,7 @@ describe("renderRegistry", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -363,6 +367,8 @@ describe("renderRegistry", () => {
         "export const moduleMailAttachmentSources: never[] = [];",
         "export const moduleMailTransports: never[] = [];",
         "export const mailTransportDescriptors: never[] = [];",
+        "export const signupFieldDefinitions: never[] = [];",
+        "export const signupHandlers: never[] = [];",
         MESSAGE_LOADER_TYPE,
         CORE_MESSAGES_OPEN,
         CORE_PL,
@@ -414,6 +420,7 @@ describe("renderRegistry", () => {
         "export const clientModuleSlots = clientSlotRegistry([], gatoConfig);",
         "export const clientComponentOverrides = componentOverrideRegistry([], gatoConfig);",
         "export const gatoBranding = gatoBrandingOf(gatoConfig);",
+        "export const signupFields: never[] = [];",
         "",
       ].join("\n"),
     );
@@ -629,6 +636,7 @@ describe("renderRegistry", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -861,6 +869,8 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "export const moduleMailAttachmentSources: never[] = [];",
       "export const moduleMailTransports: never[] = [];",
       "export const mailTransportDescriptors: never[] = [];",
+      "export const signupFieldDefinitions: never[] = [];",
+      "export const signupHandlers: never[] = [];",
       MESSAGE_LOADER_TYPE,
       CORE_MESSAGES_OPEN,
       CORE_PL,
@@ -1293,6 +1303,7 @@ describe("renderRegistry: gato.config", () => {
     EMPTY_CLIENT_MODULE_SLOTS,
     EMPTY_COMPONENT_OVERRIDES,
     BRANDING_EXPORT,
+    EMPTY_SIGNUP_FIELDS,
     "",
   ];
 
@@ -1388,6 +1399,7 @@ describe("renderRegistry: gato.config", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -1407,6 +1419,7 @@ describe("renderRegistry: gato.config", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -1443,6 +1456,7 @@ describe("renderRegistry: gato.config", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -1494,6 +1508,7 @@ describe("renderRegistry: gato.config", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -1519,6 +1534,7 @@ describe("renderRegistry: gato.config", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -1751,11 +1767,12 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     const lines = renderRegistry([full], BOTH, {
       hasGatoConfig: true,
     }).client.split("\n");
-    expect(lines.slice(-5)).toEqual([
+    expect(lines.slice(-6)).toEqual([
       CLIENT_MODULES_FROM_DATA,
       EMPTY_CLIENT_MODULE_SLOTS,
       EMPTY_COMPONENT_OVERRIDES,
       BRANDING_EXPORT,
+      EMPTY_SIGNUP_FIELDS,
       "",
     ]);
   });
@@ -1764,11 +1781,12 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     const lines = renderRegistry([full], BOTH, {
       hasGatoConfig: false,
     }).client.split("\n");
-    expect(lines.slice(-5)).toEqual([
+    expect(lines.slice(-6)).toEqual([
       CLIENT_MODULES_FROM_DATA,
       EMPTY_CLIENT_MODULE_SLOTS,
       EMPTY_COMPONENT_OVERRIDES,
       BRANDING_EXPORT,
+      EMPTY_SIGNUP_FIELDS,
       "",
     ]);
   });
@@ -1804,7 +1822,11 @@ describe("renderRegistry: gatoBranding in the client file", () => {
       const lines = renderRegistry(modules, BOTH, {
         hasGatoConfig,
       }).client.split("\n");
-      expect(lines.slice(-2)).toEqual([BRANDING_EXPORT, ""]);
+      expect(lines.slice(-3)).toEqual([
+        BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
+        "",
+      ]);
       expect(lines[1]).toBe(
         hasGatoConfig ? CONFIG_IMPORT : EMPTY_CONFIG_IMPORT,
       );
@@ -2135,11 +2157,17 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
       expect(lines[auditSinksAt + 11]).toMatch(
         /^export const mailTransportDescriptors\b/,
       );
-      expect(lines[auditSinksAt + 12]).toBe(MESSAGE_LOADER_TYPE);
-      expect(lines[auditSinksAt + 22]).toBe(OVERRIDES_NULL);
-      expect(lines[auditSinksAt + 23]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 24]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 25);
+      expect(lines[auditSinksAt + 12]).toMatch(
+        /^export const signupFieldDefinitions\b/,
+      );
+      expect(lines[auditSinksAt + 13]).toMatch(
+        /^export const signupHandlers\b/,
+      );
+      expect(lines[auditSinksAt + 14]).toBe(MESSAGE_LOADER_TYPE);
+      expect(lines[auditSinksAt + 24]).toBe(OVERRIDES_NULL);
+      expect(lines[auditSinksAt + 25]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 26]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 27);
       for (const name of [
         "logSinks",
         "moduleSetups",
@@ -2151,6 +2179,8 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "moduleMailAttachmentSources",
         "moduleMailTransports",
         "mailTransportDescriptors",
+        "signupFieldDefinitions",
+        "signupHandlers",
       ]) {
         expect(
           lines.filter((line) => line.startsWith(`export const ${name}`)),
@@ -2453,6 +2483,8 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleMailAttachmentSources: never[] = [];",
         "export const moduleMailTransports: never[] = [];",
         "export const mailTransportDescriptors: never[] = [];",
+        "export const signupFieldDefinitions: never[] = [];",
+        "export const signupHandlers: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",
@@ -2525,6 +2557,8 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleMailAttachmentSources: never[] = [];",
         "export const moduleMailTransports: never[] = [];",
         "export const mailTransportDescriptors: never[] = [];",
+        "export const signupFieldDefinitions: never[] = [];",
+        "export const signupHandlers: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",
@@ -2691,6 +2725,7 @@ describe("renderRegistry: moduleSlots and clientModuleSlots", () => {
         'export const clientModuleSlots = clientSlotRegistry([{ module: "invoices", value: invoicesClientSlots }], gatoConfig);',
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -2733,6 +2768,7 @@ describe("renderRegistry: moduleSlots and clientModuleSlots", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         EMPTY_COMPONENT_OVERRIDES,
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -2966,6 +3002,7 @@ describe("renderRegistry: clientComponentOverrides", () => {
         'export const clientModuleSlots = clientSlotRegistry([{ module: "invoices", value: invoicesClientSlots }], gatoConfig);',
         'export const clientComponentOverrides = componentOverrideRegistry([{ module: "invoices", value: invoicesComponents }], gatoConfig);',
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );
@@ -2989,6 +3026,7 @@ describe("renderRegistry: clientComponentOverrides", () => {
         EMPTY_CLIENT_MODULE_SLOTS,
         'export const clientComponentOverrides = componentOverrideRegistry([{ module: "alpha", value: alphaComponents }], gatoConfig);',
         BRANDING_EXPORT,
+        EMPTY_SIGNUP_FIELDS,
         "",
       ].join("\n"),
     );

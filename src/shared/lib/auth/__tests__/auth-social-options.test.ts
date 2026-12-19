@@ -26,6 +26,8 @@ vi.mock("@/server-registry.generated", () => ({
   moduleCommandHooks: [],
   moduleEvents: [],
   moduleSubscribers: [],
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   moduleMailTransports: [],
   mailTransportDescriptors: [],
 }));

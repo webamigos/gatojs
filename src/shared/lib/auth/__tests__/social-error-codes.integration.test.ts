@@ -38,6 +38,8 @@ vi.mock("@/server-registry.generated", async () => {
     } as Plugin;
   };
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     moduleMailTransports: [],
     mailTransportDescriptors: [],
     gatoConfig: {},

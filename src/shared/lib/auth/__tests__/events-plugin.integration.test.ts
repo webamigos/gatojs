@@ -20,6 +20,8 @@ vi.mock("@/server-registry.generated", async () => {
     received.push(event);
   };
   return {
+    signupFieldDefinitions: [],
+    signupHandlers: [],
     moduleMailTransports: [],
     mailTransportDescriptors: [],
     gatoConfig: {},

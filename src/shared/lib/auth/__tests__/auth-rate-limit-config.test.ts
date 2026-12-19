@@ -24,6 +24,8 @@ vi.mock("@/server-registry.generated", () => ({
   moduleCommandHooks: [],
   moduleEvents: [],
   moduleSubscribers: [],
+  signupFieldDefinitions: [],
+  signupHandlers: [],
 }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
 

@@ -3,6 +3,8 @@ import { serializeSignedCookie } from "better-call";
 import { APIError } from "better-auth/api";
 
 vi.mock("@/server-registry.generated", async () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   gatoConfig: {},
   env: (await import("@gatojs/env")).createEnv([]),
   authPlugins: [],

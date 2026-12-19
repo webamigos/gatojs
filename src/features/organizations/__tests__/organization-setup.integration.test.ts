@@ -8,6 +8,8 @@ const { registry } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server-registry.generated", () => ({
+  signupFieldDefinitions: [],
+  signupHandlers: [],
   gatoConfig: {},
   moduleEvents: [],
   moduleSubscribers: registry.subscribers,
