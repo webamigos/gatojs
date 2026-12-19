@@ -55,6 +55,15 @@ describe("socialErrorMessage", () => {
     });
   });
 
+  it("maps SIGNUP_HANDLER_FAILED to the failed sign-up text whatever the provider", () => {
+    expect(message("SIGNUP_HANDLER_FAILED", "github")).toEqual({
+      key: "core.auth-errors.signup-handler-failed",
+    });
+    expect(message("SIGNUP_HANDLER_FAILED", undefined)).toEqual({
+      key: "core.auth-errors.signup-handler-failed",
+    });
+  });
+
   it("maps IMPERSONATION_BLOCKED to the impersonation text", () => {
     expect(message("IMPERSONATION_BLOCKED", "github")).toEqual({
       key: "auth.error-social-impersonating",
@@ -155,6 +164,7 @@ describe("socialErrorMessage", () => {
             "account_not_linked",
             "signup_disabled",
             "SIGNUP_DISABLED",
+            "SIGNUP_HANDLER_FAILED",
             "email_not_found",
             "SOCIAL_SIGN_IN_NOT_ALLOWED",
             "IMPERSONATION_BLOCKED",

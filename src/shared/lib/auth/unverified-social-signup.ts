@@ -26,18 +26,17 @@ function isUnverifiedSocialSignup({
   );
 }
 
-async function hasMatchingInvitationHint(
+async function assertSignupGatePasses(
   email: string,
   context: GenericEndpointContext,
-): Promise<boolean> {
-  const admission = await admitSignup({
+): Promise<void> {
+  await admitSignup({
     path: context.path,
     user: { email, emailVerified: false },
     body: context.body,
     oauthServerContext: await oauthServerContextOf(context.path),
     publicSignup: env.AUTH_PUBLIC_SIGNUP,
   });
-  return admission.kind === "admitted" && admission.invitationId !== null;
 }
 
 // WHY: better-auth turns an error thrown here into validation_failed, so the gate's own code is returned instead.
@@ -49,9 +48,8 @@ export async function refuseUnverifiedSocialSignup(
     return undefined;
   }
   try {
-    return (await hasMatchingInvitationHint(String(data.user.email), context))
-      ? undefined
-      : EMAIL_NOT_VERIFIED;
+    await assertSignupGatePasses(String(data.user.email), context);
+    return EMAIL_NOT_VERIFIED;
   } catch (error) {
     if (error instanceof APIError && error.body?.code) {
       return { error: error.body.code, errorDescription: error.body.message };

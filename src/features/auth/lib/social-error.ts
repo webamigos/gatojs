@@ -13,6 +13,7 @@ const GENERIC_KEY = "auth.error-social-generic";
 const PLAIN_KEYS: Readonly<Record<string, string>> = {
   signup_disabled: "auth.error-social-sign-up-first",
   SIGNUP_DISABLED: "core.auth-errors.signup-disabled",
+  SIGNUP_HANDLER_FAILED: "core.auth-errors.signup-handler-failed",
   email_not_verified: "auth.error-email-not-verified",
   EMAIL_NOT_VERIFIED: "auth.error-email-not-verified",
 };

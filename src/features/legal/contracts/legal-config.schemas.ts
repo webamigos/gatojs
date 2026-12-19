@@ -44,6 +44,13 @@ const consentVersionSchema = z
   .int({ error: "consentVersion must be a positive integer" })
   .min(1, { error: "consentVersion must be a positive integer" });
 
+export const DEFAULT_TERMS_VERSION = 1;
+
+const termsVersionSchema = z
+  .number({ error: "termsVersion must be a positive integer" })
+  .int({ error: "termsVersion must be a positive integer" })
+  .min(1, { error: "termsVersion must be a positive integer" });
+
 const CONSENT_COOKIE_NAME_MESSAGE =
   "consentCookieName must be 1-64 letters, digits, _ or -";
 
@@ -72,6 +79,7 @@ const consentMaxAgeDaysSchema = z
 export const legalConfigSchema = z.object({
   cookieCategories: cookieCategoriesSchema,
   consentVersion: consentVersionSchema,
+  termsVersion: termsVersionSchema.default(DEFAULT_TERMS_VERSION),
   consentCookieName: consentCookieNameSchema.default(
     DEFAULT_CONSENT_COOKIE_NAME,
   ),

@@ -25,11 +25,16 @@ import {
 } from "./signup-decision";
 import { signupEvents } from "./signup-events";
 import { hasRequiredSignupField } from "./signup-field-validation";
-import { runSignupHandlers, type SignupMethod } from "./signup-handlers";
+import {
+  isSignupHandlerFailure,
+  runSignupHandlers,
+  type SignupMethod,
+} from "./signup-handlers";
 import {
   readSignupMembership,
   rememberSignupMembership,
 } from "./signup-membership-context";
+import { undoSignup } from "./signup-undo";
 
 type UserCreateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
@@ -169,17 +174,26 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
     return;
   }
   const path = context?.path;
-  await runSignupHandlers({
-    handlers: signupHandlers,
-    valuesByModule: await signupValuesOf(path, context),
-    base: {
-      userId: user.id,
-      organizationId: applied.organizationId,
-      method: signupMethodOf(path, context),
-      invitationId:
-        membership.action === "join" ? (membership.invitationId ?? null) : null,
-    },
-  });
+  try {
+    await runSignupHandlers({
+      handlers: signupHandlers,
+      valuesByModule: await signupValuesOf(path, context),
+      base: {
+        userId: user.id,
+        organizationId: applied.organizationId,
+        method: signupMethodOf(path, context),
+        invitationId:
+          membership.action === "join"
+            ? (membership.invitationId ?? null)
+            : null,
+      },
+    });
+  } catch (error) {
+    if (isSignupHandlerFailure(error)) {
+      await undoSignup({ userId: user.id, membership, applied });
+    }
+    throw error;
+  }
   const emits = signupEvents({
     userId: user.id,
     email: user.email,

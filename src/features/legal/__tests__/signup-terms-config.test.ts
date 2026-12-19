@@ -68,3 +68,60 @@ describe("signupTermsAcceptance in the legal config", () => {
     ).toThrow(LegalConfigError);
   });
 });
+
+describe("termsVersion in the legal config", () => {
+  it("resolves to 1 when the project config does not mention it", () => {
+    const result = resolveLegalConfig({
+      cookieCategories: [],
+      consentVersion: 2,
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.config.termsVersion).toBe(1);
+  });
+
+  it("resolves to 1 through defineLegalConfig", () => {
+    expect(
+      defineLegalConfig({ cookieCategories: [], consentVersion: 2 })
+        .termsVersion,
+    ).toBe(1);
+  });
+
+  it("keeps termsVersion 3 apart from consentVersion 1", () => {
+    const result = resolveLegalConfig({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: 3,
+    });
+
+    expect(result.config.termsVersion).toBe(3);
+    expect(result.config.consentVersion).toBe(1);
+  });
+
+  it.each([0, 1.5, "2"])(
+    "rejects termsVersion %j with the exact file error and falls back to version 1",
+    (termsVersion) => {
+      const result = resolveLegalConfig({
+        cookieCategories: [],
+        consentVersion: 1,
+        termsVersion,
+      });
+
+      expect(result.error).toBeInstanceOf(LegalConfigError);
+      expect(result.error?.message).toBe(
+        "Invalid src/features/legal/legal.config.ts: termsVersion: termsVersion must be a positive integer",
+      );
+      expect(result.config.termsVersion).toBe(1);
+    },
+  );
+
+  it("defineLegalConfig throws for termsVersion 0", () => {
+    expect(() =>
+      defineLegalConfig({
+        cookieCategories: [],
+        consentVersion: 1,
+        termsVersion: 0,
+      }),
+    ).toThrow("termsVersion: termsVersion must be a positive integer");
+  });
+});

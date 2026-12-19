@@ -12,7 +12,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `account` | account | stable | Account page with the user details and the password change form |
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
-| `auth` | auth | stable | Sign-in, sign-up, password reset and set-password pages |
+| `auth` | auth | stable | Sign-in, sign-up and password reset pages |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
@@ -71,8 +71,8 @@ Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
-| `auth.forgot-password-form` | auth | experimental | Replace or wrap the forgot-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
-| `auth.reset-password-form` | auth | experimental | Replace or wrap the reset-password form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
+| `auth.forgot-password-form` | auth | experimental | Replace or wrap the forgot-password form. A replacement calls authClient. |
+| `auth.reset-password-form` | auth | experimental | Replace or wrap the reset-password form. A replacement calls authClient. |
 | `auth.sign-in-form` | auth | experimental | Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
 | `auth.sign-up-form` | auth | experimental | Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
 | `users.invite-dialog` | users | stable | Dialog that invites a user by email |

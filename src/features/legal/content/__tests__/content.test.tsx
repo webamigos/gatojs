@@ -136,11 +136,15 @@ describe.runIf(inGatoRepo)("shipped legal content", () => {
 });
 
 describe.runIf(inGatoRepo)("shipped legal config", () => {
-  it("is plain data: no cookie categories and consent version 1", async () => {
+  it("is plain data: no cookie categories, consent version 1 and terms version 1", async () => {
     const { legalConfig } = await importSeed<{ legalConfig: unknown }>(
       "legal.config.ts",
     );
 
-    expect(legalConfig).toEqual({ cookieCategories: [], consentVersion: 1 });
+    expect(legalConfig).toEqual({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: 1,
+    });
   });
 });

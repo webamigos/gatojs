@@ -306,7 +306,7 @@ describe("the ?error= values a refused callback lands with on the app's sign-in 
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(
-      "http://localhost:3000/sign-in?error=IMPERSONATION_BLOCKED",
+      "http://localhost:3000/sign-in?error=IMPERSONATION_BLOCKED&provider=stub",
     );
   });
 

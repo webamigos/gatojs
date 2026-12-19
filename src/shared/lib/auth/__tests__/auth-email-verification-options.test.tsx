@@ -191,6 +191,20 @@ describe.each([
 });
 
 describe("the verification mail", () => {
+  it("sends nothing to a user who is already verified, such as an admin invitee", async () => {
+    const { hook, outbox: sent } = await hookFor({
+      auth: { emailVerification: "required" },
+    });
+    const data = verificationData();
+
+    await hook(
+      { ...data, user: { ...data.user, emailVerified: true } },
+      enRequest(),
+    );
+
+    expect(sent.sent).toEqual([]);
+  });
+
   it("a request with NEXT_LOCALE=en sends one direct, sensitive en mail with the link", async () => {
     const { hook, outbox: sent } = await hookFor({
       auth: { emailVerification: "required" },

@@ -6,6 +6,17 @@ import {
   soleOwnerOrganizationCount,
 } from "./last-admin-guard";
 
+type TransactionClient = Parameters<
+  Parameters<typeof prisma.$transaction>[0]
+>[0];
+
+export async function deleteUserOfFailedSignup(
+  tx: TransactionClient,
+  userId: string,
+): Promise<void> {
+  await tx.user.delete({ where: { id: userId } });
+}
+
 export type BanOutcome = "applied" | "lost-write" | "last-admin";
 
 export async function applyBan(input: {

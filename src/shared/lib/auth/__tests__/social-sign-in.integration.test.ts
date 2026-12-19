@@ -439,7 +439,7 @@ describe("invitation hint on invite-only social sign-up", () => {
     expect(await statusOf(INV_A)).toBe("accepted");
   });
 
-  it("an unverified provider email with its own invitation id in additionalData joins ORG_A through the server-side hint", async () => {
+  it("an unverified provider email with its own invitation id in additionalData is refused with email_not_verified", async () => {
     stubProfile.emailVerified = false;
     await invite({
       id: INV_A,
@@ -451,10 +451,12 @@ describe("invitation hint on invite-only social sign-up", () => {
       additionalData: { invitationId: INV_A },
     });
 
-    expect(callback?.headers.get("location")).toBe("/dashboard");
-    expect(await membershipsOf("new@example.com")).toEqual([
-      { organizationId: world.orgA, role: "member" },
-    ]);
+    expect(errorOf(callback)).toBe("email_not_verified");
+    expect(
+      await prisma.user.count({ where: { email: "new@example.com" } }),
+    ).toBe(0);
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
   });
 
   it("the invitation id from additionalData picks the newer of two invitations for the email", async () => {
@@ -748,7 +750,7 @@ describe("social sign-in during an impersonation", () => {
 
     expect(callback?.status).toBe(302);
     expect(callback?.headers.get("location")).toBe(
-      "http://localhost:3000/sign-in?error=IMPERSONATION_BLOCKED",
+      "http://localhost:3000/sign-in?error=IMPERSONATION_BLOCKED&provider=stub",
     );
     expect(await prisma.session.count()).toBe(sessionsBefore);
     expect(await sessionsOf(userId)).toBe(0);

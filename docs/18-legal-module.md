@@ -106,6 +106,7 @@ preference that is not needed to use the app), declare its category:
 export const legalConfig = {
   cookieCategories: ["analytics"],
   consentVersion: 1,
+  termsVersion: 1,                     // optional, the default
   consentCookieName: "cookie_consent", // optional, the default
   consentMaxAgeDays: 180,              // optional, the default
 };
@@ -114,8 +115,8 @@ export const legalConfig = {
 The file is plain data; the module validates it (`legal-settings.ts`).
 
 Allowed categories: `preferences`, `analytics`, `marketing`. The config is checked with a Zod schema
-(`contracts/legal-config.schemas.ts`): a duplicate or unknown category, a `consentVersion` that is not a positive
-integer, a cookie name that is not 1–64 letters, digits, `_` or `-`, or a lifetime outside 1–395 days is invalid. The
+(`contracts/legal-config.schemas.ts`): a duplicate or unknown category, a `consentVersion` or `termsVersion` that is
+not a positive integer, a cookie name that is not 1–64 letters, digits, `_` or `-`, or a lifetime outside 1–395 days is invalid. The
 cookie name must also not be `NEXT_LOCALE`, start with `better-auth`, or use the `__Host-`/`__Secure-` prefixes (any
 case): those belong to next-intl and better-auth, and browsers drop prefixed cookies set over plain HTTP.
 
@@ -139,6 +140,11 @@ The choice is stored in a first-party cookie (`cookie_consent` by default): URL-
 `Secure` on HTTPS. A record from another `consentVersion`, or one without a decision for a category you added later,
 counts as no decision: the banner returns and every category is denied. Raise `consentVersion` when a purpose
 changes and you need everyone to decide again.
+
+`termsVersion` (default `1`) is the version of the terms that the sign-up terms field (`signupTermsAcceptance: true`)
+asks for and records; it is separate from `consentVersion`, so re-asking about cookies does not touch sign-up, and
+changing the terms does not reset cookie choices. Raise `termsVersion` when the terms change: a sign-up form opened
+before the change is refused with `SIGNUP_CONSENT_OUTDATED`.
 
 ### Gating your scripts
 

@@ -3,6 +3,7 @@ import {
   COOKIE_CATEGORIES,
   DEFAULT_CONSENT_COOKIE_NAME,
   DEFAULT_CONSENT_MAX_AGE_DAYS,
+  DEFAULT_TERMS_VERSION,
   isCookieCategory,
   legalConfigSchema,
   type CookieCategory,
@@ -13,9 +14,14 @@ export { COOKIE_CATEGORIES, isCookieCategory, type CookieCategory };
 export interface LegalConfig {
   readonly cookieCategories: readonly CookieCategory[];
   readonly consentVersion: number;
+  readonly termsVersion?: number;
   readonly consentCookieName?: string;
   readonly consentMaxAgeDays?: number;
   readonly signupTermsAcceptance?: boolean;
+}
+
+export interface ResolvedLegalConfig extends LegalConfig {
+  readonly termsVersion: number;
 }
 
 export class LegalConfigError extends Error {
@@ -24,9 +30,10 @@ export class LegalConfigError extends Error {
 
 export const LEGAL_CONFIG_FILE = "src/features/legal/legal.config.ts";
 
-const FAIL_CLOSED_CONFIG: LegalConfig = {
+const FAIL_CLOSED_CONFIG: ResolvedLegalConfig = {
   cookieCategories: [],
   consentVersion: 1,
+  termsVersion: DEFAULT_TERMS_VERSION,
   consentCookieName: DEFAULT_CONSENT_COOKIE_NAME,
   consentMaxAgeDays: DEFAULT_CONSENT_MAX_AGE_DAYS,
   signupTermsAcceptance: false,
@@ -41,14 +48,14 @@ function describeProblems(error: z.ZodError): string {
     .join("; ");
 }
 
-function withSignupDefaults(config: LegalConfig): LegalConfig {
+function withSignupDefaults(config: ResolvedLegalConfig): ResolvedLegalConfig {
   return {
     ...config,
     signupTermsAcceptance: config.signupTermsAcceptance ?? false,
   };
 }
 
-export function defineLegalConfig(input: LegalConfig): LegalConfig {
+export function defineLegalConfig(input: LegalConfig): ResolvedLegalConfig {
   const parsed = legalConfigSchema.safeParse(input);
   if (!parsed.success) {
     throw new LegalConfigError(
@@ -59,7 +66,7 @@ export function defineLegalConfig(input: LegalConfig): LegalConfig {
 }
 
 export function resolveLegalConfig(input: unknown): {
-  config: LegalConfig;
+  config: ResolvedLegalConfig;
   error: LegalConfigError | null;
 } {
   const parsed = legalConfigSchema.safeParse(input);

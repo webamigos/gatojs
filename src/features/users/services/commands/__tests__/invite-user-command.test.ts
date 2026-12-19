@@ -1004,3 +1004,32 @@ describe("inviteUserCommand", () => {
     });
   });
 });
+
+describe("inviteUserCommand invite password", () => {
+  function invitePassword(): string {
+    const call = mockAuthApi.signUpEmail.mock.calls[0]?.[0] as
+      { body: { password: string } } | undefined;
+    return call?.body.password ?? "";
+  }
+
+  it("signs the invitee up with a 128-character base64url password, the longest better-auth accepts, so any configured minimum up to 128 is met", async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+
+    await inviteUserCommand(validInput);
+
+    expect(invitePassword()).toHaveLength(128);
+    expect(invitePassword()).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it("signs two invitees up with different passwords", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    await inviteUserCommand(validInput);
+    await inviteUserCommand({ ...validInput, email: "second@example.com" });
+
+    const [first, second] = mockAuthApi.signUpEmail.mock.calls.map(
+      (call) => (call[0] as { body: { password: string } }).body.password,
+    );
+    expect(first).not.toBe(second);
+  });
+});

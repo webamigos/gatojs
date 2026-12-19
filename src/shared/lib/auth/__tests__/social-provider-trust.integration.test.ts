@@ -195,7 +195,7 @@ describe("social sign-up with an email the provider has not verified (public sig
     expect(await prisma.session.count()).toBe(sessionsBefore);
   });
 
-  it("creates the user when the server-side invitation hint matches the email", async () => {
+  it("is refused even when the server-side invitation hint matches the email, and the invitation stays pending", async () => {
     stubProfile.emailVerified = false;
     await invite({ id: INV_A, email: "new@example.com" });
 
@@ -203,15 +203,23 @@ describe("social sign-up with an email the provider has not verified (public sig
       additionalData: { invitationId: INV_A },
     });
 
-    expect(callback.headers.get("location")).toBe("/dashboard");
-    expect(await usersWithEmail("new@example.com")).toBe(1);
-    expect(await providersOf("new@example.com")).toEqual(["stub"]);
+    expect(landing(callback)).toEqual({
+      page: SIGN_IN_PAGE,
+      error: "email_not_verified",
+    });
+    expect(await usersWithEmail("new@example.com")).toBe(0);
+    expect(await accountsOfProvider("stub")).toBe(0);
     expect(
-      await prisma.member.findMany({
+      await prisma.member.count({
         where: { user: { email: "new@example.com" } },
-        select: { organizationId: true, role: true },
       }),
-    ).toEqual([{ organizationId: world.orgA, role: "member" }]);
+    ).toBe(0);
+    expect(
+      await prisma.invitation.findUniqueOrThrow({
+        where: { id: INV_A },
+        select: { status: true },
+      }),
+    ).toEqual({ status: "pending" });
   });
 
   it("is refused when the invitation hint belongs to another address", async () => {

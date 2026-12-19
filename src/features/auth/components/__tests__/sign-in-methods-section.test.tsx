@@ -51,6 +51,7 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 import { SignInMethodsSection } from "../sign-in-methods-section";

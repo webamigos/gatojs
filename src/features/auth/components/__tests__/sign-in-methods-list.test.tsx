@@ -6,12 +6,14 @@ import corePl from "@/app/messages/pl.json";
 import authEn from "../../i18n/en.json";
 import authPl from "../../i18n/pl.json";
 
-const { linkSocial, unlinkAccount, toastError, refresh } = vi.hoisted(() => ({
-  linkSocial: vi.fn(),
-  unlinkAccount: vi.fn(),
-  toastError: vi.fn(),
-  refresh: vi.fn(),
-}));
+const { linkSocial, unlinkAccount, toastError, refresh, searchParams } =
+  vi.hoisted(() => ({
+    linkSocial: vi.fn(),
+    unlinkAccount: vi.fn(),
+    toastError: vi.fn(),
+    refresh: vi.fn(),
+    searchParams: { current: new URLSearchParams() },
+  }));
 
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { linkSocial, unlinkAccount },
@@ -24,6 +26,8 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh, push: vi.fn() }),
+  useSearchParams: () => searchParams.current,
+  usePathname: () => "/account",
 }));
 
 import { SignInMethodsList } from "../sign-in-methods-list";
@@ -65,6 +69,7 @@ function renderList(props: Partial<Props>, locale: "en" | "pl" = "en") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  searchParams.current = new URLSearchParams();
   linkSocial.mockResolvedValue({ data: {}, error: null });
   unlinkAccount.mockResolvedValue({ data: { status: true }, error: null });
 });
@@ -102,6 +107,7 @@ describe("SignInMethodsList with a password and a linked provider", () => {
     expect(linkSocial).toHaveBeenCalledWith({
       provider: "google",
       callbackURL: "/account",
+      errorCallbackURL: "/account",
     });
     expect(unlinkAccount).not.toHaveBeenCalled();
   });
@@ -396,5 +402,103 @@ describe("SignInMethodsList while a request is pending", () => {
         expect(button).toBeEnabled();
       }
     });
+  });
+});
+
+describe("SignInMethodsList connect error returned in the address", () => {
+  it("connects GitHub with the account page as the callback and the error callback", async () => {
+    renderList({
+      methods: [PASSWORD],
+      available: [{ id: "github", label: "GitHub" }],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    await waitFor(() => expect(linkSocial).toHaveBeenCalledTimes(1));
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "github",
+      callbackURL: "/account",
+      errorCallbackURL: "/account",
+    });
+  });
+
+  it("shows one connect error toast for error=email_doesn't_match", async () => {
+    searchParams.current = new URLSearchParams("error=email_doesn't_match");
+
+    renderList({});
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not connect the sign-in method.",
+      ),
+    );
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the connect error toast in Polish", async () => {
+    searchParams.current = new URLSearchParams("error=email_doesn't_match");
+
+    renderList({}, "pl");
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Nie udało się połączyć metody logowania.",
+      ),
+    );
+  });
+
+  it("shows the toast for error=account_already_linked_to_different_user once, not again on re-render", async () => {
+    searchParams.current = new URLSearchParams(
+      "error=account_already_linked_to_different_user",
+    );
+
+    const { rerender } = renderList({});
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not connect the sign-in method.",
+      ),
+    );
+    rerender(
+      <TestIntlProvider locale="en" messages={{ ...coreEn, auth: authEn }}>
+        <SignInMethodsList
+          methods={[PASSWORD]}
+          available={[{ id: "github", label: "GitHub" }]}
+          canConnect
+          impersonating={false}
+        />
+      </TestIntlProvider>,
+    );
+    rerender(
+      <TestIntlProvider locale="en" messages={{ ...coreEn, auth: authEn }}>
+        <SignInMethodsList
+          methods={[PASSWORD, GITHUB]}
+          available={[]}
+          canConnect
+          impersonating={false}
+        />
+      </TestIntlProvider>,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no toast for error=access_denied, the user cancelled at the provider", async () => {
+    searchParams.current = new URLSearchParams("error=access_denied");
+
+    renderList({});
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText("GitHub")).toBeVisible();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("shows no toast without an error parameter", async () => {
+    searchParams.current = new URLSearchParams("tab=security");
+
+    renderList({});
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

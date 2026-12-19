@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fc, test } from "@fast-check/vitest";
 import { normalizeProviderProfile } from "../provider-profile";
+import { userNameSchema } from "../user-profile-rules";
 
 const EMAIL = "ada@example.com";
 const IMAGE = "https://img.example.com/a.png";
@@ -255,6 +256,87 @@ describe("normalizeProviderProfile invariants", () => {
       if (result.image !== null) {
         expect(result.image.startsWith("https://")).toBe(true);
       }
+    },
+  );
+});
+
+describe("normalizeProviderProfile with separators and blank-looking names", () => {
+  it("strips a line separator from the name", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "Ada Lovelace",
+        email: EMAIL,
+        image: null,
+      }).name,
+    ).toBe("AdaLovelace");
+  });
+
+  it("strips a paragraph separator from the name", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "Ada Lovelace",
+        email: EMAIL,
+        image: null,
+      }).name,
+    ).toBe("AdaLovelace");
+  });
+
+  it.each([
+    ["a Hangul filler", "ㅤ"],
+    ["braille blanks around a space", "⠀ ⠀"],
+    ["the Hangul choseong and jungseong fillers", "ᅟᅠ"],
+    ["a halfwidth Hangul filler", "ﾠ"],
+    ["a zero-width joiner alone", "‍"],
+    ["line and paragraph separators", "  "],
+  ])("falls back to the email local part for %s", (_label, name) => {
+    expect(
+      normalizeProviderProfile({ name, email: EMAIL, image: null }),
+    ).toEqual({ name: "ada", image: null });
+  });
+
+  it("keeps a visible letter next to a Hangul filler", () => {
+    expect(
+      normalizeProviderProfile({ name: "Aㅤ", email: EMAIL, image: null }).name,
+    ).toBe("Aㅤ");
+  });
+});
+
+const plainLocalPart = fc.stringMatching(/^[a-z][a-z0-9]{0,19}$/);
+
+const trickyNameCharacter = fc.oneof(
+  fc.string({ unit: "binary", minLength: 1, maxLength: 1 }),
+  fc.constantFrom(
+    " ",
+    " ",
+    "ᅟ",
+    "ᅠ",
+    "ㅤ",
+    "ﾠ",
+    "⠀",
+    "‌",
+    "‍",
+    "​",
+    "‮",
+    "\u0007",
+    " ",
+    "a",
+  ),
+);
+
+describe("normalizeProviderProfile and userNameSchema together", () => {
+  test.prop([
+    fc.string({ unit: trickyNameCharacter, maxLength: 120 }),
+    plainLocalPart,
+  ])(
+    "always returns a name that userNameSchema accepts when the email local part is a plain word",
+    (name, local) => {
+      const result = normalizeProviderProfile({
+        name,
+        email: `${local}@example.com`,
+        image: null,
+      });
+
+      expect(userNameSchema.safeParse(result.name).success).toBe(true);
     },
   );
 });
