@@ -50,6 +50,7 @@ describe("legal sign-up fields", () => {
         label: "legal.signup-terms-label",
         required: true,
         consent: { href: "/terms", version: 3 },
+        requiredMessage: "legal.signup-terms-required",
       },
     ]);
   });

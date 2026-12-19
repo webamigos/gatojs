@@ -332,6 +332,38 @@ describe("the legal sign-up handler", () => {
     ]);
   });
 
+  it("resolves undefined and stores no row when values is empty", async () => {
+    const user = await seededUser("direct@example.com");
+
+    await expect(
+      signupHandler({
+        userId: user.id,
+        organizationId: world.organizationId,
+        values: {},
+        method: { kind: "password" },
+        invitationId: null,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(await acceptances()).toEqual([]);
+  });
+
+  it("resolves undefined and stores no row when the value is a string", async () => {
+    const user = await seededUser("direct@example.com");
+
+    await expect(
+      signupHandler({
+        userId: user.id,
+        organizationId: world.organizationId,
+        values: { "legal.terms": "3" },
+        method: { kind: "password" },
+        invitationId: null,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(await acceptances()).toEqual([]);
+  });
+
   it("names the method after the provider for a social sign-up", async () => {
     const user = await seededUser("direct@example.com");
 
