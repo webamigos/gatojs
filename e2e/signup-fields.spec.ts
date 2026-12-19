@@ -9,6 +9,8 @@ const NEW_USER = {
 };
 
 test.describe("sign-up fields on multi-org (public sign-up)", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.23" } });
+
   test("the fixture fields render and the consent checkbox starts unticked and links to the terms", async ({
     page,
   }) => {
@@ -16,10 +18,9 @@ test.describe("sign-up fields on multi-org (public sign-up)", () => {
 
     await expect(page.getByLabel("Company name")).toBeVisible();
     await expect(page.getByLabel(/I accept the terms/)).not.toBeChecked();
-    await expect(page.getByRole("link", { name: "terms" })).toHaveAttribute(
-      "href",
-      "/en/terms",
-    );
+    await expect(
+      page.getByRole("link", { name: "terms", exact: true }),
+    ).toHaveAttribute("href", "/en/terms");
   });
 
   test("without the consent ticked the form shows the field message and sends no sign-up request", async ({
