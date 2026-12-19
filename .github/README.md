@@ -88,7 +88,7 @@ Projects run in light mode by default: tests first and locked, without a mutatio
 - **Email that works locally:** one mail API for the core and every module (`sendEmail`, `defineEmail`), queued through `jobs` when it is installed, with branding and template overrides. SMTP or Resend in production, mailpit on your machine, so invitations and resets are testable without a real inbox.
 - **Your own wording without a fork:** override GatoJS messages and email copy per locale in `src/gato.messages.ts`, with typed keys, so a typo fails the type check.
 - **A dev console:** a development-only panel (`Alt+Shift+G`) with commands and their steps, events, permission checks, SQL with N+1 hints, tenant-scope refusals, requests and logs. A production build strips it.
-- **Production basics:** environment checked at startup, native UUID ids, JSON logs on stdout or OpenTelemetry with secrets redacted, security headers, a health check endpoint, a Dockerfile and a Railway config.
+- **Production basics:** environment checked at startup, native UUID ids, JSON logs on stdout or OpenTelemetry with secrets redacted, security headers, a health check endpoint and a Dockerfile.
 - **Tests:** Vitest for units, Playwright end to end, integration tests on real PostgreSQL, Stryker mutation testing.
 
 ## 🧱 Modules

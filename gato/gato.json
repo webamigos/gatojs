@@ -25,6 +25,7 @@
     "src/__tests__/readme-modules.test.ts",
     "src/__tests__/gatojs-workflow-matrix.test.ts",
     "prisma/migrations/.gitignore",
+    ".coderabbit.yaml",
     "LICENSE",
     "NOTICE",
     "SECURITY.md",

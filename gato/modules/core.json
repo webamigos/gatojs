@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.76.0",
+  "version": "0.76.1",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -9,7 +9,6 @@
     ".claude/agents/test-writer.md",
     ".claude/hooks/**",
     ".claude/settings.json",
-    ".coderabbit.yaml",
     ".dockerignore",
     ".editorconfig",
     ".env.example",
@@ -54,7 +53,6 @@
     "prisma/schema/base.prisma",
     "prisma/schema/auth.prisma",
     "prisma/schema/organizations.prisma",
-    "railway.toml",
     "scripts/**",
     "stryker.config.json",
     "stryker.integration.config.json",

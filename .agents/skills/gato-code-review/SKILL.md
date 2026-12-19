@@ -91,6 +91,8 @@ When the diff matches the trigger list in `## When to run` of `gato-security-rev
 
 CodeRabbit is optional (ADR-55); its findings are suggestions to verify against the source, never a gate and never trusted as they are.
 
+GatoJS does not ship a `.coderabbit.yaml`: a project that wants CodeRabbit adds its own (the one in the GatoJS repository can be a starting point).
+
 ```bash
 git fetch origin main
 coderabbit review --committed --base origin/main --agent

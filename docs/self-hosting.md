@@ -532,10 +532,12 @@ The first lists `linux/amd64` and `linux/arm64`; the second checks the signed pr
 
 ## Railway
 
-Railway's "Config as Code" (`railway.json`, `railway.toml`) is deprecated: according to its documentation (fetched
-2026-11-26) new services cannot use it, and existing files stop being read on 2026-12-01. A project therefore enters
-the deployment settings in the Railway dashboard ([ADR-67](adrs/67-projects-publish-their-own-multi-arch-image.md)).
-`railway.toml` stays in the repository only as a record of the values. Nothing in this section was deployed (not
+Railway deprecated "Config as Code" (`railway.json`, `railway.toml`) in favour of
+[Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) (`.railway/railway.ts`, `railway config migrate`);
+according to its [config as code](https://docs.railway.com/config-as-code) documentation, the files stop being read on
+2027-01-01. GatoJS therefore ships no Railway config file (core 0.76.1 removed `railway.toml`): enter the
+[service settings](#service-settings) below in the Railway dashboard, or write them in your own IaC file
+([ADR-67](adrs/67-projects-publish-their-own-multi-arch-image.md)). Nothing in this section was deployed (not
 verified); the [Railway guide](https://docs.gatojs.com/deployment/railway#first-deploy) has more detail on the
 migration log and on accounts.
 
@@ -546,7 +548,8 @@ migration log and on accounts.
 | Pre-deploy command | `node_modules/.bin/prisma migrate deploy`                                             |
 | Healthcheck path   | `/api/healthcheck`                                                                    |
 | Restart policy     | On failure, at most 3 retries                                                         |
-| Start command      | empty (the image runs `node server.js`)                                               |
+| Builder            | Dockerfile (`Dockerfile`; the worker service: `docker/worker.Dockerfile`)             |
+| Start command      | `node server.js` (what the image runs; empty works too)                               |
 | Config file path   | empty; a path to `railway.json`/`railway.toml` can make Railway reject the deployment |
 
 The pre-deploy command applies the committed migrations ([Requirements](#requirements)); without it the database
