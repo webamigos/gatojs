@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GenericEndpointContext } from "better-auth";
+import { APIError } from "better-auth/api";
 
 const { mockPrisma, mockEnv, oauthState } = vi.hoisted(() => ({
   mockPrisma: {
@@ -158,5 +159,43 @@ describe("refuseUnverifiedSocialSignup", () => {
     );
 
     expect(refusal).toMatchObject({ error: "SIGNUP_DISABLED" });
+  });
+
+  it("returns the gate's coded refusal with its message as the description", async () => {
+    expect(
+      await refuseUnverifiedSocialSignup(
+        validation({ emailVerified: false }),
+        callbackContext(),
+      ),
+    ).toEqual({
+      error: "SIGNUP_DISABLED",
+      errorDescription: "Sign-up is disabled",
+    });
+  });
+
+  it("rethrows a plain error from the gate's invitation lookup instead of refusing", async () => {
+    const failure = new Error("database down");
+    mockPrisma.invitation.findMany.mockRejectedValue(failure);
+
+    const outcome = refuseUnverifiedSocialSignup(
+      validation({ emailVerified: false }),
+      callbackContext(),
+    );
+
+    await expect(outcome).rejects.toBe(failure);
+    await expect(outcome).rejects.toThrow("database down");
+  });
+
+  it("rethrows an APIError without a code from the gate instead of refusing", async () => {
+    const failure = new APIError("BAD_REQUEST", { message: "no code" });
+    mockPrisma.invitation.findMany.mockRejectedValue(failure);
+
+    const outcome = refuseUnverifiedSocialSignup(
+      validation({ emailVerified: false }),
+      callbackContext(),
+    );
+
+    await expect(outcome).rejects.toBe(failure);
+    await expect(outcome).rejects.toThrow("no code");
   });
 });
