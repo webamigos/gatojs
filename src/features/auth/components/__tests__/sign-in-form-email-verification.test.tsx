@@ -174,4 +174,52 @@ describe("SignInForm when the email is not verified", () => {
     expect(screen.queryByRole("button", { name: EN.resend })).toBeNull();
     expect(shownText()).not.toContain(EN.notVerified);
   });
+
+  it("hides the send-again button when the next submit fails with a wrong password", async () => {
+    mockSignIn.mockResolvedValueOnce(NOT_VERIFIED_ERROR);
+    mockSignIn.mockResolvedValueOnce(WRONG_PASSWORD_ERROR);
+    const user = await submit(EN);
+    await screen.findByRole("button", { name: EN.resend });
+
+    await user.click(screen.getByRole("button", { name: EN.submit }));
+
+    await waitFor(() => expect(toastSpies.error).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: EN.resend })).toBeNull();
+  });
+
+  it("disables the send-again button while the request is in flight and enables it after", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+    let finish: (value: unknown) => void = () => undefined;
+    mockSendVerificationEmail.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = await submit(EN);
+    const button = await screen.findByRole("button", { name: EN.resend });
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    finish({ data: { status: true }, error: null });
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  it("shows the connection error when sending again fails with a network error", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+    mockSendVerificationEmail.mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    const user = await submit(EN);
+
+    await user.click(await screen.findByRole("button", { name: EN.resend }));
+
+    await waitFor(() =>
+      expect(toastSpies.error).toHaveBeenCalledWith(
+        "Connection error. Please try again.",
+      ),
+    );
+    expect(toastSpies.success).not.toHaveBeenCalled();
+  });
 });

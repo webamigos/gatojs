@@ -255,6 +255,24 @@ describe("the verification mail", () => {
     expect(sent.sent[0]?.html).toContain('lang="pl"');
   });
 
+  it("a foreign callbackURL in the verify link is replaced by the sign-in page", async () => {
+    const { hook, outbox: sent } = await hookFor({
+      auth: { emailVerification: "required" },
+    });
+
+    await hook(
+      {
+        ...verificationData(),
+        url: "https://app.example.com/api/auth/verify-email?token=tok123&callbackURL=https%3A%2F%2Fevil.example%2F",
+      },
+      enRequest(),
+    );
+
+    const text = sent.sent[0]?.text ?? "";
+    expect(text).toContain("callbackURL=%2Fsign-in%3Fverified%3D1");
+    expect(text).not.toContain("evil.example");
+  });
+
   it("a replacement under modules.auth.emails renders instead of the core template", async () => {
     const { defineEmail } = await import("@/shared/lib/mail/define-email");
     const replacement = defineEmail({

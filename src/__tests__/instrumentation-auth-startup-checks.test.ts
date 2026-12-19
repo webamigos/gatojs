@@ -160,4 +160,33 @@ describe("register: auth startup checks", () => {
     expect(output.exit).not.toHaveBeenCalled();
     expect(printed(output.warn)).not.toContain("auth.emailVerification");
   });
+
+  it("the production build phase skips the auth checks even with required verification and console mail", async () => {
+    stubValidEnv("production");
+    useConsoleMail();
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    authConfig.current = { emailVerification: "required" };
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.error)).not.toContain(MAIL_NEVER_ARRIVES);
+    expect(printed(output.warn)).not.toContain(MAIL_NEVER_ARRIVES);
+  });
+
+  it("a configured mail transport keeps the env valid so the open sign-up gap warning is still printed", async () => {
+    stubValidEnv("production");
+    vi.stubEnv("SMTP_URL", undefined);
+    vi.stubEnv("RESEND_API_KEY", "re_test_4f8a2b");
+    vi.stubEnv("AUTH_PUBLIC_SIGNUP", "true");
+    vi.stubEnv("MULTI_ORG", "true");
+    authConfig.current = {};
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.warn)).toContain(OPEN_GAP);
+  });
 });
