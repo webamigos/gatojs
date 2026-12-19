@@ -1,8 +1,8 @@
 # User-level events and `access: "self"` commands: plan
 
-Spec: [`2026-12-17-user-events-and-self-commands.md`](../specs/2026-12-17-user-events-and-self-commands.md) (ADR 101 proposed; decided by the owner on 2026-12-17: D1 to D19 as recommended, except open question 4 = (c): all `users.*` admin events about a person move to user scope now, together with `users.role-changed`; added D19: a password change while signed in revokes the other sessions). Base: `origin/main` at `df06c0db` (GatoJS 0.118.0, core 0.73.0, `audit-logs` 0.9.0, `packages/gato-cli` 0.34.0, `create-gato-app` 0.5.1, `gatoFormat` 20, better-auth 1.7.30, latest ADR 100). Task mode: strict (the GatoJS repository has `gato/gato.json`).
+Spec: [`2026-12-17-user-events-and-self-commands.md`](../specs/2026-12-17-user-events-and-self-commands.md) (ADR 101 proposed; decided by the owner on 2026-12-17: D1 to D19 as recommended, except open question 4 = (c): all `users.*` admin events about a person move to user scope now, together with `users.role-changed`; added D19: a password change while signed in revokes the other sessions). Amended on 2026-12-19 by the owner's decision on the webhooks spec (open question 2): task T1b, the transactional emit, joins this plan right after T1. Base: `origin/main` at `df06c0db` (GatoJS 0.118.0, core 0.73.0, `audit-logs` 0.9.0, `packages/gato-cli` 0.34.0, `create-gato-app` 0.5.1, `gatoFormat` 20, better-auth 1.7.30, latest ADR 100). Task mode: strict (the GatoJS repository has `gato/gato.json`).
 
-Integration branch: `feat/user-events`, created from `origin/main` before T1. Tasks T1 to T9 are one branch and one PR each into it; versions are bumped once, in T10. T0 is a security fix that goes straight to `main` (it does not wait for the rest, spec D14).
+Integration branch: `feat/user-events`, created from `origin/main` before T1. Tasks T1 to T9 (including T1b) are one branch and one PR each into it; versions are bumped once, in T10. T0 is a security fix that goes straight to `main` (it does not wait for the rest, spec D14).
 
 ## Who this plan is for
 
@@ -32,6 +32,7 @@ What changed since the spec's base `5419b03f`, and what the plan relies on. Each
 | A `gatoFormat` bump needs `gato-cli`: `assertSupportedGatoFormat` refuses a format missing from `SUPPORTED_GATO_FORMATS`. Spec D17 says "no `gato-cli` change"; that cannot hold. Open question 3                                                                                                                                                                                                                           | verified        | `packages/gato-cli/src/source/format.ts`; `gato/CLAUDE.md` (format rule)                                                                                                                   |
 | ADR 101 is free and reserved by this spec; ADR 102 is reserved by the mail transports spec, ADR 103 and 104 by the DX 5 spec                                                                                                                                                                                                                                                                                                | verified        | `docs/adrs/` (latest 100); `docs/specs/2026-12-17-mail-transports.md` line 5; `docs/specs/2026-12-17-dx5-auth-customization.md` line 61                                                    |
 | `src/features/account/services/` is not on the mutation gate's `critical` list; every other directory this plan touches with logic is                                                                                                                                                                                                                                                                                       | verified        | `mutation-gate.json`                                                                                                                                                                       |
+| (T1b, checked at `a90a1618` on 2026-12-19) A queued subscriber's outbox insert happens after the operation's transaction; `emitEvent` takes no `tx`; of the emitting commands only `api-keys.create`, `users.ban`, `users.remove` and `users.set-role` (through `account-write.ts`) write in their own `prisma.$transaction`                                                                                                | verified        | `src/shared/lib/commands/run-command.ts`, `src/shared/lib/events/emit-event.ts`, `api-key-commands.ts`, `src/features/users/services/commands/account-write.ts`; ADR-74 Consequences       |
 
 ## Process per task
 
@@ -78,7 +79,7 @@ The devtools key lives in `src/features/devtools/client/messages/{pl,en}.json` n
 
 Small choices the spec left to the plan. Each is cheap to reverse in review.
 
-1. **Per-event origin moves from T6 to T1.** The spec's T3 waited for T6 because `runCommand` builds the event origin. T1 makes `runCommand` choose the origin by the event's scope (`eventScope(name)`), so T3 (users events) and T6 (self commands) run in parallel after T1.
+1. **Per-event origin moves from T6 to T1.** The spec's T3 waited for T6 because `runCommand` builds the event origin. T1 makes `runCommand` choose the origin by the event's scope (`eventScope(name)`), so T3 (users events) and T6 (self commands) run in parallel after T1 and T1b.
 2. **The three new events are declared in T1**, with their `extension-points.json` entries; nothing emits them until T2 and T3. Adding a declared, unemitted event is additive.
 3. **Name length is the JavaScript string length** (UTF-16 code units), the same as Zod `max(100)` on the forms, so a form and the server never disagree.
 4. **The edge trims `name`** (`profileRulesPlugin`'s database hooks return the trimmed name); the Prisma backstop only checks and never rewrites.
@@ -89,7 +90,8 @@ Small choices the spec left to the plan. Each is cheap to reverse in review.
 9. **The Accounts tab is hidden** for anyone who is not a global admin; `?tab=accounts` then falls back to the organization view (no 404 that would reveal the feature).
 10. **`src/features/account/services/` joins `critical`** in `mutation-gate.json` (T7): the first self command is security code. Adding a critical path only makes the gate stricter.
 11. **The bus rejects a scope mismatch with a dev console entry** (`rejected: "scope-mismatch"`), like `invalid-payload` today.
-12. **Each emit of a user event gets its own queued job.** The default queued `jobKey` hashes the event name, the subscriber id and the payload, and the job id stays taken while BullMQ keeps the job (completed jobs included). Two identical changes (`{ userId, fields: ["name"] }` twice) would then share one job and the second would be dropped. For user events the default key hashes the event name, the subscriber id and a per-emit id (`randomUUID()` once per `emit` call). A subscriber's own `jobKey` still wins. Organization events keep today's payload key (unchanged behavior, out of scope here).
+12. **Each emit of a user event gets its own queued job.** The default queued `jobKey` hashes the event name, the subscriber id and the payload, and the job id stays taken while BullMQ keeps the job (completed jobs included). Two identical changes (`{ userId, fields: ["name"] }` twice) would then share one job and the second would be dropped. For user events the default key hashes the event name, the subscriber id and a per-emit id (`randomUUID()` once per `emit` call). A subscriber's own `jobKey` still wins. Organization events keep today's payload key (unchanged behavior, out of scope here). The webhooks plan (its T1) later makes this per-emit id the public `event.id`; the behavior stays the same.
+13. **The transactional emit is T1b** (owner decision 2026-12-19, webhooks spec open question 2): after T1 because it extends the scoped `emit`, before T2, T3 and T6 because T3's commands pass `tx` from the start and T6 edits the same `run-command.ts` recorder. Edge emitters (T2) cannot pass `tx`; the limitation is written down in T1b.
 
 ## Overlaps
 
@@ -107,6 +109,14 @@ Small choices the spec left to the plan. Each is cheap to reverse in review.
 | `src/shared/lib/events/core-events.ts`                 | may touch `auth.signed-up`                                                                                                                 | new events and `userEvent()` marks (T1, T3)                                                                                                                       | Separate keys                                                                                                                                                                        |
 | `gatoFormat`, core minor, `gato-cli`                   | `gatoFormat` bump for sign-up field file kinds (T10), core minor, `gato-cli` minor                                                         | `gatoFormat` bump, core minor, `gato-cli` minor (T10)                                                                                                             | Whoever releases first takes 21 and 0.74.0; the other takes the next free values. Never two features in one format number                                                            |
 
+### Webhooks module (`docs/specs/2026-12-19-webhooks-module.md`, ADR 106)
+
+| File or contract                                                | Webhooks                                                                                    | This plan                                                     | How to land both                                                                         |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/shared/lib/events/event-bus.ts`, `emit-event.ts`           | event `id` and `occurredAt` on the envelope (webhooks T1); reuses decision 12's per-emit id | scope (T1), `emit(..., { tx })` and `afterCommit` (T1b)       | Webhooks starts after this plan's release; T1b is its prerequisite, so no parallel edits |
+| `api-keys`, `uploads`, `organizations.update-timezone` commands | `"webhook": true` on their events, queued fan-out subscribers                               | the commands pass `tx` (T1b)                                  | This plan first; webhooks only adds catalog flags                                        |
+| ADR-61                                                          | "Amendment: event identity and webhook events" (webhooks T9)                                | "Amendment: transactional emit" (T1b); ADR-74 amendment (T1b) | Separate sections; the webhooks one follows this plan's                                  |
+
 ### Mail transports (`docs/specs/2026-12-17-mail-transports.md`, ADR 102)
 
 | File or contract                     | Mail                                                                                                  | This plan                                          | How to land both                                                                                                                                   |
@@ -121,29 +131,31 @@ Small choices the spec left to the plan. Each is cheap to reverse in review.
 | ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | T0         | on `main`, independent; can start today                                                                                                                   |
 | 1    | T1         | the bus contract every later task uses                                                                                                                    |
-| 2    | T2, T3, T6 | disjoint files: edge events (`events-plugin.ts`, `index.ts`); users commands and `core-events.ts`; `define-command.ts`, `run-command.ts`, self context    |
-| 3    | T4, T7     | disjoint: account audit (`audit-logs`); the self command port (`account`, auth path refusal). T4 needs T3's subscriber move; T7 needs T0 on `main` and T6 |
-| 4    | T5, T9     | disjoint: the Accounts tab; optional password self command                                                                                                |
-| 5    | T8         | docs, ADR 101, skills                                                                                                                                     |
-| 6    | T10        | versions, `gatoFormat`, release note, whole-branch review, PR to `main`                                                                                   |
+| 2    | T1b        | transactional emit on the scoped bus; converts the `api-keys`, `uploads` and timezone commands                                                            |
+| 3    | T2, T3, T6 | disjoint files: edge events (`events-plugin.ts`, `index.ts`); users commands and `core-events.ts`; `define-command.ts`, `run-command.ts`, self context    |
+| 4    | T4, T7     | disjoint: account audit (`audit-logs`); the self command port (`account`, auth path refusal). T4 needs T3's subscriber move; T7 needs T0 on `main` and T6 |
+| 5    | T5, T9     | disjoint: the Accounts tab; optional password self command                                                                                                |
+| 6    | T8         | docs, ADR 101, skills                                                                                                                                     |
+| 7    | T10        | versions, `gatoFormat`, release note, whole-branch review, PR to `main`                                                                                   |
 
 ## Task table
 
-| Task | Title                                                          | Branch                                | Depends on             | Who                        | Model  | Estimate     |
-| ---- | -------------------------------------------------------------- | ------------------------------------- | ---------------------- | -------------------------- | ------ | ------------ |
-| T0   | Name and image limits after module hooks, Prisma backstop      | `fix/profile-limits` (to `main`)      | none                   | junior with senior review  | opus   | 1 day        |
-| T1   | User event scope in the bus                                    | `feat/user-events-t1-bus`             | none                   | senior                     | opus   | 1 day        |
-| T2   | Account events at the better-auth edge                         | `feat/user-events-t2-edge`            | T1                     | senior                     | opus   | 0.5 to 1 day |
-| T3   | `users.role-changed`, five `users.*` events to user scope      | `feat/user-events-t3-users`           | T1                     | junior with senior review  | sonnet | 0.5 day      |
-| T4   | Account audit rows                                             | `feat/user-events-t4-account-audit`   | T1, T3                 | senior with junior pairing | opus   | 1 day        |
-| T5   | Accounts tab on `/audit-log`                                   | `feat/user-events-t5-accounts-tab`    | T4                     | junior                     | sonnet | 0.5 to 1 day |
-| T6   | `access: "self"` commands                                      | `feat/user-events-t6-self-commands`   | T1                     | senior                     | opus   | 1 day        |
-| T7   | `account.update-name` self command, HTTP `/update-user` closed | `feat/user-events-t7-update-name`     | T0 on `main`, T6       | junior with senior review  | sonnet | 0.5 day      |
-| T8   | Docs, ADR 101, skills, AGENTS.md                               | `docs/user-events-t8-docs`            | T2 to T7               | junior                     | sonnet | 0.5 day      |
-| T9   | Optional: `auth.change-password` self command                  | `feat/user-events-t9-change-password` | T6, T7                 | junior                     | sonnet | 2 to 3 h     |
-| T10  | Versions, `gatoFormat`, release note, branch review            | `chore/user-events-t10-release`       | T1 to T8 (T9 if taken) | junior with senior review  | sonnet | 2 to 3 h     |
+| Task | Title                                                          | Branch                                | Depends on                       | Who                        | Model  | Estimate     |
+| ---- | -------------------------------------------------------------- | ------------------------------------- | -------------------------------- | -------------------------- | ------ | ------------ |
+| T0   | Name and image limits after module hooks, Prisma backstop      | `fix/profile-limits` (to `main`)      | none                             | junior with senior review  | opus   | 1 day        |
+| T1   | User event scope in the bus                                    | `feat/user-events-t1-bus`             | none                             | senior                     | opus   | 1 day        |
+| T1b  | Queued subscribers enqueue in the emitter's transaction        | `feat/user-events-t1b-tx-emit`        | T1                               | senior                     | opus   | 1.5 days     |
+| T2   | Account events at the better-auth edge                         | `feat/user-events-t2-edge`            | T1, T1b                          | senior                     | opus   | 0.5 to 1 day |
+| T3   | `users.role-changed`, five `users.*` events to user scope      | `feat/user-events-t3-users`           | T1, T1b                          | junior with senior review  | sonnet | 0.75 day     |
+| T4   | Account audit rows                                             | `feat/user-events-t4-account-audit`   | T1, T3                           | senior with junior pairing | opus   | 1 day        |
+| T5   | Accounts tab on `/audit-log`                                   | `feat/user-events-t5-accounts-tab`    | T4                               | junior                     | sonnet | 0.5 to 1 day |
+| T6   | `access: "self"` commands                                      | `feat/user-events-t6-self-commands`   | T1, T1b                          | senior                     | opus   | 1 day        |
+| T7   | `account.update-name` self command, HTTP `/update-user` closed | `feat/user-events-t7-update-name`     | T0 on `main`, T6                 | junior with senior review  | sonnet | 0.5 day      |
+| T8   | Docs, ADR 101, skills, AGENTS.md                               | `docs/user-events-t8-docs`            | T2 to T7                         | junior                     | sonnet | 0.5 day      |
+| T9   | Optional: `auth.change-password` self command                  | `feat/user-events-t9-change-password` | T6, T7                           | junior                     | sonnet | 2 to 3 h     |
+| T10  | Versions, `gatoFormat`, release note, branch review            | `chore/user-events-t10-release`       | T1 to T8 incl. T1b (T9 if taken) | junior with senior review  | sonnet | 2 to 3 h     |
 
-Total: about 7 to 8.5 working days for one developer with review (spec: 6 to 7.5 days; T3 grew by half a day for the organization audit rows, T10 is new). Critical path: T1, T3, T4, T5, then T8 and T10 (about 4 days). T2 and T6 fit into the T3 and T4 window in a second lane.
+Total: about 9 to 10.5 working days for one developer with review (spec: 6 to 7.5 days; T3 grew by half a day for the organization audit rows and a quarter for passing `tx`, T10 is new, T1b (1.5 days) joined on 2026-12-19). Critical path: T1, T1b, T3, T4, T5, then T8 and T10 (about 6 days). T2 and T6 fit into the T3 and T4 window in a second lane.
 
 ## T0. Name and image limits after module hooks, Prisma backstop
 
@@ -263,11 +275,73 @@ How to verify yourself: `npm run test -- src/shared/lib/events src/shared/lib/co
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
+## T1b. Queued subscribers enqueue in the emitter's transaction
+
+**Branch:** `feat/user-events-t1b-tx-emit` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1.5 days
+
+Why: a queued subscriber inserts its outbox row after the operation's transaction (`run-command.ts`: recorded events are emitted only after `result.success`, outside any transaction), so a crash between the commit and the insert, or a failed insert (only logged), loses the job with no trace. ADR-74 accepted that gap with "the command enqueues itself when that matters". This task closes it for every emitter that owns its write: the event's queued subscribers insert their outbox rows through the emitter's `tx`, so they commit or roll back with the write. It implements the ClickUp task [Events: queued subscribers enqueue in the same transaction as the write](https://app.clickup.com/t/1k61qurbwg9). Owner decision of 2026-12-19 (webhooks spec, open question 2): the task lives here, right after T1, so the new emitters of T2 and T3 use it from the start; it is a prerequisite of the webhooks plan ([`2026-12-19-webhooks-module.md`](2026-12-19-webhooks-module.md), spec D2), whose queued subscribers must not lose events.
+
+Versions: none (integration branch); T10 bumps `api-keys` and `uploads` (patch) for their converted commands, and `storage` (patch) for exporting `assertKeyInScope` from `src/features/storage/api.ts`.
+
+Seams:
+
+- `src/shared/lib/events/event-bus.ts`: `EventBus.emit(origin, name, payload, options?: { tx?: unknown })`. With `tx`: check the scope (T1), parse, build the frozen envelope once, run every **queued** subscriber's enqueue with `{ tx, jobKey }` and await it (an error rethrows, so the caller's transaction rolls back), and return `{ afterCommit(): Promise<void> }` that runs the **plain** subscribers with the same envelope, once (a second call does nothing). Without `tx`: today's behavior (queued and plain subscribers at once, enqueue errors logged), returning an `afterCommit` that does nothing. Organization and user events alike: a queued subscriber of a user event enqueues its `system` job through `tx` (T1 behavior 8 with `tx` added).
+- `src/shared/lib/events/emit-event.ts`: `emitEvent<N extends EventName>(origin: OriginOf<N>, name: N, payload: EventPayload<N>, options?: { tx?: unknown }): Promise<{ afterCommit(): Promise<void> }>`. A caller outside a command that passes `tx` calls `afterCommit()` after its transaction resolved.
+- `src/shared/lib/commands/define-command.ts`: `CommandEmit<E>` becomes overloaded: `(name, payload) => void` and `(name, payload, options: { tx: unknown }) => Promise<void>`.
+- `src/shared/lib/commands/run-command.ts`: the recorder, given `tx`, calls `emitEvent(origin, name, payload, { tx })` at once (origin by the event's scope, decision 1) and keeps the returned `afterCommit`; after `result.success` it calls the kept `afterCommit`s and emits the events recorded without `tx`, in recording order; on a failed result or a throw it calls none. The self path of T6 uses the same recorder.
+- Commands converted (the owner's scope: the six commands that emit webhook events; checked in the code at `a90a1618`):
+
+  | Command                                                                                                     | Own transaction today                                                                                                | In this task                                                                                                                                                                                                                                                                                                                                                                                                                          |
+  | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `api-keys.create` (`src/features/api-keys/services/commands/api-key-commands.ts`)                           | yes, `prisma.$transaction` with the advisory lock                                                                    | `emit("api-keys.created", payload, { tx })` inside it                                                                                                                                                                                                                                                                                                                                                                                 |
+  | `api-keys.revoke`, `api-keys.delete` (same file)                                                            | no, one `updateMany` / `deleteMany`                                                                                  | the write and the emit in a new `prisma.$transaction`                                                                                                                                                                                                                                                                                                                                                                                 |
+  | `uploads.delete` (`src/features/uploads/services/commands/upload-commands.ts`)                              | no; the storage object is deleted first, then one `deleteMany`                                                       | the key check (`assertKeyInScope`, exported from `src/features/storage/api.ts`) stays before the transaction and keeps today's `uploads.delete-failed`; the `deleteMany` and the emit in a new `prisma.$transaction`; `deleteObject` moves **after** the commit, its errors logged as today, so a rolled-back transaction never leaves a row pointing to a deleted object (the worst case is an orphaned object, logged with its key) |
+  | `organizations.update-timezone` (`src/features/organizations/services/commands/update-timezone-command.ts`) | no, one `update`                                                                                                     | the update and the emit in a new `prisma.$transaction`                                                                                                                                                                                                                                                                                                                                                                                |
+  | `users.invite` (`src/features/users/services/commands/invite-user-command.ts`)                              | no; the invitation row is created, then the user and member through `auth.api.signUpEmail`, which commits on its own | not converted: both events follow a better-auth write (limitation below); a test pins that it still emits after success                                                                                                                                                                                                                                                                                                               |
+
+  Other emitters, for the record: `users.ban`, `users.remove` and `users.set-role` already write in their own transaction (`applyBan`, `applyRemove`, `applyRole` in `src/features/users/services/commands/account-write.ts`), and `users.unban`, `users.revoke-sessions` make one write each; T3 changes all five and passes `tx` there. `users.send-password-reset` makes no write of its own (better-auth stores the token, then the mail is sent), so it has no transaction to join. `createOrganizationWithOwnerCommand` (one nested `create`, event `organizations.created`), the `admin:create` script (`ensureOrganizationOwner` is a transaction; it emits `organizations.created` and `organizations.member-added` after it) and `jobs.failed` are not converted now; they convert when a queued subscriber needs them (`admin:create` is a one-off CLI path). Until then they keep the gap, and the ADR texts below name them.
+
+- Limitation, written into ADR-61's amendment and the docs: events emitted at the better-auth edge (`src/shared/lib/auth/events-plugin.ts` member and invitation events, `user-create-hooks.ts`, `impersonation-emit.ts`, and T2's `account.profile-updated` and `account.password-changed`) come from `after` hooks or callbacks of writes better-auth has already committed, so there is no `tx` to pass: a crash between that commit and the outbox insert still loses the queued job, as it loses the audit row today. Closing it needs better-auth transaction hooks and is out of scope. The same gap stays, by choice, for the unconverted emitters listed above (`createOrganizationWithOwnerCommand`, the `admin:create` script, `jobs.failed`) until a queued subscriber needs them.
+- `docs/adrs/61-domain-events-run-subscribers-after-success.md`: section "Amendment: transactional emit" (`emit(name, payload, { tx })` in commands, `emitEvent(..., { tx })` and `afterCommit` outside them; queued subscribers enqueue inside the transaction and their errors roll it back; plain subscribers still run after success; the better-auth limitation above).
+- `docs/adrs/74-jobs-are-enqueued-through-a-transactional-outbox-relayed-by-the-worker.md`: section "Amendment: queued subscribers and `tx`" replacing the Consequences line "the command enqueues itself when that matters" with "a command passes `tx` to `emit`; events emitted at the better-auth edge and the emitters not converted yet (`createOrganizationWithOwnerCommand`, the `admin:create` script, `jobs.failed`) keep the gap".
+- `docs/19b-jobs-module-usage.md`: the queued subscriber section says to pass `tx` to `emit` instead of enqueueing by hand.
+
+### Behaviors
+
+1. Unit, fake enqueuer: a command whose `run` calls `emit("organizations.timezone-changed", { previous: null, timezone: "Europe/Warsaw" }, { tx: "tx-1" })` with one queued and one plain subscriber -> `enqueueJob` called with options `{ tx: "tx-1", jobKey: <the subscriber's key> }` **before** `run` returns; the plain subscriber runs once, after `run` returned `{ success: true }`.
+2. The same command returning `{ success: false, code: "organizations.timezone-failed" }` -> the plain subscriber never runs.
+3. A queued subscriber whose enqueue throws `JobPayloadError` inside `emit(..., { tx })` -> the error propagates out of `emit`, `run` throws, the command result is `{ success: false, code: "organizations.timezone-failed" }`; the plain subscriber never runs. Without `tx` the error is only logged (unchanged).
+4. Integration (real Postgres, `INTEGRATION_DATABASE_URL` set to the agent's own container): `api-keys.create` for `org-1` with a test module's queued subscriber on `api-keys.created` -> after the command, one `job_outbox` row and one `api_keys` row for `org-1`; the same command with a stub that throws after the outbox insert and before the transaction ends -> no `api_keys` row and no `job_outbox` row.
+5. Integration: `api-keys.revoke` of `org-1`'s key with the context of `org-2` -> code `api-keys.key-not-found` as today, no outbox row for either organization; `organizations.update-timezone` in `org-1` with a queued subscriber -> one outbox row with `organization_id` `org-1`, none for `org-2`.
+6. `emitEvent({ organizationId: "org-1", actorUserId: "u-1" }, "uploads.deleted", { uploadId: "up-1" }, { tx })` outside a command, then `afterCommit()` -> the queued enqueue happened with `tx`; the plain subscriber ran only when `afterCommit()` was called; calling `afterCommit()` twice runs it once.
+7. Recording order: `run` emits A with `tx`, then B without `tx` -> after success the plain subscribers see A then B.
+8. A user event (T1) with a queued subscriber on a `system` job, emitted with `{ tx: "tx-1" }` -> `enqueueJob({ organizationId: null, actorUserId: "u-1", serviceMode: false }, "<system job>", <payload>, { tx: "tx-1", jobKey })`.
+9. `users.invite` with a queued subscriber on `users.invited` -> the enqueue happens after `run` returned success and without `tx` (pins the documented exception).
+10. Types (`expectTypeOf`): `emit("api-keys.created", payload)` returns `void`; `emit("api-keys.created", payload, { tx })` returns `Promise<void>`; `emit("uploads.deleted", ...)` in a command that does not declare it does not compile; `emitEvent(...)` returns `Promise<{ afterCommit(): Promise<void> }>`.
+11. Integration: `uploads.delete` of `org-1`'s upload with a queued subscriber whose enqueue throws inside the transaction -> the result is `{ success: false, code: "uploads.delete-failed" }`, the `uploads` row is still there and the fake storage's `deleteObject` was not called; without the throwing stub -> the row is gone and `deleteObject` was called once, after the commit; a key outside the organization scope -> `uploads.delete-failed`, row kept, no transaction started.
+
+### Mutations to kill
+
+- Queued enqueue without `tx` -> behaviors 1, 4.
+- `afterCommit` run on a failed result, or plain subscribers run inside the transaction -> behaviors 1, 2.
+- Enqueue error swallowed in the `tx` path -> behavior 3.
+- `afterCommit` not idempotent -> behavior 6.
+- Recording order lost -> behavior 7.
+- `tx` dropped for user events -> behavior 8.
+- `organizationId` filter removed from a converted command's write -> behavior 5.
+- `deleteObject` moved back before the transaction -> behavior 11.
+
+Done when: the behaviors pass, the existing command and event tests pass, the converted commands keep their current tests green, `npm run test:integration -- api-keys uploads organizations users` passes, the two ADR amendments and the jobs usage doc are in the PR.
+
+How to verify yourself: `npm run test -- src/shared/lib/commands src/shared/lib/events`; `npm run test:integration -- tx-emit`; in `npm run dev:local`, create an API key and see one `job_outbox` row per queued subscriber, written in the same transaction (`SELECT xmin` of the `api_keys` and `job_outbox` rows match).
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
+
 ## T2. Account events at the better-auth edge
 
-**Branch:** `feat/user-events-t2-edge` · Depends on: T1 · Status: todo · Who: senior · Estimate: 0.5 to 1 day
+**Branch:** `feat/user-events-t2-edge` · Depends on: T1, T1b · Status: todo · Who: senior · Estimate: 0.5 to 1 day
 
-Why: renaming yourself or changing your password emits nothing today (ADR-71 left it open). Emitting at the better-auth edge catches every write, including server-side `auth.api.*` calls from project code, so nothing is missed and nothing is emitted twice. Spec D5, D6, D19 (already shipped; this task only reports it in the event).
+Why: renaming yourself or changing your password emits nothing today (ADR-71 left it open). Emitting at the better-auth edge catches every write, including server-side `auth.api.*` calls from project code, so nothing is missed and nothing is emitted twice. Spec D5, D6, D19 (already shipped; this task only reports it in the event). These emitters cannot pass `tx` (T1b): better-auth commits its own write before the `after` hook and `onPasswordReset` run, so the events keep the after-success path and the limitation T1b writes down; they have no queued subscriber in this plan (T4's account subscribers are synchronous).
 
 Versions: none (integration branch).
 
@@ -314,7 +388,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T3. `users.role-changed`, five `users.*` events to user scope
 
-**Branch:** `feat/user-events-t3-users` · Depends on: T1 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `feat/user-events-t3-users` · Depends on: T1, T1b · Status: todo · Who: junior with senior review · Estimate: 0.75 day
 
 Why: a global role, a ban, a removal, a session purge and a password-reset mail are facts about a person, not about the admin's active organization. The owner decided (spec D5 outcome, open question 4 = c) to move all six admin events to user scope in this release. The organization audit rows that admins read today must not disappear by accident (open question 1: the plan keeps them by writing them from the commands).
 
@@ -325,6 +399,7 @@ Seams:
 - `src/shared/lib/events/core-events.ts`: `users.banned`, `users.unbanned`, `users.removed`, `users.sessions-revoked`, `users.password-reset-sent` wrapped in `userEvent(...)`; payloads unchanged (they already declare `userId`).
 - `src/features/users/services/commands/set-user-role-command.ts`: `events: ["users.role-changed"]`; `run` records `users.role-changed` `{ userId, previousRole: resolved.target.role, role }` only when `applyRole` returned success and `resolved.target.role !== role`.
 - `src/features/users/services/commands/{ban-user,unban-user,remove-user,revoke-user-sessions,send-password-reset}-command.ts`: unchanged emits (T1's `runCommand` picks the user origin); each `run` calls `trackAudit({ ...auditActor(context), action, entityType: "user", entityId: userId, newData })` after the write succeeded, with the same `action` and data the subscribers write today (`user.suspended` `{ reason, expiresAt }`, `user.unsuspended`, `user.removed`, `user.sessions_revoked`, `user.password_reset_sent`).
+- `src/features/users/services/commands/account-write.ts` (T1b, from the start): `applyBan`, `applyRole` and `applyRemove` take `onApplied?: (tx: Prisma.TransactionClient) => Promise<void>`, called inside their transaction only when the outcome is `applied`; `applyUnban` and `purgeSessions` wrap their write in a `prisma.$transaction` with the same callback. The commands pass `(tx) => emit(<event>, <payload>, { tx })`, so a queued subscriber of `users.banned`, `users.unbanned`, `users.removed`, `users.sessions-revoked` or `users.role-changed` commits with the write. `users.send-password-reset` keeps the plain `emit` (no write of its own).
 - `src/features/audit-logs/services/organization-audit-subscribers.ts`: the five subscribers `audit-logs.user-suspended`, `audit-logs.user-unsuspended`, `audit-logs.user-sessions-revoked`, `audit-logs.user-removed`, `audit-logs.user-password-reset-sent` removed (their rows now come from the commands).
 - `src/features/users/extension-points.json`: the five descriptions and `users.role-changed` say "user-scoped: organizationId is null; actorUserId is the admin".
 
@@ -340,6 +415,7 @@ Seams:
 8. A failed ban (`users.ban-failed` with secondary storage) -> no event and no `AuditLog` row.
 9. The registered subscribers for `users.banned` no longer include `audit-logs.user-suspended` (literal list of ids per event from `moduleSubscribers`).
 10. `src/features/users/extension-points.json` lists `users.role-changed` as stable with a description; the `extension-points-account-events` test lists six user-scoped events.
+11. Integration (T1b): a fixture queued subscriber of `users.banned` on a `system` job; `banUserCommand({ userId: "u-2", reason: "Spam", duration: "indefinite" })` -> one `job_outbox` row and `u-2` banned; with a stub that throws after the outbox insert inside the ban transaction -> no `job_outbox` row and `u-2` not banned. The same pair for `users.role-changed` (`user` to `admin`). The `last-admin` refusal -> no outbox row.
 
 ### Mutations to kill
 
@@ -349,6 +425,7 @@ Seams:
 - One of the five events left as an organization event -> behavior 5 (the bus throws on the user origin, the command logs and the test sees no event).
 - `trackAudit` missing in one command, or called before the write -> behaviors 6, 8.
 - A leftover organization subscriber -> behaviors 6 (two rows), 9.
+- `onApplied` called outside the transaction, or on a refused outcome -> behavior 11.
 
 Done when: the behaviors pass, the existing users command tests pass with the new envelope, `npm run verify` and `npm run test:integration` are green.
 
@@ -454,7 +531,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T6. `access: "self"` commands
 
-**Branch:** `feat/user-events-t6-self-commands` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/user-events-t6-self-commands` · Depends on: T1, T1b · Status: todo · Who: senior · Estimate: 1 day
 
 Why: `defineCommand` always resolves an organization context, so "change my own name" cannot be a command today: it is a hand-written action with no hooks, no shared impersonation rule, and a cookie-cached session. A fourth access mode gives self-service the same guard order, codes, hooks and dev console trace as every other write. Spec D9, D10, D11.
 
@@ -464,7 +541,7 @@ Seams:
 
 - `src/shared/lib/auth/self-context.ts` (new): `export interface SelfContext { readonly scope: "self"; readonly userId: string; readonly userRole: UserRole; readonly impersonatedBy: string | null }`; `export async function getSelfContext(): Promise<SelfContext>` (reads the session with `query: { disableCookieCache: true }`; no session -> throws `codedError("core.session-expired")`).
 - `src/shared/lib/commands/define-command.ts`: `CommandAccess` gains `"self"`; `CommandDefinition` becomes a union so a self command has `context: SelfContext`, `blockedWhenImpersonating: boolean` (required) and no `permission`; `defineCommand` throws `CommandError` at definition for a self command with `permission`, with an `organizationId` field or an `organizationScoped` mark, or without `blockedWhenImpersonating`; `CommandHook` gains optional `scope?: "self"`, and a self hook's `before(input, context: SelfContext)`.
-- `src/shared/lib/commands/run-command.ts`: self path: module ownership and enabled, declared, `getSelfContext()`, impersonation, parse, frozen context, self hooks, re-parse, `run`, user events with `userEventOrigin(context)`; no service-mode confirmation, no permission, no organization check; a hook whose scope does not match the command's access throws `CommandError`; a self command recording an organization event throws `CommandError`.
+- `src/shared/lib/commands/run-command.ts`: self path: module ownership and enabled, declared, `getSelfContext()`, impersonation, parse, frozen context, self hooks, re-parse, `run`, user events with `userEventOrigin(context)` through the T1b recorder (`emit(name, payload, { tx })` works the same as on the organization path); no service-mode confirmation, no permission, no organization check; a hook whose scope does not match the command's access throws `CommandError`; a self command recording an organization event throws `CommandError`.
 - `src/shared/lib/commands/command-trace.ts`: steps recorded for the self path (no `confirmation`, `permission`, `organization`).
 - `src/__tests__/server-entrypoints-guard.test.ts` (test-writer): `SESSION_GUARDS` gains `getSelfContext`.
 
@@ -616,7 +693,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T10. Versions, `gatoFormat`, release note, branch review
 
-**Branch:** `chore/user-events-t10-release` · Depends on: T1 to T8 (and T9 if taken) · Status: todo · Who: junior with senior review · Estimate: 2 to 3 h
+**Branch:** `chore/user-events-t10-release` · Depends on: T1 to T8, including T1b (and T9 if taken) · Status: todo · Who: junior with senior review · Estimate: 2 to 3 h
 
 Why: one bump for the whole feature, with the breaking edges named one by one so a project upgrading knows what to check. Spec D17, D5 outcome (one release-note line per event).
 
@@ -624,7 +701,7 @@ Versions: the one bump (see Versions).
 
 Seams:
 
-- `gato/modules/core.json` version; `gato/modules/audit-logs.json` version; `gato/gato.json` `gatoFormat`; `packages/gato-cli/src/source/format.ts` adds the new value to `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS`; `packages/gato-cli` and `packages/create-gato-app` versions; `npm run gato -- state sync`.
+- `gato/modules/core.json` version; `gato/modules/audit-logs.json` version; `gato/modules/api-keys.json`, `gato/modules/uploads.json` and `gato/modules/storage.json` versions (T1b); `gato/gato.json` `gatoFormat`; `packages/gato-cli/src/source/format.ts` adds the new value to `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS`; `packages/gato-cli` and `packages/create-gato-app` versions; `npm run gato -- state sync`.
 - Tests (test-writer): `packages/gato-cli/src/commands/__tests__/update-format-<n>.test.ts` (like `update-format-20.test.ts`), `packages/gato-cli/src/source/__tests__/format.test.ts`, a `scripts/gato/__tests__/user-events-release.test.ts` pinning the versions (like `project-config-release.test.ts`).
 - Release note (PR description and gatojs-docs release notes):
   - `users.banned` is user-scoped: `event.scope` is `"user"`, `event.organizationId` is `null`, `event.actorUserId` is the admin; a queued subscriber must name a `system` job; the organization audit row `user.suspended` is still written in the admin's active organization, now by `users.ban`.
@@ -638,6 +715,7 @@ Seams:
   - Names are limited to 100 characters on every path (the admin invite allowed 200); `image` must be an https:// URL (T0, if not already released).
   - Changing the password while signed in revokes the user's other sessions (#481, if not already in a release note).
   - New table `account_audit_logs`: run `npx prisma migrate dev` after `gato update`.
+  - Queued subscribers can enqueue in the emitter's transaction (T1b): `emit(name, payload, { tx })` in a command, `emitEvent(origin, name, payload, { tx })` plus `afterCommit()` outside one; `emitEvent` now returns `{ afterCommit }` (callers that ignored its `void` result are unaffected). `api-keys`, `uploads`, `organizations.update-timezone` and the five admin `users.*` commands pass `tx`; events emitted at the better-auth edge keep the old gap (ADR-61 and ADR-74 amendments).
 
 ### Behaviors
 
@@ -657,15 +735,17 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm ru
 
 ## Versions (the one bump, in T10)
 
-| Item                           | Change                                                              | Why                                                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `gato/modules/core.json`       | minor, next free (0.73.0 -> 0.74.0 unless DX 5 or mail lands first) | bus scope, self commands, edge events, users events, profile limits, `account` and `users` are core                    |
-| `gato/modules/audit-logs.json` | minor (0.9.0 -> 0.10.0)                                             | `AccountAuditLog`, `schemaRelations`, subscribers, prune job, Accounts tab                                             |
-| `gato/gato.json` `gatoFormat`  | next free (20 -> 21 unless DX 5 or mail lands first)                | owner decision D5: five `users.*` events change scope (D17)                                                            |
-| `packages/gato-cli`            | minor, next free (0.34.0 -> 0.35.0)                                 | the new format in `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS` (open question 3)                              |
-| `packages/create-gato-app`     | patch (0.5.1 -> 0.5.2); depends on the new `gato-cli`               | no wizard change                                                                                                       |
-| other modules                  | unchanged                                                           | `account`, `users`, `auth` and `devtools` are core (`src/features/devtools/**` is in `gato/modules/core.json` `files`) |
-| GatoJS version                 | minor via semantic-release                                          | `feat(events):`                                                                                                        |
+| Item                           | Change                                                              | Why                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `gato/modules/core.json`       | minor, next free (0.73.0 -> 0.74.0 unless DX 5 or mail lands first) | bus scope, transactional emit, self commands, edge events, users events, profile limits, `account` and `users` are core |
+| `gato/modules/audit-logs.json` | minor (0.9.0 -> 0.10.0)                                             | `AccountAuditLog`, `schemaRelations`, subscribers, prune job, Accounts tab                                              |
+| `gato/gato.json` `gatoFormat`  | next free (20 -> 21 unless DX 5 or mail lands first)                | owner decision D5: five `users.*` events change scope (D17)                                                             |
+| `packages/gato-cli`            | minor, next free (0.34.0 -> 0.35.0)                                 | the new format in `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS` (open question 3)                               |
+| `packages/create-gato-app`     | patch (0.5.1 -> 0.5.2); depends on the new `gato-cli`               | no wizard change                                                                                                        |
+| `api-keys`, `uploads`          | patch                                                               | their commands pass `tx` to `emit` (T1b)                                                                                |
+| `storage`                      | patch                                                               | exports `assertKeyInScope` so `uploads.delete` checks the key before its transaction (T1b)                              |
+| other modules                  | unchanged                                                           | `account`, `users`, `auth` and `devtools` are core (`src/features/devtools/**` is in `gato/modules/core.json` `files`)  |
+| GatoJS version                 | minor via semantic-release                                          | `feat(events):`                                                                                                         |
 
 T0 ships on `main` without a manifest bump (as #469 and #481); whichever core bump comes next carries it.
 
