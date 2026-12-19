@@ -73,6 +73,12 @@
       "instruction": "Click the button below to set a new password:",
       "button": "Reset password",
       "footer": "If you did not ask for a password reset, ignore this message. The link expires in 48 hours."
+    },
+    "email-verification": {
+      "subject": "Confirm your email address",
+      "intro": "Confirm that this address belongs to you to finish creating your account.",
+      "button": "Confirm email address",
+      "footer": "If you did not create an account, ignore this message. The link expires in 24 hours."
     }
   },
   "sign-in-methods-title": "Sign-in methods",
@@ -84,5 +90,10 @@
   "error-disconnect": "Could not disconnect the sign-in method.",
   "error-connect": "Could not connect the sign-in method.",
   "error-signup-field-invalid": "Check this field",
-  "error-consent-outdated": "The terms changed after you opened this page. Reload the page and accept the current version."
+  "error-consent-outdated": "The terms changed after you opened this page. Reload the page and accept the current version.",
+  "verify-email-sent": "We sent a confirmation link to {email}. Open it to finish signing up.",
+  "verify-email-resend": "Send the link again",
+  "verify-email-resent": "If the account needs confirmation, we sent a new link.",
+  "email-verified": "Email address confirmed. You can sign in now.",
+  "error-verify-link-invalid": "The confirmation link is invalid or has expired. Sign in to get a new one."
 }

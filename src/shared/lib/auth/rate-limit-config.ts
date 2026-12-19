@@ -9,6 +9,10 @@ import {
   createThrottledWarn,
 } from "./rate-limit-storage";
 
+export const AUTH_RATE_LIMIT_RULES = {
+  "/send-verification-email": { window: 60, max: 3 },
+};
+
 export function createSharedRateLimitStorage(): RateLimitStorage {
   const fallback = createMemoryRateLimitStorage();
   const onError = createThrottledWarn();
