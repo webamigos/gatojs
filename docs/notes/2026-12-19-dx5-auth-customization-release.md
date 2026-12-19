@@ -9,7 +9,7 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - **Slots** `auth.sign-in.header|footer`, `auth.sign-up.*`, `auth.forgot-password.*`, `auth.reset-password.*` and `auth.methods`; **component handles** `auth.sign-in-form`, `auth.sign-up-form`, `auth.forgot-password-form`, `auth.reset-password-form`; a "No account yet? Sign up" link when public sign-up is on.
 - **Sign-up fields and consents**: `src/features/<x>/signup.ts` (`defineSignupFields`) and `src/features/<x>/signup.server.ts` (`defineSignupHandler`), validated on the server for password and social sign-up. The `legal` module ships a terms acceptance field (`legal` 0.3.0).
 - **Email verification** (opt-in): verification mail `auth.email-verification`, "Send the link again", startup checks.
-- Versions: core 0.76.0, `legal` 0.3.0 (requires core `>=0.76.0`), `gato-cli` 0.37.0, `create-gato-app` 0.6.3, `@gatojs/env` 0.8.0, `gatoFormat` 22 (two new module file kinds). The previous `gato-cli` refuses format 22 with the existing "update gato-cli" message.
+- Versions: core 0.76.0, `legal` 0.3.0 (requires core `>=0.76.0`), `gato-cli` 0.37.0, `create-gato-app` 0.6.4, `@gatojs/env` 0.8.0, `gatoFormat` 22 (two new module file kinds). The previous `gato-cli` refuses format 22 with the existing "update gato-cli" message.
 
 ## Behaviour changes for projects
 

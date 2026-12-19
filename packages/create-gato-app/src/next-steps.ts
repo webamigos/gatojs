@@ -10,10 +10,16 @@ export type Outcome = {
   migrated: boolean;
   adminCreated: boolean;
   adminEmail: string | null;
+  ownDatabase: boolean;
+  adminPasswordFromEnv: boolean;
+  appUrl: string;
+  mailpitUrl: string | null;
 };
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
-const ADMIN_EMAIL_PLACEHOLDER = "<your-email>";
+const ADMIN_EMAIL_PLACEHOLDER = "you@example.com";
+const OWN_DATABASE_STEP =
+  "Point DATABASE_URL in .env to your PostgreSQL, then:";
 export const MANUAL_COMMIT =
   'git add -A && git commit -m "chore: initial commit"';
 
@@ -39,6 +45,16 @@ function composeUp(profiles: string[]): string {
   return `docker compose ${flags}up -d`;
 }
 
+function openAppStep(outcome: Outcome): string {
+  if (!outcome.adminCreated || outcome.adminEmail === null) {
+    return `Open ${outcome.appUrl}`;
+  }
+  if (outcome.adminPasswordFromEnv) {
+    return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} with the ADMIN_PASSWORD you set.`;
+  }
+  return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} (the password is printed above)`;
+}
+
 export function nextSteps(outcome: Outcome): string[] {
   const steps: string[] = [];
   if (outcome.dir !== ".") {
@@ -48,7 +64,9 @@ export function nextSteps(outcome: Outcome): string[] {
     steps.push("npm install");
   }
   if (!outcome.dockerUp) {
-    steps.push(composeUp(outcome.profiles));
+    steps.push(
+      outcome.ownDatabase ? OWN_DATABASE_STEP : composeUp(outcome.profiles),
+    );
   }
   if (!outcome.migrated) {
     steps.push("npx prisma migrate dev --name init");
@@ -63,6 +81,9 @@ export function nextSteps(outcome: Outcome): string[] {
         : shellQuote(outcome.adminEmail);
     steps.push(`npm run admin:create -- --email ${email}`);
   }
-  steps.push("npm run dev");
+  steps.push("npm run dev", openAppStep(outcome));
+  if (outcome.mailpitUrl !== null) {
+    steps.push(`Emails: ${outcome.mailpitUrl} (mailpit)`);
+  }
   return steps;
 }

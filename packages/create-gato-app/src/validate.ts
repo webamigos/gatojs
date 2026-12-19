@@ -19,23 +19,36 @@ const EMAIL_PATTERN =
   /^[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 const ENV_VALUE_FORBIDDEN = /[\s"'\\#$`]/;
 
-export function titleError(title: string): string | null {
+const TITLE_PROBLEM = `use 1-${TITLE_MAX_LENGTH} characters without quotes, backslashes, <, >, $, backticks or control characters`;
+const ADMIN_EMAIL_PROBLEM = "expected an address like admin@example.com";
+
+export function titleProblem(title: string): string | null {
   const trimmed = title.trim();
   if (
     trimmed.length === 0 ||
     trimmed.length > TITLE_MAX_LENGTH ||
     hasForbiddenCharacter(title)
   ) {
-    return `Title: use 1-${TITLE_MAX_LENGTH} characters without quotes, backslashes, <, >, $, backticks or control characters`;
+    return TITLE_PROBLEM;
+  }
+  return null;
+}
+
+export function titleError(title: string): string | null {
+  const problem = titleProblem(title);
+  return problem === null ? null : `Title: ${problem}`;
+}
+
+export function adminEmailProblem(email: string): string | null {
+  if (email.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(email)) {
+    return ADMIN_EMAIL_PROBLEM;
   }
   return null;
 }
 
 export function adminEmailError(email: string): string | null {
-  if (email.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(email)) {
-    return "Admin email: expected an address like admin@example.com";
-  }
-  return null;
+  const problem = adminEmailProblem(email);
+  return problem === null ? null : `Admin email: ${problem}`;
 }
 
 export function envValueError(label: string, value: string): string | null {

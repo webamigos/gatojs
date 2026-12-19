@@ -7,3 +7,7 @@ export type Ui = {
   outro(message: string): void;
   task<T>(label: string, work: () => Promise<T>): Promise<T>;
 };
+
+export class InterruptedError extends Error {
+  name = "InterruptedError";
+}

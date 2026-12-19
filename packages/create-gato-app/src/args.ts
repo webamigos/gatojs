@@ -7,11 +7,11 @@ import {
 } from "./locale-code.js";
 import { isHttpUrl, LOCAL_MINIO_ENDPOINT } from "./questions.js";
 import {
-  adminEmailError,
+  adminEmailProblem,
   envValueError,
   parsePort,
   PORT_ERROR,
-  titleError,
+  titleProblem,
 } from "./validate.js";
 
 export { LOCALE_CODE, localeCodeProblem } from "./locale-code.js";
@@ -58,7 +58,8 @@ export const USAGE = [
   "with gato-cli, writes .env (secrets, COMPOSE_PROJECT_NAME), starts Docker, installs, migrates and commits.",
   "",
   "Answers (asked when missing, defaults with --yes):",
-  '  --modules <a,b>              GatoJS modules besides the core ("" = core only)',
+  '  --modules <a,b|none>         GatoJS modules besides the core ("none" or "" = core only)',
+  "                               list: https://docs.gatojs.com/modules/overview",
   "  --locales <codes>            app locales, e.g. en,pl,de (default: en)",
   "  --default-locale <code>      default locale (default: the first of --locales)",
   "  --title <text>               display name",
@@ -92,7 +93,7 @@ export const USAGE = [
   "  -h, --help                   print this help",
   "  -v, --version                print the create-gato-app version",
   "",
-  "Rate limits: set GITHUB_TOKEN or GH_TOKEN, or log in with `gh auth login`.",
+  "Optional: if GitHub rate-limits you, set GITHUB_TOKEN or GH_TOKEN, or run gh auth login.",
 ].join("\n");
 
 const GATO_VERSION_PATTERN =
@@ -123,6 +124,7 @@ const SMTP_FLAGS = [
   "smtp-pass",
 ] as const;
 const MAIL_PROVIDERS: readonly string[] = ["smtp", "resend", "ses", "console"];
+const NO_MODULES = "none";
 
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
@@ -182,7 +184,10 @@ function parseOptions(argv: string[]) {
     }
     const option = optionNameOf(error.message);
     if (error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-      throw new Error(`Unknown option: ${option}`, { cause: error });
+      throw new Error(
+        `Unknown option: ${option}. Run create-gato-app --help for the list of options.`,
+        { cause: error },
+      );
     }
     if (error.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
       const takesValue = Object.entries(OPTIONS).some(
@@ -261,7 +266,14 @@ function checked(
 }
 
 function parseTitle(value: string | undefined): string | null {
-  return checked(value, "--title", titleError)?.trim() ?? null;
+  return checked(value, "--title", titleProblem)?.trim() ?? null;
+}
+
+function parseModules(value: string | undefined): string[] | null {
+  if (value === undefined) {
+    return null;
+  }
+  return value.trim().toLowerCase() === NO_MODULES ? [] : listOf(value);
 }
 
 function parseStorage(
@@ -456,14 +468,14 @@ export function parseCliArgs(argv: string[]): CliArgs {
     target,
     gatoVersion,
     source,
-    modules: values.modules === undefined ? null : listOf(values.modules),
+    modules: parseModules(values.modules),
     locales,
     defaultLocale: parseDefaultLocale(values["default-locale"], locales),
     title: parseTitle(values.title),
     adminEmail: checked(
       values["admin-email"],
       "--admin-email",
-      adminEmailError,
+      adminEmailProblem,
     ),
     yes: values.yes ?? false,
     setup,

@@ -93,8 +93,11 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
   [ "$(git -C "$app" rev-list --count HEAD)" = "1" ] || fail "the project does not have exactly one commit"
   [ -z "$(git -C "$app" status --porcelain)" ] ||
     fail "the tree is dirty after the first commit:"$'\n'"$(git -C "$app" status --porcelain)"
-  grep -q "docker compose up -d" "$work_dir/app.log" ||
-    fail "next steps after --skip-docker do not mention docker compose up -d"
+  if grep -q "docker compose up -d" "$work_dir/app.log"; then
+    fail "next steps after --skip-docker still tell the user to start Docker"
+  fi
+  grep -q "Point DATABASE_URL in .env to your PostgreSQL, then:" "$work_dir/app.log" ||
+    fail "next steps after --skip-docker do not say to point DATABASE_URL at your PostgreSQL"
   if grep -q "npm install$" "$work_dir/app.log"; then
     fail "next steps list npm install although the wizard ran it"
   fi

@@ -132,8 +132,9 @@ describe("downloadKit", () => {
     const message = await messageOf(
       downloadKit({ version: "0.1.0", token: null, fetch, spawn, workDir }),
     );
-    expect(message).toContain("Could not extract");
-    expect(message).toContain("gzip: stdin: not in gzip format");
+    expect(message).toBe(
+      "Could not extract the GatoJS tarball: gzip: stdin: not in gzip format",
+    );
     expect(calls.map((call) => call.command)).toEqual(["tar"]);
   });
 
@@ -147,7 +148,9 @@ describe("downloadKit", () => {
     const message = await messageOf(
       downloadKit({ version: "0.1.0", token: null, fetch, spawn, workDir }),
     );
-    expect(message).toContain("needs git");
+    expect(message).toBe(
+      "create-gato-app needs git to read the GatoJS files (`gato create` lists them with git ls-files): git init -q failed: fatal",
+    );
     expect(calls.map((call) => call.args[0])).not.toContain("add");
   });
 

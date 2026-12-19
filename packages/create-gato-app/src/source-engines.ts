@@ -32,7 +32,7 @@ export function nodeRangesFromPackageJson(packageJson: unknown): KitNodeRanges {
   if (ranges === null) {
     return {
       ranges: SUPPORTED_NODE_RANGES,
-      warning: `The kit's Node range "${node}" is not one create-gato-app understands; checking against ${enginesRange(SUPPORTED_NODE_RANGES)} instead.`,
+      warning: `This GatoJS version's Node range "${node}" is not one create-gato-app understands; checking against ${enginesRange(SUPPORTED_NODE_RANGES)} instead.`,
     };
   }
   return { ranges, warning: null };
