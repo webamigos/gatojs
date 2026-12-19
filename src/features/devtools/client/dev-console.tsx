@@ -30,7 +30,7 @@ import { clearServerEntries } from "./clear-entries";
 import { ConsoleViewContext } from "./console-view-context";
 import { devtoolsEntryStore } from "./entry-store-instance";
 import { createSettingsStore } from "./settings-store";
-import { messagesForLocale } from "./messages";
+import { consoleMessages } from "./messages";
 import { ConsolePanel } from "./panel";
 import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
 import { useNarrowPupil } from "./use-pupil";
@@ -40,7 +40,11 @@ import { MODULE_TABS, ModuleTabRoute } from "./tabs/module-tabs";
 import { TabErrorBoundary } from "./tabs/tab-error-boundary";
 import { SettingsTab } from "./tabs/settings-tab";
 
-export type DevConsoleProps = { targetEnv: string; locale: string };
+export type DevConsoleProps = {
+  targetEnv: string;
+  locale: string;
+  appMessages?: Record<string, unknown>;
+};
 
 const POPOUT_POLL_MS = 1000;
 const SETTINGS_TAB_ID = "settings";
@@ -346,11 +350,11 @@ function DockedConsole({ locale }: { locale: string }) {
   return isPopoutPath(usePathname()) ? null : <ConsoleShell locale={locale} />;
 }
 
-function renderDevConsole({ locale }: DevConsoleProps) {
+function renderDevConsole({ locale, appMessages }: DevConsoleProps) {
   return (
     <NextIntlClientProvider
       locale={locale}
-      messages={messagesForLocale(locale)}
+      messages={consoleMessages(locale, appMessages ?? {})}
     >
       <DockedConsole locale={locale} />
     </NextIntlClientProvider>

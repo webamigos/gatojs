@@ -48,7 +48,8 @@ const NO_TERMINAL =
 const LAST_KIT_CREATOR = "0.3.19";
 const FIRST_GATO_VERSION = "0.60.0";
 const FIRST_GATO_MINOR = 60;
-const CANCELLED = "Cancelled; nothing was written.";
+const CANCELLED =
+  "Cancelled. Nothing was created. Run npx create-gato-app again to start over.";
 
 class StopError extends Error {
   name = "StopError";
@@ -212,7 +213,7 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     return await create(deps, args);
   } catch (error) {
     if (error instanceof CancelledError) {
-      deps.error(CANCELLED);
+      deps.ui.outro(CANCELLED);
       return 1;
     }
     deps.error(error instanceof Error ? error.message : String(error));

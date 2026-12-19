@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { moduleEnabled } = vi.hoisted(() => ({
+const { moduleEnabled, getMessages } = vi.hoisted(() => ({
   moduleEnabled: { value: true },
+  getMessages: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -10,7 +11,10 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   }),
 }));
-vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
+vi.mock("next-intl/server", () => ({
+  setRequestLocale: vi.fn(),
+  getMessages,
+}));
 vi.mock("@/shared/lib/modules/require-module-enabled", () => ({
   isModuleEnabled: vi.fn(() => moduleEnabled.value),
   requireModuleEnabled: vi.fn(),
@@ -29,6 +33,10 @@ const render = async (locale = "en") =>
 
 beforeEach(() => {
   moduleEnabled.value = true;
+  getMessages.mockResolvedValue({
+    serviceMode: { "dialog-confirm": "Change" },
+    jobs: { title: "Jobs" },
+  });
   vi.mocked(notFound).mockClear();
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("TARGET_ENV", "local");
@@ -47,7 +55,14 @@ describe("/gato-devtools page", () => {
     };
 
     expect(element.type).toBe(DevConsolePopout);
-    expect(element.props).toEqual({ targetEnv: "local", locale: "en" });
+    expect(element.props).toEqual({
+      targetEnv: "local",
+      locale: "en",
+      appMessages: {
+        serviceMode: { "dialog-confirm": "Change" },
+        jobs: { title: "Jobs" },
+      },
+    });
     expect(notFound).not.toHaveBeenCalled();
   });
 

@@ -540,7 +540,10 @@ describe("run: katalog docelowy i terminal", () => {
     await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
       1,
     );
-    expect(lines(h)).toContain("Cancelled; nothing was written.");
+    expect(h.uiLines).toContain(
+      "Cancelled. Nothing was created. Run npx create-gato-app again to start over.",
+    );
+    expect(h.errors).toEqual([]);
     expect(steps(h)).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(false);
   });
