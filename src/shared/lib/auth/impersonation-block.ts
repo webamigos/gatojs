@@ -1,4 +1,5 @@
 import { APIError } from "better-auth/api";
+import { env } from "@/env";
 
 export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/change-password",
@@ -24,12 +25,15 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/verify-password",
   "/organization/accept-invitation",
   "/organization/create",
+  "/sign-in/social",
+  "/account-info",
 ];
 
 export const IMPERSONATION_BLOCKED_PREFIXES: readonly string[] = [
   "/two-factor/",
   "/passkey/",
   "/admin/",
+  "/callback/",
 ];
 
 export const IMPERSONATION_ALLOWED_PATHS: readonly string[] = [
@@ -82,10 +86,26 @@ export function isImpersonationBlockedPath(
   );
 }
 
+const IMPERSONATION_BLOCKED_CODE = "IMPERSONATION_BLOCKED";
+
 const IMPERSONATION_BLOCKED_ERROR_BODY = {
-  code: "IMPERSONATION_BLOCKED",
+  code: IMPERSONATION_BLOCKED_CODE,
   message: "This action is not available while you act as another user",
 };
+
+const BROWSER_NAVIGATION_PREFIX = "/callback/";
+
+export function impersonationRefusal(
+  path: string,
+): { redirect: string } | { json: typeof IMPERSONATION_BLOCKED_ERROR_BODY } {
+  if (path.startsWith(BROWSER_NAVIGATION_PREFIX)) {
+    const appUrl = env.APP_URL.replace(/\/$/, "");
+    return {
+      redirect: `${appUrl}/sign-in?error=${IMPERSONATION_BLOCKED_CODE}`,
+    };
+  }
+  return { json: IMPERSONATION_BLOCKED_ERROR_BODY };
+}
 
 export async function assertNotImpersonating(
   path: string,
@@ -93,13 +113,19 @@ export async function assertNotImpersonating(
   loadSession: () => Promise<{
     session: { impersonatedBy?: string | null };
   } | null>,
+  redirect?: (url: string) => Error,
 ): Promise<void> {
   if (!isImpersonationBlockedPath(path, body)) {
     return;
   }
   const session = await loadSession();
   const impersonating = (session?.session.impersonatedBy ?? null) !== null;
-  if (impersonating) {
-    throw new APIError("FORBIDDEN", IMPERSONATION_BLOCKED_ERROR_BODY);
+  if (!impersonating) {
+    return;
   }
+  const refusal = impersonationRefusal(path);
+  if ("redirect" in refusal && redirect) {
+    throw redirect(refusal.redirect);
+  }
+  throw new APIError("FORBIDDEN", IMPERSONATION_BLOCKED_ERROR_BODY);
 }

@@ -39,6 +39,8 @@ const EXACT_PATHS = [
   "/verify-password",
   "/organization/accept-invitation",
   "/organization/create",
+  "/sign-in/social",
+  "/account-info",
 ];
 
 const OPEN_PATHS = [
@@ -75,15 +77,16 @@ function sessionLoader<T>(session: T): () => Promise<T> {
 }
 
 describe("the blocked surface", () => {
-  it("lists exactly the twenty-three blocked exact paths", () => {
+  it("lists exactly the twenty-five blocked exact paths", () => {
     expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
       [...EXACT_PATHS].sort(),
     );
   });
 
-  it("lists exactly the three blocked prefixes", () => {
+  it("lists exactly the four blocked prefixes", () => {
     expect([...IMPERSONATION_BLOCKED_PREFIXES].sort()).toEqual([
       "/admin/",
+      "/callback/",
       "/passkey/",
       "/two-factor/",
     ]);

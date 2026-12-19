@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { runWithEndpointContext } from "@better-auth/core/context";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockEnv } = vi.hoisted(() => ({
@@ -39,6 +40,19 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
     return error;
   }
   return null;
+}
+
+async function createUserInsideEndpoint(
+  user: { name: string; email: string; emailVerified: boolean },
+  path = "/admin/create-user",
+): Promise<unknown> {
+  const context = await auth.$context;
+  return rejection(
+    runWithEndpointContext(
+      { context, path, headers: new Headers() } as never,
+      () => context.internalAdapter.createUser(user, { method: "admin" }),
+    ),
+  );
 }
 
 beforeEach(() => {
@@ -82,7 +96,25 @@ describe("profileRulesPlugin in the core auth instance", () => {
     });
   });
 
-  it("refuses a 101-character name when the auth database layer creates a user", async () => {
+  it("refuses a user created by the auth database layer outside an endpoint with validation_context_missing", async () => {
+    const context = await auth.$context;
+
+    const error = await rejection(
+      context.internalAdapter.createUser(
+        { name: "Jan", email: "created@example.com", emailVerified: true },
+        { method: "admin" },
+      ),
+    );
+
+    expect(error).toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: { code: "validation_context_missing" },
+    });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 101-character name outside an endpoint without reaching the database", async () => {
     const context = await auth.$context;
 
     const error = await rejection(
@@ -96,28 +128,34 @@ describe("profileRulesPlugin in the core auth instance", () => {
       ),
     );
 
+    expect(error).toMatchObject({ statusCode: 403 });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 101-character name when the auth database layer creates a user inside an endpoint", async () => {
+    const error = await createUserInsideEndpoint({
+      name: "c".repeat(101),
+      email: "created@example.com",
+      emailVerified: true,
+    });
+
     expect(error).toMatchObject({
       status: "BAD_REQUEST",
       statusCode: 400,
       body: { code: "INVALID_NAME" },
     });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a name with a control character when the auth database layer creates a user", async () => {
-    const context = await auth.$context;
-
-    const error = await rejection(
-      context.internalAdapter.createUser(
-        {
-          name: "Jan\u0007",
-          email: "created@example.com",
-          emailVerified: true,
-        },
-        { method: "admin" },
-      ),
-    );
+  it("refuses a name with a control character when the auth database layer creates a user inside an endpoint", async () => {
+    const error = await createUserInsideEndpoint({
+      name: "Jan\u0007",
+      email: "created@example.com",
+      emailVerified: true,
+    });
 
     expect(error).toMatchObject({ body: { code: "INVALID_NAME" } });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 
   it("refuses a 101-character name when the auth database layer updates a user", async () => {
@@ -150,14 +188,10 @@ describe("profileRulesPlugin in the core auth instance", () => {
     });
   });
 
-  it("a valid name created by the auth database layer outside any endpoint is refused by the sign-up gate", async () => {
-    const context = await auth.$context;
-
-    const error = await rejection(
-      context.internalAdapter.createUser(
-        { name: "Jan", email: "created@example.com", emailVerified: true },
-        { method: "admin" },
-      ),
+  it("a valid name created by the auth database layer inside an unrecognised endpoint is refused by the sign-up gate", async () => {
+    const error = await createUserInsideEndpoint(
+      { name: "Jan", email: "created@example.com", emailVerified: true },
+      "/unrecognised/create",
     );
 
     expect(error).toMatchObject({

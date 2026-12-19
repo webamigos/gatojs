@@ -37,17 +37,17 @@ const BLOCKED_PATHS = [
   "/verify-password",
   "/organization/accept-invitation",
   "/organization/create",
+  "/sign-in/social",
+  "/account-info",
 ];
 
-const BLOCKED_PREFIXES = ["/admin/", "/passkey/", "/two-factor/"];
+const BLOCKED_PREFIXES = ["/admin/", "/callback/", "/passkey/", "/two-factor/"];
 
 const ALLOWED_PATHS = ["/admin/stop-impersonating"];
 
 const CONDITIONALLY_BLOCKED_PATHS = ["/update-user"];
 
 const REVIEWED_ALLOWED_PATHS = [
-  "/account-info",
-  "/callback/:id",
   "/error",
   "/get-session",
   "/list-accounts",
@@ -83,7 +83,6 @@ const REVIEWED_ALLOWED_PATHS = [
   "/reset-password/:token",
   "/send-verification-email",
   "/sign-in/email",
-  "/sign-in/social",
   "/sign-out",
   "/sign-up/email",
   "/update-session",

@@ -459,10 +459,10 @@ describe("invite-only /callback/stub with two pending invitations", () => {
     expect(await statusOf(INV_B)).toBe("pending");
   });
 
-  it("an invitationId in client additionalData is not read → member of ORG_A only", async () => {
+  it("a serverContext forged in client additionalData is not read → member of ORG_A only", async () => {
     await signInThroughStub(auth.handler, {
       provider: "stub",
-      body: { additionalData: { invitationId: INV_B } },
+      body: { additionalData: { serverContext: { invitationId: INV_B } } },
     });
 
     expect(await membershipsOf("new@example.com")).toEqual([
@@ -512,38 +512,34 @@ describe("a plugin endpoint that creates users", () => {
 });
 
 describe("/sign-in/social with an ID token", () => {
-  it("invite-only without an invitation → 403 SIGNUP_DISABLED from the gate and no user row", async () => {
-    const response = await postJson("/sign-in/social", {
-      provider: "stub",
-      idToken: { token: "stub-id-token" },
-    });
+  it.each([
+    ["without an invitation", false],
+    ["with a pending invitation for the verified email", true],
+  ])(
+    "invite-only %s → 400 SOCIAL_ID_TOKEN_NOT_SUPPORTED before any user row is written",
+    async (_label, invited) => {
+      if (invited) {
+        await invite({
+          id: INV_A,
+          organizationId: world.orgA,
+          email: "new@example.com",
+        });
+      }
 
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      code: "SIGNUP_DISABLED",
-      message: "Sign-up is disabled",
-    });
-    expect(await usersWithEmail("new@example.com")).toBe(0);
-  });
+      const response = await postJson("/sign-in/social", {
+        provider: "stub",
+        idToken: { token: "stub-id-token" },
+      });
 
-  it("invite-only with a pending invitation for the verified email → the user joins ORG_A", async () => {
-    await invite({
-      id: INV_A,
-      organizationId: world.orgA,
-      email: "new@example.com",
-    });
-
-    const response = await postJson("/sign-in/social", {
-      provider: "stub",
-      idToken: { token: "stub-id-token" },
-    });
-
-    expect(response.status).toBe(200);
-    expect(await membershipsOf("new@example.com")).toEqual([
-      { organizationId: world.orgA, role: "member" },
-    ]);
-    expect(await statusOf(INV_A)).toBe("accepted");
-  });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        code: "SOCIAL_ID_TOKEN_NOT_SUPPORTED",
+        message: "Sign-in with an ID token is not supported",
+      });
+      expect(await usersWithEmail("new@example.com")).toBe(0);
+      expect(await membershipsOf("new@example.com")).toEqual([]);
+    },
+  );
 });
 
 describe("admin-created users", () => {

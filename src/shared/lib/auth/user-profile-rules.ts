@@ -3,7 +3,9 @@ import { z } from "zod";
 export const USER_NAME_MAX_LENGTH = 100;
 export const USER_IMAGE_MAX_LENGTH = 2048;
 
-const WITHOUT_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
+// WHY: the zero-width joiners stay allowed: Persian names and emoji sequences need them.
+const WITHOUT_CONTROL_OR_FORMAT_CHARACTERS =
+  /^(?:[\u200C\u200D]|[^\p{Cc}\p{Cf}])*$/u;
 const IMAGE_PROTOCOL = "https:";
 
 function isSafeImageAddress(value: string): boolean {
@@ -23,7 +25,7 @@ export const userNameSchema = z
   .trim()
   .min(1)
   .max(USER_NAME_MAX_LENGTH)
-  .regex(WITHOUT_CONTROL_CHARACTERS);
+  .regex(WITHOUT_CONTROL_OR_FORMAT_CHARACTERS);
 
 export const userImageSchema = z
   .string()
