@@ -1,6 +1,6 @@
 # Magic link sign-in: spec
 
-Date: 2026-12-19 · Status: draft
+Date: 2026-12-19 · Status: accepted (owner, 2026-12-19: every open question answered with the recommended option) · Plan: [`2026-12-19-magic-link-sign-in.md`](../plans/2026-12-19-magic-link-sign-in.md)
 
 Owner goal (2026-12-19): ship magic link sign-in by 2026-12-26. The main use case is internal apps: employees sign their agreements separately when they start, so the app asks for no terms consent at sign-up, and passwords only get in the way. It must also behave correctly in public and multi-organization apps.
 
@@ -47,8 +47,8 @@ A user types their email on the sign-in card and clicks "Email me a sign-in link
 | `POST /sign-in/magic-link` (body `email`, `name?`, `callbackURL?`, `newUserCallbackURL?`, `errorCallbackURL?`, `metadata?`) **always** creates a verification row `magic-link:<stored token>` with `{type, email, name}`, then awaits `sendMagicLink({ email, url, token, metadata }, ctx)` and answers `{ status: true }`. It never checks whether the user exists | verified | same file |
 | `GET /magic-link/verify?token&callbackURL&newUserCallbackURL&errorCallbackURL` consumes the row atomically (`consumeVerificationValue`), so the token is single use. A GET consumes it, so a mail scanner that prefetches the URL burns the link | verified | same file |
 | Verify creates an unknown user with `emailVerified: true`, `name: name \|\| ""`, source `{ method: "magic-link" }`. An `APIError` with a code thrown during creation redirects to `errorCallbackURL?error=<code>&error_description=<message>`. `disableSignUp` redirects with `new_user_signup_disabled`. Other literal codes: `INVALID_TOKEN`, `failed_to_create_user`, `user_not_found`, `failed_to_create_session` | verified | same file |
-| An error thrown by `createSession` (ban: `BANNED_USER`; a GatoJS `session.create.before` refusal) is **not** wrapped in `redirectWithError`. What the browser gets (JSON error, `onAPIError.errorURL` redirect, or something else) is unknown | assumed | record in the T1 integration test, the same way the DX 5 callback values were recorded |
-| Whether an expired but unconsumed token redirects with `INVALID_TOKEN` (expiry filtered in `findVerificationValue`) | assumed | record in the T1 integration test |
+| An error thrown by `createSession` (ban: `BANNED_USER`; a GatoJS `session.create.before` refusal) is **not** wrapped in `redirectWithError`. What the browser gets (JSON error, `onAPIError.errorURL` redirect, or something else) is unknown | assumed | to record in the first integration test (plan T2), the same way the DX 5 callback values were recorded. Source check: the `BANNED_USER` throw comes from the `admin` plugin's `session.create.before` (`better-auth/dist/plugins/admin/admin.mjs:33-50`) |
+| Whether an expired but unconsumed token redirects with `INVALID_TOKEN` (expiry filtered in `findVerificationValue`) | assumed | to record in the first integration test (plan T2). Source check: `findVerificationValue` returns an expired row after deleting it, then `consumeVerificationValue` finds none, so `INVALID_TOKEN` is likely |
 | Verify on an existing user with `emailVerified: false` calls `revokeUnprovenAccountAccess`: it deletes **all** accounts (password, OAuth links) and sessions, then sets `emailVerified: true` | verified | `better-auth/dist/db/revoke-unproven-account-access.mjs` |
 | Plugin rate limit: 5 per 60 s on paths starting with `/sign-in/magic-link` and `/magic-link/verify` (better-auth keys it by IP and path) | verified | `index.mjs` `rateLimit` |
 | Callback URLs on verify pass better-auth `originCheck` (trusted origins), and the request endpoint uses `formCsrfMiddleware` | verified | same file |
@@ -58,7 +58,7 @@ A user types their email on the sign-in card and clicks "Email me a sign-in link
 | `legal` declares its terms field only when `signupTermsAcceptance` is true (default `false`) | verified | `src/features/legal/signup.ts`, `legal-config.ts` |
 | Sign-up handlers get `method` from `signupMethodOf`, which answers `{ kind: "password" }` for every non-OAuth path, so a magic-link sign-up would be reported as `password` | verified | `user-create-hooks.ts`, `signup-handlers.ts` (`SignupMethod`) |
 | A new magic-link user's organization name and membership name fall back to the email's local part, but the `User.name` row stays `""` | verified | `signup-decision.ts` (`localPart`), plugin `name: name \|\| ""` |
-| The gate's join marks the invitation accepted, so `/accept-invitation/<id>` after a sign-up by invitation shows an invitation that is no longer pending | assumed | inferred from `signup-undo.ts` (puts it back to `pending`); check `applySignupMembership` in T1 |
+| The gate's join marks the invitation accepted, so `/accept-invitation/<id>` after a sign-up by invitation shows an invitation that is no longer pending | verified | `joinOrganizationCommand` updates the invitation to `accepted` in the member transaction (`src/features/organizations/services/commands/member-commands.ts`); `signup-undo.ts` puts it back to `pending` |
 | No `secondaryStorage` is configured, so `reserveVerificationValue` (DB-backed, exclusive by primary key) is available for a per-address cooldown | verified | `src/shared/lib/auth/index.ts`, `internal-adapter.mjs:990` |
 | `AUTH_RATE_LIMIT_RULES` has only `/send-verification-email` (3/60 s). Redis-backed storage is used when Redis is configured | verified | `src/shared/lib/auth/rate-limit-config.ts` |
 | `auth` settings: `password.minLength`, `session.*`, `emailVerification`, `socialProviders`, `socialSignInForSuperadmin`. Validated by `authProblems`, wired in `index.ts` through `resolveAuthSettings` | verified | `src/shared/lib/modules/gato-config-auth.ts`, `gato-config.ts:107,416` |
@@ -76,8 +76,18 @@ A user types their email on the sign-in card and clicks "Email me a sign-in link
 | The accept-invitation page offers "Sign in" (`/sign-in?next=/accept-invitation/<id>`) and "Sign up" (`/sign-up?invitationId=<id>`) | verified | `src/app/[locale]/accept-invitation/[id]/page.tsx` |
 | Startup checks error in `production` (warn in `staging`) when verification is required but mail goes to the console | verified | `src/shared/lib/auth/auth-startup-checks.ts` |
 | `Referrer-Policy: strict-origin-when-cross-origin` is a default security header | verified | `src/shared/lib/security-headers.ts` |
-| The e2e build uses the repository's `src/gato.config.ts` (`{}`), so no DX 5 config variant runs in e2e | verified | `src/gato.config.ts`; `grep` in `e2e/`, `playwright.config.ts` finds no `auth` config |
+| ~~The e2e build uses the repository's `src/gato.config.ts` (`{}`), so no DX 5 config variant runs in e2e~~ Corrected while planning: `npm run test:e2e` uses `{}`, but `npm run test:e2e:gato` builds a copy with the overlay `scripts/gato/e2e/overlay/src/gato.config.ts` (`auth.socialProviders`) and the fixture module, whose `signup.ts` declares required fields (`fixture.company`, `fixture.terms`). In that build magic link cannot create users (D2), so its e2e covers existing users only | verified | `scripts/gato/e2e/build-app.mjs`, `playwright.config.ts` (`gatoOverlay`), `src/test/fixtures/signup-module/signup.ts` |
 | The CLI packages do not read `auth` settings (only `@gatojs/env` holds the social provider env names) | verified | `grep` in `packages/*/src` |
+| Plugin database hooks run **before** the core `databaseHooks` (better-auth pushes `plugin:<id>` entries first, `user` last). `profileRulesPlugin` refuses a `name` of `""` with `INVALID_NAME`, so a magic-link user created with `name: ""` would be refused before `userCreateBefore` could fill it. The name must be set at request time: a `hooks.before` on `/sign-in/magic-link` sets `body.name` to the local part, which better-auth stores in the verification row (plan T2) | verified | `better-auth/dist/context/helpers.mjs:16-47`, `db/with-hooks.mjs`, `src/shared/lib/auth/profile-rules-plugin.ts`, `user-profile-rules.ts` (`min(1)`) |
+| A `hooks.before` result `{ context: { body } }` replaces body fields before the endpoint runs (`defu` with the hook result first) | verified | `better-auth/dist/api/dispatch.mjs:121,241` |
+| `reserveVerificationValue` keys the row by `SHA-256("reserve:" + identifier)`; an expired row keeps the key until a cleanup deletes it, so a second reserve after expiry returns `false`. `findVerificationValue` on the same identifier deletes it when expired. The cooldown purges with a find before it reserves (plan T2) | verified | `better-auth/dist/db/internal-adapter.mjs:798-850,990-1030` |
+| Every `?error=` on `/sign-in` goes through `socialErrorMessage`, and an unknown value shows `auth.error-social-generic`. Magic-link errors need their own marker (`method=magic-link` on `errorCallbackURL`) so they are not shown as social errors (plan T3) | verified | `src/features/auth/lib/sign-in-page-notice.ts`, `social-error.ts` |
+| `onAPIError.errorURL` is `${APP_URL}/sign-in` (no locale, no marker) | verified | `src/shared/lib/auth/index.ts` |
+| Core email templates live in `src/shared/lib/mail/emails/`. The id `<module>.<name>` picks the texts under `emails.<name>` of that module's i18n. The admin welcome mail is `users.welcome` (`welcome-set-password.tsx`, texts in `src/features/users/i18n`), so the sign-in variant is `users.welcome-sign-in`, not `auth.welcome-sign-in` (D3, D7) | verified | `src/shared/lib/mail/emails/index.ts`, `define-email.ts`, `src/features/users/i18n/en.json` |
+| `users` is part of the core module (`src/features/users/**` in `gato/modules/core.json`), so there is no separate `users` version (D9) | verified | `gato/modules/core.json` |
+| `src/shared/lib/auth/index.ts` is on the worker's import graph. Code it imports stays Next-free and loads mail through the dynamic import in `sendCoreMail` | verified | `docs/lessons/the-worker-reaches-the-registry-through-seven-core-files.md`, `src/__tests__/architecture/worker-graph-stays-next-free.test.ts` |
+| `mutation-gate.json` already lists `src/shared/lib/auth/`, `src/features/auth/services/` and `src/features/users/services/` as critical, so no new entry is needed when the new rules live there (D9) | verified | `mutation-gate.json` |
+| The webhooks plan also reserves ADR 106 (`docs/plans/2026-12-19-webhooks-module.md` T9). Whichever release merges first takes 106 | verified | that plan |
 
 ## Decisions
 
@@ -104,7 +114,7 @@ auth: {
 - `authProblems` reports `auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: <v>` and `auth.password.enabled: false needs auth.magicLink`.
 - New ADR 106: "Magic link is a core sign-in method set in `gato.config.ts`; passwords can be turned off".
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a), as recommended).
 
 ### D2. Sign-in only, or sign-up too
 
@@ -129,7 +139,7 @@ Details:
 - **Required sign-up fields (ADR-104).** The rule stays: magic link does not create users while a required field exists. Eligibility mirrors it, so such an address gets no mail. The UI shows the same neutral state, plus the card's existing "No account yet? Sign up" link when public sign-up is on. If a link created before the field appeared is used anyway, verify redirects with `SIGNUP_DISABLED`, and the sign-in page shows `core.auth-errors.signup-disabled`.
 - **`SignupMethod`** gains `{ kind: "magic-link" }`, and `signupMethodOf` maps `/magic-link/verify` to it. Widening this public type is listed in the release note: handlers that switch on `kind` need a branch.
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a), as recommended).
 
 ### D3. Password coexistence and a magic-link-only mode
 
@@ -152,7 +162,7 @@ In magic-link-only mode:
 
 In the alongside mode, nothing about passwords changes. Startup only warns about console mail.
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a): magic-link-only mode ships in this release as the last task and the first to cut if time runs short; open question 2).
 
 ### D4. Email verification
 
@@ -161,9 +171,9 @@ Alternatives:
 - (b) Refuse magic link (no mail) for existing users with `emailVerified: false`.
 - (c) Patch around better-auth to keep the password.
 
-Recommendation: (a), documented. The wipe is a security property: a password set by someone who never proved the address (pre-registration by an attacker) must not survive the real owner's proof. Admin-invited users and `admin:create` users are already verified, so they are unaffected. Self-signed password users in apps with verification `off` lose the password on their first link sign-in and can set a new one through "forgot password" (verified: reset creates a credential row). With `emailVerification: "required"`, a link sign-in counts as verification, so the "verify your email" lock does not apply to magic-link users. The DX 5 decision that an invited password sign-up still needs verification is unchanged. (b) is listed as open question 3 in case the owner prefers not to wipe.
+Recommendation: (a), documented. The wipe is a security property: a password set by someone who never proved the address (pre-registration by an attacker) must not survive the real owner's proof. Admin-invited users and `admin:create` users are already verified, so they are unaffected. Self-signed password users in apps with verification `off` lose the password on their first link sign-in and can set a new one through "forgot password" (verified: reset creates a credential row). With `emailVerification: "required"`, a link sign-in counts as verification, so the "verify your email" lock does not apply to magic-link users. The DX 5 decision that an invited password sign-up still needs verification is unchanged. (b) was open question 3; the owner chose (a).
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a): accept and document that better-auth deletes the password and social links of an unverified user on the first link sign-in; open question 3).
 
 ### D5. Superadmin, impersonation, session gate
 
@@ -171,7 +181,7 @@ Decided by:
 - (a) Allowed by default.
 - (b) Excluded by default, with an `auth.magicLinkForSuperadmin` opt-in (mirrors `socialSignInForSuperadmin`).
 
-Recommendation: (a), because the mailbox is already a superadmin credential: `/request-password-reset` mails a reset link to any user, superadmins included. Excluding magic link adds no protection unless reset is excluded too, and in magic-link-only mode it would lock superadmins out. The social exclusion exists because a third-party identity provider is a new trust root. A mailbox is not. Open question 1 asks the owner. If (b) is chosen:
+Recommendation: (a), because the mailbox is already a superadmin credential: `/request-password-reset` mails a reset link to any user, superadmins included. Excluding magic link adds no protection unless reset is excluded too, and in magic-link-only mode it would lock superadmins out. The social exclusion exists because a third-party identity provider is a new trust root. A mailbox is not. The owner chose (a) (former open question 1). Had (b) been chosen, it would have needed:
 - extend `assertSocialSessionAllowed`'s check to `/magic-link/verify` (code `MAGIC_LINK_NOT_ALLOWED`);
 - make `canSignIn` answer false for superadmins, so they get no mail;
 - in magic-link-only mode, refuse the config unless the opt-in is set.
@@ -180,15 +190,15 @@ Recommendation: (a), because the mailbox is already a superadmin credential: `/r
 
 **Session gate.** No change. Neither endpoint reads the session, and verify creates a fresh one through `createSession`, so the ban check (`BANNED_USER`) and GatoJS's `session.create.before` (active organization, service mode entry) run as on every path.
 
-Decided by:
+Decided by: owner, 2026-12-19 (superadmin option (a): allowed by default, no opt-in flag; open question 1).
 
 ### D6. Security
 
 1. **No enumeration, same body.** The endpoint always answers `{ status: true }`. `sendMagicLink` never throws for an ineligible, banned, unknown or cooled-down address. The card shows one text for every case: `auth.magic-link-sent` ("If {email} can sign in here, a link is on its way. It works for {minutes} minutes.").
 2. **No enumeration, same timing.** `sendMagicLink` runs the same eligibility queries for every address, then starts delivery **without awaiting it**: the promise is detached, and failures are logged with the masked address (`mask-email.ts`) and never thrown. The endpoint then returns in the same time whether or not mail goes out. better-auth writes the verification row for every request either way. Rows for ineligible addresses expire unused. The alternative, padding every response to a fixed floor, is rejected: SMTP latency varies beyond any fixed floor.
-3. **Expiry.** 15 minutes default, 5 to 60 configurable (D1). Corporate mail delays and switching to a mail client make 5 minutes (better-auth default) too short. Open question 5.
+3. **Expiry.** 15 minutes default, 5 to 60 configurable (D1). Corporate mail delays and switching to a mail client make 5 minutes (better-auth default) too short. Decided (former open question 5).
 4. **Single use, hashed.** Consumed atomically on verify (verified). `storeToken: "hashed"`, so a leaked `verification` table holds no usable links.
-5. **Link scanners.** The mail does not link to the consuming GET. It links to a GatoJS landing page, `/{locale}/magic-link?token=...&next=...`. The page consumes nothing and shows "Continue to {app}" with a button that navigates to `/api/auth/magic-link/verify?token=...&callbackURL=<safe next>&newUserCallbackURL=<home>&errorCallbackURL=/{locale}/sign-in`. Outlook Safe Links, Defender and Mimecast prefetch the URL but do not click, so links survive in Microsoft 365 companies (the main internal-app case). The cost is one click. The page sends `Referrer-Policy: no-referrer` and loads no third-party resource, and the token is never rendered as text. Open question 4.
+5. **Link scanners.** The mail does not link to the consuming GET. It links to a GatoJS landing page, `/{locale}/magic-link?token=...&next=...`. The page consumes nothing and shows "Continue to {app}" with a button that navigates to `/api/auth/magic-link/verify?token=...&callbackURL=<safe next>&newUserCallbackURL=<home>&errorCallbackURL=/{locale}/sign-in`. Outlook Safe Links, Defender and Mimecast prefetch the URL but do not click, so links survive in Microsoft 365 companies (the main internal-app case). The cost is one click. The page sends `Referrer-Policy: no-referrer` and loads no third-party resource, and the token is never rendered as text. Decided (former open question 4).
 6. **Rate limits.**
    - The plugin's 5 per 60 s per IP on both paths stays, with Redis-backed storage when Redis is configured.
    - On top of it, a per-address cooldown: one mail per address per 60 s, claimed as a `verification` row `throttle:magic-link:<sha256(lower(email))>` through `reserveVerificationValue`, which is exclusive under concurrency and needs no migration.
@@ -199,7 +209,7 @@ Decided by:
 9. **Secrets in logs.** The mail is `sensitive: true` (never queued, body redacted where mail is observed). The token never appears in GatoJS logs. T1 checks that the dev console redacts the `token` query parameter on `/api/auth/magic-link/verify` and the landing page (`token` is already in `sensitive-keys.ts`).
 10. **Locale.** The mail locale comes from `localeFromRequest(ctx.request)`, like password reset. The landing page and the error redirect use the locale from the link.
 
-Decided by:
+Decided by: owner, 2026-12-19 (landing page with a "Continue" button in front of verify, open question 4; link lifetime 15 minutes by default, configurable from 5 to 60, open question 5).
 
 ### D7. Mail
 
@@ -209,7 +219,7 @@ Alternatives:
 
 Recommendation: (a), because the method is core (D1). Projects change texts through `src/gato.messages.ts` and the template through `overrideEmail`, as for the other core emails. Every text is a key with `pl` and `en` text, never a literal.
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a), as recommended).
 
 ### D8. UI
 
@@ -241,7 +251,7 @@ Recommendation: (a). The link reuses the card's email field, and a slot contribu
   On the request endpoint, a 429 shows `auth.error-magic-link-rate-limited` and a network error shows `errors.connection`.
 - **Extension points.** No new slot or handle. `auth.sign-in-form` covers replacement, and the landing page is not replaceable in v1. The `EXTENSION_POINTS.md` "Better-auth paths" section lists `/sign-in/magic-link` and `/magic-link/verify` for the auth module.
 
-Decided by:
+Decided by: owner, 2026-12-19 (option (a), as recommended).
 
 ### D9. Tests, versions, docs
 
@@ -250,7 +260,7 @@ Alternatives for e2e:
 - (b) Turn it on in the seed `src/gato.config.ts`, so new projects get it and e2e tests the shipped default.
 - (c) Integration tests only.
 
-Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule) and still proves the browser flow with mailpit. Open question 6.
+Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule) and still proves the browser flow with mailpit. Decided (former open question 6). The fixture config is the existing e2e overlay `scripts/gato/e2e/overlay/src/gato.config.ts` (see Current state).
 
 **Integration** (`npm run test:integration`, real Postgres, the production hook factories plus `magicLink` with a capturing sender). The test-writer writes these before the code:
 - invite-only: an unknown email gets no mail and the same body; an email with a pending invitation gets a mail, and verify creates the user in the invitation's organization, marks the invitation accepted and redirects to `newUserCallbackURL`;
@@ -292,9 +302,11 @@ Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule
 - `EXTENSION_POINTS.md`, regenerated.
 - gatojs-docs: the auth-and-roles page (methods, gate), a "Magic link" guide (config, modes, scanners, superadmin) and the upgrade guide.
 
-Decided by:
+Decided by: owner, 2026-12-19 (e2e option (a): off by default, the GatoJS e2e build turns it on through a fixture config; open question 6).
 
 ## Task split (deadline 2026-12-26)
+
+The plan [`2026-12-19-magic-link-sign-in.md`](../plans/2026-12-19-magic-link-sign-in.md) refines this split into seven tasks; this table stays as the spec's first estimate.
 
 | Task | Content | Depends on | Target |
 | --- | --- | --- | --- |
@@ -310,23 +322,4 @@ At most two lanes in parallel (T2 and T3 after T1). If time runs short, T3 moves
 
 An answered question is moved to Decisions.
 
-1. [open] Superadmin and magic link (D5)? Options:
-   - (a) **(Recommended)** Allowed by default: the mailbox already resets a superadmin password, so exclusion protects nothing and would lock superadmins out in magic-link-only mode.
-   - (b) Excluded by default with `auth.magicLinkForSuperadmin: true` to opt in: consistent with social providers, but it needs the config rule above.
-2. [open] Ship magic-link-only mode (D3, T3) in this release? Options:
-   - (a) **(Recommended)** Yes, as the last task and the first to cut: it is the owner's internal-app case.
-   - (b) Alongside mode only now, magic-link-only in the next release: less risk this week.
-3. [open] Existing unverified password users (D4)? Options:
-   - (a) **(Recommended)** Accept better-auth's wipe of their password and OAuth links on first link use, and document it: it blocks pre-registration takeover.
-   - (b) Send them no link (silent, like ineligible): no wipe, but those users cannot use magic link until they verify some other way.
-4. [open] Link scanner protection (D6.5)? Options:
-   - (a) **(Recommended)** Mail links to a landing page with a "Continue" button: links survive Microsoft 365 Safe Links, at the cost of one click.
-   - (b) Mail links straight to `/magic-link/verify`: one click less, but links fail for many corporate users.
-5. [open] Default link lifetime? Options:
-   - (a) **(Recommended)** 15 minutes (5 to 60 configurable): it tolerates mail delays.
-   - (b) 10 minutes: the earlier spec's value.
-   - (c) 5 minutes: better-auth's default, often too short in practice.
-6. [open] Default and e2e (D9)? Options:
-   - (a) **(Recommended)** Off by default, and the e2e build enables it with a fixture config: no change for projects that do not opt in.
-   - (b) On in the seed `gato.config.ts` for new projects: better first-run experience, but it changes the default and needs mail configured.
-   - (c) Off, with no e2e: cheapest, but the browser flow stays untested.
+None. On 2026-12-19 the owner answered all six with the recommended option: superadmin allowed (D5), magic-link-only mode in this release as the last task (D3), the better-auth wipe accepted and documented (D4), the landing page (D6.5), 15 minutes from 5 to 60 (D6.3), off by default with an e2e fixture config (D9).
