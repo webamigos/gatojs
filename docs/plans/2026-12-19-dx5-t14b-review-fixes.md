@@ -94,3 +94,57 @@ No new tests for the docs and the JSON description; the existing generated-file 
 - Removing `\p{Zl}` or `\p{Zp}` from either regex; removing any blank filler from the visible-character check; allowing an all-blank name.
 - The provider-profile fallback not applied to a blank-looking name.
 - The invite password length back at 96 bytes.
+
+## Owner decisions (2026-12-19), sections F–H
+
+The owner decided the three open findings: a separate `termsVersion`, and fix the other two.
+
+## F. An unverified provider email never creates a user, even with an invitation
+
+`refuseUnverifiedSocialSignup` (`src/shared/lib/auth/unverified-social-signup.ts`) lets an unverified provider email through when the server-side invitation hint matches it. Someone holding a leaked invite link and a provider that reports the invitee's address unverified gets a provider login on the invitee's account that survives a password reset.
+
+Change: refuse every `create-user` via `oauth` with `emailVerified === false`, invitation or not; remove `hasMatchingInvitationHint`. Errors the sign-up gate raises first keep their code (the gate still runs first, so invite-only apps answer `SIGNUP_DISABLED`). Update ADR-103 (the "unless the server-side invitation hint …" clause) and the release note (decision 1) to the new rule: an invitee whose provider does not verify the email signs up with a password from the invitation link.
+
+Behaviours (`refuseUnverifiedSocialSignup(data, context)`):
+- `source: { action: "create-user", method: "oauth" }`, `user.emailVerified: false`, a matching invitation hint in the OAuth server context → `{ error: "email_not_verified", errorDescription: "The provider has not verified this email address" }`.
+- the same without an invitation hint → the same refusal.
+- `user.emailVerified: true` → `undefined`.
+- `source.action` other than `"create-user"` (linking, sign-in) → `undefined`.
+- the gate refuses (public sign-up off, no invitation) → `{ error: "SIGNUP_DISABLED", … }` from the gate, not `email_not_verified`. Keep it only if the current code still calls the gate on this path; otherwise the gate in `userCreateBefore` keeps answering first and this case is an integration behaviour below.
+- Integration: an invited email, a social callback with an unverified email → redirect with `error=email_not_verified`; no `User`, `Account` or `Member` row for that email; the invitation stays `pending`.
+
+## G. A failed sign-up handler fails the sign-up
+
+`runSignupHandlers` (`src/shared/lib/auth/signup-handlers.ts`) logs a handler failure and goes on, so the user is created without, for example, a `LegalTermsAcceptance` row although the terms were required. Handlers run in `userCreateAfter`, which better-auth runs after the user row commits (`queueAfterTransactionHook`), so a throw alone does not roll the user back.
+
+Change:
+- `runSignupHandlers` logs the failure (as now) and then throws `codedError`-style `APIError("BAD_REQUEST", { code: "SIGNUP_HANDLER_FAILED", message })`; later handlers do not run.
+- `userCreateAfter` catches that error, undoes the sign-up, then rethrows it: delete the organization it created (`membership.action === "create"`), delete the user (cascade removes `Member`, `Account`, `Session`), and set an invitation it accepted back to `pending`. No sign-up events are emitted (they run after the handlers; keep that order). The undo runs in one Prisma transaction; a failing undo is logged and the original error is still thrown.
+- `SIGNUP_HANDLER_FAILED` gets messages in `src/app/messages/{en,pl}.json` under the auth error codes next to `signup-disabled` (en: "We could not finish creating your account. Try again."; pl: "Nie udało się dokończyć zakładania konta. Spróbuj ponownie."), and the sign-up and social error mapping shows it (`PLAIN_KEYS` in `social-error.ts` for the social callback).
+
+Behaviours:
+- `runSignupHandlers` with handlers `[a (ok), b (throws), c (ok)]` → rejects with code `SIGNUP_HANDLER_FAILED`; `a` ran, `c` did not; one `logger.error("[AUTH] Sign-up handler failed", { userId, module: "b", err: … })`.
+- `runSignupHandlers` with all handlers ok → resolves; each ran once with its own module's values.
+- Integration, password sign-up with `MULTI_ORG=true` and a project handler that throws → the sign-up answers `SIGNUP_HANDLER_FAILED`; no `User` with that email; no `Organization` created for it; no `user.signed-up`-style event recorded.
+- Integration, invited sign-up (join) with a throwing handler → no `User`; the invitation is `pending` again; the organization's member count is unchanged.
+- Integration, all handlers ok → the user, the membership and the handler's rows exist (existing behaviour).
+
+## H. A separate `termsVersion` for the sign-up terms
+
+`src/features/legal/signup.ts` uses `legalConfig.consentVersion`, which is the cookie banner's version (`consent/consent-record.ts`). Bumping it to re-ask about cookies makes open sign-up forms fail with `SIGNUP_CONSENT_OUTDATED` and records a terms version that never changed; changing the terms forces everyone to re-decide cookies.
+
+Change: a new legal config key `termsVersion` (positive integer, default `1`, same validation and messages pattern as `consentVersion`: "termsVersion must be a positive integer") in `legal-config.ts`, `contracts/legal-config.schemas.ts` and the shipped `legal.config.ts`; `signup.ts` uses `termsVersion`. The cookie banner keeps `consentVersion`. Document the key wherever `consentVersion` is documented in the legal module (README or docs in the repo), and in the release note.
+
+Behaviours:
+- config without `termsVersion` → resolved `termsVersion` is `1`.
+- `termsVersion: 3`, `consentVersion: 1` → the sign-up field `legal.terms` has `consent.version` `3`.
+- `termsVersion: 0` → validation error "termsVersion must be a positive integer"; `1.5` → the same; `"2"` → the same.
+- `consentVersion: 2`, `termsVersion: 1` → the sign-up field version is `1` (the cookie version does not leak into sign-up).
+- a sign-up that submits terms version `1` while `termsVersion` is `2` → `SIGNUP_CONSENT_OUTDATED` (existing check, now keyed on `termsVersion`).
+
+## Mutations to kill (F–H)
+
+- Restoring the invitation-hint exception in `refuseUnverifiedSocialSignup`.
+- `runSignupHandlers` swallowing the error again, or running later handlers after a failure.
+- The undo not deleting the user, not deleting the created organization, or not restoring the invitation.
+- `signup.ts` reading `consentVersion` instead of `termsVersion`; the `termsVersion` default not `1`; the schema accepting `0`.
