@@ -2,7 +2,9 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
+  assertSignupFieldDefinitions,
   defineSignupFields,
+  SignupFieldDefinitionError,
   signupFieldDefinitionProblems,
   signupFieldSchema,
   type SignupFieldDefinition,
@@ -282,4 +284,105 @@ describe("signupFieldSchema text default (property)", () => {
       expect(accepts(COMPANY, value)).toBe(true);
     },
   );
+});
+
+describe("assertSignupFieldDefinitions", () => {
+  it("throws SignupFieldDefinitionError listing exactly the protocol-relative href problem", () => {
+    let thrown: unknown = null;
+    try {
+      assertSignupFieldDefinitions([
+        {
+          module: "crm",
+          value: [
+            { ...TERMS, consent: { href: "//evil.example/terms", version: 2 } },
+          ],
+        },
+      ]);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(SignupFieldDefinitionError);
+    expect((thrown as SignupFieldDefinitionError).name).toBe(
+      "SignupFieldDefinitionError",
+    );
+    expect((thrown as SignupFieldDefinitionError).problems).toEqual([
+      'crm.terms: consent.href must be an https:// URL or start with a single "/": //evil.example/terms',
+    ]);
+    expect((thrown as SignupFieldDefinitionError).message).toBe(
+      'Invalid sign-up fields:\ncrm.terms: consent.href must be an https:// URL or start with a single "/": //evil.example/terms',
+    );
+  });
+
+  it("does not throw for well-formed text, select and consent fields", () => {
+    expect(() =>
+      assertSignupFieldDefinitions([
+        { module: "crm", value: [COMPANY, SIZE, TERMS] },
+      ]),
+    ).not.toThrow();
+  });
+
+  it("does not throw for an empty registry", () => {
+    expect(() => assertSignupFieldDefinitions([])).not.toThrow();
+  });
+});
+
+describe("signupFieldDefinitionProblems: consent shape", () => {
+  it("reports a consent field without consent", () => {
+    expect(
+      problemsOf([
+        {
+          id: "crm.terms",
+          kind: "consent",
+          label: "crm.terms-label",
+          required: true,
+        },
+      ]),
+    ).toEqual(["crm.terms: a consent field needs consent"]);
+  });
+
+  it("reports a consent field with its own schema, which would bypass the rendered version check", () => {
+    expect(problemsOf([{ ...TERMS, schema: z.unknown() }])).toEqual([
+      "crm.terms: a consent field cannot have a schema",
+    ]);
+  });
+
+  it("still accepts a custom schema on a text field", () => {
+    expect(problemsOf([{ ...COMPANY, schema: z.string() }])).toEqual([]);
+  });
+});
+
+describe("signupFieldSchema: required checkbox and email length", () => {
+  const requiredCheckbox: SignupFieldDefinition = {
+    id: "crm.adult",
+    kind: "checkbox",
+    label: "crm.adult-label",
+    required: true,
+  };
+  const email: SignupFieldDefinition = {
+    id: "crm.billing-email",
+    kind: "email",
+    label: "crm.billing-email-label",
+    required: true,
+  };
+  const EMAIL_254 = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
+  const EMAIL_255 = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(58)}.com`;
+
+  it("a required checkbox refuses false", () => {
+    expect(accepts(requiredCheckbox, false)).toBe(false);
+  });
+
+  it("a required checkbox accepts true", () => {
+    expect(accepts(requiredCheckbox, true)).toBe(true);
+  });
+
+  it("the default email schema accepts a 254-character address", () => {
+    expect(EMAIL_254).toHaveLength(254);
+    expect(accepts(email, EMAIL_254)).toBe(true);
+  });
+
+  it("the default email schema refuses a 255-character address", () => {
+    expect(EMAIL_255).toHaveLength(255);
+    expect(accepts(email, EMAIL_255)).toBe(false);
+  });
 });

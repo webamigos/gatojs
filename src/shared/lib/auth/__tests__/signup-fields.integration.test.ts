@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { runWithEndpointContext } from "@better-auth/core/context";
 import type { DomainEvent } from "@/shared/lib/events";
 import type { SignupHandlerInput } from "@/shared/lib/auth/signup-handlers";
 
@@ -724,5 +725,61 @@ describe("a provider button on the sign-in page while a required field exists", 
     expect(callback.headers.get("location")).toBe("/dashboard");
     expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1);
     expect(fixtureSignupRecorder.calls).toEqual([]);
+  });
+});
+
+describe("self-service paths that collect no sign-up fields while a required field exists", () => {
+  async function createUserAt(path: string, email: string): Promise<unknown> {
+    const context = await auth.$context;
+    try {
+      await runWithEndpointContext(
+        { context, path, headers: new Headers() } as never,
+        () =>
+          context.internalAdapter.createUser(
+            { email, name: "Magic", emailVerified: true },
+            { method: "test" },
+          ),
+      );
+    } catch (error) {
+      return error;
+    }
+    return null;
+  }
+
+  it("a public user creation at /magic-link/verify is refused with SIGNUP_DISABLED and leaves no user row", async () => {
+    const error = await createUserAt("/magic-link/verify", "magic@example.com");
+
+    expect(error).toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
+    expect(
+      await prisma.user.count({ where: { email: "magic@example.com" } }),
+    ).toBe(0);
+    expect(fixtureSignupRecorder.calls).toEqual([]);
+  });
+
+  it("a public user creation at /sign-in/email-otp is refused with SIGNUP_DISABLED and leaves no user row", async () => {
+    const error = await createUserAt("/sign-in/email-otp", "otp@example.com");
+
+    expect(error).toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
+    expect(
+      await prisma.user.count({ where: { email: "otp@example.com" } }),
+    ).toBe(0);
+  });
+
+  it("an admin-created user at /admin/create-user is still created", async () => {
+    const error = await createUserAt(
+      "/admin/create-user",
+      "admin-made@example.com",
+    );
+
+    expect(error).toBeNull();
+    expect(
+      await prisma.user.count({ where: { email: "admin-made@example.com" } }),
+    ).toBe(1);
   });
 });

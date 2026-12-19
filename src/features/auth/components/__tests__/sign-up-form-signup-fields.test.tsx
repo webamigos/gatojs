@@ -5,6 +5,7 @@ import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import { signupFields as fixtureFields } from "@/test/fixtures/signup-module/signup";
+import type { SignupFieldDefinition } from "@/shared/lib/modules/signup-fields";
 import authPl from "../../i18n/pl.json";
 import authEn from "../../i18n/en.json";
 
@@ -42,6 +43,13 @@ const EN = {
       "company-label": "Company",
       "newsletter-label": "Send me news",
       "terms-label": "I accept the <terms>terms</terms>",
+      "size-label": "Team size",
+      "size-s": "Small team",
+      "size-m": "Medium team",
+      "source-label": "How did you find us",
+      "source-help": "Optional, helps us improve",
+      "region-label": "Region",
+      "updates-label": "Product updates",
     },
   },
   name: "Full name",
@@ -58,6 +66,13 @@ const PL = {
       "company-label": "Firma",
       "newsletter-label": "Wysyłaj mi nowości",
       "terms-label": "Akceptuję <terms>regulamin</terms>",
+      "size-label": "Wielkość zespołu",
+      "size-s": "Mały zespół",
+      "size-m": "Średni zespół",
+      "source-label": "Skąd o nas wiesz",
+      "source-help": "Opcjonalne, pomaga nam się poprawić",
+      "region-label": "Region",
+      "updates-label": "Nowości produktowe",
     },
   },
   name: "Imię i nazwisko",
@@ -87,13 +102,17 @@ function ContextProbe() {
 
 function renderForm(
   locale: Locale = EN,
-  props: { invitationId?: string; withProbe?: boolean } = {},
+  props: {
+    invitationId?: string;
+    withProbe?: boolean;
+    fields?: readonly SignupFieldDefinition[];
+  } = {},
 ) {
   render(
     <TestIntlProvider locale={locale.locale} messages={locale.messages}>
       <SignUpForm
         invitationId={props.invitationId}
-        signupFields={fixtureFields}
+        signupFields={props.fields ?? fixtureFields}
         slots={props.withProbe ? { methods: <ContextProbe /> } : undefined}
       />
     </TestIntlProvider>,
@@ -350,5 +369,251 @@ describe("useAuthFormContext inside the sign-up form", () => {
       values: { "fixture.company": "Acme", "fixture.terms": 2 },
     });
     expect(mockSignUp).not.toHaveBeenCalled();
+  });
+});
+
+const SIZE: SignupFieldDefinition = {
+  id: "fixture.size",
+  kind: "select",
+  label: "fixture.size-label",
+  required: false,
+  options: [
+    { value: "s", label: "fixture.size-s" },
+    { value: "m", label: "fixture.size-m" },
+  ],
+};
+
+const SOURCE: SignupFieldDefinition = {
+  id: "fixture.source",
+  kind: "text",
+  label: "fixture.source-label",
+  help: "fixture.source-help",
+  required: false,
+};
+
+const REGION: SignupFieldDefinition = {
+  id: "fixture.region",
+  kind: "text",
+  label: "fixture.region-label",
+  required: false,
+  defaultValue: "x",
+};
+
+const UPDATES: SignupFieldDefinition = {
+  id: "fixture.updates",
+  kind: "checkbox",
+  label: "fixture.updates-label",
+  required: false,
+  defaultValue: true,
+};
+
+function serverRefusal(error: Record<string, unknown>) {
+  mockSignUp.mockResolvedValue({
+    data: null,
+    error: { status: 400, ...error },
+  });
+}
+
+async function submitValidFixture(user: ReturnType<typeof userEvent.setup>) {
+  await fillAccount(user);
+  await user.type(screen.getByLabelText("Company"), "Acme");
+  await user.click(termsCheckbox());
+  await user.click(screen.getByRole("button", { name: EN.submit }));
+}
+
+describe("SignUpForm: server refusals and where they show", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    collected.length = 0;
+  });
+
+  it("a SIGNUP_FIELD_INVALID naming fixture.company shows no toast and focuses the invalid company input", async () => {
+    const user = userEvent.setup();
+    serverRefusal({
+      code: "SIGNUP_FIELD_INVALID",
+      message: "Invalid sign-up field",
+      fieldId: "fixture.company",
+    });
+    renderForm();
+
+    await submitValidFixture(user);
+
+    expect(await screen.findByText("Check this field")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Company")).toHaveFocus();
+    expect(mockToastError).not.toHaveBeenCalled();
+  });
+
+  it("a SIGNUP_FIELD_INVALID with an empty fieldId shows a toast and marks no field", async () => {
+    const user = userEvent.setup();
+    serverRefusal({
+      code: "SIGNUP_FIELD_INVALID",
+      message: "Invalid sign-up field",
+      fieldId: "",
+    });
+    renderForm();
+
+    await submitValidFixture(user);
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith("Check this field"),
+    );
+    expect(screen.queryByText("Check this field")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Company")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    expect(termsCheckbox()).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("a SIGNUP_DISABLED carrying a fieldId shows the sign-up disabled toast, not an error under the field", async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({
+      data: null,
+      error: {
+        status: 403,
+        code: "SIGNUP_DISABLED",
+        message: "Sign-up is disabled",
+        fieldId: "fixture.company",
+      },
+    });
+    renderForm();
+
+    await submitValidFixture(user);
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith("Sign-up is disabled"),
+    );
+    expect(screen.queryByText("Check this field")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Company")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+  });
+});
+
+describe("SignUpForm: client validation and the sent payload", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    collected.length = 0;
+  });
+
+  it("every field starts with aria-invalid false", () => {
+    renderForm();
+
+    expect(screen.getByLabelText("Company")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Send me news" }),
+    ).toHaveAttribute("aria-invalid", "false");
+    expect(termsCheckbox()).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("an empty password and an unticked consent mark the consent invalid in the same submit", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText(EN.name), "Ada Lovelace");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Company"), "Acme");
+    await user.click(screen.getByRole("button", { name: EN.submit }));
+
+    await waitFor(() =>
+      expect(termsCheckbox()).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(screen.getByLabelText(EN.password)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+
+  it("with the newsletter unticked signupFields is exactly the company and the consent version", async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({ data: {}, error: null });
+    renderForm();
+
+    await submitValidFixture(user);
+
+    await waitFor(() => expect(mockSignUp).toHaveBeenCalledTimes(1));
+    expect(mockSignUp.mock.calls[0]?.[0]?.signupFields).toEqual({
+      "fixture.company": "Acme",
+      "fixture.terms": 2,
+    });
+  });
+
+  it("with the newsletter ticked signupFields carries newsletter true", async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({ data: {}, error: null });
+    renderForm();
+
+    await fillAccount(user);
+    await user.type(screen.getByLabelText("Company"), "Acme");
+    await user.click(screen.getByRole("checkbox", { name: "Send me news" }));
+    await user.click(termsCheckbox());
+    await user.click(screen.getByRole("button", { name: EN.submit }));
+
+    await waitFor(() => expect(mockSignUp).toHaveBeenCalledTimes(1));
+    expect(mockSignUp.mock.calls[0]?.[0]?.signupFields).toEqual({
+      "fixture.company": "Acme",
+      "fixture.newsletter": true,
+      "fixture.terms": 2,
+    });
+  });
+
+  it("an optional text field left empty is not sent", async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({ data: {}, error: null });
+    renderForm(EN, { fields: [...fixtureFields, SOURCE] });
+
+    await submitValidFixture(user);
+
+    await waitFor(() => expect(mockSignUp).toHaveBeenCalledTimes(1));
+    expect(mockSignUp.mock.calls[0]?.[0]?.signupFields).toEqual({
+      "fixture.company": "Acme",
+      "fixture.terms": 2,
+    });
+  });
+
+  it("a select field renders its translated options and sends the chosen value", async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({ data: {}, error: null });
+    renderForm(EN, { fields: [...fixtureFields, SIZE] });
+
+    expect(
+      screen.getByRole("option", { name: "Small team" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Medium team" }),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Team size"), "m");
+    await submitValidFixture(user);
+
+    await waitFor(() => expect(mockSignUp).toHaveBeenCalledTimes(1));
+    expect(mockSignUp.mock.calls[0]?.[0]?.signupFields).toEqual({
+      "fixture.company": "Acme",
+      "fixture.terms": 2,
+      "fixture.size": "m",
+    });
+  });
+
+  it("renders the translated help text of a field", () => {
+    renderForm(EN, { fields: [...fixtureFields, SOURCE] });
+
+    expect(screen.getByText("Optional, helps us improve")).toBeInTheDocument();
+  });
+
+  it("a checkbox with defaultValue true renders checked and a text field with defaultValue x renders prefilled", () => {
+    renderForm(EN, { fields: [...fixtureFields, REGION, UPDATES] });
+
+    expect(
+      screen.getByRole("checkbox", { name: "Product updates" }),
+    ).toBeChecked();
+    expect(screen.getByLabelText("Region")).toHaveValue("x");
   });
 });

@@ -165,6 +165,94 @@ describe("renderRegistry: sign-up fields and handlers", () => {
   });
 });
 
+describe("renderRegistry: literal sign-up lines", () => {
+  const SERVER_FIELDS_IMPORT =
+    'import { signupFields as fixtureSignupFields } from "@/features/fixture/signup";';
+  const SERVER_HANDLER_IMPORT =
+    'import { signupHandler as fixtureSignupHandler } from "@/features/fixture/signup.server";';
+  const SERVER_HELPER_IMPORT =
+    'import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";';
+  const CLIENT_HELPER_IMPORT =
+    'import { enabledModuleEntries, gatoBrandingOf } from "@/shared/lib/modules/gato-config";';
+
+  function lines(content: string): string[] {
+    return content.split("\n");
+  }
+
+  it("the server registry imports the handler under a module-scoped name and lists it as the fixture entry", () => {
+    const { serverRegistry } = renderRegistry(
+      [moduleWith("fixture", { hasSignup: true, hasSignupServer: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(serverRegistry)).toContain(SERVER_HANDLER_IMPORT);
+    expect(exportLine(serverRegistry, "signupHandlers")).toBe(
+      'export const signupHandlers = enabledModuleEntries([{ module: "fixture", value: fixtureSignupHandler }], gatoConfig);',
+    );
+  });
+
+  it("the server registry imports the fields under a module-scoped name and lists them as the fixture entry", () => {
+    const { serverRegistry } = renderRegistry(
+      [moduleWith("fixture", { hasSignup: true, hasSignupServer: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(serverRegistry)).toContain(SERVER_FIELDS_IMPORT);
+    expect(exportLine(serverRegistry, "signupFieldDefinitions")).toBe(
+      'export const signupFieldDefinitions = enabledModuleEntries([{ module: "fixture", value: fixtureSignupFields }], gatoConfig);',
+    );
+  });
+
+  it("the client registry imports the fields under a module-scoped name and lists them as the fixture entry", () => {
+    const { client } = renderRegistry(
+      [moduleWith("fixture", { hasSignup: true, hasSignupServer: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(client)).toContain(SERVER_FIELDS_IMPORT);
+    expect(exportLine(client, "signupFields")).toBe(
+      'export const signupFields = enabledModuleEntries([{ module: "fixture", value: fixtureSignupFields }], gatoConfig);',
+    );
+  });
+
+  it("a module with only signup.ts makes both registries import enabledModuleEntries from the gato config module", () => {
+    const { serverRegistry, client } = renderRegistry(
+      [moduleWith("fixture", { hasSignup: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(serverRegistry)).toContain(SERVER_HELPER_IMPORT);
+    expect(lines(client)).toContain(CLIENT_HELPER_IMPORT);
+  });
+
+  it("a module with only signup.server.ts makes the server registry import enabledModuleEntries", () => {
+    const { serverRegistry } = renderRegistry(
+      [moduleWith("fixture", { hasSignupServer: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(serverRegistry)).toContain(SERVER_HELPER_IMPORT);
+    expect(lines(serverRegistry)).toContain(SERVER_HANDLER_IMPORT);
+  });
+
+  it("without any sign-up module the client registry imports only gatoBrandingOf from the gato config module", () => {
+    const { client } = renderRegistry(
+      [moduleWith("storage", { hasModuleTs: true })],
+      ["pl"],
+      { hasGatoConfig: true },
+    );
+
+    expect(lines(client)).toContain(
+      'import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";',
+    );
+  });
+});
+
 const tmpDirs: string[] = [];
 
 afterEach(async () => {

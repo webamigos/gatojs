@@ -125,3 +125,29 @@ describe("implicit social sign-up and required sign-up fields", () => {
     expect(providers.github?.disableImplicitSignUp).toBe(false);
   });
 });
+
+describe("startup check of the registered sign-up fields", () => {
+  it("importing the auth module rejects a field id without its module prefix", async () => {
+    registry.definitions = [
+      {
+        module: "crm",
+        value: [{ id: "company", kind: "text", label: "c", required: true }],
+      },
+    ];
+    vi.resetModules();
+
+    await expect(import("../index")).rejects.toMatchObject({
+      name: "SignupFieldDefinitionError",
+      problems: ['crm: signup field id must start with "crm.": company'],
+      message:
+        'Invalid sign-up fields:\ncrm: signup field id must start with "crm.": company',
+    });
+  });
+
+  it("importing the auth module succeeds for well-prefixed fields", async () => {
+    registry.definitions = [{ module: "fixture", value: [REQUIRED_TEXT] }];
+    vi.resetModules();
+
+    await expect(import("../index")).resolves.toHaveProperty("auth");
+  });
+});
