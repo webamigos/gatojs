@@ -22,11 +22,25 @@ function featureEmails(feature: string): Record<string, unknown> {
 }
 
 describe("the core email templates in the extension point catalog", () => {
-  it("auth declares auth.password-reset as stable", () => {
-    expect(Object.keys(featureEmails("auth"))).toEqual(["auth.password-reset"]);
+  it("auth declares auth.password-reset as stable and auth.email-verification", () => {
+    expect(Object.keys(featureEmails("auth")).sort()).toEqual([
+      "auth.email-verification",
+      "auth.password-reset",
+    ]);
     expect(featureEmails("auth")["auth.password-reset"]).toMatchObject({
       stability: "stable",
     });
+  });
+
+  it("the generated catalog lists auth.email-verification owned by auth", () => {
+    expect(extensionPoints.emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "auth.email-verification",
+          module: "auth",
+        }),
+      ]),
+    );
   });
 
   it("users declares users.welcome and users.impersonation-notice as stable", () => {
@@ -92,6 +106,7 @@ describe("the core email templates in the extension point catalog", () => {
       "Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`.",
     );
     expect(section).toContain("| `auth.password-reset` | auth | stable |");
+    expect(section).toContain("| `auth.email-verification` | auth |");
     expect(section).toContain(
       "| `organizations.invitation` | organizations | stable |",
     );

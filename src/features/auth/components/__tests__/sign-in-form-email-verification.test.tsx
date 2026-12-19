@@ -1,0 +1,177 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TestIntlProvider } from "@/test/intl";
+import corePl from "@/app/messages/pl.json";
+import coreEn from "@/app/messages/en.json";
+import authPl from "../../i18n/pl.json";
+import authEn from "../../i18n/en.json";
+
+const { mockSignIn, mockSendVerificationEmail, mockPush, toastSpies } =
+  vi.hoisted(() => ({
+    mockSignIn: vi.fn(),
+    mockSendVerificationEmail: vi.fn(),
+    mockPush: vi.fn(),
+    toastSpies: {
+      error: vi.fn(),
+      success: vi.fn(),
+      message: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+    },
+  }));
+
+vi.mock("@/shared/lib/auth/client", () => ({
+  authClient: {
+    signIn: { email: mockSignIn },
+    sendVerificationEmail: mockSendVerificationEmail,
+  },
+}));
+vi.mock("@/gato.config", () => ({
+  default: { auth: { emailVerification: "required" } },
+}));
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ push: mockPush }),
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+vi.mock("sonner", () => ({ toast: toastSpies }));
+
+import { SignInForm } from "../sign-in-form";
+
+const EN = {
+  locale: "en",
+  messages: { ...coreEn, auth: authEn },
+  password: "Password",
+  submit: "Sign in",
+  notVerified:
+    "Confirm your email address first. You will find the link in your inbox.",
+  resend: "Send the link again",
+  resent: "If the account needs confirmation, we sent a new link.",
+};
+const PL = {
+  locale: "pl",
+  messages: { ...corePl, auth: authPl },
+  password: "Hasło",
+  submit: "Zaloguj się",
+  notVerified:
+    "Najpierw potwierdź adres e-mail. Link znajdziesz w swojej skrzynce.",
+  resend: "Wyślij link ponownie",
+  resent: "Jeśli konto wymaga potwierdzenia, wysłaliśmy nowy link.",
+};
+
+const NOT_VERIFIED_ERROR = {
+  data: null,
+  error: {
+    code: "EMAIL_NOT_VERIFIED",
+    message: "Email not verified",
+    status: 403,
+    statusText: "Forbidden",
+  },
+};
+const WRONG_PASSWORD_ERROR = {
+  data: null,
+  error: {
+    code: "INVALID_EMAIL_OR_PASSWORD",
+    message: "Invalid email or password",
+    status: 401,
+    statusText: "Unauthorized",
+  },
+};
+
+function shownText(): string {
+  return [
+    document.body.textContent ?? "",
+    ...Object.values(toastSpies).flatMap((spy) =>
+      spy.mock.calls.map((call) => String(call[0])),
+    ),
+  ].join("\n");
+}
+
+async function submit(locale: typeof EN) {
+  const user = userEvent.setup();
+  render(
+    <TestIntlProvider locale={locale.locale} messages={locale.messages}>
+      <SignInForm />
+    </TestIntlProvider>,
+  );
+  await user.type(screen.getByLabelText("Email"), "ada@example.com");
+  await user.type(screen.getByLabelText(locale.password), "ada-password-123");
+  await user.click(screen.getByRole("button", { name: locale.submit }));
+  return user;
+}
+
+describe("SignInForm when the email is not verified", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the Polish confirm-email text and a send-again button", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+
+    await submit(PL);
+
+    await waitFor(() => expect(shownText()).toContain(PL.notVerified));
+    expect(
+      await screen.findByRole("button", { name: PL.resend }),
+    ).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("shows the English confirm-email text and a send-again button", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+
+    await submit(EN);
+
+    await waitFor(() => expect(shownText()).toContain(EN.notVerified));
+    expect(
+      await screen.findByRole("button", { name: EN.resend }),
+    ).toBeInTheDocument();
+  });
+
+  it("sending again asks for a new link for the typed address and answers with the neutral text", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+    mockSendVerificationEmail.mockResolvedValue({
+      data: { status: true },
+      error: null,
+    });
+    const user = await submit(EN);
+
+    await user.click(await screen.findByRole("button", { name: EN.resend }));
+
+    await waitFor(() => expect(shownText()).toContain(EN.resent));
+    expect(mockSendVerificationEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendVerificationEmail.mock.calls[0]?.[0]).toMatchObject({
+      email: "ada@example.com",
+    });
+  });
+
+  it("answers with the same neutral text when sending again fails", async () => {
+    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+    mockSendVerificationEmail.mockResolvedValue({
+      data: null,
+      error: {
+        code: "TOO_MANY_REQUESTS",
+        message: "Too many requests",
+        status: 429,
+        statusText: "Too Many Requests",
+      },
+    });
+    const user = await submit(PL);
+
+    await user.click(await screen.findByRole("button", { name: PL.resend }));
+
+    await waitFor(() => expect(shownText()).toContain(PL.resent));
+  });
+
+  it("shows no send-again button for a wrong password", async () => {
+    mockSignIn.mockResolvedValue(WRONG_PASSWORD_ERROR);
+
+    await submit(EN);
+
+    await waitFor(() => expect(toastSpies.error).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: EN.resend })).toBeNull();
+    expect(shownText()).not.toContain(EN.notVerified);
+  });
+});

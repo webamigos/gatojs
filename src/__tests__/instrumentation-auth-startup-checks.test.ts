@@ -1,0 +1,163 @@
+// @vitest-environment node
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { register } from "@/instrumentation";
+
+const { authConfig } = vi.hoisted(() => ({
+  authConfig: { current: {} as Record<string, unknown> },
+}));
+
+vi.mock("@/server-registry.generated", async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  return {
+    ...original,
+    get gatoConfig() {
+      return {
+        ...(original.gatoConfig as object),
+        auth: authConfig.current,
+      };
+    },
+  };
+});
+
+const MAIL_NEVER_ARRIVES =
+  'auth.emailVerification is "required" but MAIL_PROVIDER is console: verification mail would never arrive';
+const OPEN_GAP =
+  'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
+
+function stubValidEnv(targetEnv: "staging" | "production") {
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  vi.stubEnv("NEXT_PHASE", undefined);
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("TARGET_ENV", targetEnv);
+  vi.stubEnv(
+    "DATABASE_URL",
+    "postgresql://app:db-password-7f3a@db.internal:5432/app",
+  );
+  vi.stubEnv("BETTER_AUTH_SECRET", "k".repeat(40));
+  vi.stubEnv("APP_URL", "https://app.example.com");
+  vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
+  vi.stubEnv("AUTH_PUBLIC_SIGNUP", "");
+  vi.stubEnv("MULTI_ORG", "");
+  vi.stubEnv("ADMIN_IMPERSONATION", "");
+  vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+  vi.stubEnv("API_KEY_PEPPER", "q".repeat(40));
+  vi.stubEnv("STORAGE_PROVIDER", "local");
+  vi.stubEnv("STORAGE_LOCAL_PATH", "/var/lib/app/uploads");
+  vi.stubEnv("ENCRYPTION_PROVIDER", undefined);
+  vi.stubEnv("ENCRYPTION_MASTER_KEY", "cd".repeat(32));
+  vi.stubEnv("REDIS_URL", "redis://redis.internal:6379");
+  vi.stubEnv("REDIS_PASSWORD", undefined);
+  vi.stubEnv("MAIL_PROVIDER", undefined);
+  vi.stubEnv("SMTP_URL", "smtp://mail.internal:587");
+  vi.stubEnv("SMTP_HOST", undefined);
+  vi.stubEnv("RESEND_API_KEY", undefined);
+}
+
+function useConsoleMail() {
+  vi.stubEnv("SMTP_URL", undefined);
+  vi.stubEnv("MAIL_PROVIDER", "console");
+}
+
+function spyOnStartupOutput() {
+  return {
+    exit: vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never),
+    error: vi.spyOn(console, "error").mockImplementation(() => {}),
+    warn: vi.spyOn(console, "warn").mockImplementation(() => {}),
+  };
+}
+
+function printed(spy: { mock: { calls: unknown[][] } }): string {
+  return spy.mock.calls.map((call) => String(call[0])).join("\n");
+}
+
+describe("register: auth startup checks", () => {
+  beforeAll(async () => {
+    await import("@gatojs/env");
+    await import("@/server-registry.generated");
+  }, 60_000);
+
+  afterEach(() => {
+    authConfig.current = {};
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("required verification with SMTP in production starts without an auth finding", async () => {
+    stubValidEnv("production");
+    authConfig.current = { emailVerification: "required" };
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.error)).not.toContain("auth.emailVerification");
+    expect(printed(output.warn)).not.toContain("auth.emailVerification");
+  });
+
+  it("required verification with MAIL_PROVIDER=console in production prints the error and exits with 1", async () => {
+    stubValidEnv("production");
+    useConsoleMail();
+    authConfig.current = { emailVerification: "required" };
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit.mock.calls).toEqual([[1]]);
+    expect(printed(output.error)).toContain(MAIL_NEVER_ARRIVES);
+    expect(printed(output.warn)).not.toContain(MAIL_NEVER_ARRIVES);
+  });
+
+  it("required verification with MAIL_PROVIDER=console in staging warns and keeps running", async () => {
+    stubValidEnv("staging");
+    useConsoleMail();
+    authConfig.current = { emailVerification: "required" };
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.warn)).toContain(MAIL_NEVER_ARRIVES);
+    expect(printed(output.error)).not.toContain(MAIL_NEVER_ARRIVES);
+  });
+
+  it("public multi-org sign-up with verification off in production warns and keeps running", async () => {
+    stubValidEnv("production");
+    vi.stubEnv("AUTH_PUBLIC_SIGNUP", "true");
+    vi.stubEnv("MULTI_ORG", "true");
+    authConfig.current = {};
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.warn)).toContain(OPEN_GAP);
+    expect(printed(output.error)).not.toContain(OPEN_GAP);
+  });
+
+  it("public sign-up with a single organization and verification off adds no gap warning", async () => {
+    stubValidEnv("production");
+    vi.stubEnv("AUTH_PUBLIC_SIGNUP", "true");
+    vi.stubEnv("MULTI_ORG", "false");
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.warn)).not.toContain("auth.emailVerification");
+  });
+
+  it("public multi-org sign-up with required verification and SMTP adds no gap warning", async () => {
+    stubValidEnv("staging");
+    vi.stubEnv("AUTH_PUBLIC_SIGNUP", "true");
+    vi.stubEnv("MULTI_ORG", "true");
+    authConfig.current = { emailVerification: "required" };
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.warn)).not.toContain("auth.emailVerification");
+  });
+});
