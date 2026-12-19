@@ -39,7 +39,7 @@
   "error-send-reset": "Nie udało się wysłać linku resetującego",
   "error-reset-password": "Nie udało się zresetować hasła",
   "error-passwords-mismatch": "Hasła nie są identyczne",
-  "error-password-too-short": "Hasło musi mieć co najmniej 8 znaków",
+  "error-password-too-short": "Hasło musi mieć co najmniej {min, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}",
   "password-changed": "Hasło zostało zmienione",
   "error-invalid-email": "Podaj prawidłowy adres email",
   "error-name-required": "Podaj imię i nazwisko",
@@ -49,11 +49,11 @@
   "hide-password": "Ukryj hasło",
   "change-password-title": "Zmiana hasła",
   "current-password": "Aktualne hasło",
-  "new-password-placeholder": "Min. 8 znaków",
+  "new-password-placeholder": "Min. {min, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}",
   "confirm-new-password": "Powtórz nowe hasło",
   "change-password-submit": "Zmień hasło",
   "error-new-passwords-mismatch": "Nowe hasła nie są identyczne",
-  "error-new-password-too-short": "Nowe hasło musi mieć co najmniej 8 znaków",
+  "error-new-password-too-short": "Nowe hasło musi mieć co najmniej {min, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}",
   "error-current-password-required": "Podaj aktualne hasło",
   "errors": {
     "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło."

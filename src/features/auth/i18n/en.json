@@ -39,7 +39,7 @@
   "error-send-reset": "Could not send the reset link",
   "error-reset-password": "Could not reset the password",
   "error-passwords-mismatch": "Passwords do not match",
-  "error-password-too-short": "Password must be at least 8 characters",
+  "error-password-too-short": "Password must be at least {min} characters",
   "password-changed": "Password changed",
   "error-invalid-email": "Enter a valid email address",
   "error-name-required": "Enter your full name",
@@ -49,11 +49,11 @@
   "hide-password": "Hide password",
   "change-password-title": "Change password",
   "current-password": "Current password",
-  "new-password-placeholder": "Min. 8 characters",
+  "new-password-placeholder": "Min. {min} characters",
   "confirm-new-password": "Confirm new password",
   "change-password-submit": "Change password",
   "error-new-passwords-mismatch": "New passwords do not match",
-  "error-new-password-too-short": "New password must be at least 8 characters",
+  "error-new-password-too-short": "New password must be at least {min} characters",
   "error-current-password-required": "Enter your current password",
   "errors": {
     "password-change-failed": "Could not change the password. Check your current password."
