@@ -43,6 +43,7 @@ export function defineSignupFields(
 }
 
 const TEXT_MAX_LENGTH = 200;
+const EMAIL_MAX_LENGTH = 254;
 const WITHOUT_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 const TEL_PATTERN = /^[0-9 +\-()]{3,32}$/;
 const SAFE_CONSENT_HREF = /^(https:\/\/|\/(?![/\\]))/;
@@ -68,7 +69,7 @@ const DEFAULT_SCHEMAS: Record<
 > = {
   text: () =>
     z.string().min(1).max(TEXT_MAX_LENGTH).regex(WITHOUT_CONTROL_CHARACTERS),
-  email: () => z.email(),
+  email: () => z.email().max(EMAIL_MAX_LENGTH),
   tel: () => z.string().regex(TEL_PATTERN),
   select: selectSchema,
   checkbox: checkboxSchema,
@@ -116,6 +117,9 @@ function consentProblems(field: SignupFieldDefinition): string[] {
   const problems: string[] = [];
   if (field.defaultValue !== undefined) {
     problems.push(`${field.id}: a consent field cannot have a default value`);
+  }
+  if (field.schema !== undefined) {
+    problems.push(`${field.id}: a consent field cannot have a schema`);
   }
   if (field.consent === undefined) {
     return [...problems, `${field.id}: a consent field needs consent`];

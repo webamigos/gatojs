@@ -2,10 +2,17 @@ import type { BetterAuthOptions } from "better-auth";
 import { getOAuthState } from "better-auth/api";
 import { z } from "zod";
 import { readBodyString } from "@/features/auth/services/signup-gate";
-import { pathMatches } from "@/features/auth/services/signup-policy";
+import {
+  classifyCreationPath,
+  pathMatches,
+  signupDisabledError,
+} from "@/features/auth/services/signup-policy";
 import { applySignupMembership } from "@/features/organizations/services/signup-membership";
 import { env } from "@/env";
-import { signupHandlers } from "@/server-registry.generated";
+import {
+  signupFieldDefinitions,
+  signupHandlers,
+} from "@/server-registry.generated";
 import { emitEvent } from "@/shared/lib/events";
 import {
   isInviteSignup,
@@ -17,6 +24,7 @@ import {
   EMAIL_SIGNUP_PATH,
 } from "./signup-decision";
 import { signupEvents } from "./signup-events";
+import { hasRequiredSignupField } from "./signup-field-validation";
 import { runSignupHandlers, type SignupMethod } from "./signup-handlers";
 import {
   readSignupMembership,
@@ -54,11 +62,12 @@ function isOAuthCallback(path: string | undefined): path is string {
   return path !== undefined && pathMatches(OAUTH_CALLBACK_PATH, path);
 }
 
-async function signupValuesOf(context: unknown): Promise<ValuesByModule> {
-  if (!isRecord(context)) {
-    return new Map();
-  }
-  const path = typeof context.path === "string" ? context.path : undefined;
+type EndpointContext = Parameters<NonNullable<UserCreateHooks["after"]>>[1];
+
+async function signupValuesOf(
+  path: string | undefined,
+  context: EndpointContext,
+): Promise<ValuesByModule> {
   if (isOAuthCallback(path)) {
     const serverContext = await oauthServerContextOf(path);
     return valuesByModuleOf(
@@ -67,19 +76,29 @@ async function signupValuesOf(context: unknown): Promise<ValuesByModule> {
         : undefined,
     );
   }
-  return valuesByModuleOf(context[SIGNUP_FIELDS_CONTEXT_KEY]);
+  return valuesByModuleOf(
+    (context as Record<string, unknown> | null | undefined)?.[
+      SIGNUP_FIELDS_CONTEXT_KEY
+    ],
+  );
 }
 
-function signupMethodOf(context: unknown): SignupMethod {
-  if (!isRecord(context) || typeof context.path !== "string") {
-    return { kind: "password" };
-  }
-  if (!isOAuthCallback(context.path)) {
-    return { kind: "password" };
-  }
-  const params = isRecord(context.params) ? context.params : {};
-  const providerId = typeof params.id === "string" ? params.id : "";
-  return { kind: "social", providerId };
+function signupMethodOf(
+  path: string | undefined,
+  context: EndpointContext,
+): SignupMethod {
+  return isOAuthCallback(path)
+    ? { kind: "social", providerId: context?.params?.id as string }
+    : { kind: "password" };
+}
+
+function requiresSignupFields(path: string | undefined): boolean {
+  return (
+    hasRequiredSignupField(signupFieldDefinitions) &&
+    classifyCreationPath(path) === "self-service" &&
+    path !== EMAIL_SIGNUP_PATH &&
+    !isOAuthCallback(path)
+  );
 }
 
 export async function oauthServerContextOf(
@@ -113,6 +132,9 @@ export const userCreateBefore: NonNullable<UserCreateHooks["before"]> = async (
   context,
 ) => {
   const path = context?.path;
+  if (requiresSignupFields(path)) {
+    throw signupDisabledError();
+  }
   const decision = await decideSignup({
     path,
     user: {
@@ -146,13 +168,14 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
     recordInviteSignupMember(applied.memberId);
     return;
   }
+  const path = context?.path;
   await runSignupHandlers({
     handlers: signupHandlers,
-    valuesByModule: await signupValuesOf(context),
+    valuesByModule: await signupValuesOf(path, context),
     base: {
       userId: user.id,
       organizationId: applied.organizationId,
-      method: signupMethodOf(context),
+      method: signupMethodOf(path, context),
       invitationId:
         membership.action === "join" ? (membership.invitationId ?? null) : null,
     },

@@ -34,11 +34,10 @@ function isOutdatedConsent(
 ): boolean {
   return (
     field.kind === "consent" &&
-    field.consent !== undefined &&
     typeof value === "number" &&
     Number.isInteger(value) &&
     value > 0 &&
-    value !== field.consent.version
+    value !== field.consent?.version
   );
 }
 
@@ -66,7 +65,7 @@ export function validateSignupFields(input: {
   }
   const valuesByModule = new Map<string, Record<string, unknown>>();
   for (const { module, field } of declared.values()) {
-    if (!Object.hasOwn(values, field.id) || values[field.id] === undefined) {
+    if (values[field.id] === undefined) {
       if (field.required) {
         return { ok: false, fieldId: field.id };
       }

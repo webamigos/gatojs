@@ -64,10 +64,7 @@ function signupFieldErrorOf(
     return null;
   }
   const { code, fieldId } = error as SignupFieldErrorLike;
-  if (
-    !SIGNUP_FIELD_ERROR_CODES.some((candidate) => candidate === code) ||
-    fieldId === undefined
-  ) {
+  if (!SIGNUP_FIELD_ERROR_CODES.some((candidate) => candidate === code)) {
     return null;
   }
   return { fieldId, consentOutdated: code === "SIGNUP_CONSENT_OUTDATED" };
@@ -120,11 +117,10 @@ export function SignUpForm({
 
       if (result.error) {
         const fieldError = signupFieldErrorOf(result.error);
-        if (
-          fieldError === null ||
-          !signupFieldsForm.showServerError(fieldError)
-        ) {
+        if (fieldError === null) {
           toast.error(authErrorMessage(result.error, t("error-sign-up")));
+        } else if (!signupFieldsForm.showServerError(fieldError)) {
+          toast.error(t("error-sign-up"));
         }
         return;
       }
