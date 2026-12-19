@@ -32,7 +32,7 @@ function wireValue(field: SignupFieldDefinition, raw: RawValue): unknown {
     return raw === true ? field.consent?.version : undefined;
   }
   if (field.kind === "checkbox") {
-    return raw === true;
+    return raw === true ? true : undefined;
   }
   return raw === "" ? undefined : raw;
 }
