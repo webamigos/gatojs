@@ -251,7 +251,7 @@ Versions: none (integration branch).
 
 Seams:
 
-- `src/shared/lib/events/core-events.ts`: `role` fields of `organizations.member-added`, `organizations.member-removed`, `organizations.member-role-changed` and `users.invited` -> `z.string().refine((value) => isDeclaredRole(roleCatalog, value))`; `previousRole` -> `z.string().min(1).max(64)` (it may be a removed role or a legacy value). Worker-safe: `project-roles.ts` imports only data.
+- `src/shared/lib/events/core-events.ts`: `role` fields of `organizations.member-added`, `organizations.member-removed`, `organizations.member-role-changed` and `users.invited` -> `z.string().refine((value) => isDeclaredRole(roleCatalog, value))`; `previousRole` -> `z.string().max(64)` (it may be a removed role, a legacy value or an empty stored value: T1 resolves an empty stored role to an undeclared role that acts as `member`, and such a member can still be changed). Worker-safe: `project-roles.ts` imports only data.
 - `src/shared/lib/auth/organization-events.ts`: `unvalidatedRole(role: string): string` (comment stays a `// WHY:` about the bus validating).
 - `src/features/organizations/services/signup-membership.ts`: the invitation role is kept when `isDeclaredRole(roleCatalog, invitation.role)`, else `"member"`; the membership type's `role` becomes `string`.
 - `src/features/organizations/services/commands/member-commands.ts`: `joinOrganizationCommand(input: { userId: string; organizationId: string; role: string; invitationId?: string })`.
@@ -270,11 +270,13 @@ Under F unless stated:
 8. Integration: an existing user accepts an invitation with `role: "office-admin"` through `acceptInvitationCommand` -> member row `role: "office-admin"`.
 9. No config (`{}`): invitation `role: "admin"` -> member row `"admin"`; events with `"owner"`, `"admin"`, `"member"` delivered as today.
 10. Isolation: accepting an invitation of organization A creates no member row in organization B and the event's origin has organization A's id.
+11. Stored role `""`, role change to `"member"`: `emitEvent(origin, "organizations.member-role-changed", { memberId, userId, previousRole: "", role: "member" })` -> delivered with `previousRole: ""`; `previousRole` of 65 characters -> rejected (`rejected: "invalid-payload"`).
 
 ### Mutations to kill
 
 - `role` schema left as the three-value enum -> behavior 1.
 - `previousRole` validated against the catalog -> behavior 2.
+- `.min(1)` restored on `previousRole` -> behavior 11; `.max(64)` removed -> behavior 11.
 - `refine` removed (any string accepted) -> behavior 3.
 - `signup-membership` keeping an undeclared role -> behavior 7; still using `toOrgRole` -> behavior 6.
 
@@ -299,7 +301,7 @@ Seams:
   - `export interface RoleAssignmentActor { userRole: UserRole; memberRole: string | null }`.
   - `export function decideRoleAssignment(input: { catalog: RoleCatalog; actor: RoleAssignmentActor; targetCurrentRole: string | null; requestedRole: unknown }): { allowed: true } | { allowed: false; code: RoleAssignmentRefusal }`.
   - `export function assignableRoles(input: { catalog: RoleCatalog; actor: RoleAssignmentActor; targetCurrentRole: string | null }): string[]` (in `roleNames` order).
-  - Rule: requested not declared (including comma lists, arrays, non-strings) -> `INVALID_ORGANIZATION_ROLE`. Global `admin`/`superadmin` -> allowed unless requested or target current is `owner`. Actor `owner` -> allowed. Actor's resolved base not `admin` -> refused. Requested `owner` or `ownerOnly` -> refused. `rolePermissions(requested)` ⊄ `rolePermissions(actor)` -> refused. Target current not null and `rolePermissions(resolve(target))` ⊄ `rolePermissions(actor)`, or target current is `owner` -> refused.
+  - Rule: requested not declared (including comma lists, arrays, non-strings) -> `INVALID_ORGANIZATION_ROLE`. Requested `owner` -> `ROLE_NOT_ASSIGNABLE` for every actor (spec D9, owner decision 2026-12-19: no ownership transfer in this stage). Global `admin`/`superadmin` -> allowed unless target current is `owner`. Actor `owner` -> allowed. Actor's resolved base not `admin` -> refused. Requested `ownerOnly` -> refused. `rolePermissions(requested)` ⊄ `rolePermissions(actor)` -> refused. Target current not null and `rolePermissions(resolve(target))` ⊄ `rolePermissions(actor)`, or target current is `owner` -> refused.
 - `src/shared/lib/auth/organization-access.ts` (new): `export function betterAuthOrganizationRoles(catalog: RoleCatalog): Record<string, Role>` using `ownerAc`, `adminAc`, `memberAc` from `better-auth/plugins/organization/access` and `defaultAc.newRole(<base>.statements)` for custom roles.
 - `src/shared/lib/auth/index.ts`: `organization({ ..., roles: betterAuthOrganizationRoles(roleCatalog) })`; no `ac` for GatoJS permissions, no `dynamicAccessControl`.
 - `src/shared/lib/auth/org-role-guard-plugin.ts`: for `/organization/invite-member` and `/organization/update-member-role`, read the session (`getSessionFromCtx`), the organization id (`body.organizationId ?? session.activeOrganizationId`), the actor's membership in it and, for an update, the target member by `id` **and** `organizationId`; call `decideRoleAssignment`; throw `APIError("BAD_REQUEST", { code: "INVALID_ORGANIZATION_ROLE", message: "Invalid organization role" })` or `APIError("FORBIDDEN", { code: "ROLE_NOT_ASSIGNABLE", message: "You cannot assign this role" })`. A target id not found in that organization -> `ROLE_NOT_ASSIGNABLE`. A missing session is left to better-auth (401).
@@ -313,15 +315,15 @@ Seams:
 2. Admin actor, `"accountant"` -> `{ allowed: false, code: "ROLE_NOT_ASSIGNABLE" }`; `"files-admin"` -> same.
 3. Admin actor, `"trusted-admin"` (owner only, permissions a subset) -> `ROLE_NOT_ASSIGNABLE`.
 4. Admin actor, `"owner"` -> `ROLE_NOT_ASSIGNABLE`.
-5. Owner actor `{ userRole: "user", memberRole: "owner" }`: `"trusted-admin"`, `"owner"`, `"accountant"` -> allowed.
+5. Owner actor `{ userRole: "user", memberRole: "owner" }`: `"trusted-admin"`, `"accountant"` -> allowed; `"owner"` -> `{ allowed: false, code: "ROLE_NOT_ASSIGNABLE" }` (also with target current `"member"`).
 6. `{ userRole: "user", memberRole: "files-admin" }`, `"accountant"` -> allowed (`uploads.delete-others` ⊆ files-admin).
 7. Admin actor, target current `"files-admin"`, requested `"member"` -> `ROLE_NOT_ASSIGNABLE`; target current `"owner"` -> `ROLE_NOT_ASSIGNABLE`; target current `"office-admin"` -> allowed.
 8. `{ userRole: "user", memberRole: "member" }`, `"member"` -> `ROLE_NOT_ASSIGNABLE`; `memberRole: "accountant"` -> `ROLE_NOT_ASSIGNABLE`; `memberRole: "gone"` -> `ROLE_NOT_ASSIGNABLE`; `memberRole: null` with `userRole: "user"` -> `ROLE_NOT_ASSIGNABLE`.
 9. Requested `"boss"`, `"admin,member"`, `["admin"]`, `undefined`, `""` -> `{ allowed: false, code: "INVALID_ORGANIZATION_ROLE" }` (for any actor, including owner and global admin).
 10. `{ userRole: "admin", memberRole: null }`: `"trusted-admin"` -> allowed; `"owner"` -> `ROLE_NOT_ASSIGNABLE`; target current `"owner"` -> `ROLE_NOT_ASSIGNABLE`. Same three for `userRole: "superadmin"`.
-11. `assignableRoles` admin actor, target `null` -> `["admin", "member", "office-admin"]`; owner actor -> `["owner", "admin", "member", "accountant", "office-admin", "files-admin", "trusted-admin"]`; global admin -> `["admin", "member", "accountant", "office-admin", "files-admin", "trusted-admin"]`; member actor -> `[]`; admin actor with target current `"files-admin"` -> `[]`.
+11. `assignableRoles` admin actor, target `null` -> `["admin", "member", "office-admin"]`; owner actor -> `["admin", "member", "accountant", "office-admin", "files-admin", "trusted-admin"]` (no `"owner"`); global admin -> `["admin", "member", "accountant", "office-admin", "files-admin", "trusted-admin"]`; member actor -> `[]`; admin actor with target current `"files-admin"` -> `[]`.
 12. `test.prop`: for any actor, target and requested name drawn from F's names plus `"gone"`, `decideRoleAssignment(...).allowed` equals `assignableRoles(...).includes(requested)`.
-13. No config (`{}`): admin actor -> `assignableRoles` = `["admin", "member"]`; owner -> `["owner", "admin", "member"]` (today's behaviour).
+13. No config (`{}`): admin actor -> `assignableRoles` = `["admin", "member"]`; owner -> `["admin", "member"]` (the members screen already hides `owner` today).
 
 `betterAuthOrganizationRoles` (pure):
 
@@ -337,6 +339,7 @@ better-auth endpoints (integration, real `auth.api`, `MULTI_ORG=true`, F):
 20. Invite with `role: "boss"` -> 400 `INVALID_ORGANIZATION_ROLE`; with `role: ["admin", "member"]` -> 400 `INVALID_ORGANIZATION_ROLE`; no invitation row.
 21. Isolation: admin of organization A sends update-member-role with the `memberId` of a member of organization B -> 403 `ROLE_NOT_ASSIGNABLE`; B's row unchanged.
 22. No config: admin invites `"member"` and `"admin"` -> 200; admin updates a member to `"owner"` -> refused (403, as today).
+24. Owner calls update-member-role `{ memberId: M, role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; M's row still `"member"`; no event. Owner calls invite-member `{ email: "new@example.com", role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; no invitation row. Same with no config (a change: better-auth alone lets an owner grant `owner`).
 23. `authErrorMessageKey({ code: "ROLE_NOT_ASSIGNABLE" })` -> `"core.auth-errors.role-not-assignable"`; the message renders `You cannot assign this role` (`pl`: `Nie możesz nadać tej roli`).
 
 ### Mutations to kill
@@ -345,7 +348,8 @@ better-auth endpoints (integration, real `auth.api`, `MULTI_ORG=true`, F):
 - `ownerOnly` ignored -> behavior 3.
 - Target-current check removed -> behavior 7.
 - Global admin allowed to grant `owner` -> behavior 10.
-- Owner branch placed after the `owner`/`ownerOnly` refusals -> behavior 5 (`trusted-admin`, `owner`).
+- Owner branch placed after the `ownerOnly` refusal -> behavior 5 (`trusted-admin`).
+- Decision returns `owner` (allowed or listed) for an owner actor, or the `owner` refusal moved after the owner branch -> behaviors 5, 11, 13, 24.
 - Declared-name check removed or comma lists split -> behaviors 9, 20.
 - Target looked up by `id` only -> behavior 21.
 - `owner`, `admin` or `member` missing from `betterAuthOrganizationRoles` -> behaviors 14, 15, 22.
@@ -419,7 +423,7 @@ Seams:
 Under F, actor a global admin with active organization A, user U a `member` of A:
 
 1. `{ userId: U, role: "accountant" }` -> `{ success: true, data: { userId: U, role: "accountant" } }`; U's row in A is `"accountant"`; one event `organizations.member-role-changed` with `previousRole: "member"`, `role: "accountant"`.
-2. `role: "owner"` -> failure code `users.role-not-assignable` ("This role cannot be assigned here"); row unchanged; no event.
+2. `role: "owner"` -> failure code `users.role-not-assignable` ("This role cannot be assigned here"); row unchanged; no event (spec D9: `owner` is never assignable).
 3. `role: "boss"` -> failure code `users.role-not-assignable`.
 4. U is an owner of A -> failure `users.owner-role-locked` ("The owner's role cannot be changed here").
 5. U not a member of A -> failure `users.not-a-member` ("This user is not a member of the organization").
@@ -438,6 +442,7 @@ Under F, actor a global admin with active organization A, user U a `member` of A
 - Owner check removed -> behavior 4.
 - `organizationId` filter removed from the membership read or the update -> behavior 10.
 - Assignment rule skipped in `run` -> behaviors 2, 12.
+- Decision returns `owner` as assignable -> behaviors 2, 12.
 - Event emitted for an unchanged role -> behavior 6.
 - `access` changed to `"member"` -> behavior 7.
 
@@ -458,7 +463,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/features/organizations/components/role-label.ts` (new, client-safe): `export function roleLabel(input: { role: string; locale: string; defaultLocale: string; catalog: RoleCatalog; t: (key: string, values?: Record<string, string>) => string }): string`; `src/features/organizations/components/use-role-label.ts` (new): `export function useRoleLabel(): (role: string) => string`.
-- `src/features/organizations/services/queries/organization-queries.ts`: the members data gains `inviteRoles: string[]` (`assignableRoles` with target `null`, without `"owner"`) and each `OrganizationMemberRow` gains `assignableRoles: string[]` (without `"owner"`; empty for oneself and when the actor may not change the row). `src/features/organizations/contracts/organization-members.types.ts` accordingly.
+- `src/features/organizations/services/queries/organization-queries.ts`: the members data gains `inviteRoles: string[]` (`assignableRoles` with target `null`, used as is: it never contains `"owner"`, spec D9) and each `OrganizationMemberRow` gains `assignableRoles: string[]` (the same function with the row's role as target; empty for oneself and when the actor may not change the row). No list is filtered in the query or the UI, so picker data and the server decision stay one source. `src/features/organizations/contracts/organization-members.types.ts` accordingly.
 - `src/features/organizations/components/organization-members.tsx`: `ASSIGNABLE_ROLES` removed; pickers use the rows' lists and `useRoleLabel`; `canManage` = `inviteRoles.length > 0`.
 - `src/features/users/components/invite-user-dialog.tsx`: options from a prop `roles: string[]`; `users-manager.tsx` and `src/app/[locale]/(app)/users/page.tsx` pass them; `user-account-columns.tsx`: an "Organization role" column with a select calling `useServiceModeAction().run(setOrganizationRoleCommand, { userId, role })`.
 
@@ -467,7 +472,7 @@ Seams:
 Component tests (jsdom), F, `en` unless stated:
 
 1. Members screen as admin: the invite role options read, in order, `Admin`, `Member`, `Office admin`.
-2. As owner: `Admin`, `Member`, `Accountant`, `Office admin`, `Files admin`, `Trusted admin` (owner is not offered in the UI, as today).
+2. As owner: `Admin`, `Member`, `Accountant`, `Office admin`, `Files admin`, `Trusted admin` (`Owner` is never offered: spec D9).
 3. A row with role `files-admin` seen by an admin -> no select, text `Files admin`.
 4. A row with role `gone` -> text `gone (removed role, acts as Member)`; `pl` -> `gone (usunięta rola, działa jak Członek)`.
 5. `pl`: `accountant` -> `Księgowy`; a project with locales `["en", "de"]` and a label only in `en` cannot load (T1), so no fallback text is needed beyond `defaultLocale`.
@@ -478,10 +483,12 @@ Component tests (jsdom), F, `en` unless stated:
 10. Invite dialog for a global admin lists `Admin`, `Member`, `Accountant`, `Office admin`, `Files admin`, `Trusted admin`.
 11. No config: members screen as admin offers `Admin`, `Member` (unchanged).
 12. Screenshots (light, dark, desktop, mobile, `/en`) of the members screen with custom roles, the users table with the role column and the invite dialog, attached with the `gato-ui-screenshots` skill.
+13. Members data query as owner (F): `inviteRoles` = `["admin", "member", "accountant", "office-admin", "files-admin", "trusted-admin"]`; a `member` row's `assignableRoles` = the same list; neither contains `"owner"`.
 
 ### Mutations to kill
 
 - Picker list built from all roles instead of the row's list -> behaviors 1, 3.
+- Decision returns `owner` for an owner actor (query lists `"owner"`) -> behaviors 2, 13.
 - Write called without `useServiceModeAction` -> behavior 9.
 - Unknown role rendered without the fallback text -> behavior 4.
 
@@ -575,7 +582,7 @@ Versions: see "Versions" below.
 Seams:
 
 - `gato/modules/core.json`, `packages/gato-cli/package.json`, release note under `gato/release/`.
-- Release note lines: custom organization roles in `src/gato.config.ts` (`organizationRoles`, link to ADR-108); `OrgContext.memberRole`; `requirePermission`/`checkPermission`; the assignment rule (an organization admin can no longer hand out a role with permissions the admin lacks); `users.set-organization-role` and the role column for global admins; role fields of member events may now carry custom role names (subscribers and webhook receivers must accept any string); config checks that may fail an existing project: permission keys must be `<resource>.<action>` in lowercase kebab-case with a resource owned by one module, and role names in `modules.<module>.permissions` and `modules.<module>.access` must be built-in roles (unknown names were ignored before); an undeclared stored role now logs `ORGANIZATION_ROLE_UNKNOWN`; the dev console reason text fix.
+- Release note lines: custom organization roles in `src/gato.config.ts` (`organizationRoles`, link to ADR-108); `OrgContext.memberRole`; `requirePermission`/`checkPermission`; the assignment rule (an organization admin can no longer hand out a role with permissions the admin lacks; nobody, owners included, can assign `owner` through invitations or role changes, so ownership transfer waits for its own feature); `users.set-organization-role` and the role column for global admins; role fields of member events may now carry custom role names (subscribers and webhook receivers must accept any string); config checks that may fail an existing project: permission keys must be `<resource>.<action>` in lowercase kebab-case with a resource owned by one module, and role names in `modules.<module>.permissions` and `modules.<module>.access` must be built-in roles (unknown names were ignored before); an undeclared stored role now logs `ORGANIZATION_ROLE_UNKNOWN`; the dev console reason text fix.
 
 ### Behaviors
 

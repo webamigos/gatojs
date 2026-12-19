@@ -35,7 +35,7 @@ A reference project (a sales app built before GatoJS) uses better-auth `createAc
 1. A project declares up to 20 custom organization roles in `src/gato.config.ts`, each with a base (`member` or `admin`), a label for every project locale and a list of named permissions; `npm run dev` refuses an invalid declaration with a message that names the key.
 2. A member with a custom role gets everything their base role gets (module access, default permissions, better-auth member management) plus the listed permissions; nothing else changes for them.
 3. `can(context, key)` answers for custom roles; `requirePermission(key)` protects a page; commands keep `defineCommand({ permission })`; navigation items keep `permission`. The service-mode contract does not change.
-4. An owner may give any role; anyone else may give only a role whose permissions are a subset of their own, never `owner`, never a role marked `ownerOnly`, and may not change a member whose current role has permissions they lack. The rule runs on the server for every write path and the UI offers exactly what the server allows.
+4. Nobody gives the role `owner` in this stage (invitation or role change, UI or server). An owner may give any other declared role; anyone else may give only a role whose permissions are a subset of their own, never a role marked `ownerOnly`, and may not change a member whose current role has permissions they lack. The rule runs on the server for every write path and the UI offers exactly what the server allows.
 5. Invitations carry custom roles end to end (invite, sign-up by invitation, accept); global admins can set a member's organization role in the users panel, also with `MULTI_ORG=false`.
 6. A project with no `organizationRoles` behaves exactly as today. A stored role that is no longer declared acts as `member` and is reported (log warning, dev console), never as more.
 7. Role labels are translated in every project locale; built-in labels keep their keys (`organizations.role.<role>`) and stay overridable in `src/gato.messages.ts`.
@@ -49,7 +49,8 @@ A reference project (a sales app built before GatoJS) uses better-auth `createAc
 - A custom role with fewer permissions than its base (deny lists); D3.
 - Several roles per member (better-auth comma lists such as `admin,member`); one role per membership stays the rule.
 - Custom roles in module access lists (`roles`, `multiOrgRoles`) and in slot `roles`: these stay on built-in roles and a custom role passes them through its base; D6.
-- Ownership transfer and owner-based custom roles.
+- Ownership transfer or sharing: no invitation or role change assigns `owner` in this stage, neither in the UI nor on the server; making someone an owner is a separate, deliberate feature with its own confirmation (D9).
+- Owner-based custom roles.
 - Wildcard grants (`invoices.*`).
 
 ## Current state
@@ -206,9 +207,10 @@ Decided by:
 
 Alternatives: (a) one pure rule, `decideRoleAssignment`, used by every write path and by the UI pickers:
 - a global `admin`/`superadmin` may assign any declared role except `owner`, to anyone except an owner (users panel commands);
-- an `owner` may assign any declared role, including `owner` (better-auth's creator rule, unchanged);
+- an `owner` may assign any declared role except `owner` (stricter than better-auth, whose creator rule lets an owner grant `owner`; the guard hook refuses it first);
 - anyone else needs better-auth's `member:update` (or `invitation:create` for an invitation), which only `admin`-based roles have, and then may assign role R only if R is not `owner`, R is not `ownerOnly`, permissions(R) ⊆ permissions(own role), and, for a change, permissions(target's current role) ⊆ permissions(own role) (no demoting someone who can do more);
 - a requested name that is not declared, or a comma list, is refused (`INVALID_ORGANIZATION_ROLE`); a refused assignment returns `ROLE_NOT_ASSIGNABLE`;
+- so `owner` is never assignable through `decideRoleAssignment`, for any actor: the pickers never offer it and the server refuses it with `ROLE_NOT_ASSIGNABLE`. Transferring or sharing ownership is a non-goal of this stage;
 
 (b) only owners may assign custom roles; (c) rely on better-auth's checks only.
 
@@ -216,7 +218,9 @@ Recommendation: (a), because it closes the gap better-auth leaves (an admin coul
 
 Where it runs: a `before` hook on `/organization/invite-member` and `/organization/update-member-role` (the existing `orgRoleGuardPlugin`, extended to read the actor's and the target's membership), `users.invite` and the new `users.set-organization-role` (D13). The hook runs before better-auth writes, so a refusal leaves no row.
 
-Decided by:
+Owner role: `owner` cannot be assigned through invitations or role changes in this stage, neither in the UI nor on the server; transferring or sharing ownership is a separate, deliberate feature (Non-goals).
+
+Decided by: owner, 2026-12-19.
 
 ### D10. better-auth configuration
 
@@ -254,7 +258,7 @@ Decided by:
 
 ### D14. Events
 
-Alternatives: (a) role fields in core events become declared role names: `role` must be declared at emit time, `previousRole` is any single role name (it may be a removed role); (b) keep the three-value enum and send the base role; (c) send both `role` and `baseRole`.
+Alternatives: (a) role fields in core events become declared role names: `role` must be declared at emit time, `previousRole` is any string of at most 64 characters (it may be a removed role, a legacy value or an empty stored value, since an empty stored role acts as `member` (D8) and can still be changed); (b) keep the three-value enum and send the base role; (c) send both `role` and `baseRole`.
 
 Recommendation: (a), because audit logs and subscribers need the real role; (b) loses it; (c) can be added later without breaking anyone. Webhook receivers are told to ignore unknown enum values (webhooks spec), so new values are a compatible change; the release note says it, and if the webhooks module ships first, its payload snapshot records the widening as additive.
 
