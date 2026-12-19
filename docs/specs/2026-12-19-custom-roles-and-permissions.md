@@ -1,6 +1,6 @@
 # Custom organization roles and permissions (RBAC): spec
 
-Date: 2026-12-19 · Status: draft (open questions 1 to 8 wait for the owner; the plan assumes the recommended answers)
+Date: 2026-12-19 · Status: accepted by the owner on 2026-12-19 (open questions 1 to 8 answered with the recommended option)
 
 Plan: [`docs/plans/2026-12-19-custom-roles-and-permissions.md`](../plans/2026-12-19-custom-roles-and-permissions.md).
 
@@ -286,13 +286,15 @@ Decided by:
 
 ## Open questions
 
-Each has a recommendation; the plan assumes it. An answered question moves to Decisions with `Decided by`.
+None. The owner answered questions 1 to 8 on 2026-12-19, each with the recommended option:
 
-1. [open] Static roles in `src/gato.config.ts` now, dynamic per-organization roles later (D1)? Options: (a, Recommended) static now, dynamic as a separate spec once a project asks for it: one release, synchronous `can`, no new table; (b) dynamic now: a table, a roles editor, an async `can` in every caller, about twice the work and a new escalation surface; (c) both now: the sum of both.
-2. [open] What happens to a member whose stored role is no longer declared (D8)? Options: (a, Recommended) acts as `member`, warning in the log and dev console: nobody is locked out, nobody gains; (b) loses access to the organization until reassigned: safest, but a deploy can lock out a whole team; (c) the app refuses to start: forces cleanup before deploy, needs a database read at startup.
-3. [open] May a custom role have fewer permissions than its base (deny lists, D3)? Options: (a, Recommended) no, grants only; narrower roles are based on `member`: keeps the escalation rule a subset test; (b) yes: more expressive, but better-auth's own checks would still follow the base and contradict the deny.
-4. [open] May a non-owner change a member whose current role has permissions the actor lacks (D9)? Options: (a, Recommended) no: an admin cannot demote a finance admin; (b) yes, as better-auth allows today for non-owner roles: simpler, but lets an admin strip a more trusted colleague.
-5. [open] Users panel: add `users.set-organization-role` and a role column for global admins (D13)? Options: (a, Recommended) yes, in this plan: without it single-organization apps cannot change a role after the invitation; (b) later: custom roles are then usable only in multi-organization apps or at invitation time.
-6. [open] Custom role labels (D11)? Options: (a, Recommended) per-locale strings in `gato.config.ts`, required for every project locale; (b) message keys in a project module's i18n files: consistent with modules, but two files per role and a cross-file check.
-7. [open] Custom role names in module access lists and slot `roles` (D6)? Options: (a, Recommended) no, they pass through their base; pages narrow with `requirePermission`; (b) yes: finer module gating, but every list becomes a second place to grant access.
-8. [open] Event payloads (D14)? Options: (a, Recommended) role fields carry the declared role name (custom names appear) in the same release: audit and webhooks see the real role; (b) carry the base role and add `memberRole` later: no new values for receivers, but the audit log shows "member" for an accountant.
+1. Static roles in `src/gato.config.ts` now; dynamic per-organization roles later.
+2. A stored role that is no longer declared acts as `member`, with a log warning.
+3. No deny lists: a custom role is a base role plus extra grants.
+4. Only an owner may change a member who can do more than the actor.
+5. `users.set-organization-role` ships in this stage.
+6. Custom role labels live in the config, per locale.
+7. Module access lists stay on built-in roles.
+8. Member events carry the declared custom role name.
+
+Decided by: owner, 2026-12-19.

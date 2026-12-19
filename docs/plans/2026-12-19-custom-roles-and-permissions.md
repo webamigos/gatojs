@@ -2,7 +2,7 @@
 
 Spec: [`2026-12-19-custom-roles-and-permissions.md`](../specs/2026-12-19-custom-roles-and-permissions.md). Base: `main` at `38c14a12` (GatoJS 0.122.0, core 0.76.0, `packages/gato-cli` 0.37.0, `gatoFormat` 22, better-auth 1.7.30). Task mode: strict (the GatoJS repository has `gato/gato.json`; `npm run task:mode` prints `strict`).
 
-**This plan assumes the recommended answers to the spec's open questions 1 to 8; revisit it after the owner answers.** In short: static roles in `src/gato.config.ts` (no database roles), undeclared stored roles act as `member`, grants only (no deny lists), a non-owner cannot change a member who can do more, a new `users.set-organization-role` command for global admins, per-locale labels in the config, module access lists stay on built-in roles, event role fields carry the declared role name. A different answer to question 1 replaces this plan; a different answer to 2 to 8 changes the task named in the question's decision (D8 → T2, D3 → T1, D9 → T4, D13 → T6 and T7, D11 → T1 and T7, D6 → T1, D14 → T3).
+**The owner answered the spec's open questions 1 to 8 on 2026-12-19 with the recommended options, which this plan follows.** In short: static roles in `src/gato.config.ts` (no database roles), undeclared stored roles act as `member`, grants only (no deny lists), a non-owner cannot change a member who can do more, a new `users.set-organization-role` command for global admins, per-locale labels in the config, module access lists stay on built-in roles, event role fields carry the declared role name. A different answer to question 1 replaces this plan; a different answer to 2 to 8 changes the task named in the question's decision (D8 → T2, D3 → T1, D9 → T4, D13 → T6 and T7, D11 → T1 and T7, D6 → T1, D14 → T3).
 
 Integration branch: `feat/rbac`, created from `origin/main` before T1. Every task is one branch and one PR into `feat/rbac`; versions are bumped once, in T10, which opens the PR from `feat/rbac` to `main`.
 
@@ -618,7 +618,7 @@ ADRs: ADR-108 (new), ADR-08 and ADR-05 amendments, all in T9.
 
 ## Open questions
 
-Spec open questions 1 to 8 are open; this plan assumes the recommended answers (see the top). Plan-specific:
+Spec open questions 1 to 8 were answered by the owner on 2026-12-19 (recommended options). Plan-specific:
 
 1. [open] Should T6 and T7 ship in this release, or should a first release stop at T1 to T5 plus T8 (custom roles usable through `can()` and invitations from the members screen only)? Recommendation: ship them together, because without T6 a single-organization app cannot change a role after the invitation, which is the reference project's shape.
 2. [open] Should `users.set-organization-role` be `stable` or `experimental` in the extension-point catalog? Recommendation: `experimental` for the first release, like other new commands, so its error codes may still change.
