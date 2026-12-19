@@ -39,10 +39,10 @@ const EXPECTED: Record<string, { en: string; pl: string }> = {
 
 describe("social sign-in messages", () => {
   it.each(Object.entries(EXPECTED))("has %s in English", (key, texts) => {
-    expect((authEn as Record<string, string>)[key]).toBe(texts.en);
+    expect((authEn as unknown as Record<string, unknown>)[key]).toBe(texts.en);
   });
 
   it.each(Object.entries(EXPECTED))("has %s in Polish", (key, texts) => {
-    expect((authPl as Record<string, string>)[key]).toBe(texts.pl);
+    expect((authPl as unknown as Record<string, unknown>)[key]).toBe(texts.pl);
   });
 });

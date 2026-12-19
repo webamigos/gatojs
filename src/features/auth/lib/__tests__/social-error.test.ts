@@ -8,8 +8,13 @@ const providers = [
   { id: "gitlab", label: "GitLab" },
 ];
 
-function message(error: unknown, provider: unknown = "google") {
-  return socialErrorMessage({ error, provider, providers });
+function message(...args: [error: unknown, provider?: unknown]) {
+  const [error, provider] = args;
+  return socialErrorMessage({
+    error,
+    provider: args.length > 1 ? provider : "google",
+    providers,
+  });
 }
 
 describe("socialErrorMessage", () => {
