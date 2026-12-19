@@ -4,11 +4,16 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
+import { socialErrorFromSearchParams } from "@/features/auth/lib/social-page-error";
 import { OverridableSignInForm } from "@/features/auth/components/overridable-forms";
 
 interface SignInPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{
+    next?: string | string[];
+    error?: string | string[];
+    provider?: string | string[];
+  }>;
 }
 
 export default async function SignInPage({
@@ -17,12 +22,14 @@ export default async function SignInPage({
 }: SignInPageProps) {
   const { locale } = await params;
   const viewer = authPageViewer();
-  const { next: rawNext } = await searchParams;
+  const query = await searchParams;
+  const rawNext = query.next;
   const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
   return (
     <OverridableSignInForm
       viewer={viewer}
       next={next}
+      error={socialErrorFromSearchParams(query)}
       signUpOpen={env.AUTH_PUBLIC_SIGNUP}
       slots={{
         header: hasVisibleContributions("auth.sign-in.header") ? (

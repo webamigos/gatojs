@@ -1,4 +1,5 @@
 import { redirect } from "@/i18n/routing";
+import { socialErrorFromSearchParams } from "@/features/auth/lib/social-page-error";
 import { OverridableSignUpForm } from "@/features/auth/components/overridable-forms";
 import { Slot } from "@/shared/components/slot";
 import {
@@ -9,7 +10,11 @@ import { env } from "@/env";
 
 interface SignUpPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ invitationId?: string | string[] }>;
+  searchParams: Promise<{
+    invitationId?: string | string[];
+    error?: string | string[];
+    provider?: string | string[];
+  }>;
 }
 
 export default async function SignUpPage({
@@ -18,7 +23,8 @@ export default async function SignUpPage({
 }: SignUpPageProps) {
   const { locale } = await params;
   const viewer = authPageViewer();
-  const { invitationId } = await searchParams;
+  const query = await searchParams;
+  const { invitationId } = query;
   const invitation = Array.isArray(invitationId)
     ? invitationId[0]
     : invitationId;
@@ -31,6 +37,7 @@ export default async function SignUpPage({
     <OverridableSignUpForm
       viewer={viewer}
       invitationId={invitation}
+      error={socialErrorFromSearchParams(query)}
       slots={{
         header: hasVisibleContributions("auth.sign-up.header") ? (
           <Slot

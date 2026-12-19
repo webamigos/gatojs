@@ -22,13 +22,19 @@ import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import { signUpSchema, type SignUpValues } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MethodsSection } from "./methods-section";
+import {
+  useSocialErrorToast,
+  type SocialErrorProp,
+} from "./use-social-error-toast";
 
 export interface SignUpFormProps {
   invitationId?: string;
   slots?: AuthFormSlots;
+  error?: SocialErrorProp;
 }
 
-export function SignUpForm({ invitationId, slots }: SignUpFormProps) {
+export function SignUpForm({ invitationId, slots, error }: SignUpFormProps) {
+  useSocialErrorToast(error);
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");

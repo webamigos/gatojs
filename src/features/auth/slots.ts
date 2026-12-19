@@ -1,4 +1,9 @@
-import { defineSlot, type SlotDefinition } from "@/shared/lib/modules/slots";
+import {
+  defineContribution,
+  defineSlot,
+  type SlotContribution,
+  type SlotDefinition,
+} from "@/shared/lib/modules/slots";
 
 declare module "@/shared/lib/modules/slots" {
   interface SlotContextMap {
@@ -31,4 +36,12 @@ export const slotDefinitions: SlotDefinition[] = [
   defineSlot("auth.reset-password.header", { kind: "server" }),
   defineSlot("auth.reset-password.footer", { kind: "server" }),
   defineSlot("auth.methods", { kind: "server" }),
+];
+
+export const slots: SlotContribution[] = [
+  defineContribution("auth.methods", {
+    id: "auth.social-providers",
+    priority: 10,
+    component: () => import("./components/social-providers-contribution"),
+  }),
 ];
