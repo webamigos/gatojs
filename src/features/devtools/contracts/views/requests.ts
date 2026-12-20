@@ -13,9 +13,49 @@ import {
 export type RequestDetail =
   { kind: "route"; route: string } | { kind: "action"; id: string };
 
+export type RequestTone =
+  | "info"
+  | "success"
+  | "warning"
+  | "destructive"
+  | "secondary"
+  | "violet"
+  | "cyan"
+  | "outline";
+
+const METHOD_TONES: Record<string, RequestTone> = {
+  GET: "info",
+  POST: "success",
+  PUT: "warning",
+  PATCH: "warning",
+  DELETE: "destructive",
+};
+
+const KIND_TONES: Record<string, RequestTone> = {
+  query: "cyan",
+  command: "violet",
+  event: "info",
+  permission: "success",
+  "tenant-scope": "warning",
+  log: "secondary",
+};
+
+export function methodTone(method: string): RequestTone {
+  return Object.hasOwn(METHOD_TONES, method.toUpperCase())
+    ? METHOD_TONES[method.toUpperCase()]
+    : "secondary";
+}
+
+export function kindTone(kind: string): RequestTone {
+  return Object.hasOwn(KIND_TONES, kind) ? KIND_TONES[kind] : "outline";
+}
+
 export interface RequestRow {
   seq: number;
   requestId: string | null;
+  method: string;
+  path: string;
+  commandKey: string | null;
   title: string;
   status: string | null;
   duration: string | null;
@@ -60,17 +100,20 @@ function firstCommandKeys(entries: DevtoolsEntry[]): Map<string, string> {
   );
 }
 
-function titleOf(
+function commandKeyOf(
   entry: DevtoolsEntry,
   commandKeys: Map<string, string>,
-): string {
+): string | null {
   const data = dataOf<RequestEntryData>(entry);
-  const base = `${data.method} ${data.path}`;
   if (data.type !== "action" || entry.requestId === null) {
-    return base;
+    return null;
   }
-  const key = commandKeys.get(entry.requestId);
-  return key === undefined ? base : `${base} · ${key}`;
+  return commandKeys.get(entry.requestId) ?? null;
+}
+
+function titleOf(data: RequestEntryData, commandKey: string | null): string {
+  const base = `${data.method} ${data.path}`;
+  return commandKey === null ? base : `${base} · ${commandKey}`;
 }
 
 export function requestRow(
@@ -81,6 +124,9 @@ export function requestRow(
     return {
       seq: entry.seq,
       requestId: entry.requestId,
+      method: "",
+      path: "",
+      commandKey: null,
       title: entry.data.preview,
       status: null,
       duration: formatDuration(entry.durationMs),
@@ -89,10 +135,14 @@ export function requestRow(
     };
   }
   const data = dataOf<RequestEntryData>(entry);
+  const commandKey = commandKeyOf(entry, commandKeys);
   return {
     seq: entry.seq,
     requestId: entry.requestId,
-    title: titleOf(entry, commandKeys),
+    method: data.method,
+    path: data.path,
+    commandKey,
+    title: titleOf(data, commandKey),
     status: data.status === null ? null : String(data.status),
     duration: formatDuration(entry.durationMs),
     detail: requestDetail(data),

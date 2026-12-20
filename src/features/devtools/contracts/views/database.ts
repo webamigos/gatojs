@@ -22,6 +22,7 @@ export type DatabaseBadge =
 export interface DatabaseRow {
   seq: number;
   title: string;
+  sql: string | null;
   duration: string | null;
   detail: string | null;
   badges: DatabaseBadge[];
@@ -47,6 +48,7 @@ function tenantScopeRow(entry: DevtoolsEntry): DatabaseRow {
   return {
     seq: entry.seq,
     title: `${data.model}.${data.operation}`,
+    sql: null,
     duration: null,
     detail: data.reason,
     badges: [data.outcome],
@@ -66,6 +68,7 @@ function sqlRow(entry: DevtoolsEntry, hints: QueryHint[]): DatabaseRow {
   return {
     seq: entry.seq,
     title: data.sql,
+    sql: data.sql,
     duration: formatDuration(data.durationMs),
     detail: null,
     badges,
