@@ -77,12 +77,16 @@ const DATABASE_URL_PROBLEM =
   "expected a postgresql:// URL with a host and a database name";
 const POSTGRES_PROTOCOLS = new Set(["postgres:", "postgresql:"]);
 const DATABASE_URL_FORBIDDEN = /[\s"'\\#$`]/;
+const DATABASE_URL_ENCODING_HINT =
+  "percent-encode special characters in the URL (for example $ as %24, # as %23)";
 
 export function databaseUrlError(value: string): string | null {
+  if (DATABASE_URL_FORBIDDEN.test(value)) {
+    return DATABASE_URL_ENCODING_HINT;
+  }
   const url = URL.parse(value);
   if (
     url === null ||
-    DATABASE_URL_FORBIDDEN.test(value) ||
     !POSTGRES_PROTOCOLS.has(url.protocol) ||
     url.hostname === "" ||
     url.pathname.length <= 1
