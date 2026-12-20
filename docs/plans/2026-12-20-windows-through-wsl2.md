@@ -1,6 +1,6 @@
 # Windows: WSL2 now, native later (DEV-1084)
 
-Status: in progress (branch `fix/dev-1084-windows-wsl`, one PR to main). Task mode: strict.
+Status: done in one PR (branch `fix/dev-1084-windows-wsl`). Task mode: strict.
 
 **Why (audit 2026-12-19).** On native Windows `create-gato-app` spawns `npm`/`npx` without a shell. Since Node's 2024
 security fix, `.cmd` files can't be spawned that way, so the run fails with `npm install failed: spawn npm ENOENT`, and the
