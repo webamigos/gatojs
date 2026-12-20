@@ -197,6 +197,25 @@ describe("organizationRolesProblems on a role's base", () => {
   });
 });
 
+describe("organizationRolesProblems on a role's ownerOnly flag", () => {
+  it.each([
+    ['the string "true"', "true" as unknown as RoleDeclaration["ownerOnly"]],
+    ["false", false as unknown as RoleDeclaration["ownerOnly"]],
+  ])("rejects ownerOnly set to %s", (_label, ownerOnly) => {
+    expect(problemsOf(withAccountant({ ownerOnly }))).toEqual([
+      "organizationRoles.accountant.ownerOnly: must be true or left out",
+    ]);
+  });
+
+  it("accepts ownerOnly set to true", () => {
+    expect(problemsOf(withAccountant({ ownerOnly: true }))).toEqual([]);
+  });
+
+  it("accepts a role without ownerOnly", () => {
+    expect(problemsOf(withRoles({ accountant }))).toEqual([]);
+  });
+});
+
 describe("organizationRolesProblems on a role's permissions", () => {
   it("rejects a permission no module declares", () => {
     expect(

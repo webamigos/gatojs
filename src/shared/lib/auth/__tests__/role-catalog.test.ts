@@ -149,6 +149,20 @@ describe("buildRoleCatalog under config F", () => {
     });
   });
 
+  it.each(["owner", "admin", "member"])(
+    "describes the built-in role %s as built in, its own base and not owner only",
+    (name) => {
+      const role = catalogF().roles.find((entry) => entry.name === name);
+
+      expect(role).toMatchObject({
+        name,
+        base: name,
+        builtIn: true,
+        ownerOnly: false,
+      });
+    },
+  );
+
   it("gives an undeclared name an empty permission set", () => {
     expect(rolePermissions(catalogF(), "gone")).toEqual(new Set());
   });
