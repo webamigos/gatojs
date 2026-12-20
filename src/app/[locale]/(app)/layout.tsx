@@ -47,6 +47,7 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
   const accessContext = {
     userRole: orgContext.userRole,
     orgRole: orgContext.orgRole,
+    memberRole: orgContext.memberRole,
     multiOrg,
   };
   const switchableOrganizations = await getSwitchableOrganizationsQuery();

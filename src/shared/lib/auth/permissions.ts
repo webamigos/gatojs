@@ -113,14 +113,16 @@ export function canAccessPath(path: string, context: AccessContext): boolean {
   return moduleDef !== null && canAccessModule(moduleDef, context);
 }
 
+export function permissionModule(key: string): ModuleDef | null {
+  return (
+    registry.find((moduleDef) =>
+      Object.hasOwn(moduleDef.permissions ?? {}, key),
+    ) ?? null
+  );
+}
+
 function declaredPermission(key: string): ModulePermission | null {
-  for (const moduleDef of registry) {
-    const permissions = moduleDef.permissions ?? {};
-    if (Object.hasOwn(permissions, key)) {
-      return permissions[key] ?? null;
-    }
-  }
-  return null;
+  return permissionModule(key)?.permissions?.[key] ?? null;
 }
 
 function roleGrants(
@@ -161,6 +163,13 @@ function decidePermission(
     return { allowed: true, reason: "role-grant" };
   }
   return { allowed: false, reason: "default-roles" };
+}
+
+export function decidePermissionKey(
+  context: PermissionContext,
+  key: string,
+): ModuleDecision {
+  return decidePermission(context, key, declaredPermission(key));
 }
 
 export function can(context: PermissionContext, key: string): boolean {
