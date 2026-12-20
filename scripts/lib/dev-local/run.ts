@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { confirmReset, parseArgs } from "./args";
 import { composeProjectName } from "./compose-project";
-import { prepareEnv } from "./env-file";
-import { pickPorts } from "./ports";
+import { prepareEnv, writeComposeProjectName } from "./env-file";
+import { composePorts, pickPorts } from "./ports";
 import { schemaCommand } from "./schema";
 import {
   hasWorker,
@@ -22,6 +22,7 @@ export type DevLocalDeps = {
   slug: string;
   env: Record<string, string | undefined>;
   isFree: (port: number) => Promise<boolean>;
+  dockerRunning: () => Promise<boolean>;
   compose: (args: string[], env?: Record<string, string>) => Promise<number>;
   schema: (args: string[]) => Promise<number>;
   start: (children: Child[]) => Promise<number>;
@@ -30,8 +31,11 @@ export type DevLocalDeps = {
   error: (message: string) => void;
 };
 
-const DOCKER_FAILURE =
-  "Docker is not running or Compose failed: start Docker and run the command again";
+const DOCKER_NOT_RUNNING =
+  "Docker is not running: start Docker and run the command again.";
+
+const COMPOSE_FAILURE =
+  "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.";
 
 function readEnvFile(root: string): Record<string, string> {
   const source = [".env", ".env.example"]
@@ -50,16 +54,35 @@ function listMigrations(root: string): string[] {
     .map((entry) => entry.name);
 }
 
+function projectConfigured(env: Record<string, string | undefined>): boolean {
+  return (
+    env.COMPOSE_PROJECT_NAME !== undefined && env.COMPOSE_PROJECT_NAME !== ""
+  );
+}
+
+function mergedEnv(deps: DevLocalDeps): Record<string, string | undefined> {
+  return { ...readEnvFile(deps.root), ...deps.env };
+}
+
 async function up(deps: DevLocalDeps, project: string): Promise<number> {
+  if (!(await deps.dockerRunning())) {
+    deps.error(DOCKER_NOT_RUNNING);
+    return 1;
+  }
   const state = JSON.parse(
     readFileSync(join(deps.root, ".gato/state.json"), "utf8"),
   ) as ModuleState;
   const modules = installedModules(state);
-  const fileEnv = readEnvFile(deps.root);
-  const merged = { ...fileEnv, ...deps.env };
+  const merged = mergedEnv(deps);
   const services = servicesFor(modules, merged);
-  const ports = await pickPorts(merged, services, deps.isFree);
-  prepareEnv(deps.root, ports);
+  const reusing = projectConfigured(merged);
+  const ports = reusing
+    ? composePorts(merged, services)
+    : await pickPorts(merged, services, deps.isFree);
+  if (!reusing) {
+    prepareEnv(deps.root, ports);
+    writeComposeProjectName(deps.root, project);
+  }
 
   const composeEnv = Object.fromEntries(
     Object.entries(ports).map(([key, value]) => [key, String(value)]),
@@ -69,7 +92,7 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
     composeEnv,
   );
   if (composeCode !== 0) {
-    deps.error(DOCKER_FAILURE);
+    deps.error(COMPOSE_FAILURE);
     return 1;
   }
 
@@ -128,7 +151,7 @@ export async function runDevLocal(
 ): Promise<number> {
   try {
     const args = parseArgs(argv);
-    const project = composeProjectName(deps.slug);
+    const project = composeProjectName(deps.slug, mergedEnv(deps));
     if (args.mode === "down") {
       return await deps.compose(["-p", project, "down"]);
     }

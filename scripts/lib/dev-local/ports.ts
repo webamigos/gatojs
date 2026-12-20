@@ -12,16 +12,19 @@ export type Ports = Partial<Record<PortKey, number>>;
 
 const MAX_PORT = 65535;
 
-const serviceKeys: Record<string, { key: PortKey; base: number }[]> = {
-  db: [{ key: "DB_PORT", base: 5470 }],
+const serviceKeys: Record<
+  string,
+  { key: PortKey; base: number; composeDefault: number }[]
+> = {
+  db: [{ key: "DB_PORT", base: 5470, composeDefault: 5432 }],
   mail: [
-    { key: "MAILPIT_UI_PORT", base: 8045 },
-    { key: "MAILPIT_SMTP_PORT", base: 1045 },
+    { key: "MAILPIT_UI_PORT", base: 8045, composeDefault: 8025 },
+    { key: "MAILPIT_SMTP_PORT", base: 1045, composeDefault: 1025 },
   ],
-  redis: [{ key: "REDIS_PORT", base: 6390 }],
+  redis: [{ key: "REDIS_PORT", base: 6390, composeDefault: 6379 }],
   minio: [
-    { key: "MINIO_PORT", base: 9020 },
-    { key: "MINIO_CONSOLE_PORT", base: 9021 },
+    { key: "MINIO_PORT", base: 9020, composeDefault: 9000 },
+    { key: "MINIO_CONSOLE_PORT", base: 9021, composeDefault: 9001 },
   ],
 };
 
@@ -76,6 +79,19 @@ export async function pickPorts(
     }
     ports[key] = port;
     used.add(port);
+  }
+  return ports;
+}
+
+export function composePorts(
+  env: Record<string, string | undefined>,
+  services: string[],
+): Ports {
+  const ports: Ports = {};
+  for (const { key, composeDefault } of services.flatMap(
+    (service) => serviceKeys[service] ?? [],
+  )) {
+    ports[key] = existingPort(key, env[key]) ?? composeDefault;
   }
   return ports;
 }

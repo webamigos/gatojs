@@ -75,6 +75,7 @@ runDevLocal(process.argv.slice(2), {
   slug: project.slug,
   env: process.env,
   isFree: isPortFree,
+  dockerRunning: async () => (await runToExit("docker", ["info"])) === 0,
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
   schema: (args) => runToExit("npx", args),
   start: startChildren,

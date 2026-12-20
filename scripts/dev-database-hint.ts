@@ -31,11 +31,16 @@ export function databaseTarget(url: string | undefined): DatabaseTarget | null {
 export function devDatabaseHint(
   target: DatabaseTarget | null,
   reachable: boolean,
+  composeProject: string | undefined,
 ): string | null {
   if (target === null || reachable) {
     return null;
   }
-  return `No database at ${target.host}:${target.port} (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local`;
+  const where = `No database at ${target.host}:${target.port} (DATABASE_URL in .env).`;
+  if (composeProject !== undefined && composeProject !== "") {
+    return `${where} Start it with: docker compose up -d db`;
+  }
+  return `${where} Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local`;
 }
 
 export function probePort(
@@ -67,7 +72,11 @@ export async function main(deps: MainDeps): Promise<number> {
     if (target === null) {
       return 0;
     }
-    const hint = devDatabaseHint(target, await deps.probe(target));
+    const hint = devDatabaseHint(
+      target,
+      await deps.probe(target),
+      deps.env.COMPOSE_PROJECT_NAME,
+    );
     if (hint !== null) {
       deps.error(hint);
     }
