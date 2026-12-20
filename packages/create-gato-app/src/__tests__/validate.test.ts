@@ -234,21 +234,21 @@ const PERCENT_ENCODE_MESSAGE =
 
 describe("databaseUrlError: characters that need percent-encoding", () => {
   it.each([
-    "postgresql://u:pa$s@h/app",
-    'postgresql://u:p"q@h/app',
-    "postgresql://u:p'q@h/app",
-    "postgresql://u:p\\q@h/app",
-    "postgresql://u:p`q@h/app",
+    "postgresql://us$er@h/app",
+    'postgresql://u"q@h/app',
+    "postgresql://u'q@h/app",
+    "postgresql://u\\q@h/app",
+    "postgresql://u`q@h/app",
     "postgresql://h/app#x",
     "postgresql://h/app name",
-    "postgresql://u:p\tq@h/app",
-    "postgresql://u:p\nq@h/app",
+    "postgresql://u\tq@h/app",
+    "postgresql://u\nq@h/app",
   ])("%j is rejected with the percent-encode message", (value) => {
     expect(databaseUrlError(value)).toBe(PERCENT_ENCODE_MESSAGE);
   });
 
-  it("a percent-encoded $ in the password is valid", () => {
-    expect(databaseUrlError("postgresql://u:pa%24s@h/app")).toBeNull();
+  it("a percent-encoded $ in the user name is valid", () => {
+    expect(databaseUrlError("postgresql://us%24er@h/app")).toBeNull();
   });
 
   test.prop([
@@ -256,11 +256,11 @@ describe("databaseUrlError: characters that need percent-encoding", () => {
     fc.constantFrom(" ", "\t", "\n", '"', "'", "\\", "#", "$", "`"),
     fc.stringMatching(/^[A-Za-z0-9]{0,10}$/),
   ])(
-    "a password with any character that needs encoding is rejected with the percent-encode message",
+    "a user name with any character that needs encoding is rejected with the percent-encode message",
     (before, special, after) => {
       expect(
         databaseUrlError(
-          `postgresql://user:${before}${special}${after}@db.example.com:5432/app`,
+          `postgresql://${before}${special}${after}@db.example.com:5432/app`,
         ),
       ).toBe(PERCENT_ENCODE_MESSAGE);
     },

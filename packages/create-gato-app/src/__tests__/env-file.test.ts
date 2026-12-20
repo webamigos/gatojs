@@ -453,11 +453,11 @@ describe("wizardEnvValues: database and Redis", () => {
   it("an own database and a Redis URL write DATABASE_URL and REDIS_URL", () => {
     expect(
       databaseValues(
-        { kind: "own", url: "postgresql://u:p@h:5433/app" },
+        { kind: "own", url: "postgresql://app_user@h:5433/app" },
         "redis://r:6380",
       ),
     ).toStrictEqual({
-      DATABASE_URL: "postgresql://u:p@h:5433/app",
+      DATABASE_URL: "postgresql://app_user@h:5433/app",
       REDIS_URL: "redis://r:6380",
     });
   });
@@ -489,12 +489,12 @@ describe("wizardEnvValues: database and Redis", () => {
         suffix: "abc9ad",
         storage: null,
         mail: MAILPIT,
-        database: { kind: "own", url: "postgresql://u:p@h:5433/app" },
+        database: { kind: "own", url: "postgresql://app_user@h:5433/app" },
         redisUrl: null,
       }),
     );
     expect(
       written.split("\n").filter((line) => line.startsWith("DATABASE_URL=")),
-    ).toEqual(["DATABASE_URL=postgresql://u:p@h:5433/app"]);
+    ).toEqual(["DATABASE_URL=postgresql://app_user@h:5433/app"]);
   });
 });

@@ -50,15 +50,15 @@ is not running (invitations and password resets fail silently), and the `predev`
 
 ### Behaviors (T1)
 
-1. `parseArgs(["app", "--database", "own", "--database-url", "postgresql://u:p@db.example.com:5433/app"])` → `database: "own"`,
+1. `parseArgs(["app", "--database", "own", "--database-url", "postgresql://app_user@db.example.com:5433/app"])` → `database: "own"`,
    `databaseUrl` that URL; `["app", "--database-url", "postgresql://localhost/app"]` → `database: "own"`;
    `["app", "--database", "docker", "--database-url", "postgresql://localhost/app"]` → throws `--database-url needs --database own`;
    `["app", "--database", "mysql"]` → throws `--database: use docker or own`; `--database-url http://x/app` → throws the URL message;
    `["app", "--database", "own", "--skip-docker", "--setup"]` → no error.
 2. `databaseUrlError`: `postgresql://localhost:5432/app` → null; `postgres://u@h/app` → null;
    `postgresql://localhost:5432/` → message; `postgresql:///app` → message; `mysql://h/app` → message; `nonsense` → message;
-   `postgresql://u:pa$s@h/app`, `postgresql://h/app#x`, `postgresql://h/app name` (and each of the other refused characters)
-   → the percent-encode message; `postgresql://u:pa%24s@h/app` → null. Prompt answers are trimmed (`" <url> "` is valid and
+   `postgresql://us$er@h/app`, `postgresql://h/app#x`, `postgresql://h/app name` (and each of the other refused characters)
+   → the percent-encode message; `postgresql://us%24er@h/app` → null. Prompt answers are trimmed (`" <url> "` is valid and
    stored without the spaces; `"   "` takes the default); the same for the Redis prompt.
 3. Fake prompter, slug `my-app`, database `own`, URL left empty → `Answers.database` is
    `{ kind: "own", url: "postgresql://postgres:postgres@localhost:5432/my_app" }`; the mail select's `initialValue` is `console`.
@@ -67,7 +67,7 @@ is not running (invitations and password resets fail silently), and the `predev`
    throws `--mail-provider smtp with --database own needs --smtp-host`.
 6. Own database with `jobs` chosen, Redis answer empty → `redisUrl: "redis://localhost:6379"`; answer `ftp://x` → invalid;
    without `jobs` → `redisUrl: null` and no Redis question; Docker with `jobs` → no Redis question.
-7. `wizardEnvValues` with own `postgresql://u:p@h:5433/app` and redis `redis://r:6380` → contains `DATABASE_URL` and `REDIS_URL` with those values;
+7. `wizardEnvValues` with own `postgresql://app_user@h:5433/app` and redis `redis://r:6380` → contains `DATABASE_URL` and `REDIS_URL` with those values;
    docker → no `DATABASE_URL` key.
 8. Wizard run, own database, setup, install ok, migrate ok: no `docker` spawn at all; `npx prisma migrate dev --name init` and
    `admin:create` spawned; `.env` has `DATABASE_URL=<url>` and `MAIL_PROVIDER=console`; outro starts with `Done:`; next steps

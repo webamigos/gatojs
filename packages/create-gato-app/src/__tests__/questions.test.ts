@@ -2033,7 +2033,7 @@ const MY_APP_DEFAULT_URL =
   "postgresql://postgres:postgres@localhost:5432/my_app";
 const ACME_DEFAULT_URL =
   "postgresql://postgres:postgres@localhost:5432/acme_shop";
-const OWN_URL = "postgresql://u:p@db.example.com:5433/app";
+const OWN_URL = "postgresql://app_user@db.example.com:5433/app";
 
 const DATABASE_QUIET: Partial<CreateCliArgs> = {
   ...QUIET,
@@ -2540,7 +2540,7 @@ describe("collectAnswers: trimming the database URL answer", () => {
       {
         method: "text",
         message: M_DATABASE_URL,
-        answer: "  postgresql://u:p@db.example.com:5433/app  ",
+        answer: "  postgresql://app_user@db.example.com:5433/app  ",
       },
       MAIL_CONSOLE_RULE,
       OWN_SETUP_YES,
@@ -2548,7 +2548,7 @@ describe("collectAnswers: trimming the database URL answer", () => {
     await expect(answers).resolves.toMatchObject({
       database: {
         kind: "own",
-        url: "postgresql://u:p@db.example.com:5433/app",
+        url: "postgresql://app_user@db.example.com:5433/app",
       },
     });
   });

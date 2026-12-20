@@ -1286,12 +1286,12 @@ describe("parseCliArgs: --database and --database-url", () => {
         "--database",
         "own",
         "--database-url",
-        "postgresql://u:p@db.example.com:5433/app",
+        "postgresql://app_user@db.example.com:5433/app",
       ]),
     ).toMatchObject({
       target: "app",
       database: "own",
-      databaseUrl: "postgresql://u:p@db.example.com:5433/app",
+      databaseUrl: "postgresql://app_user@db.example.com:5433/app",
     });
   });
 
@@ -1469,7 +1469,7 @@ describe("USAGE: --database and --setup", () => {
 describe("parseCliArgs: --database-url with characters that need percent-encoding", () => {
   it("rejects a $ in the password with the percent-encode message", () => {
     expect(() =>
-      parseCliArgs(["app", "--database-url", "postgresql://u:pa$s@h/app"]),
+      parseCliArgs(["app", "--database-url", "postgresql://us$er@h/app"]),
     ).toThrow(
       new Error(
         "--database-url: percent-encode special characters in the URL (for example $ as %24, # as %23)",
@@ -1479,10 +1479,10 @@ describe("parseCliArgs: --database-url with characters that need percent-encodin
 
   it("accepts the percent-encoded password", () => {
     expect(
-      parseCliArgs(["app", "--database-url", "postgresql://u:pa%24s@h/app"]),
+      parseCliArgs(["app", "--database-url", "postgresql://us%24er@h/app"]),
     ).toMatchObject({
       database: "own",
-      databaseUrl: "postgresql://u:pa%24s@h/app",
+      databaseUrl: "postgresql://us%24er@h/app",
     });
   });
 });
