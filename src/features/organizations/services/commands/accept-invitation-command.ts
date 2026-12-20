@@ -57,11 +57,15 @@ async function acceptInvitation(
 
   let organizationId: string;
   try {
-    const accepted = await auth.api.acceptInvitation({
-      headers: requestHeaders,
-      body: { invitationId },
-    });
-    forgetRequestAuth();
+    let accepted: Awaited<ReturnType<typeof auth.api.acceptInvitation>>;
+    try {
+      accepted = await auth.api.acceptInvitation({
+        headers: requestHeaders,
+        body: { invitationId },
+      });
+    } finally {
+      forgetRequestAuth();
+    }
     const acceptedOrganizationId = accepted?.invitation?.organizationId;
     if (!acceptedOrganizationId) {
       return failure(ACCEPT_FAILED);
@@ -76,13 +80,15 @@ async function acceptInvitation(
   }
 
   try {
-    await auth.api.setActiveOrganization({
-      headers: requestHeaders,
-      body: { organizationId },
-    });
-    forgetRequestAuth();
+    try {
+      await auth.api.setActiveOrganization({
+        headers: requestHeaders,
+        body: { organizationId },
+      });
+    } finally {
+      forgetRequestAuth();
+    }
   } catch (error) {
-    forgetRequestAuth();
     logger.error("[ORG] Failed to set active organization", {
       organizationId,
       userId,
