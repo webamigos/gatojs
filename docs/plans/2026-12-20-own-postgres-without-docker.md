@@ -1,13 +1,13 @@
 # create-gato-app: "my own PostgreSQL" without Docker (DEV-1080)
 
-Status: in progress (branch `feat/dev-1080-own-postgres`, one PR to main). Task mode: strict.
+Status: done in one PR (branch `feat/dev-1080-own-postgres`). Task mode: strict.
 
 **Why (owner question and audit, 2026-12-19).** Users without Docker can run GatoJS on their own PostgreSQL (checked: with
 `DATABASE_URL` changed and `MAIL_PROVIDER=console`, `prisma migrate dev`, `admin:create`, `npm run dev` and sign-in work).
 Today that path is the hidden `--skip-docker` flag, the run never migrates, the default `SMTP_URL` points to a mailpit that
 is not running (invitations and password resets fail silently), and the `predev` hint only says `npm run dev:local`.
 
-**Versions:** create-gato-app 0.6.7; core patch 0.76.5 (T2 changes `scripts/dev-database-hint.ts`; #554 takes 0.76.4).
+**Versions:** create-gato-app 0.6.7; core 0.76.5 (T2 changes `scripts/dev-database-hint.ts`).
 
 ## T1. The wizard asks Docker or own PostgreSQL
 
