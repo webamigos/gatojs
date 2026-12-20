@@ -232,13 +232,24 @@ describe("coreEvents", () => {
       ).toBe(true);
     });
 
-    it("rejects a previousRole outside the organization roles", () => {
+    it("accepts a previousRole that is not a declared role, since a stored role may have been removed", () => {
       expect(
         accepts("organizations.member-role-changed", {
           memberId: "m1",
           userId: "u2",
           previousRole: "guest",
           role: "admin",
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects a role outside the declared organization roles", () => {
+      expect(
+        accepts("organizations.member-role-changed", {
+          memberId: "m1",
+          userId: "u2",
+          previousRole: "member",
+          role: "guest",
         }),
       ).toBe(false);
     });
