@@ -291,20 +291,6 @@ function gatoJsonWhat(version: string): string {
   return `gato/gato.json of GatoJS v${version}`;
 }
 
-export async function fetchKitGatoJson(input: {
-  fetch: FetchLike;
-  token: string | null;
-  version: string;
-}): Promise<unknown> {
-  return fetchContentsJson({
-    fetch: input.fetch,
-    token: input.token,
-    url: gatoJsonUrl(input.version),
-    what: gatoJsonWhat(input.version),
-    unexpected: `GitHub returned an unexpected gato/gato.json for GatoJS v${input.version}`,
-  });
-}
-
 export async function fetchKitGatoJsonIfReadable(input: {
   fetch: FetchLike;
   token: string | null;
