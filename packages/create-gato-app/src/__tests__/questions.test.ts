@@ -91,6 +91,7 @@ function ask(overrides: Partial<CreateCliArgs>, script: ScriptedAnswer[]) {
       modules: MODULES,
       shippedLocales: SHIPPED_LOCALES,
       prompter,
+      dockerAvailable: true,
     }),
   };
 }
@@ -284,6 +285,7 @@ describe("collectAnswers z --yes", () => {
         modules: MODULES,
         shippedLocales: SHIPPED_LOCALES,
         prompter: silentPrompter,
+        dockerAvailable: true,
       }),
     ).resolves.toMatchObject({ storage: { provider: "local" } });
   });
@@ -977,6 +979,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
         modules: [],
         shippedLocales: SHIPPED_LOCALES,
         prompter,
+        dockerAvailable: true,
       }),
     ).resolves.toMatchObject({ modules: [], storage: null });
     expect(messages(calls)).not.toContain(M_MODULES);
@@ -1051,6 +1054,7 @@ describe("collectAnswers: mail with --yes", () => {
         modules: MODULES,
         shippedLocales: SHIPPED_LOCALES,
         prompter: silentPrompter,
+        dockerAvailable: true,
       }),
     ).resolves.toMatchObject({
       mail: { provider: "smtp", localMailpit: true },
@@ -1571,6 +1575,7 @@ describe("collectAnswers: languages and the default language", () => {
       modules: MODULES,
       shippedLocales: ["de", "en", "pl"],
       prompter,
+      dockerAvailable: true,
     });
     const languages = callMatching(calls, /^Languages/);
     expect(languages.method).toBe("multiselect");
@@ -1735,6 +1740,7 @@ describe("collectAnswers: languages and the default language", () => {
       modules: MODULES,
       shippedLocales: ["pl"],
       prompter,
+      dockerAvailable: true,
     });
     expect(callMatching(calls, /^Languages/).input.initialValues).toEqual([]);
   });
@@ -1761,6 +1767,7 @@ function askWith(
       modules,
       shippedLocales: SHIPPED_LOCALES,
       prompter,
+      dockerAvailable: true,
     }),
   };
 }
@@ -2070,7 +2077,11 @@ const OWN_SETUP_YES: PromptRule = {
 function askByRules(
   overrides: Partial<CreateCliArgs>,
   rules: PromptRule[],
-  options: { slug?: string; modules?: KitModule[] } = {},
+  options: {
+    slug?: string;
+    modules?: KitModule[];
+    dockerAvailable?: boolean;
+  } = {},
 ) {
   const { prompter, calls } = rulePrompter(rules);
   return {
@@ -2081,6 +2092,7 @@ function askByRules(
       modules: options.modules ?? MODULES,
       shippedLocales: SHIPPED_LOCALES,
       prompter,
+      dockerAvailable: options.dockerAvailable ?? true,
     }),
   };
 }
@@ -2635,5 +2647,138 @@ describe("collectAnswers: own database without npm install", () => {
     );
     await expect(answers).resolves.toMatchObject({ setup: false });
     expect(calls).toEqual([]);
+  });
+});
+
+const TAKE_DEFAULT_CONFIRM = (input: { initialValue?: unknown }) =>
+  input.initialValue;
+
+function askWithoutDocker(overrides: Partial<CreateCliArgs>) {
+  const { prompter, calls } = scriptedPrompter([]);
+  return {
+    calls,
+    answers: collectAnswers({
+      args: args(overrides),
+      slug: "acme-shop",
+      modules: MODULES,
+      shippedLocales: SHIPPED_LOCALES,
+      prompter,
+      dockerAvailable: false,
+    }),
+  };
+}
+
+describe("collectAnswers: without Docker", () => {
+  it("asked, the database select starts on own", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [CHOOSE_OWN, EMPTY_URL, MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+      { dockerAvailable: false },
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: ACME_DEFAULT_URL },
+    });
+    expect(promptFor(calls, M_DATABASE).input.initialValue).toBe("own");
+  });
+
+  it("asked, choosing docker makes the Docker setup confirm start on no", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [
+        CHOOSE_DOCKER,
+        MAIL_CONSOLE_RULE,
+        { method: "confirm", message: M_SETUP, answer: TAKE_DEFAULT_CONFIRM },
+      ],
+      { dockerAvailable: false },
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+      setup: false,
+    });
+    expect(promptFor(calls, M_SETUP).input.initialValue).toBe(false);
+  });
+
+  it("asked with --database docker, the Docker setup confirm starts on no", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, database: "docker" },
+      [
+        MAIL_CONSOLE_RULE,
+        { method: "confirm", message: M_SETUP, answer: true },
+      ],
+      { dockerAvailable: false },
+    );
+    await expect(answers).resolves.toMatchObject({ setup: true });
+    expect(promptFor(calls, M_SETUP).input.initialValue).toBe(false);
+  });
+
+  it("asked with Docker, the defaults stay docker and yes", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [
+        CHOOSE_DOCKER,
+        MAIL_CONSOLE_RULE,
+        { method: "confirm", message: M_SETUP, answer: TAKE_DEFAULT_CONFIRM },
+      ],
+      { dockerAvailable: true },
+    );
+    await expect(answers).resolves.toMatchObject({ setup: true });
+    expect(promptFor(calls, M_DATABASE).input.initialValue).toBe("docker");
+    expect(promptFor(calls, M_SETUP).input.initialValue).toBe(true);
+  });
+
+  it("asked, an own database keeps the own setup confirm on yes", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [CHOOSE_OWN, EMPTY_URL, MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+      { dockerAvailable: false },
+    );
+    await answers;
+    expect(promptFor(calls, M_OWN_SETUP).input.initialValue).toBe(true);
+  });
+
+  it.each([
+    [{ yes: true, database: null }],
+    [{ yes: true, database: "docker" as const }],
+  ])("%j keeps the Docker database and turns setup off", async (overrides) => {
+    const { answers, calls } = askWithoutDocker(overrides);
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+      setup: false,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("--yes --setup keeps setup on", async () => {
+    const { answers } = askWithoutDocker({
+      yes: true,
+      database: null,
+      setup: true,
+    });
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+      setup: true,
+    });
+  });
+
+  it("--yes with an own database still sets up", async () => {
+    const { answers } = askWithoutDocker({ yes: true, database: "own" });
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: ACME_DEFAULT_URL },
+      setup: true,
+    });
+  });
+
+  it("--yes with Docker sets up as before", async () => {
+    const { prompter } = scriptedPrompter([]);
+    await expect(
+      collectAnswers({
+        args: args({ yes: true, database: null }),
+        slug: "acme-shop",
+        modules: MODULES,
+        shippedLocales: SHIPPED_LOCALES,
+        prompter,
+        dockerAvailable: true,
+      }),
+    ).resolves.toMatchObject({ database: { kind: "docker" }, setup: true });
   });
 });

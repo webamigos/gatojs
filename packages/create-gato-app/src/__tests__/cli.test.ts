@@ -22,7 +22,9 @@ import { bytesResponse, jsonResponse, statusResponse } from "./fake-http.js";
 import {
   rulePrompter,
   scriptedPrompter,
+  type PromptCall,
   type PromptInput,
+  type PromptRule,
   type ScriptedAnswer,
 } from "./fake-prompter.js";
 import {
@@ -50,6 +52,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const SECRET = "ghp_SECRET_TOKEN_123";
 const NODE = "/usr/local/bin/node";
 const GATO = "/nm/gato-cli/dist/gato.mjs";
+const RELEASES_LATEST =
+  "https://api.github.com/repos/webamigos/gatojs/releases/latest";
+const LATEST_NOT_FOUND = statusResponse(404);
 const TAGS_PAGE_1 =
   "https://api.github.com/repos/webamigos/gatojs/tags?per_page=100&page=1";
 const CONTENTS_0600 =
@@ -470,7 +475,7 @@ describe("run: błędy argumentów", () => {
       ["app", "--source", "../kit", "--gato-version", "0.60.0"],
       "--source and --gato-version cannot be used together",
     ],
-    [[], "Missing project directory."],
+    [["--yes"], "Missing project directory."],
     [["my-app", "--nope"], "Unknown option: --nope"],
     [["my-app", "--title", 'A"B', "--yes"], "--title: "],
     [
@@ -489,7 +494,10 @@ describe("run: błędy argumentów", () => {
     "%j kończy się kodem 1 bez pobierania i bez procesów",
     async (argv, message) => {
       const h = await harness({
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
+        routes: {
+          [RELEASES_LATEST]: LATEST_NOT_FOUND,
+          [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        },
       });
       await expect(run(argv, h.deps)).resolves.toBe(1);
       expect(output(h)).toContain(message);
@@ -503,7 +511,10 @@ describe("run: błędy argumentów", () => {
 describe("run: katalog docelowy i terminal", () => {
   it("istniejący niepusty katalog kończy się kodem 1 bez pobierania i procesów", async () => {
     const h = await harness({
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
+      routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+      },
     });
     await mkdir(h.projectDir);
     await writeFile(join(h.projectDir, "README.md"), "x");
@@ -527,7 +538,10 @@ describe("run: katalog docelowy i terminal", () => {
   it("bez terminala i bez --yes kończy się kodem 1 przed pobieraniem", async () => {
     const h = await harness({
       interactive: false,
-      routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
+      routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+      },
     });
     await expect(run(["my-app"], h.deps)).resolves.toBe(1);
     expect(
@@ -560,7 +574,7 @@ describe("run: katalog docelowy i terminal", () => {
       "Cancelled. Nothing was created. Run npx create-gato-app again to start over.",
     );
     expect(h.errors).toEqual([]);
-    expect(steps(h)).toEqual([]);
+    expect(steps(h)).toEqual([DOCKER_INFO]);
     expect(existsSync(h.projectDir)).toBe(false);
   });
 
@@ -575,7 +589,7 @@ describe("run: katalog docelowy i terminal", () => {
     expect(output(h)).toContain(
       'Unknown module "nope". Available: api-keys, storage, uploads.',
     );
-    expect(steps(h)).toEqual([]);
+    expect(steps(h)).toEqual([DOCKER_INFO]);
   });
 
   it("lokalny kit bez package.json nie jest checkoutem GatoJS", async () => {
@@ -781,6 +795,7 @@ describe("run: pełna konfiguracja z --yes", () => {
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
+      DOCKER_INFO,
       GATO_CREATE,
       DOCKER_INFO,
       COMPOSE_UP,
@@ -832,6 +847,7 @@ describe("run: pełna konfiguracja z --yes", () => {
       ),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
+      DOCKER_INFO,
       GATO_CREATE,
       DOCKER_INFO,
       COMPOSE_UP,
@@ -958,6 +974,7 @@ describe("run: porażki kroków", () => {
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(steps(h)).toEqual([
+      DOCKER_INFO,
       GATO_CREATE,
       GIT_INIT,
       NPM_INSTALL,
@@ -974,14 +991,14 @@ describe("run: porażki kroków", () => {
     expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
   });
 
-  it("niedostępny Docker kończy się kodem 1 bez compose i migracji", async () => {
+  it("with --setup an unavailable Docker exits 1 without compose and migration", async () => {
     const h = await harness({
       results: { [DOCKER_INFO]: { code: 1, stderr: "Cannot connect" } },
     });
     await expect(
-      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--setup"], h.deps),
     ).resolves.toBe(1);
-    expect(steps(h)).toContain(DOCKER_INFO);
+    expect(steps(h).filter((name) => name === DOCKER_INFO)).toHaveLength(2);
     expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
       false,
     );
@@ -1090,7 +1107,7 @@ describe("run: porażki kroków", () => {
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("boom");
-    expect(steps(h)).toEqual([GATO_CREATE]);
+    expect(steps(h)).toEqual([DOCKER_INFO, GATO_CREATE]);
   });
 });
 
@@ -1209,7 +1226,9 @@ describe("run: pytania interaktywne", () => {
       "--title=Sklep",
       `--source=${h.kitDir}`,
     ]);
-    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(steps(h).filter((name) => name.startsWith("docker"))).toEqual([
+      DOCKER_INFO,
+    ]);
     expect(await projectEnv(h)).toContain("STORAGE_PROVIDER=local");
   });
 
@@ -1475,6 +1494,7 @@ describe("run: pobieranie kitu", () => {
   it("bez --gato-version pobiera listę tagów, potem package.json najwyższego tagu, potem archiwum", async () => {
     const h = await harness({
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([
           { name: "v0.60.0" },
           { name: "v0.61.0" },
@@ -1489,6 +1509,7 @@ describe("run: pobieranie kitu", () => {
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_0610,
       GATO_JSON_0610,
@@ -1500,6 +1521,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
@@ -1508,6 +1530,7 @@ describe("run: pobieranie kitu", () => {
     });
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_0600,
     ]);
@@ -1539,6 +1562,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       nodeVersion: "v22.1.0",
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: contentsResponse({ name: "gatojs" }),
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
@@ -1549,6 +1573,7 @@ describe("run: pobieranie kitu", () => {
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_0600,
       GATO_JSON_0600,
@@ -1774,6 +1799,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
@@ -1789,7 +1815,10 @@ describe("run: pobieranie kitu", () => {
   it("błąd listy tagów daje kod 1 bez wypisania tokenu", async () => {
     const h = await harness({
       env: { GITHUB_TOKEN: SECRET },
-      routes: { [TAGS_PAGE_1]: statusResponse(401) },
+      routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
+        [TAGS_PAGE_1]: statusResponse(401),
+      },
     });
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(output(h)).toContain("401");
@@ -1805,10 +1834,17 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
   type Route = { withToken?: HttpResponse; anonymous?: HttpResponse };
 
   function routeByToken(h: Harness, routes: Record<string, Route>): void {
+    const withLatest: Record<string, Route> = {
+      [RELEASES_LATEST]: {
+        withToken: LATEST_NOT_FOUND,
+        anonymous: LATEST_NOT_FOUND,
+      },
+      ...routes,
+    };
     h.deps.fetch = async (url, init) => {
       h.fetchCalls.push({ url, headers: init.headers });
       h.events.push(`fetch ${url}`);
-      const route = routes[url];
+      const route = withLatest[url];
       const response =
         init.headers.Authorization === undefined
           ? route?.anonymous
@@ -1840,8 +1876,44 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
+      RELEASES_LATEST,
       TAGS_PAGE_1,
+      CONTENTS_0610,
+      GATO_JSON_0610,
+      CODELOAD_TARBALL_0610,
+    ]);
+    expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
+      "Bearer bogus",
+      "Bearer bogus",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(retryWarnings(h)).toBe(1);
+    expect(steps(h).filter((name) => name === GATO_CREATE)).toHaveLength(1);
+  });
+
+  it("401 on the latest release retries the run without the token", async () => {
+    const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
+    routeByToken(h, {
+      [RELEASES_LATEST]: {
+        withToken: statusResponse(401),
+        anonymous: jsonResponse({ tag_name: "v0.61.0" }),
+      },
+      [CONTENTS_0610]: { anonymous: KIT_PACKAGE },
+      [GATO_JSON_0610]: { anonymous: GATO_JSON_SUPPORTED },
+      [CODELOAD_TARBALL_0610]: { anonymous: bytesResponse([1]) },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
+      RELEASES_LATEST,
       CONTENTS_0610,
       GATO_JSON_0610,
       CODELOAD_TARBALL_0610,
@@ -1854,7 +1926,6 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       undefined,
     ]);
     expect(retryWarnings(h)).toBe(1);
-    expect(steps(h).filter((name) => name === GATO_CREATE)).toHaveLength(1);
   });
 
   it("401 na package.json kitu ponawia bez tokenu", async () => {
@@ -1946,6 +2017,8 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
+      "Bearer bogus",
+      undefined,
       undefined,
     ]);
     expect(retryWarnings(h)).toBe(1);
@@ -1971,6 +2044,7 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       });
       await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
       expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
+        "Bearer bogus",
         "Bearer bogus",
       ]);
       expect(output(h)).toContain(`GitHub returned ${status}`);
@@ -2009,7 +2083,10 @@ describe("run: nazwa projektu", () => {
     async (target) => {
       const h = await harness({
         env: { GITHUB_TOKEN: SECRET },
-        routes: { [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]) },
+        routes: {
+          [RELEASES_LATEST]: LATEST_NOT_FOUND,
+          [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        },
       });
       await expect(run([target, "--yes"], h.deps)).resolves.toBe(1);
       expect(lines(h)).toContain(
@@ -2104,6 +2181,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
     expect(steps(h)).toEqual([
+      DOCKER_INFO,
       GATO_CREATE,
       DOCKER_INFO,
       COMPOSE_UP,
@@ -2132,7 +2210,7 @@ describe("run: busy ports move to free ports before docker compose up", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
-    const dockerInfo = h.events.indexOf(`spawn ${DOCKER_INFO}`);
+    const dockerInfo = h.events.lastIndexOf(`spawn ${DOCKER_INFO}`);
     expect(dockerInfo).toBeGreaterThan(-1);
     expect(
       h.events.slice(dockerInfo).some((event) => event.startsWith("probe ")),
@@ -2369,7 +2447,8 @@ describe("run: GatoJS version and layout refusals", () => {
         h.deps,
       ),
     ).resolves.toBe(0);
-    expect(h.logs).toContain("Downloading GatoJS v0.60.0…");
+    expect(h.events).toContain("task Downloading GatoJS v0.60.0");
+    expect(lines(h).some((line) => line.startsWith("Downloading"))).toBe(false);
   });
 
   it("refuses a --source checkout without gato/gato.json with the version of its kit/kit.json", async () => {
@@ -2386,6 +2465,7 @@ describe("run: GatoJS version and layout refusals", () => {
     const h = await harness({
       legacySourceVersion: "0.60.0",
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
@@ -2416,10 +2496,10 @@ describe("run: GatoJS version and layout refusals", () => {
 });
 
 describe("run: GatoJS wording and the deprecated --kit alias", () => {
-  it("logs Downloading GatoJS v<version>… for a download", async () => {
+  it("downloads GatoJS v<version> in a task with a spinner, not a log line", async () => {
     const h = await harness({
       routes: {
-        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+        [RELEASES_LATEST]: jsonResponse({ tag_name: "v0.60.0" }),
         [CONTENTS_0600]: KIT_PACKAGE,
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
@@ -2428,10 +2508,10 @@ describe("run: GatoJS wording and the deprecated --kit alias", () => {
     await expect(
       run(["my-app", "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(h.logs).toContain("Downloading GatoJS v0.60.0…");
-    expect(h.logs.filter((line) => line.startsWith("Downloading"))).toEqual([
-      "Downloading GatoJS v0.60.0…",
-    ]);
+    expect(
+      h.events.filter((event) => event.startsWith("task Downloading")),
+    ).toEqual(["task Downloading GatoJS v0.60.0"]);
+    expect(lines(h).some((line) => line.startsWith("Downloading"))).toBe(false);
   });
 
   it("creates a project with --kit as with --source and passes --source= to gato create", async () => {
@@ -2539,6 +2619,7 @@ describe("run: checkouts without any gato layout", () => {
     const h = await harness({
       bareSource: true,
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
         [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
@@ -2652,6 +2733,7 @@ describe("run: Ctrl+C during a step", () => {
     expect(h.removed).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(true);
     expect(steps(h)).toEqual([
+      DOCKER_INFO,
       GATO_CREATE,
       DOCKER_INFO,
       COMPOSE_UP,
@@ -2757,6 +2839,7 @@ describe("run: Ctrl+C during a step", () => {
   it("removes a downloaded run's directory before its temporary download directory", async () => {
     const h = await harness({
       routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.61.0" }]),
         [CONTENTS_0610]: KIT_PACKAGE,
         [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
@@ -3002,6 +3085,7 @@ function routesWithGatoJson(
   gatoJson: HttpResponse,
 ): Record<string, HttpResponse> {
   return {
+    [RELEASES_LATEST]: LATEST_NOT_FOUND,
     [TAGS_PAGE_1]: TAGS_01201,
     [CONTENTS_01201]: KIT_PACKAGE,
     [GATO_JSON_01201]: gatoJson,
@@ -3025,6 +3109,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     ).resolves.toBe(1);
     expect(h.errors).toEqual([DOWNLOAD_FORMAT_REFUSAL]);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_01201,
       GATO_JSON_01201,
@@ -3032,7 +3117,10 @@ describe("run: the GatoJS format is checked before the download", () => {
     expect(h.tempDirs).toEqual([]);
     expect(h.events).not.toContain("mktemp");
     expect(h.calls).toEqual([]);
-    expect(h.logs.some((line) => line.startsWith("Downloading"))).toBe(false);
+    expect(lines(h).some((line) => line.startsWith("Downloading"))).toBe(false);
+    expect(h.events.some((event) => event.startsWith("task Downloading"))).toBe(
+      false,
+    );
     expect(existsSync(h.projectDir)).toBe(false);
   });
 
@@ -3093,12 +3181,13 @@ describe("run: the GatoJS format is checked before the download", () => {
         run(["my-app", "--yes", "--skip-install"], h.deps),
       ).resolves.toBe(0);
       expect(h.fetchCalls.map((call) => call.url)).toEqual([
+        RELEASES_LATEST,
         TAGS_PAGE_1,
         CONTENTS_01201,
         GATO_JSON_01201,
         CODELOAD_TARBALL_01201,
       ]);
-      expect(h.logs).toContain("Downloading GatoJS v0.120.1…");
+      expect(h.events).toContain("task Downloading GatoJS v0.120.1");
       expect(h.tempDirs).toHaveLength(1);
       expect(h.errors).toEqual([]);
       expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
@@ -3143,12 +3232,13 @@ describe("run: the GatoJS format is checked before the download", () => {
         run(["my-app", "--yes", "--skip-install"], h.deps),
       ).resolves.toBe(0);
       expect(h.fetchCalls.map((call) => call.url)).toEqual([
+        RELEASES_LATEST,
         TAGS_PAGE_1,
         CONTENTS_01201,
         GATO_JSON_01201,
         CODELOAD_TARBALL_01201,
       ]);
-      expect(h.logs).toContain("Downloading GatoJS v0.120.1…");
+      expect(h.events).toContain("task Downloading GatoJS v0.120.1");
       expect(output(h)).not.toContain("needs a newer create-gato-app");
       expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
     },
@@ -3196,6 +3286,7 @@ describe("run: a failing gato/gato.json request stops before the download", () =
       "GitHub returned 500 for gato/gato.json of GatoJS v0.120.1.",
     );
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_01201,
       GATO_JSON_01201,
@@ -3233,6 +3324,7 @@ describe("run: a failing gato/gato.json request stops before the download", () =
       'GitHub returned 403 for gato/gato.json of GatoJS v0.120.1. This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --source <path> to use a local GatoJS checkout.',
     );
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
       TAGS_PAGE_1,
       CONTENTS_01201,
       GATO_JSON_01201,
@@ -3255,7 +3347,7 @@ describe("run: the GatoJS format of a --source checkout", () => {
     ).resolves.toBe(1);
     expect(h.errors).toEqual([SOURCE_FORMAT_REFUSAL]);
     expect(h.calls).toEqual([]);
-    expect(h.uiLines).toEqual([]);
+    expect(h.uiLines.filter((line) => line !== "create-gato-app")).toEqual([]);
     expect(h.fetchCalls).toEqual([]);
     expect(h.tempDirs).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(false);
@@ -3557,7 +3649,491 @@ describe("run: own PostgreSQL without Docker", () => {
     const env = await projectEnv(h);
     expect(env).toContain(`DATABASE_URL=${OWN_URL}`);
     expect(env).toContain("REDIS_URL=redis://r:6380");
-    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(steps(h).filter((name) => name.startsWith("docker"))).toEqual([
+      DOCKER_INFO,
+    ]);
     expect(output(h)).not.toContain(JOBS_NEED_REDIS);
+  });
+});
+
+const INTRO = "create-gato-app";
+const PROJECT_DIRECTORY = "Project directory";
+const DOCKER_NOT_FOUND =
+  "Docker not found (docker info failed): the database will not be started with Docker.";
+const DOCKER_SETUP_QUESTION =
+  "Start the database with Docker, run migrations and create the admin now?";
+const UNAVAILABLE_DOCKER = {
+  [DOCKER_INFO]: { code: 1, stderr: "Cannot connect" },
+};
+
+function recordIntro(h: Harness): void {
+  const intro = h.deps.ui.intro;
+  h.deps.ui = {
+    ...h.deps.ui,
+    intro: (title) => {
+      h.events.push(`intro ${title}`);
+      intro(title);
+    },
+    warn: (message) => {
+      h.events.push(`warn ${message}`);
+      h.uiLines.push(message);
+    },
+  };
+}
+
+function introCount(h: Harness): number {
+  return h.events.filter((event) => event === `intro ${INTRO}`).length;
+}
+
+function answerAndRecord(h: Harness, message: string, answer: unknown) {
+  return (input: PromptInput) => {
+    h.events.push(`prompt ${message}`);
+    return typeof answer === "function"
+      ? (answer as (input: PromptInput) => unknown)(input)
+      : answer;
+  };
+}
+
+const TAKE_DEFAULT = (input: PromptInput) => input.defaultValue;
+
+function wizardRules(h: Harness, first: PromptRule[] = []): PromptRule[] {
+  return [
+    ...first,
+    {
+      method: "text",
+      message: PROJECT_DIRECTORY,
+      answer: answerAndRecord(h, PROJECT_DIRECTORY, "shop-app"),
+    },
+    {
+      method: "multiselect",
+      message: /^Modules/,
+      answer: answerAndRecord(h, "Modules", []),
+    },
+    { method: "multiselect", message: /^Languages/, answer: ["en"] },
+    { method: "text", message: /^Other language codes/, answer: "" },
+    { method: "text", message: "Display name", answer: TAKE_DEFAULT },
+    {
+      method: "text",
+      message: "First admin's email (empty to skip)",
+      answer: "",
+    },
+    { method: "select", message: "Database", answer: "docker" },
+    { method: "select", message: /send mail/, answer: "console" },
+    { method: "confirm", message: DOCKER_SETUP_QUESTION, answer: false },
+    {
+      method: "confirm",
+      message: "Run migrations and create the admin now?",
+      answer: false,
+    },
+  ];
+}
+
+function usePrompter(h: Harness, rules: PromptRule[]): PromptCall[] {
+  const { prompter, calls } = rulePrompter(rules);
+  h.deps.prompter = prompter;
+  return calls;
+}
+
+function promptNamed(calls: PromptCall[], message: string): PromptCall {
+  const call = calls.find((candidate) => candidate.input.message === message);
+  expect(call, `prompt ${message}`).toBeDefined();
+  return call as PromptCall;
+}
+
+function directoryValidator(
+  calls: PromptCall[],
+): (value: string) => string | undefined {
+  const validate = promptNamed(calls, PROJECT_DIRECTORY).input.validate;
+  expect(validate, "validate of the project directory prompt").toBeDefined();
+  return validate as (value: string) => string | undefined;
+}
+
+describe("run: no project directory without a terminal or with --yes", () => {
+  it("without a terminal exits 1 with the missing-directory error and asks nothing", async () => {
+    const h = await harness({ interactive: false });
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run([], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([`Missing project directory.\n${USAGE}`]);
+    expect(calls).toEqual([]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("with a terminal and --yes exits 1 with the missing-directory error and asks nothing", async () => {
+    const h = await harness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run(["--yes", "--source", h.kitDir], h.deps)).resolves.toBe(1);
+    expect(h.errors[0]?.startsWith("Missing project directory.")).toBe(true);
+    expect(h.errors).toEqual([`Missing project directory.\n${USAGE}`]);
+    expect(calls).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("without a terminal and without --yes still names the missing directory", async () => {
+    const h = await harness({ interactive: false });
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run(["--source", h.kitDir], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([`Missing project directory.\n${USAGE}`]);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("run: asking for the project directory", () => {
+  it("creates the project in the answered directory after one intro printed before the prompt", async () => {
+    const h = await harness();
+    recordIntro(h);
+    const calls = usePrompter(h, wizardRules(h));
+    h.projectDir = join(h.cwd, "shop-app");
+    await expect(
+      run(["--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(callNamed(h, GATO_CREATE).args[2]).toBe(join(h.cwd, "shop-app"));
+    expect(callNamed(h, GATO_CREATE).args).toContain("--title=Shop App");
+    expect(nextStepsOf(h)[0]).toBe("cd shop-app");
+    const prompt = promptNamed(calls, PROJECT_DIRECTORY);
+    expect(prompt.method).toBe("text");
+    expect(prompt.input.defaultValue).toBe("my-gato-app");
+    expect(prompt.input.placeholder).toBe("my-gato-app");
+    expect(calls[0]?.input.message).toBe(PROJECT_DIRECTORY);
+    expect(introCount(h)).toBe(1);
+    expect(h.events.indexOf(`intro ${INTRO}`)).toBeLessThan(
+      h.events.indexOf(`prompt ${PROJECT_DIRECTORY}`),
+    );
+    expect(h.events.indexOf(`intro ${INTRO}`)).toBeGreaterThan(-1);
+  });
+
+  it.each([
+    ["", "my-gato-app", "My Gato App"],
+    ["   ", "my-gato-app", "My Gato App"],
+    ["  shop-app  ", "shop-app", "Shop App"],
+  ])(
+    "the answer %j creates the project in %s",
+    async (answer, directory, title) => {
+      const h = await harness();
+      usePrompter(
+        h,
+        wizardRules(h, [
+          { method: "text", message: PROJECT_DIRECTORY, answer },
+        ]),
+      );
+      h.projectDir = join(h.cwd, directory);
+      await expect(
+        run(["--source", h.kitDir, "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      expect(callNamed(h, GATO_CREATE).args[2]).toBe(join(h.cwd, directory));
+      expect(callNamed(h, GATO_CREATE).args).toContain(`--title=${title}`);
+    },
+  );
+
+  it("the prompt validates the name and refuses a non-empty existing directory", async () => {
+    const h = await harness();
+    await mkdir(join(h.cwd, "taken"));
+    await writeFile(join(h.cwd, "taken", "README.md"), "x");
+    await mkdir(join(h.cwd, "empty-dir"));
+    const calls = usePrompter(h, wizardRules(h));
+    h.projectDir = join(h.cwd, "shop-app");
+    await expect(
+      run(["--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    const validate = directoryValidator(calls);
+    expect(validate("Shop App")).toBe(
+      `Project name "Shop App": ${NAME_ERROR_SUFFIX}\nTry: shop-app`,
+    );
+    expect(validate("  Shop App  ")).toBe(
+      `Project name "Shop App": ${NAME_ERROR_SUFFIX}\nTry: shop-app`,
+    );
+    expect(validate("a")).toBe(`Project name "a": ${NAME_ERROR_SUFFIX}`);
+    expect(validate("taken")).toBe(
+      `Directory ${join(h.cwd, "taken")} exists and is not empty; choose another name or empty it.`,
+    );
+    expect(validate(" taken ")).toBe(
+      `Directory ${join(h.cwd, "taken")} exists and is not empty; choose another name or empty it.`,
+    );
+    expect(validate("good-name")).toBeUndefined();
+    expect(validate("empty-dir")).toBeUndefined();
+    expect(validate("")).toBeUndefined();
+  });
+
+  it("an empty answer is validated as the default directory", async () => {
+    const h = await harness();
+    await mkdir(join(h.cwd, "my-gato-app"));
+    await writeFile(join(h.cwd, "my-gato-app", "README.md"), "x");
+    const calls = usePrompter(h, wizardRules(h));
+    h.projectDir = join(h.cwd, "shop-app");
+    await expect(
+      run(["--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(directoryValidator(calls)("")).toBe(
+      `Directory ${join(h.cwd, "my-gato-app")} exists and is not empty; choose another name or empty it.`,
+    );
+  });
+
+  it("with a directory argument asks no directory question and prints the intro once", async () => {
+    const h = await harness();
+    recordIntro(h);
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(calls.map((call) => call.input.message)).not.toContain(
+      PROJECT_DIRECTORY,
+    );
+    expect(introCount(h)).toBe(1);
+    expect(h.events.indexOf(`intro ${INTRO}`)).toBeLessThan(
+      h.events.indexOf("prompt Modules"),
+    );
+  });
+
+  it("with --yes prints the intro once, before the first step", async () => {
+    const h = await harness();
+    recordIntro(h);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(introCount(h)).toBe(1);
+    const intro = h.events.indexOf(`intro ${INTRO}`);
+    const firstWork = h.events.findIndex(
+      (event) => event.startsWith("task ") || event.startsWith("spawn "),
+    );
+    expect(intro).toBeGreaterThan(-1);
+    expect(intro).toBeLessThan(firstWork);
+  });
+});
+
+describe("run: Docker is checked before the questions", () => {
+  it("--yes without Docker warns, skips the Docker setup and finishes with exit 0", async () => {
+    const h = await harness({ results: UNAVAILABLE_DOCKER });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.uiLines).toContain(DOCKER_NOT_FOUND);
+    expect(steps(h)).toEqual([
+      DOCKER_INFO,
+      GATO_CREATE,
+      GIT_INIT,
+      NPM_INSTALL,
+      GIT_ADD,
+      COMMIT,
+    ]);
+    expect(steps(h)).not.toContain(MIGRATE);
+    expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
+      false,
+    );
+    expect(nextStepsOf(h)).toContain("docker compose up -d");
+    expect(h.uiLines.at(-1)).toBe(
+      "Created My App in my-app. Finish the setup with the steps below.",
+    );
+    expect(output(h)).not.toContain("Docker is not available");
+  });
+
+  it("--yes --setup without Docker still sets up and reports the unavailable Docker with exit 1", async () => {
+    const h = await harness({ results: UNAVAILABLE_DOCKER });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--setup"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.uiLines).toContain(DOCKER_NOT_FOUND);
+    expect(steps(h).filter((name) => name === DOCKER_INFO)).toHaveLength(2);
+    expect(steps(h).slice(0, 2)).toEqual([DOCKER_INFO, GATO_CREATE]);
+    expect(output(h)).toContain("Docker is not available");
+    expect(steps(h)).not.toContain(MIGRATE);
+  });
+
+  it("asked without Docker, the database defaults to own and the Docker setup to no, after the warning", async () => {
+    const h = await harness({ results: UNAVAILABLE_DOCKER });
+    recordIntro(h);
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      0,
+    );
+    expect(promptNamed(calls, "Database").input.initialValue).toBe("own");
+    expect(promptNamed(calls, DOCKER_SETUP_QUESTION).input.initialValue).toBe(
+      false,
+    );
+    const warning = h.events.indexOf(`warn ${DOCKER_NOT_FOUND}`);
+    expect(warning).toBeGreaterThan(-1);
+    expect(warning).toBeLessThan(h.events.indexOf("prompt Modules"));
+    expect(steps(h)[0]).toBe(DOCKER_INFO);
+  });
+
+  it("asked with Docker, there is no warning and the defaults stay docker and yes", async () => {
+    const h = await harness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      0,
+    );
+    expect(output(h)).not.toContain(DOCKER_NOT_FOUND);
+    expect(promptNamed(calls, "Database").input.initialValue).toBe("docker");
+    expect(promptNamed(calls, DOCKER_SETUP_QUESTION).input.initialValue).toBe(
+      true,
+    );
+    expect(steps(h)[0]).toBe(DOCKER_INFO);
+  });
+
+  it("--yes with Docker runs docker info before gato create and sets up as before", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    expect(output(h)).not.toContain(DOCKER_NOT_FOUND);
+    expect(steps(h).slice(0, 3)).toEqual([
+      DOCKER_INFO,
+      GATO_CREATE,
+      DOCKER_INFO,
+    ]);
+    expect(steps(h)).toContain(MIGRATE);
+  });
+
+  it.each([
+    [["--skip-docker"]],
+    [["--skip-install"]],
+    [["--database", "own"]],
+    [OWN_FLAGS],
+  ])("%j does not run docker info before the questions", async (flags) => {
+    const h = await harness({ results: UNAVAILABLE_DOCKER });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", ...flags], h.deps),
+    ).resolves.toBe(0);
+    expect(steps(h)).not.toContain(DOCKER_INFO);
+    expect(output(h)).not.toContain(DOCKER_NOT_FOUND);
+  });
+
+  it("an interactive --database own run does not check Docker", async () => {
+    const h = await harness({ results: UNAVAILABLE_DOCKER });
+    usePrompter(
+      h,
+      wizardRules(h, [
+        { method: "text", message: "PostgreSQL URL", answer: OWN_URL },
+      ]),
+    );
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--database", "own"], h.deps),
+    ).resolves.toBe(0);
+    expect(steps(h)).not.toContain(DOCKER_INFO);
+  });
+});
+
+describe("run: the latest GatoJS release and the download task", () => {
+  it("takes the version from the latest release with one API call before the package.json", async () => {
+    const h = await harness({
+      routes: {
+        [RELEASES_LATEST]: jsonResponse({ tag_name: "v0.61.0" }),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
+      CONTENTS_0610,
+      GATO_JSON_0610,
+      CODELOAD_TARBALL_0610,
+    ]);
+  });
+
+  it("a latest release that is not v<x.y.z> falls back to the tags", async () => {
+    const h = await harness({
+      routes: {
+        [RELEASES_LATEST]: jsonResponse({ tag_name: "nightly" }),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }, { name: "v0.61.0" }]),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      RELEASES_LATEST,
+      TAGS_PAGE_1,
+      CONTENTS_0610,
+      GATO_JSON_0610,
+      CODELOAD_TARBALL_0610,
+    ]);
+  });
+
+  it("a 500 on the latest release exits 1 without the tags or a download", async () => {
+    const h = await harness({
+      routes: {
+        [RELEASES_LATEST]: statusResponse(500),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
+      },
+    });
+    await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+    expect(output(h)).toContain("GitHub returned 500");
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([RELEASES_LATEST]);
+    expect(h.tempDirs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("--gato-version makes no release or tag request", async () => {
+    const h = await harness({
+      routes: {
+        [RELEASES_LATEST]: jsonResponse({ tag_name: "v0.61.0" }),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.61.0" }]),
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    await expect(
+      run(
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).not.toContain(RELEASES_LATEST);
+    expect(h.fetchCalls.map((call) => call.url)).not.toContain(TAGS_PAGE_1);
+  });
+
+  it("downloads in the Downloading GatoJS v<version> task after the single intro, without a log line", async () => {
+    const h = await harness({
+      routes: {
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    recordIntro(h);
+    await expect(
+      run(
+        ["my-app", "--gato-version", "0.60.0", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    const download = h.events.indexOf("task Downloading GatoJS v0.60.0");
+    expect(download).toBeGreaterThan(-1);
+    expect(h.events.indexOf(`intro ${INTRO}`)).toBeGreaterThan(-1);
+    expect(h.events.indexOf(`intro ${INTRO}`)).toBeLessThan(download);
+    expect(introCount(h)).toBe(1);
+    expect(h.events.indexOf(`fetch ${CODELOAD_TARBALL_0600}`)).toBeGreaterThan(
+      download,
+    );
+    expect(h.logs.some((line) => line.startsWith("Downloading"))).toBe(false);
+    expect(lines(h).some((line) => line.startsWith("Downloading"))).toBe(false);
+  });
+
+  it("asks for the directory before the download when none was given", async () => {
+    const h = await harness({
+      routes: {
+        [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0600]: bytesResponse([1]),
+      },
+    });
+    recordIntro(h);
+    usePrompter(h, wizardRules(h));
+    h.projectDir = join(h.cwd, "shop-app");
+    await expect(
+      run(["--gato-version", "0.60.0", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(introCount(h)).toBe(1);
+    expect(h.events.indexOf(`prompt ${PROJECT_DIRECTORY}`)).toBeLessThan(
+      h.events.indexOf("task Downloading GatoJS v0.60.0"),
+    );
+    expect(callNamed(h, GATO_CREATE).args[2]).toBe(join(h.cwd, "shop-app"));
   });
 });

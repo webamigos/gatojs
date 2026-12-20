@@ -1,3 +1,5 @@
+import { test } from "@fast-check/vitest";
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import {
   fetchKitGatoJsonIfReadable,
@@ -8,6 +10,7 @@ import {
   gatoJsonUrl,
   githubHeaders,
   KIT_REPO,
+  latestReleaseUrl,
   packageJsonUrl,
   resolveKitVersion,
   resolveToken,
@@ -25,6 +28,8 @@ import {
 import { base64Wrapped } from "./kit-fixture.js";
 
 const SECRET = "ghp_SECRET_TOKEN_123";
+const LATEST_RELEASE =
+  "https://api.github.com/repos/webamigos/gatojs/releases/latest";
 const TAGS_PAGE_1 =
   "https://api.github.com/repos/webamigos/gatojs/tags?per_page=100&page=1";
 const TAGS_PAGE_2 =
@@ -80,6 +85,12 @@ describe("urls", () => {
   it("tagsUrl points at the tag list page", () => {
     expect(tagsUrl(1)).toBe(TAGS_PAGE_1);
     expect(tagsUrl(3)).toBe(TAGS_PAGE_3);
+  });
+
+  it("latestReleaseUrl points at the latest release of webamigos/gatojs", () => {
+    expect(latestReleaseUrl()).toBe(
+      "https://api.github.com/repos/webamigos/gatojs/releases/latest",
+    );
   });
 
   it("tarballUrl without a token uses codeload", () => {
@@ -242,8 +253,9 @@ describe("resolveKitVersion", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("without a requested version picks the highest semver tag", async () => {
+  it("without a requested version and without a latest release picks the highest semver tag", async () => {
     const { fetch } = fakeFetch({
+      [LATEST_RELEASE]: statusResponse(404),
       [TAGS_PAGE_1]: jsonResponse([
         { name: "v0.9.1" },
         { name: "v0.10.0" },
@@ -258,6 +270,7 @@ describe("resolveKitVersion", () => {
 
   it("without any semver tag explains how to pick a version", async () => {
     const { fetch } = fakeFetch({
+      [LATEST_RELEASE]: statusResponse(404),
       [TAGS_PAGE_1]: jsonResponse([{ name: "latest" }]),
     });
     const message = await messageOf(
@@ -266,6 +279,155 @@ describe("resolveKitVersion", () => {
     expect(message).toContain("No v<x.y.z> tag found");
     expect(message).toContain("--gato-version");
   });
+});
+
+describe("resolveKitVersion: the latest release", () => {
+  it("takes the version from the latest release with exactly one request", async () => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: jsonResponse({ tag_name: "v0.124.0" }),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: null }),
+    ).resolves.toBe("0.124.0");
+    expect(requests.map((request) => request.url)).toEqual([LATEST_RELEASE]);
+  });
+
+  it("sends the token to the latest release", async () => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: jsonResponse({ tag_name: "v0.124.0" }),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: SECRET }),
+    ).resolves.toBe("0.124.0");
+    expect(requests.map((request) => request.headers.Authorization)).toEqual([
+      `Bearer ${SECRET}`,
+    ]);
+  });
+
+  it("a 404 falls back to the highest tag", async () => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: statusResponse(404),
+      [TAGS_PAGE_1]: jsonResponse([{ name: "v0.9.0" }, { name: "v0.10.1" }]),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: null }),
+    ).resolves.toBe("0.10.1");
+    expect(requests.map((request) => request.url)).toEqual([
+      LATEST_RELEASE,
+      TAGS_PAGE_1,
+    ]);
+  });
+
+  it("a 404 with a token falls back to the tags with the token", async () => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: statusResponse(404),
+      [TAGS_PAGE_1]: jsonResponse([{ name: "v0.9.0" }, { name: "v0.10.1" }]),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: SECRET }),
+    ).resolves.toBe("0.10.1");
+    expect(requests.map((request) => request.headers.Authorization)).toEqual([
+      `Bearer ${SECRET}`,
+      `Bearer ${SECRET}`,
+    ]);
+  });
+
+  it.each([
+    ["nightly", { tag_name: "nightly" }],
+    ["a tag without v", { tag_name: "0.124.0" }],
+    ["a pre-release tag", { tag_name: "v0.124.0-rc.1" }],
+    ["a two-part tag", { tag_name: "v0.124" }],
+    ["a tag with a prefix", { tag_name: "release-v0.124.0" }],
+    ["a tag with a suffix", { tag_name: "v0.124.0.1" }],
+    ["a numeric tag_name", { tag_name: 124 }],
+    ["no tag_name", { name: "v0.124.0" }],
+    ["a null body", null],
+  ])("%s falls back to the tags", async (_label, body) => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: jsonResponse(body),
+      [TAGS_PAGE_1]: jsonResponse([{ name: "v0.9.0" }, { name: "v0.10.1" }]),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: null }),
+    ).resolves.toBe("0.10.1");
+    expect(requests.map((request) => request.url)).toEqual([
+      LATEST_RELEASE,
+      TAGS_PAGE_1,
+    ]);
+  });
+
+  it("a 401 with a token is a GitHubTokenRejectedError without a tag request", async () => {
+    const { fetch, requests } = fakeFetch({
+      [LATEST_RELEASE]: statusResponse(401),
+      [TAGS_PAGE_1]: jsonResponse([{ name: "v0.10.1" }]),
+    });
+    await expect(
+      resolveKitVersion({ requested: null, fetch, token: SECRET }),
+    ).rejects.toBeInstanceOf(GitHubTokenRejectedError);
+    expect(requests.map((request) => request.url)).toEqual([LATEST_RELEASE]);
+  });
+
+  it.each([
+    [401, null],
+    [403, null],
+    [403, SECRET],
+    [429, null],
+    [500, null],
+    [500, SECRET],
+  ])(
+    "%i (token %s) is an error, not a fallback to the tags",
+    async (status, token) => {
+      const { fetch, requests } = fakeFetch({
+        [LATEST_RELEASE]: statusResponse(status),
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.10.1" }]),
+      });
+      const message = await messageOf(
+        resolveKitVersion({ requested: null, fetch, token }),
+      );
+      expect(message).toMatch(new RegExp(`^GitHub returned ${status} for `));
+      expect(message).not.toContain(SECRET);
+      expect(requests.map((request) => request.url)).toEqual([LATEST_RELEASE]);
+    },
+  );
+
+  it("a network failure gives the offline hint without a tag request", async () => {
+    const urls: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      urls.push(url);
+      throw new Error("getaddrinfo ENOTFOUND api.github.com");
+    };
+    const message = await messageOf(
+      resolveKitVersion({ requested: null, fetch, token: null }),
+    );
+    expect(message).toContain("Could not reach GitHub");
+    expect(message).toContain(
+      "Check your connection, or pass --source <path> to a local GatoJS checkout.",
+    );
+    expect(urls).toEqual([LATEST_RELEASE]);
+  });
+
+  it("a requested version makes no release or tag request", async () => {
+    const fetch = vi.fn(forbiddenFetch);
+    await expect(
+      resolveKitVersion({ requested: "0.9.0", fetch, token: null }),
+    ).resolves.toBe("0.9.0");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test.prop([fc.nat(999), fc.nat(999), fc.nat(999)])(
+    "every v<x.y.z> release tag gives x.y.z with one request",
+    async (major, minor, patch) => {
+      const { fetch, requests } = fakeFetch({
+        [LATEST_RELEASE]: jsonResponse({
+          tag_name: `v${major}.${minor}.${patch}`,
+        }),
+      });
+      await expect(
+        resolveKitVersion({ requested: null, fetch, token: null }),
+      ).resolves.toBe(`${major}.${minor}.${patch}`);
+      expect(requests).toHaveLength(1);
+    },
+  );
 });
 
 describe("fetchKitTarball", () => {

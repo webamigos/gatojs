@@ -63,20 +63,33 @@ describe("parseCliArgs: katalog projektu", () => {
     expect(parseCliArgs(["my-app"])).toStrictEqual(DEFAULTS);
   });
 
+  it("no arguments give a null target and the defaults", () => {
+    expect(parseCliArgs([])).toStrictEqual({ ...DEFAULTS, target: null });
+  });
+
   it.each([
-    [[]],
-    [[""]],
-    [["--yes"]],
-    [["", "--yes"]],
-    [["--title", "Acme"]],
-    [["--source", "../gatojs"]],
-  ])("%j bez katalogu jest odrzucone", (argv) => {
-    expect(() => parseCliArgs(argv)).toThrow(/^Missing project directory\./);
+    [[""], {}],
+    [["--yes"], { yes: true }],
+    [["", "--yes"], { yes: true }],
+    [["--title", "Acme"], { title: "Acme" }],
+    [["--source", "../gatojs"], { source: "../gatojs" }],
+  ])("%j without a directory gives a null target", (argv, overrides) => {
+    expect(parseCliArgs(argv)).toStrictEqual({
+      ...DEFAULTS,
+      ...overrides,
+      target: null,
+    });
   });
 
   it("drugi argument pozycyjny jest odrzucony", () => {
     expect(() => parseCliArgs(["my-app", "other"])).toThrow(
       "Unexpected argument: other",
+    );
+  });
+
+  it("a second positional is rejected by its value", () => {
+    expect(() => parseCliArgs(["a", "b"])).toThrow(
+      new Error("Unexpected argument: b"),
     );
   });
 
