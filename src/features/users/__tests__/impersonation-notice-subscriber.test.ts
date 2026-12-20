@@ -547,24 +547,30 @@ describe("users impersonation notice subscriber: the session is verified", () =>
 });
 
 describe("users impersonation notice subscriber: dedupe window", () => {
-  async function sendDistinct(count: number) {
-    for (let index = 0; index < count; index += 1) {
-      await subscriber.run(startedEvent({ sessionId: `s-cap-${index}` }));
+  // WHY: fillers have no session, so each takes the cheap mismatch path (no mail)
+  // yet still occupies a slot in the window of 1000 remembered session ids.
+  async function rememberFillers(count: number) {
+    for (let index = 1; index <= count; index += 1) {
+      await subscriber.run(
+        startedEvent({ sessionId: `s-cap-${index}`, withoutSession: true }),
+      );
     }
   }
 
   it("1000 distinct sessions then a replay of the first sends no second mail", async () => {
-    await sendDistinct(1000);
-    expect(capture.sent).toHaveLength(1000);
     await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
-    expect(capture.sent).toHaveLength(1000);
+    await rememberFillers(999);
+    expect(capture.sent).toHaveLength(1);
+    await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
+    expect(capture.sent).toHaveLength(1);
   });
 
   it("a 1001st distinct session evicts the first: replaying it sends again", async () => {
-    await sendDistinct(1001);
-    expect(capture.sent).toHaveLength(1001);
     await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
-    expect(capture.sent).toHaveLength(1002);
+    await rememberFillers(1000);
+    expect(capture.sent).toHaveLength(1);
+    await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
+    expect(capture.sent).toHaveLength(2);
   });
 });
 
