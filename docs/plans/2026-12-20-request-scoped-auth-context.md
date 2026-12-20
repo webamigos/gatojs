@@ -10,7 +10,7 @@ reads the session with `disableCookieCache: true` (on purpose: the active organi
 and looks the membership up again. Admin pages add a third authoritative read through
 `getAdminUserOrNull()` (`helpers.ts`, `readAuthoritativeSession`).
 
-**Versions:** `core` patch (the next free one when the PR merges; #550 takes 0.76.2).
+**Versions:** `core` patch 0.76.3 (#550 took 0.76.2).
 
 ## Decision (ADR-109)
 
