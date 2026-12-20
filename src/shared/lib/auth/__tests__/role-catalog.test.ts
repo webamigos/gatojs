@@ -1,7 +1,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import organizationsModule from "@/features/organizations/module";
-import uploadsModule from "@/features/uploads/module";
+import { uploadsFixtureModule as uploadsModule } from "@/test/fixtures/uploads-module";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
 import {

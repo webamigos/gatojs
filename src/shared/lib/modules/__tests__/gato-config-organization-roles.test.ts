@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import organizationsModule from "@/features/organizations/module";
-import uploadsModule from "@/features/uploads/module";
+import { uploadsFixtureModule as uploadsModule } from "@/test/fixtures/uploads-module";
 import usersModule from "@/features/users/module";
 import type { OrgRole } from "@/shared/lib/auth/roles";
 import type { ModuleDef } from "../define-module";
