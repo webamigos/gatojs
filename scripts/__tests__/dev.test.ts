@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { fc, test } from "@fast-check/vitest";
+import { createServer, type Server } from "node:net";
 import { describe, expect, it } from "vitest";
-import { appUrlMismatch, devPort, main } from "../dev";
+import { appUrlMismatch, devPort, isPortBusy, main } from "../dev";
 
 const MISMATCH_3000_3001 =
   "APP_URL is http://localhost:3000 but the dev server uses port 3001, so sign-in will fail. Set APP_URL=http://localhost:3001 in .env.";
@@ -93,6 +94,10 @@ describe("devPort", () => {
 
   it("ignores a PORT with trailing letters", () => {
     expect(devPort({ args: [], env: { PORT: "3007x" } })).toBe(3000);
+  });
+
+  it("ignores a PORT with leading letters", () => {
+    expect(devPort({ args: [], env: { PORT: "x3007" } })).toBe(3000);
   });
 
   it("ignores an empty PORT", () => {
@@ -270,6 +275,14 @@ describe("main", () => {
     ]);
   });
 
+  it("passes a dangling --port through to next unchanged", async () => {
+    const h = harness({ args: ["--port"] });
+    await main(h.deps);
+    expect(h.spawned).toEqual([
+      { command: "next", args: ["dev", "--port", "3000", "--port"] },
+    ]);
+  });
+
   it("keeps the other forwarded args around a removed port flag", async () => {
     const h = harness({ args: ["--turbopack", "--port", "4000"] });
     await main(h.deps);
@@ -326,5 +339,38 @@ describe("main", () => {
       "Port 4000 is busy. Stop the other server, or set PORT=<free port> and APP_URL=http://localhost:<free port> in .env.",
     ]);
     expect(h.spawned).toEqual([]);
+  });
+});
+
+describe("isPortBusy", () => {
+  async function listen(): Promise<{ server: Server; port: number }> {
+    const server = createServer();
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", () => resolve()),
+    );
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("no port");
+    }
+    return { server, port: address.port };
+  }
+
+  function close(server: Server): Promise<void> {
+    return new Promise((resolve) => server.close(() => resolve()));
+  }
+
+  it("is true for a port with a listener on 127.0.0.1", async () => {
+    const { server, port } = await listen();
+    try {
+      expect(await isPortBusy(port)).toBe(true);
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("is false for the same port after the listener closes", async () => {
+    const { server, port } = await listen();
+    await close(server);
+    expect(await isPortBusy(port)).toBe(false);
   });
 });
