@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { APIError } from "better-auth/api";
 import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,6 +63,12 @@ import { withRequest } from "@/test/request-scope";
 import { acceptInvitationCommand } from "../accept-invitation-command";
 
 const INVITATION = { invitationId: testId("inv-1") };
+
+const INVALID_EN = {
+  success: false,
+  code: "organizations.invitation-invalid",
+  error: "Invalid invitation",
+};
 
 const ACCEPT_FAILED_EN = {
   success: false,
@@ -191,6 +198,54 @@ describe("acceptInvitationCommand inside one request", () => {
         organizationId: "org-2",
       });
       expect(authoritativeSessionReads()).toBe(2);
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a context read inside setActiveOrganization that then throws does not outlive the write", async () => {
+    mockSetActiveOrganization.mockImplementation(async () => {
+      await getOrgContext();
+      sessionState.activeOrganizationId = "org-2";
+      throw new Error("session write timed out");
+    });
+
+    const after = await withRequest(async () => {
+      await getOrgContext();
+      const result = await acceptInvitationCommand(INVITATION);
+      expect(result).toEqual({
+        success: true,
+        data: { organizationId: "org-2" },
+      });
+      return getOrgContext();
+    });
+
+    expect(after).toMatchObject({ organizationId: "org-2" });
+  });
+
+  it.each([
+    ["a plain error", new Error("write failed"), ACCEPT_FAILED_EN],
+    [
+      "an APIError",
+      new APIError("BAD_REQUEST", { message: "INVALID" }),
+      INVALID_EN,
+    ],
+  ])(
+    "a context read inside acceptInvitation that then throws %s does not outlive the write",
+    async (_label, thrown, expected) => {
+      mockAcceptInvitation.mockImplementation(async () => {
+        await getOrgContext();
+        sessionState.activeOrganizationId = "org-2";
+        throw thrown;
+      });
+
+      const after = await withRequest(async () => {
+        await getOrgContext();
+        const result = await acceptInvitationCommand(INVITATION);
+        expect(result).toEqual(expected);
+        return getOrgContext();
+      });
+
+      expect(after).toMatchObject({ organizationId: "org-2" });
       expect(mockSetActiveOrganization).not.toHaveBeenCalled();
     },
   );
