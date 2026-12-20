@@ -13,6 +13,7 @@ const SESSION_WRITES = [
   "stopImpersonating",
   "revokeUserSessions",
   "revokeSessions",
+  "acceptInvitation",
 ];
 
 const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
@@ -97,6 +98,9 @@ function argumentWritesCurrentSessionField(argument: ts.Expression): boolean {
   return argument.properties.some((property) => {
     if (ts.isSpreadAssignment(property)) {
       return true;
+    }
+    if (ts.isShorthandPropertyAssignment(property)) {
+      return WRITTEN_VALUE_KEYS.has(property.name.text);
     }
     if (!ts.isPropertyAssignment(property)) {
       return false;
@@ -191,6 +195,7 @@ describe("server code that changes the current session forgets the request auth"
     "stopImpersonating",
     "revokeUserSessions",
     "revokeSessions",
+    "acceptInvitation",
   ])(
     "the detector reports a file calling auth.api.%s without forgetRequestAuth",
     (method) => {
@@ -228,6 +233,14 @@ describe("server code that changes the current session forgets the request auth"
   it("the detector accepts a file that calls forgetRequestAuth()", () => {
     const root = fixtureRoot({
       "src/features/teams/switch.ts": `${FORGET_IMPORT}export async function run() {\n  try {\n    await auth.api.setActiveOrganization({ body: {} });\n  } finally {\n    forgetRequestAuth();\n  }\n}\n`,
+    });
+
+    expect(sessionWritesWithoutForget(root)).toEqual([]);
+  });
+
+  it("the detector accepts an acceptInvitation followed by forgetRequestAuth() in a finally", () => {
+    const root = fixtureRoot({
+      "src/features/organizations/services/commands/accept.ts": `${FORGET_IMPORT}export async function run() {\n  try {\n    return await auth.api.acceptInvitation({ body: { invitationId } });\n  } finally {\n    forgetRequestAuth();\n  }\n}\n`,
     });
 
     expect(sessionWritesWithoutForget(root)).toEqual([]);
@@ -300,6 +313,22 @@ describe("server code that changes the current session forgets the request auth"
       "await prisma.session.update({ where: { id }, data: patch });",
     ],
     [
+      "a shorthand data property",
+      "const data = { activeOrganizationId: organizationId };\n  await prisma.session.update({ where: { id }, data });",
+    ],
+    [
+      "a shorthand data property on a transaction client",
+      "const data = { impersonatedBy: null };\n  await prisma.$transaction((tx) => tx.session.updateMany({ where: { id }, data }));",
+    ],
+    [
+      "a shorthand update property in an upsert",
+      "const update = { activeOrganizationId };\n  await prisma.session.upsert({ where: { id }, update, create: { id, token } });",
+    ],
+    [
+      "a shorthand create property in an upsert",
+      "const create = { id, token, impersonatedBy: actorId };\n  await prisma.session.upsert({ where: { id }, update: {}, create });",
+    ],
+    [
       "the whole argument passed as a variable",
       "await prisma.session.updateMany(write);",
     ],
@@ -340,6 +369,15 @@ describe("server code that changes the current session forgets the request auth"
   it("the detector accepts a Prisma session write in a file that calls forgetRequestAuth()", () => {
     const root = fixtureRoot({
       "src/features/teams/switch.ts": `${FORGET_IMPORT}export async function run() {\n  try {\n    await prisma.session.update({ where: { id }, data: { activeOrganizationId: organizationId } });\n  } finally {\n    forgetRequestAuth();\n  }\n}\n`,
+    });
+
+    expect(sessionWritesWithoutForget(root)).toEqual([]);
+  });
+
+  it("the detector ignores a shorthand where property next to data that writes other fields", () => {
+    const root = fixtureRoot({
+      "src/features/users/services/commands/extend.ts":
+        "export async function extend(where: { activeOrganizationId: string }) {\n  await prisma.session.updateMany({ where, data: { expiresAt: new Date(0) } });\n  await prisma.session.deleteMany({ where });\n}\n",
     });
 
     expect(sessionWritesWithoutForget(root)).toEqual([]);

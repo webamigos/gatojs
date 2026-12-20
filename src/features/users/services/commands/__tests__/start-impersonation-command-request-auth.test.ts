@@ -7,7 +7,8 @@ const {
   mockGetSession,
   mockImpersonateUser,
   mockDefaultOrganization,
-  sessionState,
+  sessionsByCookie,
+  forwardedCookies,
 } = vi.hoisted(() => ({
   mockPrisma: {
     user: { findUnique: vi.fn(), findFirst: vi.fn() },
@@ -18,12 +19,14 @@ const {
   mockGetSession: vi.fn(),
   mockImpersonateUser: vi.fn(),
   mockDefaultOrganization: vi.fn(),
-  sessionState: {
-    current: null as null | {
+  sessionsByCookie: new Map<
+    string,
+    {
       user: { id: string; role: string };
       session: { activeOrganizationId: string; impersonatedBy: string | null };
-    },
-  },
+    }
+  >(),
+  forwardedCookies: [] as string[],
 }));
 
 vi.mock("react", async (importOriginal) =>
@@ -40,7 +43,9 @@ vi.mock("@/shared/lib/auth", () => ({
   },
 }));
 vi.mock("@/shared/lib/auth/forward-auth-cookies", () => ({
-  forwardAuthCookies: vi.fn(),
+  forwardAuthCookies: vi.fn(async (source: Headers) => {
+    forwardedCookies.push(...source.getSetCookie());
+  }),
 }));
 vi.mock(
   "@/features/organizations/services/queries/default-organization-query",
@@ -50,7 +55,7 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => new Headers({ cookie: "session=superadmin" })),
+  headers: vi.fn(async () => new Headers({ cookie: "session=admin-token" })),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock(
@@ -81,20 +86,32 @@ const SUPERADMIN_ID = testId("s1");
 const TARGET_ID = testId("u-target");
 const INPUT = { userId: TARGET_ID, reason: "TICKET-42" };
 
-const IMPERSONATED_CONTEXT = {
-  userId: TARGET_ID,
+const ADMIN_COOKIE = "session=admin-token";
+const IMPERSONATION_COOKIE = "session=impersonation-token";
+
+const ADMIN_CONTEXT = {
+  userId: SUPERADMIN_ID,
   organizationId: ORG_ID,
-  orgRole: "member",
-  userRole: "user",
+  orgRole: "owner",
+  userRole: "superadmin",
   serviceMode: false,
-  impersonatedBy: SUPERADMIN_ID,
+  impersonatedBy: null,
   timezone: "Europe/Warsaw",
 };
 
-function switchToTarget(): void {
-  sessionState.current = {
+function createImpersonationSession(): void {
+  sessionsByCookie.set(IMPERSONATION_COOKIE, {
     user: { id: TARGET_ID, role: "user" },
     session: { activeOrganizationId: ORG_ID, impersonatedBy: SUPERADMIN_ID },
+  });
+}
+
+function startedImpersonation() {
+  return {
+    headers: new Headers({
+      "set-cookie": `${IMPERSONATION_COOKIE}; Path=/; HttpOnly`,
+    }),
+    response: { user: {}, session: { id: "session-imp" } },
   };
 }
 
@@ -106,15 +123,26 @@ function authoritativeSessionReads(): number {
   ).length;
 }
 
+function cookieOfLastSessionRead(): string | null {
+  const options = mockGetSession.mock.lastCall?.[0] as
+    { headers?: Headers } | undefined;
+  return options?.headers?.get("cookie") ?? null;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   translationState.locale = "en";
   translationState.reject = false;
-  sessionState.current = {
+  forwardedCookies.length = 0;
+  sessionsByCookie.clear();
+  sessionsByCookie.set(ADMIN_COOKIE, {
     user: { id: SUPERADMIN_ID, role: "superadmin" },
     session: { activeOrganizationId: ORG_ID, impersonatedBy: null },
-  };
-  mockGetSession.mockImplementation(async () => sessionState.current);
+  });
+  mockGetSession.mockImplementation(
+    async (options: { headers: Headers }) =>
+      sessionsByCookie.get(options.headers.get("cookie") ?? "") ?? null,
+  );
   mockPrisma.member.findFirst.mockImplementation(
     async (args: { where: { userId: string } }) => ({
       role: args.where.userId === SUPERADMIN_ID ? "owner" : "member",
@@ -132,11 +160,8 @@ beforeEach(() => {
   mockPrisma.session.deleteMany.mockResolvedValue({ count: 1 });
   mockDefaultOrganization.mockResolvedValue(ORG_ID);
   mockImpersonateUser.mockImplementation(async () => {
-    switchToTarget();
-    return {
-      headers: new Headers(),
-      response: { user: {}, session: { id: "session-imp" } },
-    };
+    createImpersonationSession();
+    return startedImpersonation();
   });
 });
 
@@ -150,20 +175,25 @@ describe("startImpersonationCommand inside one request", () => {
     expect(authoritativeSessionReads()).toBe(1);
   });
 
-  it("after impersonateUser succeeds, the next getOrgContext reads again and sees the impersonated user", async () => {
+  it("after impersonateUser succeeds, the impersonation cookie is forwarded and the next getOrgContext reads the admin session from the database again", async () => {
     const after = await withRequest(async () => {
-      await startImpersonationCommand(INPUT);
+      const result = await startImpersonationCommand(INPUT);
+      expect(result).toEqual({ success: true, data: { userId: TARGET_ID } });
       expect(authoritativeSessionReads()).toBe(1);
       return getOrgContext();
     });
 
-    expect(after).toEqual(IMPERSONATED_CONTEXT);
+    expect(forwardedCookies).toEqual([
+      "session=impersonation-token; Path=/; HttpOnly",
+    ]);
     expect(authoritativeSessionReads()).toBe(2);
+    expect(cookieOfLastSessionRead()).toBe("session=admin-token");
+    expect(after).toEqual(ADMIN_CONTEXT);
   });
 
-  it("after impersonateUser fails, the next getOrgContext still reads again", async () => {
+  it("after impersonateUser fails, no cookie is forwarded and the next getOrgContext still reads the admin session again", async () => {
     mockImpersonateUser.mockImplementation(async () => {
-      switchToTarget();
+      createImpersonationSession();
       throw new Error("impersonation write timed out");
     });
 
@@ -177,18 +207,18 @@ describe("startImpersonationCommand inside one request", () => {
       return getOrgContext();
     });
 
-    expect(after).toEqual(IMPERSONATED_CONTEXT);
+    expect(forwardedCookies).toEqual([]);
     expect(authoritativeSessionReads()).toBe(2);
+    expect(cookieOfLastSessionRead()).toBe("session=admin-token");
+    expect(after).toEqual(ADMIN_CONTEXT);
   });
 
   it("a context read while the impersonation starts does not outlive the start", async () => {
+    const seenDuringStart: unknown[] = [];
     mockImpersonateUser.mockImplementation(async () => {
-      await getOrgContext();
-      switchToTarget();
-      return {
-        headers: new Headers(),
-        response: { user: {}, session: { id: "session-imp" } },
-      };
+      seenDuringStart.push(await getOrgContext());
+      createImpersonationSession();
+      return startedImpersonation();
     });
 
     const after = await withRequest(async () => {
@@ -197,6 +227,9 @@ describe("startImpersonationCommand inside one request", () => {
       return getOrgContext();
     });
 
-    expect(after).toEqual(IMPERSONATED_CONTEXT);
+    expect(seenDuringStart).toEqual([ADMIN_CONTEXT]);
+    expect(authoritativeSessionReads()).toBe(2);
+    expect(cookieOfLastSessionRead()).toBe("session=admin-token");
+    expect(after).toEqual(ADMIN_CONTEXT);
   });
 });
