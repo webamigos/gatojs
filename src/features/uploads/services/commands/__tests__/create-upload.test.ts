@@ -210,6 +210,7 @@ describe("readOrgContextForApi", () => {
         userId: "user-1",
         organizationId: "org-a",
         orgRole: "member",
+        memberRole: "member",
         userRole: "user",
         serviceMode: false,
         timezone: "UTC",

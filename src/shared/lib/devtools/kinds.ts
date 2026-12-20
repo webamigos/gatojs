@@ -89,6 +89,8 @@ export interface ContextEntryData {
   userId: string | null;
   organizationId: string | null;
   orgRole: string | null;
+  memberRole: string | null;
+  roleKnown: boolean;
   userRole: string | null;
   serviceMode: boolean;
 }
@@ -99,10 +101,12 @@ export interface PermissionEntryData {
   key: string;
   userRole: string;
   orgRole: string | null;
+  memberRole: string | null;
   allowed: boolean;
   reason:
     | "global-admin"
     | "default-roles"
+    | "role-grant"
     | "no-org-role"
     | "module-public"
     | "module-roles"

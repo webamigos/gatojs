@@ -92,6 +92,7 @@ describe("getOrgContext probe", () => {
       userId: "u1",
       organizationId: "org-1",
       orgRole: "member",
+      memberRole: "member",
       userRole: "user",
       serviceMode: false,
       timezone: "Europe/Warsaw",
@@ -105,6 +106,8 @@ describe("getOrgContext probe", () => {
           userId: "u1",
           organizationId: "org-1",
           orgRole: "member",
+          memberRole: "member",
+          roleKnown: true,
           userRole: "user",
           serviceMode: false,
         },
@@ -133,6 +136,8 @@ describe("getOrgContext probe", () => {
           userId: "root",
           organizationId: "org-9",
           orgRole: "owner",
+          memberRole: "owner",
+          roleKnown: true,
           userRole: "superadmin",
           serviceMode: true,
         },
@@ -158,6 +163,7 @@ describe("getOrgContext probe", () => {
     expect(records[0]?.data).toMatchObject({
       outcome: "ok",
       orgRole: "admin",
+      memberRole: "admin",
       userRole: "superadmin",
       serviceMode: false,
     });
@@ -249,6 +255,7 @@ describe("getOrgContext probe", () => {
       userId: "u1",
       organizationId: "org-1",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "user",
       serviceMode: false,
       timezone: "Europe/Warsaw",
@@ -321,11 +328,13 @@ describe("getOrgContext probe", () => {
     expect(first).toMatchObject({
       organizationId: "org-1",
       orgRole: "member",
+      memberRole: "member",
       serviceMode: false,
     });
     expect(second).toMatchObject({
       organizationId: "org-1",
       orgRole: "member",
+      memberRole: "member",
       serviceMode: false,
     });
   });

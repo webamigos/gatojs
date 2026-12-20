@@ -93,6 +93,7 @@ const ADMIN_CONTEXT = {
   userId: SUPERADMIN_ID,
   organizationId: ORG_ID,
   orgRole: "owner",
+  memberRole: "owner",
   userRole: "superadmin",
   serviceMode: false,
   impersonatedBy: null,

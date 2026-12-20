@@ -114,6 +114,7 @@ function memberContext(overrides: Partial<OrgContext> = {}): OrgContext {
     userId: "user-1",
     organizationId: "org-a",
     orgRole: "member",
+    memberRole: "member",
     userRole: "user",
     serviceMode: false,
     timezone: "UTC",
@@ -126,6 +127,7 @@ function serviceContext(): OrgContext {
   return memberContext({
     userId: "super-1",
     orgRole: "owner",
+    memberRole: "owner",
     userRole: "superadmin",
     serviceMode: true,
   });
