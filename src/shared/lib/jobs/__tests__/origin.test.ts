@@ -16,6 +16,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       userId: "u1",
       organizationId: "org-a",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
@@ -34,6 +35,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       userId: "sa-1",
       organizationId: "org-b",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
@@ -56,6 +58,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
         "admin" as const,
         "member" as const,
       ),
+      memberRole: fc.string(),
       userRole: fc.constantFrom(
         "user" as const,
         "admin" as const,

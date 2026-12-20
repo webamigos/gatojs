@@ -193,6 +193,7 @@ describe("organization timezone on a real database", () => {
       userId: world.alice.id,
       organizationId: world.orgA.id,
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",

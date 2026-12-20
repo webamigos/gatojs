@@ -100,6 +100,7 @@ describe("getOrgContext: effective timezone of a member", () => {
       userId: "u1",
       organizationId: "org-1",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
@@ -125,6 +126,7 @@ describe("getOrgContext: effective timezone of a member", () => {
 
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "admin",
+      memberRole: "admin",
       timezone: "America/New_York",
       impersonatedBy: null,
     });
@@ -172,6 +174,7 @@ describe("getOrgContext: effective timezone of a superadmin in service mode", ()
       userId: "sa-1",
       organizationId: "org-2",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
       timezone: "Asia/Tokyo",

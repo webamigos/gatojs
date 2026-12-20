@@ -117,6 +117,7 @@ describe("can with the default roles of a permission", () => {
       userId: "user-1",
       organizationId: "org-1",
       orgRole: "admin",
+      memberRole: "admin",
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
