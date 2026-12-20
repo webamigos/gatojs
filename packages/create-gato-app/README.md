@@ -85,8 +85,12 @@ The order follows the rule "refuse before anything is written":
    `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
 
 Exit code 1 means a step the run wanted did not finish (a busy port that cannot move, Docker not running, a failed install or
-migration); the project stays in place and the next steps say how to continue. Ctrl+C during a step exits with 130
-and prints `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`
+migration); the project stays in place and the next steps say how to continue. Ctrl+C exits with 130. Before the
+project is written (the directory question, the download) it prints `Stopped. Nothing was created.`. Later, when the run created the
+directory and has not started Docker, it removes the directory and prints `Stopped. Removed the partly created <dir>.`;
+otherwise (the directory existed before, Docker was started or the removal failed) it keeps the directory and prints
+`Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`, plus a hint to run
+`docker compose down -v` there when Docker was started.
 
 `--skip-install` writes files only: no `npm install`, Docker, migration or first commit (a commit before the first
 `npm install` would be dirty right away, because npm rewrites the lockfile). `git init` still runs.
