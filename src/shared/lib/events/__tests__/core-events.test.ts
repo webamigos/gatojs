@@ -194,12 +194,22 @@ describe("coreEvents", () => {
       ).toBe(false);
     });
 
-    it("rejects a role outside owner, admin, member", () => {
+    it("accepts a stored role outside the declared roles, since the removed member may hold a removed role", () => {
       expect(
         accepts("organizations.member-removed", {
           memberId: "m1",
           userId: "u2",
           role: "superadmin",
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects a non-string role", () => {
+      expect(
+        accepts("organizations.member-removed", {
+          memberId: "m1",
+          userId: "u2",
+          role: 1,
         }),
       ).toBe(false);
     });

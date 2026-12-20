@@ -66,6 +66,16 @@ const ROLE_EVENTS = [
 
 type RoleEventName = (typeof ROLE_EVENTS)[number];
 
+const DECLARED_ROLE_EVENTS = [
+  "organizations.member-added",
+  "organizations.member-role-changed",
+  "users.invited",
+] as const;
+
+function memberRemoved(role: unknown) {
+  return { memberId: "m1", userId: "u2", role };
+}
+
 function payloadWithRole(
   name: RoleEventName,
   role: unknown,
@@ -356,16 +366,19 @@ describe("core events under a config with custom organization roles", () => {
     ]);
   });
 
-  it.each(ROLE_EVENTS)("%s rejects the undeclared role gone", async (name) => {
-    const failure = await rejection(
-      probeBus().emit(ORIGIN, name, payloadWithRole(name, "gone")),
-    );
+  it.each(DECLARED_ROLE_EVENTS)(
+    "%s rejects the undeclared role gone",
+    async (name) => {
+      const failure = await rejection(
+        probeBus().emit(ORIGIN, name, payloadWithRole(name, "gone")),
+      );
 
-    expect(failure).toBeInstanceOf(EventError);
-    expect(received).toEqual([]);
-  });
+      expect(failure).toBeInstanceOf(EventError);
+      expect(received).toEqual([]);
+    },
+  );
 
-  it.each(ROLE_EVENTS)("%s rejects an empty role", async (name) => {
+  it.each(DECLARED_ROLE_EVENTS)("%s rejects an empty role", async (name) => {
     const failure = await rejection(
       probeBus().emit(ORIGIN, name, payloadWithRole(name, "")),
     );
@@ -374,7 +387,7 @@ describe("core events under a config with custom organization roles", () => {
     expect(received).toEqual([]);
   });
 
-  it.each(ROLE_EVENTS)(
+  it.each(DECLARED_ROLE_EVENTS)(
     "%s rejects the comma list admin,member",
     async (name) => {
       const failure = await rejection(
@@ -386,7 +399,7 @@ describe("core events under a config with custom organization roles", () => {
     },
   );
 
-  it.each(ROLE_EVENTS)(
+  it.each(DECLARED_ROLE_EVENTS)(
     "%s rejects the global role superadmin",
     async (name) => {
       const failure = await rejection(
@@ -430,6 +443,18 @@ describe("core events under a config with custom organization roles", () => {
     ).toBe(true);
   });
 
+  it.each(DECLARED_ROLE_EVENTS)(
+    "%s rejects the custom role name with a trailing space",
+    async (name) => {
+      const failure = await rejection(
+        probeBus().emit(ORIGIN, name, payloadWithRole(name, "accountant ")),
+      );
+
+      expect(failure).toBeInstanceOf(EventError);
+      expect(received).toEqual([]);
+    },
+  );
+
   it("rejects the label of a custom role in place of its name", () => {
     expect(
       coreEvents["organizations.member-added"].safeParse({
@@ -443,10 +468,10 @@ describe("core events under a config with custom organization roles", () => {
 
 describe("role field invariants under a config with custom organization roles", () => {
   test.prop([
-    fc.constantFrom(...ROLE_EVENTS),
+    fc.constantFrom(...DECLARED_ROLE_EVENTS),
     fc.string().filter((value) => !DECLARED_UNDER_F.includes(value)),
   ])(
-    "every role field rejects a string that is not a declared role",
+    "every declared-role field rejects a string that is not a declared role",
     (name, role) => {
       expect(
         coreEvents[name].safeParse(payloadWithRole(name, role)).success,
@@ -471,6 +496,123 @@ describe("role field invariants under a config with custom organization roles", 
       expect(
         coreEvents["organizations.member-role-changed"].safeParse(
           roleChanged(previousRole, "member"),
+        ).success,
+      ).toBe(false);
+    },
+  );
+});
+
+describe("organizations.member-removed describes the stored role being removed", () => {
+  it("delivers the undeclared stored role gone", async () => {
+    await probeBus().emit(
+      ORIGIN,
+      "organizations.member-removed",
+      memberRemoved("gone"),
+    );
+
+    expect(received).toEqual([
+      {
+        name: "organizations.member-removed",
+        organizationId: "org-a",
+        actorUserId: "u1",
+        serviceMode: false,
+        impersonatedBy: null,
+        payload: { memberId: "m1", userId: "u2", role: "gone" },
+      },
+    ]);
+    expect(eventEntries()[0]?.data.rejected).toBeNull();
+  });
+
+  it("delivers an empty stored role", async () => {
+    await probeBus().emit(
+      ORIGIN,
+      "organizations.member-removed",
+      memberRemoved(""),
+    );
+
+    expect(received.map((event) => event.payload)).toEqual([
+      { memberId: "m1", userId: "u2", role: "" },
+    ]);
+  });
+
+  it("delivers a legacy comma list stored role", async () => {
+    await probeBus().emit(
+      ORIGIN,
+      "organizations.member-removed",
+      memberRemoved("admin,member"),
+    );
+
+    expect(received.map((event) => event.payload)).toEqual([
+      { memberId: "m1", userId: "u2", role: "admin,member" },
+    ]);
+  });
+
+  it("delivers a stored role of exactly 64 characters", async () => {
+    await probeBus().emit(
+      ORIGIN,
+      "organizations.member-removed",
+      memberRemoved("r".repeat(64)),
+    );
+
+    expect(received).toHaveLength(1);
+  });
+
+  it("rejects a stored role of 65 characters as an invalid payload and runs no subscriber", async () => {
+    const failure = await rejection(
+      probeBus().emit(
+        ORIGIN,
+        "organizations.member-removed",
+        memberRemoved("r".repeat(65)),
+      ),
+    );
+
+    expect(failure).toBeInstanceOf(EventError);
+    expect((failure as Error).message).toBe(
+      "invalid payload for organizations.member-removed",
+    );
+    expect(received).toEqual([]);
+    expect(eventEntries()).toHaveLength(1);
+    expect(eventEntries()[0]?.data).toMatchObject({
+      name: "organizations.member-removed",
+      rejected: "invalid-payload",
+      subscribers: [],
+    });
+  });
+
+  it("still rejects organizations.member-added with the undeclared role gone", async () => {
+    const failure = await rejection(
+      probeBus().emit(ORIGIN, "organizations.member-added", {
+        memberId: "m1",
+        userId: "u2",
+        role: "gone",
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(EventError);
+    expect(received).toEqual([]);
+    expect(eventEntries()[0]?.data).toMatchObject({
+      name: "organizations.member-added",
+      rejected: "invalid-payload",
+    });
+  });
+
+  test.prop([fc.string({ maxLength: 64 })])(
+    "member-removed accepts any stored role of at most 64 characters",
+    (role) => {
+      expect(
+        coreEvents["organizations.member-removed"].safeParse(
+          memberRemoved(role),
+        ).success,
+      ).toBe(true);
+    },
+  );
+
+  test.prop([fc.string({ minLength: 65, maxLength: 300 })])(
+    "member-removed rejects any stored role longer than 64 characters",
+    (role) => {
+      expect(
+        coreEvents["organizations.member-removed"].safeParse(
+          memberRemoved(role),
         ).success,
       ).toBe(false);
     },

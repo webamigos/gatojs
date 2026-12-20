@@ -333,6 +333,92 @@ describe("an existing user accepting an invitation with a custom organization ro
     ]);
   });
 
+  it("joins as member when the invitation role gone is not declared", async () => {
+    const inviteeId = await inviteeSignedIn();
+    const invitation = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+
+    const result = await acceptInvitationCommand({
+      invitationId: invitation.id,
+    });
+
+    expect(result).toEqual({
+      success: true,
+      data: { organizationId: world.orgA.id },
+    });
+    expect(await membershipsOf(inviteeId)).toEqual([
+      { organizationId: world.orgA.id, role: "member" },
+    ]);
+  });
+
+  it("emits organizations.member-added with the role member, accepted by the bus, for the undeclared invitation role gone", async () => {
+    const inviteeId = await inviteeSignedIn();
+    const invitation = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+
+    await acceptInvitationCommand({ invitationId: invitation.id });
+
+    expect(memberAddedEvents()).toEqual([
+      expect.objectContaining({
+        organizationId: world.orgA.id,
+        rejected: null,
+        payload: expect.objectContaining({
+          userId: inviteeId,
+          role: "member",
+        }),
+      }),
+    ]);
+  });
+
+  it("the better-auth accept endpoint also joins as member for the undeclared invitation role gone", async () => {
+    const inviteeId = await inviteeSignedIn();
+    const invitation = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+
+    await auth.api.acceptInvitation({
+      headers: requestState.headers,
+      body: { invitationId: invitation.id },
+    });
+
+    expect(await membershipsOf(inviteeId)).toEqual([
+      { organizationId: world.orgA.id, role: "member" },
+    ]);
+    expect(
+      memberAddedEvents().map((event) => [event.rejected, event.payload.role]),
+    ).toEqual([[null, "member"]]);
+  });
+
+  it("the better-auth accept endpoint keeps the declared owner-only custom role trusted-admin", async () => {
+    const inviteeId = await inviteeSignedIn();
+    const invitation = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "trusted-admin",
+    });
+
+    await auth.api.acceptInvitation({
+      headers: requestState.headers,
+      body: { invitationId: invitation.id },
+    });
+
+    expect(await membershipsOf(inviteeId)).toEqual([
+      { organizationId: world.orgA.id, role: "trusted-admin" },
+    ]);
+  });
+
   it("accepting organization A's invitation leaves organization B's members and its pending invitation untouched", async () => {
     const inviteeId = await inviteeSignedIn();
     const invitationA = await invite({

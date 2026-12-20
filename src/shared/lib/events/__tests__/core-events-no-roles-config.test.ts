@@ -88,11 +88,7 @@ describe("core events without organization roles in the config", () => {
     ]);
   });
 
-  it.each([
-    "organizations.member-added",
-    "organizations.member-removed",
-    "users.invited",
-  ] as const)(
+  it.each(["organizations.member-added", "users.invited"] as const)(
     "%s rejects accountant, a role only a config declares",
     (name) => {
       const payload =
