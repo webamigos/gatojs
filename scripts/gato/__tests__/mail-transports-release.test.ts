@@ -15,8 +15,8 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.76.6", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.76.6");
+  it("has core at 0.76.7", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.76.7");
   });
 
   it("has jobs at 0.14.0 requiring core 0.74.0 or newer", () => {
@@ -45,9 +45,9 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/gato-cli/package.json").version).toBe("0.37.0");
   });
 
-  it("has create-gato-app at 0.6.9 pinning gato-cli 0.37.0", () => {
+  it("has create-gato-app at 0.6.10 pinning gato-cli 0.37.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.9");
+    expect(creator.version).toBe("0.6.10");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
       "0.37.0",
     );
@@ -60,7 +60,7 @@ describe("the versions of the mail transports release", () => {
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.76.6");
+    expect(modules.core.version).toBe("0.76.7");
     expect(modules.jobs.version).toBe("0.14.0");
   });
 

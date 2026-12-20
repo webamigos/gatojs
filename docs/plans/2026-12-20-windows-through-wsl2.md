@@ -10,7 +10,7 @@ checked on Windows, each with a `windows-latest` CI job.
 **Decision (owner, 2026-12-20):** Windows through WSL2 now. On native Windows the wizard stops at once with a clear message
 instead of failing halfway. Native support is a separate task.
 
-**Versions:** create-gato-app patch (next free at merge); core patch for the root README.
+**Versions:** create-gato-app 0.6.10; core 0.76.7 (root README).
 
 ## T1. The wizard refuses native Windows
 
