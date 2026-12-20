@@ -390,6 +390,37 @@ describe("resolveKitVersion: the latest release", () => {
     },
   );
 
+  it.each([
+    [500, null, "GitHub returned 500 for the latest release."],
+    [500, SECRET, "GitHub returned 500 for the latest release."],
+    [
+      403,
+      SECRET,
+      "GitHub returned 403 for the latest release. This is a rate limit or missing access: wait for the limit to reset, check that your token can read webamigos/gatojs, or pass --source <path> to use a local GatoJS checkout.",
+    ],
+  ])(
+    "a %i (token %s) from the latest release names the latest release",
+    async (status, token, expected) => {
+      const { fetch } = fakeFetch({
+        [LATEST_RELEASE]: statusResponse(status),
+      });
+      const message = await messageOf(
+        resolveKitVersion({ requested: null, fetch, token }),
+      );
+      expect(message).toBe(expected);
+    },
+  );
+
+  it("a network failure names the latest release", async () => {
+    const fetch: FetchLike = async () => {
+      throw new Error("getaddrinfo ENOTFOUND api.github.com");
+    };
+    const message = await messageOf(
+      resolveKitVersion({ requested: null, fetch, token: null }),
+    );
+    expect(message).toMatch(/^Could not reach GitHub for the latest release: /);
+  });
+
   it("a network failure gives the offline hint without a tag request", async () => {
     const urls: string[] = [];
     const fetch: FetchLike = async (url) => {

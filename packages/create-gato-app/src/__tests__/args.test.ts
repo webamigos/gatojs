@@ -925,6 +925,12 @@ describe("USAGE", () => {
     }
   });
 
+  it("explains that without <dir> the directory is asked for, and --yes or no terminal need <dir>", () => {
+    expect(USAGE.split("\n")).toContain(
+      "Without <dir> it asks for the project directory (default my-gato-app); --yes and runs without a terminal need <dir>.",
+    );
+  });
+
   it("describes --storage as file storage for any module that stores files", () => {
     expect(USAGE).toContain(
       "file storage when a module that stores files is chosen",
