@@ -52,6 +52,7 @@ import {
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
 import { checkPermission, requirePermission } from "../require-permission";
+import { DELETE_OTHERS } from "./member-role-fixture";
 
 interface Captured {
   kind: string;
@@ -97,7 +98,7 @@ describe("requirePermission on an adminOnly module open to owners with MULTI_ORG
   it("returns the owner's context with MULTI_ORG=true", async () => {
     mockEnv.MULTI_ORG = true;
 
-    await expect(requirePermission("uploads.delete-others")).resolves.toEqual({
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toEqual({
       userId: "u1",
       organizationId: "org-1",
       orgRole: "owner",
@@ -111,7 +112,7 @@ describe("requirePermission on an adminOnly module open to owners with MULTI_ORG
   });
 
   it("calls notFound for the owner with MULTI_ORG=false", async () => {
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(mockNotFound).toHaveBeenCalledTimes(1);
@@ -120,7 +121,7 @@ describe("requirePermission on an adminOnly module open to owners with MULTI_ORG
   it("records the owner's denial with reason admin-only with MULTI_ORG=false", async () => {
     const records = captureRecords();
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
@@ -147,7 +148,7 @@ describe("checkPermission on an adminOnly module open to owners with MULTI_ORG",
   it("returns the owner's context with MULTI_ORG=true", async () => {
     mockEnv.MULTI_ORG = true;
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toEqual({
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toEqual({
       userId: "u1",
       organizationId: "org-1",
       orgRole: "owner",
@@ -160,7 +161,7 @@ describe("checkPermission on an adminOnly module open to owners with MULTI_ORG",
   });
 
   it("returns null for the owner with MULTI_ORG=false", async () => {
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 });

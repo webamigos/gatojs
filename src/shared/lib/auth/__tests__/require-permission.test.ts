@@ -64,6 +64,7 @@ import {
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
 import { checkPermission, requirePermission } from "../require-permission";
+import { DELETE_OTHERS } from "./member-role-fixture";
 
 interface Captured {
   kind: string;
@@ -132,7 +133,7 @@ describe("requirePermission", () => {
   it("returns the accountant's context for uploads.delete-others", async () => {
     asMember("accountant");
 
-    await expect(requirePermission("uploads.delete-others")).resolves.toEqual({
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toEqual({
       userId: "u1",
       organizationId: "org-1",
       orgRole: "member",
@@ -149,7 +150,7 @@ describe("requirePermission", () => {
     asMember("accountant");
     const records = captureRecords();
 
-    await requirePermission("uploads.delete-others");
+    await requirePermission(DELETE_OTHERS);
 
     expect(bySource(records, "requirePermission")).toContainEqual({
       kind: "permission",
@@ -168,7 +169,7 @@ describe("requirePermission", () => {
   it("calls notFound for a plain member on uploads.delete-others", async () => {
     asMember("member");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(mockNotFound).toHaveBeenCalledTimes(1);
@@ -178,7 +179,7 @@ describe("requirePermission", () => {
     asMember("member");
     const records = captureRecords();
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
@@ -201,7 +202,7 @@ describe("requirePermission", () => {
   it("calls notFound for an org admin on uploads.delete-others, which F keeps for owners", async () => {
     asMember("admin");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -209,7 +210,7 @@ describe("requirePermission", () => {
   it("calls notFound for an office-admin on uploads.delete-others", async () => {
     asMember("office-admin");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -217,15 +218,16 @@ describe("requirePermission", () => {
   it("returns the files-admin's context for uploads.delete-others", async () => {
     asMember("files-admin");
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ orgRole: "admin", memberRole: "files-admin" });
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
+      orgRole: "admin",
+      memberRole: "files-admin",
+    });
   });
 
   it("calls notFound for a stored role that F does not declare", async () => {
     asMember("gone");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -233,9 +235,10 @@ describe("requirePermission", () => {
   it("returns the owner's context for uploads.delete-others", async () => {
     asMember("owner");
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ orgRole: "owner", memberRole: "owner" });
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
+      orgRole: "owner",
+      memberRole: "owner",
+    });
   });
 
   it("calls notFound for an accountant on organizations.manage-settings, which the role does not grant", async () => {
@@ -249,9 +252,7 @@ describe("requirePermission", () => {
   it("returns the context of a global admin who is a plain member", async () => {
     asMember("member", "admin");
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
       userId: "u1",
       userRole: "admin",
       orgRole: "member",
@@ -263,9 +264,7 @@ describe("requirePermission", () => {
     signIn("org-1", "superadmin");
     mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
       userRole: "superadmin",
       orgRole: "owner",
       memberRole: "owner",
@@ -276,7 +275,7 @@ describe("requirePermission", () => {
   it("redirects to /no-organization when the session has no active organization", async () => {
     signIn(null);
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_REDIRECT",
     );
     expect(mockRedirect).toHaveBeenCalledWith({
@@ -294,7 +293,7 @@ describe("requirePermission", () => {
     });
     signIn("org-1");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_REDIRECT",
     );
     expect(mockRedirect).toHaveBeenCalledWith({
@@ -306,7 +305,7 @@ describe("requirePermission", () => {
   it("redirects to /sign-in without a session and never calls notFound", async () => {
     mockGetSession.mockResolvedValue(null);
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_REDIRECT",
     );
     expect(mockRedirect).toHaveBeenCalledWith({
@@ -320,9 +319,7 @@ describe("requirePermission", () => {
     signIn("org-1");
     mockMemberFindFirst.mockRejectedValue(new Error("db down"));
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
-      "db down",
-    );
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow("db down");
     expect(mockNotFound).not.toHaveBeenCalled();
     expect(mockRedirect).not.toHaveBeenCalled();
   });
@@ -334,14 +331,12 @@ describe("requirePermission", () => {
     );
     signIn("org-b");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
     signIn("org-a");
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
       organizationId: "org-a",
       memberRole: "accountant",
     });
@@ -350,10 +345,10 @@ describe("requirePermission", () => {
   it("gives the same answer on a second call", async () => {
     asMember("member");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(mockNotFound).toHaveBeenCalledTimes(2);
@@ -373,7 +368,7 @@ describe("requirePermission", () => {
     );
     asMember("member");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -383,7 +378,7 @@ describe("checkPermission", () => {
   it("returns null for a plain member on uploads.delete-others without calling notFound", async () => {
     asMember("member");
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
     expect(mockNotFound).not.toHaveBeenCalled();
     expect(mockRedirect).not.toHaveBeenCalled();
   });
@@ -391,7 +386,7 @@ describe("checkPermission", () => {
   it("returns the accountant's context for uploads.delete-others", async () => {
     asMember("accountant");
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toEqual({
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toEqual({
       userId: "u1",
       organizationId: "org-1",
       orgRole: "member",
@@ -407,7 +402,7 @@ describe("checkPermission", () => {
     asMember("member");
     const records = captureRecords();
 
-    await checkPermission("uploads.delete-others");
+    await checkPermission(DELETE_OTHERS);
 
     expect(bySource(records, "checkPermission")).toContainEqual({
       kind: "permission",
@@ -428,7 +423,7 @@ describe("checkPermission", () => {
     asMember("accountant");
     const records = captureRecords();
 
-    await checkPermission("uploads.delete-others");
+    await checkPermission(DELETE_OTHERS);
 
     expect(bySource(records, "checkPermission")).toContainEqual({
       kind: "permission",
@@ -447,15 +442,15 @@ describe("checkPermission", () => {
   it("returns the context of a global admin", async () => {
     asMember("member", "superadmin");
 
-    await expect(
-      checkPermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ userRole: "superadmin" });
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toMatchObject({
+      userRole: "superadmin",
+    });
   });
 
   it("still redirects to /no-organization without an active organization", async () => {
     signIn(null);
 
-    await expect(checkPermission("uploads.delete-others")).rejects.toThrow(
+    await expect(checkPermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_REDIRECT",
     );
     expect(mockRedirect).toHaveBeenCalledWith({
@@ -468,9 +463,7 @@ describe("checkPermission", () => {
     signIn("org-1");
     mockMemberFindFirst.mockRejectedValue(new Error("db down"));
 
-    await expect(checkPermission("uploads.delete-others")).rejects.toThrow(
-      "db down",
-    );
+    await expect(checkPermission(DELETE_OTHERS)).rejects.toThrow("db down");
   });
 
   it("returns null in the organization where the user is a plain member and the context where they are accountant", async () => {
@@ -479,11 +472,11 @@ describe("checkPermission", () => {
       { organizationId: "org-b", userId: "u1", role: "member" },
     );
     signIn("org-b");
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
 
     signIn("org-a");
-    await expect(
-      checkPermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ organizationId: "org-a" });
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toMatchObject({
+      organizationId: "org-a",
+    });
   });
 });

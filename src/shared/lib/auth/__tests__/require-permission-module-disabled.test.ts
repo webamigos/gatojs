@@ -49,6 +49,7 @@ import {
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
 import { checkPermission, requirePermission } from "../require-permission";
+import { DELETE_OTHERS } from "./member-role-fixture";
 
 interface Captured {
   kind: string;
@@ -94,7 +95,7 @@ describe("requirePermission when the module that declares the key is disabled", 
   it("calls notFound for an owner on uploads.delete-others", async () => {
     asContext("owner", "owner");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(mockNotFound).toHaveBeenCalledTimes(1);
@@ -104,7 +105,7 @@ describe("requirePermission when the module that declares the key is disabled", 
     asContext("owner", "owner");
     const records = captureRecords();
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
@@ -129,7 +130,7 @@ describe("requirePermission when the module that declares the key is disabled", 
   it("calls notFound for an accountant on uploads.delete-others", async () => {
     asContext("member", "accountant");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -137,7 +138,7 @@ describe("requirePermission when the module that declares the key is disabled", 
   it("calls notFound for a global superadmin on uploads.delete-others", async () => {
     asContext("owner", "owner", "superadmin");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -156,13 +157,13 @@ describe("checkPermission when the module that declares the key is disabled", ()
   it("returns null for an owner without calling notFound", async () => {
     asContext("owner", "owner");
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 
   it("returns null for a global admin", async () => {
     asContext("member", "member", "admin");
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
   });
 });

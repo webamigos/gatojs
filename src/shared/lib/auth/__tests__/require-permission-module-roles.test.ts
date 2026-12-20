@@ -56,6 +56,7 @@ import {
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
 import { checkPermission, requirePermission } from "../require-permission";
+import { DELETE_OTHERS } from "./member-role-fixture";
 
 interface Captured {
   kind: string;
@@ -102,7 +103,7 @@ describe("requirePermission when the module's access roles refuse the member", (
   it("calls notFound for a plain member although the permission's default roles name member", async () => {
     asContext("member", "member");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(mockNotFound).toHaveBeenCalledTimes(1);
@@ -111,7 +112,7 @@ describe("requirePermission when the module's access roles refuse the member", (
   it("calls notFound for an accountant although the role grants the key", async () => {
     asContext("member", "accountant");
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
@@ -120,7 +121,7 @@ describe("requirePermission when the module's access roles refuse the member", (
     asContext("member", "accountant");
     const records = captureRecords();
 
-    await expect(requirePermission("uploads.delete-others")).rejects.toThrow(
+    await expect(requirePermission(DELETE_OTHERS)).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
@@ -145,17 +146,18 @@ describe("requirePermission when the module's access roles refuse the member", (
   it("returns the context of an owner, whom both the module and the permission admit", async () => {
     asContext("owner", "owner");
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ userId: "u1", orgRole: "owner" });
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
+      userId: "u1",
+      orgRole: "owner",
+    });
   });
 
   it("returns the context of a global admin who is a plain member", async () => {
     asContext("member", "member", "admin");
 
-    await expect(
-      requirePermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ userRole: "admin" });
+    await expect(requirePermission(DELETE_OTHERS)).resolves.toMatchObject({
+      userRole: "admin",
+    });
   });
 });
 
@@ -163,15 +165,15 @@ describe("checkPermission when the module's access roles refuse the member", () 
   it("returns null for an accountant", async () => {
     asContext("member", "accountant");
 
-    await expect(checkPermission("uploads.delete-others")).resolves.toBeNull();
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toBeNull();
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 
   it("returns the context of an owner", async () => {
     asContext("owner", "owner");
 
-    await expect(
-      checkPermission("uploads.delete-others"),
-    ).resolves.toMatchObject({ orgRole: "owner" });
+    await expect(checkPermission(DELETE_OTHERS)).resolves.toMatchObject({
+      orgRole: "owner",
+    });
   });
 });
