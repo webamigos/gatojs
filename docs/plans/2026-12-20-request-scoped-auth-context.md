@@ -23,15 +23,17 @@ and looks the membership up again. Admin pages add a third authoritative read th
   the memoized functions take the generation as their cache key, so the next read after a bump reads the
   database again. Rule: **every server-side code path that changes the current request's session or its active
   organization calls `forgetRequestAuth()` right after the change.** Today these are:
-  - `accept-invitation-command.ts` after `auth.api.setActiveOrganization` (also when it throws: the write may
-    have happened);
-  - `start-impersonation-command.ts` after `auth.api.impersonateUser` (success or failure).
+  - `accept-invitation-command.ts` after `auth.api.acceptInvitation` and after `auth.api.setActiveOrganization`
+    (both in `finally`: the write may have happened before a throw);
+  - `start-impersonation-command.ts` after `auth.api.impersonateUser` (success or failure);
+  - `enter-organization-command.ts` (the server-side organization switch) after `prisma.session.update` of
+    `activeOrganizationId` (in `finally`); it reads the session through `readAuthoritativeSession()`.
   Revoking sessions (`revoke-user-sessions-command.ts`, suspension, ban) refuses the actor's own account
-  (`resolveAccountAction` → `self`), so it never changes the current request's session.
-  Organization switch, sign-out and stop-impersonation run through the better-auth client (`/api/auth/*`, a
-  separate request), so they need nothing; a test pins that no other server file calls those `auth.api`
-  writes without `forgetRequestAuth()` (architecture test listing the four `auth.api` methods
-  `setActiveOrganization`, `impersonateUser`, `stopImpersonating`, `revokeUserSessions`/`revokeSessions`).
+  (`resolveAccountAction` → `self`), so it never changes the current request's session. Sign-out,
+  stop-impersonation, member removal and role change run through the better-auth client (`/api/auth/*`, a
+  separate request). An architecture test pins the rule: a non-test file that calls `auth.api.acceptInvitation`,
+  `setActiveOrganization`, `impersonateUser`, `stopImpersonating`, `revokeUserSessions` or `revokeSessions`, or
+  writes `activeOrganizationId`/`impersonatedBy` on the session through Prisma, also calls `forgetRequestAuth()`.
 - A rejection is memoized like a value within the same generation (a `NoOrganizationError` or the sign-in
   redirect is the same answer for the rest of the request), and the dev console `context` entry is recorded
   once per generation.
