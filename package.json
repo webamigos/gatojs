@@ -11,7 +11,7 @@
   },
   "scripts": {
     "predev": "tsx scripts/dev-database-hint.ts",
-    "dev": "next dev",
+    "dev": "tsx scripts/dev.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

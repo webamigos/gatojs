@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
 import {
+  appPublishedPort,
   busyPortsReport,
   movedPortsReport,
   portAssignments,
@@ -173,6 +174,10 @@ async function movePorts(
   return true;
 }
 
+function appPortOf(context: Context, envText: string): PublishedPort {
+  return appPublishedPort({ ...envEntries(envText), ...context.deps.env });
+}
+
 async function startDocker(
   context: Context,
   envText: string,
@@ -183,10 +188,13 @@ async function startDocker(
     join(projectDir, "docker-compose.yml"),
     "utf8",
   );
-  const ports = publishedPorts(compose, {
-    profiles,
-    env: { ...envEntries(envText), ...deps.env },
-  });
+  const ports = [
+    appPortOf(context, envText),
+    ...publishedPorts(compose, {
+      profiles,
+      env: { ...envEntries(envText), ...deps.env },
+    }),
+  ];
   if (!(await movePorts(context, envText, ports))) {
     return false;
   }
@@ -391,6 +399,10 @@ async function setUp(
   if (answers.setup) {
     outcome.dockerUp = await startDocker(context, envText, profiles);
     failed = !outcome.dockerUp;
+  } else {
+    failed = !(await movePorts(context, envText, [
+      appPortOf(context, envText),
+    ]));
   }
   if (args.git) {
     const init = await runQuiet(context, "git", ["init", "-q"]);

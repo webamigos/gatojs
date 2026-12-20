@@ -13,6 +13,7 @@ import {
   type ModuleState,
 } from "./services";
 import { urlLines } from "./urls";
+import { devPort } from "../../dev";
 
 export type Child = { name: string; command: string; args: string[] };
 
@@ -80,11 +81,20 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
     return 1;
   }
 
-  const appUrl = readEnvFile(deps.root).APP_URL ?? "http://localhost:3000";
+  const preparedEnv = readEnvFile(deps.root);
+  const appUrl = preparedEnv.APP_URL ?? "http://localhost:3000";
   urlLines(ports, appUrl, modules).forEach((line) => deps.log(line));
 
+  const appPort = devPort({
+    args: [],
+    env: { ...preparedEnv, ...deps.env },
+  });
   const children: Child[] = [
-    { name: "app", command: "npx", args: ["next", "dev"] },
+    {
+      name: "app",
+      command: "npx",
+      args: ["next", "dev", "--port", String(appPort)],
+    },
   ];
   if (hasWorker(modules)) {
     children.push({

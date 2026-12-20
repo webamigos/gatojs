@@ -113,6 +113,37 @@ export function publishedPorts(
     .flatMap((service) => service.ports);
 }
 
+const DEFAULT_APP_PORT = 3000;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+
+function appUrlPort(appUrl: string | undefined): number | null {
+  if (appUrl === undefined) {
+    return null;
+  }
+  try {
+    const url = new URL(appUrl);
+    return LOCAL_HOSTS.has(url.hostname) && url.port !== ""
+      ? Number(url.port)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function appPublishedPort(
+  env: Record<string, string | undefined>,
+): PublishedPort {
+  const port = env.PORT;
+  return {
+    service: "app",
+    variable: "PORT",
+    port:
+      port !== undefined && DIGITS.test(port)
+        ? Number(port)
+        : (appUrlPort(env.APP_URL) ?? DEFAULT_APP_PORT),
+  };
+}
+
 export async function suggestFreePort(
   port: number,
   isPortBusy: (port: number) => Promise<boolean>,
@@ -238,6 +269,7 @@ export function portAssignments(input: PortInput): {
 }
 
 const SERVICE_NAMES: Record<string, string> = {
+  app: "the app",
   db: "the database",
   mail: "mailpit",
   minio: "MinIO",
