@@ -87,8 +87,8 @@ const messages = {
   uploads: { nav: "Files", "nav-all": "All files" },
 };
 
-function renderSidebar(accessContext: AccessContext) {
-  return render(
+function sidebar(accessContext: AccessContext) {
+  return (
     <TestIntlProvider locale="en" messages={messages}>
       <SidebarProvider>
         <AppSidebar
@@ -97,8 +97,12 @@ function renderSidebar(accessContext: AccessContext) {
           userEmail="ann@example.com"
         />
       </SidebarProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderSidebar(accessContext: AccessContext) {
+  return render(sidebar(accessContext));
 }
 
 function navHrefs(): string[] {
@@ -137,6 +141,48 @@ describe("AppSidebar with the member role", () => {
 
   it("hides the item from a member context without a member role", () => {
     renderSidebar({ userRole: "user", orgRole: "member", multiOrg: false });
+
+    expect(navHrefs()).toEqual(["/files"]);
+  });
+
+  it("shows the guarded item after a re-render turns a plain member into an accountant", () => {
+    const { rerender } = renderSidebar({
+      userRole: "user",
+      orgRole: "member",
+      memberRole: "member",
+      multiOrg: false,
+    });
+    expect(navHrefs()).toEqual(["/files"]);
+
+    rerender(
+      sidebar({
+        userRole: "user",
+        orgRole: "member",
+        memberRole: "accountant",
+        multiOrg: false,
+      }),
+    );
+
+    expect(navHrefs()).toEqual(["/files", "/files/all"]);
+  });
+
+  it("hides the guarded item after a re-render turns an accountant into a plain member", () => {
+    const { rerender } = renderSidebar({
+      userRole: "user",
+      orgRole: "member",
+      memberRole: "accountant",
+      multiOrg: false,
+    });
+    expect(navHrefs()).toEqual(["/files", "/files/all"]);
+
+    rerender(
+      sidebar({
+        userRole: "user",
+        orgRole: "member",
+        memberRole: "member",
+        multiOrg: false,
+      }),
+    );
 
     expect(navHrefs()).toEqual(["/files"]);
   });
