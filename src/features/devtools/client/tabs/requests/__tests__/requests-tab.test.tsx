@@ -51,7 +51,9 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
 
-    expect(screen.getByText("GET /pl/dashboard")).toBeTruthy();
+    const row = screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ });
+    expect(within(row).getByText("GET")).toBeTruthy();
+    expect(within(row).getByText("/pl/dashboard")).toBeTruthy();
     expect(screen.getByText("200")).toBeTruthy();
     expect(screen.getByText("14 ms")).toBeTruthy();
     expect(screen.getByText("/[locale]/dashboard")).toBeTruthy();
@@ -64,7 +66,9 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
 
-    expect(screen.getByText("POST /pl/dashboard")).toBeTruthy();
+    const row = screen.getByRole("button", { name: /POST\s*\/pl\/dashboard/ });
+    expect(within(row).getByText("POST")).toBeTruthy();
+    expect(within(row).getByText("/pl/dashboard")).toBeTruthy();
     expect(screen.getByText("action 4003abc")).toBeTruthy();
   });
 
@@ -79,9 +83,9 @@ describe("RequestsTab", () => {
 
     const rows = screen.getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining("GET /pl/third"),
-      expect.stringContaining("GET /pl/second"),
-      expect.stringContaining("GET /pl/first"),
+      expect.stringMatching(/GET\s*\/pl\/third/),
+      expect.stringMatching(/GET\s*\/pl\/second/),
+      expect.stringMatching(/GET\s*\/pl\/first/),
     ]);
   });
 
@@ -117,7 +121,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("users.ban")).toBeTruthy();
@@ -133,7 +137,7 @@ describe("RequestsTab", () => {
     );
 
     renderTab(<RequestsTab />);
-    const row = screen.getByRole("button", { name: /GET \/pl\/dashboard/ });
+    const row = screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ });
     fireEvent.click(row);
     fireEvent.click(row);
 
@@ -145,7 +149,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("No related entries")).toBeTruthy();
@@ -156,7 +160,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />, { locale: "pl" });
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("Brak powiązanych wpisów")).toBeTruthy();
@@ -197,8 +201,8 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />, { view: { frozen: null, thisPageOnly: true } });
 
-    expect(screen.getByText("GET /pl/dashboard")).toBeTruthy();
-    expect(screen.queryByText("GET /pl/settings")).toBeNull();
+    expect(screen.getByText("/pl/dashboard")).toBeTruthy();
+    expect(screen.queryByText("/pl/settings")).toBeNull();
   });
 
   it("titles a server action with the key of its command", () => {
@@ -221,7 +225,10 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
 
-    expect(screen.getByText("POST /en/users · users.create")).toBeTruthy();
+    const row = screen.getByRole("button", { name: /\/en\/users/ });
+    expect(within(row).getByText("POST")).toBeTruthy();
+    expect(row.textContent).toContain("/en/users");
+    expect(row.textContent).toContain("users.create");
     expect(screen.getByText("action 4003abc")).toBeTruthy();
   });
 
@@ -238,7 +245,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("Context")).toBeTruthy();
@@ -265,7 +272,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />);
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("Slot")).toBeTruthy();
@@ -301,7 +308,7 @@ describe("RequestsTab", () => {
 
     renderTab(<RequestsTab />, { locale: "pl" });
     fireEvent.click(
-      screen.getByRole("button", { name: /GET \/pl\/dashboard/ }),
+      screen.getByRole("button", { name: /GET\s*\/pl\/dashboard/ }),
     );
 
     expect(screen.getByText("Kontekst")).toBeTruthy();

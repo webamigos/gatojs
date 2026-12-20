@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  byTextContent,
   entry,
   renderTab,
   resetStore,
@@ -13,7 +14,7 @@ import { RequestsTab } from "../requests";
 vi.mock("next/navigation", () => ({ usePathname: () => "/pl/dashboard" }));
 
 const rowOf = (text: string, selector: string) =>
-  screen.getByText(text).closest(selector) as HTMLElement;
+  screen.getByText(byTextContent(text)).closest(selector) as HTMLElement;
 
 const childTexts = (element: HTMLElement) =>
   Array.from(element.children).map((child) => child.textContent);

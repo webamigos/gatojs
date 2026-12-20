@@ -1,19 +1,26 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/lib/utils";
 import type {
   DevtoolsEntry,
   QueryEntryData,
   TenantScopeEntryData,
 } from "@/shared/lib/devtools/kinds";
+import { formatSql, shortenSql } from "../../../contracts/sql-format";
 import { databaseRows, refusalCount } from "../../../contracts/views/database";
 import { dataOf, formatDuration } from "../../../contracts/views/entry-data";
 import { useEntries } from "../../use-entries";
 import { JsonTree } from "../json-tree";
 import { TabEmpty } from "../tab-empty";
+import { SqlText } from "./sql-text";
+
+const COPIED_FOR_MS = 2000;
+
+type CopyStatus = "idle" | "copied" | "failed";
 
 const BADGE_VARIANT = {
   "possible-n-plus-one": "warning",
@@ -31,14 +38,64 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function useCopyStatus() {
+  const [status, setStatus] = useState<CopyStatus>("idle");
+  useEffect(() => {
+    if (status !== "copied") {
+      return undefined;
+    }
+    const timer = setTimeout(() => setStatus("idle"), COPIED_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  };
+  return { status, copy };
+}
+
+function SqlBlock({ sql }: { sql: string }) {
+  const t = useTranslations("database.details");
+  const tEntries = useTranslations("entries");
+  const [raw, setRaw] = useState(false);
+  const { status, copy } = useCopyStatus();
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {status === "failed" ? (
+          <span role="status" className="text-xs text-muted-foreground">
+            {tEntries("copyFailed")}
+          </span>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={raw}
+          onClick={() => setRaw(!raw)}
+        >
+          {raw ? t("formatted") : t("raw")}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => void copy(sql)}>
+          {status === "copied" ? t("copied") : t("copy")}
+        </Button>
+      </div>
+      <pre className="whitespace-pre-wrap wrap-anywhere font-mono text-xs text-foreground">
+        {raw ? sql : <SqlText sql={formatSql(shortenSql(sql))} />}
+      </pre>
+    </div>
+  );
+}
+
 function QueryDetails({ entry }: { entry: DevtoolsEntry }) {
   const t = useTranslations("database.details");
   const data = dataOf<QueryEntryData>(entry);
   return (
     <div className="flex flex-col gap-3">
-      <pre className="whitespace-pre-wrap break-all font-mono text-xs text-foreground">
-        {data.sql}
-      </pre>
+      <SqlBlock sql={data.sql} />
       <Field label={t("duration")}>{formatDuration(data.durationMs)}</Field>
       {data.target === null || data.target === undefined ? null : (
         <Field label={t("target")}>{data.target}</Field>
@@ -119,11 +176,15 @@ export function DatabaseTab() {
                 <span
                   className={
                     row.tone === "error"
-                      ? "min-w-0 flex-1 break-all font-mono text-xs text-destructive"
-                      : "min-w-0 flex-1 break-all font-mono text-xs text-foreground"
+                      ? "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-destructive"
+                      : "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground"
                   }
                 >
-                  {row.title}
+                  {row.sql === null ? (
+                    row.title
+                  ) : (
+                    <SqlText sql={shortenSql(row.sql)} />
+                  )}
                 </span>
                 {row.detail === null ? null : (
                   <span className="text-xs text-muted-foreground">

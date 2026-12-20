@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  byTextContent,
   entry,
   renderTab,
   resetStore,
@@ -96,7 +97,7 @@ describe("Database tab details", () => {
     ).toBe("error");
     expect(
       screen
-        .getByText("SELECT 1")
+        .getByText(byTextContent("SELECT 1"))
         .closest("[data-tone]")
         ?.getAttribute("data-tone"),
     ).toBe("default");
@@ -128,8 +129,8 @@ describe("Database tab details", () => {
       seed(entry(2, "query", queryData("SELECT second", 1)));
     });
 
-    expect(screen.getByText("SELECT first")).toBeTruthy();
-    expect(screen.getByText("SELECT second")).toBeTruthy();
+    expect(screen.getByText(byTextContent("SELECT first"))).toBeTruthy();
+    expect(screen.getByText(byTextContent("SELECT second"))).toBeTruthy();
   });
 
   it("replaces the empty state when the first entry arrives", () => {
@@ -141,7 +142,7 @@ describe("Database tab details", () => {
     });
 
     expect(screen.queryByText("No queries recorded yet")).toBeNull();
-    expect(screen.getByText("SELECT late")).toBeTruthy();
+    expect(screen.getByText(byTextContent("SELECT late"))).toBeTruthy();
   });
 });
 
@@ -233,7 +234,7 @@ describe("Requests tab details", () => {
       );
     });
 
-    expect(screen.getByText("GET /pl/b")).toBeTruthy();
+    expect(screen.getByText(byTextContent("GET /pl/b"))).toBeTruthy();
     expect(screen.getByText("late.child")).toBeTruthy();
     expect(screen.queryByText("No related entries")).toBeNull();
   });

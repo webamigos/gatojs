@@ -170,7 +170,11 @@
       "model": "Model",
       "operation": "Operation",
       "outcome": "Outcome",
-      "reason": "Reason"
+      "reason": "Reason",
+      "raw": "Raw",
+      "formatted": "Formatted",
+      "copy": "Copy SQL",
+      "copied": "Copied"
     }
   },
   "requests": {

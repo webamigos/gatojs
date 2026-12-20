@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  byTextContent,
   entry,
   renderTab,
   resetStore,
@@ -13,6 +14,11 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/pl/dashboard" }));
 
 const SQL = 'SELECT "User"."id" FROM "User" WHERE "User"."organizationId" = $1';
 const OTHER_SQL = 'SELECT "Post"."id" FROM "Post"';
+const SHORT_SQL =
+  'SELECT "User".id FROM "User" WHERE "User"."organizationId" = $1';
+const FORMATTED_SQL =
+  'SELECT "User".id\nFROM "User"\nWHERE "User"."organizationId" = $1';
+const OTHER_FORMATTED_SQL = 'SELECT "Post".id\nFROM "Post"';
 
 const sqlEntry = (
   seq: number,
@@ -38,6 +44,9 @@ const row = (name: string | RegExp) =>
   screen.getByRole("button", { name: name });
 
 const detailsOf = (name: string) => screen.getByRole("group", { name });
+
+const shownSql = (details: HTMLElement) =>
+  Array.from(details.querySelectorAll("pre")).map((pre) => pre.textContent);
 
 describe("DatabaseTab row selection", () => {
   beforeEach(resetStore);
@@ -74,15 +83,14 @@ describe("DatabaseTab row selection", () => {
     ).toBeTruthy();
   });
 
-  it("shows the full SQL exactly once in the details after a click and marks the row pressed", async () => {
+  it("shows the formatted SQL exactly once in the details after a click and marks the row pressed", async () => {
     seed(sqlEntry(1, SQL));
     renderTab(<DatabaseTab />);
 
     await userEvent.click(row(/SELECT "User"/));
 
     const details = detailsOf("Details");
-    expect(within(details).getAllByText(SQL)).toHaveLength(1);
-    expect(within(details).getByText(SQL).tagName).toBe("PRE");
+    expect(shownSql(details)).toEqual([FORMATTED_SQL]);
     expect(
       within(details).queryByText("Select an entry to see its details"),
     ).toBeNull();
@@ -96,8 +104,8 @@ describe("DatabaseTab row selection", () => {
     await userEvent.click(row(/SELECT "User"/));
 
     const details = detailsOf("Details");
-    expect(within(details).getByText(SQL)).toBeTruthy();
-    expect(within(details).queryByText(OTHER_SQL)).toBeNull();
+    expect(shownSql(details)).toContain(FORMATTED_SQL);
+    expect(shownSql(details)).not.toContain(OTHER_FORMATTED_SQL);
     expect(within(details).getByText("User")).toBeTruthy();
     expect(row(/SELECT "Post"/).getAttribute("aria-pressed")).toBe("false");
   });
@@ -110,8 +118,8 @@ describe("DatabaseTab row selection", () => {
     await userEvent.click(row(/SELECT "Post"/));
 
     const details = detailsOf("Details");
-    expect(within(details).getByText(OTHER_SQL)).toBeTruthy();
-    expect(within(details).queryByText(SQL)).toBeNull();
+    expect(shownSql(details)).toContain(OTHER_FORMATTED_SQL);
+    expect(shownSql(details)).not.toContain(FORMATTED_SQL);
     expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -122,7 +130,7 @@ describe("DatabaseTab row selection", () => {
     row(/SELECT "User"/).focus();
     await userEvent.keyboard("{Enter}");
 
-    expect(within(detailsOf("Details")).getByText(SQL)).toBeTruthy();
+    expect(shownSql(detailsOf("Details"))).toContain(FORMATTED_SQL);
   });
 
   it("selects a row with Space", async () => {
@@ -132,7 +140,7 @@ describe("DatabaseTab row selection", () => {
     row(/SELECT "User"/).focus();
     await userEvent.keyboard(" ");
 
-    expect(within(detailsOf("Details")).getByText(SQL)).toBeTruthy();
+    expect(shownSql(detailsOf("Details"))).toContain(FORMATTED_SQL);
   });
 
   it("does not select a row on an unrelated key", async () => {
@@ -142,7 +150,7 @@ describe("DatabaseTab row selection", () => {
     row(/SELECT "User"/).focus();
     await userEvent.keyboard("a");
 
-    expect(within(detailsOf("Details")).queryByText(SQL)).toBeNull();
+    expect(shownSql(detailsOf("Details"))).not.toContain(FORMATTED_SQL);
     expect(row(/SELECT "User"/).getAttribute("aria-pressed")).toBe("false");
   });
 });
@@ -299,7 +307,9 @@ describe("DatabaseTab row wrapping", () => {
     seed(sqlEntry(1, SQL));
     renderTab(<DatabaseTab />);
 
-    const text = within(row(/SELECT "User"/)).getByText(SQL);
+    const text = within(row(/SELECT "User"/)).getByText(
+      byTextContent(SHORT_SQL),
+    );
 
     expect(text.className).toMatch(/break-all|wrap-anywhere/);
     expect(text.className).not.toMatch(/\btruncate\b/);

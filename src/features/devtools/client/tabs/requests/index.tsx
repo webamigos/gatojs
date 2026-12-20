@@ -4,6 +4,8 @@ import { useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import {
+  kindTone,
+  methodTone,
   requestChildRow,
   requestChildren,
   requestRows,
@@ -43,16 +45,42 @@ function RequestDetails({
         const row = requestChildRow(child);
         return (
           <li key={row.seq} className="flex items-center gap-2 text-xs">
-            <Badge variant="outline">
+            <Badge variant={kindTone(row.kind)} data-tone={kindTone(row.kind)}>
               {t.has(`kinds.${row.kind}`) ? t(`kinds.${row.kind}`) : row.kind}
             </Badge>
-            <span className="min-w-0 break-all font-mono text-foreground">
+            <span className="min-w-0 wrap-anywhere font-mono text-foreground">
               {row.label}
             </span>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function RequestTitle({ row }: { row: RequestRow }) {
+  if (row.truncated) {
+    return (
+      <span className="min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground">
+        {row.title}
+      </span>
+    );
+  }
+  const tone = methodTone(row.method);
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <Badge variant={tone} data-tone={tone} className="font-mono">
+        {row.method}
+      </Badge>{" "}
+      <span className="min-w-0 wrap-anywhere font-mono text-xs text-foreground">
+        {row.path}
+      </span>
+      {row.commandKey === null ? null : (
+        <span className="min-w-0 wrap-anywhere font-mono text-xs text-muted-foreground">
+          {` · ${row.commandKey}`}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -83,9 +111,7 @@ function RequestItem({
         onClick={onToggle}
         className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md py-1.5 text-left hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">
-          {row.title}
-        </span>
+        <RequestTitle row={row} />
         {row.detail === null ? null : (
           <span className="text-xs text-muted-foreground">
             {detailText(row.detail)}
