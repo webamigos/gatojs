@@ -38,7 +38,8 @@ export function mainTable(sql: string): string | null;
   `LEFT`/`RIGHT`/`INNER`/`FULL`/`CROSS`/`OUTER` prefix. The whitespace before such a clause becomes one
   `\n`; no leading newline; everything else is unchanged.
 - `mainTable`: the shortened name of the first identifier (with an optional `schema.` part) after the first
-  `FROM`, `INTO` or `UPDATE` at depth 0; `null` when there is none.
+  `FROM`, `INTO` or `UPDATE` at depth 0, only when that identifier comes right after the keyword (a
+  subquery after `FROM` gives `null`); `null` when there is none.
 
 ### Behaviors
 
@@ -86,7 +87,7 @@ tokenizer treating `''` as the end of a string; `mainTable` skipping `INTO`/`UPD
   `PUT`/`PATCH` → `warning`, `DELETE` → `destructive`, anything else → `secondary`; the path follows.
   A request child's kind badge is coloured by `kindTone`: `query` → `cyan`, `command` → `violet`,
   `event` → `info`, `permission` → `success`, `tenant-scope` → `warning`, `log` → `secondary`,
-  anything else → `outline`. Both functions live in `contracts/views/requests.ts`; `RequestRow` gets
+  anything else → `outline`. A truncated request row has `method: ""`, `path: ""`, `commandKey: null`. Both functions live in `contracts/views/requests.ts`; `RequestRow` gets
   `method: string` and `path: string` next to the unchanged `title`.
 
 ### Behaviors
