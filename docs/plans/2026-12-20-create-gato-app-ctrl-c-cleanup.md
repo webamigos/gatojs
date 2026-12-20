@@ -1,6 +1,6 @@
 # create-gato-app: clean up on Ctrl+C (DEV-1082)
 
-Status: in progress (branch `fix/dev-1082-ctrl-c`, one PR to main). Task mode: strict.
+Status: done in one PR (branch `fix/dev-1082-ctrl-c`). Task mode: strict.
 
 **Why (audit 2026-12-19).** Ctrl+C during a step stops the run with exit 130 and
 `Stopped. The partly created project is in my-app; delete it before running create-gato-app again.` (#539), but the user
