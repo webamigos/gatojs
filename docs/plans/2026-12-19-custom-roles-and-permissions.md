@@ -260,6 +260,8 @@ Seams:
 - `src/shared/lib/events/core-events.ts`: `role` fields of `organizations.member-added`, `organizations.member-removed`, `organizations.member-role-changed` and `users.invited` -> `z.string().refine((value) => isDeclaredRole(roleCatalog, value))`; `previousRole` -> `z.string().max(64)` (it may be a removed role, a legacy value or an empty stored value: T1 resolves an empty stored role to an undeclared role that acts as `member`, and such a member can still be changed). Worker-safe: `project-roles.ts` imports only data.
 - `src/shared/lib/auth/organization-events.ts`: `unvalidatedRole(role: string): string` (comment stays a `// WHY:` about the bus validating).
 - `src/features/organizations/services/signup-membership.ts`: the invitation role is kept when `isDeclaredRole(roleCatalog, invitation.role)`, else `"member"`; the membership type's `role` becomes `string`.
+- Accept path (review round 2026-12-20, spec D12): better-auth's accept (`acceptInvitationCommand` and the `/organization/accept-invitation` endpoint) copies `invitation.role` into the member row; a role that is not declared when the invitation is used must join as `member`, like sign-up. Seam: a better-auth `before` hook on `/organization/accept-invitation` or `organizationHooks.beforeAcceptInvitation` in core auth code that rewrites an undeclared invitation role to `"member"` (implementer picks the one better-auth 1.7 supports; no Gato file edit without the extension-point rules).
+- `organizations.member-removed.role` (review round 2026-12-20): describes the stored role being removed, which may be undeclared (removed role, legacy value, `""`), so it follows the `previousRole` rule (any string of at most 64 characters), not the declared-role `refine`; spec D14 amended accordingly.
 - `src/features/organizations/services/commands/member-commands.ts`: `joinOrganizationCommand(input: { userId: string; organizationId: string; role: string; invitationId?: string })`.
 
 ### Behaviors
@@ -278,6 +280,9 @@ Under F unless stated:
 10. Isolation: accepting an invitation of organization A creates no member row in organization B and the event's origin has organization A's id.
 11. Stored role `""`, role change to `"member"`: `emitEvent(origin, "organizations.member-role-changed", { memberId, userId, previousRole: "", role: "member" })` -> delivered with `previousRole: ""`; `previousRole` of 65 characters -> rejected (`rejected: "invalid-payload"`).
 
+12. Integration: an existing user accepts an invitation with `role: "gone"` (undeclared under F) through `acceptInvitationCommand` -> member row `role: "member"`; `organizations.member-added` is delivered with `role: "member"` (not rejected).
+13. `emitEvent(origin, "organizations.member-removed", { memberId, userId, role: "gone" })` -> delivered; `role: ""` -> delivered; `role` of 65 characters -> rejected with `invalid-payload`; `organizations.member-added` with `role: "gone"` -> still rejected.
+
 ### Mutations to kill
 
 - `role` schema left as the three-value enum -> behavior 1.
@@ -285,6 +290,8 @@ Under F unless stated:
 - `.min(1)` restored on `previousRole` -> behavior 11; `.max(64)` removed -> behavior 11.
 - `refine` removed (any string accepted) -> behavior 3.
 - `signup-membership` keeping an undeclared role -> behavior 7; still using `toOrgRole` -> behavior 6.
+- the accept-path rewrite removed (undeclared role kept) -> behavior 12; rewrite applied to declared roles too (always `member`) -> behavior 8.
+- `member-removed.role` left on the declared-role `refine` -> behavior 13; `.max(64)` removed there -> behavior 13.
 
 Done when: behaviors pass; the audit log subscriber tests (`src/features/audit-logs/`) pass unchanged; `npm run verify` and `npm run test:integration` are green.
 

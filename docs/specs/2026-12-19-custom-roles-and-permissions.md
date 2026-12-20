@@ -258,7 +258,7 @@ Decided by:
 
 ### D14. Events
 
-Alternatives: (a) role fields in core events become declared role names: `role` must be declared at emit time, `previousRole` is any string of at most 64 characters (it may be a removed role, a legacy value or an empty stored value, since an empty stored role acts as `member` (D8) and can still be changed); (b) keep the three-value enum and send the base role; (c) send both `role` and `baseRole`.
+Alternatives: (a) role fields in core events become declared role names: `role` must be declared at emit time, `previousRole` is any string of at most 64 characters (it may be a removed role, a legacy value or an empty stored value, since an empty stored role acts as `member` (D8) and can still be changed); `organizations.member-removed.role` describes the stored role being removed and follows the `previousRole` rule for the same reason (amended in the T3 review round, 2026-12-20); (b) keep the three-value enum and send the base role; (c) send both `role` and `baseRole`.
 
 Recommendation: (a), because audit logs and subscribers need the real role; (b) loses it; (c) can be added later without breaking anyone. Webhook receivers are told to ignore unknown enum values (webhooks spec), so new values are a compatible change; the release note says it, and if the webhooks module ships first, its payload snapshot records the widening as additive.
 

@@ -3,7 +3,9 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { defaultLocale } from "@/i18n/config";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
-import { ORG_ROLES, toOrgRole, type OrgRole } from "@/shared/lib/auth/roles";
+import { roleCatalog } from "@/shared/lib/auth/project-roles";
+import { isDeclaredRole } from "@/shared/lib/auth/role-catalog";
+import { ORG_ROLES } from "@/shared/lib/auth/roles";
 import { joinOrganizationCommand } from "./commands/member-commands";
 import { createOrganizationWithOwnerCommand } from "./commands/organization-commands";
 
@@ -14,7 +16,7 @@ export type SignupMembership =
   | {
       action: "join";
       organizationId: string;
-      role: OrgRole;
+      role: string;
       invitationId?: string;
     }
   | { action: "create"; organizationName: string; role: "owner" };
@@ -84,7 +86,9 @@ async function resolveInvitation(
   return {
     action: "join",
     organizationId: invitation.organizationId,
-    role: toOrgRole(invitation.role),
+    role: isDeclaredRole(roleCatalog, invitation.role)
+      ? invitation.role
+      : ORG_ROLES.MEMBER,
     invitationId: invitation.id,
   };
 }

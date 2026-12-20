@@ -2,7 +2,6 @@ import type {
   EventOrigin,
   EventPayload,
 } from "@/shared/lib/events/define-events";
-import type { OrgRole } from "./roles";
 
 export const ORGANIZATION_EVENT_PATHS: ReadonlySet<string> = new Set([
   "/organization/create",
@@ -123,10 +122,11 @@ function readOwnerUserId(members: unknown): string | null {
   return typeof ownerUserId === "string" ? ownerUserId : null;
 }
 
-// WHY: roles pass through unchecked; the bus validates the payload and a role outside
-// the organization roles fails the emit instead of being silently rewritten here.
-function unvalidatedRole(role: string): OrgRole {
-  return role as OrgRole;
+// WHY: roles pass through as stored; the bus applies each event's role rule (a declared
+// role, or any stored role of at most 64 characters) and a payload that breaks it fails
+// the emit instead of being silently rewritten here.
+function unvalidatedRole(role: string): string {
+  return role;
 }
 
 function origin(
