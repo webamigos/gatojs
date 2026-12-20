@@ -28,6 +28,8 @@ const DEFAULTS: CreateCliArgs = {
   smtpPass: null,
   resendApiKey: null,
   sesRegion: null,
+  database: null,
+  databaseUrl: null,
 };
 
 describe("parseCliArgs: pomoc i wersja", () => {
@@ -124,6 +126,8 @@ describe("parseCliArgs: katalog projektu", () => {
     "--smtp-user",
     "--smtp-pass",
     "--resend-api-key",
+    "--database",
+    "--database-url",
   ])("%s na końcu bez wartości jest odrzucone", (flag) => {
     expect(() => parseCliArgs(["my-app", flag])).toThrow(
       `${flag} needs a value`,
@@ -1268,5 +1272,170 @@ describe("parseCliArgs: ses region label", () => {
     ).toThrow(
       "--ses-region: SES region: no spaces, quotes, backslashes, #, $ or backticks",
     );
+  });
+});
+
+const DATABASE_URL_MESSAGE =
+  "--database-url: expected a postgresql:// URL with a host and a database name";
+
+describe("parseCliArgs: --database and --database-url", () => {
+  it("--database own with --database-url keeps both", () => {
+    expect(
+      parseCliArgs([
+        "app",
+        "--database",
+        "own",
+        "--database-url",
+        "postgresql://u:p@db.example.com:5433/app",
+      ]),
+    ).toMatchObject({
+      target: "app",
+      database: "own",
+      databaseUrl: "postgresql://u:p@db.example.com:5433/app",
+    });
+  });
+
+  it("--database-url alone implies an own database", () => {
+    expect(
+      parseCliArgs(["app", "--database-url", "postgresql://localhost/app"]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://localhost/app",
+    });
+  });
+
+  it("--database own alone leaves the URL to the wizard", () => {
+    expect(parseCliArgs(["app", "--database", "own"])).toMatchObject({
+      database: "own",
+      databaseUrl: null,
+    });
+  });
+
+  it("--database docker sets docker without a URL", () => {
+    expect(parseCliArgs(["app", "--database", "docker"])).toMatchObject({
+      database: "docker",
+      databaseUrl: null,
+      docker: true,
+    });
+  });
+
+  it("accepts the --database=value and --database-url=value forms", () => {
+    expect(
+      parseCliArgs([
+        "app",
+        "--database=own",
+        "--database-url=postgresql://localhost/app",
+      ]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://localhost/app",
+    });
+  });
+
+  it.each([
+    [
+      [
+        "app",
+        "--database",
+        "docker",
+        "--database-url",
+        "postgresql://localhost/app",
+      ],
+    ],
+    [
+      [
+        "app",
+        "--database-url",
+        "postgresql://localhost/app",
+        "--database",
+        "docker",
+      ],
+    ],
+  ])("%j is rejected because the URL needs an own database", (argv) => {
+    expect(() => parseCliArgs(argv)).toThrow(
+      "--database-url needs --database own",
+    );
+  });
+
+  it.each(["mysql", "sqlite", "Docker", ""])(
+    "--database %j is rejected",
+    (value) => {
+      expect(() => parseCliArgs(["app", "--database", value])).toThrow(
+        "--database: use docker or own",
+      );
+    },
+  );
+
+  it.each([
+    "http://x/app",
+    "mysql://h/app",
+    "postgresql://localhost:5432/",
+    "postgresql:///app",
+    "nonsense",
+  ])("--database-url %j is rejected with the URL message", (value) => {
+    expect(() => parseCliArgs(["app", "--database-url", value])).toThrow(
+      DATABASE_URL_MESSAGE,
+    );
+  });
+
+  it("an invalid --database-url is rejected also next to --database own", () => {
+    expect(() =>
+      parseCliArgs([
+        "app",
+        "--database",
+        "own",
+        "--database-url",
+        "http://x/app",
+      ]),
+    ).toThrow(DATABASE_URL_MESSAGE);
+  });
+
+  it.each([
+    [["app", "--database", "own", "--skip-docker", "--setup"]],
+    [["app", "--setup", "--skip-docker", "--database", "own"]],
+    [
+      [
+        "app",
+        "--skip-docker",
+        "--setup",
+        "--database-url",
+        "postgresql://localhost/app",
+      ],
+    ],
+  ])("%j is valid: an own database needs no Docker for --setup", (argv) => {
+    expect(parseCliArgs(argv)).toMatchObject({ setup: true, database: "own" });
+  });
+
+  it("--database own --setup without --skip-docker is valid", () => {
+    expect(parseCliArgs(["app", "--database", "own", "--setup"])).toMatchObject(
+      { setup: true, database: "own" },
+    );
+  });
+
+  it.each([
+    [["app", "--database", "own", "--setup", "--skip-install"]],
+    [["app", "--database", "own", "--no-install", "--setup"]],
+  ])(
+    "%j is rejected: --setup with an own database still needs npm install",
+    (argv) => {
+      expect(() => parseCliArgs(argv)).toThrow(/^--setup needs npm install/);
+    },
+  );
+
+  it("--database docker --skip-docker --setup is still contradictory", () => {
+    expect(() =>
+      parseCliArgs(["app", "--database", "docker", "--skip-docker", "--setup"]),
+    ).toThrow(
+      "--setup needs npm install and Docker; drop --skip-install/--skip-docker",
+    );
+  });
+
+  it("--skip-docker alone keeps its meaning and sets no database", () => {
+    expect(parseCliArgs(["my-app", "--skip-docker"])).toStrictEqual({
+      ...DEFAULTS,
+      docker: false,
+      database: null,
+      databaseUrl: null,
+    });
   });
 });

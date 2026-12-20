@@ -13,9 +13,12 @@ const servers: Server[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    servers.splice(0).map(
-      (server) => new Promise<void>((resolve) => server.close(() => resolve())),
-    ),
+    servers
+      .splice(0)
+      .map(
+        (server) =>
+          new Promise<void>((resolve) => server.close(() => resolve())),
+      ),
   );
 });
 
@@ -85,24 +88,37 @@ describe("databaseTarget", () => {
     });
   });
 
-  test.prop([fc.domain()])("uses 5432 for any valid host without port", (host) => {
-    expect(databaseTarget(`postgresql://${host}/app`)).toEqual({
-      host,
-      port: 5432,
-    });
-  });
+  test.prop([fc.domain()])(
+    "uses 5432 for any valid host without port",
+    (host) => {
+      expect(databaseTarget(`postgresql://${host}/app`)).toEqual({
+        host,
+        port: 5432,
+      });
+    },
+  );
 });
 
 describe("devDatabaseHint", () => {
+  it("tells to start PostgreSQL or the Docker stack when localhost:5432 is unreachable", () => {
+    expect(devDatabaseHint({ host: "localhost", port: 5432 }, false)).toBe(
+      "No database at localhost:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
+    );
+  });
+
+  it("says nothing when localhost:5432 is reachable", () => {
+    expect(devDatabaseHint({ host: "localhost", port: 5432 }, true)).toBeNull();
+  });
+
   it("tells how to start the stack when the database is unreachable", () => {
     expect(devDatabaseHint({ host: "localhost", port: 5470 }, false)).toBe(
-      "No database at localhost:5470. Start the whole stack with: npm run dev:local",
+      "No database at localhost:5470 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
     );
   });
 
   it("names the configured host and port", () => {
     expect(devDatabaseHint({ host: "db.example.com", port: 5432 }, false)).toBe(
-      "No database at db.example.com:5432. Start the whole stack with: npm run dev:local",
+      "No database at db.example.com:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
     );
   });
 
@@ -143,7 +159,7 @@ describe("main", () => {
     });
     expect(code).toBe(0);
     expect(lines).toEqual([
-      `No database at 127.0.0.1:${port}. Start the whole stack with: npm run dev:local`,
+      `No database at 127.0.0.1:${port} (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local`,
     ]);
   });
 
