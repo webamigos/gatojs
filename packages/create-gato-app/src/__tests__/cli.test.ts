@@ -1174,12 +1174,15 @@ describe("run: porty z .env projektu i dodatkowe porażki", () => {
     expect(output(h)).toContain("Could not create the first commit");
   });
 
-  it("brak programu docker kończy się kodem 1 i komunikatem o niedostępnym Dockerze", async () => {
+  it("with --setup a missing docker program exits 1 with the Docker-not-available message", async () => {
     const h = await harness({ rejects: ["docker"] });
     await expect(
-      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+      run(["my-app", "--source", h.kitDir, "--yes", "--setup"], h.deps),
     ).resolves.toBe(1);
     expect(output(h)).toContain("Docker is not available");
+    expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
+      false,
+    );
     expect(steps(h)).not.toContain(MIGRATE);
   });
 
@@ -2853,6 +2856,28 @@ describe("run: Ctrl+C during a step", () => {
     expect(h.tempDirs).toHaveLength(1);
     expect(h.removed).toEqual([h.projectDir, ...h.tempDirs]);
     expect(h.errors).toEqual([REMOVED]);
+  });
+
+  it("during the GatoJS download stops with nothing created, exits 130 and removes the temporary directory", async () => {
+    const h = await harness({
+      routes: {
+        [RELEASES_LATEST]: LATEST_NOT_FOUND,
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.61.0" }]),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
+      },
+    });
+    interruptAt(h, "Downloading GatoJS v0.61.0");
+    await expect(
+      run(["my-app", "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.errors).toEqual(["Stopped. Nothing was created."]);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(h.tempDirs).toHaveLength(1);
+    expect(h.removed).toEqual(h.tempDirs);
+    expect(steps(h)).not.toContain(GATO_CREATE);
+    expect(h.notes).toEqual([]);
   });
 
   it("names the removed project directory as the user gave it", async () => {
