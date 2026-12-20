@@ -94,5 +94,5 @@ command's `forgetRequestAuth()` call removed or moved before the write; the `cat
 ## Gates
 
 `npm run verify`; `npm run test:integration` (org-context integration tests, own containers);
-`npm run test:mutation:task` on `request-auth.ts`, `org-context.ts`, `helpers.ts` and the three commands;
+`npm run test:mutation:task` on `request-auth.ts`, `org-context.ts`, `helpers.ts` and the two commands;
 `gato-security-review` on the diff; a dev console check that `GET /en/users` shows each of the four queries once.
