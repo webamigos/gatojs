@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { constants } from "node:os";
 import type { Spawn, SpawnResult } from "./source-download.js";
 
+const runningChildren = new Set<ChildProcess>();
 const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 function exitCodeOf(
@@ -15,6 +16,16 @@ function exitCodeOf(
   return signalNumber === undefined ? 1 : 128 + signalNumber;
 }
 
+export function stopChildren(): number {
+  let signalled = 0;
+  for (const child of runningChildren) {
+    if (child.kill("SIGTERM")) {
+      signalled += 1;
+    }
+  }
+  return signalled;
+}
+
 export const spawnProcess: Spawn = (command, args, options) =>
   new Promise<SpawnResult>((resolvePromise, reject) => {
     const child = spawn(command, args, {
@@ -22,6 +33,7 @@ export const spawnProcess: Spawn = (command, args, options) =>
       stdio:
         options.stdio === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
     });
+    runningChildren.add(child);
     let stdout = "";
     let stderr = "";
     child.stdout?.on("data", (chunk: Buffer) => {
@@ -44,10 +56,12 @@ export const spawnProcess: Spawn = (command, args, options) =>
       }
     };
     child.on("error", (error) => {
+      runningChildren.delete(child);
       release();
       reject(error);
     });
     child.on("close", (code, signal) => {
+      runningChildren.delete(child);
       release();
       resolvePromise({ code: exitCodeOf(code, signal), stdout, stderr });
     });

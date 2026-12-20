@@ -43,7 +43,11 @@ const DEFAULT_MAILPIT_UI_PORT = "8025";
 const JOBS_MODULE = "jobs";
 export const INTERRUPTED_EXIT_CODE = 130;
 
-type Context = { deps: CliDeps; projectDir: string };
+type Context = {
+  deps: CliDeps;
+  projectDir: string;
+  dockerStarted: boolean;
+};
 
 function tail(result: SpawnResult): string {
   const output = `${result.stderr}\n${result.stdout}`.trim();
@@ -214,15 +218,16 @@ async function startDocker(
     return false;
   }
   const profileArgs = profiles.flatMap((profile) => ["--profile", profile]);
-  const up = await deps.ui.task("Starting Docker services", () =>
-    runQuiet(context, "docker", [
+  const up = await deps.ui.task("Starting Docker services", () => {
+    context.dockerStarted = true;
+    return runQuiet(context, "docker", [
       "compose",
       ...profileArgs,
       "up",
       "-d",
       "--wait",
-    ]),
-  );
+    ]);
+  });
   if (up.code !== 0) {
     deps.error(`docker compose up failed:\n${tail(up)}`);
     return false;
@@ -485,22 +490,45 @@ async function setUp(
   return failed ? 1 : 0;
 }
 
+const DOCKER_HINT =
+  " Its Docker services may be running: stop them with docker compose down -v in that directory.";
+
+function keptMessage(context: Context): string {
+  const base = `Stopped. The partly created project is in ${displayDir(context.deps.cwd, context.projectDir)}; delete it before running create-gato-app again.`;
+  return context.dockerStarted ? `${base}${DOCKER_HINT}` : base;
+}
+
+async function interruptedMessage(
+  context: Context,
+  createdByRun: boolean,
+): Promise<string> {
+  if (!createdByRun || context.dockerStarted) {
+    return keptMessage(context);
+  }
+  try {
+    await context.deps.removeDir(context.projectDir);
+  } catch {
+    return keptMessage(context);
+  }
+  return `Stopped. Removed the partly created ${displayDir(context.deps.cwd, context.projectDir)}.`;
+}
+
 export async function runWizard(
   deps: CliDeps,
   args: CreateCliArgs,
   kitDir: string,
   projectDir: string,
+  createdByRun: boolean,
 ): Promise<number> {
   deps.ui.intro("create-gato-app");
+  const context: Context = { deps, projectDir, dockerStarted: false };
   try {
-    return await setUp({ deps, projectDir }, args, kitDir);
+    return await setUp(context, args, kitDir);
   } catch (error) {
     if (!(error instanceof InterruptedError)) {
       throw error;
     }
-    deps.error(
-      `Stopped. The partly created project is in ${displayDir(deps.cwd, projectDir)}; delete it before running create-gato-app again.`,
-    );
+    deps.error(await interruptedMessage(context, createdByRun));
     return INTERRUPTED_EXIT_CODE;
   }
 }

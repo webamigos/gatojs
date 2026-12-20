@@ -166,6 +166,7 @@ async function downloadAndRun(
   args: CreateCliArgs,
   projectDir: string,
   token: string | null,
+  createdByRun: boolean,
 ): Promise<number> {
   const version = await resolveKitVersion({
     requested: args.gatoVersion,
@@ -194,7 +195,7 @@ async function downloadAndRun(
       workDir,
     });
     await assertGatoLayout(kitDir, version);
-    return await runWizard(deps, args, kitDir, projectDir);
+    return await runWizard(deps, args, kitDir, projectDir, createdByRun);
   } finally {
     await deps.removeDir(workDir);
   }
@@ -204,20 +205,21 @@ async function createFromDownload(
   deps: CliDeps,
   args: CreateCliArgs,
   projectDir: string,
+  createdByRun: boolean,
 ): Promise<number> {
   const token = await resolveToken({
     env: deps.env,
     ghAuthToken: deps.ghAuthToken,
   });
   try {
-    return await downloadAndRun(deps, args, projectDir, token);
+    return await downloadAndRun(deps, args, projectDir, token, createdByRun);
   } catch (error) {
     if (!(error instanceof GitHubTokenRejectedError)) {
       throw error;
     }
     // WHY: the kit repository is public, so a stale or wrong token should not block the download.
     deps.error(TOKEN_RETRY_WARNING);
-    return await downloadAndRun(deps, args, projectDir, null);
+    return await downloadAndRun(deps, args, projectDir, null, createdByRun);
   }
 }
 
@@ -225,18 +227,19 @@ async function create(deps: CliDeps, args: CreateCliArgs): Promise<number> {
   assertSupportedGatoVersion(args.gatoVersion);
   assertProjectName(deps.cwd, args.target);
   const projectDir = resolve(deps.cwd, args.target);
+  const createdByRun = !existsSync(projectDir);
   await assertEmptyTarget(projectDir);
   if (!args.yes && !deps.interactive) {
     throw new StopError(NO_TERMINAL);
   }
   if (args.source === null) {
-    return createFromDownload(deps, args, projectDir);
+    return createFromDownload(deps, args, projectDir, createdByRun);
   }
   const kitDir = resolve(deps.cwd, args.source);
   checkNode(deps, args, await readKitPackageJson(kitDir));
   assertSupportedFormat(deps, args, null, await localGatoJson(kitDir));
   await assertGatoLayout(kitDir, null);
-  return runWizard(deps, args, kitDir, projectDir);
+  return runWizard(deps, args, kitDir, projectDir, createdByRun);
 }
 
 export async function run(argv: string[], deps: CliDeps): Promise<number> {

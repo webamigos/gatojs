@@ -1,5 +1,6 @@
 /* eslint-disable no-console -- the terminal UI: the console is its output */
 import * as clack from "@clack/prompts";
+import { stopChildren } from "./process.js";
 import { CancelledError, type Prompter } from "./questions.js";
 import { InterruptedError, type Ui } from "./ui.js";
 
@@ -7,6 +8,7 @@ async function interruptible<T>(work: () => Promise<T>): Promise<T> {
   let interrupted = false;
   const onInterrupt = (): void => {
     interrupted = true;
+    stopChildren();
   };
   // WHY: Ctrl+C reaches the step's child process too; waiting for it to exit keeps the temp dir cleanup running.
   process.on("SIGINT", onInterrupt);
