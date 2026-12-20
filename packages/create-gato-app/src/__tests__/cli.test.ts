@@ -55,6 +55,10 @@ const CONTENTS_0600 =
   "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.60.0";
 const CONTENTS_0610 =
   "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.61.0";
+const GATO_JSON_0600 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.60.0";
+const GATO_JSON_0610 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.61.0";
 const API_TARBALL_0600 =
   "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.60.0";
 const CODELOAD_TARBALL_0600 =
@@ -428,6 +432,11 @@ function contentsResponse(packageJson: unknown): HttpResponse {
 const KIT_PACKAGE = contentsResponse({
   name: "gatojs",
   engines: { node: KIT_NODE_RANGE },
+});
+
+const GATO_JSON_SUPPORTED = contentsResponse({
+  version: "0.60.0",
+  gatoFormat: 13,
 });
 
 describe("run: pomoc i wersja", () => {
@@ -1467,6 +1476,7 @@ describe("run: pobieranie kitu", () => {
           { name: "v0.10.0-rc.1" },
         ]),
         [CONTENTS_0610]: KIT_PACKAGE,
+        [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0610]: bytesResponse([1]),
       },
     });
@@ -1476,6 +1486,7 @@ describe("run: pobieranie kitu", () => {
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
       CONTENTS_0610,
+      GATO_JSON_0610,
       CODELOAD_TARBALL_0610,
     ]);
   });
@@ -1486,6 +1497,7 @@ describe("run: pobieranie kitu", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1504,6 +1516,7 @@ describe("run: pobieranie kitu", () => {
       nodeVersion: "v20.0.0",
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1523,6 +1536,7 @@ describe("run: pobieranie kitu", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: contentsResponse({ name: "gatojs" }),
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1532,6 +1546,7 @@ describe("run: pobieranie kitu", () => {
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       TAGS_PAGE_1,
       CONTENTS_0600,
+      GATO_JSON_0600,
       CODELOAD_TARBALL_0600,
     ]);
   });
@@ -1540,6 +1555,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       routes: {
         [CONTENTS_0600]: contentsResponse({ engines: { node: "22.x" } }),
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1559,6 +1575,7 @@ describe("run: pobieranie kitu", () => {
       env: { GITHUB_TOKEN: "tok" },
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [API_TARBALL_0600]: bytesResponse([31, 139]),
       },
     });
@@ -1570,9 +1587,11 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       CONTENTS_0600,
+      GATO_JSON_0600,
       API_TARBALL_0600,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
+      "Bearer tok",
       "Bearer tok",
       "Bearer tok",
     ]);
@@ -1594,6 +1613,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1618,6 +1638,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1629,6 +1650,7 @@ describe("run: pobieranie kitu", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       CONTENTS_0600,
+      GATO_JSON_0600,
       CODELOAD_TARBALL_0600,
     ]);
     for (const call of h.fetchCalls) {
@@ -1641,6 +1663,7 @@ describe("run: pobieranie kitu", () => {
       gh: "gho_fromgh\n",
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1660,6 +1683,7 @@ describe("run: pobieranie kitu", () => {
       results: { [GATO_CREATE]: { code: 2, stderr: "boom" } },
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1680,6 +1704,7 @@ describe("run: pobieranie kitu", () => {
       },
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1697,6 +1722,7 @@ describe("run: pobieranie kitu", () => {
     const h = await harness({
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: statusResponse(404),
       },
     });
@@ -1728,6 +1754,7 @@ describe("run: pobieranie kitu", () => {
       env: { GITHUB_TOKEN: SECRET },
       routes: {
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [API_TARBALL_0600]: statusResponse(404),
       },
     });
@@ -1744,6 +1771,7 @@ describe("run: pobieranie kitu", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [API_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -1797,6 +1825,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
         anonymous: jsonResponse([{ name: "v0.60.0" }, { name: "v0.61.0" }]),
       },
       [CONTENTS_0610]: { anonymous: KIT_PACKAGE },
+      [GATO_JSON_0610]: {
+        withToken: GATO_JSON_SUPPORTED,
+        anonymous: GATO_JSON_SUPPORTED,
+      },
       [CODELOAD_TARBALL_0610]: { anonymous: bytesResponse([1]) },
     });
     await expect(
@@ -1806,10 +1838,12 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       TAGS_PAGE_1,
       TAGS_PAGE_1,
       CONTENTS_0610,
+      GATO_JSON_0610,
       CODELOAD_TARBALL_0610,
     ]);
     expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer bogus",
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -1825,6 +1859,7 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
         withToken: statusResponse(401),
         anonymous: KIT_PACKAGE,
       },
+      [GATO_JSON_0600]: { anonymous: GATO_JSON_SUPPORTED },
       [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
@@ -1846,6 +1881,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     const h = await harness({ env: { GITHUB_TOKEN: BOGUS } });
     routeByToken(h, {
       [CONTENTS_0600]: { withToken: KIT_PACKAGE, anonymous: KIT_PACKAGE },
+      [GATO_JSON_0600]: {
+        withToken: GATO_JSON_SUPPORTED,
+        anonymous: GATO_JSON_SUPPORTED,
+      },
       [API_TARBALL_0600]: { withToken: statusResponse(401) },
       [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
@@ -1855,7 +1894,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
         h.deps,
       ),
     ).resolves.toBe(0);
-    const tarballs = h.fetchCalls.filter((call) => call.url !== CONTENTS_0600);
+    const tarballs = h.fetchCalls.filter(
+      (call) =>
+        call.url === API_TARBALL_0600 || call.url === CODELOAD_TARBALL_0600,
+    );
     expect(tarballs.map((call) => call.url)).toEqual([
       API_TARBALL_0600,
       CODELOAD_TARBALL_0600,
@@ -1876,6 +1918,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
         anonymous: jsonResponse([{ name: "v0.60.0" }]),
       },
       [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [GATO_JSON_0600]: {
+        withToken: GATO_JSON_SUPPORTED,
+        anonymous: GATO_JSON_SUPPORTED,
+      },
       [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
     });
     await expect(
@@ -1912,6 +1958,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
           anonymous: jsonResponse([{ name: "v0.60.0" }]),
         },
         [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+        [GATO_JSON_0600]: {
+          withToken: GATO_JSON_SUPPORTED,
+          anonymous: GATO_JSON_SUPPORTED,
+        },
         [CODELOAD_TARBALL_0600]: { anonymous: bytesResponse([1]) },
       });
       await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
@@ -1927,6 +1977,10 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
     const h = await harness();
     routeByToken(h, {
       [CONTENTS_0600]: { anonymous: KIT_PACKAGE },
+      [GATO_JSON_0600]: {
+        withToken: GATO_JSON_SUPPORTED,
+        anonymous: GATO_JSON_SUPPORTED,
+      },
       [CODELOAD_TARBALL_0600]: { anonymous: statusResponse(401) },
     });
     await expect(
@@ -2298,6 +2352,8 @@ describe("run: GatoJS version and layout refusals", () => {
       routes: {
         "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.60.0":
           KIT_PACKAGE,
+        "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.60.0":
+          GATO_JSON_SUPPORTED,
         "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.60.0":
           bytesResponse([1]),
       },
@@ -2327,6 +2383,7 @@ describe("run: GatoJS version and layout refusals", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -2359,6 +2416,7 @@ describe("run: GatoJS wording and the deprecated --kit alias", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -2412,6 +2470,8 @@ describe("run: checkouts without any gato layout", () => {
       routes: {
         "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0":
           KIT_PACKAGE,
+        "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v1.2.0":
+          GATO_JSON_SUPPORTED,
         "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0":
           bytesResponse([1]),
       },
@@ -2424,6 +2484,7 @@ describe("run: checkouts without any gato layout", () => {
     ).resolves.toBe(0);
     expect(h.fetchCalls.map((call) => call.url)).toEqual([
       "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v1.2.0",
+      "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v1.2.0",
       "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v1.2.0",
     ]);
   });
@@ -2475,6 +2536,7 @@ describe("run: checkouts without any gato layout", () => {
       routes: {
         [TAGS_PAGE_1]: jsonResponse([{ name: "v0.60.0" }]),
         [CONTENTS_0600]: KIT_PACKAGE,
+        [GATO_JSON_0600]: GATO_JSON_SUPPORTED,
         [CODELOAD_TARBALL_0600]: bytesResponse([1]),
       },
     });
@@ -2663,4 +2725,277 @@ describe("run: no terminal for the admin's generated password", () => {
     ).resolves.toBe(0);
     expect(steps(h)).not.toContain(ADMIN_CREATE);
   });
+});
+
+const TAGS_01201 = jsonResponse([{ name: "v0.119.0" }, { name: "v0.120.1" }]);
+const CONTENTS_01201 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/package.json?ref=v0.120.1";
+const GATO_JSON_01201 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.120.1";
+const CODELOAD_TARBALL_01201 =
+  "https://codeload.github.com/webamigos/gatojs/tar.gz/refs/tags/v0.120.1";
+const API_TARBALL_01201 =
+  "https://api.github.com/repos/webamigos/gatojs/tarball/refs/tags/v0.120.1";
+const DOWNLOAD_FORMAT_REFUSAL =
+  "GatoJS v0.120.1 needs a newer create-gato-app (you are running 0.4.16). Run: npx create-gato-app@latest my-app";
+const SOURCE_FORMAT_REFUSAL =
+  "This GatoJS source needs a newer create-gato-app (you are running 0.4.16). Run: npx create-gato-app@latest my-app";
+
+function gatoJsonOfFormat(gatoFormat: unknown): HttpResponse {
+  return contentsResponse({ version: "0.120.1", gatoFormat });
+}
+
+function routesWithGatoJson(
+  gatoJson: HttpResponse,
+): Record<string, HttpResponse> {
+  return {
+    [TAGS_PAGE_1]: TAGS_01201,
+    [CONTENTS_01201]: KIT_PACKAGE,
+    [GATO_JSON_01201]: gatoJson,
+    [CODELOAD_TARBALL_01201]: bytesResponse([1]),
+    [API_TARBALL_01201]: bytesResponse([1]),
+  };
+}
+
+async function writeSourceGatoJson(h: Harness, content: string): Promise<void> {
+  await writeFile(join(h.kitDir, "gato", "gato.json"), content);
+}
+
+describe("run: the GatoJS format is checked before the download", () => {
+  it("refuses gatoFormat 99 at the resolved tag with exit code 1, without the tarball or a temp directory", async () => {
+    const h = await harness({
+      routes: routesWithGatoJson(gatoJsonOfFormat(99)),
+    });
+    h.deps.packageVersion = "0.4.16";
+    await expect(
+      run(["my-app", "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([DOWNLOAD_FORMAT_REFUSAL]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      TAGS_PAGE_1,
+      CONTENTS_01201,
+      GATO_JSON_01201,
+    ]);
+    expect(h.tempDirs).toEqual([]);
+    expect(h.events).not.toContain("mktemp");
+    expect(h.calls).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith("Downloading"))).toBe(false);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses gatoFormat 99 of --gato-version 0.120.1 with a token, before the API tarball", async () => {
+    const h = await harness({
+      env: { GITHUB_TOKEN: "tok" },
+      routes: routesWithGatoJson(gatoJsonOfFormat(99)),
+    });
+    h.deps.packageVersion = "0.4.16";
+    await expect(
+      run(["my-app", "--gato-version", "0.120.1", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([DOWNLOAD_FORMAT_REFUSAL]);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      CONTENTS_01201,
+      GATO_JSON_01201,
+    ]);
+    expect(h.fetchCalls.map((call) => call.headers.Authorization)).toEqual([
+      "Bearer tok",
+      "Bearer tok",
+    ]);
+    expect(h.tempDirs).toEqual([]);
+  });
+
+  it("names the target as typed and the running create-gato-app version in the refusal", async () => {
+    const h = await harness({
+      routes: routesWithGatoJson(gatoJsonOfFormat(99)),
+    });
+    h.deps.packageVersion = "0.6.5";
+    await expect(run(["shop", "--yes"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "GatoJS v0.120.1 needs a newer create-gato-app (you are running 0.6.5). Run: npx create-gato-app@latest shop",
+    ]);
+    expect(h.tempDirs).toEqual([]);
+  });
+
+  it.each([12, 23])(
+    "refuses gatoFormat %i, just outside the supported list",
+    async (format) => {
+      const h = await harness({
+        routes: routesWithGatoJson(gatoJsonOfFormat(format)),
+      });
+      h.deps.packageVersion = "0.4.16";
+      await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+      expect(h.errors).toEqual([DOWNLOAD_FORMAT_REFUSAL]);
+      expect(h.tempDirs).toEqual([]);
+    },
+  );
+
+  it.each([13, 22])(
+    "with gatoFormat %i proceeds to the download and creates the project",
+    async (format) => {
+      const h = await harness({
+        routes: routesWithGatoJson(gatoJsonOfFormat(format)),
+      });
+      h.deps.packageVersion = "0.4.16";
+      await expect(
+        run(["my-app", "--yes", "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      expect(h.fetchCalls.map((call) => call.url)).toEqual([
+        TAGS_PAGE_1,
+        CONTENTS_01201,
+        GATO_JSON_01201,
+        CODELOAD_TARBALL_01201,
+      ]);
+      expect(h.logs).toContain("Downloading GatoJS v0.120.1…");
+      expect(h.tempDirs).toHaveLength(1);
+      expect(h.errors).toEqual([]);
+      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    },
+  );
+
+  it.each([
+    ["a string", "99"],
+    ["a fraction", 21.5],
+  ])(
+    "does not refuse a gatoFormat that is %s and proceeds to the download",
+    async (_label, format) => {
+      const h = await harness({
+        routes: routesWithGatoJson(gatoJsonOfFormat(format)),
+      });
+      await expect(
+        run(["my-app", "--yes", "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      expect(h.fetchCalls.map((call) => call.url)).toContain(
+        CODELOAD_TARBALL_01201,
+      );
+      expect(output(h)).not.toContain("needs a newer create-gato-app");
+    },
+  );
+
+  it.each([
+    ["a 404", statusResponse(404)],
+    ["a body that is not JSON", bytesResponse([1, 2, 3])],
+    [
+      "base64 content that is not JSON",
+      jsonResponse({ encoding: "base64", content: base64Wrapped("not json") }),
+    ],
+    [
+      "a gato.json without gatoFormat",
+      contentsResponse({ version: "0.120.1" }),
+    ],
+  ])(
+    "proceeds to the download when the gato/gato.json request answers %s",
+    async (_label, gatoJson) => {
+      const h = await harness({ routes: routesWithGatoJson(gatoJson) });
+      await expect(
+        run(["my-app", "--yes", "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      expect(h.fetchCalls.map((call) => call.url)).toEqual([
+        TAGS_PAGE_1,
+        CONTENTS_01201,
+        GATO_JSON_01201,
+        CODELOAD_TARBALL_01201,
+      ]);
+      expect(h.logs).toContain("Downloading GatoJS v0.120.1…");
+      expect(output(h)).not.toContain("needs a newer create-gato-app");
+      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    },
+  );
+
+  it("proceeds to the API tarball when gato/gato.json answers 404 with a token", async () => {
+    const h = await harness({
+      env: { GITHUB_TOKEN: SECRET },
+      routes: routesWithGatoJson(statusResponse(404)),
+    });
+    await expect(
+      run(
+        ["my-app", "--gato-version", "0.120.1", "--yes", "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      CONTENTS_01201,
+      GATO_JSON_01201,
+      API_TARBALL_01201,
+    ]);
+    expect(output(h)).not.toContain(SECRET);
+  });
+
+  it("checks the Node range before the format, so a too-old Node never fetches gato/gato.json", async () => {
+    const h = await harness({
+      nodeVersion: "v20.0.0",
+      routes: routesWithGatoJson(gatoJsonOfFormat(99)),
+    });
+    await expect(
+      run(["my-app", "--gato-version", "0.120.1", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([CONTENTS_01201]);
+    expect(output(h)).toContain("too old");
+  });
+});
+
+describe("run: the GatoJS format of a --source checkout", () => {
+  it("refuses a source with gatoFormat 99 with exit code 1 before the wizard", async () => {
+    const h = await harness();
+    await writeSourceGatoJson(
+      h,
+      JSON.stringify({ version: "0.120.1", gatoFormat: 99 }),
+    );
+    h.deps.packageVersion = "0.4.16";
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([SOURCE_FORMAT_REFUSAL]);
+    expect(h.calls).toEqual([]);
+    expect(h.uiLines).toEqual([]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.tempDirs).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("refuses an interactive run from a source with gatoFormat 99 before any question", async () => {
+    const h = await harness({ interactive: true, script: [] });
+    await writeSourceGatoJson(
+      h,
+      JSON.stringify({ version: "0.120.1", gatoFormat: 99 }),
+    );
+    h.deps.packageVersion = "0.6.5";
+    await expect(run(["shop", "--source", h.kitDir], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      "This GatoJS source needs a newer create-gato-app (you are running 0.6.5). Run: npx create-gato-app@latest shop",
+    ]);
+    expect(h.uiLines).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("creates the project from a source with gatoFormat 22", async () => {
+    const h = await harness();
+    await writeSourceGatoJson(
+      h,
+      JSON.stringify({ version: "0.121.1", gatoFormat: 22 }),
+    );
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+  });
+
+  it.each([
+    ["is not JSON", "not json"],
+    ["has no gatoFormat", JSON.stringify({ version: "0.121.1" })],
+    ["has a string gatoFormat", JSON.stringify({ gatoFormat: "99" })],
+  ])(
+    "does not refuse a source whose gato/gato.json %s",
+    async (_label, content) => {
+      const h = await harness();
+      await writeSourceGatoJson(h, content);
+      await expect(
+        run(
+          ["my-app", "--source", h.kitDir, "--yes", "--skip-install"],
+          h.deps,
+        ),
+      ).resolves.toBe(0);
+      expect(output(h)).not.toContain("needs a newer create-gato-app");
+      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    },
+  );
 });

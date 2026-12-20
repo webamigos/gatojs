@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  fetchKitGatoJson,
   fetchKitPackageJson,
   fetchKitTarball,
   fetchTagNames,
   GitHubTokenRejectedError,
+  gatoJsonUrl,
   githubHeaders,
   KIT_REPO,
   packageJsonUrl,
@@ -323,6 +325,12 @@ const calls: Call[] = [
     invoke: (fetch, token) =>
       fetchKitTarball({ fetch, token, version: "0.1.0" }),
   },
+  {
+    label: "fetchKitGatoJson",
+    what: "gato/gato.json of GatoJS v0.1.0",
+    invoke: (fetch, token) =>
+      fetchKitGatoJson({ fetch, token, version: "0.1.0" }),
+  },
 ];
 
 function failingFetch(status: number): FetchLike {
@@ -615,5 +623,93 @@ describe("fetchKitPackageJson", () => {
     );
     expect(message).toContain("GitHub returned 404");
     expect(message).not.toContain(SECRET);
+  });
+});
+
+const GATO_JSON_01211 =
+  "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.121.1";
+
+describe("gatoJsonUrl", () => {
+  it("points at gato/gato.json in the contents API for the tag v<version>", () => {
+    expect(gatoJsonUrl("0.121.1")).toBe(GATO_JSON_01211);
+    expect(gatoJsonUrl("1.2.3")).toBe(
+      "https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v1.2.3",
+    );
+  });
+});
+
+describe("fetchKitGatoJson", () => {
+  const GATO_JSON = { version: "0.121.1", gatoFormat: 22 };
+
+  it("decodes line-wrapped base64 into the object and sends the token", async () => {
+    const { fetch, requests } = fakeFetch({
+      [GATO_JSON_01211]: jsonResponse({
+        type: "file",
+        encoding: "base64",
+        content: base64Wrapped(JSON.stringify(GATO_JSON, null, 2)),
+      }),
+    });
+    await expect(
+      fetchKitGatoJson({ fetch, token: "t", version: "0.121.1" }),
+    ).resolves.toEqual(GATO_JSON);
+    expect(requests).toEqual([
+      {
+        url: GATO_JSON_01211,
+        headers: {
+          "User-Agent": "create-gato-app",
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          Authorization: "Bearer t",
+        },
+      },
+    ]);
+  });
+
+  it("without a token sends no Authorization", async () => {
+    const { fetch, requests } = fakeFetch({
+      [GATO_JSON_01211]: jsonResponse({
+        encoding: "base64",
+        content: base64Wrapped(JSON.stringify({ gatoFormat: 99 })),
+      }),
+    });
+    await expect(
+      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
+    ).resolves.toEqual({ gatoFormat: 99 });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.headers).not.toHaveProperty("Authorization");
+  });
+
+  it.each([
+    ["an object without content", { message: "x" }],
+    ["null", null],
+    ["another encoding", { encoding: "utf-8", content: "{}" }],
+    ["content that is not a string", { encoding: "base64", content: 5 }],
+    [
+      "base64 of text that is not JSON",
+      { encoding: "base64", content: base64Wrapped("not json") },
+    ],
+  ])("%s is rejected as an unexpected gato/gato.json", async (_label, body) => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: jsonResponse(body) });
+    const message = await messageOf(
+      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
+    );
+    expect(message).toContain("gato/gato.json");
+    expect(message).toContain("GatoJS v0.121.1");
+  });
+
+  it("names gato/gato.json of GatoJS v<version> in an HTTP error", async () => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(500) });
+    await expect(
+      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
+    ).rejects.toThrow(
+      new Error("GitHub returned 500 for gato/gato.json of GatoJS v0.121.1."),
+    );
+  });
+
+  it("401 with a token is a GitHubTokenRejectedError", async () => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(401) });
+    await expect(
+      fetchKitGatoJson({ fetch, token: SECRET, version: "0.121.1" }),
+    ).rejects.toBeInstanceOf(GitHubTokenRejectedError);
   });
 });
