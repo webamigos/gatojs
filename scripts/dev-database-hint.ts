@@ -35,7 +35,7 @@ export function devDatabaseHint(
   if (target === null || reachable) {
     return null;
   }
-  return `No database at ${target.host}:${target.port}. Start the whole stack with: npm run dev:local`;
+  return `No database at ${target.host}:${target.port} (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local`;
 }
 
 export function probePort(

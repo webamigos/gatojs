@@ -8,9 +8,10 @@ import {
   setEnvValues,
   wizardEnvValues,
 } from "../env-file.js";
-import type { MailAnswer } from "../questions.js";
+import type { Answers, MailAnswer } from "../questions.js";
 
 const MAILPIT: MailAnswer = { provider: "smtp", localMailpit: true };
+const DOCKER: Answers["database"] = { kind: "docker" };
 
 describe("setEnvValues", () => {
   it.each([
@@ -129,6 +130,8 @@ describe("wizardEnvValues", () => {
         suffix: "abc9ad",
         storage: null,
         mail: MAILPIT,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({ COMPOSE_PROJECT_NAME: "acme-shop-abc9ad" });
   });
@@ -141,6 +144,8 @@ describe("wizardEnvValues", () => {
         suffix: "abc9ad",
         storage: null,
         mail: MAILPIT,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({});
   });
@@ -153,6 +158,8 @@ describe("wizardEnvValues", () => {
         suffix: "abc9ad",
         storage: null,
         mail: MAILPIT,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({ COMPOSE_PROJECT_NAME: "acme-shop-abc9ad" });
   });
@@ -165,6 +172,8 @@ describe("wizardEnvValues", () => {
         suffix: "abc9ad",
         storage: { provider: "local" },
         mail: MAILPIT,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({
       COMPOSE_PROJECT_NAME: "acme-shop-abc9ad",
@@ -186,6 +195,8 @@ describe("wizardEnvValues", () => {
           localMinio: false,
         },
         mail: MAILPIT,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({
       STORAGE_PROVIDER: "s3",
@@ -233,6 +244,8 @@ function mailValues(mail: MailAnswer): Record<string, string> {
     suffix: "abc9ad",
     storage: null,
     mail,
+    database: DOCKER,
+    redisUrl: null,
   });
 }
 
@@ -302,6 +315,8 @@ describe("wizardEnvValues: mail", () => {
         suffix: "abc9ad",
         storage: { provider: "local" },
         mail: CONSOLE,
+        database: DOCKER,
+        redisUrl: null,
       }),
     ).toStrictEqual({
       COMPOSE_PROJECT_NAME: "acme-shop-abc9ad",
@@ -416,5 +431,70 @@ describe("setEnvValues with the mail answers on .env.example", () => {
     ]);
     expect(lines).toContain("MAIL_PROVIDER=resend");
     expect(lines).toHaveLength(15);
+  });
+});
+
+describe("wizardEnvValues: database and Redis", () => {
+  function databaseValues(
+    database: Answers["database"],
+    redisUrl: string | null,
+  ): Record<string, string> {
+    return wizardEnvValues({
+      existing: "COMPOSE_PROJECT_NAME=keep\n",
+      slug: "acme-shop",
+      suffix: "abc9ad",
+      storage: null,
+      mail: MAILPIT,
+      database,
+      redisUrl,
+    });
+  }
+
+  it("an own database and a Redis URL write DATABASE_URL and REDIS_URL", () => {
+    expect(
+      databaseValues(
+        { kind: "own", url: "postgresql://app_user@h:5433/app" },
+        "redis://r:6380",
+      ),
+    ).toStrictEqual({
+      DATABASE_URL: "postgresql://app_user@h:5433/app",
+      REDIS_URL: "redis://r:6380",
+    });
+  });
+
+  it("an own database without Redis writes only DATABASE_URL", () => {
+    expect(
+      databaseValues(
+        { kind: "own", url: "postgresql://localhost:5432/app" },
+        null,
+      ),
+    ).toStrictEqual({ DATABASE_URL: "postgresql://localhost:5432/app" });
+  });
+
+  it("docker writes neither DATABASE_URL nor REDIS_URL", () => {
+    const values = databaseValues(DOCKER, null);
+    expect(Object.keys(values)).not.toContain("DATABASE_URL");
+    expect(Object.keys(values)).not.toContain("REDIS_URL");
+    expect(values).toStrictEqual({});
+  });
+
+  it("the written DATABASE_URL replaces the generated one in .env", () => {
+    const existing =
+      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/acme_shop\nCOMPOSE_PROJECT_NAME=keep\n";
+    const written = setEnvValues(
+      existing,
+      wizardEnvValues({
+        existing,
+        slug: "acme-shop",
+        suffix: "abc9ad",
+        storage: null,
+        mail: MAILPIT,
+        database: { kind: "own", url: "postgresql://app_user@h:5433/app" },
+        redisUrl: null,
+      }),
+    );
+    expect(
+      written.split("\n").filter((line) => line.startsWith("DATABASE_URL=")),
+    ).toEqual(["DATABASE_URL=postgresql://app_user@h:5433/app"]);
   });
 });

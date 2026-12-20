@@ -20,6 +20,7 @@ import { CancelledError } from "../questions.js";
 import { InterruptedError, type Ui } from "../ui.js";
 import { bytesResponse, jsonResponse, statusResponse } from "./fake-http.js";
 import {
+  rulePrompter,
   scriptedPrompter,
   type PromptInput,
   type ScriptedAnswer,
@@ -1186,6 +1187,7 @@ describe("run: pytania interaktywne", () => {
         { method: "text", answer: "Sklep" },
         { method: "text", answer: "" },
         { method: "select", answer: "local" },
+        { method: "select", answer: "docker" },
         { method: "select", answer: "smtp" },
         { method: "text", answer: "127.0.0.1" },
         { method: "confirm", answer: false },
@@ -1219,6 +1221,7 @@ describe("run: pytania interaktywne", () => {
         { method: "text", answer: "" },
         { method: "text", answer: "Sklep" },
         { method: "text", answer: "" },
+        { method: "select", answer: "docker" },
         { method: "select", answer: "smtp" },
         { method: "text", answer: "relay.internal" },
         { method: "text", answer: "2525" },
@@ -3178,4 +3181,257 @@ describe("run: the GatoJS format of a --source checkout", () => {
       expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
     },
   );
+});
+
+const OWN_URL = "postgresql://app@db.example.com:5433/app";
+const MIGRATE_FAILED =
+  "prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?):";
+const START_POSTGRES = "Start your PostgreSQL (DATABASE_URL in .env), then:";
+const JOBS_NEED_REDIS =
+  "The jobs worker needs Redis: set REDIS_URL in .env (now redis://localhost:6379).";
+const OWN_FLAGS = ["--database", "own", "--database-url", OWN_URL];
+
+async function addJobsModule(kitDir: string): Promise<void> {
+  await writeFile(
+    join(kitDir, "gato", "modules", "jobs.json"),
+    JSON.stringify({
+      name: "jobs",
+      version: "0.1.0",
+      description: "Background jobs",
+      requires: [],
+    }),
+  );
+}
+
+describe("run: own PostgreSQL without Docker", () => {
+  it("never starts Docker, migrates, creates the admin and ends with Done", async () => {
+    const h = await harness();
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--admin-email",
+          "a@b.co",
+          ...OWN_FLAGS,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(steps(h)).toEqual([
+      GATO_CREATE,
+      GIT_INIT,
+      NPM_INSTALL,
+      MIGRATE,
+      ADMIN_CREATE,
+      GIT_ADD,
+      COMMIT,
+    ]);
+    expect(callNamed(h, MIGRATE).cwd).toBe(h.projectDir);
+    expect(h.uiLines.at(-1)?.startsWith("Done:")).toBe(true);
+  });
+
+  it("writes the own DATABASE_URL and MAIL_PROVIDER=console to .env", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", ...OWN_FLAGS], h.deps),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(env.filter((line) => line.startsWith("DATABASE_URL="))).toEqual([
+      `DATABASE_URL=${OWN_URL}`,
+    ]);
+    expect(env).toContain("MAIL_PROVIDER=console");
+  });
+
+  it("the next steps have no docker compose and no Emails line", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", ...OWN_FLAGS], h.deps),
+    ).resolves.toBe(0);
+    const next = nextStepsOf(h);
+    expect(next.some((step) => step.startsWith("docker compose"))).toBe(false);
+    expect(next.some((step) => step.startsWith("Emails:"))).toBe(false);
+    expect(next).not.toContain(START_POSTGRES);
+  });
+
+  it("probes only the app port and moves no database port even when 5432 is busy", async () => {
+    const h = await harness({ busy: [5432] });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", ...OWN_FLAGS], h.deps),
+    ).resolves.toBe(0);
+    expect(h.probed).toEqual([3000]);
+    const env = await projectEnv(h);
+    expect(env.some((line) => line.startsWith("DB_PORT="))).toBe(false);
+    expect(env).toContain(`DATABASE_URL=${OWN_URL}`);
+  });
+
+  it("--skip-docker with an own database still migrates", async () => {
+    const h = await harness();
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-docker",
+          "--setup",
+          ...OWN_FLAGS,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(steps(h)).toContain(MIGRATE);
+    expect(h.uiLines.at(-1)?.startsWith("Done:")).toBe(true);
+  });
+
+  it("a failed migrate names DATABASE_URL, skips admin:create, exits 1 and never says Done", async () => {
+    const h = await harness({
+      results: { "npx prisma": { code: 1, stderr: "P1001" } },
+    });
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--admin-email",
+          "a@b.co",
+          ...OWN_FLAGS,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(1);
+    expect(h.errors.some((line) => line.startsWith(MIGRATE_FAILED))).toBe(true);
+    expect(h.errors.find((line) => line.startsWith(MIGRATE_FAILED))).toContain(
+      "P1001",
+    );
+    expect(steps(h)).toContain(MIGRATE);
+    expect(steps(h)).not.toContain(ADMIN_CREATE);
+    expect(h.uiLines.at(-1)).toBe(
+      "The project is in my-app, but some steps did not finish (see above).",
+    );
+    expect(output(h)).not.toContain("Done:");
+    const next = nextStepsOf(h);
+    expect(next).toContain(START_POSTGRES);
+    expect(next).toContain("npx prisma migrate dev --name init");
+    expect(next.some((step) => step.startsWith("docker compose"))).toBe(false);
+  });
+
+  it("--skip-install with an own database does not migrate and says to start PostgreSQL", async () => {
+    const h = await harness();
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          ...OWN_FLAGS,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(steps(h)).not.toContain(MIGRATE);
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(nextStepsOf(h)).toContain(START_POSTGRES);
+  });
+
+  it("--skip-docker without an own database keeps the Point DATABASE_URL step", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(
+      "Point DATABASE_URL in .env to your PostgreSQL, then:",
+    );
+    expect(nextStepsOf(h)).not.toContain(START_POSTGRES);
+  });
+
+  it("warns that the jobs worker needs Redis for an own database with jobs", async () => {
+    const h = await harness();
+    await addJobsModule(h.kitDir);
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--modules",
+          "jobs",
+          ...OWN_FLAGS,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(h.uiLines).toContain(JOBS_NEED_REDIS);
+  });
+
+  it("does not warn about Redis for an own database without jobs", async () => {
+    const h = await harness();
+    await addJobsModule(h.kitDir);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", ...OWN_FLAGS], h.deps),
+    ).resolves.toBe(0);
+    expect(output(h)).not.toContain(JOBS_NEED_REDIS);
+  });
+
+  it("does not warn about Redis for Docker with jobs", async () => {
+    const h = await harness();
+    await addJobsModule(h.kitDir);
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--modules", "jobs"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(output(h)).not.toContain(JOBS_NEED_REDIS);
+  });
+
+  it("an interactive own database with jobs writes the answered REDIS_URL", async () => {
+    const h = await harness();
+    h.deps = {
+      ...h.deps,
+      prompter: rulePrompter([
+        { method: "multiselect", message: /^Modules/, answer: ["jobs"] },
+        { method: "multiselect", message: /^Languages/, answer: ["en"] },
+        { method: "text", message: /^Other language codes/, answer: "" },
+        { method: "text", message: "Display name", answer: "Sklep" },
+        {
+          method: "text",
+          message: "First admin's email (empty to skip)",
+          answer: "",
+        },
+        { method: "select", message: "Database", answer: "own" },
+        { method: "text", message: "PostgreSQL URL", answer: OWN_URL },
+        { method: "select", message: /send mail/, answer: "console" },
+        {
+          method: "text",
+          message: "Redis URL (the jobs worker needs Redis)",
+          answer: "redis://r:6380",
+        },
+        {
+          method: "confirm",
+          message: "Run migrations and create the admin now?",
+          answer: false,
+        },
+      ]).prompter,
+    };
+    await addJobsModule(h.kitDir);
+    await expect(run(["my-app", "--source", h.kitDir], h.deps)).resolves.toBe(
+      0,
+    );
+    const env = await projectEnv(h);
+    expect(env).toContain(`DATABASE_URL=${OWN_URL}`);
+    expect(env).toContain("REDIS_URL=redis://r:6380");
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+    expect(output(h)).not.toContain(JOBS_NEED_REDIS);
+  });
 });

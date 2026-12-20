@@ -26,8 +26,13 @@ import {
   nextSteps,
   shellQuote,
   type Outcome,
+  type OwnDatabase,
 } from "./next-steps.js";
-import { collectAnswers, type Answers } from "./questions.js";
+import {
+  collectAnswers,
+  DEFAULT_REDIS_URL,
+  type Answers,
+} from "./questions.js";
 import { InterruptedError } from "./ui.js";
 
 const OUTPUT_TAIL_LINES = 40;
@@ -35,6 +40,7 @@ const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const S3_PROFILE = "s3";
 const DEFAULT_APP_URL = "http://localhost:3000";
 const DEFAULT_MAILPIT_UI_PORT = "8025";
+const JOBS_MODULE = "jobs";
 export const INTERRUPTED_EXIT_CODE = 130;
 
 type Context = { deps: CliDeps; projectDir: string };
@@ -112,6 +118,8 @@ async function writeWizardEnv(
       suffix: randomSuffix(context.deps.randomBytes(SUFFIX_LENGTH)),
       storage: answers.storage,
       mail: answers.mail,
+      database: answers.database,
+      redisUrl: answers.redisUrl,
     }),
   );
   await writeEnv(context, text);
@@ -234,14 +242,23 @@ async function install(context: Context): Promise<boolean> {
   return true;
 }
 
-async function migrate(context: Context): Promise<boolean> {
+function migrateFailure(ownDatabase: boolean): string {
+  return ownDatabase
+    ? "prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)"
+    : "prisma migrate dev failed";
+}
+
+async function migrate(
+  context: Context,
+  ownDatabase: boolean,
+): Promise<boolean> {
   const result = await context.deps.ui.task(
     "Creating the database schema (prisma migrate dev)",
     () =>
       runQuiet(context, "npx", ["prisma", "migrate", "dev", "--name", "init"]),
   );
   if (result.code !== 0) {
-    context.deps.error(`prisma migrate dev failed:\n${tail(result)}`);
+    context.deps.error(`${migrateFailure(ownDatabase)}:\n${tail(result)}`);
     return false;
   }
   return true;
@@ -283,6 +300,21 @@ async function readProjectEnv(
   context: Context,
 ): Promise<Record<string, string>> {
   return envEntries(await readFile(join(context.projectDir, ".env"), "utf8"));
+}
+
+function ownDatabaseOf(args: CreateCliArgs, answers: Answers): OwnDatabase {
+  if (answers.database.kind === "own") {
+    return "configured";
+  }
+  return args.install && !args.docker ? "unconfigured" : "none";
+}
+
+function jobsWithoutRedis(answers: Answers): boolean {
+  return (
+    answers.database.kind === "own" &&
+    answers.modules.includes(JOBS_MODULE) &&
+    answers.redisUrl === null
+  );
 }
 
 function usesLocalMailpit(answers: Answers): boolean {
@@ -390,13 +422,19 @@ async function setUp(
     migrated: false,
     adminCreated: false,
     adminEmail: answers.adminEmail,
-    ownDatabase: args.install && !args.docker,
+    ownDatabase: ownDatabaseOf(args, answers),
     adminPasswordFromEnv: adminPasswordFromEnv(deps),
     appUrl: DEFAULT_APP_URL,
     mailpitUrl: null,
   };
+  const ownDatabase = answers.database.kind === "own";
+  if (jobsWithoutRedis(answers)) {
+    deps.ui.warn(
+      `The jobs worker needs Redis: set REDIS_URL in .env (now ${DEFAULT_REDIS_URL}).`,
+    );
+  }
   let failed = false;
-  if (answers.setup) {
+  if (answers.setup && !ownDatabase) {
     outcome.dockerUp = await startDocker(context, envText, profiles);
     failed = !outcome.dockerUp;
   } else {
@@ -417,8 +455,11 @@ async function setUp(
     outcome.installed = await install(context);
     failed ||= !outcome.installed;
   }
-  if (outcome.installed && outcome.dockerUp) {
-    outcome.migrated = await migrate(context);
+  if (
+    outcome.installed &&
+    (outcome.dockerUp || (ownDatabase && answers.setup))
+  ) {
+    outcome.migrated = await migrate(context, ownDatabase);
     failed ||= !outcome.migrated;
   }
   if (outcome.migrated && answers.adminEmail !== null) {

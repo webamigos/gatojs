@@ -1,5 +1,7 @@
 import { isAbsolute, relative } from "node:path";
 
+export type OwnDatabase = "none" | "configured" | "unconfigured";
+
 export type Outcome = {
   dir: string;
   git: boolean;
@@ -10,7 +12,7 @@ export type Outcome = {
   migrated: boolean;
   adminCreated: boolean;
   adminEmail: string | null;
-  ownDatabase: boolean;
+  ownDatabase: OwnDatabase;
   adminPasswordFromEnv: boolean;
   appUrl: string;
   mailpitUrl: string | null;
@@ -18,8 +20,10 @@ export type Outcome = {
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
 const ADMIN_EMAIL_PLACEHOLDER = "you@example.com";
-const OWN_DATABASE_STEP =
-  "Point DATABASE_URL in .env to your PostgreSQL, then:";
+const DATABASE_STEPS: Record<Exclude<OwnDatabase, "none">, string> = {
+  configured: "Start your PostgreSQL (DATABASE_URL in .env), then:",
+  unconfigured: "Point DATABASE_URL in .env to your PostgreSQL, then:",
+};
 export const MANUAL_COMMIT =
   'git add -A && git commit -m "chore: initial commit"';
 
@@ -55,6 +59,13 @@ function openAppStep(outcome: Outcome): string {
   return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} (the password is printed above)`;
 }
 
+function databaseStep(outcome: Outcome): string {
+  if (outcome.ownDatabase === "none") {
+    return composeUp(outcome.profiles);
+  }
+  return DATABASE_STEPS[outcome.ownDatabase];
+}
+
 export function nextSteps(outcome: Outcome): string[] {
   const steps: string[] = [];
   if (outcome.dir !== ".") {
@@ -63,10 +74,8 @@ export function nextSteps(outcome: Outcome): string[] {
   if (!outcome.installed) {
     steps.push("npm install");
   }
-  if (!outcome.dockerUp) {
-    steps.push(
-      outcome.ownDatabase ? OWN_DATABASE_STEP : composeUp(outcome.profiles),
-    );
+  if (!outcome.dockerUp && !outcome.migrated) {
+    steps.push(databaseStep(outcome));
   }
   if (!outcome.migrated) {
     steps.push("npx prisma migrate dev --name init");

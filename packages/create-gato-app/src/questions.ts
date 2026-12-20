@@ -1,9 +1,15 @@
-import type { CreateCliArgs, MailProvider, StorageProvider } from "./args.js";
+import type {
+  CreateCliArgs,
+  DatabaseKind,
+  MailProvider,
+  StorageProvider,
+} from "./args.js";
 import { defaultLocaleProblem, listOf, localesProblem } from "./locale-code.js";
 import { mailModules } from "./mail-modules.js";
 import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
+  databaseUrlError,
   envValueError,
   parsePort,
   PORT_ERROR,
@@ -15,6 +21,7 @@ export const LOCAL_MINIO_KEY = "minioadmin";
 export const HTTP_URL_ERROR = "expected an http(s) URL";
 export const LOCAL_MAILPIT_HOST = "127.0.0.1";
 export const DEFAULT_SMTP_PORT = 587;
+export const DEFAULT_REDIS_URL = "redis://localhost:6379";
 
 export class CancelledError extends Error {
   name = "CancelledError";
@@ -74,6 +81,8 @@ export type MailAnswer =
   | { provider: "ses"; region: string }
   | { provider: "console" };
 
+export type DatabaseAnswer = { kind: "docker" } | { kind: "own"; url: string };
+
 export type Answers = {
   modules: string[];
   locales: string[];
@@ -83,9 +92,13 @@ export type Answers = {
   storage: StorageAnswer | null;
   mail: MailAnswer;
   setup: boolean;
+  database: DatabaseAnswer;
+  redisUrl: string | null;
 };
 
 const STORAGE = "storage";
+const JOBS = "jobs";
+const REDIS_URL = /^rediss?:\/\/\S+$/;
 const SOURCE_LOCALE = "en";
 const HTTP_URL = /^https?:\/\/\S+$/;
 
@@ -104,7 +117,94 @@ function orUndefined(message: string | null): string | undefined {
   return message ?? undefined;
 }
 
-type Context = { args: CreateCliArgs; prompter: Prompter; ask: boolean };
+type Context = {
+  args: CreateCliArgs;
+  prompter: Prompter;
+  ask: boolean;
+  ownDatabase: boolean;
+};
+
+export function defaultDatabaseUrl(slug: string): string {
+  return `postgresql://postgres:postgres@localhost:5432/${slug.replaceAll("-", "_")}`;
+}
+
+async function askDatabaseKind({
+  args,
+  prompter,
+  ask,
+}: Context): Promise<DatabaseKind> {
+  if (args.database !== null) {
+    return args.database;
+  }
+  if (!args.install || !args.docker || !ask) {
+    return "docker";
+  }
+  return prompter.select<DatabaseKind>({
+    message: "Database",
+    options: [
+      {
+        value: "docker",
+        label: "docker",
+        hint: "PostgreSQL, mailpit and Redis in containers (recommended)",
+      },
+      { value: "own", label: "own", hint: "my own PostgreSQL, no Docker" },
+    ],
+    initialValue: "docker",
+  });
+}
+
+async function askDatabaseUrl(
+  { args, prompter, ask }: Context,
+  slug: string,
+): Promise<string> {
+  if (args.databaseUrl !== null) {
+    return args.databaseUrl;
+  }
+  const fallback = defaultDatabaseUrl(slug);
+  if (!ask) {
+    return fallback;
+  }
+  const url = await prompter.text({
+    message: "PostgreSQL URL",
+    defaultValue: fallback,
+    placeholder: fallback,
+    validate: (value) =>
+      value.trim() === ""
+        ? undefined
+        : orUndefined(databaseUrlError(value.trim())),
+  });
+  return url.trim() || fallback;
+}
+
+async function askDatabase(
+  context: Context,
+  slug: string,
+): Promise<DatabaseAnswer> {
+  const kind = await askDatabaseKind(context);
+  if (kind === "docker") {
+    return { kind: "docker" };
+  }
+  return { kind: "own", url: await askDatabaseUrl(context, slug) };
+}
+
+async function askRedisUrl(
+  { prompter, ask, ownDatabase }: Context,
+  modules: string[],
+): Promise<string | null> {
+  if (!ownDatabase || !ask || !modules.includes(JOBS)) {
+    return null;
+  }
+  const url = await prompter.text({
+    message: "Redis URL (the jobs worker needs Redis)",
+    defaultValue: DEFAULT_REDIS_URL,
+    placeholder: DEFAULT_REDIS_URL,
+    validate: (value) =>
+      value.trim() === "" || REDIS_URL.test(value.trim())
+        ? undefined
+        : "Redis URL: expected a redis:// or rediss:// URL",
+  });
+  return url.trim() || DEFAULT_REDIS_URL;
+}
 
 // WHY: module manifests require a non-empty name, so an empty value can never collide with a module.
 const NO_MODULES = "";
@@ -334,12 +434,14 @@ async function askMailProvider({
   args,
   prompter,
   ask,
+  ownDatabase,
 }: Context): Promise<MailProvider> {
   if (args.mailProvider !== null) {
     return args.mailProvider;
   }
+  const fallback: MailProvider = ownDatabase ? "console" : "smtp";
   if (!ask) {
-    return "smtp";
+    return fallback;
   }
   return prompter.select<MailProvider>({
     message: "How should the app send mail?",
@@ -361,19 +463,35 @@ async function askMailProvider({
         hint: "send nothing, log emails to the console",
       },
     ],
-    initialValue: "smtp",
+    initialValue: fallback,
   });
 }
 
-async function askSmtpHost({ args, prompter, ask }: Context): Promise<string> {
+function smtpHostMessage(ownDatabase: boolean): string {
+  return ownDatabase
+    ? "SMTP host"
+    : `SMTP host (${LOCAL_MAILPIT_HOST} = local mailpit started with Docker)`;
+}
+
+async function askSmtpHost({
+  args,
+  prompter,
+  ask,
+  ownDatabase,
+}: Context): Promise<string> {
   if (args.smtpHost !== null) {
     return args.smtpHost;
+  }
+  if (!ask && ownDatabase) {
+    throw new Error(
+      "--mail-provider smtp with --database own needs --smtp-host",
+    );
   }
   if (!ask) {
     return LOCAL_MAILPIT_HOST;
   }
   const host = await prompter.text({
-    message: `SMTP host (${LOCAL_MAILPIT_HOST} = local mailpit started with Docker)`,
+    message: smtpHostMessage(ownDatabase),
     defaultValue: LOCAL_MAILPIT_HOST,
     placeholder: LOCAL_MAILPIT_HOST,
     validate: (value) => optionalEnvValue("SMTP host", value),
@@ -423,7 +541,7 @@ async function askSmtpUser({
 
 async function askSmtp(context: Context): Promise<MailAnswer> {
   const host = await askSmtpHost(context);
-  if (host === LOCAL_MAILPIT_HOST) {
+  if (host === LOCAL_MAILPIT_HOST && !context.ownDatabase) {
     return { provider: "smtp", localMailpit: true };
   }
   const port = await askSmtpPort(context);
@@ -475,7 +593,28 @@ async function askMail(context: Context): Promise<MailAnswer> {
   return { provider: "resend", apiKey };
 }
 
-async function askSetup({ args, prompter, ask }: Context): Promise<boolean> {
+async function askOwnDatabaseSetup({
+  args,
+  prompter,
+  ask,
+}: Context): Promise<boolean> {
+  if (!args.install) {
+    return false;
+  }
+  if (args.setup || !ask) {
+    return true;
+  }
+  return prompter.confirm({
+    message: "Run migrations and create the admin now?",
+    initialValue: true,
+  });
+}
+
+async function askSetup(context: Context): Promise<boolean> {
+  if (context.ownDatabase) {
+    return askOwnDatabaseSetup(context);
+  }
+  const { args, prompter, ask } = context;
   if (!args.install || !args.docker) {
     return false;
   }
@@ -496,20 +635,24 @@ export async function collectAnswers(input: {
   shippedLocales: string[];
   prompter: Prompter;
 }): Promise<Answers> {
-  const context: Context = {
+  const base: Context = {
     args: input.args,
     prompter: input.prompter,
     ask: !input.args.yes,
+    ownDatabase: false,
   };
-  const modules = await askModules(context, input.modules);
+  const modules = await askModules(base, input.modules);
   const { locales, defaultLocale } = await askLocales(
-    context,
+    base,
     input.shippedLocales,
   );
-  const title = await askTitle(context, input.slug);
-  const adminEmail = await askAdminEmail(context);
-  const storage = await askStorage(context, modules);
+  const title = await askTitle(base, input.slug);
+  const adminEmail = await askAdminEmail(base);
+  const storage = await askStorage(base, modules);
+  const database = await askDatabase(base, input.slug);
+  const context: Context = { ...base, ownDatabase: database.kind === "own" };
   const mail = await askMail(context);
+  const redisUrl = await askRedisUrl(context, modules);
   const setup = await askSetup(context);
   return {
     modules: [
@@ -526,5 +669,7 @@ export async function collectAnswers(input: {
     storage,
     mail,
     setup,
+    database,
+    redisUrl,
   };
 }

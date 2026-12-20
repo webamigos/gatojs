@@ -28,6 +28,8 @@ const DEFAULTS: CreateCliArgs = {
   smtpPass: null,
   resendApiKey: null,
   sesRegion: null,
+  database: null,
+  databaseUrl: null,
 };
 
 describe("parseCliArgs: pomoc i wersja", () => {
@@ -124,6 +126,8 @@ describe("parseCliArgs: katalog projektu", () => {
     "--smtp-user",
     "--smtp-pass",
     "--resend-api-key",
+    "--database",
+    "--database-url",
   ])("%s na końcu bez wartości jest odrzucone", (flag) => {
     expect(() => parseCliArgs(["my-app", flag])).toThrow(
       `${flag} needs a value`,
@@ -1268,5 +1272,217 @@ describe("parseCliArgs: ses region label", () => {
     ).toThrow(
       "--ses-region: SES region: no spaces, quotes, backslashes, #, $ or backticks",
     );
+  });
+});
+
+const DATABASE_URL_MESSAGE =
+  "--database-url: expected a postgresql:// URL with a host and a database name";
+
+describe("parseCliArgs: --database and --database-url", () => {
+  it("--database own with --database-url keeps both", () => {
+    expect(
+      parseCliArgs([
+        "app",
+        "--database",
+        "own",
+        "--database-url",
+        "postgresql://app_user@db.example.com:5433/app",
+      ]),
+    ).toMatchObject({
+      target: "app",
+      database: "own",
+      databaseUrl: "postgresql://app_user@db.example.com:5433/app",
+    });
+  });
+
+  it("--database-url alone implies an own database", () => {
+    expect(
+      parseCliArgs(["app", "--database-url", "postgresql://localhost/app"]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://localhost/app",
+    });
+  });
+
+  it("--database own alone leaves the URL to the wizard", () => {
+    expect(parseCliArgs(["app", "--database", "own"])).toMatchObject({
+      database: "own",
+      databaseUrl: null,
+    });
+  });
+
+  it("--database docker sets docker without a URL", () => {
+    expect(parseCliArgs(["app", "--database", "docker"])).toMatchObject({
+      database: "docker",
+      databaseUrl: null,
+      docker: true,
+    });
+  });
+
+  it("accepts the --database=value and --database-url=value forms", () => {
+    expect(
+      parseCliArgs([
+        "app",
+        "--database=own",
+        "--database-url=postgresql://localhost/app",
+      ]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://localhost/app",
+    });
+  });
+
+  it.each([
+    [
+      [
+        "app",
+        "--database",
+        "docker",
+        "--database-url",
+        "postgresql://localhost/app",
+      ],
+    ],
+    [
+      [
+        "app",
+        "--database-url",
+        "postgresql://localhost/app",
+        "--database",
+        "docker",
+      ],
+    ],
+  ])("%j is rejected because the URL needs an own database", (argv) => {
+    expect(() => parseCliArgs(argv)).toThrow(
+      "--database-url needs --database own",
+    );
+  });
+
+  it.each(["mysql", "sqlite", "Docker", ""])(
+    "--database %j is rejected",
+    (value) => {
+      expect(() => parseCliArgs(["app", "--database", value])).toThrow(
+        "--database: use docker or own",
+      );
+    },
+  );
+
+  it.each([
+    "http://x/app",
+    "mysql://h/app",
+    "postgresql://localhost:5432/",
+    "postgresql:///app",
+    "nonsense",
+  ])("--database-url %j is rejected with the URL message", (value) => {
+    expect(() => parseCliArgs(["app", "--database-url", value])).toThrow(
+      DATABASE_URL_MESSAGE,
+    );
+  });
+
+  it("an invalid --database-url is rejected also next to --database own", () => {
+    expect(() =>
+      parseCliArgs([
+        "app",
+        "--database",
+        "own",
+        "--database-url",
+        "http://x/app",
+      ]),
+    ).toThrow(DATABASE_URL_MESSAGE);
+  });
+
+  it.each([
+    [["app", "--database", "own", "--skip-docker", "--setup"]],
+    [["app", "--setup", "--skip-docker", "--database", "own"]],
+    [
+      [
+        "app",
+        "--skip-docker",
+        "--setup",
+        "--database-url",
+        "postgresql://localhost/app",
+      ],
+    ],
+  ])("%j is valid: an own database needs no Docker for --setup", (argv) => {
+    expect(parseCliArgs(argv)).toMatchObject({ setup: true, database: "own" });
+  });
+
+  it("--database own --setup without --skip-docker is valid", () => {
+    expect(parseCliArgs(["app", "--database", "own", "--setup"])).toMatchObject(
+      { setup: true, database: "own" },
+    );
+  });
+
+  it.each([
+    [["app", "--database", "own", "--setup", "--skip-install"]],
+    [["app", "--database", "own", "--no-install", "--setup"]],
+  ])(
+    "%j is rejected: --setup with an own database still needs npm install",
+    (argv) => {
+      expect(() => parseCliArgs(argv)).toThrow(/^--setup needs npm install/);
+    },
+  );
+
+  it("--database docker --skip-docker --setup is still contradictory", () => {
+    expect(() =>
+      parseCliArgs(["app", "--database", "docker", "--skip-docker", "--setup"]),
+    ).toThrow(
+      "--setup needs npm install and Docker; drop --skip-install/--skip-docker",
+    );
+  });
+
+  it("--skip-docker alone keeps its meaning and sets no database", () => {
+    expect(parseCliArgs(["my-app", "--skip-docker"])).toStrictEqual({
+      ...DEFAULTS,
+      docker: false,
+      database: null,
+      databaseUrl: null,
+    });
+  });
+});
+
+describe("USAGE: --database and --setup", () => {
+  it("documents --database with both continuation lines and --database-url with its default URL", () => {
+    const lines = USAGE.split("\n");
+    expect(lines).toContain(
+      "  --database <docker|own>      PostgreSQL, mailpit and Redis in Docker (default), or your own",
+    );
+    expect(lines).toContain(
+      "                               PostgreSQL without Docker (mail defaults to console)",
+    );
+    expect(lines).toContain(
+      "  --database-url <url>         your PostgreSQL URL (implies --database own; default",
+    );
+    expect(lines).toContain(
+      "                               postgresql://postgres:postgres@localhost:5432/<project_name>)",
+    );
+  });
+
+  it("documents --setup with its continuation line", () => {
+    const lines = USAGE.split("\n");
+    expect(lines).toContain(
+      "  --setup                      start Docker (unless --database own), migrate and create the admin",
+    );
+    expect(lines).toContain("                               without asking");
+  });
+});
+
+describe("parseCliArgs: --database-url with characters that need percent-encoding", () => {
+  it("rejects a $ in the password with the percent-encode message", () => {
+    expect(() =>
+      parseCliArgs(["app", "--database-url", "postgresql://us$er@h/app"]),
+    ).toThrow(
+      new Error(
+        "--database-url: percent-encode special characters in the URL (for example $ as %24, # as %23)",
+      ),
+    );
+  });
+
+  it("accepts the percent-encoded password", () => {
+    expect(
+      parseCliArgs(["app", "--database-url", "postgresql://us%24er@h/app"]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://us%24er@h/app",
+    });
   });
 });

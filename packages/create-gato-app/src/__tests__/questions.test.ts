@@ -10,9 +10,11 @@ import {
   LOCAL_MINIO_KEY,
 } from "../questions.js";
 import {
+  rulePrompter,
   scriptedPrompter,
   silentPrompter,
   type PromptCall,
+  type PromptRule,
   type ScriptedAnswer,
 } from "./fake-prompter.js";
 
@@ -71,6 +73,8 @@ const BASE: CreateCliArgs = {
   smtpPass: null,
   resendApiKey: null,
   sesRegion: null,
+  database: "docker",
+  databaseUrl: null,
 };
 
 function args(overrides: Partial<CreateCliArgs>): CreateCliArgs {
@@ -146,6 +150,8 @@ describe("collectAnswers z --yes", () => {
       storage: null,
       mail: MAILPIT,
       setup: true,
+      database: { kind: "docker" },
+      redisUrl: null,
     });
     expect(calls).toEqual([]);
   });
@@ -306,6 +312,8 @@ describe("collectAnswers interaktywnie", () => {
       storage: { provider: "local" },
       mail: MAILPIT,
       setup: true,
+      database: { kind: "docker" },
+      redisUrl: null,
     });
     expect(calls.map((call) => call.method)).toEqual([
       "multiselect",
@@ -855,6 +863,8 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
       storage: { provider: "local" },
       mail: { provider: "console" },
       setup: true,
+      database: { kind: "docker" },
+      redisUrl: null,
     });
     expect(messages(calls)).toEqual([M_SETUP]);
   });
@@ -2009,5 +2019,621 @@ describe("collectAnswers: ses region and module de-duplication", () => {
       [],
     );
     await expect(answers).resolves.toMatchObject({ modules: ["mail-ses"] });
+  });
+});
+
+const M_DATABASE = "Database";
+const M_DATABASE_URL = "PostgreSQL URL";
+const M_OWN_SETUP = "Run migrations and create the admin now?";
+const M_REDIS = "Redis URL (the jobs worker needs Redis)";
+const M_SEND_MAIL = /send mail/;
+const DATABASE_URL_MESSAGE =
+  "expected a postgresql:// URL with a host and a database name";
+const MY_APP_DEFAULT_URL =
+  "postgresql://postgres:postgres@localhost:5432/my_app";
+const ACME_DEFAULT_URL =
+  "postgresql://postgres:postgres@localhost:5432/acme_shop";
+const OWN_URL = "postgresql://app_user@db.example.com:5433/app";
+
+const DATABASE_QUIET: Partial<CreateCliArgs> = {
+  ...QUIET,
+  setup: false,
+  database: null,
+};
+
+const CHOOSE_OWN: PromptRule = {
+  method: "select",
+  message: M_DATABASE,
+  answer: "own",
+};
+const CHOOSE_DOCKER: PromptRule = {
+  method: "select",
+  message: M_DATABASE,
+  answer: "docker",
+};
+const EMPTY_URL: PromptRule = {
+  method: "text",
+  message: M_DATABASE_URL,
+  answer: "",
+};
+const MAIL_CONSOLE_RULE: PromptRule = {
+  method: "select",
+  message: M_SEND_MAIL,
+  answer: "console",
+};
+const OWN_SETUP_YES: PromptRule = {
+  method: "confirm",
+  message: M_OWN_SETUP,
+  answer: true,
+};
+
+function askByRules(
+  overrides: Partial<CreateCliArgs>,
+  rules: PromptRule[],
+  options: { slug?: string; modules?: KitModule[] } = {},
+) {
+  const { prompter, calls } = rulePrompter(rules);
+  return {
+    calls,
+    answers: collectAnswers({
+      args: args(overrides),
+      slug: options.slug ?? "acme-shop",
+      modules: options.modules ?? MODULES,
+      shippedLocales: SHIPPED_LOCALES,
+      prompter,
+    }),
+  };
+}
+
+function promptFor(calls: PromptCall[], message: string): PromptCall {
+  const call = calls.find((candidate) => candidate.input.message === message);
+  if (!call) throw new Error(`no prompt "${message}"`);
+  return call;
+}
+
+function mailSelectOf(calls: PromptCall[]): PromptCall {
+  const call = calls.find(
+    (candidate) =>
+      candidate.method === "select" &&
+      M_SEND_MAIL.test(candidate.input.message),
+  );
+  if (!call) throw new Error("no mail provider prompt");
+  return call;
+}
+
+describe("collectAnswers: the database question", () => {
+  it("offers docker (recommended) and own PostgreSQL, with docker as the initial value", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_DOCKER,
+      MAIL_CONSOLE_RULE,
+      { method: "confirm", message: M_SETUP, answer: true },
+    ]);
+    await answers;
+    const select = promptFor(calls, M_DATABASE);
+    expect(select.method).toBe("select");
+    expect(select.input.initialValue).toBe("docker");
+    expect(select.input.options?.map((option) => option.value)).toEqual([
+      "docker",
+      "own",
+    ]);
+    const [docker, own] = select.input.options ?? [];
+    expect([docker?.label, docker?.hint]).toContain(
+      "PostgreSQL, mailpit and Redis in containers (recommended)",
+    );
+    expect([own?.label, own?.hint]).toContain("my own PostgreSQL, no Docker");
+  });
+
+  it("is asked right before the mail question", async () => {
+    const { answers, calls } = ask({ setup: false, database: null }, [
+      { method: "multiselect", answer: ["uploads"] },
+      ...ENGLISH_ONLY,
+      { method: "text", answer: TAKE_DEFAULT },
+      { method: "text", answer: "" },
+      { method: "select", answer: "local" },
+      { method: "select", answer: "docker" },
+      MAIL_CONSOLE,
+      { method: "confirm", answer: true },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+      mail: { provider: "console" },
+      setup: true,
+    });
+    expect(messages(calls)).toEqual([
+      M_MODULES,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
+      M_TITLE,
+      M_EMAIL,
+      M_STORAGE,
+      M_DATABASE,
+      M_MAIL,
+      M_SETUP,
+    ]);
+  });
+
+  it("docker gives the docker answer, asks no URL and keeps smtp as the mail default", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_DOCKER,
+      MAIL_CONSOLE_RULE,
+      { method: "confirm", message: M_SETUP, answer: true },
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+      redisUrl: null,
+    });
+    expect(messages(calls)).not.toContain(M_DATABASE_URL);
+    expect(mailSelectOf(calls).input.initialValue).toBe("smtp");
+  });
+
+  it("own with the URL left empty takes the default URL built from the slug and makes console the mail default", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [CHOOSE_OWN, EMPTY_URL, MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+      { slug: "my-app" },
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: MY_APP_DEFAULT_URL },
+    });
+    expect(promptFor(calls, M_DATABASE_URL).input.defaultValue).toBe(
+      MY_APP_DEFAULT_URL,
+    );
+    expect(mailSelectOf(calls).input.initialValue).toBe("console");
+  });
+
+  it("own keeps a typed URL", async () => {
+    const { answers } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      { method: "text", message: M_DATABASE_URL, answer: OWN_URL },
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: OWN_URL },
+    });
+  });
+
+  it("the URL prompt accepts empty input and valid URLs and rejects others with the URL message", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_DATABASE_URL));
+    expect(validate("")).toBeUndefined();
+    expect(validate("postgresql://localhost:5432/app")).toBeUndefined();
+    expect(validate("postgres://u@h/app")).toBeUndefined();
+    expect(validate("mysql://h/app")).toBe(DATABASE_URL_MESSAGE);
+    expect(validate("postgresql://localhost:5432/")).toBe(DATABASE_URL_MESSAGE);
+    expect(validate("postgresql:///app")).toBe(DATABASE_URL_MESSAGE);
+  });
+
+  it("own asks the own-database setup question with true as the initial value", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      { method: "confirm", message: M_OWN_SETUP, answer: false },
+    ]);
+    await expect(answers).resolves.toMatchObject({ setup: false });
+    expect(promptFor(calls, M_OWN_SETUP).input.initialValue).toBe(true);
+    expect(messages(calls)).not.toContain(M_SETUP);
+  });
+
+  it("own with --setup asks no setup question and sets setup", async () => {
+    const { answers, calls } = askByRules({ ...DATABASE_QUIET, setup: true }, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+    ]);
+    await expect(answers).resolves.toMatchObject({ setup: true });
+    expect(calls.some((call) => call.method === "confirm")).toBe(false);
+  });
+
+  it("--database own skips the database select but asks the URL", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, database: "own" },
+      [EMPTY_URL, MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: ACME_DEFAULT_URL },
+    });
+    expect(messages(calls)).not.toContain(M_DATABASE);
+  });
+
+  it("--database-url skips both database questions", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, database: "own", databaseUrl: OWN_URL },
+      [MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: OWN_URL },
+    });
+    expect(messages(calls)).not.toContain(M_DATABASE);
+    expect(messages(calls)).not.toContain(M_DATABASE_URL);
+  });
+
+  it("--skip-docker without --database asks no database question and keeps docker", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, docker: false },
+      [MAIL_CONSOLE_RULE],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+    });
+    expect(messages(calls)).not.toContain(M_DATABASE);
+  });
+
+  it("without install asks no database question and keeps docker", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, install: false, docker: false },
+      [MAIL_CONSOLE_RULE],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "docker" },
+    });
+    expect(messages(calls)).not.toContain(M_DATABASE);
+  });
+
+  it("--skip-docker with --database own keeps the own database", async () => {
+    const { answers } = askByRules(
+      {
+        ...DATABASE_QUIET,
+        docker: false,
+        database: "own",
+        databaseUrl: OWN_URL,
+      },
+      [MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: OWN_URL },
+    });
+  });
+});
+
+describe("collectAnswers: the database with --yes", () => {
+  it("--yes alone takes docker and the local mailpit", async () => {
+    const { answers, calls } = ask({ yes: true, database: null }, []);
+    await expect(answers).resolves.toStrictEqual({
+      modules: [],
+      locales: ["en"],
+      defaultLocale: "en",
+      title: "Acme Shop",
+      adminEmail: null,
+      storage: null,
+      mail: MAILPIT,
+      setup: true,
+      database: { kind: "docker" },
+      redisUrl: null,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("--yes --database own takes console mail, setup and the default URL", async () => {
+    const { answers, calls } = ask({ yes: true, database: "own" }, []);
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: ACME_DEFAULT_URL },
+      mail: { provider: "console" },
+      setup: true,
+      redisUrl: null,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("--yes --database-url keeps the URL", async () => {
+    const { answers } = ask(
+      { yes: true, database: "own", databaseUrl: OWN_URL },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: { kind: "own", url: OWN_URL },
+      mail: { provider: "console" },
+    });
+  });
+
+  it("--yes --database own --mail-provider smtp without --smtp-host is rejected", async () => {
+    const { answers } = ask(
+      { yes: true, database: "own", mailProvider: "smtp" },
+      [],
+    );
+    await expect(answers).rejects.toThrow(
+      "--mail-provider smtp with --database own needs --smtp-host",
+    );
+  });
+
+  it("--yes --database own --smtp-host 127.0.0.1 is a real relay, not mailpit", async () => {
+    const { answers } = ask(
+      {
+        yes: true,
+        database: "own",
+        mailProvider: "smtp",
+        smtpHost: "127.0.0.1",
+      },
+      [],
+    );
+    expect(await mailOf(answers)).toStrictEqual({
+      provider: "smtp",
+      localMailpit: false,
+      host: "127.0.0.1",
+      port: 587,
+      user: null,
+      pass: null,
+    });
+  });
+
+  it("--yes --database own --mail-provider resend keeps resend", async () => {
+    const { answers } = ask(
+      {
+        yes: true,
+        database: "own",
+        mailProvider: "resend",
+        resendApiKey: "re_x",
+      },
+      [],
+    );
+    expect(await mailOf(answers)).toStrictEqual({
+      provider: "resend",
+      apiKey: "re_x",
+    });
+  });
+});
+
+describe("collectAnswers: smtp with an own database", () => {
+  it("a typed 127.0.0.1 host is a real relay and the port is asked", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      { method: "select", message: M_SEND_MAIL, answer: "smtp" },
+      { method: "text", message: /^SMTP host/, answer: "127.0.0.1" },
+      { method: "text", message: "SMTP port", answer: "2525" },
+      { method: "text", message: /^SMTP user/, answer: "" },
+      OWN_SETUP_YES,
+    ]);
+    expect(await mailOf(answers)).toStrictEqual({
+      provider: "smtp",
+      localMailpit: false,
+      host: "127.0.0.1",
+      port: 2525,
+      user: null,
+      pass: null,
+    });
+    expect(messages(calls)).toContain("SMTP port");
+  });
+
+  it("a typed 127.0.0.1 host with Docker stays the local mailpit", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_DOCKER,
+      { method: "select", message: M_SEND_MAIL, answer: "smtp" },
+      { method: "text", message: /^SMTP host/, answer: "127.0.0.1" },
+      { method: "confirm", message: M_SETUP, answer: true },
+    ]);
+    expect(await mailOf(answers)).toStrictEqual({
+      provider: "smtp",
+      localMailpit: true,
+    });
+    expect(messages(calls)).not.toContain("SMTP port");
+  });
+});
+
+describe("collectAnswers: Redis with an own database", () => {
+  it("own with jobs and an empty Redis answer takes redis://localhost:6379", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, modules: ["jobs"] },
+      [
+        CHOOSE_OWN,
+        EMPTY_URL,
+        MAIL_CONSOLE_RULE,
+        { method: "text", message: M_REDIS, answer: "" },
+        OWN_SETUP_YES,
+      ],
+      { modules: WITH_MAIL_MODULES },
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["jobs"],
+      redisUrl: "redis://localhost:6379",
+    });
+    expect(promptFor(calls, M_REDIS).input.defaultValue).toBe(
+      "redis://localhost:6379",
+    );
+  });
+
+  it("own with jobs keeps a typed Redis URL", async () => {
+    const { answers } = askByRules(
+      { ...DATABASE_QUIET, modules: ["jobs"] },
+      [
+        CHOOSE_OWN,
+        EMPTY_URL,
+        MAIL_CONSOLE_RULE,
+        { method: "text", message: M_REDIS, answer: "redis://r:6380" },
+        OWN_SETUP_YES,
+      ],
+      { modules: WITH_MAIL_MODULES },
+    );
+    await expect(answers).resolves.toMatchObject({
+      redisUrl: "redis://r:6380",
+    });
+  });
+
+  it("the Redis prompt accepts redis:// and rediss:// and rejects other schemes", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, modules: ["jobs"] },
+      [
+        CHOOSE_OWN,
+        EMPTY_URL,
+        MAIL_CONSOLE_RULE,
+        { method: "text", message: M_REDIS, answer: "" },
+        OWN_SETUP_YES,
+      ],
+      { modules: WITH_MAIL_MODULES },
+    );
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_REDIS));
+    expect(validate("redis://r:6380")).toBeUndefined();
+    expect(validate("rediss://r:6380")).toBeUndefined();
+    expect(validate("ftp://x")).toEqual(expect.any(String));
+    expect(validate("http://r:6380")).toEqual(expect.any(String));
+  });
+
+  it("own without jobs asks no Redis question and gives a null Redis URL", async () => {
+    const { answers, calls } = askByRules(
+      DATABASE_QUIET,
+      [CHOOSE_OWN, EMPTY_URL, MAIL_CONSOLE_RULE, OWN_SETUP_YES],
+      { modules: WITH_MAIL_MODULES },
+    );
+    await expect(answers).resolves.toMatchObject({ redisUrl: null });
+    expect(messages(calls).some((message) => /Redis/.test(message))).toBe(
+      false,
+    );
+  });
+
+  it("docker with jobs asks no Redis question", async () => {
+    const { answers, calls } = askByRules(
+      { ...DATABASE_QUIET, modules: ["jobs"] },
+      [
+        CHOOSE_DOCKER,
+        MAIL_CONSOLE_RULE,
+        { method: "confirm", message: M_SETUP, answer: true },
+      ],
+      { modules: WITH_MAIL_MODULES },
+    );
+    await expect(answers).resolves.toMatchObject({ redisUrl: null });
+    expect(messages(calls).some((message) => /Redis/.test(message))).toBe(
+      false,
+    );
+  });
+
+  it("--yes with an own database and jobs asks nothing and leaves the Redis URL null", async () => {
+    const { answers, calls } = askWith(
+      WITH_MAIL_MODULES,
+      { yes: true, database: "own", modules: ["jobs"] },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      modules: ["jobs"],
+      redisUrl: null,
+    });
+    expect(calls).toEqual([]);
+  });
+});
+
+const REDIS_URL_MESSAGE = "Redis URL: expected a redis:// or rediss:// URL";
+
+describe("collectAnswers: trimming the database URL answer", () => {
+  it("the URL prompt treats blank input as empty and validates the trimmed value", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_DATABASE_URL));
+    expect(validate("   ")).toBeUndefined();
+    expect(validate(" postgresql://localhost:5432/app ")).toBeUndefined();
+  });
+
+  it("stores a typed URL without the surrounding spaces", async () => {
+    const { answers } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      {
+        method: "text",
+        message: M_DATABASE_URL,
+        answer: "  postgresql://app_user@db.example.com:5433/app  ",
+      },
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      database: {
+        kind: "own",
+        url: "postgresql://app_user@db.example.com:5433/app",
+      },
+    });
+  });
+
+  it("a blank answer takes the default URL built from the slug", async () => {
+    const { answers } = askByRules(
+      DATABASE_QUIET,
+      [
+        CHOOSE_OWN,
+        { method: "text", message: M_DATABASE_URL, answer: "   " },
+        MAIL_CONSOLE_RULE,
+        OWN_SETUP_YES,
+      ],
+      { slug: "my-app" },
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: {
+        kind: "own",
+        url: "postgresql://postgres:postgres@localhost:5432/my_app",
+      },
+    });
+  });
+
+  it("labels the database options exactly docker and own", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_DOCKER,
+      MAIL_CONSOLE_RULE,
+      { method: "confirm", message: M_SETUP, answer: true },
+    ]);
+    await answers;
+    const options = promptFor(calls, M_DATABASE).input.options ?? [];
+    expect(options[0]?.label).toBe("docker");
+    expect(options[1]?.label).toBe("own");
+  });
+});
+
+function askRedis(answer: string) {
+  return askByRules(
+    { ...DATABASE_QUIET, modules: ["jobs"] },
+    [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      { method: "text", message: M_REDIS, answer },
+      OWN_SETUP_YES,
+    ],
+    { modules: WITH_MAIL_MODULES },
+  );
+}
+
+describe("collectAnswers: trimming and validating the Redis URL", () => {
+  it("the Redis prompt accepts blank and padded input and rejects others with the Redis message", async () => {
+    const { answers, calls } = askRedis("");
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_REDIS));
+    expect(validate("")).toBeUndefined();
+    expect(validate("   ")).toBeUndefined();
+    expect(validate(" redis://r:6380 ")).toBeUndefined();
+    expect(validate("ftp://x")).toBe(REDIS_URL_MESSAGE);
+    expect(validate("xredis://r:6380")).toBe(REDIS_URL_MESSAGE);
+    expect(validate("redis://r 6380")).toBe(REDIS_URL_MESSAGE);
+  });
+
+  it("stores a padded Redis URL without the spaces", async () => {
+    const { answers } = askRedis(" redis://r:6380 ");
+    await expect(answers).resolves.toMatchObject({
+      redisUrl: "redis://r:6380",
+    });
+  });
+
+  it("a blank Redis answer takes redis://localhost:6379", async () => {
+    const { answers } = askRedis("   ");
+    await expect(answers).resolves.toMatchObject({
+      redisUrl: "redis://localhost:6379",
+    });
+  });
+});
+
+describe("collectAnswers: own database without npm install", () => {
+  it("--yes with --skip-install and an own database turns setup off", async () => {
+    const { answers, calls } = ask(
+      { yes: true, install: false, docker: false, database: "own" },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({ setup: false });
+    expect(calls).toEqual([]);
   });
 });

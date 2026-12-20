@@ -8,6 +8,7 @@ import {
 import { isHttpUrl, LOCAL_MINIO_ENDPOINT } from "./questions.js";
 import {
   adminEmailProblem,
+  databaseUrlError,
   envValueError,
   parsePort,
   PORT_ERROR,
@@ -19,6 +20,8 @@ export { LOCALE_CODE, localeCodeProblem } from "./locale-code.js";
 export type StorageProvider = "local" | "s3";
 
 export type MailProvider = "smtp" | "resend" | "ses" | "console";
+
+export type DatabaseKind = "docker" | "own";
 
 export type CreateCliArgs = {
   kind: "create";
@@ -47,6 +50,8 @@ export type CreateCliArgs = {
   smtpPass: string | null;
   resendApiKey: string | null;
   sesRegion: string | null;
+  database: DatabaseKind | null;
+  databaseUrl: string | null;
 };
 
 export type CliArgs = { kind: "help" } | { kind: "version" } | CreateCliArgs;
@@ -76,11 +81,16 @@ export const USAGE = [
   "  --smtp-pass <pass>           SMTP password",
   "  --resend-api-key <key>       Resend API key",
   "  --ses-region <region>        Amazon SES region (with --mail-provider ses)",
+  "  --database <docker|own>      PostgreSQL, mailpit and Redis in Docker (default), or your own",
+  "                               PostgreSQL without Docker (mail defaults to console)",
+  "  --database-url <url>         your PostgreSQL URL (implies --database own; default",
+  "                               postgresql://postgres:postgres@localhost:5432/<project_name>)",
   "",
   "Steps:",
   "  --yes                        accept defaults, ask nothing",
-  "  --setup                      start Docker, migrate and create the admin without asking",
-  "  --skip-docker                do not start Docker (no migrate, no admin:create)",
+  "  --setup                      start Docker (unless --database own), migrate and create the admin",
+  "                               without asking",
+  "  --skip-docker                do not start Docker (no migrate, no admin:create unless --database own)",
   "  --skip-install               write files only: no npm install, Docker or first commit;",
   "                               an unsupported Node only warns (alias --no-install)",
   "  --no-git                     no git init and no first commit",
@@ -145,6 +155,8 @@ const OPTIONS = {
   "smtp-pass": { type: "string" },
   "resend-api-key": { type: "string" },
   "ses-region": { type: "string" },
+  database: { type: "string" },
+  "database-url": { type: "string" },
   yes: { type: "boolean" },
   setup: { type: "boolean" },
   "skip-docker": { type: "boolean" },
@@ -377,6 +389,44 @@ function parseMail(
   };
 }
 
+function isDatabaseKind(value: string): value is DatabaseKind {
+  return value === "docker" || value === "own";
+}
+
+function parseDatabase(
+  values: Values,
+): Pick<CreateCliArgs, "database" | "databaseUrl"> {
+  const database = values.database;
+  if (database !== undefined && !isDatabaseKind(database)) {
+    throw new Error("--database: use docker or own");
+  }
+  const url = values["database-url"];
+  if (url !== undefined && database === "docker") {
+    throw new Error("--database-url needs --database own");
+  }
+  const databaseUrl = checked(url, "--database-url", databaseUrlError);
+  return {
+    database: database ?? (databaseUrl === null ? null : "own"),
+    databaseUrl,
+  };
+}
+
+function assertSetupPossible(
+  args: Pick<CreateCliArgs, "setup" | "install" | "docker" | "database">,
+): void {
+  if (!args.setup) {
+    return;
+  }
+  if (args.database === "own" && !args.install) {
+    throw new Error("--setup needs npm install; drop --skip-install");
+  }
+  if (args.database !== "own" && !args.docker) {
+    throw new Error(
+      "--setup needs npm install and Docker; drop --skip-install/--skip-docker",
+    );
+  }
+}
+
 function assertMailCredentials(args: CreateCliArgs): void {
   if (!args.yes) {
     return;
@@ -456,11 +506,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const install = !(values["skip-install"] || values["no-install"]);
   const docker = install && !values["skip-docker"];
   const setup = values.setup ?? false;
-  if (setup && !docker) {
-    throw new Error(
-      "--setup needs npm install and Docker; drop --skip-install/--skip-docker",
-    );
-  }
+  const database = parseDatabase(values);
+  assertSetupPossible({ setup, install, docker, ...database });
   const locales =
     values.locales === undefined ? null : parseLocales(values.locales);
   const args: CreateCliArgs = {
@@ -485,6 +532,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     cliSource: nonEmpty(values["cli-source"], "--cli-source"),
     ...parseStorage(values),
     ...parseMail(values),
+    ...database,
   };
   assertExternalS3Keys(args);
   assertMailCredentials(args);
