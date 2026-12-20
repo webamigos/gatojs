@@ -46,6 +46,25 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
    The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev`: on by default with `TARGET_ENV=local`, and `GATO_DEVTOOLS=true` turns it on for any other target except `production`.
 
+### Without Docker
+
+Docker is optional: the app needs only a PostgreSQL it can reach (`npm create gato-app` asks, or `--database own --database-url <url>`).
+In `.env`:
+
+- `DATABASE_URL` — your PostgreSQL, e.g. `postgresql://postgres:postgres@localhost:5432/my_app`;
+- `MAIL_PROVIDER=console` (emails are logged, not sent) or a real SMTP relay (`MAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASS`, with `SMTP_URL` empty): the default `SMTP_URL` points to the mailpit from `docker compose`, and without it
+  invitations and password resets are not delivered;
+- `REDIS_URL` — only with the `jobs` module: its worker needs Redis.
+
+Then:
+
+```bash
+npx prisma migrate dev --name init
+npm run admin:create -- --email <email>
+npm run dev
+```
+
 ## Environment variables
 
 | Variable                        | Description                                                                   |

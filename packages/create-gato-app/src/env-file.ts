@@ -1,4 +1,4 @@
-import type { MailAnswer, StorageAnswer } from "./questions.js";
+import type { DatabaseAnswer, MailAnswer, StorageAnswer } from "./questions.js";
 
 export const SUFFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 export const SUFFIX_LENGTH = 6;
@@ -94,12 +94,24 @@ function mailValues(mail: MailAnswer): Record<string, string> {
   };
 }
 
+function databaseValues(
+  database: DatabaseAnswer,
+  redisUrl: string | null,
+): Record<string, string> {
+  return {
+    ...(database.kind === "own" ? { DATABASE_URL: database.url } : {}),
+    ...(redisUrl === null ? {} : { REDIS_URL: redisUrl }),
+  };
+}
+
 export function wizardEnvValues(input: {
   existing: string;
   slug: string;
   suffix: string;
   storage: StorageAnswer | null;
   mail: MailAnswer;
+  database: DatabaseAnswer;
+  redisUrl: string | null;
 }): Record<string, string> {
   const values: Record<string, string> = {};
   if (readEnvValue(input.existing, COMPOSE_PROJECT_NAME) === null) {
@@ -109,5 +121,6 @@ export function wizardEnvValues(input: {
     ...values,
     ...storageValues(input.storage),
     ...mailValues(input.mail),
+    ...databaseValues(input.database, input.redisUrl),
   };
 }

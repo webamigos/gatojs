@@ -9,7 +9,7 @@ npm create gato-app@latest my-app
 ```
 
 You need Node.js in the range the chosen GatoJS version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
-today), `git`, and Docker for the database.
+today), `git`, and either Docker (PostgreSQL, mailpit and Redis in containers) or your own PostgreSQL.
 
 ## What it does
 
@@ -26,8 +26,13 @@ The order follows the rule "refuse before anything is written":
 4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version (none is
    fine: add them later in the project with `npx gato add <module>`, the same as `npm run gato -- add <module>`), locales,
    display name, first admin's email, file storage when `uploads` is chosen (`local`, or `s3` with endpoint and
-   keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), how the app sends mail
-   (`smtp`, `resend` or `console`), and whether to set up the database now. A flag skips its question.
+   keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), the database (`docker`:
+   PostgreSQL, mailpit and Redis in containers, recommended; `own`: your own PostgreSQL without Docker, then its URL,
+   default `postgresql://postgres:postgres@localhost:5432/<project name with _ for ->`), how the app sends mail
+   (`smtp`, `resend`, `ses` or `console`; `console` is the default with an own database, and `smtp` there is always a
+   real relay, never the local mailpit), the Redis URL when the database is your own and `jobs` is chosen (default
+   `redis://localhost:6379`), and whether to set up the database now. A flag skips its question. The database
+   question is skipped with `--skip-docker` or `--skip-install` (Docker then, as before) unless `--database` is given.
 5. **Assembles the project** with the `gato-cli` version `create-gato-app` pins
    (`node <gato-cli>/dist/gato.mjs create … --yes --no-install --no-git`). The project gets
    `"gato-cli": "^<that version>"` in `devDependencies`.
@@ -38,7 +43,10 @@ The order follows the rule "refuse before anything is written":
    SMTP host writes `MAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` (and `SMTP_USER`/`SMTP_PASS` when a user is
    given); `resend` writes `MAIL_PROVIDER=resend` and `RESEND_API_KEY`; `console` writes `MAIL_PROVIDER=console`
    (no mail is sent). Every answer except the local mailpit empties `SMTP_URL`, so only one SMTP source is set.
-7. **Starts Docker** (unless `--skip-docker`, `--skip-install` or "no" to setup): probes every port
+   An own database writes `DATABASE_URL` (and `REDIS_URL` when it was asked); with `--yes`, an own database and
+   `jobs` the wizard warns that the worker needs Redis and leaves `REDIS_URL` at its default.
+7. **Starts Docker** (unless `--skip-docker`, `--skip-install`, an own database or "no" to setup; with an own
+   database only the app port is probed): probes every port
    `docker-compose.yml` publishes for the services it starts (plus the `s3` profile for a local MinIO). A busy port
    moves to the next free port: the wizard writes its `*_PORT` variable and every `.env` value on
    `localhost:<port>` or `127.0.0.1:<port>` (`DATABASE_URL`, `SMTP_URL`, `S3_ENDPOINT`) to `.env`, prints one line
@@ -47,15 +55,18 @@ The order follows the rule "refuse before anything is written":
    read the moved ports from `.env`. A busy port that cannot move (a literal port, a
    `*_PORT` variable set in the shell environment, which Compose prefers over `.env`, or no free port in the next
    100) stops this step with the variables to set in `.env` (and the URLs that use them).
-8. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (when an email was given; the
+8. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (migrate runs after Docker, or
+   straight away against an own database; a failed migrate there says
+   `prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)`; admin:create runs when an email was given; the
    generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
 9. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
    password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
-   Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With `--skip-docker` the next steps say
-   `Point DATABASE_URL in .env to your PostgreSQL, then:` instead of `docker compose up -d`, and the last line says
+   Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With an own database that was not
+   migrated the next steps say `Start your PostgreSQL (DATABASE_URL in .env), then:`; with `--skip-docker` and no own
+   database they say `Point DATABASE_URL in .env to your PostgreSQL, then:` instead of `docker compose up -d`, and the last line says
    `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
 
 Exit code 1 means a step the run wanted did not finish (a busy port that cannot move, Docker not running, a failed install or
@@ -83,9 +94,11 @@ and prints `Stopped. The partly created project is in <dir>; delete it before ru
 | `--smtp-user <user>`             | SMTP user; none means no authentication.                                          |
 | `--smtp-pass <pass>`             | SMTP password (needed with `--yes` and `--smtp-user`).                            |
 | `--resend-api-key <key>`         | Resend API key (needed with `--yes` and `--mail-provider resend`).                |
+| `--database docker\|own`         | PostgreSQL, mailpit and Redis in Docker (default), or your own PostgreSQL without Docker (mail defaults to `console`; `--mail-provider smtp` then needs `--smtp-host` with `--yes`). |
+| `--database-url <url>`           | Your PostgreSQL URL (`postgres://` or `postgresql://` with a host and a database name); implies `--database own`. Default: `postgresql://postgres:postgres@localhost:5432/<project_name>`. |
 | `--yes`                          | Ask nothing; defaults for everything not given (setup included).                  |
-| `--setup`                        | Set up the database without asking.                                               |
-| `--skip-docker`                  | Do not start Docker (and so no migration or admin).                               |
+| `--setup`                        | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker). |
+| `--skip-docker`                  | Do not start Docker (and so no migration or admin, unless `--database own`).      |
 | `--skip-install`, `--no-install` | Write files only; an unsupported Node only warns.                                 |
 | `--no-git`                       | No `git init` and no first commit.                                                |
 | `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the highest tag.       |
@@ -103,6 +116,8 @@ npx create-gato-app@latest my-app --yes --modules uploads --storage s3 \
   --s3-endpoint https://s3.example.com --s3-access-key-id AKIA… --s3-secret-access-key …
 npx create-gato-app@latest my-app --yes --mail-provider smtp --smtp-host smtp.example.com \
   --smtp-user app --smtp-pass …
+npx create-gato-app@latest my-app --yes --database own \
+  --database-url postgresql://postgres:postgres@localhost:5432/my_app
 npx create-gato-app@latest my-app --source ../gatojs --yes --skip-install --no-git
 ```
 
