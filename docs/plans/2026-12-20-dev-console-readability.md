@@ -103,7 +103,9 @@ tokenizer treating `''` as the end of a string; `mainTable` skipping `INTO`/`UPD
 6. `kindTone`: `query` → `cyan`, `command` → `violet`, `event` → `info`, `permission` → `success`,
    `tenant-scope` → `warning`, `log` → `secondary`, `jobs.run` → `outline`.
 7. A request row for `GET /dashboard` shows a badge `GET` with `data-tone="info"` and the path `/dashboard`.
-8. Existing database and requests tests stay green (titles, badges, N+1, refused).
+8. Existing database and requests tests keep their checks (badges, N+1, refused, the action key); the ones that
+   matched the raw SQL or `GET /path` as one text node now match the shortened/formatted text and the method badge plus path.
+9. The Raw/Formatted control is one toggle whose label switches; `aria-pressed="false"` before the first click.
 
 ### Mutations to kill
 

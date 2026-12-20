@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  byTextContent,
   entry,
   renderTab,
   resetStore,
@@ -57,7 +58,7 @@ describe("DatabaseTab", () => {
     renderTab(<DatabaseTab />);
 
     expect(
-      screen.getByText('SELECT * FROM "User" WHERE "id" = $1'),
+      screen.getByText(byTextContent('SELECT * FROM "User" WHERE id = $1')),
     ).toBeTruthy();
     expect(screen.getByText("3 ms")).toBeTruthy();
     expect(screen.queryByText("No queries recorded yet")).toBeNull();
@@ -191,9 +192,9 @@ describe("DatabaseTab", () => {
       view: { frozen: null, thisPageOnly: true },
     });
 
-    expect(screen.getByText("SELECT here too")).toBeTruthy();
-    expect(screen.queryByText("SELECT elsewhere")).toBeNull();
-    expect(screen.queryByText("SELECT here")).toBeNull();
+    expect(screen.getByText(byTextContent("SELECT here too"))).toBeTruthy();
+    expect(screen.queryByText(byTextContent("SELECT elsewhere"))).toBeNull();
+    expect(screen.queryByText(byTextContent("SELECT here"))).toBeNull();
   });
 
   it("shows entries of every page when this page only is off", () => {
@@ -214,7 +215,7 @@ describe("DatabaseTab", () => {
 
     renderTab(<DatabaseTab />);
 
-    expect(screen.getByText("SELECT elsewhere")).toBeTruthy();
-    expect(screen.getByText("SELECT here")).toBeTruthy();
+    expect(screen.getByText(byTextContent("SELECT elsewhere"))).toBeTruthy();
+    expect(screen.getByText(byTextContent("SELECT here"))).toBeTruthy();
   });
 });

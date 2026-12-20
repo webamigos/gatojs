@@ -52,3 +52,10 @@ export function renderTab(
     </TestIntlProvider>,
   );
 }
+
+export function byTextContent(text: string) {
+  return (_content: string, element: Element | null) =>
+    element !== null &&
+    element.textContent === text &&
+    Array.from(element.children).every((child) => child.textContent !== text);
+}
