@@ -102,7 +102,7 @@ function networkDetail(error: unknown): string {
   return code === null ? error.message : `${error.message} (${code})`;
 }
 
-async function request(
+async function send(
   fetch: FetchLike,
   url: string,
   token: string | null,
@@ -122,9 +122,27 @@ async function request(
       httpErrorMessage(response.status, what, token),
     );
   }
+  return response;
+}
+
+function assertOk(
+  response: HttpResponse,
+  what: string,
+  token: string | null,
+): void {
   if (!response.ok) {
     throw new Error(httpErrorMessage(response.status, what, token));
   }
+}
+
+async function request(
+  fetch: FetchLike,
+  url: string,
+  token: string | null,
+  what: string,
+): Promise<HttpResponse> {
+  const response = await send(fetch, url, token, what);
+  assertOk(response, what, token);
   return response;
 }
 
@@ -210,26 +228,85 @@ function decodedContent(payload: unknown): string | null {
   return Buffer.from(content.replace(/\s/g, ""), "base64").toString("utf8");
 }
 
+const UNREADABLE = Symbol("unreadable");
+
+async function contentsJson(
+  response: HttpResponse,
+): Promise<unknown | typeof UNREADABLE> {
+  let text: string | null;
+  try {
+    text = decodedContent(await response.json());
+  } catch {
+    return UNREADABLE;
+  }
+  if (text === null) {
+    return UNREADABLE;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return UNREADABLE;
+  }
+}
+
+async function fetchContentsJson(input: {
+  fetch: FetchLike;
+  token: string | null;
+  url: string;
+  what: string;
+  unexpected: string;
+}): Promise<unknown> {
+  const response = await request(
+    input.fetch,
+    input.url,
+    input.token,
+    input.what,
+  );
+  const parsed = await contentsJson(response);
+  if (parsed === UNREADABLE) {
+    throw new Error(input.unexpected);
+  }
+  return parsed;
+}
+
 export async function fetchKitPackageJson(input: {
   fetch: FetchLike;
   token: string | null;
   version: string;
 }): Promise<unknown> {
-  const what = `package.json of GatoJS v${input.version}`;
-  const response = await request(
+  return fetchContentsJson({
+    fetch: input.fetch,
+    token: input.token,
+    url: packageJsonUrl(input.version),
+    what: `package.json of GatoJS v${input.version}`,
+    unexpected: `GitHub returned an unexpected package.json for GatoJS v${input.version}`,
+  });
+}
+
+export function gatoJsonUrl(version: string): string {
+  return `https://api.github.com/repos/${KIT_REPO}/contents/gato/gato.json?ref=v${version}`;
+}
+
+function gatoJsonWhat(version: string): string {
+  return `gato/gato.json of GatoJS v${version}`;
+}
+
+export async function fetchKitGatoJsonIfReadable(input: {
+  fetch: FetchLike;
+  token: string | null;
+  version: string;
+}): Promise<unknown> {
+  const what = gatoJsonWhat(input.version);
+  const response = await send(
     input.fetch,
-    packageJsonUrl(input.version),
+    gatoJsonUrl(input.version),
     input.token,
     what,
   );
-  const text = decodedContent(await response.json());
-  const unexpected = `GitHub returned an unexpected package.json for GatoJS v${input.version}`;
-  if (text === null) {
-    throw new Error(unexpected);
+  if (response.status === 404) {
+    return null;
   }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch (error) {
-    throw new Error(unexpected, { cause: error });
-  }
+  assertOk(response, what, input.token);
+  const parsed = await contentsJson(response);
+  return parsed === UNREADABLE ? null : parsed;
 }
