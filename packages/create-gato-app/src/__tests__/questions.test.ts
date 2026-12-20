@@ -2517,3 +2517,123 @@ describe("collectAnswers: Redis with an own database", () => {
     expect(calls).toEqual([]);
   });
 });
+
+const REDIS_URL_MESSAGE = "Redis URL: expected a redis:// or rediss:// URL";
+
+describe("collectAnswers: trimming the database URL answer", () => {
+  it("the URL prompt treats blank input as empty and validates the trimmed value", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_DATABASE_URL));
+    expect(validate("   ")).toBeUndefined();
+    expect(validate(" postgresql://localhost:5432/app ")).toBeUndefined();
+  });
+
+  it("stores a typed URL without the surrounding spaces", async () => {
+    const { answers } = askByRules(DATABASE_QUIET, [
+      CHOOSE_OWN,
+      {
+        method: "text",
+        message: M_DATABASE_URL,
+        answer: "  postgresql://u:p@db.example.com:5433/app  ",
+      },
+      MAIL_CONSOLE_RULE,
+      OWN_SETUP_YES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      database: {
+        kind: "own",
+        url: "postgresql://u:p@db.example.com:5433/app",
+      },
+    });
+  });
+
+  it("a blank answer takes the default URL built from the slug", async () => {
+    const { answers } = askByRules(
+      DATABASE_QUIET,
+      [
+        CHOOSE_OWN,
+        { method: "text", message: M_DATABASE_URL, answer: "   " },
+        MAIL_CONSOLE_RULE,
+        OWN_SETUP_YES,
+      ],
+      { slug: "my-app" },
+    );
+    await expect(answers).resolves.toMatchObject({
+      database: {
+        kind: "own",
+        url: "postgresql://postgres:postgres@localhost:5432/my_app",
+      },
+    });
+  });
+
+  it("labels the database options exactly docker and own", async () => {
+    const { answers, calls } = askByRules(DATABASE_QUIET, [
+      CHOOSE_DOCKER,
+      MAIL_CONSOLE_RULE,
+      { method: "confirm", message: M_SETUP, answer: true },
+    ]);
+    await answers;
+    const options = promptFor(calls, M_DATABASE).input.options ?? [];
+    expect(options[0]?.label).toBe("docker");
+    expect(options[1]?.label).toBe("own");
+  });
+});
+
+function askRedis(answer: string) {
+  return askByRules(
+    { ...DATABASE_QUIET, modules: ["jobs"] },
+    [
+      CHOOSE_OWN,
+      EMPTY_URL,
+      MAIL_CONSOLE_RULE,
+      { method: "text", message: M_REDIS, answer },
+      OWN_SETUP_YES,
+    ],
+    { modules: WITH_MAIL_MODULES },
+  );
+}
+
+describe("collectAnswers: trimming and validating the Redis URL", () => {
+  it("the Redis prompt accepts blank and padded input and rejects others with the Redis message", async () => {
+    const { answers, calls } = askRedis("");
+    await answers;
+    const validate = validatorOf(promptFor(calls, M_REDIS));
+    expect(validate("")).toBeUndefined();
+    expect(validate("   ")).toBeUndefined();
+    expect(validate(" redis://r:6380 ")).toBeUndefined();
+    expect(validate("ftp://x")).toBe(REDIS_URL_MESSAGE);
+    expect(validate("xredis://r:6380")).toBe(REDIS_URL_MESSAGE);
+    expect(validate("redis://r 6380")).toBe(REDIS_URL_MESSAGE);
+  });
+
+  it("stores a padded Redis URL without the spaces", async () => {
+    const { answers } = askRedis(" redis://r:6380 ");
+    await expect(answers).resolves.toMatchObject({
+      redisUrl: "redis://r:6380",
+    });
+  });
+
+  it("a blank Redis answer takes redis://localhost:6379", async () => {
+    const { answers } = askRedis("   ");
+    await expect(answers).resolves.toMatchObject({
+      redisUrl: "redis://localhost:6379",
+    });
+  });
+});
+
+describe("collectAnswers: own database without npm install", () => {
+  it("--yes with --skip-install and an own database turns setup off", async () => {
+    const { answers, calls } = ask(
+      { yes: true, install: false, docker: false, database: "own" },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({ setup: false });
+    expect(calls).toEqual([]);
+  });
+});

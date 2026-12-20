@@ -1439,3 +1439,50 @@ describe("parseCliArgs: --database and --database-url", () => {
     });
   });
 });
+
+describe("USAGE: --database and --setup", () => {
+  it("documents --database with both continuation lines and --database-url with its default URL", () => {
+    const lines = USAGE.split("\n");
+    expect(lines).toContain(
+      "  --database <docker|own>      PostgreSQL, mailpit and Redis in Docker (default), or your own",
+    );
+    expect(lines).toContain(
+      "                               PostgreSQL without Docker (mail defaults to console)",
+    );
+    expect(lines).toContain(
+      "  --database-url <url>         your PostgreSQL URL (implies --database own; default",
+    );
+    expect(lines).toContain(
+      "                               postgresql://postgres:postgres@localhost:5432/<project_name>)",
+    );
+  });
+
+  it("documents --setup with its continuation line", () => {
+    const lines = USAGE.split("\n");
+    expect(lines).toContain(
+      "  --setup                      start Docker (unless --database own), migrate and create the admin",
+    );
+    expect(lines).toContain("                               without asking");
+  });
+});
+
+describe("parseCliArgs: --database-url with characters that need percent-encoding", () => {
+  it("rejects a $ in the password with the percent-encode message", () => {
+    expect(() =>
+      parseCliArgs(["app", "--database-url", "postgresql://u:pa$s@h/app"]),
+    ).toThrow(
+      new Error(
+        "--database-url: percent-encode special characters in the URL (for example $ as %24, # as %23)",
+      ),
+    );
+  });
+
+  it("accepts the percent-encoded password", () => {
+    expect(
+      parseCliArgs(["app", "--database-url", "postgresql://u:pa%24s@h/app"]),
+    ).toMatchObject({
+      database: "own",
+      databaseUrl: "postgresql://u:pa%24s@h/app",
+    });
+  });
+});
