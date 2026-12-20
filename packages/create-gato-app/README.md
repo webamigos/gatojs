@@ -15,6 +15,9 @@ a terminal still need the directory: they exit 1 with `Missing project directory
 You need Node.js in the range the chosen GatoJS version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
 today), `git`, and either Docker (PostgreSQL, mailpit and Redis in containers) or your own PostgreSQL.
 
+Supported systems: macOS or Linux. On Windows, run it inside WSL2 (in a Linux directory such as `~/projects`); the wizard
+stops at once on native Windows.
+
 ## What it does
 
 The order follows the rule "refuse before anything is written":
@@ -160,6 +163,8 @@ stderr, and are removed in create-gato-app 0.5.0. GatoJS versions before 0.60.0 
 `npx create-gato-app@0.3.19 <dir> --kit-version <version>`.
 
 ## Not yet
+
+Native Windows (PowerShell or cmd) is not supported yet: the wizard refuses it with a pointer to WSL2.
 
 The default GatoJS version comes from the latest release (or the highest tag); choosing it from GitHub Releases filtered
 by `gatoFormat` (spec `docs/specs/2026-11-21-gato-cli-design.md` §5) comes later.

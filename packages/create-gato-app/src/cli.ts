@@ -23,6 +23,7 @@ import { InterruptedError, type Ui } from "./ui.js";
 import { INTERRUPTED_EXIT_CODE, runWizard } from "./wizard.js";
 
 export type CliDeps = {
+  platform: NodeJS.Platform;
   nodeVersion: string;
   nodePath: string;
   gatoBin: string;
@@ -53,6 +54,8 @@ const FIRST_GATO_MINOR = 60;
 const CANCELLED =
   "Cancelled. Nothing was created. Run npx create-gato-app again to start over.";
 const STOPPED = "Stopped. Nothing was created.";
+const WINDOWS_UNSUPPORTED =
+  "create-gato-app does not run on Windows directly yet. Run it inside WSL2 (https://learn.microsoft.com/windows/wsl/install), in a Linux directory such as ~/projects.";
 const INTRO = "create-gato-app";
 const DEFAULT_PROJECT_DIRECTORY = "my-gato-app";
 
@@ -317,6 +320,9 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     if (args.kind === "version") {
       deps.log(deps.packageVersion);
       return 0;
+    }
+    if (deps.platform === "win32") {
+      throw new StopError(WINDOWS_UNSUPPORTED);
     }
     return await create(deps, args);
   } catch (error) {

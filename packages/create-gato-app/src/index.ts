@@ -27,6 +27,7 @@ const gatoBin = gatoBinPath(
 const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 run(process.argv.slice(2), {
+  platform: process.platform,
   nodeVersion: process.version,
   nodePath: process.execPath,
   gatoBin,
