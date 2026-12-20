@@ -1,6 +1,6 @@
 # create-gato-app
 
-Create a new [GatoJS](https://github.com/webamigos/gatojs) project, the open-source Next.js starter, with one command:
+Create a new [GatoJS](https://gatojs.com) project with one command. GatoJS is an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor. Source: [webamigos/gatojs](https://github.com/webamigos/gatojs).
 
 ```bash
 npx create-gato-app@latest my-app
