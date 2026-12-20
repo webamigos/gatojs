@@ -174,6 +174,46 @@ describe("(app) layout", () => {
     expect(screen.getByText("switcher")).toBeInTheDocument();
   });
 
+  it("passes the member role of the organization context to the sidebar", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "accountant",
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    expect(sidebarProps).toHaveBeenLastCalledWith({
+      accessContext: {
+        userRole: "user",
+        orgRole: "member",
+        memberRole: "accountant",
+        multiOrg: false,
+      },
+      userName: "Jan",
+      userEmail: "jan@firma.pl",
+      footer: expect.anything(),
+    });
+  });
+
+  it("passes the member role to the sidebar footer slot viewer", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "accountant",
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    const { footer } = sidebarProps.mock.calls.at(-1)?.[0] as {
+      footer: React.ReactElement<Record<string, unknown>>;
+    };
+    expect(footer.props.viewer).toEqual({
+      userRole: "user",
+      orgRole: "member",
+      memberRole: "accountant",
+      multiOrg: false,
+    });
+  });
+
   it("przekazuje do sidebara stopkę ze slotu app.sidebar.footer z organizacją i tym samym widzem", async () => {
     mockEnv.MULTI_ORG = true;
     mockGetOrgContext.mockResolvedValue({
