@@ -1,9 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clackUi, plainUi } from "../clack-ui.js";
+import type { SpawnResult } from "../source-download.js";
 import { InterruptedError, type Ui } from "../ui.js";
+import {
+  makePidDir,
+  removePidDir,
+  startLoopingChild,
+  type LoopingChild,
+} from "./looping-child.js";
 
-afterEach(() => {
+const children: LoopingChild[] = [];
+const pidDirs: string[] = [];
+
+afterEach(async () => {
   vi.restoreAllMocks();
+  while (children.length > 0) {
+    await children.pop()?.cleanup();
+  }
+  while (pidDirs.length > 0) {
+    const dir = pidDirs.pop();
+    if (dir) await removePidDir(dir);
+  }
 });
 
 describe.each([
@@ -24,6 +41,23 @@ describe.each([
       return { code: 130 };
     });
     await expect(result).rejects.toBeInstanceOf(InterruptedError);
+  });
+
+  it("Ctrl+C stops a running child of the step with SIGTERM instead of leaving it running", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const dir = await makePidDir();
+    pidDirs.push(dir);
+    const finished: SpawnResult[] = [];
+    const result = ui.task("Installing", async () => {
+      const child = startLoopingChild(dir);
+      children.push(child);
+      process.emit("SIGINT", "SIGINT");
+      finished.push(await child.result);
+      return finished;
+    });
+    await expect(result).rejects.toBeInstanceOf(InterruptedError);
+    expect(finished.map((child) => child.code)).toEqual([143]);
   });
 
   it("leaves no SIGINT listener behind", async () => {

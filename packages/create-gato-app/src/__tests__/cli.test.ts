@@ -2616,27 +2616,41 @@ describe("run: unknown options", () => {
   });
 });
 
+const REMOVED = "Stopped. Removed the partly created my-app.";
+const DOCKER_HINT =
+  " Its Docker services may be running: stop them with docker compose down -v in that directory.";
+const INSTALL_TASK = "Installing dependencies (npm install)";
+const ASSEMBLE_TASK = "Assembling the project";
+const DOCKER_TASK = "Starting Docker services";
+const MIGRATE_TASK = "Creating the database schema (prisma migrate dev)";
+
+function interruptAt(h: Harness, interruptedLabel: string): void {
+  const task = h.deps.ui.task;
+  h.deps.ui = {
+    ...h.deps.ui,
+    task: async (taskLabel, work) => {
+      if (taskLabel === interruptedLabel) {
+        await work();
+        throw new InterruptedError();
+      }
+      return task(taskLabel, work);
+    },
+  };
+}
+
 describe("run: Ctrl+C during a step", () => {
-  it("exits 130, says where the partly created project is and runs nothing after it", async () => {
+  it("after docker compose up keeps the directory, exits 130, adds the Docker hint and runs nothing after it", async () => {
     const h = await harness();
-    const task = h.deps.ui.task;
-    h.deps.ui = {
-      ...h.deps.ui,
-      task: async (taskLabel, work) => {
-        if (taskLabel === "Installing dependencies (npm install)") {
-          await work();
-          throw new InterruptedError();
-        }
-        return task(taskLabel, work);
-      },
-    };
+    interruptAt(h, INSTALL_TASK);
     await expect(
       run(
         ["my-app", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
         h.deps,
       ),
     ).resolves.toBe(130);
-    expect(h.errors).toEqual([STOPPED]);
+    expect(h.errors).toEqual([`${STOPPED}${DOCKER_HINT}`]);
+    expect(h.removed).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(true);
     expect(steps(h)).toEqual([
       GATO_CREATE,
       DOCKER_INFO,
@@ -2647,7 +2661,118 @@ describe("run: Ctrl+C during a step", () => {
     expect(h.notes).toEqual([]);
   });
 
-  it("names the project directory as the user gave it", async () => {
+  it("during docker compose up keeps the directory, because the services may already be starting", async () => {
+    const h = await harness();
+    interruptAt(h, DOCKER_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.errors).toEqual([`${STOPPED}${DOCKER_HINT}`]);
+    expect(h.removed).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(true);
+  });
+
+  it("during npm install without Docker removes the directory the run created", async () => {
+    const h = await harness();
+    interruptAt(h, INSTALL_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([h.projectDir]);
+    expect(h.errors).toEqual([REMOVED]);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT, NPM_INSTALL]);
+    expect(h.notes).toEqual([]);
+  });
+
+  it("during the assembly removes the directory the run created", async () => {
+    const h = await harness();
+    interruptAt(h, ASSEMBLE_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([h.projectDir]);
+    expect(h.errors).toEqual([REMOVED]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("never removes a directory that existed before the run", async () => {
+    const h = await harness();
+    await mkdir(h.projectDir);
+    interruptAt(h, INSTALL_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([]);
+    expect(h.errors).toEqual([STOPPED]);
+    expect(existsSync(h.projectDir)).toBe(true);
+  });
+
+  it("never removes a directory that existed before the run, and names its Docker services", async () => {
+    const h = await harness();
+    await mkdir(h.projectDir);
+    interruptAt(h, INSTALL_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([]);
+    expect(h.errors).toEqual([`${STOPPED}${DOCKER_HINT}`]);
+  });
+
+  it("during prisma migrate dev on an own database removes the directory the run created", async () => {
+    const h = await harness();
+    interruptAt(h, MIGRATE_TASK);
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--database",
+          "own",
+          "--database-url",
+          "postgresql://localhost:5432/app",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([h.projectDir]);
+    expect(h.errors).toEqual([REMOVED]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("falls back to the keep-it message when the removal fails, still exiting 130", async () => {
+    const h = await harness();
+    h.deps.removeDir = async () => {
+      throw new Error("EBUSY: resource busy or locked");
+    };
+    interruptAt(h, INSTALL_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.errors).toEqual([STOPPED]);
+  });
+
+  it("removes a downloaded run's directory before its temporary download directory", async () => {
+    const h = await harness({
+      routes: {
+        [TAGS_PAGE_1]: jsonResponse([{ name: "v0.61.0" }]),
+        [CONTENTS_0610]: KIT_PACKAGE,
+        [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
+        [CODELOAD_TARBALL_0610]: bytesResponse([1]),
+      },
+    });
+    interruptAt(h, INSTALL_TASK);
+    await expect(
+      run(["my-app", "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.tempDirs).toHaveLength(1);
+    expect(h.removed).toEqual([h.projectDir, ...h.tempDirs]);
+    expect(h.errors).toEqual([REMOVED]);
+  });
+
+  it("names the removed project directory as the user gave it", async () => {
     const h = await harness();
     h.projectDir = join(h.cwd, "nested", "my-app");
     h.deps.ui = {
@@ -2659,8 +2784,9 @@ describe("run: Ctrl+C during a step", () => {
     await expect(
       run(["nested/my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(130);
+    expect(h.removed).toEqual([h.projectDir]);
     expect(h.errors).toEqual([
-      "Stopped. The partly created project is in nested/my-app; delete it before running create-gato-app again.",
+      "Stopped. Removed the partly created nested/my-app.",
     ]);
   });
 });
