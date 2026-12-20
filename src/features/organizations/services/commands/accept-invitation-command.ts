@@ -8,6 +8,7 @@ import {
   failure,
   translateActionResult,
 } from "@/shared/lib/commands/command-errors";
+import { forgetRequestAuth } from "@/shared/lib/auth/request-auth";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { acceptInvitationSchema } from "../../contracts/organization-invitation.schemas";
@@ -78,7 +79,9 @@ async function acceptInvitation(
       headers: requestHeaders,
       body: { organizationId },
     });
+    forgetRequestAuth();
   } catch (error) {
+    forgetRequestAuth();
     logger.error("[ORG] Failed to set active organization", {
       organizationId,
       userId,

@@ -6,18 +6,11 @@ import { redirect } from "@/i18n/routing";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
+import { readAuthoritativeSession } from "./request-auth";
 
 async function readSession() {
   const { auth } = await import("@/shared/lib/auth");
   return auth.api.getSession({ headers: await headers() });
-}
-
-async function readAuthoritativeSession() {
-  const { auth } = await import("@/shared/lib/auth");
-  return auth.api.getSession({
-    headers: await headers(),
-    query: { disableCookieCache: true },
-  });
 }
 
 export async function getCurrentUser() {

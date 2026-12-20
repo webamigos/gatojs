@@ -5,6 +5,7 @@ import { auth } from "@/shared/lib/auth";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { forwardAuthCookies } from "@/shared/lib/auth/forward-auth-cookies";
 import { canImpersonate } from "@/shared/lib/auth/impersonation-policy";
+import { forgetRequestAuth } from "@/shared/lib/auth/request-auth";
 import { withImpersonationStart } from "@/shared/lib/auth/impersonation-start-scope";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
@@ -49,10 +50,12 @@ async function startAsTarget(
         returnHeaders: true,
       }),
     );
+    forgetRequestAuth();
     sessionId = createdSessionId(started);
     await forwardAuthCookies(started.headers);
     return { success: true, data: { userId } };
   } catch (error) {
+    forgetRequestAuth();
     logger.error("[USERS] Impersonation start failed", {
       err: error,
       actorUserId,

@@ -1,10 +1,14 @@
-import { headers } from "next/headers";
+import { cache } from "react";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { gatoConfig } from "@/server-registry.generated";
 import { prisma } from "@/shared/lib/prisma";
 import { resolveTimezone } from "@/shared/lib/timezone";
+import {
+  readAuthoritativeSession,
+  requestAuthGeneration,
+} from "./request-auth";
 import {
   ORG_ROLES,
   toOrgRole,
@@ -37,16 +41,6 @@ export function appTimezone(): string {
 
 function effectiveTimezone(organizationTimezone: string | null): string {
   return resolveTimezone(organizationTimezone, gatoConfig.timezone);
-}
-
-async function readSession() {
-  const requestHeaders = await headers();
-  const { auth } = await import("@/shared/lib/auth");
-  // WHY: the active org is switched server-side, so the 5-minute cookie cache can hold a stale one.
-  return auth.api.getSession({
-    headers: requestHeaders,
-    query: { disableCookieCache: true },
-  });
 }
 
 async function findOrganizationTimezone(
@@ -93,8 +87,13 @@ function refuseWithoutOrganization(
   return new NoOrganizationError();
 }
 
-export async function getOrgContext(): Promise<OrgContext> {
-  const session = await readSession();
+export function getOrgContext(): Promise<OrgContext> {
+  return resolveOnce(requestAuthGeneration());
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generation is the cache key
+const resolveOnce = cache(async (_generation: number): Promise<OrgContext> => {
+  const session = await readAuthoritativeSession();
   if (!session?.user) {
     return redirect({ href: "/sign-in", locale: await getLocale() });
   }
@@ -151,4 +150,4 @@ export async function getOrgContext(): Promise<OrgContext> {
     };
   }
   throw refuseWithoutOrganization(userId, organizationId, userRole);
-}
+});
