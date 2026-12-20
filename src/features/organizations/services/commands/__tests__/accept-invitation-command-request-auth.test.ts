@@ -63,6 +63,12 @@ import { acceptInvitationCommand } from "../accept-invitation-command";
 
 const INVITATION = { invitationId: testId("inv-1") };
 
+const ACCEPT_FAILED_EN = {
+  success: false,
+  code: "organizations.accept-failed",
+  error: "Could not accept the invitation",
+};
+
 function authoritativeSessionReads(): number {
   return mockGetSession.mock.calls.filter(
     ([options]) =>
@@ -158,4 +164,34 @@ describe("acceptInvitationCommand inside one request", () => {
 
     expect(after).toMatchObject({ organizationId: "org-2" });
   });
+
+  it.each([
+    ["null", null],
+    ["an empty object", {}],
+    ["an invitation without organizationId", { invitation: { id: "inv-1" } }],
+  ])(
+    "when acceptInvitation resolves with %s, the result is accept-failed and the next getOrgContext reads the session again",
+    async (_label, accepted) => {
+      mockAcceptInvitation.mockImplementation(async () => {
+        sessionState.activeOrganizationId = "org-2";
+        return accepted;
+      });
+
+      const after = await withRequest(async () => {
+        await getOrgContext();
+        await getOrgContext();
+        const result = await acceptInvitationCommand(INVITATION);
+        expect(result).toEqual(ACCEPT_FAILED_EN);
+        expect(authoritativeSessionReads()).toBe(1);
+        return getOrgContext();
+      });
+
+      expect(after).toMatchObject({
+        userId: "user-1",
+        organizationId: "org-2",
+      });
+      expect(authoritativeSessionReads()).toBe(2);
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    },
+  );
 });
