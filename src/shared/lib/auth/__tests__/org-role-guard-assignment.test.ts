@@ -517,6 +517,23 @@ describe("orgRoleGuardPlugin under F: session and database", () => {
     },
   );
 
+  it.each([
+    [INVITE, invite("member")],
+    [UPDATE_ROLE, update(MEMBERS.memberA, "member")],
+  ])(
+    "refuses %s without a session with the UNAUTHORIZED code and message",
+    async (path, body) => {
+      const error = await guardRejection(path, body, null);
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({
+        status: "UNAUTHORIZED",
+        statusCode: 401,
+        body: { code: "UNAUTHORIZED", message: "Unauthorized" },
+      });
+    },
+  );
+
   it("does not let a failing membership read through", async () => {
     guardDatabase.failing = true;
 
@@ -640,6 +657,37 @@ describe("orgRoleGuardPlugin under F: invite-member with resend", () => {
     await expectNotAssignable(
       INVITE,
       { email: "invitee@example.com", role: "accountant", resend: true },
+      inA(USERS.adminA),
+    );
+  });
+
+  it("does not consult pending invitations for an invite without resend", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "accountant",
+    });
+
+    await expectPasses(
+      INVITE,
+      { email: "invitee@example.com", role: "member" },
+      inA(USERS.adminA),
+    );
+  });
+
+  it("ignores pending invitations on update-member-role even with resend and email in the body", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "accountant",
+    });
+
+    await expectPasses(
+      UPDATE_ROLE,
+      update(MEMBERS.memberA, "member", {
+        resend: true,
+        email: "invitee@example.com",
+      }),
       inA(USERS.adminA),
     );
   });
