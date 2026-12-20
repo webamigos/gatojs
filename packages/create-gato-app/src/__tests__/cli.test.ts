@@ -132,6 +132,7 @@ type HarnessOptions = {
   legacyState?: boolean;
   legacySourceVersion?: string;
   bareSource?: boolean;
+  platform?: NodeJS.Platform;
 };
 
 type Harness = {
@@ -151,6 +152,7 @@ type Harness = {
   notes: Note[];
   probed: number[];
   envAtComposeUp: string[];
+  prompts: PromptCall[];
 };
 
 const createdDirs: string[] = [];
@@ -208,7 +210,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
   }
   const routes = options.routes ?? {};
   const busy = options.busy ?? [];
-  const { prompter } = scriptedPrompter(options.script ?? []);
+  const { prompter, calls: prompts } = scriptedPrompter(options.script ?? []);
 
   const h: Harness = {
     deps: undefined as unknown as CliDeps,
@@ -227,6 +229,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     notes: [],
     probed: [],
     envAtComposeUp: [],
+    prompts,
   };
 
   const fetch: FetchLike = async (url, init) => {
@@ -314,6 +317,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
 
   h.deps = {
     nodeVersion: options.nodeVersion ?? "v24.15.0",
+    platform: options.platform ?? "darwin",
     nodePath: NODE,
     gatoBin: GATO,
     env: options.env ?? {},
@@ -4161,4 +4165,105 @@ describe("run: the latest GatoJS release and the download task", () => {
     );
     expect(callNamed(h, GATO_CREATE).args[2]).toBe(join(h.cwd, "shop-app"));
   });
+});
+
+const WINDOWS_REFUSED =
+  "create-gato-app does not run on Windows directly yet. Run it inside WSL2 (https://learn.microsoft.com/windows/wsl/install), in a Linux directory such as ~/projects.";
+
+const LATEST_0610_ROUTES = {
+  [RELEASES_LATEST]: jsonResponse({ tag_name: "v0.61.0" }),
+  [CONTENTS_0610]: KIT_PACKAGE,
+  [GATO_JSON_0610]: GATO_JSON_SUPPORTED,
+  [CODELOAD_TARBALL_0610]: bytesResponse([1]),
+};
+
+describe("run: native Windows is refused", () => {
+  it("on win32 a --yes run exits 1 with only the WSL2 message, before any fetch, spawn, prompt or directory", async () => {
+    const h = await harness({ platform: "win32", routes: LATEST_0610_ROUTES });
+    await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([WINDOWS_REFUSED]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.calls).toEqual([]);
+    expect(h.prompts).toEqual([]);
+    expect(h.tempDirs).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("on win32 a run with a local source exits 1 before Docker is checked", async () => {
+    const h = await harness({ platform: "win32" });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([WINDOWS_REFUSED]);
+    expect(h.calls).toEqual([]);
+    expect(h.probed).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("on win32 an interactive run without arguments exits 1 without asking anything", async () => {
+    const h = await harness({
+      platform: "win32",
+      routes: LATEST_0610_ROUTES,
+      script: [{ method: "text", answer: "my-app" }],
+    });
+    await expect(run([], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([WINDOWS_REFUSED]);
+    expect(h.prompts).toEqual([]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("on win32 --help still exits 0 with the usage", async () => {
+    const h = await harness({ platform: "win32" });
+    await expect(run(["--help"], h.deps)).resolves.toBe(0);
+    expect(h.logs).toContain(USAGE);
+    expect(h.errors).toEqual([]);
+  });
+
+  it("on win32 --version still exits 0 with exactly the package version", async () => {
+    const h = await harness({ platform: "win32" });
+    await expect(run(["--version"], h.deps)).resolves.toBe(0);
+    expect(h.logs).toEqual(["9.8.7"]);
+    expect(h.errors).toEqual([]);
+  });
+
+  it.each(["linux", "darwin"] as const)(
+    "on %s the full --yes run goes on as before",
+    async (platform) => {
+      const h = await harness({ platform });
+      await expect(
+        run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+      ).resolves.toBe(0);
+      expect(h.errors).toEqual([]);
+      expect(steps(h)).toEqual([
+        DOCKER_INFO,
+        GATO_CREATE,
+        DOCKER_INFO,
+        COMPOSE_UP,
+        GIT_INIT,
+        NPM_INSTALL,
+        MIGRATE,
+        GIT_ADD,
+        COMMIT,
+      ]);
+      expect(h.uiLines.at(-1)).toBe("Done: My App is ready in my-app.");
+    },
+  );
+
+  it.each(["linux", "darwin"] as const)(
+    "on %s a run that downloads the latest release goes on as before",
+    async (platform) => {
+      const h = await harness({ platform, routes: LATEST_0610_ROUTES });
+      await expect(
+        run(["my-app", "--yes", "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      expect(h.fetchCalls.map((call) => call.url)).toEqual([
+        RELEASES_LATEST,
+        CONTENTS_0610,
+        GATO_JSON_0610,
+        CODELOAD_TARBALL_0610,
+      ]);
+    },
+  );
 });
