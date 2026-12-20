@@ -243,6 +243,8 @@ Done when: behaviors pass; every existing test in `src/shared/lib/auth/__tests__
 
 How to verify yourself: with F in `src/gato.config.ts`, set a member's `role` to `accountant` in the database (`npx prisma studio`), sign in as them, open the dev console "Context" and "Permissions" tabs.
 
+Implementation notes (owner decision 2026-12-20): `OrgContext.memberRole` is optional in the type (`memberRole?: string`) for backward compatibility with project code and tests that build a context by hand; `getOrgContext()` always sets it (the resolved name, `"owner"` in service mode), and a context without it behaves in `can()` exactly as before.
+
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- src/shared/lib/auth/org-context.ts,src/shared/lib/auth/permissions.ts`; the `gato-code-review` skill.
 
 ## T3. Custom role names through events, sign-up and invitations

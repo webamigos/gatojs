@@ -113,6 +113,7 @@
     "reason": {
       "global-admin": "Global administrator",
       "default-roles": "Not in the default roles of this permission",
+      "role-grant": "Granted by the member's custom role",
       "no-org-role": "The user has no role in the organization",
       "module-public": "The module is public",
       "module-roles": "Decided by the roles allowed in the module",

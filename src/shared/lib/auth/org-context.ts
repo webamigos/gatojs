@@ -3,15 +3,17 @@ import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { gatoConfig } from "@/server-registry.generated";
+import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { resolveTimezone } from "@/shared/lib/timezone";
 import {
   readAuthoritativeSession,
   requestAuthGeneration,
 } from "./request-auth";
+import { roleCatalog } from "./project-roles";
+import { resolveMemberRole, type ResolvedRole } from "./role-catalog";
 import {
   ORG_ROLES,
-  toOrgRole,
   toUserRole,
   USER_ROLES,
   type OrgRole,
@@ -29,6 +31,7 @@ export interface OrgContext {
   userId: string;
   organizationId: string;
   orgRole: OrgRole;
+  memberRole?: string;
   userRole: UserRole;
   serviceMode: boolean;
   impersonatedBy: string | null;
@@ -58,6 +61,8 @@ function recordContext(
     userId: string;
     organizationId: string | null;
     orgRole: OrgRole | null;
+    memberRole: string | null;
+    roleKnown: boolean;
     userRole: UserRole;
     serviceMode: boolean;
   },
@@ -67,6 +72,8 @@ function recordContext(
     userId: fields.userId,
     organizationId: fields.organizationId,
     orgRole: fields.orgRole,
+    memberRole: fields.memberRole,
+    roleKnown: fields.roleKnown,
     userRole: fields.userRole,
     serviceMode: fields.serviceMode,
   }));
@@ -81,10 +88,26 @@ function refuseWithoutOrganization(
     userId,
     organizationId,
     orgRole: null,
+    memberRole: null,
+    roleKnown: false,
     userRole,
     serviceMode: false,
   });
   return new NoOrganizationError();
+}
+
+const warnedUnknownRoles = new Set<string>();
+
+function resolveStoredRole(stored: string): ResolvedRole {
+  const resolved = resolveMemberRole(roleCatalog, stored);
+  if (!resolved.known && !warnedUnknownRoles.has(resolved.name)) {
+    warnedUnknownRoles.add(resolved.name);
+    logger.warn("[AUTH] Organization role is not declared; acting as member", {
+      code: "ORGANIZATION_ROLE_UNKNOWN",
+      role: resolved.name,
+    });
+  }
+  return resolved;
 }
 
 export function getOrgContext(): Promise<OrgContext> {
@@ -109,18 +132,21 @@ const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
     select: { role: true, organization: { select: { timezone: true } } },
   });
   if (member) {
-    const orgRole = toOrgRole(member.role);
+    const resolved = resolveStoredRole(member.role);
     recordContext("ok", {
       userId,
       organizationId,
-      orgRole,
+      orgRole: resolved.base,
+      memberRole: resolved.name,
+      roleKnown: resolved.known,
       userRole,
       serviceMode: false,
     });
     return {
       userId,
       organizationId,
-      orgRole,
+      orgRole: resolved.base,
+      memberRole: resolved.name,
       userRole,
       serviceMode: false,
       impersonatedBy,
@@ -136,6 +162,8 @@ const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
       userId,
       organizationId,
       orgRole: ORG_ROLES.OWNER,
+      memberRole: ORG_ROLES.OWNER,
+      roleKnown: true,
       userRole,
       serviceMode: true,
     });
@@ -143,6 +171,7 @@ const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
       userId,
       organizationId,
       orgRole: ORG_ROLES.OWNER,
+      memberRole: ORG_ROLES.OWNER,
       userRole,
       serviceMode: true,
       impersonatedBy,
