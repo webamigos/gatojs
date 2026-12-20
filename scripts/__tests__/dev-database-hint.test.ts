@@ -101,33 +101,71 @@ describe("databaseTarget", () => {
 
 describe("devDatabaseHint", () => {
   it("tells to start PostgreSQL or the Docker stack when localhost:5432 is unreachable", () => {
-    expect(devDatabaseHint({ host: "localhost", port: 5432 }, false)).toBe(
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5432 }, false, undefined),
+    ).toBe(
       "No database at localhost:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
     );
   });
 
   it("says nothing when localhost:5432 is reachable", () => {
-    expect(devDatabaseHint({ host: "localhost", port: 5432 }, true)).toBeNull();
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5432 }, true, undefined),
+    ).toBeNull();
   });
 
   it("tells how to start the stack when the database is unreachable", () => {
-    expect(devDatabaseHint({ host: "localhost", port: 5470 }, false)).toBe(
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5470 }, false, undefined),
+    ).toBe(
       "No database at localhost:5470 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
     );
   });
 
   it("names the configured host and port", () => {
-    expect(devDatabaseHint({ host: "db.example.com", port: 5432 }, false)).toBe(
+    expect(
+      devDatabaseHint({ host: "db.example.com", port: 5432 }, false, undefined),
+    ).toBe(
       "No database at db.example.com:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
     );
   });
 
   it("says nothing when the database is reachable", () => {
-    expect(devDatabaseHint({ host: "localhost", port: 5470 }, true)).toBeNull();
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5470 }, true, undefined),
+    ).toBeNull();
+  });
+
+  it("tells to start this project's database with docker compose when a Compose project is set", () => {
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5432 }, false, "acme-x1y2z3"),
+    ).toBe(
+      "No database at localhost:5432 (DATABASE_URL in .env). Start it with: docker compose up -d db",
+    );
+  });
+
+  it("names the configured port in the docker compose hint", () => {
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5433 }, false, "acme-x1y2z3"),
+    ).toBe(
+      "No database at localhost:5433 (DATABASE_URL in .env). Start it with: docker compose up -d db",
+    );
+  });
+
+  it("says nothing when the database is reachable and a Compose project is set", () => {
+    expect(
+      devDatabaseHint({ host: "localhost", port: 5432 }, true, "acme-x1y2z3"),
+    ).toBeNull();
+  });
+
+  it("points to dev:local for an empty Compose project", () => {
+    expect(devDatabaseHint({ host: "localhost", port: 5432 }, false, "")).toBe(
+      "No database at localhost:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
+    );
   });
 
   it("says nothing without a target", () => {
-    expect(devDatabaseHint(null, false)).toBeNull();
+    expect(devDatabaseHint(null, false, undefined)).toBeNull();
   });
 });
 
@@ -173,6 +211,34 @@ describe("main", () => {
     });
     expect(code).toBe(0);
     expect(lines).toEqual([]);
+  });
+
+  it("prints the docker compose hint when the env names a Compose project", async () => {
+    const { lines, error } = collect();
+    const code = await main({
+      env: {
+        DATABASE_URL: "postgresql://localhost:5432/db",
+        COMPOSE_PROJECT_NAME: "acme-x1y2z3",
+      },
+      probe: async () => false,
+      error,
+    });
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      "No database at localhost:5432 (DATABASE_URL in .env). Start it with: docker compose up -d db",
+    ]);
+  });
+
+  it("prints the dev:local hint when the env has no Compose project", async () => {
+    const { lines, error } = collect();
+    await main({
+      env: { DATABASE_URL: "postgresql://localhost:5432/db" },
+      probe: async () => false,
+      error,
+    });
+    expect(lines).toEqual([
+      "No database at localhost:5432 (DATABASE_URL in .env). Start your PostgreSQL, or run the whole stack in Docker with: npm run dev:local",
+    ]);
   });
 
   it("exits 0 without printing when the probe throws", async () => {
