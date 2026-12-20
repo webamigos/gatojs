@@ -126,7 +126,7 @@ function readDotenv(root: string): Record<string, string> {
   return existsSync(path) ? dotenv.parse(readFileSync(path)) : {};
 }
 
-async function isPortBusy(port: number): Promise<boolean> {
+export async function isPortBusy(port: number): Promise<boolean> {
   const listening = await Promise.all(
     ["127.0.0.1", "::1"].map((host) =>
       probePort({ host, port }, PROBE_TIMEOUT_MS),
