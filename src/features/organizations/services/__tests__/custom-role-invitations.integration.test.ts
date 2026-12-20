@@ -77,6 +77,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { acceptInvitationCommand } from "../commands/accept-invitation-command";
+import { joinUndeclaredInvitationRoleAsMember } from "@/shared/lib/auth/invitation-role";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -451,5 +452,111 @@ describe("an existing user accepting an invitation with a custom organization ro
     expect(memberAddedEvents().map((event) => event.organizationId)).toEqual([
       world.orgA.id,
     ]);
+  });
+});
+
+describe("the accept hook rewrites only the invitation being accepted", () => {
+  function storedRole(invitationId: string) {
+    return prisma.invitation.findUniqueOrThrow({
+      where: { id: invitationId },
+      select: { role: true },
+    });
+  }
+
+  it("accepting organization A's gone invitation leaves other pending invitations in A and B with their roles", async () => {
+    const invitee = await createUser({ email: "invitee@example.com" });
+    const session = await createSession({
+      userId: invitee.id,
+      activeOrganizationId: null,
+    });
+    requestState.headers = await headersFor(session.id);
+    const accepted = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+    const otherInA = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "colleague@example.com",
+      role: "admin",
+    });
+    const otherInB = await invite({
+      organizationId: world.orgB.id,
+      inviterId: world.inviterB.id,
+      email: "invitee@example.com",
+      role: "accountant",
+    });
+
+    await acceptInvitationCommand({ invitationId: accepted.id });
+
+    expect(await storedRole(otherInA.id)).toEqual({ role: "admin" });
+    expect(await storedRole(otherInB.id)).toEqual({ role: "accountant" });
+    expect(await membershipsOf(invitee.id)).toEqual([
+      { organizationId: world.orgA.id, role: "member" },
+    ]);
+  });
+
+  it("leaves an invitation untouched when the given organization is not the invitation's own", async () => {
+    const invitationA = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+
+    await joinUndeclaredInvitationRoleAsMember({
+      invitation: {
+        id: invitationA.id,
+        organizationId: world.orgB.id,
+        role: "gone",
+      },
+    });
+
+    expect(await storedRole(invitationA.id)).toEqual({ role: "gone" });
+  });
+
+  it("leaves an invitation that is no longer pending untouched", async () => {
+    const acceptedInvitation = await prisma.invitation.create({
+      data: {
+        organizationId: world.orgA.id,
+        inviterId: world.inviterA.id,
+        email: "invitee@example.com",
+        role: "gone",
+        status: "accepted",
+        expiresAt: new Date(Date.now() + ONE_HOUR_MS),
+      },
+      select: { id: true },
+    });
+
+    await joinUndeclaredInvitationRoleAsMember({
+      invitation: {
+        id: acceptedInvitation.id,
+        organizationId: world.orgA.id,
+        role: "gone",
+      },
+    });
+
+    expect(await storedRole(acceptedInvitation.id)).toEqual({ role: "gone" });
+  });
+
+  it("rewrites a pending undeclared invitation role in its own organization to member", async () => {
+    const invitationA = await invite({
+      organizationId: world.orgA.id,
+      inviterId: world.inviterA.id,
+      email: "invitee@example.com",
+      role: "gone",
+    });
+
+    await joinUndeclaredInvitationRoleAsMember({
+      invitation: {
+        id: invitationA.id,
+        organizationId: world.orgA.id,
+        role: "gone",
+      },
+    });
+
+    expect(await storedRole(invitationA.id)).toEqual({ role: "member" });
   });
 });
