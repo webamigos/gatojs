@@ -776,6 +776,23 @@ describe("movedPortsReport", () => {
     ).toEqual([line]);
   });
 
+  it("a moved app port names the app and rewrites APP_URL", () => {
+    const app: PublishedPort = { service: "app", variable: "PORT", port: 3000 };
+    const input = {
+      busy: [app],
+      free: new Map([[3000, 3001]]),
+      envText: "APP_URL=http://localhost:3000\n",
+      shellEnv: {},
+    };
+    expect(movedPortsReport(input)).toEqual([
+      "Port 3000 was taken: the app uses 3001 (saved in .env).",
+    ]);
+    expect(portAssignments(input)).toEqual({
+      values: { PORT: "3001", APP_URL: "http://localhost:3001" },
+      unresolved: [],
+    });
+  });
+
   it("no busy ports give no lines", () => {
     expect(
       movedPortsReport({

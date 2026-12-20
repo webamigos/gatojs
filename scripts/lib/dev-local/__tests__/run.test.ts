@@ -236,11 +236,32 @@ describe("runDevLocal start flow", () => {
     expect(deps.log).toHaveBeenCalledWith("App: http://localhost:3100");
   });
 
-  it("spawns exactly next dev for the app without jobs", async () => {
+  it("spawns next dev on port 3000 for the app without jobs", async () => {
     const deps = makeDeps(rootWith());
     await runDevLocal([], deps);
     expect(deps.start).toHaveBeenCalledWith([
-      { name: "app", command: "npx", args: ["next", "dev"] },
+      { name: "app", command: "npx", args: ["next", "dev", "--port", "3000"] },
+    ]);
+  });
+
+  it("spawns next dev on the port of APP_URL", async () => {
+    const deps = makeDeps(
+      rootWith({ example: "APP_URL=http://localhost:3005\n" }),
+    );
+    await runDevLocal([], deps);
+    expect(deps.start).toHaveBeenCalledWith([
+      { name: "app", command: "npx", args: ["next", "dev", "--port", "3005"] },
+    ]);
+  });
+
+  it("spawns next dev on the PORT from the environment", async () => {
+    const deps = makeDeps(
+      rootWith({ example: "APP_URL=http://localhost:3005\n" }),
+      { env: { PORT: "3009" } },
+    );
+    await runDevLocal([], deps);
+    expect(deps.start).toHaveBeenCalledWith([
+      { name: "app", command: "npx", args: ["next", "dev", "--port", "3009"] },
     ]);
   });
 
@@ -248,7 +269,7 @@ describe("runDevLocal start flow", () => {
     const deps = makeDeps(rootWith({ modules: { jobs: {} } }));
     await runDevLocal([], deps);
     expect(deps.start).toHaveBeenCalledWith([
-      { name: "app", command: "npx", args: ["next", "dev"] },
+      { name: "app", command: "npx", args: ["next", "dev", "--port", "3000"] },
       { name: "worker", command: "npm", args: ["run", "worker:dev"] },
     ]);
   });

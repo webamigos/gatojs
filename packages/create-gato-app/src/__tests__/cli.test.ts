@@ -792,12 +792,14 @@ describe("run: pełna konfiguracja z --yes", () => {
     expect(h.uiLines.at(-1)).toBe("Done: My App is ready in my-app.");
   });
 
-  it("sprawdza porty db i mail przed docker info", async () => {
+  it("probes the app, db and mail ports before docker info", async () => {
     const h = await harness();
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
     ).resolves.toBe(0);
-    expect([...h.probed].sort((a, b) => a - b)).toEqual([1025, 5432, 8025]);
+    expect([...h.probed].sort((a, b) => a - b)).toEqual([
+      1025, 3000, 5432, 8025,
+    ]);
   });
 
   it(".env ma COMPOSE_PROJECT_NAME, zanim ruszy docker compose up", async () => {
@@ -2230,12 +2232,12 @@ describe("run: busy ports move to free ports before docker compose up", () => {
     ).toEqual([]);
   });
 
-  it("--skip-docker probes no port and writes no port variable even when 5432 is busy", async () => {
+  it("--skip-docker probes only the app port and writes no port variable even when 5432 is busy", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(h.probed).toEqual([]);
+    expect(h.probed).toEqual([3000]);
     const env = await projectEnv(h);
     expect(env.some((line) => line.startsWith("DB_PORT="))).toBe(false);
     expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
@@ -2662,5 +2664,127 @@ describe("run: no terminal for the admin's generated password", () => {
       ),
     ).resolves.toBe(0);
     expect(steps(h)).not.toContain(ADMIN_CREATE);
+  });
+});
+
+describe("run: the app port", () => {
+  const APP_URL_3000 = "APP_URL=http://localhost:3000\n";
+  const APP_MOVED = "Port 3000 was taken: the app uses 3001 (saved in .env).";
+
+  function portLines(env: string[]): string[] {
+    return env.filter((line) => line.startsWith("PORT="));
+  }
+
+  it("busy 3000 writes PORT=3001 and APP_URL=http://localhost:3001 to .env", async () => {
+    const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(portLines(env)).toEqual(["PORT=3001"]);
+    expect(env).toContain("APP_URL=http://localhost:3001");
+    expect(env).not.toContain("APP_URL=http://localhost:3000");
+  });
+
+  it("busy 3000 reports the move on one plain line", async () => {
+    const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.uiLines).toContain(APP_MOVED);
+    expect(output(h)).not.toContain("is already in use");
+  });
+
+  it("busy 3000 shows the moved app address in the next steps", async () => {
+    const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain("Open http://localhost:3001");
+    expect(nextStepsOf(h)).not.toContain(OPEN_APP);
+  });
+
+  it("busy 3000 with --skip-docker still moves the app port", async () => {
+    const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(portLines(env)).toEqual(["PORT=3001"]);
+    expect(env).toContain("APP_URL=http://localhost:3001");
+    expect(h.uiLines).toContain(APP_MOVED);
+    expect(nextStepsOf(h)).toContain("Open http://localhost:3001");
+  });
+
+  it("busy 3000 with --skip-docker probes no Docker port", async () => {
+    const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.probed).toContain(3000);
+    expect(h.probed).not.toContain(5432);
+    expect(h.probed).not.toContain(1025);
+    expect(h.probed).not.toContain(8025);
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+  });
+
+  it("free 3000 leaves .env without PORT and with APP_URL on 3000", async () => {
+    const h = await harness({ projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(portLines(env)).toEqual([]);
+    expect(env).toContain("APP_URL=http://localhost:3000");
+    expect(h.probed).toContain(3000);
+    expect(output(h)).not.toContain("the app uses");
+  });
+
+  it("free 3000 with --skip-docker leaves .env without PORT", async () => {
+    const h = await harness({ projectEnvExtra: APP_URL_3000 });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(portLines(env)).toEqual([]);
+    expect(env).toContain("APP_URL=http://localhost:3000");
+  });
+
+  it("probes the port of APP_URL from the project .env", async () => {
+    const h = await harness({
+      projectEnvExtra: "APP_URL=http://localhost:3100\n",
+    });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.probed).toEqual([3100]);
+  });
+
+  it("probes PORT from the project .env before the APP_URL port", async () => {
+    const h = await harness({
+      projectEnvExtra: "PORT=3200\nAPP_URL=http://localhost:3100\n",
+    });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.probed).toEqual([3200]);
+  });
+
+  it("a busy PORT set in the shell is reported, not moved", async () => {
+    const h = await harness({
+      env: { PORT: "4000" },
+      busy: [4000],
+      projectEnvExtra: APP_URL_3000,
+    });
+    await run(["my-app", "--source", h.kitDir, "--yes"], h.deps);
+    expect(h.probed).toContain(4000);
+    expect(h.probed).not.toContain(3000);
+    expect(output(h)).toContain(
+      "Port 4000 (PORT, service app) is already in use",
+    );
+    expect(output(h)).not.toContain("the app uses");
+    const env = await projectEnv(h);
+    expect(portLines(env)).toEqual([]);
+    expect(env).toContain("APP_URL=http://localhost:3000");
   });
 });
