@@ -2933,6 +2933,62 @@ describe("run: the GatoJS format is checked before the download", () => {
   });
 });
 
+describe("run: a failing gato/gato.json request stops before the download", () => {
+  it("a 500 on gato/gato.json exits 1 with the HTTP error, without the tarball or a temp directory", async () => {
+    const h = await harness({
+      routes: routesWithGatoJson(statusResponse(500)),
+    });
+    await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toContain(
+      "GitHub returned 500 for gato/gato.json of GatoJS v0.120.1.",
+    );
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      TAGS_PAGE_1,
+      CONTENTS_01201,
+      GATO_JSON_01201,
+    ]);
+    expect(h.tempDirs).toEqual([]);
+    expect(h.calls).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("a 500 on gato/gato.json with a token does not reach the API tarball nor print the token", async () => {
+    const h = await harness({
+      env: { GITHUB_TOKEN: SECRET },
+      routes: routesWithGatoJson(statusResponse(500)),
+    });
+    await expect(
+      run(["my-app", "--gato-version", "0.120.1", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toContain(
+      "GitHub returned 500 for gato/gato.json of GatoJS v0.120.1.",
+    );
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      CONTENTS_01201,
+      GATO_JSON_01201,
+    ]);
+    expect(h.tempDirs).toEqual([]);
+    expect(output(h)).not.toContain(SECRET);
+  });
+
+  it("a 403 without a token exits 1 with the rate-limit error, without the tarball or a temp directory", async () => {
+    const h = await harness({
+      routes: routesWithGatoJson(statusResponse(403)),
+    });
+    await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toContain(
+      'GitHub returned 403 for gato/gato.json of GatoJS v0.120.1. This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --source <path> to use a local GatoJS checkout.',
+    );
+    expect(h.fetchCalls.map((call) => call.url)).toEqual([
+      TAGS_PAGE_1,
+      CONTENTS_01201,
+      GATO_JSON_01201,
+    ]);
+    expect(h.tempDirs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
 describe("run: the GatoJS format of a --source checkout", () => {
   it("refuses a source with gatoFormat 99 with exit code 1 before the wizard", async () => {
     const h = await harness();

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  fetchKitGatoJson,
+  fetchKitGatoJsonIfReadable,
   fetchKitPackageJson,
   fetchKitTarball,
   fetchTagNames,
@@ -325,12 +325,6 @@ const calls: Call[] = [
     invoke: (fetch, token) =>
       fetchKitTarball({ fetch, token, version: "0.1.0" }),
   },
-  {
-    label: "fetchKitGatoJson",
-    what: "gato/gato.json of GatoJS v0.1.0",
-    invoke: (fetch, token) =>
-      fetchKitGatoJson({ fetch, token, version: "0.1.0" }),
-  },
 ];
 
 function failingFetch(status: number): FetchLike {
@@ -638,8 +632,13 @@ describe("gatoJsonUrl", () => {
   });
 });
 
-describe("fetchKitGatoJson", () => {
+describe("fetchKitGatoJsonIfReadable", () => {
   const GATO_JSON = { version: "0.121.1", gatoFormat: 22 };
+  const WHAT = "gato/gato.json of GatoJS v0.121.1";
+
+  function readGatoJson(fetch: FetchLike, token: string | null) {
+    return fetchKitGatoJsonIfReadable({ fetch, token, version: "0.121.1" });
+  }
 
   it("decodes line-wrapped base64 into the object and sends the token", async () => {
     const { fetch, requests } = fakeFetch({
@@ -649,9 +648,7 @@ describe("fetchKitGatoJson", () => {
         content: base64Wrapped(JSON.stringify(GATO_JSON, null, 2)),
       }),
     });
-    await expect(
-      fetchKitGatoJson({ fetch, token: "t", version: "0.121.1" }),
-    ).resolves.toEqual(GATO_JSON);
+    await expect(readGatoJson(fetch, "t")).resolves.toEqual(GATO_JSON);
     expect(requests).toEqual([
       {
         url: GATO_JSON_01211,
@@ -672,44 +669,91 @@ describe("fetchKitGatoJson", () => {
         content: base64Wrapped(JSON.stringify({ gatoFormat: 99 })),
       }),
     });
-    await expect(
-      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
-    ).resolves.toEqual({ gatoFormat: 99 });
+    await expect(readGatoJson(fetch, null)).resolves.toEqual({
+      gatoFormat: 99,
+    });
     expect(requests).toHaveLength(1);
     expect(requests[0]?.headers).not.toHaveProperty("Authorization");
   });
 
-  it.each([
-    ["an object without content", { message: "x" }],
-    ["null", null],
-    ["another encoding", { encoding: "utf-8", content: "{}" }],
-    ["content that is not a string", { encoding: "base64", content: 5 }],
-    [
-      "base64 of text that is not JSON",
-      { encoding: "base64", content: base64Wrapped("not json") },
-    ],
-  ])("%s is rejected as an unexpected gato/gato.json", async (_label, body) => {
-    const { fetch } = fakeFetch({ [GATO_JSON_01211]: jsonResponse(body) });
-    const message = await messageOf(
-      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
-    );
-    expect(message).toContain("gato/gato.json");
-    expect(message).toContain("GatoJS v0.121.1");
+  it.each([null, SECRET])("a 404 (token %s) gives null", async (token) => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(404) });
+    await expect(readGatoJson(fetch, token)).resolves.toBeNull();
   });
 
-  it("names gato/gato.json of GatoJS v<version> in an HTTP error", async () => {
-    const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(500) });
-    await expect(
-      fetchKitGatoJson({ fetch, token: null, version: "0.121.1" }),
-    ).rejects.toThrow(
-      new Error("GitHub returned 500 for gato/gato.json of GatoJS v0.121.1."),
-    );
+  it.each([
+    ["an object without content", jsonResponse({ message: "x" })],
+    ["null", jsonResponse(null)],
+    ["an array", jsonResponse([])],
+    ["another encoding", jsonResponse({ encoding: "utf-8", content: "{}" })],
+    [
+      "content that is not a string",
+      jsonResponse({ encoding: "base64", content: 5 }),
+    ],
+    [
+      "base64 of text that is not JSON",
+      jsonResponse({ encoding: "base64", content: base64Wrapped("not json") }),
+    ],
+    ["a body that is not JSON", bytesResponse([1, 2, 3])],
+  ])("%s gives null", async (_label, response) => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: response });
+    await expect(readGatoJson(fetch, null)).resolves.toBeNull();
   });
+
+  it.each([null, SECRET])(
+    "a 500 (token %s) throws the HTTP error naming gato/gato.json of the version",
+    async (token) => {
+      const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(500) });
+      await expect(readGatoJson(fetch, token)).rejects.toThrow(
+        new Error("GitHub returned 500 for gato/gato.json of GatoJS v0.121.1."),
+      );
+    },
+  );
+
+  it.each([403, 429])(
+    "%i without a token throws the rate-limit error with how to authenticate",
+    async (status) => {
+      const { fetch } = fakeFetch({
+        [GATO_JSON_01211]: statusResponse(status),
+      });
+      await expect(readGatoJson(fetch, null)).rejects.toThrow(
+        new Error(
+          `GitHub returned ${status} for ${WHAT}. This is a rate limit or missing access: set GITHUB_TOKEN (or GH_TOKEN) or log in with "gh auth login", wait for the limit to reset, or pass --source <path> to use a local GatoJS checkout.`,
+        ),
+      );
+    },
+  );
+
+  it.each([403, 429])(
+    "%i with a token throws the rate-limit error without the token",
+    async (status) => {
+      const { fetch } = fakeFetch({
+        [GATO_JSON_01211]: statusResponse(status),
+      });
+      const message = await messageOf(readGatoJson(fetch, SECRET));
+      expect(message).toBe(
+        `GitHub returned ${status} for ${WHAT}. This is a rate limit or missing access: wait for the limit to reset, check that your token can read webamigos/gatojs, or pass --source <path> to use a local GatoJS checkout.`,
+      );
+    },
+  );
 
   it("401 with a token is a GitHubTokenRejectedError", async () => {
     const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(401) });
-    await expect(
-      fetchKitGatoJson({ fetch, token: SECRET, version: "0.121.1" }),
-    ).rejects.toBeInstanceOf(GitHubTokenRejectedError);
+    await expect(readGatoJson(fetch, SECRET)).rejects.toBeInstanceOf(
+      GitHubTokenRejectedError,
+    );
+  });
+
+  it("401 without a token throws a plain error naming GITHUB_TOKEN", async () => {
+    const { fetch } = fakeFetch({ [GATO_JSON_01211]: statusResponse(401) });
+    const error = await readGatoJson(fetch, null).then(
+      () => null,
+      (rejection: unknown) => rejection,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(GitHubTokenRejectedError);
+    expect((error as Error).message).toContain(
+      "GitHub returned 401 for gato/gato.json of GatoJS v0.121.1.",
+    );
   });
 });
