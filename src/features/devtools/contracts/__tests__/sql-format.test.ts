@@ -369,6 +369,15 @@ describe("shortenSql", () => {
   test.prop([anySql])("never changes the text of strings", (sql) => {
     expect(stringTexts(shortenSql(sql))).toEqual(stringTexts(sql));
   });
+
+  it.each([
+    ['SELECT "public"', "SELECT public"],
+    ['SELECT "public".id', "SELECT public.id"],
+    ['SELECT "public".', "SELECT public."],
+    ['SELECT "public","x"', "SELECT public,x"],
+  ])("keeps public when no quoted name follows it in %s", (sql, expected) => {
+    expect(shortenSql(sql)).toBe(expected);
+  });
 });
 
 describe("formatSql", () => {
@@ -560,6 +569,23 @@ describe("formatSql", () => {
     const once = formatSql(sql);
     expect(formatSql(once)).toBe(once);
   });
+
+  it.each([
+    ["SELECT LEFT(a, 2) FROM t", "SELECT LEFT(a, 2)\nFROM t"],
+    [
+      "SELECT a FROM t WHERE x IN (SELECT u.b FROM u)",
+      "SELECT a\nFROM t\nWHERE x IN (SELECT u.b FROM u)",
+    ],
+    [" SELECT a FROM t", " SELECT a\nFROM t"],
+    ["SELECT a FROM t GROUP x", "SELECT a\nFROM t GROUP x"],
+    ["SELECT a FROM t LEFT JOIN", "SELECT a\nFROM t\nLEFT JOIN"],
+    ["SELECT (a)ORDER BY a", "SELECT (a)\nORDER BY a"],
+    ["SELECT a FROM t ORDER", "SELECT a\nFROM t ORDER"],
+    ["SELECT a FROM t ORDER,BY a", "SELECT a\nFROM t ORDER,BY a"],
+    ["SELECT (a)LEFT OUTER JOIN u", "SELECT (a)\nLEFT OUTER JOIN u"],
+  ])("formats the edge case %j", (sql, expected) => {
+    expect(formatSql(sql)).toBe(expected);
+  });
 });
 
 describe("mainTable", () => {
@@ -629,5 +655,17 @@ describe("mainTable", () => {
 
   it("reads a plain unquoted table", () => {
     expect(mainTable("delete from sessions where id = $1")).toBe("sessions");
+  });
+
+  it.each([
+    ["SELECT u.id FROM users u WHERE u.id = 1", "users"],
+    ["SELECT a FROM t,u", "t"],
+    ["SELECT a FROM (SELECT b FROM u) s", null],
+    ['SELECT a FROM"users"', "users"],
+    ["SELECT a FROM", null],
+    ["SELECT a FROM ", null],
+    ["SELECT a FROM t.", "t"],
+  ])("reads the main table of the edge case %j as %j", (sql, expected) => {
+    expect(mainTable(sql)).toBe(expected);
   });
 });

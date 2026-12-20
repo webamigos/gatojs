@@ -86,4 +86,28 @@ describe("requestRow method and path", () => {
       requestRow(request(1, { method: "delete", path: "/api/x" })),
     ).toMatchObject({ method: "delete", path: "/api/x" });
   });
+
+  it("gives a truncated request an empty method and path and no command key", () => {
+    expect(
+      requestRow(
+        entry(
+          7,
+          "request",
+          { truncated: true, bytes: 40_000, preview: '{"method":"POST"' },
+          { requestId: "r7", durationMs: 3 },
+        ),
+      ),
+    ).toEqual({
+      seq: 7,
+      requestId: "r7",
+      method: "",
+      path: "",
+      commandKey: null,
+      title: '{"method":"POST"',
+      status: null,
+      duration: "3 ms",
+      detail: null,
+      truncated: true,
+    });
+  });
 });
