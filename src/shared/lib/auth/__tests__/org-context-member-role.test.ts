@@ -330,6 +330,7 @@ describe("getOrgContext without a membership", () => {
     expect(records[0]?.data).toMatchObject({
       outcome: "no-organization",
       memberRole: null,
+      roleKnown: false,
     });
   });
 });

@@ -560,7 +560,7 @@ describe("rejections inside one request", () => {
         organizationId: null,
         orgRole: null,
         memberRole: null,
-        roleKnown: expect.any(Boolean),
+        roleKnown: false,
         userRole: "user",
         serviceMode: false,
       },
