@@ -459,7 +459,8 @@ describe("events tab details", () => {
 describe("permissions tab details", () => {
   const REASONS_EN: [string, string][] = [
     ["global-admin", "Global administrator"],
-    ["default-roles", "Not in the default roles of this permission"],
+    ["default-roles", "Decided by the default roles of this permission"],
+    ["role-grant", "Granted by the member's role"],
     ["no-org-role", "The user has no role in the organization"],
     ["module-public", "The module is public"],
     ["module-roles", "Decided by the roles allowed in the module"],
@@ -473,7 +474,8 @@ describe("permissions tab details", () => {
   ];
   const REASONS_PL: [string, string][] = [
     ["global-admin", "Administrator globalny"],
-    ["default-roles", "Poza domyślnymi rolami tego uprawnienia"],
+    ["default-roles", "Decydują domyślne role tego uprawnienia"],
+    ["role-grant", "Nadane przez rolę członka"],
     ["no-org-role", "Użytkownik nie ma roli w organizacji"],
     ["module-public", "Moduł jest publiczny"],
     ["module-roles", "Decydują role dopuszczone w module"],

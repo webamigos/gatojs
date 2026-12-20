@@ -156,7 +156,9 @@ describe("ModulesTab", () => {
             commands: ["uploads.delete", "uploads.rename"],
             events: ["uploads.deleted"],
             slots: [{ slot: "app.root", id: "uploads.banner", priority: 5 }],
-            permissions: [{ key: "uploads.manage", defaultRoles: ["owner"] }],
+            permissions: [
+              { key: "uploads.manage", defaultRoles: ["owner"], grantedBy: [] },
+            ],
           }),
         ],
       }),

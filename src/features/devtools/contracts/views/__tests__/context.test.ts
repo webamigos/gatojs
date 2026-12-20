@@ -83,6 +83,7 @@ const snapshot = (): DevtoolsSnapshot => ({
       env: [{ name: "SMTP_URL", present: true }],
     },
   ],
+  organizationRoles: [],
   hints: [],
 });
 

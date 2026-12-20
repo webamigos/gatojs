@@ -35,7 +35,9 @@ export function moduleSnapshot(
     events: ["uploads.deleted"],
     subscribes: [],
     slots: [],
-    permissions: [{ key: "uploads.manage", defaultRoles: ["owner"] }],
+    permissions: [
+      { key: "uploads.manage", defaultRoles: ["owner"], grantedBy: [] },
+    ],
     env: [],
     ...overrides,
   };
@@ -60,6 +62,7 @@ export function devtoolsSnapshot(
       database: true,
     },
     modules: [moduleSnapshot()],
+    organizationRoles: [],
     hints: [],
     ...overrides,
   };
