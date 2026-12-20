@@ -14,6 +14,7 @@ const SESSION_GUARDS = new Set([
   "getCurrentUser",
   "getImpersonatedByUserId",
   "getSession",
+  "readAuthoritativeSession",
 ]);
 
 const UNGUARDED_ALLOWED = new Map([
@@ -545,6 +546,54 @@ describe("findUnguardedEntrypoints", () => {
   it("guard auth.api.getSession przed operacją → zgodne", () => {
     const source = `export async function change() { const s = await auth.api.getSession({}); await prisma.user.update({}); }`;
     expect(findUnguardedEntrypoints("a.ts", source, anyFile)).toEqual([]);
+  });
+
+  it("readAuthoritativeSession before Prisma is a session guard", () => {
+    const source = [
+      'import { readAuthoritativeSession } from "@/shared/lib/auth/request-auth";',
+      "export async function enter() {",
+      "  const session = await readAuthoritativeSession();",
+      "  await prisma.session.update({ where: { id: session.session.id }, data: {} });",
+      "}",
+    ].join("\n");
+    expect(findUnguardedEntrypoints("a.ts", source, anyFile)).toEqual([]);
+  });
+
+  it("readAuthoritativeSession under an import alias before Prisma is a session guard", () => {
+    const source = [
+      'import { readAuthoritativeSession as readSession } from "@/shared/lib/auth/request-auth";',
+      "export async function enter() {",
+      "  await readSession();",
+      "  return prisma.member.findFirst();",
+      "}",
+    ].join("\n");
+    expect(findUnguardedEntrypoints("a.ts", source, anyFile)).toEqual([]);
+  });
+
+  it("Prisma before readAuthoritativeSession is a violation", () => {
+    const source = [
+      "export async function enter() {",
+      "  const rows = await prisma.member.findMany();",
+      "  await readAuthoritativeSession();",
+      "  return rows;",
+      "}",
+    ].join("\n");
+    expect(findUnguardedEntrypoints("a.ts", source, anyFile)).toEqual([
+      "a.ts#enter",
+    ]);
+  });
+
+  it("another function imported as readAuthoritativeSession is not a session guard", () => {
+    const source = [
+      'import { noop as readAuthoritativeSession } from "./noop";',
+      "export async function enter() {",
+      "  await readAuthoritativeSession();",
+      "  return prisma.member.findMany();",
+      "}",
+    ].join("\n");
+    expect(findUnguardedEntrypoints("a.ts", source, anyFile)).toEqual([
+      "a.ts#enter",
+    ]);
   });
 
   it("nieeksportowane helpery nie są punktami wejścia", () => {
