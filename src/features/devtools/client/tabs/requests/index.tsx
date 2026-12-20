@@ -48,7 +48,7 @@ function RequestDetails({
             <Badge variant={kindTone(row.kind)} data-tone={kindTone(row.kind)}>
               {t.has(`kinds.${row.kind}`) ? t(`kinds.${row.kind}`) : row.kind}
             </Badge>
-            <span className="min-w-0 break-all font-mono text-foreground">
+            <span className="min-w-0 wrap-anywhere font-mono text-foreground">
               {row.label}
             </span>
           </li>
@@ -61,7 +61,7 @@ function RequestDetails({
 function RequestTitle({ row }: { row: RequestRow }) {
   if (row.truncated) {
     return (
-      <span className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">
+      <span className="min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground">
         {row.title}
       </span>
     );
@@ -72,11 +72,11 @@ function RequestTitle({ row }: { row: RequestRow }) {
       <Badge variant={tone} data-tone={tone} className="font-mono">
         {row.method}
       </Badge>{" "}
-      <span className="min-w-0 break-all font-mono text-xs text-foreground">
+      <span className="min-w-0 wrap-anywhere font-mono text-xs text-foreground">
         {row.path}
       </span>
       {row.commandKey === null ? null : (
-        <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">
+        <span className="min-w-0 wrap-anywhere font-mono text-xs text-muted-foreground">
           {` · ${row.commandKey}`}
         </span>
       )}

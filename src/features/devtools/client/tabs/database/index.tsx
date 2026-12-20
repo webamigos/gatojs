@@ -83,7 +83,7 @@ function SqlBlock({ sql }: { sql: string }) {
           {status === "copied" ? t("copied") : t("copy")}
         </Button>
       </div>
-      <pre className="whitespace-pre-wrap break-all font-mono text-xs text-foreground">
+      <pre className="whitespace-pre-wrap wrap-anywhere font-mono text-xs text-foreground">
         {raw ? sql : <SqlText sql={formatSql(shortenSql(sql))} />}
       </pre>
     </div>
@@ -176,8 +176,8 @@ export function DatabaseTab() {
                 <span
                   className={
                     row.tone === "error"
-                      ? "min-w-0 flex-1 break-all font-mono text-xs text-destructive"
-                      : "min-w-0 flex-1 break-all font-mono text-xs text-foreground"
+                      ? "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-destructive"
+                      : "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground"
                   }
                 >
                   {row.sql === null ? (
