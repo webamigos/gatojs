@@ -19,6 +19,7 @@ import type {
   DevtoolsSnapshot,
   ModuleAccess,
   ModuleSnapshot,
+  OrganizationRoleSnapshot,
   SnapshotHint,
   SnapshotInput,
   SnapshotState,
@@ -92,6 +93,23 @@ function accessOf(moduleDef: ModuleDef): ModuleAccess {
   return moduleDef.roles === undefined ? "all-members" : "roles";
 }
 
+function organizationRoles(input: SnapshotInput): OrganizationRoleSnapshot[] {
+  return Object.entries(input.gatoConfig.organizationRoles ?? {}).map(
+    ([name, declaration]) => ({
+      name,
+      base: declaration.base,
+      permissions: [...declaration.permissions],
+      ownerOnly: declaration.ownerOnly === true,
+    }),
+  );
+}
+
+function rolesDeclaring(input: SnapshotInput, permission: string): string[] {
+  return organizationRoles(input)
+    .filter((role) => role.permissions.includes(permission))
+    .map((role) => role.name);
+}
+
 function moduleSnapshot(
   moduleDef: ModuleDef,
   input: SnapshotInput,
@@ -142,6 +160,7 @@ function moduleSnapshot(
       ([permission, definition]) => ({
         key: permission,
         defaultRoles: [...definition.defaultRoles],
+        grantedBy: rolesDeclaring(input, permission),
       }),
     ),
     env: envNames.map((name) => ({
@@ -208,6 +227,7 @@ export function buildSnapshot(input: SnapshotInput): DevtoolsSnapshot {
       database: isPresent(env, "DATABASE_URL"),
     },
     modules: snapshots,
+    organizationRoles: organizationRoles(input),
     hints: [...coreTooOldHints(snapshots, core), ...samePriorityHints(input)],
   };
 }
