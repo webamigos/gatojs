@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
+import { formatRefusal, gatoFormatOf } from "./gato-format.js";
 import {
+  fetchKitGatoJsonIfReadable,
   fetchKitPackageJson,
   GitHubTokenRejectedError,
   resolveKitVersion,
@@ -120,6 +122,37 @@ async function assertGatoLayout(
   throw refusalFor(version);
 }
 
+function assertSupportedFormat(
+  deps: CliDeps,
+  args: CreateCliArgs,
+  gatoVersion: string | null,
+  gatoJson: unknown,
+): void {
+  const format = gatoFormatOf(gatoJson);
+  if (format === null) {
+    return;
+  }
+  const refusal = formatRefusal({
+    gatoVersion,
+    format,
+    packageVersion: deps.packageVersion,
+    target: args.target,
+  });
+  if (refusal !== null) {
+    throw new StopError(refusal);
+  }
+}
+
+async function localGatoJson(sourceDir: string): Promise<unknown> {
+  try {
+    return JSON.parse(
+      await readFile(join(sourceDir, "gato/gato.json"), "utf8"),
+    ) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 async function assertEmptyTarget(projectDir: string): Promise<void> {
   if (existsSync(projectDir) && (await readdir(projectDir)).length > 0) {
     throw new StopError(
@@ -143,6 +176,12 @@ async function downloadAndRun(
     deps,
     args,
     await fetchKitPackageJson({ fetch: deps.fetch, token, version }),
+  );
+  assertSupportedFormat(
+    deps,
+    args,
+    version,
+    await fetchKitGatoJsonIfReadable({ fetch: deps.fetch, token, version }),
   );
   deps.log(`Downloading GatoJS v${version}…`);
   const workDir = await deps.makeTempDir();
@@ -195,6 +234,7 @@ async function create(deps: CliDeps, args: CreateCliArgs): Promise<number> {
   }
   const kitDir = resolve(deps.cwd, args.source);
   checkNode(deps, args, await readKitPackageJson(kitDir));
+  assertSupportedFormat(deps, args, null, await localGatoJson(kitDir));
   await assertGatoLayout(kitDir, null);
   return runWizard(deps, args, kitDir, projectDir);
 }
