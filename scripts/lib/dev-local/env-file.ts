@@ -82,3 +82,37 @@ export function prepareEnv(root: string, ports: Ports): void {
     writeFileSync(envPath, next);
   }
 }
+
+export function applyComposeProjectName(text: string, name: string): string {
+  const key = "COMPOSE_PROJECT_NAME";
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  let written = false;
+  const lines = text
+    .split("\n")
+    .map((line) => {
+      if (!line.startsWith(`${key}=`)) {
+        return line;
+      }
+      if (written) {
+        return null;
+      }
+      written = true;
+      return `${key}=${name}${line.endsWith("\r") ? "\r" : ""}`;
+    })
+    .filter((line): line is string => line !== null);
+  const rewritten = lines.join("\n");
+  if (written) {
+    return rewritten;
+  }
+  const separator = rewritten === "" || rewritten.endsWith("\n") ? "" : eol;
+  return `${rewritten}${separator}${key}=${name}${eol}`;
+}
+
+export function writeComposeProjectName(root: string, name: string): void {
+  const envPath = join(root, ".env");
+  const current = readFileSync(envPath, "utf8");
+  const next = applyComposeProjectName(current, name);
+  if (next !== current) {
+    writeFileSync(envPath, next);
+  }
+}

@@ -75,6 +75,12 @@ runDevLocal(process.argv.slice(2), {
   slug: project.slug,
   env: process.env,
   isFree: isPortFree,
+  dockerRunning: () =>
+    new Promise((resolve) => {
+      const child = spawn("docker", ["info"], { stdio: "ignore" });
+      child.once("error", () => resolve(false));
+      child.once("exit", (code) => resolve(code === 0));
+    }),
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
   schema: (args) => runToExit("npx", args),
   start: startChildren,

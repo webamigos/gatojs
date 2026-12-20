@@ -1,3 +1,4 @@
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import { composeProjectName } from "../compose-project";
 import { hasWorker, installedModules, servicesFor } from "../services";
@@ -69,10 +70,42 @@ describe("hasWorker", () => {
 });
 
 describe("composeProjectName", () => {
-  it("appends -local to the slug", () => {
-    expect(composeProjectName("gato-project")).toBe("gato-project-local");
-    expect(composeProjectName("acme")).toBe("acme-local");
+  it("appends -local to the slug without COMPOSE_PROJECT_NAME", () => {
+    expect(composeProjectName("gato-project", {})).toBe("gato-project-local");
+    expect(composeProjectName("acme", {})).toBe("acme-local");
   });
+
+  it("uses COMPOSE_PROJECT_NAME when it is set", () => {
+    expect(
+      composeProjectName("acme", { COMPOSE_PROJECT_NAME: "acme-x1y2z3" }),
+    ).toBe("acme-x1y2z3");
+  });
+
+  it("falls back to <slug>-local for an empty COMPOSE_PROJECT_NAME", () => {
+    expect(composeProjectName("acme", { COMPOSE_PROJECT_NAME: "" })).toBe(
+      "acme-local",
+    );
+  });
+
+  it("falls back to <slug>-local for an undefined COMPOSE_PROJECT_NAME", () => {
+    expect(
+      composeProjectName("acme", { COMPOSE_PROJECT_NAME: undefined }),
+    ).toBe("acme-local");
+  });
+
+  test.prop([
+    fc.stringMatching(/^[a-z][a-z0-9-]{0,20}$/),
+    fc.string({ minLength: 1 }),
+  ])("returns any non-empty COMPOSE_PROJECT_NAME unchanged", (slug, name) => {
+    expect(composeProjectName(slug, { COMPOSE_PROJECT_NAME: name })).toBe(name);
+  });
+
+  test.prop([fc.stringMatching(/^[a-z][a-z0-9-]{0,20}$/)])(
+    "suffixes any slug with -local when the name is unset",
+    (slug) => {
+      expect(composeProjectName(slug, {})).toBe(`${slug}-local`);
+    },
+  );
 });
 
 describe("installedModules", () => {

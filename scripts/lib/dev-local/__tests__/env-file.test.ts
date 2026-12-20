@@ -1,9 +1,20 @@
 import { fc, test } from "@fast-check/vitest";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyPortKeys, prepareEnv } from "../env-file";
+import {
+  applyComposeProjectName,
+  applyPortKeys,
+  prepareEnv,
+  writeComposeProjectName,
+} from "../env-file";
 
 const base =
   "DATABASE_URL=postgresql://localhost:5432/gato_project\nSMTP_URL=smtp://localhost:1025\n";
@@ -272,6 +283,130 @@ describe("prepareEnv", () => {
     prepareEnv(root, { DB_PORT: 5470 });
     expect(readFileSync(join(root, ".env"), "utf8")).toBe(
       "MINE=1\nDB_PORT=5470\n",
+    );
+  });
+});
+
+describe("applyComposeProjectName", () => {
+  it("appends the line to text that ends with a newline", () => {
+    expect(applyComposeProjectName("A=1\n", "acme-local")).toBe(
+      "A=1\nCOMPOSE_PROJECT_NAME=acme-local\n",
+    );
+  });
+
+  it("adds a separator before the line when the text has no trailing newline", () => {
+    expect(applyComposeProjectName("A=1", "acme-local")).toBe(
+      "A=1\nCOMPOSE_PROJECT_NAME=acme-local\n",
+    );
+  });
+
+  it("writes only the line for empty text", () => {
+    expect(applyComposeProjectName("", "acme-local")).toBe(
+      "COMPOSE_PROJECT_NAME=acme-local\n",
+    );
+  });
+
+  it("appends with CRLF to CRLF text", () => {
+    expect(applyComposeProjectName("A=1\r\nB=2\r\n", "acme-local")).toBe(
+      "A=1\r\nB=2\r\nCOMPOSE_PROJECT_NAME=acme-local\r\n",
+    );
+    expect(applyComposeProjectName("A=1\r\nB=2", "acme-local")).toBe(
+      "A=1\r\nB=2\r\nCOMPOSE_PROJECT_NAME=acme-local\r\n",
+    );
+  });
+
+  it("keeps CRLF on a replaced line", () => {
+    expect(
+      applyComposeProjectName(
+        "A=1\r\nCOMPOSE_PROJECT_NAME=\r\nB=2\r\n",
+        "acme-local",
+      ),
+    ).toBe("A=1\r\nCOMPOSE_PROJECT_NAME=acme-local\r\nB=2\r\n");
+  });
+
+  it("replaces an existing empty line in place and keeps other lines in order", () => {
+    expect(
+      applyComposeProjectName(
+        "A=1\nCOMPOSE_PROJECT_NAME=\nB=2\n",
+        "acme-local",
+      ),
+    ).toBe("A=1\nCOMPOSE_PROJECT_NAME=acme-local\nB=2\n");
+  });
+
+  it("replaces an existing line in text without a trailing newline", () => {
+    expect(
+      applyComposeProjectName("A=1\nCOMPOSE_PROJECT_NAME=old", "acme-local"),
+    ).toBe("A=1\nCOMPOSE_PROJECT_NAME=acme-local");
+  });
+
+  it("collapses duplicate lines to one at the first position", () => {
+    expect(
+      applyComposeProjectName(
+        "COMPOSE_PROJECT_NAME=a\nA=1\nCOMPOSE_PROJECT_NAME=b\nB=2\n",
+        "acme-local",
+      ),
+    ).toBe("COMPOSE_PROJECT_NAME=acme-local\nA=1\nB=2\n");
+  });
+
+  it("does not touch a longer key or a commented line", () => {
+    expect(
+      applyComposeProjectName(
+        "MY_COMPOSE_PROJECT_NAME=x\n# COMPOSE_PROJECT_NAME=x\n",
+        "acme-local",
+      ),
+    ).toBe(
+      "MY_COMPOSE_PROJECT_NAME=x\n# COMPOSE_PROJECT_NAME=x\nCOMPOSE_PROJECT_NAME=acme-local\n",
+    );
+  });
+
+  const projectName = fc.stringMatching(/^[a-z0-9][a-z0-9_-]{0,20}$/);
+  const envLine = fc.constantFrom(
+    "# note",
+    "",
+    "A=1",
+    "COMPOSE_PROJECT_NAME=",
+    "COMPOSE_PROJECT_NAME=other",
+    "MY_COMPOSE_PROJECT_NAME=x",
+    "# COMPOSE_PROJECT_NAME=x",
+  );
+  const envText = fc
+    .tuple(fc.array(envLine, { maxLength: 8 }), fc.constantFrom("\n", "\r\n"))
+    .map(([lines, eol]) => lines.map((l) => `${l}${eol}`).join(""));
+
+  test.prop([envText, projectName])(
+    "is idempotent and leaves exactly one COMPOSE_PROJECT_NAME line",
+    (input, name) => {
+      const once = applyComposeProjectName(input, name);
+      expect(applyComposeProjectName(once, name)).toBe(once);
+      expect(
+        once
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith("COMPOSE_PROJECT_NAME=")),
+      ).toEqual([`COMPOSE_PROJECT_NAME=${name}`]);
+    },
+  );
+});
+
+describe("writeComposeProjectName", () => {
+  const makeRoot = () => mkdtempSync(join(tmpdir(), "dev-local-"));
+
+  it("writes the name into .env", () => {
+    const root = makeRoot();
+    writeFileSync(join(root, ".env"), "A=1\nCOMPOSE_PROJECT_NAME=\n");
+    writeComposeProjectName(root, "acme-local");
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(
+      "A=1\nCOMPOSE_PROJECT_NAME=acme-local\n",
+    );
+  });
+
+  it("does not write .env when the name is already there", () => {
+    const root = makeRoot();
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\nCOMPOSE_PROJECT_NAME=acme-local\n");
+    chmodSync(envPath, 0o444);
+    expect(() => writeComposeProjectName(root, "acme-local")).not.toThrow();
+    expect(readFileSync(envPath, "utf8")).toBe(
+      "A=1\nCOMPOSE_PROJECT_NAME=acme-local\n",
     );
   });
 });

@@ -1,7 +1,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
-import { isPortFree, pickPorts } from "../ports";
+import { composePorts, isPortFree, pickPorts } from "../ports";
 
 const freeExcept =
   (...taken: number[]) =>
@@ -168,5 +168,31 @@ describe("isPortFree", () => {
     expect(await isPortFree(address.port)).toBe(false);
     await new Promise<void>((resolve) => server.close(() => resolve()));
     expect(await isPortFree(address.port)).toBe(true);
+  });
+});
+
+describe("composePorts", () => {
+  it("uses Compose defaults for every key of the requested services", () => {
+    expect(composePorts({}, ["db", "mail", "redis", "minio"])).toStrictEqual({
+      DB_PORT: 5432,
+      MAILPIT_UI_PORT: 8025,
+      MAILPIT_SMTP_PORT: 1025,
+      REDIS_PORT: 6379,
+      MINIO_PORT: 9000,
+      MINIO_CONSOLE_PORT: 9001,
+    });
+  });
+
+  it("prefers env values and falls back to the default for an empty value", () => {
+    expect(
+      composePorts({ DB_PORT: "5433", REDIS_PORT: "" }, ["db", "redis"]),
+    ).toStrictEqual({ DB_PORT: 5433, REDIS_PORT: 6379 });
+  });
+
+  it("adds no key for a service it does not know", () => {
+    expect(composePorts({}, ["db", "unknown"])).toStrictEqual({
+      DB_PORT: 5432,
+    });
+    expect(Object.keys(composePorts({}, ["unknown"]))).toEqual([]);
   });
 });
