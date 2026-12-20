@@ -21,6 +21,8 @@ interface RoleRequestBody {
   role?: unknown;
   organizationId?: unknown;
   memberId?: unknown;
+  email?: unknown;
+  resend?: unknown;
 }
 
 function readBody(body: unknown): RoleRequestBody {
@@ -33,6 +35,13 @@ function invalidRole(): APIError {
   return new APIError("BAD_REQUEST", {
     code: "INVALID_ORGANIZATION_ROLE",
     message: "Invalid organization role",
+  });
+}
+
+function unauthorized(): APIError {
+  return new APIError("UNAUTHORIZED", {
+    code: "UNAUTHORIZED",
+    message: "Unauthorized",
   });
 }
 
@@ -84,7 +93,7 @@ async function targetCurrentRoleOf(
   organizationId: string,
   memberId: unknown,
 ): Promise<string> {
-  if (typeof memberId !== "string" || memberId === "") {
+  if (typeof memberId !== "string") {
     throw roleNotAssignable();
   }
   const target = await adapter.findOne<{ role: string }>({
@@ -98,6 +107,26 @@ async function targetCurrentRoleOf(
     throw roleNotAssignable();
   }
   return target.role;
+}
+
+async function pendingInvitationRolesOf(
+  adapter: AuthAdapter,
+  organizationId: string,
+  email: unknown,
+): Promise<string[]> {
+  if (typeof email !== "string") {
+    throw roleNotAssignable();
+  }
+  const invitations = await adapter.findMany<{ role: string }>({
+    model: "invitation",
+    where: [
+      { field: "email", value: email.toLowerCase(), mode: "insensitive" },
+      { field: "organizationId", value: organizationId },
+      { field: "status", value: "pending" },
+      { field: "expiresAt", value: new Date(), operator: "gt" },
+    ],
+  });
+  return invitations.map((invitation) => invitation.role);
 }
 
 export const orgRoleGuardPlugin = {
@@ -114,7 +143,7 @@ export const orgRoleGuardPlugin = {
           }
           const session = await getSessionFromCtx(ctx);
           if (session === null) {
-            return;
+            throw unauthorized();
           }
           const organizationId = targetOrganizationId(
             body.organizationId,
@@ -123,31 +152,43 @@ export const orgRoleGuardPlugin = {
           if (organizationId === null) {
             throw roleNotAssignable();
           }
-          const memberRole = await memberRoleOf(
-            ctx.context.adapter,
-            organizationId,
-            session.user.id,
-          );
+          const adapter = ctx.context.adapter;
+          const actor = {
+            userRole: toUserRole(session.user.role),
+            memberRole: await memberRoleOf(
+              adapter,
+              organizationId,
+              session.user.id,
+            ),
+          };
           const targetCurrentRole =
             ctx.path === UPDATE_MEMBER_ROLE_PATH
               ? await targetCurrentRoleOf(
-                  ctx.context.adapter,
+                  adapter,
                   organizationId,
                   body.memberId,
                 )
               : null;
-          const decision = decideRoleAssignment({
-            catalog: roleCatalog,
-            actor: { userRole: toUserRole(session.user.role), memberRole },
-            targetCurrentRole,
-            requestedRole: body.role,
-          });
-          if (decision.allowed) {
-            return;
+          const storedInvitationRoles =
+            ctx.path === INVITE_MEMBER_PATH && body.resend
+              ? await pendingInvitationRolesOf(
+                  adapter,
+                  organizationId,
+                  body.email,
+                )
+              : [];
+          const allowed = [body.role, ...storedInvitationRoles].every(
+            (requestedRole) =>
+              decideRoleAssignment({
+                catalog: roleCatalog,
+                actor,
+                targetCurrentRole,
+                requestedRole,
+              }).allowed,
+          );
+          if (!allowed) {
+            throw roleNotAssignable();
           }
-          throw decision.code === "INVALID_ORGANIZATION_ROLE"
-            ? invalidRole()
-            : roleNotAssignable();
         }),
       },
     ],
