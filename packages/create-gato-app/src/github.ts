@@ -38,6 +38,10 @@ export function tagsUrl(page: number): string {
   return `https://api.github.com/repos/${KIT_REPO}/tags?per_page=${TAGS_PAGE_SIZE}&page=${page}`;
 }
 
+export function latestReleaseUrl(): string {
+  return `https://api.github.com/repos/${KIT_REPO}/releases/latest`;
+}
+
 export function tarballUrl(version: string, token: string | null): string {
   return token === null
     ? `https://codeload.github.com/${KIT_REPO}/tar.gz/refs/tags/v${version}`
@@ -179,6 +183,30 @@ export async function fetchTagNames(input: {
   }
 }
 
+function releaseTagOf(release: unknown): string | null {
+  const tag = (release as { tag_name?: unknown } | null)?.tag_name;
+  return typeof tag === "string" ? tag : null;
+}
+
+async function latestReleaseVersion(input: {
+  fetch: FetchLike;
+  token: string | null;
+}): Promise<string | null> {
+  const what = "the latest release";
+  const response = await send(
+    input.fetch,
+    latestReleaseUrl(),
+    input.token,
+    what,
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  assertOk(response, what, input.token);
+  const tag = releaseTagOf(await response.json());
+  return tag === null ? null : highestSemverTag([tag]);
+}
+
 export async function resolveKitVersion(input: {
   requested: string | null;
   fetch: FetchLike;
@@ -186,6 +214,10 @@ export async function resolveKitVersion(input: {
 }): Promise<string> {
   if (input.requested !== null) {
     return input.requested;
+  }
+  const released = await latestReleaseVersion(input);
+  if (released !== null) {
+    return released;
   }
   const highest = highestSemverTag(await fetchTagNames(input));
   if (highest === null) {

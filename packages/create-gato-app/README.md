@@ -8,6 +8,10 @@ npx create-gato-app@latest my-app
 npm create gato-app@latest my-app
 ```
 
+Without a directory (`npx create-gato-app@latest`) the wizard asks for one first (`Project directory`, default
+`my-gato-app`) and checks the name and that the directory is missing or empty as you type. `--yes` and a run without
+a terminal still need the directory: they exit 1 with `Missing project directory.` and the usage.
+
 You need Node.js in the range the chosen GatoJS version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
 today), `git`, and either Docker (PostgreSQL, mailpit and Redis in containers) or your own PostgreSQL.
 
@@ -15,15 +19,23 @@ today), `git`, and either Docker (PostgreSQL, mailpit and Redis in containers) o
 
 The order follows the rule "refuse before anything is written":
 
-1. **Checks the flags, the directory and the project name.** The last segment of `<dir>` becomes the project
+1. **Checks the flags, the directory and the project name** (asked for when `<dir>` is missing, see above). The
+   last segment of `<dir>` becomes the project
    name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters; a wrong name gets a
    suggestion such as `Try: my-app`); the directory must be missing or empty. `--title` and `--admin-email` are validated here.
-2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the highest `v<x.y.z>` tag of `webamigos/gatojs`) and
+2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the latest release of `webamigos/gatojs` in one GitHub API
+   call, `releases/latest`; without a release or with a release tag that is not `v<x.y.z>`, the highest `v<x.y.z>` tag) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
    whether Node is too old, an unsupported odd-numbered release line, or too new. `--yes` does not bypass it;
    `--skip-install` turns it into a warning. GatoJS versions without `engines.node` are checked against `>=22`.
-3. **Downloads GatoJS** tag tarball into a temporary directory (no clone, no history), removed at the end.
-4. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version (none is
+3. **Downloads GatoJS** tag tarball into a temporary directory (no clone, no history), removed at the end, behind a
+   `Downloading GatoJS v<version>` spinner.
+4. **Checks Docker** with `docker info` before the questions, unless `--skip-docker`, `--skip-install` or
+   `--database own`. Without Docker it warns
+   `Docker not found (docker info failed): the database will not be started with Docker.`; the database question
+   then defaults to `own`, the Docker setup question to "no", and `--yes` keeps the Docker database without starting it
+   (`--setup` still tries, and the run exits 1 when Docker is not available).
+5. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version (none is
    fine: add them later in the project with `npx gato add <module>`, the same as `npm run gato -- add <module>`), locales,
    display name, first admin's email, file storage when `uploads` is chosen (`local`, or `s3` with endpoint and
    keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), the database (`docker`:
@@ -33,10 +45,10 @@ The order follows the rule "refuse before anything is written":
    real relay, never the local mailpit), the Redis URL when the database is your own and `jobs` is chosen (default
    `redis://localhost:6379`), and whether to set up the database now. A flag skips its question. The database
    question is skipped with `--skip-docker` or `--skip-install` (Docker then, as before) unless `--database` is given.
-5. **Assembles the project** with the `gato-cli` version `create-gato-app` pins
+6. **Assembles the project** with the `gato-cli` version `create-gato-app` pins
    (`node <gato-cli>/dist/gato.mjs create … --yes --no-install --no-git`). The project gets
    `"gato-cli": "^<that version>"` in `devDependencies`.
-6. **Writes `.env`**: every manifest variable with a `generate` field (`BETTER_AUTH_SECRET`, `API_KEY_PEPPER`, …)
+7. **Writes `.env`**: every manifest variable with a `generate` field (`BETTER_AUTH_SECRET`, `API_KEY_PEPPER`, …)
    gets a random value; `COMPOSE_PROJECT_NAME=<slug>-<6 random characters>` is written once, so two projects in
    directories with the same name never share containers or volumes; the storage and mail answers are filled in.
    Mail: `smtp` with the default host `127.0.0.1` keeps the local mailpit `SMTP_URL` from `.env.example`; another
@@ -45,7 +57,7 @@ The order follows the rule "refuse before anything is written":
    (no mail is sent). Every answer except the local mailpit empties `SMTP_URL`, so only one SMTP source is set.
    An own database writes `DATABASE_URL` (and `REDIS_URL` when it was asked); with `--yes`, an own database and
    `jobs` the wizard warns that the worker needs Redis and leaves `REDIS_URL` at its default.
-7. **Starts Docker** (unless `--skip-docker`, `--skip-install`, an own database or "no" to setup; with an own
+8. **Starts Docker** (unless `--skip-docker`, `--skip-install`, an own database or "no" to setup; with an own
    database only the app port is probed): probes every port
    `docker-compose.yml` publishes for the services it starts (plus the `s3` profile for a local MinIO). A busy port
    moves to the next free port: the wizard writes its `*_PORT` variable and every `.env` value on
@@ -55,13 +67,13 @@ The order follows the rule "refuse before anything is written":
    read the moved ports from `.env`. A busy port that cannot move (a literal port, a
    `*_PORT` variable set in the shell environment, which Compose prefers over `.env`, or no free port in the next
    100) stops this step with the variables to set in `.env` (and the URLs that use them).
-8. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (migrate runs after Docker, or
+9. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (migrate runs after Docker, or
    straight away against an own database; a failed migrate there says
    `prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)`; admin:create runs when an email was given; the
    generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
-9. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
+10. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
    password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
    Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With an own database that was not
@@ -101,7 +113,7 @@ and prints `Stopped. The partly created project is in <dir>; delete it before ru
 | `--skip-docker`                  | Do not start Docker (and so no migration or admin, unless `--database own`).      |
 | `--skip-install`, `--no-install` | Write files only; an unsupported Node only warns.                                 |
 | `--no-git`                       | No `git init` and no first commit.                                                |
-| `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the highest tag.       |
+| `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag. |
 | `--source <path>`                | Use a local GatoJS checkout instead of downloading one (development, CI).         |
 | `--cli-source <tgz>`             | The project's `gato-cli` from a packed tarball (`file:`), for CI.                 |
 | `--help`, `-h`                   | Print usage.                                                                      |
@@ -124,7 +136,8 @@ npx create-gato-app@latest my-app --source ../gatojs --yes --skip-install --no-g
 ## GitHub token
 
 `webamigos/gatojs` is public, so `create-gato-app` works without a token. Anonymous requests to the GitHub API are
-rate limited (60 per hour); a token raises the limit. `create-gato-app` sends a token from, in order:
+rate limited (60 per hour); a token raises the limit. A run makes three API calls before the download (the latest
+release, then `package.json` and `gato/gato.json` of that version), more only when it falls back to the tag list. `create-gato-app` sends a token from, in order:
 
 1. `GITHUB_TOKEN`,
 2. `GH_TOKEN`,
@@ -148,8 +161,8 @@ stderr, and are removed in create-gato-app 0.5.0. GatoJS versions before 0.60.0 
 
 ## Not yet
 
-The default GatoJS version still comes from the highest tag; choosing it from GitHub Releases filtered by `gatoFormat`
-(spec `docs/specs/2026-11-21-gato-cli-design.md` §5) comes later.
+The default GatoJS version comes from the latest release (or the highest tag); choosing it from GitHub Releases filtered
+by `gatoFormat` (spec `docs/specs/2026-11-21-gato-cli-design.md` §5) comes later.
 
 ## Development
 

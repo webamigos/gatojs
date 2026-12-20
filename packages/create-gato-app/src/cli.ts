@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
@@ -17,10 +17,10 @@ import {
   readKitPackageJson,
 } from "./source-engines.js";
 import { checkNodeVersion } from "./node-version.js";
-import { assertProjectName } from "./project-name.js";
+import { assertProjectName, projectNameProblem } from "./project-name.js";
 import { CancelledError, type Prompter } from "./questions.js";
-import type { Ui } from "./ui.js";
-import { runWizard } from "./wizard.js";
+import { InterruptedError, type Ui } from "./ui.js";
+import { INTERRUPTED_EXIT_CODE, runWizard } from "./wizard.js";
 
 export type CliDeps = {
   nodeVersion: string;
@@ -52,6 +52,24 @@ const FIRST_GATO_VERSION = "0.60.0";
 const FIRST_GATO_MINOR = 60;
 const CANCELLED =
   "Cancelled. Nothing was created. Run npx create-gato-app again to start over.";
+const STOPPED = "Stopped. Nothing was created.";
+const INTRO = "create-gato-app";
+const DEFAULT_PROJECT_DIRECTORY = "my-gato-app";
+
+function withSingleIntro(ui: Ui): Ui {
+  let shown = false;
+  return {
+    ...ui,
+    intro: (title) => {
+      if (!shown) {
+        shown = true;
+        ui.intro(title);
+      }
+    },
+  };
+}
+
+type ProjectArgs = CreateCliArgs & { target: string };
 
 class StopError extends Error {
   name = "StopError";
@@ -124,7 +142,7 @@ async function assertGatoLayout(
 
 function assertSupportedFormat(
   deps: CliDeps,
-  args: CreateCliArgs,
+  args: ProjectArgs,
   gatoVersion: string | null,
   gatoJson: unknown,
 ): void {
@@ -153,17 +171,53 @@ async function localGatoJson(sourceDir: string): Promise<unknown> {
   }
 }
 
+function notEmptyMessage(projectDir: string): string {
+  return `Directory ${projectDir} exists and is not empty; choose another name or empty it.`;
+}
+
 async function assertEmptyTarget(projectDir: string): Promise<void> {
   if (existsSync(projectDir) && (await readdir(projectDir)).length > 0) {
-    throw new StopError(
-      `Directory ${projectDir} exists and is not empty; choose another name or empty it.`,
-    );
+    throw new StopError(notEmptyMessage(projectDir));
   }
+}
+
+function directoryOf(answer: string): string {
+  return answer.trim() || DEFAULT_PROJECT_DIRECTORY;
+}
+
+function directoryProblem(cwd: string, answer: string): string | undefined {
+  const target = directoryOf(answer);
+  const nameProblem = projectNameProblem(cwd, target);
+  if (nameProblem !== null) {
+    return nameProblem;
+  }
+  const projectDir = resolve(cwd, target);
+  if (existsSync(projectDir) && readdirSync(projectDir).length > 0) {
+    return notEmptyMessage(projectDir);
+  }
+  return undefined;
+}
+
+async function targetOf(deps: CliDeps, args: CreateCliArgs): Promise<string> {
+  if (args.target !== null) {
+    return args.target;
+  }
+  if (args.yes || !deps.interactive) {
+    throw new StopError(`Missing project directory.\n${USAGE}`);
+  }
+  deps.ui.intro(INTRO);
+  const answer = await deps.prompter.text({
+    message: "Project directory",
+    defaultValue: DEFAULT_PROJECT_DIRECTORY,
+    placeholder: DEFAULT_PROJECT_DIRECTORY,
+    validate: (value) => directoryProblem(deps.cwd, value),
+  });
+  return directoryOf(answer);
 }
 
 async function downloadAndRun(
   deps: CliDeps,
-  args: CreateCliArgs,
+  args: ProjectArgs,
   projectDir: string,
   token: string | null,
   createdByRun: boolean,
@@ -184,16 +238,18 @@ async function downloadAndRun(
     version,
     await fetchKitGatoJsonIfReadable({ fetch: deps.fetch, token, version }),
   );
-  deps.log(`Downloading GatoJS v${version}…`);
+  deps.ui.intro(INTRO);
   const workDir = await deps.makeTempDir();
   try {
-    const kitDir = await downloadKit({
-      version,
-      token,
-      fetch: deps.fetch,
-      spawn: deps.spawn,
-      workDir,
-    });
+    const kitDir = await deps.ui.task(`Downloading GatoJS v${version}`, () =>
+      downloadKit({
+        version,
+        token,
+        fetch: deps.fetch,
+        spawn: deps.spawn,
+        workDir,
+      }),
+    );
     await assertGatoLayout(kitDir, version);
     return await runWizard(deps, args, kitDir, projectDir, createdByRun);
   } finally {
@@ -203,7 +259,7 @@ async function downloadAndRun(
 
 async function createFromDownload(
   deps: CliDeps,
-  args: CreateCliArgs,
+  args: ProjectArgs,
   projectDir: string,
   createdByRun: boolean,
 ): Promise<number> {
@@ -223,8 +279,16 @@ async function createFromDownload(
   }
 }
 
-async function create(deps: CliDeps, args: CreateCliArgs): Promise<number> {
-  assertSupportedGatoVersion(args.gatoVersion);
+async function create(
+  runDeps: CliDeps,
+  parsedArgs: CreateCliArgs,
+): Promise<number> {
+  const deps: CliDeps = { ...runDeps, ui: withSingleIntro(runDeps.ui) };
+  assertSupportedGatoVersion(parsedArgs.gatoVersion);
+  const args: ProjectArgs = {
+    ...parsedArgs,
+    target: await targetOf(deps, parsedArgs),
+  };
   assertProjectName(deps.cwd, args.target);
   const projectDir = resolve(deps.cwd, args.target);
   const createdByRun = !existsSync(projectDir);
@@ -239,6 +303,7 @@ async function create(deps: CliDeps, args: CreateCliArgs): Promise<number> {
   checkNode(deps, args, await readKitPackageJson(kitDir));
   assertSupportedFormat(deps, args, null, await localGatoJson(kitDir));
   await assertGatoLayout(kitDir, null);
+  deps.ui.intro(INTRO);
   return runWizard(deps, args, kitDir, projectDir, createdByRun);
 }
 
@@ -258,6 +323,10 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     if (error instanceof CancelledError) {
       deps.ui.outro(CANCELLED);
       return 1;
+    }
+    if (error instanceof InterruptedError) {
+      deps.error(STOPPED);
+      return INTERRUPTED_EXIT_CODE;
     }
     deps.error(error instanceof Error ? error.message : String(error));
     return 1;

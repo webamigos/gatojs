@@ -54,17 +54,45 @@ function tail(result: SpawnResult): string {
   return output.split("\n").slice(-OUTPUT_TAIL_LINES).join("\n");
 }
 
-async function runQuiet(
-  { deps, projectDir }: Context,
+async function spawnQuiet(
+  deps: CliDeps,
+  cwd: string,
   command: string,
   args: string[],
 ): Promise<SpawnResult> {
   try {
-    return await deps.spawn(command, args, { cwd: projectDir, stdio: "pipe" });
+    return await deps.spawn(command, args, { cwd, stdio: "pipe" });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     return { code: 127, stdout: "", stderr: detail };
   }
+}
+
+function runQuiet(
+  { deps, projectDir }: Context,
+  command: string,
+  args: string[],
+): Promise<SpawnResult> {
+  return spawnQuiet(deps, projectDir, command, args);
+}
+
+const DOCKER_NOT_FOUND =
+  "Docker not found (docker info failed): the database will not be started with Docker.";
+
+async function checkDockerBeforeQuestions(
+  deps: CliDeps,
+  args: CreateCliArgs,
+): Promise<boolean> {
+  if (!args.install || !args.docker || args.database === "own") {
+    return true;
+  }
+  // WHY: the project directory does not exist yet, so docker info runs in the current directory.
+  const info = await spawnQuiet(deps, deps.cwd, "docker", ["info"]);
+  if (info.code !== 0) {
+    deps.ui.warn(DOCKER_NOT_FOUND);
+    return false;
+  }
+  return true;
 }
 
 function envEntries(text: string): Record<string, string> {
@@ -406,12 +434,14 @@ async function setUp(
   kitDir: string,
 ): Promise<number> {
   const { deps, projectDir } = context;
+  const dockerAvailable = await checkDockerBeforeQuestions(deps, args);
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
     modules: await readSourceModules(kitDir),
     shippedLocales: await readShippedLocales(kitDir),
     prompter: deps.prompter,
+    dockerAvailable,
   });
   await assemble(context, args, kitDir, answers);
   const envText = await writeWizardEnv(context, answers);
@@ -520,7 +550,6 @@ export async function runWizard(
   projectDir: string,
   createdByRun: boolean,
 ): Promise<number> {
-  deps.ui.intro("create-gato-app");
   const context: Context = { deps, projectDir, dockerStarted: false };
   try {
     return await setUp(context, args, kitDir);

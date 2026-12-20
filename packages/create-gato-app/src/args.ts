@@ -25,7 +25,7 @@ export type DatabaseKind = "docker" | "own";
 
 export type CreateCliArgs = {
   kind: "create";
-  target: string;
+  target: string | null;
   gatoVersion: string | null;
   source: string | null;
   modules: string[] | null;
@@ -61,6 +61,7 @@ export const USAGE = [
   "",
   "Creates a GatoJS project: checks Node, downloads GatoJS, asks a few questions, assembles the project",
   "with gato-cli, writes .env (secrets, COMPOSE_PROJECT_NAME), starts Docker, installs, migrates and commits.",
+  "Without <dir> it asks for the project directory (default my-gato-app); --yes and runs without a terminal need <dir>.",
   "",
   "Answers (asked when missing, defaults with --yes):",
   '  --modules <a,b|none>         GatoJS modules besides the core ("none" or "" = core only)',
@@ -490,9 +491,6 @@ export function parseCliArgs(argv: string[]): CliArgs {
     }
   }
   const [target, unexpected] = positionals;
-  if (target === undefined || target === "") {
-    throw new Error(`Missing project directory.\n${USAGE}`);
-  }
   if (unexpected !== undefined) {
     throw new Error(`Unexpected argument: ${unexpected}`);
   }
@@ -512,7 +510,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     values.locales === undefined ? null : parseLocales(values.locales);
   const args: CreateCliArgs = {
     kind: "create",
-    target,
+    target: target || null,
     gatoVersion,
     source,
     modules: parseModules(values.modules),

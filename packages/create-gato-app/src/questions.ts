@@ -122,6 +122,7 @@ type Context = {
   prompter: Prompter;
   ask: boolean;
   ownDatabase: boolean;
+  dockerAvailable: boolean;
 };
 
 export function defaultDatabaseUrl(slug: string): string {
@@ -132,6 +133,7 @@ async function askDatabaseKind({
   args,
   prompter,
   ask,
+  dockerAvailable,
 }: Context): Promise<DatabaseKind> {
   if (args.database !== null) {
     return args.database;
@@ -149,7 +151,7 @@ async function askDatabaseKind({
       },
       { value: "own", label: "own", hint: "my own PostgreSQL, no Docker" },
     ],
-    initialValue: "docker",
+    initialValue: dockerAvailable ? "docker" : "own",
   });
 }
 
@@ -614,17 +616,20 @@ async function askSetup(context: Context): Promise<boolean> {
   if (context.ownDatabase) {
     return askOwnDatabaseSetup(context);
   }
-  const { args, prompter, ask } = context;
+  const { args, prompter, ask, dockerAvailable } = context;
   if (!args.install || !args.docker) {
     return false;
   }
-  if (args.setup || !ask) {
+  if (args.setup) {
     return true;
+  }
+  if (!ask) {
+    return dockerAvailable;
   }
   return prompter.confirm({
     message:
       "Start the database with Docker, run migrations and create the admin now?",
-    initialValue: true,
+    initialValue: dockerAvailable,
   });
 }
 
@@ -634,12 +639,14 @@ export async function collectAnswers(input: {
   modules: KitModule[];
   shippedLocales: string[];
   prompter: Prompter;
+  dockerAvailable: boolean;
 }): Promise<Answers> {
   const base: Context = {
     args: input.args,
     prompter: input.prompter,
     ask: !input.args.yes,
     ownDatabase: false,
+    dockerAvailable: input.dockerAvailable,
   };
   const modules = await askModules(base, input.modules);
   const { locales, defaultLocale } = await askLocales(
