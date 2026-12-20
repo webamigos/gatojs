@@ -1,6 +1,6 @@
 # create-gato-app: ask for the name, check Docker first, one API call for the version (DEV-1085)
 
-Status: in progress (branch `feat/dev-1085-wizard-start`, one PR to main). Task mode: strict.
+Status: done in one PR (branch `feat/dev-1085-wizard-start`). Task mode: strict.
 
 **Why (audit 2026-12-19).** `npx create-gato-app` without a directory prints "Missing project directory." plus the whole
 help and exits 1. The wizard asks "Start the database with Docker…?" (default yes) without knowing whether Docker is
