@@ -165,6 +165,8 @@ Config check (`role-config.test.ts`, and one `gatoConfigProblems` test proving t
 21. `modules.users.access.multiOrgRoles: ["office-admin"]` -> `modules.users.access.multiOrgRoles: office-admin is not a built-in role; module access uses built-in roles and a custom role passes through its base`.
 22. A test module `invoices` declaring `Invoices.Issue` -> `modules invoices: permission key Invoices.Issue is not <resource>.<action> in lowercase kebab-case`.
 23. Modules `billing` and `invoices` both declaring `invoices.*` keys -> `permission resource invoices is declared by more than one module: billing, invoices`.
+24a. `accountant.ownerOnly: "true"` (cast) or `false` -> `organizationRoles.accountant.ownerOnly: must be true or left out` (security review: a non-boolean would otherwise act as "not owner-only").
+24b. `project-roles.ts`: `roleNames(roleCatalog)` starts with `["owner", "admin", "member"]` and `isDeclaredRole(roleCatalog, "owner")` is `true`; built-in roles have `ownerOnly: false`.
 24. `applyGatoConfig(<shipped modules>, <config with problem 12>)` -> throws `GatoConfigError` whose `problems` contain the literal of behavior 12.
 
 ### Mutations to kill
@@ -179,6 +181,8 @@ Config check (`role-config.test.ts`, and one `gatoConfigProblems` test proving t
 - `> 20` written as `>= 20` -> behavior 19 plus a 20-role config with no problem.
 - Role name check in overrides removed -> behavior 20.
 - Resource ownership check removed -> behavior 23.
+
+Implementation notes (review round): `ProjectGatoConfig.organizationRoles[*].permissions` accepts `PermissionKey` or any string (an existing test passes a `GatoConfig` to `defineGatoConfig`), so an unknown key is caught by the config check at startup, not by the compiler. An undeclared stored role resolves to base `member` (`resolveMemberRole`) while `rolePermissions(catalog, <undeclared>)` is empty: T2 must use the resolved base (member's permissions), and pin it with a test.
 
 Done when: behaviors pass, `npm run verify` is green, no other module changes behavior (the existing `can-gato-config.test.ts` and `access-matrix.test.ts` pass unchanged).
 
