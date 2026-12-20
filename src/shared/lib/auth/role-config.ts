@@ -110,6 +110,9 @@ function roleProblems(
       config,
     ),
     ...labelProblems(`${path}.label`, role.label, projectLocales),
+    ...(role.ownerOnly === undefined || role.ownerOnly === true
+      ? []
+      : [`${path}.ownerOnly: must be true or left out`]),
   ];
 }
 
