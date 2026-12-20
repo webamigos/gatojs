@@ -9,22 +9,19 @@ import {
 } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
-const { requestState, intlState, F } = vi.hoisted(() => ({
+const { requestState, intlState, ROLES_OF_F } = vi.hoisted(() => ({
   requestState: { headers: new Headers() },
   intlState: {
     locale: "en" as "pl" | "en",
     failTranslations: false,
     translationCalls: 0,
   },
-  F: {
-    modules: {
-      uploads: { permissions: { "uploads.delete-others": ["owner"] } },
-    },
+  ROLES_OF_F: {
     organizationRoles: {
       accountant: {
         base: "member",
         label: { en: "Accountant", pl: "Księgowy" },
-        permissions: ["uploads.delete-others"],
+        permissions: [],
       },
       "office-admin": {
         base: "admin",
@@ -34,7 +31,7 @@ const { requestState, intlState, F } = vi.hoisted(() => ({
       "files-admin": {
         base: "admin",
         label: { en: "Files admin", pl: "Administrator plików" },
-        permissions: ["uploads.delete-others"],
+        permissions: [],
       },
       "trusted-admin": {
         base: "admin",
@@ -46,7 +43,7 @@ const { requestState, intlState, F } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/gato.config", () => ({ default: F }));
+vi.mock("@/gato.config", () => ({ default: ROLES_OF_F }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestState.headers),
 }));

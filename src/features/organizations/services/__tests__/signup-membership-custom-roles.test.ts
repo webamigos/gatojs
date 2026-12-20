@@ -1,22 +1,19 @@
 import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, F } = vi.hoisted(() => ({
+const { mockPrisma, ROLES_OF_F } = vi.hoisted(() => ({
   mockPrisma: {
     organization: { findFirst: vi.fn(), create: vi.fn() },
     invitation: { findFirst: vi.fn(), update: vi.fn() },
     member: { create: vi.fn() },
     $transaction: vi.fn(),
   },
-  F: {
-    modules: {
-      uploads: { permissions: { "uploads.delete-others": ["owner"] } },
-    },
+  ROLES_OF_F: {
     organizationRoles: {
       accountant: {
         base: "member",
         label: { en: "Accountant", pl: "Księgowy" },
-        permissions: ["uploads.delete-others"],
+        permissions: [],
       },
       "office-admin": {
         base: "admin",
@@ -26,7 +23,7 @@ const { mockPrisma, F } = vi.hoisted(() => ({
       "files-admin": {
         base: "admin",
         label: { en: "Files admin", pl: "Administrator plików" },
-        permissions: ["uploads.delete-others"],
+        permissions: [],
       },
       "trusted-admin": {
         base: "admin",
@@ -38,7 +35,7 @@ const { mockPrisma, F } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/gato.config", () => ({ default: F }));
+vi.mock("@/gato.config", () => ({ default: ROLES_OF_F }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 
 import {
