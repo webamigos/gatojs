@@ -12,7 +12,7 @@ Postgres servers could open the same data directory. The `predev` hint pointed t
 set and writes `COMPOSE_PROJECT_NAME=<slug>-local` to `.env` when it is not, so plain `docker compose` and `dev:local` always
 address the same containers and only one Postgres mounts `./volumes/postgres`.
 
-**Versions:** core patch (next free at merge). create-gato-app unchanged.
+**Versions:** core 0.76.6. create-gato-app unchanged.
 
 ## T1. dev:local reuses the project's Compose project and ports
 
