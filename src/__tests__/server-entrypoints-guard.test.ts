@@ -9,6 +9,8 @@ const SRC = join(process.cwd(), "src");
 const SESSION_GUARDS = new Set([
   "getOrgContext",
   "requireModuleAccess",
+  "requirePermission",
+  "checkPermission",
   "getAdminUserOrNull",
   "requireUser",
   "getCurrentUser",
@@ -321,7 +323,12 @@ type ServiceModeEvent = "orgContext" | "confirmation" | "prisma";
 
 const SERVICE_MODE_CONFIRMATION = "assertServiceModeConfirmed";
 
-const ORG_CONTEXT_SOURCES = new Set(["getOrgContext", "requireModuleAccess"]);
+const ORG_CONTEXT_SOURCES = new Set([
+  "getOrgContext",
+  "requireModuleAccess",
+  "requirePermission",
+  "checkPermission",
+]);
 
 function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
   return (
@@ -1679,5 +1686,129 @@ describe("punkty wejścia serwera w src", () => {
       (entry) => !isOfMissingFeature(entry),
     );
     expect(exported).toEqual(expect.arrayContaining(installedEntries));
+  });
+});
+
+describe("requirePermission and checkPermission as session guards", () => {
+  it('accepts a "use server" export that calls requirePermission, then assertServiceModeConfirmed, then Prisma', () => {
+    const source = [
+      '"use server";',
+      'import { requirePermission } from "@/shared/lib/auth/require-permission";',
+      "export async function issueInvoice(input, confirmation) {",
+      '  const context = await requirePermission("uploads.delete-others");',
+      "  assertServiceModeConfirmed(context, confirmation);",
+      "  return prisma.invoice.create({ data: { organizationId: context.organizationId } });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnguardedEntrypoints("a.ts", source, hasUseServerDirective),
+    ).toEqual([]);
+    expect(
+      findUnconfirmedServiceModeEntrypoints(
+        "a.ts",
+        source,
+        hasUseServerDirective,
+      ),
+    ).toEqual([]);
+  });
+
+  it('accepts a "use server" export that calls checkPermission, then assertServiceModeConfirmed, then Prisma', () => {
+    const source = [
+      '"use server";',
+      'import { checkPermission } from "@/shared/lib/auth/require-permission";',
+      "export async function issueInvoice(input, confirmation) {",
+      '  const context = await checkPermission("uploads.delete-others");',
+      "  assertServiceModeConfirmed(context, confirmation);",
+      "  return prisma.invoice.create({ data: { organizationId: context.organizationId } });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnguardedEntrypoints("a.ts", source, hasUseServerDirective),
+    ).toEqual([]);
+    expect(
+      findUnconfirmedServiceModeEntrypoints(
+        "a.ts",
+        source,
+        hasUseServerDirective,
+      ),
+    ).toEqual([]);
+  });
+
+  it("still flags a use server export that calls Prisma without any guard", () => {
+    const source = [
+      '"use server";',
+      "export async function issueInvoice(input) {",
+      "  return prisma.invoice.create({ data: input });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnguardedEntrypoints("a.ts", source, hasUseServerDirective),
+    ).toEqual(["a.ts#issueInvoice"]);
+  });
+
+  it("flags Prisma before requirePermission", () => {
+    const source = [
+      '"use server";',
+      "export async function issueInvoice(input, confirmation) {",
+      "  const rows = await prisma.invoice.findMany();",
+      '  await requirePermission("uploads.delete-others");',
+      "  return rows;",
+      "}",
+    ].join("\n");
+    expect(
+      findUnguardedEntrypoints("a.ts", source, hasUseServerDirective),
+    ).toEqual(["a.ts#issueInvoice"]);
+  });
+
+  it("flags requirePermission followed by Prisma without the service-mode confirmation", () => {
+    const source = [
+      '"use server";',
+      "export async function issueInvoice(input, confirmation) {",
+      '  const { organizationId } = await requirePermission("uploads.delete-others");',
+      "  return prisma.invoice.create({ data: { organizationId } });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnconfirmedServiceModeEntrypoints(
+        "a.ts",
+        source,
+        hasUseServerDirective,
+      ),
+    ).toEqual(["a.ts#issueInvoice"]);
+  });
+
+  it("flags checkPermission followed by Prisma without the service-mode confirmation", () => {
+    const source = [
+      '"use server";',
+      "export async function issueInvoice(input, confirmation) {",
+      '  const context = await checkPermission("uploads.delete-others");',
+      "  return prisma.invoice.create({ data: { organizationId: context.organizationId } });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnconfirmedServiceModeEntrypoints(
+        "a.ts",
+        source,
+        hasUseServerDirective,
+      ),
+    ).toEqual(["a.ts#issueInvoice"]);
+  });
+
+  it("flags requirePermission under an import alias without the service-mode confirmation", () => {
+    const source = [
+      '"use server";',
+      'import { requirePermission as allow } from "@/shared/lib/auth/require-permission";',
+      "export async function issueInvoice(input, confirmation) {",
+      '  const { organizationId } = await allow("uploads.delete-others");',
+      "  return prisma.invoice.create({ data: { organizationId } });",
+      "}",
+    ].join("\n");
+    expect(
+      findUnconfirmedServiceModeEntrypoints(
+        "a.ts",
+        source,
+        hasUseServerDirective,
+      ),
+    ).toEqual(["a.ts#issueInvoice"]);
   });
 });

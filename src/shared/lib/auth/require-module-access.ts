@@ -14,7 +14,7 @@ import {
   type ModuleDecision,
 } from "./permissions";
 
-async function resolveOrgContext(): Promise<OrgContext> {
+export async function resolveOrgContext(): Promise<OrgContext> {
   try {
     return await getOrgContext();
   } catch (error) {

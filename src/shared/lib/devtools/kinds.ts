@@ -97,7 +97,12 @@ export interface ContextEntryData {
 
 export interface PermissionEntryData {
   source:
-    "can" | "canAccessModule" | "requireModuleAccess" | "checkModuleAccess";
+    | "can"
+    | "canAccessModule"
+    | "requireModuleAccess"
+    | "checkModuleAccess"
+    | "requirePermission"
+    | "checkPermission";
   key: string;
   userRole: string;
   orgRole: string | null;

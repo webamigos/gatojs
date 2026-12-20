@@ -1,5 +1,12 @@
+import type { PermissionKey } from "@/extension-points.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
+
+function declaredKey(key: string): PermissionKey {
+  return key as PermissionKey;
+}
+
+export const DELETE_OTHERS = declaredKey("uploads.delete-others");
 
 export const F: GatoConfig = {
   modules: { uploads: { permissions: { "uploads.delete-others": ["owner"] } } },
