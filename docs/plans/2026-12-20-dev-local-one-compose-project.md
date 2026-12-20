@@ -1,6 +1,6 @@
 # dev:local and predev share the project's Compose project (DEV-1083)
 
-Status: in progress (branch `fix/dev-1083-dev-local-compose`, one PR to main). Task mode: strict.
+Status: done in one PR (branch `fix/dev-1083-dev-local-compose`). Task mode: strict.
 
 **Why (audit 2026-12-19).** A project created by the wizard runs its containers under `COMPOSE_PROJECT_NAME` from `.env`
 (ports 5432/1025/8025 unless the wizard moved them). `npm run dev:local` always uses the Compose project `<slug>-local` with
