@@ -20,6 +20,8 @@ is not running (invitations and password resets fail silently), and the `predev`
   also with `--skip-docker` (still needs install). `--skip-docker` alone keeps today's meaning.
 - `validate.ts`: `databaseUrlError(value: string): string | null` — `null` for a URL whose protocol is `postgres:` or
   `postgresql:`, with a host and a non-empty database path; else `expected a postgresql:// URL with a host and a database name`.
+  The URL goes unquoted into `.env`, so a URL containing whitespace, `"`, `'`, `\`, `#`, `$` or a backtick is refused with
+  `percent-encode special characters in the URL (for example $ as %24, # as %23)` (checked before the shape).
 - `questions.ts`: `Answers.database: { kind: "docker" } | { kind: "own"; url: string }`, asked before the mail question:
   - `askDatabase`: from the flags; else with `--skip-docker` or without install → `{ kind: "docker" }` (nothing starts, as
     today); else not asking (`--yes`) → docker; else a select `Database` with options `docker` ("PostgreSQL, mailpit and
@@ -54,7 +56,10 @@ is not running (invitations and password resets fail silently), and the `predev`
    `["app", "--database", "mysql"]` → throws `--database: use docker or own`; `--database-url http://x/app` → throws the URL message;
    `["app", "--database", "own", "--skip-docker", "--setup"]` → no error.
 2. `databaseUrlError`: `postgresql://localhost:5432/app` → null; `postgres://u@h/app` → null;
-   `postgresql://localhost:5432/` → message; `postgresql:///app` → message; `mysql://h/app` → message; `nonsense` → message.
+   `postgresql://localhost:5432/` → message; `postgresql:///app` → message; `mysql://h/app` → message; `nonsense` → message;
+   `postgresql://u:pa$s@h/app`, `postgresql://h/app#x`, `postgresql://h/app name` (and each of the other refused characters)
+   → the percent-encode message; `postgresql://u:pa%24s@h/app` → null. Prompt answers are trimmed (`" <url> "` is valid and
+   stored without the spaces; `"   "` takes the default); the same for the Redis prompt.
 3. Fake prompter, slug `my-app`, database `own`, URL left empty → `Answers.database` is
    `{ kind: "own", url: "postgresql://postgres:postgres@localhost:5432/my_app" }`; the mail select's `initialValue` is `console`.
 4. `--yes --database own` → mail `{ provider: "console" }`, `setup: true`; `--yes` alone → `{ kind: "docker" }` and mail smtp mailpit (today).
