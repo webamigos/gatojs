@@ -14,8 +14,8 @@ and looks the membership up again. Admin pages add a third authoritative read th
 
 ## Decision (ADR-109)
 
-- Memoize per request with React `cache()`, which Next.js scopes to one request (one RSC render, one server
-  action including the render that follows it). Nothing is stored at module level, so nothing is shared across
+- Memoize per request with React `cache()`, which Next.js scopes to one RSC render (a server action runs outside a Flight
+  request, so nothing is memoized during an action; see ADR-109). Nothing is stored at module level, so nothing is shared across
   requests or users. Outside a request scope (route handlers, scripts, the worker, tests without a scope)
   React's `cache` does not memoize, so behaviour there is exactly today's.
 - Still authoritative: the memoized read keeps `disableCookieCache: true`.
@@ -96,3 +96,12 @@ command's `forgetRequestAuth()` call removed or moved before the write; the `cat
 `npm run verify`; `npm run test:integration` (org-context integration tests, own containers);
 `npm run test:mutation:task` on `request-auth.ts`, `org-context.ts`, `helpers.ts` and the two commands;
 `gato-security-review` on the diff; a dev console check that `GET /en/users` shows each of the four queries once.
+
+## Review round (security review and mutation run)
+
+- The organization switch is server-side too: `enter-organization-command.ts` writes `session.activeOrganizationId`
+  with Prisma; it now reads through `readAuthoritativeSession()` and calls `forgetRequestAuth()` after the write.
+  The architecture test also flags Prisma session writes that may set `activeOrganizationId` or `impersonatedBy`.
+- `accept-invitation-command.ts` forgets after any resolved `acceptInvitation` (also the ACCEPT_FAILED side path).
+- The generation is an opaque `Symbol()` key (no arithmetic, so no equivalent `+= 1 → -= 1` mutant).
+- Server actions are not memoized (Next 16.5); the `forgetRequestAuth()` calls are a defence, documented in ADR-109.

@@ -5,11 +5,11 @@ type AuthoritativeSession = Awaited<
   ReturnType<typeof import("@/shared/lib/auth").auth.api.getSession>
 >;
 
-const requestAuthState = cache(() => ({ generation: 0 }));
+const requestAuthState = cache(() => ({ key: Symbol() }));
 
 async function readSessionOnce(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generation is the cache key
-  _generation: number,
+  _generation: symbol,
 ): Promise<AuthoritativeSession> {
   const requestHeaders = await headers();
   const { auth } = await import("@/shared/lib/auth");
@@ -22,12 +22,12 @@ async function readSessionOnce(
 
 const readOnce = cache(readSessionOnce);
 
-export function requestAuthGeneration(): number {
-  return requestAuthState().generation;
+export function requestAuthGeneration(): symbol {
+  return requestAuthState().key;
 }
 
 export function forgetRequestAuth(): void {
-  requestAuthState().generation += 1;
+  requestAuthState().key = Symbol();
 }
 
 export function readAuthoritativeSession(): Promise<AuthoritativeSession> {

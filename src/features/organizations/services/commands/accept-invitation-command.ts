@@ -61,6 +61,7 @@ async function acceptInvitation(
       headers: requestHeaders,
       body: { invitationId },
     });
+    forgetRequestAuth();
     const acceptedOrganizationId = accepted?.invitation?.organizationId;
     if (!acceptedOrganizationId) {
       return failure(ACCEPT_FAILED);

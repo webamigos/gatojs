@@ -1,9 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { trackAudit } from "@/shared/lib/audit";
+import {
+  forgetRequestAuth,
+  readAuthoritativeSession,
+} from "@/shared/lib/auth/request-auth";
 import { toUserRole } from "@/shared/lib/auth/roles";
 import {
   failure,
@@ -31,11 +34,7 @@ async function enterOrganization(
     if (!parsed.success) {
       return failure(NO_ACCESS);
     }
-    const { auth } = await import("@/shared/lib/auth");
-    const session = await auth.api.getSession({
-      headers: await headers(),
-      query: { disableCookieCache: true },
-    });
+    const session = await readAuthoritativeSession();
     if (!session?.user) {
       return failure(NO_ACCESS);
     }
@@ -51,10 +50,14 @@ async function enterOrganization(
       where: { organizationId: parsed.data, userId: session.user.id },
       select: { id: true },
     });
-    await prisma.session.update({
-      where: { id: session.session.id },
-      data: { activeOrganizationId: parsed.data },
-    });
+    try {
+      await prisma.session.update({
+        where: { id: session.session.id },
+        data: { activeOrganizationId: parsed.data },
+      });
+    } finally {
+      forgetRequestAuth();
+    }
     if (membership === null) {
       await trackAudit({
         organizationId: parsed.data,

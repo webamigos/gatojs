@@ -92,7 +92,7 @@ export function getOrgContext(): Promise<OrgContext> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generation is the cache key
-const resolveOnce = cache(async (_generation: number): Promise<OrgContext> => {
+const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
   const session = await readAuthoritativeSession();
   if (!session?.user) {
     return redirect({ href: "/sign-in", locale: await getLocale() });
