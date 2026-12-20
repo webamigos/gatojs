@@ -501,9 +501,21 @@ describe("orgRoleGuardPlugin under F: undeclared roles", () => {
 });
 
 describe("orgRoleGuardPlugin under F: session and database", () => {
-  it("leaves a request without a session to better-auth", async () => {
-    await expectPasses(INVITE, invite("member"), null);
-  });
+  it.each([
+    [INVITE, invite("member")],
+    [UPDATE_ROLE, update(MEMBERS.memberA, "member")],
+  ])(
+    "refuses %s without a session with 401 before any database read",
+    async (path, body) => {
+      guardDatabase.reads = 0;
+
+      const error = await guardRejection(path, body, null);
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({ statusCode: 401 });
+      expect(guardDatabase.reads).toBe(0);
+    },
+  );
 
   it("does not let a failing membership read through", async () => {
     guardDatabase.failing = true;
@@ -523,5 +535,185 @@ describe("orgRoleGuardPlugin under F: session and database", () => {
         inA(USERS.ownerA),
       ),
     ).rejects.toThrow();
+  });
+});
+
+const IN_A_DAY = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+function storeInvitation(input: {
+  organizationId: string;
+  email: string;
+  role: string;
+}): void {
+  guardDatabase.invitations.push({
+    id: testId(`guard-invitation-${input.organizationId}-${input.role}`),
+    organizationId: input.organizationId,
+    email: input.email,
+    role: input.role,
+    status: "pending",
+    expiresAt: IN_A_DAY(),
+    inviterId: USERS.ownerA,
+  });
+}
+
+describe("orgRoleGuardPlugin under F: invite-member with resend", () => {
+  it.each(["trusted-admin", "files-admin"])(
+    "refuses an admin resending member when the pending invitation stores %s",
+    async (stored) => {
+      storeInvitation({
+        organizationId: ORG_A,
+        email: "invitee@example.com",
+        role: stored,
+      });
+
+      await expectNotAssignable(
+        INVITE,
+        { email: "invitee@example.com", role: "member", resend: true },
+        inA(USERS.adminA),
+      );
+    },
+  );
+
+  it("refuses the resend when the email differs from the stored one only in case", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "trusted-admin",
+    });
+
+    await expectNotAssignable(
+      INVITE,
+      { email: "Invitee@Example.com", role: "member", resend: true },
+      inA(USERS.adminA),
+    );
+  });
+
+  it("lets an admin resend when the pending invitation stores office-admin", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "office-admin",
+    });
+
+    await expectPasses(
+      INVITE,
+      { email: "invitee@example.com", role: "member", resend: true },
+      inA(USERS.adminA),
+    );
+  });
+
+  it("lets the owner resend a pending trusted-admin invitation", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "trusted-admin",
+    });
+
+    await expectPasses(
+      INVITE,
+      { email: "invitee@example.com", role: "member", resend: true },
+      inA(USERS.ownerA),
+    );
+  });
+
+  it("ignores a pending trusted-admin invitation for the same email in another organization", async () => {
+    storeInvitation({
+      organizationId: ORG_B,
+      email: "invitee@example.com",
+      role: "trusted-admin",
+    });
+
+    await expectPasses(
+      INVITE,
+      { email: "invitee@example.com", role: "member", resend: true },
+      inA(USERS.adminA),
+    );
+  });
+
+  it("still refuses a requested role the admin cannot assign when the stored one is assignable", async () => {
+    storeInvitation({
+      organizationId: ORG_A,
+      email: "invitee@example.com",
+      role: "member",
+    });
+
+    await expectNotAssignable(
+      INVITE,
+      { email: "invitee@example.com", role: "accountant", resend: true },
+      inA(USERS.adminA),
+    );
+  });
+});
+
+describe("orgRoleGuardPlugin under F: shapes of organizationId in the body", () => {
+  it.each([
+    ["an empty string", ""],
+    ["null", null],
+  ])(
+    "decides %s in the active organization, where the admin may invite office-admin",
+    async (_label, organizationId) => {
+      await expectPasses(
+        INVITE,
+        invite("office-admin", { organizationId }),
+        inA(USERS.adminA),
+      );
+    },
+  );
+
+  it.each([
+    ["an empty string", ""],
+    ["null", null],
+  ])(
+    "decides %s in the active organization, where a member may not invite",
+    async (_label, organizationId) => {
+      await expectNotAssignable(
+        INVITE,
+        invite("member", { organizationId }),
+        sessionOf(USERS.adminInBMemberInA, ORG_A),
+      );
+    },
+  );
+
+  it.each([
+    ["a number", 42],
+    ["an object", {}],
+    ["a list", [ORG_A]],
+    ["true", true],
+  ])(
+    "refuses %s as organizationId with 403 ROLE_NOT_ASSIGNABLE",
+    async (_label, organizationId) => {
+      await expectNotAssignable(
+        INVITE,
+        invite("office-admin", { organizationId }),
+        inA(USERS.adminA),
+      );
+      await expectNotAssignable(
+        UPDATE_ROLE,
+        update(MEMBERS.memberA, "office-admin", { organizationId }),
+        inA(USERS.adminA),
+      );
+    },
+  );
+
+  it("refuses a non-string organizationId even for the owner", async () => {
+    await expectNotAssignable(
+      INVITE,
+      invite("member", { organizationId: 42 }),
+      inA(USERS.ownerA),
+    );
+  });
+});
+
+describe("orgRoleGuardPlugin under F: update-member-role without a usable memberId", () => {
+  it.each([
+    ["an empty memberId", ""],
+    ["a missing memberId", undefined],
+    ["a numeric memberId", 7],
+  ])("refuses %s with 403 ROLE_NOT_ASSIGNABLE", async (_label, memberId) => {
+    await expectNotAssignable(
+      UPDATE_ROLE,
+      { memberId, role: "member" },
+      inA(USERS.ownerA),
+    );
   });
 });

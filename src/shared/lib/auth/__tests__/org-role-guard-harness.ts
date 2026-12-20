@@ -26,16 +26,30 @@ interface Hook {
   handler: (ctx: Record<string, unknown>) => Promise<unknown>;
 }
 
+export interface StoredInvitation {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: string;
+  status: string;
+  expiresAt: Date;
+  inviterId: string;
+}
+
 export const guardDatabase = {
   members: [] as StoredMember[],
   organizations: [] as Array<{ id: string; name: string; slug: string }>,
+  invitations: [] as StoredInvitation[],
   failing: false,
+  reads: 0,
 };
 
 export function resetGuardDatabase(): void {
   guardDatabase.members = [];
   guardDatabase.organizations = [];
+  guardDatabase.invitations = [];
   guardDatabase.failing = false;
+  guardDatabase.reads = 0;
 }
 
 function tableOf(model: string): Row[] {
@@ -45,13 +59,57 @@ function tableOf(model: string): Row[] {
   if (model === "organization" || model === "organizations") {
     return guardDatabase.organizations as unknown as Row[];
   }
+  if (model === "invitation" || model === "invitations") {
+    return guardDatabase.invitations as unknown as Row[];
+  }
   return [];
 }
 
 function assertReachable(): void {
+  guardDatabase.reads += 1;
   if (guardDatabase.failing) {
     throw new Error("database unavailable");
   }
+}
+
+function compare(actual: unknown, expected: unknown): number {
+  const left = actual instanceof Date ? actual.getTime() : Number(actual);
+  const right =
+    expected instanceof Date ? expected.getTime() : Number(expected);
+  return left - right;
+}
+
+function matchesCondition(
+  actual: unknown,
+  condition: Record<string, unknown>,
+): boolean {
+  const insensitive = condition.mode === "insensitive";
+  const normalize = (value: unknown) =>
+    insensitive && typeof value === "string" ? value.toLowerCase() : value;
+  return Object.entries(condition).every(([operator, expected]) => {
+    switch (operator) {
+      case "mode":
+        return true;
+      case "equals":
+        return normalize(actual) === normalize(expected);
+      case "in":
+        return (expected as unknown[])
+          .map(normalize)
+          .includes(normalize(actual));
+      case "not":
+        return normalize(actual) !== normalize(expected);
+      case "gt":
+        return compare(actual, expected) > 0;
+      case "gte":
+        return compare(actual, expected) >= 0;
+      case "lt":
+        return compare(actual, expected) < 0;
+      case "lte":
+        return compare(actual, expected) <= 0;
+      default:
+        throw new Error(`unsupported condition ${operator}`);
+    }
+  });
 }
 
 function matchesClause(row: Row, clause: AdapterWhere): boolean {
@@ -65,6 +123,14 @@ function matchesClause(row: Row, clause: AdapterWhere): boolean {
       return Array.isArray(clause.value) && clause.value.includes(actual);
     case "not_in":
       return Array.isArray(clause.value) && !clause.value.includes(actual);
+    case "gt":
+      return compare(actual, clause.value) > 0;
+    case "gte":
+      return compare(actual, clause.value) >= 0;
+    case "lt":
+      return compare(actual, clause.value) < 0;
+    case "lte":
+      return compare(actual, clause.value) <= 0;
     default:
       throw new Error(`unsupported operator ${clause.operator}`);
   }
@@ -83,22 +149,11 @@ function matchesAdapterWhere(row: Row, where: AdapterWhere[] = []): boolean {
 }
 
 function matchesPrismaValue(actual: unknown, expected: unknown): boolean {
+  if (expected instanceof Date) {
+    return actual instanceof Date && actual.getTime() === expected.getTime();
+  }
   if (typeof expected === "object" && expected !== null) {
-    const condition = expected as {
-      equals?: unknown;
-      in?: unknown[];
-      not?: unknown;
-    };
-    if ("equals" in condition) {
-      return actual === condition.equals;
-    }
-    if ("in" in condition) {
-      return (condition.in ?? []).includes(actual);
-    }
-    if ("not" in condition) {
-      return actual !== condition.not;
-    }
-    throw new Error(`unsupported condition ${JSON.stringify(expected)}`);
+    return matchesCondition(actual, expected as Record<string, unknown>);
   }
   return actual === expected;
 }
@@ -204,6 +259,7 @@ function prismaModel(model: string) {
 export const fakePrisma = {
   member: prismaModel("member"),
   organization: prismaModel("organization"),
+  invitation: prismaModel("invitation"),
 };
 
 export const INVITE = "/organization/invite-member";

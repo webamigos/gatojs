@@ -5,7 +5,8 @@ import {
   decideRoleAssignment,
   type RoleAssignmentActor,
 } from "../role-assignment";
-import type { RoleCatalog } from "../role-catalog";
+import organizationsModule from "@/features/organizations/module";
+import { buildRoleCatalog, type RoleCatalog } from "../role-catalog";
 import type { UserRole } from "../roles";
 import {
   catalogUnderF,
@@ -514,4 +515,44 @@ describe("decideRoleAssignment and assignableRoles agree", () => {
       }
     },
   );
+});
+
+function catalogWhereMemberHoldsMore(): RoleCatalog {
+  return buildRoleCatalog({
+    config: {},
+    modules: [
+      organizationsModule,
+      {
+        key: "notes",
+        nav: [],
+        routePrefixes: [],
+        permissions: {
+          "notes.write-own": {
+            defaultRoles: ["member"],
+            labelKey: "permission-write-own",
+          },
+        },
+      },
+    ],
+  });
+}
+
+describe("decideRoleAssignment when member holds a permission admin lacks", () => {
+  it("lets an organization admin invite as admin", () => {
+    expect(decide(ADMIN, "admin", null, catalogWhereMemberHoldsMore())).toEqual(
+      ALLOWED,
+    );
+  });
+
+  it("lists admin as assignable for an organization admin inviting", () => {
+    expect(assignable(ADMIN, null, catalogWhereMemberHoldsMore())).toContain(
+      "admin",
+    );
+  });
+
+  it("still refuses owner for the owner", () => {
+    expect(decide(OWNER, "owner", null, catalogWhereMemberHoldsMore())).toEqual(
+      NOT_ASSIGNABLE,
+    );
+  });
 });

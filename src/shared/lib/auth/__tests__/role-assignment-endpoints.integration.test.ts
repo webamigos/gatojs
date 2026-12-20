@@ -527,3 +527,148 @@ describe("role assignment isolation between organizations", () => {
     ]);
   });
 });
+
+async function pendingInvitation(
+  organizationId: string,
+  email: string,
+  role: string,
+) {
+  return prisma.invitation.create({
+    data: {
+      organizationId,
+      inviterId: world.owner.userId,
+      email,
+      role,
+      status: "pending",
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+    select: { id: true, expiresAt: true },
+  });
+}
+
+async function invitationState(id: string) {
+  return prisma.invitation.findUniqueOrThrow({
+    where: { id },
+    select: { role: true, status: true, expiresAt: true },
+  });
+}
+
+describe("invite-member with resend under F on real better-auth", () => {
+  it.each(["trusted-admin", "files-admin"])(
+    "refuses an admin resending member for a pending %s invitation with 403 and leaves it untouched",
+    async (stored) => {
+      const pending = await pendingInvitation(
+        world.orgA.id,
+        "invitee@example.com",
+        stored,
+      );
+
+      const response = await invite(world.admin, {
+        email: "invitee@example.com",
+        role: "member",
+        resend: true,
+      });
+
+      expect(response.status).toBe(403);
+      expect(response.body).toMatchObject({ code: "ROLE_NOT_ASSIGNABLE" });
+      expect(await invitationState(pending.id)).toEqual({
+        role: stored,
+        status: "pending",
+        expiresAt: pending.expiresAt,
+      });
+    },
+  );
+
+  it("lets an admin resend a pending office-admin invitation", async () => {
+    const pending = await pendingInvitation(
+      world.orgA.id,
+      "invitee@example.com",
+      "office-admin",
+    );
+
+    const response = await invite(world.admin, {
+      email: "invitee@example.com",
+      role: "member",
+      resend: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await invitationState(pending.id)).toMatchObject({
+      role: "office-admin",
+      status: "pending",
+    });
+  });
+
+  it("lets the owner resend a pending trusted-admin invitation", async () => {
+    await pendingInvitation(
+      world.orgA.id,
+      "invitee@example.com",
+      "trusted-admin",
+    );
+
+    const response = await invite(world.owner, {
+      email: "invitee@example.com",
+      role: "member",
+      resend: true,
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("lets an admin of A resend member when the trusted-admin invitation for that email is in B", async () => {
+    await pendingInvitation(
+      world.orgB.id,
+      "invitee@example.com",
+      "trusted-admin",
+    );
+
+    const response = await invite(world.admin, {
+      email: "invitee@example.com",
+      role: "member",
+      resend: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(
+      await prisma.invitation.findMany({
+        where: { email: "invitee@example.com" },
+        select: { organizationId: true, role: true },
+        orderBy: { role: "asc" },
+      }),
+    ).toEqual([
+      { organizationId: world.orgA.id, role: "member" },
+      { organizationId: world.orgB.id, role: "trusted-admin" },
+    ]);
+  });
+});
+
+describe("malformed organizationId and memberId on real better-auth", () => {
+  it.each([
+    ["an empty string", ""],
+    ["a number", 42],
+    ["an object", {}],
+  ])(
+    "refuses %s as organizationId and stores no invitation",
+    async (_label, organizationId) => {
+      const response = await invite(world.admin, {
+        email: "new@example.com",
+        role: "office-admin",
+        organizationId,
+      });
+
+      expect([400, 403]).toContain(response.status);
+      expect(await invitationRows()).toEqual([]);
+    },
+  );
+
+  it("refuses an empty memberId and changes no role", async () => {
+    const response = await updateRole(world.owner, {
+      memberId: "",
+      role: "office-admin",
+    });
+
+    expect([400, 403]).toContain(response.status);
+    expect(await storedRole(world.target.memberId)).toBe("member");
+    expect(roleChangedEvents()).toEqual([]);
+  });
+});

@@ -50,7 +50,7 @@ const hooksOf = guardHooksOf;
 const matching = matchingGuardHooks;
 
 async function runGuard(path: string, body: unknown): Promise<void> {
-  expect(matching("before", path).length).toBeGreaterThan(0);
+  expect(matching("before", path)).toHaveLength(1);
   await runGuardAs(path, body, OWNER_SESSION);
 }
 
@@ -63,9 +63,12 @@ describe("orgRoleGuardPlugin: identity and matchers", () => {
     expect(orgRoleGuardPlugin.id).toBe("gato-org-role-guard");
   });
 
-  it.each([INVITE, UPDATE_ROLE])("has a before hook for %s", (path) => {
-    expect(matching("before", path).length).toBeGreaterThan(0);
-  });
+  it.each([INVITE, UPDATE_ROLE])(
+    "has exactly one before hook for %s",
+    (path) => {
+      expect(matching("before", path)).toHaveLength(1);
+    },
+  );
 
   it.each([
     "/organization/create",
@@ -130,6 +133,28 @@ describe("orgRoleGuardPlugin: the owner assigns a built-in role", () => {
   );
 });
 
+describe("orgRoleGuardPlugin: a request without a session", () => {
+  it.each([
+    [INVITE, "member"],
+    [UPDATE_ROLE, "member"],
+  ])(
+    "%s with role %j is refused with 401 before any database read",
+    async (path, role) => {
+      guardDatabase.reads = 0;
+
+      const error = await guardRejection(
+        path,
+        { email: "nowy@a.example", memberId: MEMBER_ID, role },
+        null,
+      );
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({ statusCode: 401 });
+      expect(guardDatabase.reads).toBe(0);
+    },
+  );
+});
+
 describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
   it.each([
     ["the list admin+member", { role: ["admin", "member"] }],
@@ -178,6 +203,30 @@ describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
       ),
     ).rejects.toBeInstanceOf(APIError);
   });
+
+  it.each([
+    [INVITE, ["admin", "member"]],
+    [INVITE, "boss"],
+    [UPDATE_ROLE, "admin,member"],
+    [UPDATE_ROLE, "boss"],
+  ])(
+    "%s with the undeclared role %j is rejected before any database read",
+    async (path, role) => {
+      guardDatabase.reads = 0;
+
+      const error = await rejection(path, {
+        email: "nowy@a.example",
+        memberId: MEMBER_ID,
+        role,
+      });
+
+      expect(error).toMatchObject({
+        statusCode: 400,
+        body: { code: "INVALID_ORGANIZATION_ROLE" },
+      });
+      expect(guardDatabase.reads).toBe(0);
+    },
+  );
 
   test.prop([
     fc.oneof(
