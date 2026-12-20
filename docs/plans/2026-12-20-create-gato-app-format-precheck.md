@@ -18,7 +18,9 @@ gato-cli@latest) …" — wrong advice (there is no project yet), and only after
   - `formatRefusal(input: { gatoVersion: string | null; format: number; packageVersion: string; target: string }): string | null`
     — `null` when supported, else the message below.
 - `github.ts`: `gatoJsonUrl(version)` = `https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v<version>`
-  and `fetchKitGatoJson({ fetch, token, version })` (same decoding and errors as `fetchKitPackageJson`, "gato/gato.json of GatoJS v<version>").
+  and `fetchKitGatoJsonIfReadable({ fetch, token, version })`: `null` on a 404 or an unreadable body; any other
+  non-ok status throws the same HTTP error as `fetchKitPackageJson` ("GitHub returned 500 for gato/gato.json of
+  GatoJS v<version>."); a 401 with a token raises `GitHubTokenRejectedError` (the retry without a token applies).
 - `cli.ts` `downloadAndRun`: after resolving the version and the Node check, before "Downloading GatoJS v…", fetch
   `gato/gato.json`; if `formatRefusal` returns a message, throw a `StopError` with it (exit code non-zero, nothing
   downloaded, no temp dir made). With `--source <path>`, read `<path>/gato/gato.json` and apply the same check before the wizard
@@ -44,6 +46,7 @@ Message (literal):
 7. `gato/gato.json` request answers 404 or a non-JSON body: the run proceeds to the download (no refusal from this check).
 8. `--source <dir>` whose `gato/gato.json` has `gatoFormat: 99`: exit code 1 with the source message; the wizard is not started.
 9. Repository test: `SUPPORTED_GATO_FORMATS` in create-gato-app equals the one in `packages/gato-cli/src/source/format.ts`.
+11. A 500 (or a 403 without a token) on `gato/gato.json`: exit 1 with `GitHub returned 500 for gato/gato.json of GatoJS v0.120.1.`, no tarball, no temp dir.
 10. `gatoJsonUrl("0.121.1")` → `https://api.github.com/repos/webamigos/gatojs/contents/gato/gato.json?ref=v0.121.1`.
 
 ### Mutations to kill
