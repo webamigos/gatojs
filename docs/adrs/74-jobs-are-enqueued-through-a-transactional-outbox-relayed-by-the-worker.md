@@ -85,5 +85,6 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
   `admin:create` script, `jobs.failed`) keep the gap: their insert happens after the commit, so a crash in between loses
   it, and a failed insert is only logged.
 - `users.invite` keeps the gap too: both its events follow a better-auth write that has already committed.
-- An `emit` without `tx` also keeps the gap. That includes the admin `users.*` commands until task T3 of the same plan
-  converts them.
+- An `emit` without `tx` also keeps the gap. That includes `users.send-password-reset`, which has no write of its
+  own to join. Since task T3 of the same plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`,
+  `users.set-role` and the `admin:remove` script pass `tx` and enqueue in their write's transaction.

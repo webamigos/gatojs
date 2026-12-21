@@ -54,7 +54,7 @@
     },
     "users.removed": {
       "stability": "stable",
-      "description": "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin"
+      "description": "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script)"
     },
     "users.role-changed": {
       "stability": "stable",

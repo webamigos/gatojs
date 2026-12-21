@@ -71,12 +71,22 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
     );
   }
 
+  let deliverAfterCommit: () => Promise<void> = async () => undefined;
   const { outcome, organizationIds } = await applyRemove({
     userId: user.id,
     readRole: user.role,
     now: new Date(),
     actorIsSuperadmin: true,
     targetIsGlobalAdmin: isGlobalAdmin(user.role),
+    onApplied: async (tx) => {
+      const { afterCommit } = await emitEvent(
+        { organizationId: null, actorUserId: null },
+        "users.removed",
+        { userId: user.id },
+        { tx },
+      );
+      deliverAfterCommit = afterCommit;
+    },
   });
   if (outcome === "last-admin") {
     throw new AdminRemoveError(messages.errors["last-admin"]);
@@ -89,9 +99,5 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
   }
 
   await auditRemoval(user.id, organizationIds);
-  await emitEvent(
-    { organizationId: null, actorUserId: null },
-    "users.removed",
-    { userId: user.id },
-  );
+  await deliverAfterCommit();
 }

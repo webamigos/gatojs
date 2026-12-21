@@ -85,7 +85,7 @@ export const extensionPoints = {
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
     { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin" },
-    { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin" },
+    { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script)" },
     { key: "users.role-changed", module: "users", stability: "stable", description: "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin" },
