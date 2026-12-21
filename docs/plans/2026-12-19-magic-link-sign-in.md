@@ -333,14 +333,14 @@ Seams:
 
 Overlay build (`npm run test:e2e:gato`), project `core-auth` (`AUTH_PUBLIC_SIGNUP=false`, the fixture module declares required sign-up fields):
 
-1. A user created by the admin invite (as in `core-auth.spec.ts`) requests a link on `/en/sign-in` -> the card shows `t("auth.magic-link-sent", { email, minutes: 15 })`; `getLastMail(email)` has the subject `t("auth.emails.magic-link.subject")`; its link opens a page with the heading `t("auth.magic-link-continue-title")` and the button `t("auth.magic-link-continue", { email })`; that button -> the URL ends with the home path and the user menu shows the user's email.
+1. A user created by the admin invite (as in `core-auth.spec.ts`) requests a link on `/sign-in` (the default locale, so the page and `t(key)` agree) -> the card shows `t("auth.magic-link-sent", { email, minutes: 15 })`; `getLastMail(email)` has the subject `t("auth.emails.magic-link.subject")`; its link opens a page with the heading `t("auth.magic-link-continue-title")` and the button `t("auth.magic-link-continue", { email })`; that button -> the URL ends with the home path and the user menu shows the user's email.
 2. Opening the same link again -> the page shows `t("auth.error-magic-link-invalid")` and no continue button (the landing read finds no row); the verify URL opened directly with that token -> the URL contains `/sign-in?method=magic-link&error=INVALID_TOKEN` and the toast `t("auth.error-magic-link-invalid")` is visible.
 3. An unknown address `nobody-<random>@example.com` -> the same inbox text as behaviour 1 (with that address); mailpit has no message to it after 3 s.
 4. No console message containing `Content Security Policy` during behaviours 1 and 2.
 
 Plain build (`npm run test:e2e`, config `{}`):
 
-5. `/en/sign-in` has no button named `t("auth.magic-link-submit")`.
+5. `/sign-in` has no button named `t("auth.magic-link-submit")`.
 
 The overlay's `social-sign-in.spec.ts` and `signup-fields.spec.ts` still pass with the link button on the card.
 
