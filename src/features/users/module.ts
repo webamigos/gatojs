@@ -24,5 +24,6 @@ export default defineModule({
     "users.revoke-sessions",
     "users.remove",
     "users.start-impersonation",
+    "users.set-organization-role",
   ],
 });

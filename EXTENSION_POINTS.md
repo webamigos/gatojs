@@ -124,6 +124,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `users.remove` | users | stable | Remove a user account; refused for the last active administrator and the only owner of an organization |
 | `users.revoke-sessions` | users | stable | End all sessions of a user |
 | `users.send-password-reset` | users | stable | Email a password reset link to a user |
+| `users.set-organization-role` | users | experimental | Change a member's role in the active organization; refused for owners, for owner and for roles the assignment rule does not allow |
 | `users.set-role` | users | stable | Change a user's global role and refuse to demote the last active administrator |
 | `users.start-impersonation` | users | stable | Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate |
 | `users.unban` | users | stable | Restore a suspended user account |

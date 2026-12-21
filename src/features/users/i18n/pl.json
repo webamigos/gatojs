@@ -21,6 +21,7 @@
   "email-label": "Email",
   "email-placeholder": "jan@firma.pl",
   "role-label": "Rola w organizacji",
+  "organization-role-none": "Nie jest członkiem",
   "error-name-required": "Podaj imię i nazwisko",
   "error-name-too-long": "Imię i nazwisko może mieć najwyżej 100 znaków",
   "error-invalid-email": "Nieprawidłowy adres e-mail",
@@ -72,6 +73,7 @@
   "toast-reset-mail-failed": "Link został utworzony, ale nie udało się wysłać e-maila",
   "toast-sessions-revoked": "Użytkownik został wylogowany ze wszystkich urządzeń",
   "toast-action-error": "Nie udało się wykonać akcji",
+  "toast-organization-role-changed": "Zmieniono rolę w organizacji",
   "errors": {
     "invite-failed": "Nie udało się zaprosić użytkownika",
     "invite-email-exists": "Użytkownik z tym adresem już istnieje",
@@ -92,7 +94,11 @@
     "remove-failed": "Nie udało się usunąć użytkownika",
     "last-owner": "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
     "impersonation-start-failed": "Nie udało się zalogować jako ten użytkownik",
-    "impersonation-no-organization": "To konto nie należy do żadnej organizacji, więc nie można się pod nie podszyć"
+    "impersonation-no-organization": "To konto nie należy do żadnej organizacji, więc nie można się pod nie podszyć",
+    "role-not-assignable": "Tej roli nie można tu nadać",
+    "not-a-member": "Ten użytkownik nie jest członkiem organizacji",
+    "owner-role-locked": "Tutaj nie można zmienić roli właściciela",
+    "set-organization-role-failed": "Nie udało się zmienić roli w organizacji"
   },
   "impersonate-dialog-title": "Zaloguj jako {name}",
   "impersonate-reason-label": "Powód (np. numer zgłoszenia)",
