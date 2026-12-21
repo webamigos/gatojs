@@ -84,4 +84,43 @@ describe("magicLinkVerifyErrorLocation", () => {
       }),
     ).toBeNull();
   });
+  it("ignores an error callback on another origin and uses the default sign-in page", () => {
+    expect(
+      magicLinkVerifyErrorLocation({
+        returned: BANNED,
+        errorCallbackURL: "https://evil.example/x",
+        appUrl: "http://localhost:3000",
+      }),
+    ).toBe("http://localhost:3000/sign-in?method=magic-link&error=BANNED_USER");
+  });
+
+  it("ignores a protocol-relative error callback and uses the default sign-in page", () => {
+    expect(
+      magicLinkVerifyErrorLocation({
+        returned: BANNED,
+        errorCallbackURL: "//evil.example/x",
+        appUrl: "http://localhost:3000",
+      }),
+    ).toBe("http://localhost:3000/sign-in?method=magic-link&error=BANNED_USER");
+  });
+
+  it("uses the default sign-in page for an unparsable error callback", () => {
+    expect(
+      magicLinkVerifyErrorLocation({
+        returned: BANNED,
+        errorCallbackURL: "http://[",
+        appUrl: "http://localhost:3000",
+      }),
+    ).toBe("http://localhost:3000/sign-in?method=magic-link&error=BANNED_USER");
+  });
+
+  it("leaves an error with an empty code alone", () => {
+    expect(
+      magicLinkVerifyErrorLocation({
+        returned: new APIError("FORBIDDEN", { code: "", message: "x" }),
+        errorCallbackURL: "/en/sign-in?method=magic-link",
+        appUrl: "http://localhost:3000",
+      }),
+    ).toBeNull();
+  });
 });

@@ -1,6 +1,9 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { magicLinkSignupName } from "../magic-link-request";
+import {
+  magicLinkSignupName,
+  withMagicLinkSignupName,
+} from "../magic-link-request";
 
 const FIRST_100 =
   "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij";
@@ -34,4 +37,50 @@ describe("magicLinkSignupName", () => {
       expect(email.startsWith(name)).toBe(true);
     },
   );
+});
+
+describe("withMagicLinkSignupName", () => {
+  it("answers null for a null body", () => {
+    expect(withMagicLinkSignupName(null)).toBeNull();
+  });
+
+  it("answers null for an array body", () => {
+    expect(withMagicLinkSignupName(["a"])).toBeNull();
+  });
+
+  it("answers null for an array that carries an email property", () => {
+    expect(
+      withMagicLinkSignupName(
+        Object.assign(["a"], { email: "jan@example.com" }),
+      ),
+    ).toBeNull();
+  });
+
+  it("answers null for a body whose email is not a string", () => {
+    expect(withMagicLinkSignupName({ email: 5, name: "Jan" })).toBeNull();
+  });
+
+  it("answers null for a body without an email", () => {
+    expect(withMagicLinkSignupName({ name: "Jan" })).toBeNull();
+  });
+
+  it("answers null for a string body", () => {
+    expect(withMagicLinkSignupName("jan@example.com")).toBeNull();
+  });
+
+  it("replaces the client's name with the local part and keeps the other fields", () => {
+    expect(
+      withMagicLinkSignupName({
+        email: "jan.kowalski@example.com",
+        name: "Admin",
+        callbackURL: "/settings",
+      }),
+    ).toEqual({
+      body: {
+        email: "jan.kowalski@example.com",
+        name: "jan.kowalski",
+        callbackURL: "/settings",
+      },
+    });
+  });
 });
