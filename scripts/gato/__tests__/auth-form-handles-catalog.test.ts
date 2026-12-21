@@ -12,11 +12,14 @@ const catalogRows = fs
 const FULL_RULE =
   "A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |";
 
+const SIGN_IN_RULE =
+  "A replacement calls authClient (signupFields, signIn.magicLink), never posts natively to /api/auth/sign-in/social. |";
+
 const PASSWORD_RULE = "A replacement calls authClient. |";
 
 describe("EXTENSION_POINTS.md auth form handles", () => {
   it.each([
-    ["auth.sign-in-form", "sign-in", FULL_RULE],
+    ["auth.sign-in-form", "sign-in", SIGN_IN_RULE],
     ["auth.sign-up-form", "sign-up", FULL_RULE],
     ["auth.forgot-password-form", "forgot-password", PASSWORD_RULE],
     ["auth.reset-password-form", "reset-password", PASSWORD_RULE],
