@@ -276,10 +276,28 @@ export const subscribers = defineSubscribers({
 });
 ```
 
-- After the operation succeeded, the bus calls `enqueueJob(jobOrigin(event), job, payload(event), { jobKey })`: an outbox
-  insert, one subscriber at a time in registry order. An insert error is logged like any subscriber failure and never
-  rethrown, so the operation is unaffected. The insert happens after the operation's transaction: a crash between the
-  two loses it. A command that needs atomicity enqueues the job itself with `tx`.
+- For each queued subscriber the bus calls `enqueueJob(jobOrigin(event), job, payload(event), { jobKey })`: an outbox
+  insert, one subscriber at a time in registry order.
+- **Pass `tx` to `emit`** in a command that writes in a transaction, instead of enqueueing the job by hand:
+
+  ```ts
+  await prisma.$transaction(async (tx) => {
+    await tx.upload.deleteMany({
+      where: { id, organizationId: context.organizationId },
+    });
+    await emit("uploads.deleted", { uploadId: id }, { tx });
+  });
+  ```
+
+  The insert then commits or rolls back with the write, and an insert error rejects `emit`, so the write rolls back too.
+  Let that error propagate or return `success: false`. Plain subscribers still run after the command succeeded. Outside
+  a command, call `emitEvent(origin, name, payload, { tx })` and then the returned `afterCommit()` once the transaction
+  resolved.
+
+- Without `tx` the insert happens after the operation succeeded: a crash between the two loses it, and an insert error is
+  logged like any subscriber failure and never rethrown. Events emitted at the better-auth edge (sign-up, membership,
+  invitations, impersonation) have no `tx` to pass and keep this gap
+  ([ADR-61](adrs/61-domain-events-run-subscribers-after-success.md), "Amendment: transactional emit").
 - The job must be an `organization` job, and the subscriber's module must `require` `jobs` in its manifest (the registry
   check fails otherwise). The job runs with the event's organization, actor and service-mode flag.
 - `jobKey` defaults to a hash of the event name, the subscriber id and the payload, so the same event delivered twice

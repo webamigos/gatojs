@@ -27,11 +27,17 @@ const updateTimezone = defineCommand({
     if (previous === timezone) {
       return { success: true, data: { timezone } };
     }
-    await prisma.organization.update({
-      where: { id: context.organizationId },
-      data: { timezone },
+    await prisma.$transaction(async (tx) => {
+      await tx.organization.update({
+        where: { id: context.organizationId },
+        data: { timezone },
+      });
+      await emit(
+        "organizations.timezone-changed",
+        { previous, timezone },
+        { tx },
+      );
     });
-    emit("organizations.timezone-changed", { previous, timezone });
     revalidatePath("/organization");
     return { success: true, data: { timezone } };
   },

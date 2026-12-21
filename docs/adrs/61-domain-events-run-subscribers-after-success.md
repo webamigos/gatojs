@@ -1,6 +1,6 @@
 # ADR-61: Domain events carry the organization of their origin and run subscribers one at a time after the operation succeeded
 
-**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`)
+**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit)
 **Date:** 2026-11-26
 **Decided by:** Patryk Omiotek (extensibility decision 7A), implemented by an agent
 
@@ -60,7 +60,7 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 
 - Plain subscribers are unchanged: delivery stays in-process and best effort, and a failure is logged, never rethrown.
 - A queued subscriber, `{ id, queued: { job, payload(event), jobKey?(event) } }`, inserts a job outbox row instead of running code. The row carries the event's organization, actor and service mode, and the job gets the retries of the jobs module. The default `jobKey` hashes the event name, the subscriber id and the canonical JSON of the job payload, so delivering the same event twice leaves one row.
-- The insert happens after the operation's transaction, when the event is emitted: a crash between the commit and the insert loses the row. A command that needs atomicity enqueues the job itself with `tx`.
+- The insert happens after the operation's transaction, when the event is emitted: a crash between the commit and the insert loses the row. A command that needs atomicity passes `tx` to `emit` (see "Amendment: transactional emit").
 - A failed insert (no job runtime, a payload the job rejects, a database error) goes through the same "Event subscriber failed" log as any subscriber.
 - The job registry rejects a queued subscriber on an unknown job, on a system job, in a module that does not require `jobs`, and on `organizations.deleted`.
 
@@ -88,3 +88,19 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 ## Amendment (user suspension, 2026-12-06)
 
 - Core declares four events, emitted by the `users` commands after the transaction commits: `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` `{ userId }` and `users.sessions-revoked` `{ userId }`. No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
+
+## Amendment: transactional emit
+
+2026-12-21, user events plan, task T1b.
+
+- **In a command:** `await emit(name, payload, { tx })` inside the command's `prisma.$transaction`. The queued subscribers insert their outbox rows through `tx` at once, so the rows commit or roll back with the write. Always await it: an insert error rejects `emit`, and the transaction rolls back only if that error leaves the transaction callback.
+- **Outside a command:** `const { afterCommit } = await emitEvent(origin, name, payload, { tx })`, then `await afterCommit()` after the transaction resolved. `afterCommit` delivers once; a second call does nothing. Never call it when the transaction failed.
+- **Plain subscribers still run after success**, with the envelope the queued ones saw, and their errors are only logged. `runCommand` calls `afterCommit` after `run` returned `{ success: true }`, in recording order with the events emitted without `tx`. A failed result or a throw runs none.
+- **Without `tx` nothing changes:** queued and plain subscribers run after success in registry order, and an insert error is logged. `emitEvent` then returns an `afterCommit` that does nothing.
+- **Rule for `run`:** let a transaction error propagate, or return `{ success: false }`. `runCommand` cannot see a rollback. A `run` that catches the error of a rolled-back transaction and still returns success would run the plain subscribers for a write that did not happen. A `run` that repeats a transaction itself would also deliver the event of the rolled-back attempt.
+- **Depth limit:** an emit at depth 8 behaves the same with `tx`: it is logged and dropped. Its queued subscribers insert nothing, its `afterCommit` does nothing, `emit` does not reject and the transaction commits.
+- **Dev console:** an event emitted with `tx` is recorded once, after `afterCommit` or when an insert fails. An event whose transaction rolled back later leaves no event entry.
+- **Converted commands:** `api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete` and `organizations.update-timezone`. `uploads.delete` now deletes the storage object after the commit: the worst case is an orphaned object, logged with its key, never a row pointing to a deleted object.
+- **Limitation, the better-auth edge:** events emitted from `after` hooks or callbacks (`src/shared/lib/auth/events-plugin.ts`, `user-create-hooks.ts`, `impersonation-emit.ts`, and the planned `account.profile-updated` and `account.password-changed`) follow a write better-auth has already committed, so there is no `tx` to pass. A crash between that commit and the outbox insert still loses the queued job. `users.invite` has the same limitation: its events follow `auth.api.signUpEmail`. Closing it needs better-auth transaction hooks.
+- **Not converted by choice:** `createOrganizationWithOwnerCommand`, the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. The admin `users.*` commands follow in task T3 of the plan.
+- This is not the rejected `in-transaction` mode: only the outbox insert joins the transaction, no subscriber code decides whether the operation succeeds, and only an emitter that owns its transaction can pass `tx`.

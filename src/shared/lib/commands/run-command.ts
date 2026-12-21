@@ -36,6 +36,7 @@ import {
   organizationScopedKeys,
   type Command,
   type CommandContext,
+  type CommandEmitOptions,
   type CommandInput,
   type CommandSchema,
   type RegisteredCommandHook,
@@ -45,7 +46,7 @@ type AnyCommand = Command<CommandSchema, OperationResult<unknown>, EventName>;
 
 interface RecordedEvent {
   name: EventName;
-  payload: unknown;
+  deliver: () => Promise<unknown>;
 }
 
 function deniedError(command: AnyCommand): DomainError {
@@ -183,21 +184,41 @@ function assertOrganizationScope(
   }
 }
 
-function eventRecorder(command: AnyCommand, recorded: RecordedEvent[]) {
-  return (name: EventName, payload: unknown): void => {
-    if (!(command.events ?? []).includes(name)) {
-      throw new CommandError(
-        `command ${command.key} does not declare event ${name}`,
-      );
-    }
-    recorded.push({ name, payload });
-  };
-}
-
 function originFor(name: EventName, context: CommandContext): EventOrigin {
   return eventScope(name) === "user"
     ? userEventOrigin(context)
     : eventOrigin(context);
+}
+
+function assertEventDeclared(command: AnyCommand, name: EventName): void {
+  if (!(command.events ?? []).includes(name)) {
+    throw new CommandError(
+      `command ${command.key} does not declare event ${name}`,
+    );
+  }
+}
+
+function eventRecorder(
+  command: AnyCommand,
+  context: CommandContext,
+  recorded: RecordedEvent[],
+) {
+  return (
+    name: EventName,
+    payload: unknown,
+    options?: CommandEmitOptions,
+  ): void | Promise<void> => {
+    assertEventDeclared(command, name);
+    const emit = () =>
+      emitEvent(originFor(name, context), name, payload as never, options);
+    if (options?.tx === undefined) {
+      recorded.push({ name, deliver: emit });
+      return;
+    }
+    return emit().then(({ afterCommit }) => {
+      recorded.push({ name, deliver: afterCommit });
+    });
+  };
 }
 
 async function execute(
@@ -260,14 +281,12 @@ async function execute(
     command.run(
       reparsed.data,
       context,
-      eventRecorder(command, recorded) as never,
+      eventRecorder(command, context, recorded) as never,
     ),
   );
   if (result.success) {
-    for (const { name, payload } of recorded) {
-      await trace.step(`event:${name}`, () =>
-        emitEvent(originFor(name, context), name, payload as never),
-      );
+    for (const { name, deliver } of recorded) {
+      await trace.step(`event:${name}`, deliver);
     }
   }
   return result;

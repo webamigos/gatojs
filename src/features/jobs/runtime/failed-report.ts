@@ -36,7 +36,7 @@ export interface JobsFailedPayload {
 export type EmitJobsFailed = (
   origin: OrganizationEventOrigin,
   payload: JobsFailedPayload,
-) => Promise<void>;
+) => Promise<unknown>;
 
 export const emitJobsFailed: EmitJobsFailed = (origin, payload) =>
   runAsJobsFailedDelivery(() => emitEvent(origin, "jobs.failed", payload));

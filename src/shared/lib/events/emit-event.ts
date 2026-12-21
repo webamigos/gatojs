@@ -7,7 +7,12 @@ import type {
   EventScope,
   OriginOf,
 } from "./define-events";
-import { createEventBus, type EventBus } from "./event-bus";
+import {
+  createEventBus,
+  type EmitOptions,
+  type EmitResult,
+  type EventBus,
+} from "./event-bus";
 import { findEventScope } from "./event-scope";
 
 let registryBus: EventBus | undefined;
@@ -28,8 +33,9 @@ export async function emitEvent<N extends EventName>(
   origin: OriginOf<N>,
   name: N,
   payload: EventPayload<N>,
-): Promise<void> {
-  await bus().emit(origin, name, payload);
+  options?: EmitOptions,
+): Promise<EmitResult> {
+  return bus().emit(origin, name, payload, options);
 }
 
 export function declaredEventScope(name: string): EventScope | undefined {
