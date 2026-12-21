@@ -820,6 +820,7 @@ describe("emitJobsFailed through the event bus", () => {
     expect(delivery.events).toStrictEqual([
       {
         name: "jobs.failed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,

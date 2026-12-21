@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
 import { jobOrigin } from "@/shared/lib/jobs/origin";
@@ -11,14 +11,17 @@ import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import {
   EventError,
   isQueuedSubscriber,
+  isUserEventSchema,
+  type AnyDomainEvent,
   type AnySubscriber,
-  type DomainEvent,
   type EventMap,
   type EventOrigin,
   type EventSchema,
+  type EventScope,
   type LooseSubscriberMap,
   type QueuedSubscriber,
 } from "./define-events";
+import { scopeOfSchema } from "./event-scope";
 
 export interface EventBusInput {
   core: EventMap;
@@ -27,8 +30,21 @@ export interface EventBusInput {
   enqueueJob?: EnqueueJob;
 }
 
+export interface EmitOptions {
+  tx?: unknown;
+}
+
+export interface EmitResult {
+  afterCommit(): Promise<void>;
+}
+
 export interface EventBus {
-  emit(origin: EventOrigin, name: string, payload: unknown): Promise<void>;
+  emit(
+    origin: EventOrigin,
+    name: string,
+    payload: unknown,
+    options?: EmitOptions,
+  ): Promise<EmitResult>;
 }
 
 interface DeclaredEvent {
@@ -38,6 +54,10 @@ interface DeclaredEvent {
 }
 
 const MAX_EVENT_DEPTH = 8;
+
+const NOTHING_AFTER_COMMIT: EmitResult = {
+  afterCommit: async () => undefined,
+};
 
 interface RegisteredSubscriber {
   module: string;
@@ -102,6 +122,7 @@ function registeredSubscribers(input: EventBusInput): RegisteredSubscriber[] {
 }
 
 function schemaProblems(event: DeclaredEvent): string[] {
+  const userScoped = isUserEventSchema(event.schema);
   const schema: unknown = event.schema;
   if (!(schema instanceof z.ZodObject)) {
     return [`event ${event.name} must be a z.object() schema`];
@@ -114,6 +135,9 @@ function schemaProblems(event: DeclaredEvent): string[] {
       ? [
           `event ${event.name} must not declare organizationId; emitEvent sets it`,
         ]
+      : []),
+    ...(userScoped && !Object.hasOwn(schema.shape, "userId")
+      ? [`event ${event.name} is user-scoped and must declare userId`]
       : []),
   ];
 }
@@ -180,7 +204,7 @@ function subscribersByEvent(
 type SubscriberRecord = EventEntryData["subscribers"][number];
 
 interface EventIdentity {
-  organizationId: string;
+  organizationId: string | null;
   actorUserId: string | null;
   serviceMode?: boolean;
   impersonatedBy?: string | null;
@@ -191,6 +215,14 @@ interface EmittedEvent {
   name: string;
   payload: unknown;
   depth: number;
+}
+
+interface Delivery {
+  event: AnyDomainEvent;
+  emitted: EmittedEvent;
+  emitId: string;
+  tx: unknown;
+  delivered: SubscriberRecord[];
 }
 
 function recordEvent(
@@ -227,19 +259,23 @@ function canonical(value: unknown): unknown {
 }
 
 function defaultJobKey(
-  event: DomainEvent,
+  event: AnyDomainEvent,
   subscriber: QueuedSubscriber,
   payload: unknown,
+  emitId: string,
 ): string {
+  // WHY: a finished job keeps its id, so a second identical change of a person would be
+  // dropped if the key of a user event were built from the payload.
+  const discriminator = event.scope === "user" ? emitId : canonical(payload);
   return createHash("sha256")
-    .update(JSON.stringify([event.name, subscriber.id, canonical(payload)]))
+    .update(JSON.stringify([event.name, subscriber.id, discriminator]))
     .digest("hex");
 }
 
 async function deliverQueued(
   enqueueJob: EnqueueJob | undefined,
   subscriber: QueuedSubscriber,
-  event: DomainEvent,
+  { event, emitId, tx }: Delivery,
 ): Promise<void> {
   if (enqueueJob === undefined) {
     throw new EventError(
@@ -249,8 +285,123 @@ async function deliverQueued(
   const { job, payload, jobKey } = subscriber.queued;
   const jobPayload = payload(event);
   await enqueueJob(jobOrigin(event), job, jobPayload, {
-    jobKey: jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload),
+    ...(tx === undefined ? {} : { tx }),
+    jobKey:
+      jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload, emitId),
   });
+}
+
+function originScope(origin: EventOrigin): EventScope {
+  return origin.organizationId === null ? "user" : "organization";
+}
+
+function scopeMismatch(name: string, scope: EventScope): EventError {
+  return new EventError(
+    scope === "user"
+      ? `event ${name} is user-scoped; emit it with userEventOrigin`
+      : `event ${name} is organization-scoped; emit it with an organization origin`,
+  );
+}
+
+function envelope(
+  origin: EventOrigin,
+  name: string,
+  data: unknown,
+): AnyDomainEvent {
+  const common = {
+    name,
+    actorUserId: origin.actorUserId,
+    impersonatedBy: origin.impersonatedBy ?? null,
+    payload: deepFreeze(data) as Readonly<unknown>,
+  };
+  return Object.freeze(
+    origin.organizationId === null
+      ? {
+          ...common,
+          scope: "user",
+          organizationId: null,
+          serviceMode: false,
+        }
+      : {
+          ...common,
+          scope: "organization",
+          organizationId: origin.organizationId,
+          serviceMode: origin.serviceMode === true,
+        },
+  );
+}
+
+function logSubject(
+  event: AnyDomainEvent,
+): { userId: unknown } | { organizationId: string } {
+  return event.scope === "user"
+    ? { userId: (event.payload as { userId: unknown }).userId }
+    : { organizationId: event.organizationId };
+}
+
+function acceptedPayload(
+  schemas: ReadonlyMap<string, EventSchema>,
+  origin: EventOrigin,
+  { name, payload, depth }: Omit<EmittedEvent, "identity">,
+): unknown {
+  const reject = (
+    reason: EventEntryData["rejected"],
+    error: EventError,
+  ): EventError => {
+    recordEvent({ identity: origin, name, payload, depth }, reason, []);
+    return error;
+  };
+  const schema = schemas.get(name);
+  if (schema === undefined) {
+    throw reject("unknown-event", new EventError(`unknown event: ${name}`));
+  }
+  const scope = scopeOfSchema(schema);
+  if (originScope(origin) !== scope) {
+    throw reject("scope-mismatch", scopeMismatch(name, scope));
+  }
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw reject(
+      "invalid-payload",
+      new EventError(`invalid payload for ${name}`, { cause: parsed.error }),
+    );
+  }
+  return parsed.data;
+}
+
+function reportDepthExceeded(
+  emitted: EmittedEvent,
+  event: AnyDomainEvent,
+): void {
+  const { name } = event;
+  recordEvent(emitted, "depth-exceeded", []);
+  logger.error("Event depth exceeded", {
+    event: name,
+    ...logSubject(event),
+    error: new EventError(`event depth exceeded ${MAX_EVENT_DEPTH}: ${name}`),
+  });
+}
+
+function logSubscriberFailure(
+  event: AnyDomainEvent,
+  { module, subscriber }: RegisteredSubscriber,
+  error: unknown,
+): void {
+  logger.error("Event subscriber failed", {
+    event: event.name,
+    subscriber: subscriber.id,
+    module,
+    ...logSubject(event),
+    error,
+  });
+}
+
+function deliveredOutcome(
+  subscriber: AnySubscriber,
+): Pick<SubscriberRecord, "outcome" | "job"> {
+  return isQueuedSubscriber(subscriber)
+    ? { outcome: "queued", job: subscriber.queued.job }
+    : { outcome: "ok" };
 }
 
 export function createEventBus(input: EventBusInput): EventBus {
@@ -264,91 +415,103 @@ export function createEventBus(input: EventBusInput): EventBus {
   const subscribers = subscribersByEvent(registered);
   const depthStorage = new AsyncLocalStorage<number>();
 
-  return {
-    async emit(origin, name, payload) {
-      const depth = depthStorage.getStore() ?? 0;
-      const schema = schemas.get(name);
-      if (schema === undefined) {
-        recordEvent(
-          { identity: origin, name, payload, depth },
-          "unknown-event",
-          [],
-        );
-        throw new EventError(`unknown event: ${name}`);
-      }
-      const parsed = schema.safeParse(payload);
-      if (!parsed.success) {
-        recordEvent(
-          { identity: origin, name, payload, depth },
-          "invalid-payload",
-          [],
-        );
-        throw new EventError(`invalid payload for ${name}`, {
-          cause: parsed.error,
+  async function deliver(
+    { module, subscriber }: RegisteredSubscriber,
+    delivery: Delivery,
+  ): Promise<void> {
+    const { event, emitted, delivered } = delivery;
+    const recording = devtoolsProbe.isActive();
+    const startedAt = recording ? performance.now() : 0;
+    const record = (
+      outcome: () => Omit<SubscriberRecord, "id" | "module" | "durationMs">,
+    ) => {
+      if (recording) {
+        delivered.push({
+          id: subscriber.id,
+          module,
+          durationMs: performance.now() - startedAt,
+          ...outcome(),
         });
       }
-      const event = Object.freeze({
-        name,
-        organizationId: origin.organizationId,
-        actorUserId: origin.actorUserId,
-        serviceMode: origin.serviceMode === true,
-        impersonatedBy: origin.impersonatedBy ?? null,
-        payload: deepFreeze(parsed.data),
-      });
+    };
+    try {
+      await depthStorage.run(emitted.depth + 1, () =>
+        isQueuedSubscriber(subscriber)
+          ? deliverQueued(input.enqueueJob, subscriber, delivery)
+          : subscriber.run(event),
+      );
+      record(() => deliveredOutcome(subscriber));
+    } catch (error) {
+      record(() => ({ outcome: "error", error: summarizeThrown(error) }));
+      throw error;
+    }
+  }
+
+  async function deliverLogged(
+    entries: readonly RegisteredSubscriber[],
+    delivery: Delivery,
+  ): Promise<void> {
+    for (const entry of entries) {
+      try {
+        await deliver(entry, delivery);
+      } catch (error) {
+        logSubscriberFailure(delivery.event, entry, error);
+      }
+    }
+    recordEvent(delivery.emitted, null, delivery.delivered);
+  }
+
+  async function enqueueInTransaction(
+    entries: readonly RegisteredSubscriber[],
+    delivery: Delivery,
+  ): Promise<void> {
+    try {
+      for (const entry of entries) {
+        await deliver(entry, delivery);
+      }
+    } catch (error) {
+      recordEvent(delivery.emitted, null, delivery.delivered);
+      throw error;
+    }
+  }
+
+  async function deliverAroundCommit(
+    entries: readonly RegisteredSubscriber[],
+    delivery: Delivery,
+  ): Promise<EmitResult> {
+    const isQueued = ({ subscriber }: RegisteredSubscriber) =>
+      isQueuedSubscriber(subscriber);
+    const plain = entries.filter((entry) => !isQueued(entry));
+    await enqueueInTransaction(entries.filter(isQueued), delivery);
+    let running: Promise<void> | undefined;
+    return {
+      afterCommit: () => (running ??= deliverLogged(plain, delivery)),
+    };
+  }
+
+  return {
+    async emit(origin, name, payload, options) {
+      const depth = depthStorage.getStore() ?? 0;
+      const data = acceptedPayload(schemas, origin, { name, payload, depth });
+      const event = envelope(origin, name, data);
       const emitted = { identity: event, name, payload: event.payload, depth };
       if (depth >= MAX_EVENT_DEPTH) {
-        recordEvent(emitted, "depth-exceeded", []);
-        logger.error("Event depth exceeded", {
-          event: name,
-          organizationId: event.organizationId,
-          error: new EventError(
-            `event depth exceeded ${MAX_EVENT_DEPTH}: ${name}`,
-          ),
-        });
-        return;
+        reportDepthExceeded(emitted, event);
+        return NOTHING_AFTER_COMMIT;
       }
-      const recording = devtoolsProbe.isActive();
-      const delivered: SubscriberRecord[] = [];
-      for (const { module, subscriber } of subscribers.get(name) ?? []) {
-        const startedAt = recording ? performance.now() : 0;
-        const record = (
-          outcome: () => Omit<SubscriberRecord, "id" | "module" | "durationMs">,
-        ) => {
-          if (recording) {
-            delivered.push({
-              id: subscriber.id,
-              module,
-              durationMs: performance.now() - startedAt,
-              ...outcome(),
-            });
-          }
-        };
-        try {
-          await depthStorage.run(depth + 1, () =>
-            isQueuedSubscriber(subscriber)
-              ? deliverQueued(input.enqueueJob, subscriber, event)
-              : subscriber.run(event),
-          );
-          record(() =>
-            isQueuedSubscriber(subscriber)
-              ? { outcome: "queued", job: subscriber.queued.job }
-              : { outcome: "ok" },
-          );
-        } catch (error) {
-          record(() => ({
-            outcome: "error",
-            error: summarizeThrown(error),
-          }));
-          logger.error("Event subscriber failed", {
-            event: name,
-            subscriber: subscriber.id,
-            module,
-            organizationId: event.organizationId,
-            error,
-          });
-        }
+      const entries = subscribers.get(name) ?? [];
+      const delivery: Delivery = {
+        event,
+        emitted,
+        emitId: randomUUID(),
+        tx: options?.tx,
+        delivered: [],
+      };
+      if (delivery.tx !== undefined) {
+        return deliverAroundCommit(entries, delivery);
       }
-      recordEvent(emitted, null, delivered);
+      await deliverLogged(entries, delivery);
+      return NOTHING_AFTER_COMMIT;
     },
   };
 }

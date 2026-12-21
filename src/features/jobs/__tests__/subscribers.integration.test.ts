@@ -34,6 +34,7 @@ function deletedSubscriber(): Subscriber {
 function deletedEvent(organizationId: string): DomainEvent {
   return {
     name: "organizations.deleted",
+    scope: "organization",
     organizationId,
     actorUserId: null,
     serviceMode: false,

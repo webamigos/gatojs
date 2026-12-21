@@ -208,6 +208,7 @@ describe("users.send-password-reset: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.password-reset-sent",
+        scope: "organization",
         organizationId: testId("org-1"),
         actorUserId: testId("a1"),
         serviceMode: false,
@@ -419,6 +420,7 @@ describe("users.revoke-sessions: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.sessions-revoked",
+        scope: "organization",
         organizationId: testId("org-1"),
         actorUserId: testId("a1"),
         serviceMode: false,

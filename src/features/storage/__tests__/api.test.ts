@@ -134,3 +134,20 @@ describe("api withoutStorageScope", () => {
     expect(page.prefixes).toEqual(["orgs/org1/", "orgs/org2/"]);
   });
 });
+
+describe("assertKeyInScope", () => {
+  it("accepts a key of the organization and refuses one of another organization or a malformed one", async () => {
+    const api = await loadApi();
+    const org1 = api.organizationScope({ organizationId: "org1" });
+
+    expect(() =>
+      api.assertKeyInScope(org1, "orgs/org1/exports/a.csv"),
+    ).not.toThrow();
+    expect(() => api.assertKeyInScope(org1, "orgs/org2/exports/a.csv")).toThrow(
+      api.StorageScopeError,
+    );
+    expect(() => api.assertKeyInScope(org1, "orgs/org1/a.csv")).toThrow(
+      api.InvalidStorageKeyError,
+    );
+  });
+});

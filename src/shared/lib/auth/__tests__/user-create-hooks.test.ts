@@ -213,6 +213,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
@@ -231,6 +232,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
@@ -265,6 +267,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(invitationAccepted).toEqual([
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -275,6 +278,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -302,6 +306,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -319,6 +324,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-new",
         actorUserId: "user-new",
         serviceMode: false,
@@ -329,6 +335,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(created).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: "org-new",
         actorUserId: "user-new",
         serviceMode: false,
@@ -417,6 +424,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
@@ -427,6 +435,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
@@ -460,6 +469,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(invitationAccepted).toEqual([
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
@@ -470,6 +480,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
@@ -671,6 +682,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -686,6 +698,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(invitationAccepted).toEqual([
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -722,6 +735,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-ewa",
         serviceMode: false,
@@ -732,6 +746,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-ewa",
         serviceMode: false,
@@ -761,6 +776,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
@@ -788,6 +804,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -803,6 +820,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(invitationAccepted).toEqual([
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -813,6 +831,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(memberAdded).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
@@ -841,6 +860,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     expect(signedUp).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,

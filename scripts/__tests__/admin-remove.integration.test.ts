@@ -274,6 +274,7 @@ describe("adminRemove event", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.removed",
+        scope: "organization",
         organizationId: org.id,
         actorUserId: null,
         serviceMode: false,

@@ -24,10 +24,18 @@ export type CommandInput = Record<string, unknown>;
 
 export type CommandContext = Readonly<OrgContext>;
 
-export type CommandEmit<E extends EventName> = <N extends E>(
-  name: N,
-  payload: EventPayload<N>,
-) => void;
+export interface CommandEmitOptions {
+  tx: unknown;
+}
+
+export interface CommandEmit<E extends EventName> {
+  <N extends E>(name: N, payload: EventPayload<N>): void;
+  <N extends E>(
+    name: N,
+    payload: EventPayload<N>,
+    options: CommandEmitOptions,
+  ): Promise<void>;
+}
 
 export interface CommandDefinition<
   S extends CommandSchema,

@@ -125,6 +125,7 @@ describe("emitEvent", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -157,6 +158,7 @@ describe("emitEvent", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -185,6 +187,7 @@ describe("emitEvent", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-b",
         actorUserId: "super-1",
         serviceMode: true,
@@ -213,6 +216,7 @@ describe("emitEvent", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u-target",
         serviceMode: false,
@@ -241,7 +245,7 @@ describe("emitEvent", () => {
 
   it("an unknown event name rejects at runtime too", async () => {
     await expect(
-      emitEvent(ORIGIN, "users.nope" as never, {} as never),
+      emitEvent(ORIGIN as never, "users.nope" as never, {} as never),
     ).rejects.toMatchObject({
       name: "EventError",
       message: "unknown event: users.nope",
@@ -274,6 +278,7 @@ describe("emitEvent", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -282,6 +287,7 @@ describe("emitEvent", () => {
       },
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-b",
         actorUserId: null,
         serviceMode: false,

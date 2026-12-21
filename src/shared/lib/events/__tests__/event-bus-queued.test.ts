@@ -355,7 +355,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       "Event subscriber failed",
@@ -383,7 +383,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       "Event subscriber failed",
@@ -399,7 +399,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
     expect(mockLogger.error).toHaveBeenCalledWith(
@@ -421,7 +421,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       "Event subscriber failed",
@@ -438,7 +438,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(runtime.entries).toHaveLength(0);
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -461,7 +461,7 @@ describe("subskrybent queued: kolejność i błędy", () => {
 
     await expect(
       bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(enqueueJob).not.toHaveBeenCalled();
     expect(log).toEqual(["b"]);

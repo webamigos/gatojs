@@ -1,6 +1,6 @@
 import type {
-  EventOrigin,
   EventPayload,
+  OrganizationEventOrigin,
 } from "@/shared/lib/events/define-events";
 
 export interface ImpersonationSession {
@@ -18,7 +18,7 @@ type ImpersonationEventName =
 
 export type ImpersonationEmit = {
   [N in ImpersonationEventName]: {
-    origin: EventOrigin;
+    origin: OrganizationEventOrigin;
     name: N;
     payload: EventPayload<N>;
   };
@@ -28,7 +28,7 @@ function originOf(
   session: ImpersonationSession,
   organizationId: string,
   actorMembership: boolean,
-): EventOrigin {
+): OrganizationEventOrigin {
   return {
     organizationId,
     actorUserId: session.impersonatedBy,

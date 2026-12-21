@@ -222,6 +222,7 @@ describe("users.remove: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.removed",
+        scope: "organization",
         organizationId: testId("org-1"),
         actorUserId: testId("a1"),
         serviceMode: false,

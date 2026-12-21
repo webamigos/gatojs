@@ -5,6 +5,7 @@ import {
   moduleSchedules,
   moduleSubscribers,
 } from "@/server-registry.generated";
+import { declaredEventScope } from "@/shared/lib/events/emit-event";
 import { createJobRegistry, type JobRegistry } from "@/shared/lib/jobs";
 import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";
 import { DEFAULT_TIMEZONE } from "@/shared/lib/timezone";
@@ -22,6 +23,7 @@ export function adminJobRegistry(): AdminJobRegistry {
     jobs: enabledJobs,
     schedules: enabledModuleEntries(moduleSchedules, gatoConfig),
     subscribers: moduleSubscribers,
+    eventScope: declaredEventScope,
     config: gatoConfig,
   });
   const enabledModules = enabledModuleEntries(

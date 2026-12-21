@@ -309,6 +309,7 @@ describe("users.ban: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.banned",
+        scope: "organization",
         organizationId: testId("org-1"),
         actorUserId: testId("a1"),
         serviceMode: false,
@@ -779,6 +780,7 @@ describe("users.unban: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.unbanned",
+        scope: "organization",
         organizationId: testId("org-1"),
         actorUserId: testId("a1"),
         serviceMode: false,

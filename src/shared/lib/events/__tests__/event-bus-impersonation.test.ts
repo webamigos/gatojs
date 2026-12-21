@@ -70,6 +70,7 @@ describe("createEventBus: impersonatedBy comes only from the origin", () => {
     expect(received).toStrictEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u-target",
         serviceMode: false,

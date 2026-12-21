@@ -1,12 +1,14 @@
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import type { DomainEvent } from "@/shared/lib/events/define-events";
+import type { AnyDomainEvent } from "@/shared/lib/events/define-events";
 import type { JobOrigin } from "./runtime";
 
-function isOrgContext(source: OrgContext | DomainEvent): source is OrgContext {
+function isOrgContext(
+  source: OrgContext | AnyDomainEvent,
+): source is OrgContext {
   return "userId" in source;
 }
 
-export function jobOrigin(source: OrgContext | DomainEvent): JobOrigin {
+export function jobOrigin(source: OrgContext | AnyDomainEvent): JobOrigin {
   return {
     organizationId: source.organizationId,
     actorUserId: isOrgContext(source) ? source.userId : source.actorUserId,

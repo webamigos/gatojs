@@ -73,7 +73,12 @@ export interface EventEntryData {
   impersonatedBy: string | null;
   payload: unknown;
   depth: number;
-  rejected: "unknown-event" | "invalid-payload" | "depth-exceeded" | null;
+  rejected:
+    | "unknown-event"
+    | "scope-mismatch"
+    | "invalid-payload"
+    | "depth-exceeded"
+    | null;
   subscribers: {
     id: string;
     module: string;

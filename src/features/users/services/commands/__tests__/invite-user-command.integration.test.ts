@@ -393,6 +393,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
@@ -405,6 +406,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
@@ -493,6 +495,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     });
     expect(domainEvents[1]).toEqual({
       name: "organizations.member-added",
+      scope: "organization",
       organizationId: world.orgA.id,
       actorUserId: world.superadmin.id,
       serviceMode: true,
@@ -535,6 +538,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     expect(domainEvents).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
@@ -543,6 +547,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
@@ -551,6 +556,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,

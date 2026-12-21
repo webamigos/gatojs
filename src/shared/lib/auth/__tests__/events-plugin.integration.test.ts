@@ -204,6 +204,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -234,6 +235,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -270,6 +272,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: dave.id,
         serviceMode: false,
@@ -278,6 +281,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: dave.id,
         serviceMode: false,
@@ -299,6 +303,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "organizations.member-role-changed",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -343,6 +348,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "organizations.member-removed",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -450,6 +456,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     expect(received).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: stored.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -562,6 +569,7 @@ describe("organization role guard on real better-auth", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -614,6 +622,7 @@ describe("leaving and deleting an organization on real better-auth", () => {
     expect(received).toEqual([
       {
         name: "organizations.member-removed",
+        scope: "organization",
         organizationId: world.orgB.id,
         actorUserId: erinInA.userId,
         serviceMode: false,
@@ -647,6 +656,7 @@ describe("leaving and deleting an organization on real better-auth", () => {
     expect(received).toEqual([
       {
         name: "organizations.member-removed",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: frank.userId,
         serviceMode: false,
@@ -716,6 +726,7 @@ describe("deleting an organization on real better-auth", () => {
       expect(received).toEqual([
         {
           name: "organizations.deleted",
+          scope: "organization",
           organizationId: world.orgA.id,
           actorUserId: world.alice.id,
           serviceMode: false,
@@ -747,6 +758,7 @@ describe("deleting an organization on real better-auth", () => {
     expect(received).toEqual([
       {
         name: "organizations.deleted",
+        scope: "organization",
         organizationId: world.orgB.id,
         actorUserId: world.alice.id,
         serviceMode: false,
@@ -807,6 +819,7 @@ describe("deleting an organization on real better-auth", () => {
     expect(received).toEqual([
       {
         name: "organizations.deleted",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,

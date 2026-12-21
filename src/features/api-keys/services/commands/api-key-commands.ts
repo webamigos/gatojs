@@ -72,7 +72,7 @@ const createApiKey = defineCommand({
       if (activeKeys >= ACTIVE_KEY_LIMIT) {
         throw codedError("api-keys.limit-reached");
       }
-      return tx.apiKey.create({
+      const apiKey = await tx.apiKey.create({
         data: {
           organizationId: context.organizationId,
           createdById: context.userId,
@@ -84,6 +84,12 @@ const createApiKey = defineCommand({
         },
         select: { id: true },
       });
+      await emit(
+        "api-keys.created",
+        { apiKeyId: apiKey.id, name: parsed.name, scopes: parsed.scopes },
+        { tx },
+      );
+      return apiKey;
     });
     await trackAudit({
       ...auditActor(context),
@@ -91,11 +97,6 @@ const createApiKey = defineCommand({
       entityType: "api_key",
       entityId: created.id,
       newData: { name: parsed.name, scopes: parsed.scopes, displayPrefix },
-    });
-    emit("api-keys.created", {
-      apiKeyId: created.id,
-      name: parsed.name,
-      scopes: parsed.scopes,
     });
     return { success: true, data: { id: created.id, plaintext } };
   },
@@ -115,9 +116,15 @@ const revokeApiKey = defineCommand({
     if (key.revokedAt !== null) {
       return { success: true };
     }
-    const { count } = await prisma.apiKey.updateMany({
-      where: { id, organizationId: context.organizationId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    const count = await prisma.$transaction(async (tx) => {
+      const revoked = await tx.apiKey.updateMany({
+        where: { id, organizationId: context.organizationId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (revoked.count > 0) {
+        await emit("api-keys.revoked", { apiKeyId: id }, { tx });
+      }
+      return revoked.count;
     });
     if (count > 0) {
       await trackAudit({
@@ -127,7 +134,6 @@ const revokeApiKey = defineCommand({
         entityId: id,
         oldData: { name: key.name, displayPrefix: key.displayPrefix },
       });
-      emit("api-keys.revoked", { apiKeyId: id });
     }
     return { success: true };
   },
@@ -144,8 +150,14 @@ const deleteApiKey = defineCommand({
   events: ["api-keys.deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const key = await findOrganizationKey(id, context.organizationId);
-    const { count } = await prisma.apiKey.deleteMany({
-      where: { id, organizationId: context.organizationId },
+    const count = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.apiKey.deleteMany({
+        where: { id, organizationId: context.organizationId },
+      });
+      if (deleted.count > 0) {
+        await emit("api-keys.deleted", { apiKeyId: id }, { tx });
+      }
+      return deleted.count;
     });
     if (count > 0) {
       await trackAudit({
@@ -155,7 +167,6 @@ const deleteApiKey = defineCommand({
         entityId: id,
         oldData: { name: key.name, displayPrefix: key.displayPrefix },
       });
-      emit("api-keys.deleted", { apiKeyId: id });
     }
     return { success: true };
   },

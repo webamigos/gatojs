@@ -64,6 +64,8 @@ export const extensionPoints = {
     { key: "users.invite-dialog", module: "users", stability: "stable", description: "Dialog that invites a user by email" },
   ],
   events: [
+    { key: "account.password-changed", module: "account", stability: "stable", description: "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)" },
+    { key: "account.profile-updated", module: "account", stability: "stable", description: "A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null)" },
     { key: "api-keys.created", module: "api-keys", stability: "stable", description: "An API key was created in the organization" },
     { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization" },
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
@@ -84,6 +86,7 @@ export const extensionPoints = {
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
     { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user" },
     { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account" },
+    { key: "users.role-changed", module: "users", stability: "stable", description: "A user's global role changed, with the previous and the new role (user-scoped: organizationId is null)" },
     { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user" },
     { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored" },
   ],
@@ -157,7 +160,7 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
+export type EventName = "account.password-changed" | "account.profile-updated" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";

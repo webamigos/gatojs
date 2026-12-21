@@ -83,6 +83,8 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |
+| `account.profile-updated` | account | stable | A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null) |
 | `api-keys.created` | api-keys | stable | An API key was created in the organization |
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
@@ -103,6 +105,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.invited` | users | stable | A user was invited to the organization by email |
 | `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user |
 | `users.removed` | users | stable | An admin removed a user account |
+| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role (user-scoped: organizationId is null) |
 | `users.sessions-revoked` | users | stable | An admin ended all sessions of a user |
 | `users.unbanned` | users | stable | A suspended user account was restored |
 

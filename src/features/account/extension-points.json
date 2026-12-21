@@ -12,5 +12,15 @@
       "stability": "stable",
       "description": "Server sections on the account page, rendered with the signed-in user id"
     }
+  },
+  "events": {
+    "account.profile-updated": {
+      "stability": "stable",
+      "description": "A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null)"
+    },
+    "account.password-changed": {
+      "stability": "stable",
+      "description": "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)"
+    }
   }
 }
