@@ -41,6 +41,22 @@ const nicknamePlugin = {
   },
 };
 
+const bioPlugin = {
+  id: "test-bio",
+  schema: {
+    user: { fields: { bio: { type: "string", required: false, input: true } } },
+  },
+};
+
+const lockedNicknamePlugin = {
+  id: "test-locked-nickname",
+  schema: {
+    user: {
+      fields: { nickname: { type: "string", required: false, input: false } },
+    },
+  },
+};
+
 function buildAuth(db: MemoryDb, extraPlugins: unknown[] = []) {
   return betterAuth({
     database: memoryAdapter(db),
@@ -108,9 +124,12 @@ function profileUpdated(
   ];
 }
 
-function passwordChanged(otherSessionsRevoked: boolean) {
+function passwordChanged(
+  otherSessionsRevoked: boolean,
+  impersonatedBy: string | null = null,
+) {
   return [
-    { organizationId: null, actorUserId: userId, impersonatedBy: null },
+    { organizationId: null, actorUserId: userId, impersonatedBy },
     "account.password-changed",
     { userId, method: "change", otherSessionsRevoked },
   ];
@@ -211,6 +230,53 @@ describe("eventsPlugin on /update-user", () => {
     },
   );
 
+  it("lists a user field declared by a plugin", async () => {
+    auth = buildAuth(db, [bioPlugin]);
+
+    expect(await updateUser({ bio: "x" })).toEqual({ status: true });
+
+    expect(db.user[0]?.bio).toBe("x");
+    expect(emitEvent.mock.calls).toEqual([profileUpdated(["bio"])]);
+  });
+
+  it("leaves out an additional field that a plugin redeclares with input: false", async () => {
+    auth = buildAuth(db, [lockedNicknamePlugin]);
+
+    expect(await updateUser({ name: "Anna", nickname: "" })).toEqual({
+      status: true,
+    });
+
+    expect(db.user[0]?.name).toBe("Anna");
+    expect(db.user[0]?.nickname).toBeUndefined();
+    expect(emitEvent.mock.calls).toEqual([profileUpdated(["name"])]);
+  });
+
+  it("emits nothing when a value is refused for a field a plugin redeclares with input: false", async () => {
+    auth = buildAuth(db, [lockedNicknamePlugin]);
+
+    const error = await rejection(
+      updateUser({ name: "Anna", nickname: "Annie" }),
+    );
+
+    expect(error).toMatchObject({
+      statusCode: 400,
+      body: { code: "FIELD_NOT_ALLOWED" },
+    });
+    expect(db.user[0]?.name).toBe("Ann");
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing for a successful call whose only accepted field is undefined", async () => {
+    await updateUser({ nickname: "Annie" });
+    emitEvent.mockClear();
+
+    expect(await updateUser({ nickname: undefined })).toEqual({ status: true });
+
+    expect(db.user[0]?.nickname).toBe("Annie");
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("reads the final body, after the before hooks of module plugins", async () => {
     auth = buildAuth(db, [nicknamePlugin]);
 
@@ -299,6 +365,24 @@ describe("eventsPlugin on /change-password", () => {
       await changePassword(extra);
 
       expect(emitEvent.mock.calls).toEqual([passwordChanged(false)]);
+    },
+  );
+
+  it.each([
+    ["kept", {}, false],
+    ["revoked", { revokeOtherSessions: true }, true],
+  ])(
+    "names the impersonating admin in the origin when the other sessions are %s",
+    async (_label, extra, otherSessionsRevoked) => {
+      for (const session of db.session) {
+        session.impersonatedBy = "a-1";
+      }
+
+      await changePassword(extra);
+
+      expect(emitEvent.mock.calls).toEqual([
+        passwordChanged(otherSessionsRevoked, "a-1"),
+      ]);
     },
   );
 
