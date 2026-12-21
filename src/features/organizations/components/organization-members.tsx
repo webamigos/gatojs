@@ -225,9 +225,12 @@ export function OrganizationMembers({
                       <SelectTrigger
                         className="w-36"
                         aria-label={t("role-of", { name: member.name })}
+                        title={labelOf(member.role)}
                         disabled={busyId === member.memberId}
                       >
-                        <span>{labelOf(member.role)}</span>
+                        <span className="min-w-0 truncate">
+                          {labelOf(member.role)}
+                        </span>
                       </SelectTrigger>
                       <SelectContent>
                         {member.assignableRoles.map((role) => (
@@ -238,7 +241,10 @@ export function OrganizationMembers({
                       </SelectContent>
                     </Select>
                   ) : (
-                    <span className="text-sm text-muted-foreground">
+                    <span
+                      className="max-w-36 truncate text-sm text-muted-foreground"
+                      title={labelOf(member.role)}
+                    >
                       {labelOf(member.role)}
                     </span>
                   )}
@@ -285,8 +291,14 @@ export function OrganizationMembers({
                   value={inviteRole}
                   onValueChange={(value) => value && setInviteRole(value)}
                 >
-                  <SelectTrigger id="invite-role" className="w-36">
-                    <span>{labelOf(inviteRole)}</span>
+                  <SelectTrigger
+                    id="invite-role"
+                    className="w-36"
+                    title={labelOf(inviteRole)}
+                  >
+                    <span className="min-w-0 truncate">
+                      {labelOf(inviteRole)}
+                    </span>
                   </SelectTrigger>
                   <SelectContent>
                     {inviteRoles.map((role) => (
@@ -317,7 +329,10 @@ export function OrganizationMembers({
                         <span className="block truncate text-sm">
                           {invitation.email}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span
+                          className="block truncate text-xs text-muted-foreground"
+                          title={labelOf(invitation.role)}
+                        >
                           {labelOf(invitation.role)}
                         </span>
                       </span>

@@ -45,13 +45,27 @@ export function OrganizationRoleCell({
   }
 
   if (storedRoleIncludesOwner(organizationRole)) {
-    return <span className="text-sm">{labelOf(ORG_ROLES.OWNER)}</span>;
+    return (
+      <span
+        className="block max-w-40 truncate text-sm"
+        title={labelOf(ORG_ROLES.OWNER)}
+      >
+        {labelOf(ORG_ROLES.OWNER)}
+      </span>
+    );
   }
 
   const currentRole = organizationRole;
 
   if (roles.length === 0) {
-    return <span className="text-sm">{labelOf(currentRole)}</span>;
+    return (
+      <span
+        className="block max-w-40 truncate text-sm"
+        title={labelOf(currentRole)}
+      >
+        {labelOf(currentRole)}
+      </span>
+    );
   }
 
   async function changeRole(role: string) {
@@ -86,9 +100,10 @@ export function OrganizationRoleCell({
         <SelectTrigger
           className="w-40"
           aria-label={t("organization-role-of", { name: userName })}
+          title={labelOf(currentRole)}
           disabled={disabled || pending}
         >
-          <span>{labelOf(currentRole)}</span>
+          <span className="min-w-0 truncate">{labelOf(currentRole)}</span>
         </SelectTrigger>
         <SelectContent>
           {roles.map((role) => (
