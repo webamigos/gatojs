@@ -19,7 +19,7 @@ describe("signInPageMessages with the magic-link marker", () => {
   });
 
   it("returns no message for the marker alone", () => {
-    expect(signInPageMessages({ method: "magic-link" })).toEqual({});
+    expect(signInPageMessages({ method: "magic-link" })).toStrictEqual({});
   });
 
   it("shows the magic-link impersonation text, not the social one", () => {

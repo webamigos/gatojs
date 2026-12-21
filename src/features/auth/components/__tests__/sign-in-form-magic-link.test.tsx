@@ -305,6 +305,54 @@ describe("SignInForm with magic link", () => {
     expect(magicLinkButton()).toBeEnabled();
   });
 
+  it.each([
+    ["a server error without a code", { status: 500, statusText: "Internal" }],
+    [
+      "an unknown error code",
+      { status: 400, code: "SOMETHING_ELSE", message: "Something else" },
+    ],
+  ])(
+    "shows the connection toast for %s and keeps the form",
+    async (_label, error) => {
+      mockSignInMagicLink.mockResolvedValue({ data: null, error });
+
+      await requestLink({ magicLink: { expiresInMinutes: 15 } });
+
+      await waitFor(() =>
+        expect(mockToastError).toHaveBeenCalledWith(
+          "Connection error. Please try again.",
+        ),
+      );
+      expect(mockToastError).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Check your inbox")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Email")).toHaveValue("jan@example.com");
+      expect(magicLinkButton()).toBeEnabled();
+    },
+  );
+
+  it("shows the impersonation text when the request is blocked while acting as another user", async () => {
+    mockSignInMagicLink.mockResolvedValue({
+      data: null,
+      error: {
+        status: 403,
+        code: "IMPERSONATION_BLOCKED",
+        message: "Impersonation blocked",
+      },
+    });
+
+    await requestLink({ magicLink: { expiresInMinutes: 15 } });
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith(
+        "Stop acting as another user before you use a sign-in link.",
+      ),
+    );
+    expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Check your inbox")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("jan@example.com");
+    expect(magicLinkButton()).toBeEnabled();
+  });
+
   it("shows the connection toast when the request throws and keeps the form", async () => {
     mockSignInMagicLink.mockRejectedValue(new Error("network down"));
 

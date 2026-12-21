@@ -14,10 +14,6 @@ const EXPECTED: Record<string, { pl: string; en: string }> = {
     en: "Enter your email and we will send you a sign-in link.",
   },
   "magic-link-sent-title": { pl: "Sprawdź skrzynkę", en: "Check your inbox" },
-  "magic-link-sent": {
-    pl: "Jeśli adres {email} może się tu logować, wysłaliśmy na niego link. Link działa przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
-    en: "If {email} can sign in here, a link is on its way. It works for {minutes} minutes.",
-  },
   "magic-link-resend": { pl: "Wyślij ponownie", en: "Send again" },
   "magic-link-resend-in": {
     pl: "Wyślij ponownie za {seconds} s",
@@ -147,16 +143,29 @@ describe("magic link messages: texts", () => {
 });
 
 describe("auth.magic-link-sent formatted", () => {
-  it("reads the English text for 15 minutes", () => {
-    expect(
-      translate("en", "magic-link-sent", {
-        email: "jan@example.com",
-        minutes: 15,
-      }),
-    ).toBe(
-      "If jan@example.com can sign in here, a link is on its way. It works for 15 minutes.",
+  it("keeps the Polish plural source text", () => {
+    expect(catalogs.pl["magic-link-sent"]).toBe(
+      "Jeśli adres {email} może się tu logować, wysłaliśmy na niego link. Link działa przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
     );
   });
+
+  it.each([
+    [
+      1,
+      "If a@b.co can sign in here, a link is on its way. It works for 1 minute.",
+    ],
+    [
+      15,
+      "If a@b.co can sign in here, a link is on its way. It works for 15 minutes.",
+    ],
+  ] as const)(
+    "reads the English text pluralised for %i",
+    (minutes, expected) => {
+      expect(
+        translate("en", "magic-link-sent", { email: "a@b.co", minutes }),
+      ).toBe(expected);
+    },
+  );
 
   it.each([
     [
