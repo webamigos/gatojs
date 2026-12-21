@@ -20,6 +20,11 @@ const table: [string, string, string][] = [
     "Nie udało się zmienić hasła. Sprawdź aktualne hasło.",
     "Could not change the password. Check your current password.",
   ],
+  [
+    "password-sign-in-disabled",
+    "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
+    "Password sign-in is turned off. Use a sign-in link.",
+  ],
 ];
 
 describe("auth error messages", () => {

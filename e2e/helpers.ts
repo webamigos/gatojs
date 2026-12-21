@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type ConsoleMessage, type Page } from "@playwright/test";
 import IntlMessageFormat from "intl-messageformat";
 import { defaultLocale, locales } from "@/i18n/config";
 import { appEnv, E2E_PORTS, MAILPIT_URL } from "./env";
@@ -67,6 +67,16 @@ export function en(key: string, values?: MessageValues): string {
 
 export function localePrefix(locale: string): string {
   return locale === defaultLocale ? "" : `/${locale}`;
+}
+
+export function collectPolicyViolations(page: Page): string[] {
+  const violations: string[] = [];
+  page.on("console", (message: ConsoleMessage) => {
+    if (message.text().includes("Content Security Policy")) {
+      violations.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+  return violations;
 }
 
 export function escapeRegExp(value: string): string {

@@ -396,7 +396,7 @@ describe("inviteUserCommand", () => {
     await inviteUserCommand(validInput);
 
     expect(mockLogger.error).toHaveBeenCalledWith(
-      "[USERS] Welcome set-password email not delivered",
+      "[USERS] Welcome email not delivered",
       { userId: "new-user-1", err: "mail.provider-failed" },
     );
   });
@@ -409,7 +409,7 @@ describe("inviteUserCommand", () => {
     await inviteUserCommand(validInput);
 
     expect(mockLogger.error).toHaveBeenCalledWith(
-      "[USERS] Failed to send set-password email",
+      "[USERS] Failed to send welcome email",
       { userId: "new-user-1", err: tokenError },
     );
   });
@@ -422,7 +422,7 @@ describe("inviteUserCommand", () => {
     await inviteUserCommand(validInput);
 
     expect(mockLogger.error).toHaveBeenCalledWith(
-      "[USERS] Failed to send set-password email",
+      "[USERS] Failed to send welcome email",
       { userId: "new-user-1", err: smtpError },
     );
   });

@@ -56,22 +56,26 @@ describe("resolveAuthSettings: defaults", () => {
   it("an empty config resolves to the documented defaults", () => {
     expect(resolveAuthSettings({})).toEqual({
       passwordMinLength: 8,
+      passwordEnabled: true,
       sessionExpiresInSeconds: 604800,
       sessionUpdateAgeSeconds: 86400,
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 
   it("an empty auth block resolves to the same defaults", () => {
     expect(resolveAuthSettings({ auth: {} })).toEqual({
       passwordMinLength: 8,
+      passwordEnabled: true,
       sessionExpiresInSeconds: 604800,
       sessionUpdateAgeSeconds: 86400,
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 });
@@ -88,11 +92,13 @@ describe("resolveAuthSettings: explicit values", () => {
       }),
     ).toEqual({
       passwordMinLength: 12,
+      passwordEnabled: true,
       sessionExpiresInSeconds: 1209600,
       sessionUpdateAgeSeconds: 43200,
       emailVerification: "required",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 

@@ -15,7 +15,7 @@ const BLOCKED_MESSAGE =
 const IMPERSONATED = { session: { impersonatedBy: "u-super" } };
 const OWN_SESSION = { session: { impersonatedBy: null } };
 
-const EXACT_PATHS = [
+const JSON_REFUSED_EXACT_PATHS = [
   "/change-password",
   "/set-password",
   "/change-email",
@@ -41,7 +41,12 @@ const EXACT_PATHS = [
   "/organization/create",
   "/sign-in/social",
   "/account-info",
+  "/sign-in/magic-link",
 ];
+
+const REDIRECTED_EXACT_PATHS = ["/magic-link/verify"];
+
+const EXACT_PATHS = [...JSON_REFUSED_EXACT_PATHS, ...REDIRECTED_EXACT_PATHS];
 
 const OPEN_PATHS = [
   "/get-session",
@@ -77,7 +82,7 @@ function sessionLoader<T>(session: T): () => Promise<T> {
 }
 
 describe("the blocked surface", () => {
-  it("lists exactly the twenty-five blocked exact paths", () => {
+  it("lists exactly the twenty-seven blocked exact paths", () => {
     expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
       [...EXACT_PATHS].sort(),
     );
@@ -386,7 +391,7 @@ describe("/update-user in a session that is not impersonated", () => {
 });
 
 describe("assertNotImpersonating", () => {
-  it.each(EXACT_PATHS)(
+  it.each(JSON_REFUSED_EXACT_PATHS)(
     "refuses %s in an impersonated session with 403 IMPERSONATION_BLOCKED",
     async (path) => {
       const error = await rejection(

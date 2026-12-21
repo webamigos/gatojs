@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
 import type { AuthFormSlots } from "./auth-form-slots";
+import { MagicLinkRequest } from "./magic-link-request";
 import { MethodsSection } from "./methods-section";
 import {
   useSocialErrorToast,
@@ -35,6 +36,9 @@ export interface SignInFormProps {
   signUpOpen?: boolean;
   error?: SocialErrorProp;
   notice?: SocialErrorProp;
+  magicLink?: { expiresInMinutes: number };
+  passwordEnabled?: boolean;
+  email?: string;
 }
 
 const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
@@ -45,6 +49,9 @@ export function SignInForm({
   signUpOpen,
   error,
   notice,
+  magicLink,
+  passwordEnabled = true,
+  email: initialEmail,
 }: SignInFormProps) {
   useSocialErrorToast(error);
   const router = useRouter();
@@ -54,14 +61,20 @@ export function SignInForm({
   const authErrorMessage = useAuthErrorMessage();
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const [magicLinkSent, setMagicLinkSent] = useState(false);
 
   const {
     register,
     handleSubmit,
+    trigger,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
+    defaultValues: { email: initialEmail },
   });
+
+  const email = useWatch({ control, name: "email" });
 
   async function onSubmit(values: SignInValues) {
     setUnverifiedEmail(null);
@@ -99,11 +112,32 @@ export function SignInForm({
     }
   }
 
+  const emailField = (
+    <div className="space-y-2">
+      <Label htmlFor="email">{t("email")}</Label>
+      <Input
+        id="email"
+        type="email"
+        aria-invalid={!!errors.email}
+        {...register("email")}
+      />
+      {errors.email && (
+        <p className="text-xs text-destructive">{t("error-invalid-email")}</p>
+      )}
+    </div>
+  );
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>{t("sign-in-title")}</CardTitle>
-        <CardDescription>{t("sign-in-description")}</CardDescription>
+        <CardDescription>
+          {t(
+            passwordEnabled
+              ? "sign-in-description"
+              : "sign-in-description-magic-link",
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {slots?.header}
@@ -112,7 +146,7 @@ export function SignInForm({
             {tAll(notice.key, notice.values)}
           </p>
         )}
-        {unverifiedEmail !== null && (
+        {!magicLinkSent && unverifiedEmail !== null && (
           <div role="alert" className="mb-4 space-y-2 text-sm">
             <p className="text-destructive">{t("error-email-not-verified")}</p>
             <Button
@@ -126,56 +160,66 @@ export function SignInForm({
             </Button>
           </div>
         )}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">{t("email")}</Label>
-            <Input
-              id="email"
-              type="email"
-              aria-invalid={!!errors.email}
-              {...register("email")}
-            />
-            {errors.email && (
-              <p className="text-xs text-destructive">
-                {t("error-invalid-email")}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">{t("password")}</Label>
-              <Link
-                href="/forgot-password"
-                className="text-sm text-primary underline"
-              >
-                {t("forgot-password")}
-              </Link>
+        {passwordEnabled && !magicLinkSent && (
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {emailField}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">{t("password")}</Label>
+                <Link
+                  href="/forgot-password"
+                  className="text-sm text-primary underline"
+                >
+                  {t("forgot-password")}
+                </Link>
+              </div>
+              <PasswordInput
+                id="password"
+                showPasswordLabel={t("show-password")}
+                hidePasswordLabel={t("hide-password")}
+                aria-invalid={!!errors.password}
+                {...register("password")}
+              />
+              {errors.password && (
+                <p className="text-xs text-destructive">
+                  {t("error-password-required")}
+                </p>
+              )}
             </div>
-            <PasswordInput
-              id="password"
-              showPasswordLabel={t("show-password")}
-              hidePasswordLabel={t("hide-password")}
-              aria-invalid={!!errors.password}
-              {...register("password")}
-            />
-            {errors.password && (
-              <p className="text-xs text-destructive">
-                {t("error-password-required")}
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? t("signing-in") : t("sign-in-submit")}
+            </Button>
+            {signUpOpen && (
+              <p className="text-sm text-center text-muted-foreground">
+                {t("no-account")}{" "}
+                <Link href="/sign-up" className="text-primary underline">
+                  {t("sign-up-submit")}
+                </Link>
               </p>
             )}
+          </form>
+        )}
+        {magicLink && (
+          <div className={passwordEnabled ? "mt-4 space-y-4" : undefined}>
+            {passwordEnabled && !magicLinkSent && (
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                <span>{t("magic-link-divider")}</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            )}
+            <MagicLinkRequest
+              email={email ?? ""}
+              next={next}
+              expiresInMinutes={magicLink.expiresInMinutes}
+              onValidate={() => trigger("email")}
+              onSentChange={setMagicLinkSent}
+              primary={!passwordEnabled}
+            >
+              {passwordEnabled ? null : emailField}
+            </MagicLinkRequest>
           </div>
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? t("signing-in") : t("sign-in-submit")}
-          </Button>
-          {signUpOpen && (
-            <p className="text-sm text-center text-muted-foreground">
-              {t("no-account")}{" "}
-              <Link href="/sign-up" className="text-primary underline">
-                {t("sign-up-submit")}
-              </Link>
-            </p>
-          )}
-        </form>
+        )}
         {slots?.methods && <MethodsSection>{slots.methods}</MethodsSection>}
         {slots?.footer}
       </CardContent>

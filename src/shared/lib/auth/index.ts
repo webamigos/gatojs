@@ -15,6 +15,7 @@ import {
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
+import { homePath } from "@/shared/lib/app/home-path";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -36,6 +37,7 @@ import {
   sendVerificationEmailUnlessVerified,
   type SendCoreMail,
 } from "./email-verification";
+import { assertPasswordPathAllowed } from "./password-switch";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { requiresAuthoritativeSession } from "./session-gate";
@@ -43,7 +45,7 @@ import {
   assertGlobalAdmin,
   requiresGlobalAdminInSingleOrg,
 } from "./single-org-guard";
-import { eventsPlugin } from "./events-plugin";
+import { emitPasswordReset, eventsPlugin } from "./events-plugin";
 import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
@@ -74,6 +76,14 @@ import {
   validatedSignupFields,
 } from "./signup-field-validation";
 import { assertSignupFieldDefinitions } from "@/shared/lib/modules/signup-fields";
+import { magicLinkPlugins } from "./magic-link";
+import {
+  MAGIC_LINK_REQUEST_PATH,
+  MAGIC_LINK_VERIFY_PATH,
+} from "./magic-link-paths";
+import { withMagicLinkSignupName } from "./magic-link-request";
+import { magicLinkVerifyErrorLocation } from "./magic-link-verify-error";
+import { magicLinkLandingRedirect } from "./magic-link-verify-origin";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -166,6 +176,16 @@ const validateSocialLink = validateSocialUserInfo(
   authSettings.socialSignInForSuperadmin,
 );
 
+const magicLinkOn = authSettings.magicLink !== null;
+
+function queryString(
+  key: string,
+  query: Record<string, unknown> = {},
+): string | undefined {
+  const value = query[key];
+  return typeof value === "string" ? value : undefined;
+}
+
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.APP_URL,
@@ -216,6 +236,9 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
+    async onPasswordReset({ user }) {
+      await emitPasswordReset(user.id);
+    },
     async sendResetPassword({ user, url }, request) {
       await sendCoreMail(request, (mail, emails, locale) =>
         mail.sendEmail({
@@ -229,12 +252,29 @@ export const auth = betterAuth({
   },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
+      if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
+        const location = magicLinkVerifyErrorLocation({
+          returned: ctx.context.returned,
+          errorCallbackURL: queryString("errorCallbackURL", ctx.query),
+          appUrl,
+        });
+        if (location !== null) {
+          // WHY: a redirect thrown from an after hook keeps the endpoint's status (403 for BANNED_USER),
+          // so the browser would get JSON; a Response is sent as it is.
+          return new Response(null, { status: 302, headers: { location } });
+        }
+      }
       const stripped = withoutImpersonationReason(ctx.context.returned);
       if (stripped !== null) {
         return ctx.json(stripped);
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
+      assertPasswordPathAllowed({
+        path: ctx.path,
+        request: ctx.request,
+        passwordEnabled: authSettings.passwordEnabled,
+      });
       await assertWellFormedIdsInRequestLocale(
         ctx.request,
         ctx.path,
@@ -247,6 +287,23 @@ export const auth = betterAuth({
         () => getAuthoritativeSessionFromCtx(ctx),
         (url) => ctx.redirect(url),
       );
+      if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
+        const landing = magicLinkLandingRedirect({
+          request: ctx.request,
+          token: queryString("token", ctx.query),
+          callbackURL: queryString("callbackURL", ctx.query),
+          appUrl,
+          homePath: homePath(),
+        });
+        if (landing !== null) {
+          throw ctx.redirect(landing);
+        }
+        return;
+      }
+      if (magicLinkOn && ctx.path === MAGIC_LINK_REQUEST_PATH) {
+        const named = withMagicLinkSignupName(ctx.body);
+        return named === null ? undefined : { context: named };
+      }
       await beforeSocialSignIn(ctx, signupFieldDefinitions);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
@@ -402,6 +459,7 @@ export const auth = betterAuth({
     orgRoleGuardPlugin,
     eventsPlugin,
     impersonationPlugin,
+    ...magicLinkPlugins({ settings: authSettings, send: sendCoreMail }),
     ...authPlugins,
     profileRulesPlugin,
   ],

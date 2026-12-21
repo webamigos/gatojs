@@ -1,5 +1,6 @@
 import { setRequestLocale } from "next-intl/server";
 import { env } from "@/env";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
@@ -38,6 +39,7 @@ export default async function UsersPage({ params }: UsersPageProps) {
         currentOrgRole={orgRole}
         multiOrg={env.MULTI_ORG}
         impersonating={impersonatedBy !== null}
+        passwordEnabled={passwordEnabled()}
         roles={assignableRoles({
           catalog: roleCatalog,
           actor: { userRole, memberRole: memberRole ?? null },
