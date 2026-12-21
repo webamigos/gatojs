@@ -5,14 +5,13 @@ import { prisma } from "@/shared/lib/prisma";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
+import { MAX_STORED_ROLE_LENGTH } from "@/shared/lib/events/core-events";
 import type { OperationResult } from "@/shared/types/common";
 import type { UsersErrorCode } from "../../contracts/error-codes";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { setOrganizationRoleSchema } from "../../contracts/user-account.schemas";
-import {
-  globalAdminMayAssign,
-  storedRoleIncludesOwner,
-} from "../../contracts/organization-role-rule";
+import { storedRoleIncludesOwner } from "@/shared/lib/auth/role-assignment";
+import { globalAdminMayAssign } from "../../contracts/organization-role-rule";
 
 type SetOrganizationRoleResult = OperationResult<{
   userId: string;
@@ -50,6 +49,12 @@ const setOrganizationRole = defineCommand({
         }
         if (storedRoleIncludesOwner(membership.role)) {
           return { outcome: "refused", code: "users.owner-role-locked" };
+        }
+        if (membership.role.length > MAX_STORED_ROLE_LENGTH) {
+          return {
+            outcome: "refused",
+            code: "users.set-organization-role-failed",
+          };
         }
         if (
           !globalAdminMayAssign({

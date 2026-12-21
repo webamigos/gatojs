@@ -15,7 +15,6 @@ import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { inviteUserSchema } from "../../contracts/user-account.schemas";
-import { globalAdminMayAssign } from "../../contracts/organization-role-rule";
 import type { OperationResult } from "@/shared/types/common";
 
 type RequestHeaders = Awaited<ReturnType<typeof headers>>;
@@ -41,15 +40,6 @@ const inviteUser = defineCommand({
     context,
     emit,
   ): Promise<InviteUserResult> => {
-    if (
-      !globalAdminMayAssign({
-        requestedRole: role,
-        targetCurrentRole: null,
-        actorRole: context.userRole,
-      })
-    ) {
-      return failure("users.role-not-assignable");
-    }
     const existing = await prisma.user.findUnique({
       where: { email },
       select: { id: true },
