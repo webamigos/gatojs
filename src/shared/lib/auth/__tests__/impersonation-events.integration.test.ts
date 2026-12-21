@@ -199,6 +199,7 @@ describe("impersonation start on the real auth, audit-logs disabled", () => {
     expect(received).toEqual([
       {
         name: "users.impersonation-started",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.superadmin.id,
         serviceMode: true,
@@ -327,6 +328,7 @@ describe("impersonation stop on the real auth, audit-logs disabled", () => {
     expect(received).toEqual([
       {
         name: "users.impersonation-stopped",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.superadmin.id,
         serviceMode: true,

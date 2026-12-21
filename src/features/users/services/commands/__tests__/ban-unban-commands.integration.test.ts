@@ -262,6 +262,7 @@ describe("users.ban on real Postgres", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.banned",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
@@ -1136,6 +1137,7 @@ describe("users.unban on real Postgres", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.unbanned",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,

@@ -244,6 +244,7 @@ describe("updateOrganizationTimezoneCommand: changing the zone", () => {
     expect(delivered).toEqual([
       {
         name: "organizations.timezone-changed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "owner-a",
         serviceMode: false,
@@ -489,6 +490,7 @@ describe("updateOrganizationTimezoneCommand: service mode", () => {
     expect(delivered).toEqual([
       {
         name: "organizations.timezone-changed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "sa-1",
         serviceMode: true,

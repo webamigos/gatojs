@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+const { received, mockLogger } = vi.hoisted(() => ({
+  received: [] as unknown[],
+  mockLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+vi.mock("@/server-registry.generated", async () => {
+  const { userEvent } = await import("../define-events");
+  const record = (event: unknown) => {
+    received.push(event);
+  };
+  return {
+    gatoConfig: {},
+    get moduleEvents() {
+      return [
+        {
+          module: "crm",
+          value: {
+            "crm.contact-linked": userEvent(z.object({ userId: z.string() })),
+            "crm.deal-won": z.object({ dealId: z.string() }),
+          },
+        },
+      ];
+    },
+    moduleSubscribers: [
+      {
+        module: "probe",
+        value: {
+          "account.profile-updated": { id: "probe.profile", run: record },
+        },
+      },
+    ],
+  };
+});
+
+import type { EventName } from "../define-events";
+import { emitEvent, eventScope } from "../emit-event";
+
+beforeEach(() => {
+  received.length = 0;
+});
+
+describe("eventScope", () => {
+  it.each([
+    ["account.profile-updated", "user"],
+    ["account.password-changed", "user"],
+    ["users.role-changed", "user"],
+    ["organizations.created", "organization"],
+    ["organizations.timezone-changed", "organization"],
+    ["auth.signed-up", "organization"],
+    ["crm.contact-linked", "user"],
+    ["crm.deal-won", "organization"],
+  ])("%s has scope %s", (name, scope) => {
+    expect(eventScope(name as EventName)).toBe(scope);
+  });
+});
+
+describe("emitEvent with a user event", () => {
+  it("delivers account.profile-updated through the registry with a null organization", async () => {
+    await emitEvent(
+      { organizationId: null, actorUserId: "u-1", impersonatedBy: "a-1" },
+      "account.profile-updated",
+      { userId: "u-1", fields: ["name"] },
+    );
+
+    expect(received).toStrictEqual([
+      {
+        name: "account.profile-updated",
+        scope: "user",
+        organizationId: null,
+        actorUserId: "u-1",
+        serviceMode: false,
+        impersonatedBy: "a-1",
+        payload: { userId: "u-1", fields: ["name"] },
+      },
+    ]);
+  });
+});

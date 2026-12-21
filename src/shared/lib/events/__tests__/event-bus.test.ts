@@ -24,6 +24,7 @@ const INVITED_PAYLOAD = {
 };
 const INVITED_EVENT = {
   name: "users.invited",
+  scope: "organization",
   organizationId: "org-a",
   actorUserId: "u1",
   serviceMode: false,
@@ -151,6 +152,7 @@ describe("createEventBus: delivery", () => {
     expect(received).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-z",
         actorUserId: null,
         serviceMode: false,
@@ -223,6 +225,7 @@ describe("createEventBus: delivery", () => {
     expect(received).toEqual([
       {
         name: "invoices.issued",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -1275,6 +1278,7 @@ describe("createEventBus: event schemas must be strip-mode z.object()", () => {
     expect(received).toEqual([
       {
         name: "m.x",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -1533,6 +1537,7 @@ describe("createEventBus: service mode comes only from the origin", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: true,

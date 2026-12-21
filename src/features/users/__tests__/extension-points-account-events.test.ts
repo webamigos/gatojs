@@ -17,6 +17,7 @@ describe("users extension points", () => {
     "users.password-reset-sent",
     "users.sessions-revoked",
     "users.removed",
+    "users.role-changed",
   ])("lists %s as a stable event with a description", (name) => {
     expect(manifest.events[name]?.stability).toBe("stable");
     expect(manifest.events[name]?.description.length).toBeGreaterThan(0);

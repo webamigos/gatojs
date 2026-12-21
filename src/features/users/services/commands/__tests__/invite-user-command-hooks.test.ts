@@ -241,6 +241,7 @@ describe("users.invite: a before hook changes the input", () => {
     expect(emitted).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
@@ -253,6 +254,7 @@ describe("users.invite: a before hook changes the input", () => {
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
@@ -661,6 +663,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
     expect(emitted).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
@@ -673,6 +676,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,

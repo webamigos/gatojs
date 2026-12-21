@@ -81,6 +81,7 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
   it("zdarzenie z impersonatedBy daje nadal tylko trzy klucze pochodzenia", () => {
     const event: DomainEvent = {
       name: "uploads.deleted",
+      scope: "organization",
       organizationId: "org-a",
       actorUserId: "u-target",
       serviceMode: false,
@@ -98,6 +99,7 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
   it("kopiuje organizację, aktora i tryb serwisowy, bez nazwy i payloadu", () => {
     const event: DomainEvent = {
       name: "uploads.deleted",
+      scope: "organization",
       organizationId: "org-a",
       actorUserId: "u2",
       serviceMode: true,
@@ -115,6 +117,7 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
   it("zdarzenie bez aktora daje actorUserId null", () => {
     const event: DomainEvent = {
       name: "organizations.deleted",
+      scope: "organization",
       organizationId: "org-c",
       actorUserId: null,
       serviceMode: false,

@@ -1221,6 +1221,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1244,6 +1245,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u-target",
         serviceMode: false,
@@ -1279,6 +1281,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1287,6 +1290,7 @@ describe("runCommand: result and events", () => {
       },
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1312,6 +1316,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "super-1",
         serviceMode: true,

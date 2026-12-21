@@ -49,6 +49,7 @@ function deletedEvent(
 ): DomainEvent {
   return {
     name: "organizations.deleted",
+    scope: "organization",
     organizationId,
     actorUserId: "user-1",
     serviceMode: false,

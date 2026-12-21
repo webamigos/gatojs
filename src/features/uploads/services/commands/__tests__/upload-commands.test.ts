@@ -484,6 +484,7 @@ describe("deleteUploadCommand", () => {
     expect(emittedEvents).toEqual([
       {
         name: "uploads.deleted",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
@@ -659,6 +660,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
     expect(emittedEvents).toEqual([
       {
         name: "uploads.deleted",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
@@ -803,6 +805,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
     expect(emittedEvents).toEqual([
       {
         name: "uploads.deleted",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,

@@ -176,6 +176,7 @@ describe("adminRemove events", () => {
     expect(removedEvents).toEqual([
       {
         name: "users.removed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: null,
         serviceMode: false,
@@ -184,6 +185,7 @@ describe("adminRemove events", () => {
       },
       {
         name: "users.removed",
+        scope: "organization",
         organizationId: "org-b",
         actorUserId: null,
         serviceMode: false,

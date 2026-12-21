@@ -125,10 +125,11 @@ vi.mock("@/shared/lib/events/emit-event", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/shared/lib/events/emit-event")>();
   return {
+    ...actual,
     emitEvent: (origin: EventOrigin, name: string, payload: unknown) => {
       timeline.push(`event:${name}`);
       emitCalls.push({ origin, name, payload });
-      return actual.emitEvent(origin, name as never, payload as never);
+      return actual.emitEvent(origin as never, name as never, payload as never);
     },
   };
 });
@@ -327,6 +328,7 @@ describe("createApiKeyCommand events", () => {
     expect(delivered).toEqual([
       {
         name: "api-keys.created",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
@@ -450,6 +452,7 @@ describe("revokeApiKeyCommand events", () => {
     expect(delivered).toEqual([
       {
         name: "api-keys.revoked",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
@@ -546,6 +549,7 @@ describe("deleteApiKeyCommand events", () => {
     expect(delivered).toEqual([
       {
         name: "api-keys.deleted",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
