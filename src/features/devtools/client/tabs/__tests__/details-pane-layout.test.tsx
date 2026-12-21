@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import {
   entry,
@@ -161,5 +161,52 @@ describe.each(TABS)("$name tab details pane", (tab) => {
     fireEvent.click(rows()[1]!);
 
     expect(scrollerOf(details())!.scrollTop).toBe(0);
+  });
+});
+
+describe.each(TABS)("$name tab selected row", (tab) => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    resetStore();
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  const scrolledElements = () => scrollIntoView.mock.contexts;
+
+  it("does not scroll any row into view on first render when nothing is selected", () => {
+    mount(tab);
+
+    expect(
+      rows().some((row) => row.getAttribute("aria-pressed") === "true"),
+    ).toBe(false);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("scrolls the clicked last row into view with the nearest block alignment", () => {
+    mount(tab);
+    const last = rows().length - 1;
+
+    fireEvent.click(rows()[last]!);
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrolledElements()).toContain(rows()[last]);
+  });
+
+  it("scrolls the newly selected row into view, not the previously selected one", () => {
+    mount(tab);
+    fireEvent.click(rows()[0]!);
+    scrollIntoView.mockClear();
+
+    fireEvent.click(rows()[1]!);
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrolledElements()).toContain(rows()[1]);
+    expect(scrolledElements()).not.toContain(rows()[0]);
   });
 });

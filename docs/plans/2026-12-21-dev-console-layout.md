@@ -16,6 +16,7 @@ The owner reported two things (and had reported the first one before):
 3. Changing the selection scrolls the details pane back to its top (`scrollTop` → `0`), so a long entry read halfway down doesn't leave the next entry shown from its middle. Unit test (jsdom): set the details container's `scrollTop` to 200, select another entry, expect `0`.
 4. Context, Settings, Modules and Slots: the content's left edge is within 24 px of the panel body's left edge, with the panel at 1280 px wide (Playwright, bounding boxes). The content keeps a maximum width for readability (`max-w-3xl` or similar); only the centring goes. No tab content wrapper in `src/features/devtools/client/tabs/` uses `mx-auto` (a unit test reads the rendered class names of those four tabs).
 5. On mobile (390 px wide) nothing regresses: the existing dev console e2e tests still pass. DEV-1092 covers placing the details pane on mobile; it's out of scope here.
+6. Changing the selection scrolls the newly selected row into the list's visible area with `scrollIntoView({ block: "nearest" })`, so in the single-column layout a details pane that grows after a click doesn't push the selected row out of view. Applies to Database and to `EntryBrowser` (Commands, Events, Permissions). Unit test (jsdom): stub `Element.prototype.scrollIntoView`, click a row, expect the call on that row button with `{ block: "nearest" }`; on first render with nothing selected, no call.
 
 ## Out of scope
 
