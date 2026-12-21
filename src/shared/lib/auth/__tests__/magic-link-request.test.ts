@@ -44,6 +44,10 @@ describe("withMagicLinkSignupName", () => {
     expect(withMagicLinkSignupName(null)).toBeNull();
   });
 
+  it("answers null for an undefined body", () => {
+    expect(withMagicLinkSignupName(undefined)).toBeNull();
+  });
+
   it("answers null for an array body", () => {
     expect(withMagicLinkSignupName(["a"])).toBeNull();
   });

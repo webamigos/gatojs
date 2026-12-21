@@ -132,6 +132,32 @@ describe("createSendMagicLink when the detached delivery rejects", () => {
     );
   });
 
+  it("logs the error as unknown when send() rejects with a non-Error value", async () => {
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: () => Promise.reject("boom"),
+      now: () => NOW,
+    });
+
+    await expect(
+      sendMagicLink(
+        {
+          email: "known@example.com",
+          url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+          token: "tok123",
+        },
+        endpointContext(),
+      ),
+    ).resolves.toBeUndefined();
+    await flush();
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] Sign-in link not delivered",
+      { to: "kn***@example.com", err: "unknown" },
+    );
+  });
+
   it("logs the masked address and the error name when the invitation-hint write rejects, and mails nothing", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue({ id: INVITATION });
     mockPrisma.verification.create.mockRejectedValue(
@@ -192,6 +218,34 @@ describe("createSendMagicLink when the eligibility read fails", () => {
     expect(mockLogger.error).toHaveBeenCalledWith(
       "[AUTH] Sign-in link request failed",
       { to: "kn***@example.com", err: "SyntaxError" },
+    );
+  });
+
+  it("logs the request failure as unknown when the eligibility read rejects with a non-Error value", async () => {
+    mockPrisma.user.findUnique.mockRejectedValue("connection reset");
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: deliveringSend,
+      now: () => NOW,
+    });
+
+    await expect(
+      sendMagicLink(
+        {
+          email: "known@example.com",
+          url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+          token: "tok123",
+        },
+        endpointContext(),
+      ),
+    ).resolves.toBeUndefined();
+    await flush();
+
+    expect(sentProps).toEqual([]);
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] Sign-in link request failed",
+      { to: "kn***@example.com", err: "unknown" },
     );
   });
 });
