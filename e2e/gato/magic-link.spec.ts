@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN, MAILPIT_URL } from "../env";
 import {
   clearMailbox,
+  collectPolicyViolations,
   escapeRegExp,
   extractLink,
   getLastMail,
@@ -22,16 +23,6 @@ const HOME_PATH = "/dashboard";
 const LINK_LIFETIME_MINUTES = 15;
 const NO_MAIL_WAIT_MS = 3_000;
 
-function collectPolicyViolations(page: Page): string[] {
-  const violations: string[] = [];
-  page.on("console", (message: ConsoleMessage) => {
-    if (message.text().includes("Content Security Policy")) {
-      violations.push(`${message.type()}: ${message.text()}`);
-    }
-  });
-  return violations;
-}
-
 async function mailCountTo(address: string): Promise<number> {
   const response = await fetch(`${MAILPIT_URL}/api/v1/messages`);
   const body = (await response.json()) as {
@@ -45,32 +36,22 @@ async function mailCountTo(address: string): Promise<number> {
 }
 
 async function requestMagicLink(page: Page, email: string): Promise<void> {
-  // WHY: production builds rate limit /sign-in/* per IP and other specs in the project
-  // sign in right before this one; retry until the window passes.
-  await expect(async () => {
-    await page.goto("/sign-in");
-    await page.getByLabel(LABELS.email).fill(email);
-    await page
-      .getByRole("button", { name: t("auth.magic-link-submit") })
-      .click();
-    await expect(
-      page.getByText(
-        t("auth.magic-link-sent", {
-          email,
-          minutes: LINK_LIFETIME_MINUTES,
-        }),
-      ),
-    ).toBeVisible({ timeout: 5_000 });
-  }).toPass({ intervals: [1_000, 3_000, 5_000], timeout: 30_000 });
+  await page.goto("/sign-in");
+  await page.getByLabel(LABELS.email).fill(email);
+  await page.getByRole("button", { name: t("auth.magic-link-submit") }).click();
+  await expect(
+    page.getByText(
+      t("auth.magic-link-sent", {
+        email,
+        minutes: LINK_LIFETIME_MINUTES,
+      }),
+    ),
+  ).toBeVisible();
 }
-
-function verifyUrlFor(token: string): string {
-  return `/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&callbackURL=%2Fdashboard&newUserCallbackURL=%2Fdashboard&errorCallbackURL=%2Fsign-in%3Fmethod%3Dmagic-link`;
-}
-
-test.describe.configure({ mode: "serial" });
 
 test.describe("magic link sign-in on the overlay build", () => {
+  test.describe.configure({ mode: "serial" });
+
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
     await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
@@ -92,7 +73,7 @@ test.describe("magic link sign-in on the overlay build", () => {
     await page.close();
   });
 
-  test("an invited user signs in with the mailed link, the used link is refused, and no policy violation is logged", async ({
+  test("an invited user sees the landing title as plain text (not a heading), signs in with the mailed link, the used link and the replayed verify request are refused, and no policy violation is logged", async ({
     page,
   }) => {
     const violations = collectPolicyViolations(page);
@@ -100,23 +81,23 @@ test.describe("magic link sign-in on the overlay build", () => {
 
     await requestMagicLink(page, MAGIC_USER.email);
 
-    await expect
-      .poll(async () => (await getLastMail(MAGIC_USER.email)).Subject)
-      .toBe(t("auth.emails.magic-link.subject"));
     const mail = await getLastMail(MAGIC_USER.email);
+    expect(mail.Subject).toBe(t("auth.emails.magic-link.subject"));
     const link = extractLink(mail, "/magic-link?token=");
-    const token = new URL(link).searchParams.get("token");
-    expect(token).toBeTruthy();
 
     await page.goto(link);
     await expect(
       page.getByText(t("auth.magic-link-continue-title"), { exact: true }),
     ).toBeVisible();
-    await page
-      .getByRole("button", {
-        name: t("auth.magic-link-continue", { email: MAGIC_USER.email }),
-      })
-      .click();
+    const [verifyRequest] = await Promise.all([
+      page.waitForRequest(/\/api\/auth\/magic-link\/verify/),
+      page
+        .getByRole("button", {
+          name: t("auth.magic-link-continue", { email: MAGIC_USER.email }),
+        })
+        .click(),
+    ]);
+    const verifyUrl = verifyRequest.url();
 
     await page.waitForURL(new RegExp(`${escapeRegExp(HOME_PATH)}$`));
     await page
@@ -139,7 +120,7 @@ test.describe("magic link sign-in on the overlay build", () => {
     ).toHaveCount(0);
     await expect(page.getByText(MAGIC_USER.email)).toHaveCount(0);
 
-    await page.goto(verifyUrlFor(token!));
+    await page.goto(verifyUrl);
     await expect(page).toHaveURL(
       /\/sign-in\?method=magic-link&error=INVALID_TOKEN/,
     );
@@ -149,7 +130,9 @@ test.describe("magic link sign-in on the overlay build", () => {
 
     expect(violations).toEqual([]);
   });
+});
 
+test.describe("magic link request for an unknown address", () => {
   test("an unknown address gets the same inbox answer and no mail", async ({
     page,
   }) => {
