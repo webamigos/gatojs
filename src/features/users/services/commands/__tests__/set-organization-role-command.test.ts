@@ -59,6 +59,7 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleSubscribers: [],
 }));
 
+import { revalidatePath } from "next/cache";
 import {
   installDevtoolsSink,
   removeDevtoolsSink,
@@ -587,5 +588,104 @@ describe("users.set-organization-role: a failing database", () => {
 
     expect(result).toEqual(RESULTS.failed);
     expect(roleChangedEvents()).toEqual([]);
+  });
+});
+
+describe("users.set-organization-role: the row changes between the read and the write", () => {
+  function becomesOwnerAfterTheRead() {
+    const row = tables.members.find((entry) => entry.id === MEMBER_U_IN_A);
+    const readsU = (args: unknown, found: unknown) => {
+      const where = (args as { where?: { userId?: unknown } } | undefined)
+        ?.where;
+      const rows = Array.isArray(found) ? found : [found];
+      return (
+        where?.userId === U ||
+        rows.some(
+          (entry) =>
+            (entry as { id?: unknown } | null)?.id === MEMBER_U_IN_A ||
+            (entry as { userId?: unknown } | null)?.userId === U,
+        )
+      );
+    };
+    const wrap =
+      (read: (args: unknown) => Promise<unknown>) => async (args: unknown) => {
+        const found = await read(args);
+        if (row && readsU(args, found)) {
+          row.role = "owner";
+        }
+        return found;
+      };
+    const original = prisma.member as unknown as Record<
+      string,
+      (args: unknown) => Promise<unknown>
+    >;
+    db.current = {
+      ...db.current,
+      member: {
+        ...prisma.member,
+        findFirst: vi.fn(wrap(original.findFirst!)),
+        findUnique: vi.fn(wrap(original.findUnique!)),
+        findFirstOrThrow: vi.fn(wrap(original.findFirstOrThrow!)),
+        findUniqueOrThrow: vi.fn(wrap(original.findUniqueOrThrow!)),
+        findMany: vi.fn(wrap(original.findMany!)),
+      },
+    };
+  }
+
+  it("refuses with the set-organization-role failure, keeps the new owner row and emits nothing", async () => {
+    becomesOwnerAfterTheRead();
+
+    const result = await setOrganizationRoleCommand({
+      userId: U,
+      role: "accountant",
+    });
+
+    expect(result).toEqual(RESULTS.failed);
+    expect(rolesOf(U)).toEqual({ [ORG_A]: "owner", [ORG_B]: "member" });
+    expect(roleChangedEvents()).toEqual([]);
+  });
+});
+
+describe("users.set-organization-role: refreshing the users page", () => {
+  it("refreshes /users after a successful change", async () => {
+    await setOrganizationRoleCommand({ userId: U, role: "accountant" });
+
+    expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith("/users");
+  });
+
+  it("does not refresh /users when the owner's role is locked", async () => {
+    await setOrganizationRoleCommand({ userId: OWNER_U, role: "admin" });
+
+    expect(vi.mocked(revalidatePath)).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh /users when the role is not assignable", async () => {
+    await setOrganizationRoleCommand({ userId: U, role: "owner" });
+
+    expect(vi.mocked(revalidatePath)).not.toHaveBeenCalled();
+  });
+});
+
+describe("users.set-organization-role: a stored role longer than 64 characters", () => {
+  const LONG = testId("t6-long-role");
+  const STORED = "r".repeat(65);
+
+  beforeEach(() => {
+    tables.users.push(user(LONG));
+    tables.members.push(
+      member(testId("t6-member-long-role"), ORG_A, LONG, STORED),
+    );
+  });
+
+  it("refuses with the set-organization-role failure, keeps the row and emits nothing", async () => {
+    const result = await setOrganizationRoleCommand({
+      userId: LONG,
+      role: "accountant",
+    });
+
+    expect(result).toEqual(RESULTS.failed);
+    expect(rolesOf(LONG)).toEqual({ [ORG_A]: STORED });
+    expect(roleChangedEvents()).toEqual([]);
+    expect(vi.mocked(revalidatePath)).not.toHaveBeenCalled();
   });
 });

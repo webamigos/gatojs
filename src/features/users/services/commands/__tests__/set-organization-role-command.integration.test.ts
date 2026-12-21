@@ -65,6 +65,11 @@ interface RecordedEvent {
 const recordedEvents: RecordedEvent[] = [];
 
 const RESULTS = {
+  failed: {
+    success: false,
+    code: "users.set-organization-role-failed",
+    error: "Could not change the organization role",
+  },
   roleNotAssignable: {
     success: false,
     code: "users.role-not-assignable",
@@ -345,6 +350,23 @@ describe("users.set-organization-role on the database under F", () => {
       expect(roleChangedEvents()).toEqual([]);
     },
   );
+
+  it("a stored role of 65 characters is refused before any write and emits nothing", async () => {
+    const stored = "r".repeat(65);
+    const legacy = await createUser({ email: "legacy@a.example" });
+    await addMember(world.orgA.id, legacy.id, stored);
+    await signInAs(world.admin.id, world.orgA.id);
+
+    const result = await setOrganizationRoleCommand({
+      userId: legacy.id,
+      role: "accountant",
+    });
+
+    expect(result).toEqual(RESULTS.failed);
+    expect(await rolesOf(legacy.id)).toEqual({ [world.orgA.id]: stored });
+    expect(roleChangedEvents()).toEqual([]);
+    expect(await memberUpdateStatements()).toBe(0);
+  });
 
   it("a user who is a member of B only is not a member of A", async () => {
     await signInAs(world.admin.id, world.orgA.id);

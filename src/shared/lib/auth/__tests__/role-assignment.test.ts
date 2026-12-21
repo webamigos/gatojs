@@ -556,3 +556,90 @@ describe("decideRoleAssignment when member holds a permission admin lacks", () =
     );
   });
 });
+
+describe("a target whose stored role list contains owner counts as owner", () => {
+  const actors: Array<[string, RoleAssignmentActor]> = [
+    ["an organization owner", OWNER],
+    ["an organization admin", ADMIN],
+    ["a global admin", GLOBAL_ADMIN],
+  ];
+  const ownerLists = ["owner,member", "member, owner"];
+
+  for (const [label, actor] of actors) {
+    it.each(ownerLists)(
+      `${label} may not change the target %j to member`,
+      (stored) => {
+        expect(decide(actor, "member", stored)).toEqual(NOT_ASSIGNABLE);
+      },
+    );
+
+    it.each(ownerLists)(
+      `${label} gets no assignable roles for %j`,
+      (stored) => {
+        expect(assignable(actor, stored)).toEqual([]);
+      },
+    );
+  }
+
+  it.each<[string, RoleAssignmentActor]>([
+    ["an organization admin", ADMIN],
+    ["a global admin", GLOBAL_ADMIN],
+  ])("%s may still not change the target owner", (_label, actor) => {
+    expect(decide(actor, "member", "owner")).toEqual(NOT_ASSIGNABLE);
+    expect(assignable(actor, "owner")).toEqual([]);
+  });
+
+  it.each<[string, RoleAssignmentActor]>([
+    ["an organization owner", OWNER],
+    ["an organization admin", ADMIN],
+    ["a global admin", GLOBAL_ADMIN],
+  ])(
+    "%s may change the target Owner, an undeclared role acting as member, because the match is case-sensitive",
+    (_label, actor) => {
+      expect(decide(actor, "member", "Owner")).toEqual(ALLOWED);
+    },
+  );
+
+  const spaces = fc.stringMatching(/^ {0,3}$/);
+  const otherPart = fc.oneof(
+    fc.constantFrom("member", "admin", "accountant", "gone", ""),
+    fc.string().filter((value) => !value.includes(",")),
+  );
+  const ownerList = fc
+    .tuple(
+      fc.array(otherPart, { maxLength: 3 }),
+      fc.array(otherPart, { maxLength: 3 }),
+      spaces,
+      spaces,
+    )
+    .filter(([before, after]) => before.length + after.length > 0)
+    .map(([before, after, leading, trailing]) =>
+      [...before, `${leading}owner${trailing}`, ...after].join(","),
+    );
+  const anyActor = fc.constantFrom<RoleAssignmentActor>(
+    OWNER,
+    ADMIN,
+    MEMBER,
+    FILES_ADMIN,
+    OFFICE_ADMIN,
+    TRUSTED_ADMIN,
+    GLOBAL_ADMIN,
+    SUPERADMIN,
+  );
+  const requested = fc.constantFrom(
+    "admin",
+    "member",
+    "accountant",
+    "office-admin",
+    "files-admin",
+    "trusted-admin",
+  );
+
+  test.prop([ownerList, anyActor, requested])(
+    "any comma list with an owner part is refused and lists nothing for every actor",
+    (stored, who, role) => {
+      expect(decide(who, role, stored)).toEqual(NOT_ASSIGNABLE);
+      expect(assignable(who, stored)).toEqual([]);
+    },
+  );
+});
