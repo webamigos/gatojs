@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
+import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
 
 const { mockRefresh, mockInviteUserCommand } = vi.hoisted(() => ({
@@ -35,8 +36,11 @@ const OWNER: AccessContext = {
 async function submitWithName(name: string) {
   const user = userEvent.setup();
   render(
-    <TestIntlProvider locale="en" messages={{ ...coreEn, users: usersEn }}>
-      <InviteUserDialog viewer={OWNER} />
+    <TestIntlProvider
+      locale="en"
+      messages={{ ...coreEn, users: usersEn, organizations: organizationsEn }}
+    >
+      <InviteUserDialog viewer={OWNER} roles={["admin", "member"]} />
     </TestIntlProvider>,
   );
   await user.click(screen.getByRole("button", { name: "Invite user" }));

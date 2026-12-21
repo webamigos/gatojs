@@ -18,6 +18,12 @@ const {
 }));
 
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
+vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (
+    await import("@/test/fixtures/organization-roles")
+  ).coreModulesUnder({}),
+}));
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
@@ -52,6 +58,7 @@ const MEMBERS_DATA = {
   currentRole: "owner",
   members: [],
   invitations: [],
+  inviteRoles: ["admin", "member"],
 };
 
 function contextFor(userRole: string, orgRole: string | null = "member") {
@@ -59,6 +66,7 @@ function contextFor(userRole: string, orgRole: string | null = "member") {
     userId: "u1",
     organizationId: "org-1",
     orgRole,
+    memberRole: orgRole,
     userRole,
   };
 }
@@ -167,8 +175,37 @@ describe("/users", () => {
       "impersonating",
       "multiOrg",
       "organizationId",
+      "roles",
       "users",
     ]);
+  });
+
+  it.each([["superadmin"], ["admin"]])(
+    "%s without organization roles in the config → UsersManager gets admin and member as roles",
+    async (userRole) => {
+      mockRequireModuleAccess.mockResolvedValue(contextFor(userRole));
+
+      render(await UsersPage({ params }));
+
+      expect(usersManagerProps).toHaveBeenCalledWith(
+        expect.objectContaining({ roles: ["admin", "member"] }),
+      );
+    },
+  );
+
+  it("organization admin → OrganizationMembers gets the invitation roles of the members data", async () => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("user", "admin"));
+    mockGetOrganizationMembersQuery.mockResolvedValue({
+      ...MEMBERS_DATA,
+      currentRole: "admin",
+      inviteRoles: ["member"],
+    });
+
+    render(await UsersPage({ params }));
+
+    expect(organizationMembersProps).toHaveBeenCalledWith(
+      expect.objectContaining({ inviteRoles: ["member"] }),
+    );
   });
 
   it.each([["owner"], ["admin"]])(

@@ -35,6 +35,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/set-organization-role-command", () => ({
+  setOrganizationRoleCommand: vi.fn(),
+}));
 vi.mock("@/modules.data.generated", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/modules.data.generated")>();
@@ -168,10 +171,16 @@ beforeEach(() => {
 
 describe("buildUserAccountColumns", () => {
   it("etykietuje każdą kolumnę danych dla panelu widoczności", () => {
-    expect(dataColumns).toHaveLength(5);
+    expect(dataColumns).toHaveLength(6);
     dataColumns.forEach((column) => {
-      expect(column.meta?.label).toMatch(/^t:col-/);
+      expect(column.meta?.label).toMatch(/^t:(col-|role-label$)/);
     });
+  });
+
+  it("has one organization role column headed by the role-label message", () => {
+    expect(
+      dataColumns.filter((column) => column.header === "t:role-label"),
+    ).toHaveLength(1);
   });
 
   it("etykieta i nagłówek są zgodne", () => {
