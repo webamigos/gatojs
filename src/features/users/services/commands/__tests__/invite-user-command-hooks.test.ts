@@ -208,7 +208,7 @@ beforeEach(() => {
 });
 
 describe("users module declares its commands", () => {
-  it("module.ts declares the users.invite command first, then the five account commands, users.remove and users.start-impersonation", () => {
+  it("module.ts declares the users.invite command first, then the five account commands, users.remove, users.start-impersonation and users.set-organization-role", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
@@ -218,6 +218,7 @@ describe("users module declares its commands", () => {
       "users.revoke-sessions",
       "users.remove",
       "users.start-impersonation",
+      "users.set-organization-role",
     ]);
   });
 });

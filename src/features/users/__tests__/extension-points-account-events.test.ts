@@ -44,13 +44,14 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the eight commands", () => {
+  it("lists exactly the nine commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
       "users.remove",
       "users.revoke-sessions",
       "users.send-password-reset",
+      "users.set-organization-role",
       "users.set-role",
       "users.start-impersonation",
       "users.unban",

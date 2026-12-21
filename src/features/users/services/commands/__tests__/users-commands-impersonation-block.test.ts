@@ -79,6 +79,7 @@ import { inviteUserCommand } from "../invite-user-command";
 import { removeUserCommand } from "../remove-user-command";
 import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
+import { setOrganizationRoleCommand } from "../set-organization-role-command";
 import { setUserRoleCommand } from "../set-user-role-command";
 import { startImpersonationCommand } from "../start-impersonation-command";
 import { unbanUserCommand } from "../unban-user-command";
@@ -96,6 +97,11 @@ const COMMANDS: [string, (input: unknown) => Promise<unknown>, unknown][] = [
   ["users.ban", banUserCommand, { userId: USER_ID, reason: "abuse" }],
   ["users.unban", unbanUserCommand, { userId: USER_ID }],
   ["users.set-role", setUserRoleCommand, { userId: USER_ID, role: "admin" }],
+  [
+    "users.set-organization-role",
+    setOrganizationRoleCommand,
+    { userId: USER_ID, role: "member" },
+  ],
   ["users.send-password-reset", sendPasswordResetCommand, { userId: USER_ID }],
   ["users.revoke-sessions", revokeUserSessionsCommand, { userId: USER_ID }],
   ["users.remove", removeUserCommand, { userId: USER_ID }],

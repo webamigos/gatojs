@@ -1,21 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakePrisma, type FakePrisma } from "@/test/fake-prisma";
 
-const {
-  mockFindMany,
-  mockGetAdminUserOrNull,
-  mockNotFound,
-  mockGetOrgContext,
-} = vi.hoisted(() => ({
-  mockFindMany: vi.fn(),
-  mockGetAdminUserOrNull: vi.fn(),
-  mockGetOrgContext: vi.fn(),
-  mockNotFound: vi.fn(() => {
-    throw new Error("NEXT_NOT_FOUND");
-  }),
-}));
+const { db, mockGetAdminUserOrNull, mockNotFound, mockGetOrgContext } =
+  vi.hoisted(() => ({
+    db: { current: null as unknown as FakePrisma },
+    mockGetAdminUserOrNull: vi.fn(),
+    mockGetOrgContext: vi.fn(),
+    mockNotFound: vi.fn(() => {
+      throw new Error("NEXT_NOT_FOUND");
+    }),
+  }));
 
 vi.mock("@/shared/lib/prisma", () => ({
-  prisma: { user: { findMany: (args: unknown) => mockFindMany(args) } },
+  prisma: new Proxy(
+    {},
+    {
+      get: (_target, property) =>
+        (db.current as unknown as Record<string | symbol, unknown>)[property],
+    },
+  ),
 }));
 vi.mock("@/shared/lib/auth/helpers", () => ({
   getAdminUserOrNull: () => mockGetAdminUserOrNull(),
@@ -39,34 +42,57 @@ const ROW = {
   banExpires: null,
 };
 
+function seed(users: Record<string, unknown>[]): void {
+  db.current = createFakePrisma({
+    users,
+    organizations: [],
+    members: [],
+    sessions: [],
+  }).prisma;
+}
+
+function expectNoDatabaseRead(): void {
+  expect(db.current.user.findMany).not.toHaveBeenCalled();
+  expect(db.current.member.findMany).not.toHaveBeenCalled();
+}
+
 describe("getUserAccountsQuery", () => {
   beforeEach(() => {
-    mockFindMany.mockReset();
+    seed([]);
     mockGetOrgContext.mockReset();
-    mockGetOrgContext.mockResolvedValue({ userRole: "admin" });
+    mockGetOrgContext.mockResolvedValue({
+      userRole: "admin",
+      organizationId: "org-a",
+    });
   });
 
   it("zwraca użytkowników od najnowszych dla admina", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([ROW]);
+    seed([
+      ROW,
+      {
+        ...ROW,
+        id: "u2",
+        email: "anna@firma.pl",
+        createdAt: new Date("2026-02-01T00:00:00Z"),
+      },
+    ]);
 
     const result = await getUserAccountsQuery();
 
-    expect(mockFindMany).toHaveBeenCalledWith({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        emailVerified: true,
-        createdAt: true,
-        banned: true,
-        banReason: true,
-        banExpires: true,
-      },
-    });
     expect(result).toEqual([
+      {
+        id: "u2",
+        name: "Jan Kowalski",
+        email: "anna@firma.pl",
+        role: "admin",
+        emailVerified: true,
+        createdAt: new Date("2026-02-01T00:00:00Z"),
+        suspended: false,
+        banReason: null,
+        banExpires: null,
+        organizationRole: null,
+      },
       {
         id: "u1",
         name: "Jan Kowalski",
@@ -77,13 +103,14 @@ describe("getUserAccountsQuery", () => {
         suspended: false,
         banReason: null,
         banExpires: null,
+        organizationRole: null,
       },
     ]);
   });
 
   it("nieznana rola z bazy jest zawężana do user", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([{ ...ROW, role: "weird" }]);
+    seed([{ ...ROW, role: "weird" }]);
 
     const result = await getUserAccountsQuery();
 
@@ -94,14 +121,12 @@ describe("getUserAccountsQuery", () => {
     mockGetAdminUserOrNull.mockResolvedValue(null);
 
     await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(mockFindMany).not.toHaveBeenCalled();
+    expectNoDatabaseRead();
   });
 
   it("indefinite ban is suspended and keeps the reason", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([
-      { ...ROW, banned: true, banReason: "spam", banExpires: null },
-    ]);
+    seed([{ ...ROW, banned: true, banReason: "spam", banExpires: null }]);
 
     const [row] = await getUserAccountsQuery();
 
@@ -112,7 +137,7 @@ describe("getUserAccountsQuery", () => {
 
   it("ban expiring in the future is suspended and keeps reason and date", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([
+    seed([
       {
         ...ROW,
         banned: true,
@@ -130,7 +155,7 @@ describe("getUserAccountsQuery", () => {
 
   it("expired ban is not suspended and reason and date are null", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([
+    seed([
       {
         ...ROW,
         banned: true,
@@ -148,9 +173,7 @@ describe("getUserAccountsQuery", () => {
 
   it("not banned with a leftover reason is not suspended and reason is null", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([
-      { ...ROW, banned: false, banReason: "x", banExpires: null },
-    ]);
+    seed([{ ...ROW, banned: false, banReason: "x", banExpires: null }]);
 
     const [row] = await getUserAccountsQuery();
 
@@ -160,9 +183,7 @@ describe("getUserAccountsQuery", () => {
 
   it("null banned flag is not suspended", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
-    mockFindMany.mockResolvedValue([
-      { ...ROW, banned: null, banReason: "x", banExpires: null },
-    ]);
+    seed([{ ...ROW, banned: null, banReason: "x", banExpires: null }]);
 
     const [row] = await getUserAccountsQuery();
 
@@ -175,7 +196,7 @@ describe("getUserAccountsQuery", () => {
     mockGetOrgContext.mockResolvedValue({ userRole: "user" });
 
     await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(mockFindMany).not.toHaveBeenCalled();
+    expectNoDatabaseRead();
   });
 
   it("context role user and no admin → notFound before the query", async () => {
@@ -183,7 +204,7 @@ describe("getUserAccountsQuery", () => {
     mockGetOrgContext.mockResolvedValue({ userRole: "user" });
 
     await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(mockFindMany).not.toHaveBeenCalled();
+    expectNoDatabaseRead();
   });
 
   it("admin check passing but context admin missing → notFound", async () => {
@@ -191,13 +212,13 @@ describe("getUserAccountsQuery", () => {
     mockGetOrgContext.mockResolvedValue({ userRole: "admin" });
 
     await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(mockFindMany).not.toHaveBeenCalled();
+    expectNoDatabaseRead();
   });
 
   it("superadmin context role is allowed", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "s1" });
     mockGetOrgContext.mockResolvedValue({ userRole: "superadmin" });
-    mockFindMany.mockResolvedValue([ROW]);
+    seed([ROW]);
 
     await expect(getUserAccountsQuery()).resolves.toHaveLength(1);
   });
