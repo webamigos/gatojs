@@ -1,4 +1,6 @@
 import { env } from "@/env";
+import gatoConfig from "@/gato.config";
+import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { Slot } from "@/shared/components/slot";
 import {
   authPageViewer,
@@ -13,6 +15,7 @@ interface SignInPageProps {
     next?: string | string[];
     error?: string | string[];
     provider?: string | string[];
+    method?: string | string[];
     verified?: string | string[];
   }>;
 }
@@ -27,12 +30,14 @@ export default async function SignInPage({
   const rawNext = query.next;
   const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
   const { error, notice } = signInPageMessages(query);
+  const magicLink = resolveAuthSettings(gatoConfig).magicLink ?? undefined;
   return (
     <OverridableSignInForm
       viewer={viewer}
       next={next}
       error={error}
       notice={notice}
+      magicLink={magicLink}
       signUpOpen={env.AUTH_PUBLIC_SIGNUP}
       slots={{
         header: hasVisibleContributions("auth.sign-in.header") ? (
