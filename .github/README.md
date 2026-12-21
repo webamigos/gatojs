@@ -2,7 +2,9 @@
 
 **Hand the work to AI agents. Keep production quality.**
 
-GatoJS is an open-source Next.js foundation for building multi-tenant business applications with AI coding agents. The risky half of a business app (sign-in, invitations, organizations, roles, data isolation and an admin panel) is already written and tested, and lands in your repository as plain code. Every project ships the process agents work inside: tests written before the code by a separate agent, tests the implementer cannot change, and gates nothing ships without.
+GatoJS is an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor. The risky half of a business app (sign-in, invitations, organizations, roles, data isolation and an admin panel) is already written and tested, and lands in your repository as plain code. Every project ships the process agents work inside: tests written before the code by a separate agent, tests the implementer cannot change, and gates nothing ships without.
+
+Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [gatojs.com/llms.txt](https://gatojs.com/llms.txt) (overview) and [docs.gatojs.com/llms-full.txt](https://docs.gatojs.com/llms-full.txt) (the full documentation in one file).
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](../LICENSE)
 [![CI status on main](https://github.com/webamigos/gatojs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/webamigos/gatojs/actions/workflows/ci.yml)
@@ -151,6 +153,7 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 
 - Rules for contributors and agents: [`AGENTS.md`](../AGENTS.md), [`CLAUDE.md`](../CLAUDE.md)
 - Documentation: **[docs.gatojs.com](https://docs.gatojs.com)**: quickstart, concepts, guides, modules, deployment and the CLI reference
+- For AI assistants and agents: [gatojs.com/llms.txt](https://gatojs.com/llms.txt) and [docs.gatojs.com/llms-full.txt](https://docs.gatojs.com/llms-full.txt)
 - Guides for contributors: [docs.gatojs.com/contributing/overview](https://docs.gatojs.com/contributing/overview)
 - Decisions: [`docs/adrs/`](../docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log D01–D52); gotchas: [`docs/lessons.md`](../docs/lessons.md)
 
