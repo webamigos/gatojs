@@ -12,6 +12,7 @@ function settingsWith(
     emailVerification: "off",
     socialProviders,
     socialSignInForSuperadmin: false,
+    magicLink: null,
   };
 }
 

@@ -16,6 +16,7 @@ const REQUIRED: AuthSettings = {
   emailVerification: "required",
   socialProviders: [],
   socialSignInForSuperadmin: false,
+  magicLink: null,
 };
 
 const OFF: AuthSettings = {
@@ -25,6 +26,7 @@ const OFF: AuthSettings = {
   emailVerification: "off",
   socialProviders: [],
   socialSignInForSuperadmin: false,
+  magicLink: null,
 };
 
 const NOTHING = { errors: [], warnings: [] };

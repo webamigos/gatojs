@@ -61,6 +61,7 @@ describe("resolveAuthSettings: defaults", () => {
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 
@@ -72,6 +73,7 @@ describe("resolveAuthSettings: defaults", () => {
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 });
@@ -93,6 +95,7 @@ describe("resolveAuthSettings: explicit values", () => {
       emailVerification: "required",
       socialProviders: [],
       socialSignInForSuperadmin: false,
+      magicLink: null,
     });
   });
 
