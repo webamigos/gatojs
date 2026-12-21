@@ -129,7 +129,7 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the twenty users codes of the message table", () => {
+  it("has exactly the twenty-four users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
@@ -140,13 +140,17 @@ describe("USERS_ERROR_CODES", () => {
       "users.invite-failed",
       "users.last-admin",
       "users.last-owner",
+      "users.not-a-member",
       "users.not-suspended",
+      "users.owner-role-locked",
       "users.reason-required",
       "users.reason-too-long",
       "users.remove-failed",
       "users.revoke-failed",
+      "users.role-not-assignable",
       "users.self",
       "users.send-reset-failed",
+      "users.set-organization-role-failed",
       "users.set-role-failed",
       "users.superadmin-target",
       "users.unban-failed",
@@ -167,11 +171,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the twenty", () => {
+  it("has the same error names in both locale files, exactly the twenty-four", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(20);
+    expect(names(pl)).toHaveLength(24);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {

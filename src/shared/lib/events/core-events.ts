@@ -3,7 +3,7 @@ import { roleCatalog } from "@/shared/lib/auth/project-roles";
 import { isDeclaredRole } from "@/shared/lib/auth/role-catalog";
 import { defineEvents } from "./define-events";
 
-const MAX_STORED_ROLE_LENGTH = 64;
+export const MAX_STORED_ROLE_LENGTH = 64;
 
 const orgRole = z
   .string()

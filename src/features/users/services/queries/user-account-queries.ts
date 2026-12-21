@@ -27,11 +27,16 @@ export async function getUserAccountsQuery(): Promise<UserAccountListItem[]> {
       banned: true,
       banReason: true,
       banExpires: true,
+      members: {
+        where: { organizationId: context.organizationId },
+        select: { role: true },
+        take: 1,
+      },
     },
   });
 
   const now = new Date();
-  return users.map(({ banned, banReason, banExpires, ...user }) => {
+  return users.map(({ banned, banReason, banExpires, members, ...user }) => {
     const suspended = isSuspended({ banned, banExpires }, now);
     return {
       ...user,
@@ -39,6 +44,7 @@ export async function getUserAccountsQuery(): Promise<UserAccountListItem[]> {
       suspended,
       banReason: suspended ? banReason : null,
       banExpires: suspended ? banExpires : null,
+      organizationRole: members[0]?.role ?? null,
     };
   });
 }

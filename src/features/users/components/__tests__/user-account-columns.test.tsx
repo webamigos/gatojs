@@ -153,6 +153,7 @@ function renderActionsCell(
     suspended: false,
     banReason: null,
     banExpires: null,
+    organizationRole: null,
   };
   return render(
     <TestIntlProvider locale="pl" messages={suspensionMessages.pl}>
@@ -602,6 +603,7 @@ function createdCellText(locale: string): string {
     suspended: false,
     banReason: null,
     banExpires: null,
+    organizationRole: null,
   };
   const { container } = render(<>{renderCell({ row: { original } })}</>);
   return container.textContent ?? "";

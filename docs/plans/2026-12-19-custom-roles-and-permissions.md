@@ -469,6 +469,15 @@ Under F, actor a global admin with active organization A, user U a `member` of A
 - Event emitted for an unchanged role -> behavior 6.
 - `access` changed to `"member"` -> behavior 7.
 
+Review round (2026-12-21, test review and security review):
+
+- Race between read and write: the update is conditional on the role it read (`updateMany` with `id`, `organizationId`, `role`); when the row changed in between (for example it became `owner`), the command returns `users.set-organization-role-failed`, the row keeps the new value and no event is emitted.
+- Success refreshes `/users` (`revalidatePath("/users")`); a refusal does not.
+- A stored role longer than 64 characters (a legacy or hand-edited row) is refused before any write with `users.set-organization-role-failed`; row unchanged; no event (the event schema caps `previousRole` at 64, so a write would commit and the emit would fail).
+- The owner-list check moves into the rule: `decideRoleAssignment` and `assignableRoles` treat a target current role whose comma list contains `owner` (any whitespace, for example `"owner,member"`, `"member, owner"`) exactly like `owner`: refused for global admins and admin-based actors (`assignableRoles` = `[]`), while an organization owner may change it as they may change another owner today (matches better-auth); so every caller of the rule is protected, not only this command.
+- The assignment check in `users.invite` `run` is removed: the schema refine applies the same rule with the same catalog, `runCommand` re-parses after before-hooks, and `global-admin` access limits the actor to admin/superadmin, which the rule treats the same; the branch was unreachable (equivalent mutants). The schema refine is the one path.
+- Documented in T9, not changed: a global admin may change a superadmin's organization role and their own organization role (spec D13; organization roles are outside `ADMIN_TARGET_PATHS`).
+
 Done when: behaviors pass; the server-entrypoints architecture test passes without new exceptions; `npm run verify` and `npm run test:integration` are green.
 
 How to verify yourself: `npm run dev` (single organization) with F, sign in as the first admin, open `/users`; after T7 the column is visible; before T7 call the action from a test.

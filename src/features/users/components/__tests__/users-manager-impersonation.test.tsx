@@ -53,6 +53,7 @@ const TARGET: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 function renderManager(impersonating: boolean) {

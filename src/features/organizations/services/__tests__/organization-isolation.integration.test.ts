@@ -289,6 +289,7 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
       "emailVerified",
       "id",
       "name",
+      "organizationRole",
       "role",
       "suspended",
     ]);

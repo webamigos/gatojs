@@ -48,6 +48,10 @@ function isSubset(
   return [...part].every((key) => whole.has(key));
 }
 
+export function storedRoleIncludesOwner(stored: string): boolean {
+  return stored.split(",").some((part) => part.trim() === ORG_ROLES.OWNER);
+}
+
 function isOwnerOnly(catalog: RoleCatalog, name: string): boolean {
   return catalog.roles.some((role) => role.name === name && role.ownerOnly);
 }
@@ -60,7 +64,8 @@ function decideDeclaredRole(
     return refused("ROLE_NOT_ASSIGNABLE");
   }
   if (isGlobalAdmin(actor.userRole)) {
-    return targetCurrentRole === ORG_ROLES.OWNER
+    return targetCurrentRole !== null &&
+      storedRoleIncludesOwner(targetCurrentRole)
       ? refused("ROLE_NOT_ASSIGNABLE")
       : ALLOWED;
   }
@@ -82,7 +87,7 @@ function decideDeclaredRole(
     return ALLOWED;
   }
   if (
-    targetCurrentRole === ORG_ROLES.OWNER ||
+    storedRoleIncludesOwner(targetCurrentRole) ||
     !isSubset(
       effectivePermissions(catalog, targetCurrentRole),
       actorPermissions,

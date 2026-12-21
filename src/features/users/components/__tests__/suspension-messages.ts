@@ -33,4 +33,5 @@ export const ACTIVE_USER = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 } as const;

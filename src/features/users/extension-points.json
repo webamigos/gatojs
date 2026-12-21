@@ -97,6 +97,10 @@
     "users.start-impersonation": {
       "stability": "stable",
       "description": "Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate"
+    },
+    "users.set-organization-role": {
+      "stability": "experimental",
+      "description": "Change a member's role in the active organization; refused for owners, for owner and for roles the assignment rule does not allow"
     }
   },
   "emails": {

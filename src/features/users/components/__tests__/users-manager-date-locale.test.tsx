@@ -47,6 +47,7 @@ const USER: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 function renderIn(locale: string) {
