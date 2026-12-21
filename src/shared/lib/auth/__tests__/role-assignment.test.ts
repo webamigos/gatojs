@@ -558,14 +558,21 @@ describe("decideRoleAssignment when member holds a permission admin lacks", () =
 });
 
 describe("a target whose stored role list contains owner counts as owner", () => {
-  const actors: Array<[string, RoleAssignmentActor]> = [
-    ["an organization owner", OWNER],
+  const refusingActors: Array<[string, RoleAssignmentActor]> = [
     ["an organization admin", ADMIN],
     ["a global admin", GLOBAL_ADMIN],
   ];
   const ownerLists = ["owner,member", "member, owner"];
+  const OWNER_LIST = [
+    "admin",
+    "member",
+    "accountant",
+    "office-admin",
+    "files-admin",
+    "trusted-admin",
+  ];
 
-  for (const [label, actor] of actors) {
+  for (const [label, actor] of refusingActors) {
     it.each(ownerLists)(
       `${label} may not change the target %j to member`,
       (stored) => {
@@ -580,6 +587,25 @@ describe("a target whose stored role list contains owner counts as owner", () =>
       },
     );
   }
+
+  it.each(ownerLists)(
+    "an organization owner may change the target %j to member, as it may change another owner",
+    (stored) => {
+      expect(decide(OWNER, "member", stored)).toEqual(ALLOWED);
+    },
+  );
+
+  it.each(ownerLists)(
+    "an organization owner gets its normal list without owner for %j",
+    (stored) => {
+      expect(assignable(OWNER, stored)).toEqual(OWNER_LIST);
+    },
+  );
+
+  it("an organization owner may still change the target owner", () => {
+    expect(decide(OWNER, "member", "owner")).toEqual(ALLOWED);
+    expect(assignable(OWNER, "owner")).toEqual(OWNER_LIST);
+  });
 
   it.each<[string, RoleAssignmentActor]>([
     ["an organization admin", ADMIN],
@@ -616,8 +642,7 @@ describe("a target whose stored role list contains owner counts as owner", () =>
     .map(([before, after, leading, trailing]) =>
       [...before, `${leading}owner${trailing}`, ...after].join(","),
     );
-  const anyActor = fc.constantFrom<RoleAssignmentActor>(
-    OWNER,
+  const nonOwnerActor = fc.constantFrom<RoleAssignmentActor>(
     ADMIN,
     MEMBER,
     FILES_ADMIN,
@@ -635,11 +660,19 @@ describe("a target whose stored role list contains owner counts as owner", () =>
     "trusted-admin",
   );
 
-  test.prop([ownerList, anyActor, requested])(
-    "any comma list with an owner part is refused and lists nothing for every actor",
+  test.prop([ownerList, nonOwnerActor, requested])(
+    "any comma list with an owner part is refused and lists nothing for every actor except an organization owner",
     (stored, who, role) => {
       expect(decide(who, role, stored)).toEqual(NOT_ASSIGNABLE);
       expect(assignable(who, stored)).toEqual([]);
+    },
+  );
+
+  test.prop([ownerList, requested])(
+    "an organization owner may change any comma list with an owner part",
+    (stored, role) => {
+      expect(decide(OWNER, role, stored)).toEqual(ALLOWED);
+      expect(assignable(OWNER, stored)).toEqual(OWNER_LIST);
     },
   );
 });
