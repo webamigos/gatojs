@@ -50,7 +50,7 @@ export function isTruncatedData(value: unknown): value is TruncatedData {
 export interface CommandEntryData {
   key: string;
   module: string;
-  access: "module" | "global-admin" | "session";
+  access: "module" | "global-admin" | "session" | "self";
   permission: string | null;
   input: unknown;
   confirmationPassed: boolean;

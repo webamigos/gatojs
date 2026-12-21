@@ -5,7 +5,6 @@ import {
   summarizeThrown,
   type ThrownSummary,
 } from "@/shared/lib/devtools/safe-copy";
-import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { OperationResult } from "@/shared/types/common";
 import type { Command, CommandInput, CommandSchema } from "./define-command";
 import type { EventName } from "@/shared/lib/events/define-events";
@@ -16,6 +15,12 @@ type TracedCommand = Command<
   EventName
 >;
 
+interface TracedSession {
+  userId: string;
+  organizationId?: string;
+  serviceMode?: boolean;
+}
+
 type RecordedStep = CommandEntryData["steps"][number];
 
 export interface CommandTrace {
@@ -24,7 +29,7 @@ export interface CommandTrace {
     run: () => T | Promise<T>,
     changedBy?: (value: T) => boolean,
   ): T | Promise<T>;
-  session(context: OrgContext): void;
+  session(context: TracedSession): void;
   confirmed(): void;
   parsed(input: CommandInput): void;
   rejectedAt(step: string): void;
@@ -52,7 +57,7 @@ function timedStep(
 
 export function createCommandTrace(command: TracedCommand): CommandTrace {
   const steps: RecordedStep[] = [];
-  let session: OrgContext | null = null;
+  let session: TracedSession | null = null;
   let confirmationPassed = false;
   let input: unknown = null;
   let failedAt: string | null = null;
