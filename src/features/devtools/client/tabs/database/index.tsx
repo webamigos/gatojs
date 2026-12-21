@@ -145,14 +145,14 @@ export function DatabaseTab() {
       );
     }
     return selected.kind === "tenant-scope" ? (
-      <TenantScopeDetails key={selected.seq} entry={selected} />
+      <TenantScopeDetails entry={selected} />
     ) : (
-      <QueryDetails key={selected.seq} entry={selected} />
+      <QueryDetails entry={selected} />
     );
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2">
       {refused > 0 ? (
         <div>
           <Badge variant="destructive">
@@ -160,8 +160,8 @@ export function DatabaseTab() {
           </Badge>
         </div>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <ul className="flex min-w-0 flex-col divide-y divide-border">
+      <div className="grid h-full min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <ul className="flex min-h-0 min-w-0 flex-col divide-y divide-border overflow-auto">
           {rows.map((row) => (
             <li key={row.seq} data-tone={row.tone} className="min-w-0">
               <button
@@ -206,6 +206,7 @@ export function DatabaseTab() {
           ))}
         </ul>
         <div
+          key={selectedSeq ?? "none"}
           role="group"
           aria-label={tEntries("details")}
           className="min-h-0 min-w-0 overflow-auto rounded-md border border-border bg-card p-3"

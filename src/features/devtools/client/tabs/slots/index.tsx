@@ -31,7 +31,7 @@ export function SlotsTab(): ReactNode {
   };
 
   return (
-    <div ref={watchUnmount} className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={watchUnmount} className="w-full max-w-3xl space-y-3">
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (

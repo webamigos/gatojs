@@ -167,6 +167,7 @@ export function EntryBrowser({
         </div>
       </div>
       <div
+        key={selectedSeq ?? "none"}
         id={detailsId}
         role="group"
         aria-label={t("details")}
@@ -175,7 +176,7 @@ export function EntryBrowser({
         {selected === undefined ? (
           <p className="text-xs text-muted-foreground">{t("select")}</p>
         ) : (
-          <EntryDetails key={selected.seq} entry={selected}>
+          <EntryDetails entry={selected}>
             {isTruncatedData(selected.data) ? null : renderDetails(selected)}
           </EntryDetails>
         )}

@@ -56,7 +56,7 @@ export function SettingsTab({
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className="w-full max-w-2xl">
       <SettingRow
         title={t("shortcut.label")}
         description={t("shortcut.description")}
