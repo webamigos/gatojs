@@ -105,6 +105,26 @@ describe("InviteUserDialog role options", () => {
     ]);
   });
 
+  it("offers Admin and Member when no roles are passed", async () => {
+    const user = userEvent.setup();
+    render(
+      <TestIntlProvider
+        locale="en"
+        messages={{ ...coreEn, users: usersEn, organizations: organizationsEn }}
+      >
+        <InviteUserDialog viewer={GLOBAL_ADMIN} />
+      </TestIntlProvider>,
+    );
+
+    await openRolePicker(user);
+    const options = await screen.findAllByRole("option");
+
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "Admin",
+      "Member",
+    ]);
+  });
+
   it("invites with a custom role chosen in the picker", async () => {
     mockInviteUserCommand.mockResolvedValue({
       success: true,
