@@ -76,5 +76,15 @@
       "stability": "experimental",
       "description": "Email address confirmation with the verification link, sent when auth.emailVerification is \"required\""
     }
+  },
+  "authPaths": {
+    "/sign-in/magic-link": {
+      "stability": "experimental",
+      "description": "better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address"
+    },
+    "/magic-link/verify": {
+      "stability": "experimental",
+      "description": "better-auth signs in with a link and may create the user; the sign-up gate decides"
+    }
   }
 }

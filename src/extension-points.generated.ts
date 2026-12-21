@@ -105,6 +105,7 @@ export const extensionPoints = {
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
+    { key: "/magic-link/verify", module: "auth", stability: "experimental", description: "better-auth signs in with a link and may create the user; the sign-up gate decides" },
     { key: "/organization/accept-invitation", module: "organizations", stability: "stable", description: "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added" },
     { key: "/organization/cancel-invitation", module: "organizations", stability: "stable", description: "better-auth cancels an invitation; emits users.invitation-canceled" },
     { key: "/organization/create", module: "organizations", stability: "stable", description: "better-auth creates an organization; emits organizations.created" },
@@ -113,6 +114,7 @@ export const extensionPoints = {
     { key: "/organization/leave", module: "organizations", stability: "stable", description: "better-auth lets a member leave the organization; emits organizations.member-removed" },
     { key: "/organization/remove-member", module: "organizations", stability: "stable", description: "better-auth removes a member; emits organizations.member-removed" },
     { key: "/organization/update-member-role", module: "organizations", stability: "stable", description: "better-auth changes a member role; emits organizations.member-role-changed" },
+    { key: "/sign-in/magic-link", module: "auth", stability: "experimental", description: "better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address" },
   ],
   permissions: [
     { key: "organizations.manage-settings", module: "organizations", stability: "stable", description: "Change organization settings such as the timezone (default: owner, admin)" },

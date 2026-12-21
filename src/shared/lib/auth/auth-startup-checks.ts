@@ -26,6 +26,8 @@ const MAIL_NEVER_ARRIVES =
   'auth.emailVerification is "required" but MAIL_PROVIDER is console: verification mail would never arrive';
 const OPEN_SIGNUP_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
+const LINKS_NEVER_ARRIVE =
+  "auth.magicLink is on but MAIL_PROVIDER is console: sign-in links would never arrive";
 
 export function authStartupFindings(
   input: AuthStartupInput,
@@ -41,6 +43,9 @@ export function authStartupFindings(
   }
   if (!required && input.publicSignup && input.multiOrg) {
     findings.warnings.push(OPEN_SIGNUP_GAP);
+  }
+  if (input.settings.magicLink !== null && input.mailProvider === "console") {
+    findings.warnings.push(LINKS_NEVER_ARRIVE);
   }
   return findings;
 }

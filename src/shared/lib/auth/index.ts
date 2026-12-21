@@ -71,6 +71,13 @@ import {
   validatedSignupFields,
 } from "./signup-field-validation";
 import { assertSignupFieldDefinitions } from "@/shared/lib/modules/signup-fields";
+import { magicLinkPlugins } from "./magic-link";
+import {
+  MAGIC_LINK_REQUEST_PATH,
+  MAGIC_LINK_VERIFY_PATH,
+} from "./magic-link-paths";
+import { withMagicLinkSignupName } from "./magic-link-request";
+import { magicLinkVerifyErrorLocation } from "./magic-link-verify-error";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -163,6 +170,16 @@ const validateSocialLink = validateSocialUserInfo(
   authSettings.socialSignInForSuperadmin,
 );
 
+const magicLinkOn = authSettings.magicLink !== null;
+
+function queryString(query: unknown, key: string): string | undefined {
+  const value =
+    typeof query === "object" && query !== null
+      ? (query as Record<string, unknown>)[key]
+      : undefined;
+  return typeof value === "string" ? value : undefined;
+}
+
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.APP_URL,
@@ -226,6 +243,18 @@ export const auth = betterAuth({
   },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
+      if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
+        const location = magicLinkVerifyErrorLocation({
+          returned: ctx.context.returned,
+          errorCallbackURL: queryString(ctx.query, "errorCallbackURL"),
+          appUrl,
+        });
+        if (location !== null) {
+          // WHY: a redirect thrown from an after hook keeps the endpoint's status (403 for BANNED_USER),
+          // so the browser would get JSON; a Response is sent as it is.
+          return new Response(null, { status: 302, headers: { location } });
+        }
+      }
       const stripped = withoutImpersonationReason(ctx.context.returned);
       if (stripped !== null) {
         return ctx.json(stripped);
@@ -244,6 +273,10 @@ export const auth = betterAuth({
         () => getAuthoritativeSessionFromCtx(ctx),
         (url) => ctx.redirect(url),
       );
+      if (magicLinkOn && ctx.path === MAGIC_LINK_REQUEST_PATH) {
+        const named = withMagicLinkSignupName(ctx.body);
+        return named === null ? undefined : { context: named };
+      }
       await beforeSocialSignIn(ctx, signupFieldDefinitions);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
@@ -395,6 +428,7 @@ export const auth = betterAuth({
     orgRoleGuardPlugin,
     eventsPlugin,
     impersonationPlugin,
+    ...magicLinkPlugins({ settings: authSettings, send: sendCoreMail }),
     ...authPlugins,
     profileRulesPlugin,
   ],

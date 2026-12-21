@@ -134,6 +134,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `/magic-link/verify` | auth | experimental | better-auth signs in with a link and may create the user; the sign-up gate decides |
 | `/organization/accept-invitation` | organizations | stable | better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added |
 | `/organization/cancel-invitation` | organizations | stable | better-auth cancels an invitation; emits users.invitation-canceled |
 | `/organization/create` | organizations | stable | better-auth creates an organization; emits organizations.created |
@@ -142,6 +143,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 | `/organization/leave` | organizations | stable | better-auth lets a member leave the organization; emits organizations.member-removed |
 | `/organization/remove-member` | organizations | stable | better-auth removes a member; emits organizations.member-removed |
 | `/organization/update-member-role` | organizations | stable | better-auth changes a member role; emits organizations.member-role-changed |
+| `/sign-in/magic-link` | auth | experimental | better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address |
 
 ## Permissions
 
