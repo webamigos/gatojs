@@ -38,7 +38,7 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - Drop the unused `currentRole` prop of `OrganizationMembers` (`src/features/organizations/components/organization-members.tsx`).
 - Show `ownerOnly` in the dev console's "Organization roles" section, and compute `organizationRoles` once in `buildSnapshot`.
 - `src/shared/lib/auth/permissions.ts` pulls the role catalog into the client bundle; it is config (public data, labels and permission keys, no secrets), but a server-only split would shrink the bundle.
-- Stale `mutation-gate.json` entry for `src/features/organizations/services/queries/organization-queries.ts` (`{ select: { id: true, name: true, email: true } }` → `{}`): the gate reports it once the code it described is gone; a human removes it.
+- Stale `mutation-gate.json` entry for `src/features/organizations/services/queries/organization-queries.ts` (`{ select: { id: true, name: true, email: true } }` → `{}`): the gate reports it once the code it described is gone; removed in a separate commit on the release PR, for the owner's approval.
 
 ## Merge checklist
 
@@ -47,4 +47,4 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - [ ] Smoke: a fresh `create-gato-app` project with no `organizationRoles` and the same project with the plan's fixture F pass `npm run verify`.
 - After the merge (owner approves tags): publish `gato-cli` 0.38.0, then `create-gato-app` 0.6.11; then gatojs-docs and gatojs-website (RBAC T11).
 
-Task PRs: #575 (T1), #576 (T2), #577 (T3), #579 (T4), #578 (T5), #581 (T6), #582 (T7), #580 (T8); T9 (ADR-108, amendments, `AGENTS.md`, skills) and T10 (versions, this note) on the `feat/rbac` branch.
+Task PRs: #575 (T1), #576 (T2), #577 (T3), #579 (T4), #578 (T5), #581 (T6), #582 (T7), #580 (T8), #583 (T9: ADR-108, amendments, `AGENTS.md`, skills); T10 (versions, this note) on the `feat/rbac` branch.
