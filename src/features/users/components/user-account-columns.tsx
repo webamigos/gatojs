@@ -35,6 +35,7 @@ export interface UserAccountViewer {
   orgRole: OrgRole | null;
   multiOrg: boolean;
   impersonating?: boolean;
+  passwordEnabled?: boolean;
 }
 
 export function buildUserAccountColumns(

@@ -8,6 +8,7 @@ export const PASSWORD_PATHS: readonly string[] = [
   "/change-password",
   "/set-password",
   "/send-verification-email",
+  "/verify-password",
 ];
 
 const RESET_TOKEN_PREFIX = "/reset-password/";

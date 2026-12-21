@@ -59,13 +59,16 @@ export async function SignInMethodsSection(_props: {
   const canConnect =
     context.userRole !== "superadmin" || settings.socialSignInForSuperadmin;
 
+  const description =
+    configured.length === 0
+      ? t("sign-in-methods-description-no-providers")
+      : t("sign-in-methods-description");
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("sign-in-methods-title")}</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {t("sign-in-methods-description")}
-        </p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </CardHeader>
       <CardContent>
         <SignInMethodsList

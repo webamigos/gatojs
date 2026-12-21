@@ -163,7 +163,7 @@ async function sendWelcomeEmailBestEffort(
       resolveMailLocale(await getLocale()),
     );
     if (!delivery.ok) {
-      logger.error("[USERS] Welcome set-password email not delivered", {
+      logger.error("[USERS] Welcome email not delivered", {
         userId: recipient.userId,
         err: delivery.code,
       });
@@ -171,7 +171,7 @@ async function sendWelcomeEmailBestEffort(
     }
     return true;
   } catch (error) {
-    logger.error("[USERS] Failed to send set-password email", {
+    logger.error("[USERS] Failed to send welcome email", {
       userId: recipient.userId,
       err: error,
     });

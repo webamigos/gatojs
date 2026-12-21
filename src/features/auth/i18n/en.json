@@ -64,10 +64,12 @@
   "error-social-generic": "Could not sign in with the external provider. Try again or use your password.",
   "error-email-not-verified": "Confirm your email address first. You will find the link in your inbox.",
   "errors": {
-    "password-change-failed": "Could not change the password. Check your current password."
+    "password-change-failed": "Could not change the password. Check your current password.",
+    "password-sign-in-disabled": "Password sign-in is turned off. Use a sign-in link."
   },
   "sign-in-methods-title": "Sign-in methods",
   "sign-in-methods-description": "Connect your account to an external provider to sign in without a password.",
+  "sign-in-methods-description-no-providers": "Ways you can sign in to your account.",
   "password-method": "Password",
   "connect": "Connect",
   "disconnect": "Disconnect",
