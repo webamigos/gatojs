@@ -10,6 +10,7 @@ import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
 import { useRoleLabel } from "./use-role-label";
+import { defaultInviteRole } from "./role-label";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -47,13 +48,6 @@ type InvitationRole = Parameters<
   typeof authClient.organization.inviteMember
 >[0]["role"];
 
-function initialInviteRole(inviteRoles: readonly string[]): string {
-  if (inviteRoles.includes(ORG_ROLES.MEMBER)) {
-    return ORG_ROLES.MEMBER;
-  }
-  return inviteRoles[0] ?? ORG_ROLES.MEMBER;
-}
-
 function initials(name: string): string {
   return (
     name
@@ -81,7 +75,7 @@ export function OrganizationMembers({
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState(() =>
-    initialInviteRole(inviteRoles),
+    defaultInviteRole(inviteRoles),
   );
   const [inviting, setInviting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -181,6 +175,8 @@ export function OrganizationMembers({
             {members.map((member) => {
               const isSelf = member.userId === currentUserId;
               const isChangeable = member.assignableRoles.length > 0;
+              const isRemovable =
+                canManage && member.role !== ORG_ROLES.OWNER && !isSelf;
               return (
                 <li
                   key={member.memberId}
@@ -218,42 +214,43 @@ export function OrganizationMembers({
                     </TooltipProvider>
                   )}
                   {isChangeable ? (
-                    <>
-                      <Select
-                        value={member.role}
-                        onValueChange={(value) =>
-                          value &&
-                          value !== member.role &&
-                          onChangeRole(member, value)
-                        }
-                      >
-                        <SelectTrigger
-                          className="w-36"
-                          disabled={busyId === member.memberId}
-                        >
-                          <span>{labelOf(member.role)}</span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {member.assignableRoles.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {labelOf(role)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                    <Select
+                      value={member.role}
+                      onValueChange={(value) =>
+                        value &&
+                        value !== member.role &&
+                        onChangeRole(member, value)
+                      }
+                    >
+                      <SelectTrigger
+                        className="w-36"
+                        aria-label={t("role-of", { name: member.name })}
                         disabled={busyId === member.memberId}
-                        onClick={() => onRemoveMember(member)}
                       >
-                        {t("remove")}
-                      </Button>
-                    </>
+                        <span>{labelOf(member.role)}</span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {member.assignableRoles.map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {labelOf(role)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <span className="text-sm text-muted-foreground">
                       {labelOf(member.role)}
                     </span>
+                  )}
+                  {isRemovable && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === member.memberId}
+                      onClick={() => onRemoveMember(member)}
+                    >
+                      {t("remove")}
+                    </Button>
                   )}
                 </li>
               );
@@ -283,12 +280,12 @@ export function OrganizationMembers({
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t("invite-role")}</Label>
+                <Label htmlFor="invite-role">{t("invite-role")}</Label>
                 <Select
                   value={inviteRole}
                   onValueChange={(value) => value && setInviteRole(value)}
                 >
-                  <SelectTrigger className="w-36">
+                  <SelectTrigger id="invite-role" className="w-36">
                     <span>{labelOf(inviteRole)}</span>
                   </SelectTrigger>
                   <SelectContent>

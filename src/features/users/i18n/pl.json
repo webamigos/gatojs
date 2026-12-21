@@ -19,6 +19,7 @@
   "email-label": "Email",
   "email-placeholder": "jan@firma.pl",
   "role-label": "Rola w organizacji",
+  "organization-role-of": "Rola w organizacji: {name}",
   "organization-role-none": "Nie jest członkiem",
   "error-name-required": "Podaj imię i nazwisko",
   "error-name-too-long": "Imię i nazwisko może mieć najwyżej 100 znaków",

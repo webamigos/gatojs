@@ -108,6 +108,7 @@ export function buildUserAccountColumns(
       cell: ({ row }) => (
         <OrganizationRoleCell
           userId={row.original.id}
+          userName={row.original.name}
           organizationRole={row.original.organizationRole}
           roles={viewer.assignableOrganizationRoles ?? []}
           disabled={viewer.impersonating === true}

@@ -30,6 +30,7 @@ import { ORG_ROLES } from "@/shared/lib/auth/roles";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import { overridable } from "@/shared/lib/modules/overridable";
 import { useRoleLabel } from "@/features/organizations/components/use-role-label";
+import { defaultInviteRole } from "@/features/organizations/components/role-label";
 import { inviteUserCommand } from "../services/commands/invite-user-command";
 import {
   inviteUserFormSchema,
@@ -43,13 +44,6 @@ export interface InviteUserDialogProps {
 }
 
 const DEFAULT_ROLES: string[] = [ORG_ROLES.ADMIN, ORG_ROLES.MEMBER];
-
-function defaultRoleOf(roles: readonly string[]): string {
-  if (roles.includes(ORG_ROLES.MEMBER)) {
-    return ORG_ROLES.MEMBER;
-  }
-  return roles[0] ?? ORG_ROLES.MEMBER;
-}
 
 export function InviteUserDialogBase({
   roles = DEFAULT_ROLES,
@@ -69,7 +63,7 @@ export function InviteUserDialogBase({
     formState: { errors, isSubmitting },
   } = useForm<InviteUserFormInput, unknown, InviteUserFormValues>({
     resolver: zodResolver(inviteUserFormSchema),
-    defaultValues: { name: "", email: "", role: defaultRoleOf(roles) },
+    defaultValues: { name: "", email: "", role: defaultInviteRole(roles) },
   });
 
   function handleOpenChange(next: boolean) {
@@ -162,7 +156,7 @@ export function InviteUserDialogBase({
                       <SelectTrigger id="invite-user-role" className="w-full">
                         <SelectValue>
                           {(value: string | undefined) =>
-                            labelOf(value ?? defaultRoleOf(roles))
+                            labelOf(value ?? defaultInviteRole(roles))
                           }
                         </SelectValue>
                       </SelectTrigger>

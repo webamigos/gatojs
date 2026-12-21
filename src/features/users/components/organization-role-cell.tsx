@@ -17,6 +17,7 @@ import { ORG_ROLES, storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
 
 interface OrganizationRoleCellProps {
   userId: string;
+  userName: string;
   organizationRole: string | null;
   roles: readonly string[];
   disabled?: boolean;
@@ -24,6 +25,7 @@ interface OrganizationRoleCellProps {
 
 export function OrganizationRoleCell({
   userId,
+  userName,
   organizationRole,
   roles,
   disabled = false,
@@ -47,6 +49,10 @@ export function OrganizationRoleCell({
   }
 
   const currentRole = organizationRole;
+
+  if (roles.length === 0) {
+    return <span className="text-sm">{labelOf(currentRole)}</span>;
+  }
 
   async function changeRole(role: string) {
     setPending(true);
@@ -79,7 +85,7 @@ export function OrganizationRoleCell({
       >
         <SelectTrigger
           className="w-40"
-          aria-label={t("role-label")}
+          aria-label={t("organization-role-of", { name: userName })}
           disabled={disabled || pending}
         >
           <span>{labelOf(currentRole)}</span>

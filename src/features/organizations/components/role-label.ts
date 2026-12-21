@@ -1,5 +1,5 @@
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
-import type { CatalogRole, RoleCatalog } from "@/shared/lib/auth/role-catalog";
+import type { CatalogRole } from "@/shared/lib/auth/role-catalog";
 import { ORG_ROLES, type OrgRole } from "@/shared/lib/auth/roles";
 
 export type RoleLabelTranslator = (
@@ -13,13 +13,22 @@ const BUILT_IN_ROLES: readonly OrgRole[] = [
   ORG_ROLES.MEMBER,
 ];
 
-const NO_PERMISSIONS: ReadonlySet<string> = new Set();
+export interface RoleLabelCatalog {
+  readonly roles: readonly Pick<CatalogRole, "name" | "builtIn" | "label">[];
+}
+
+export function defaultInviteRole(roles: readonly string[]): string {
+  if (roles.includes(ORG_ROLES.MEMBER)) {
+    return ORG_ROLES.MEMBER;
+  }
+  return roles[0] ?? ORG_ROLES.MEMBER;
+}
 
 export function roleLabel(input: {
   role: string;
   locale: string;
   defaultLocale: string;
-  catalog: RoleCatalog;
+  catalog: RoleLabelCatalog;
   t: RoleLabelTranslator;
 }): string {
   const declared = input.catalog.roles.find((role) => role.name === input.role);
@@ -36,22 +45,16 @@ export function roleLabel(input: {
   );
 }
 
-export function labelCatalog(config: GatoConfig): RoleCatalog {
-  const builtIn = BUILT_IN_ROLES.map((name): CatalogRole => ({
+export function labelCatalog(config: GatoConfig): RoleLabelCatalog {
+  const builtIn = BUILT_IN_ROLES.map((name) => ({
     name,
-    base: name,
     builtIn: true,
-    ownerOnly: false,
-    permissions: NO_PERMISSIONS,
     label: {},
   }));
   const custom = Object.entries(config.organizationRoles ?? {}).map(
-    ([name, declaration]): CatalogRole => ({
+    ([name, declaration]) => ({
       name,
-      base: declaration.base,
       builtIn: false,
-      ownerOnly: declaration.ownerOnly === true,
-      permissions: NO_PERMISSIONS,
       label: { ...declaration.label },
     }),
   );
