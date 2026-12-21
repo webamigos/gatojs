@@ -71,6 +71,7 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.magic-link-method` (T5) | Link e-mail | Email link |
 | `auth.magic-link-method-hint` (T5) | Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail. | Always available: you sign in with a link sent to your email address. |
 | `auth.error-password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
+| `errors` message of code `auth.password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
 | `users.emails.welcome-sign-in.subject` (T5) | Witaj w {projectName} | Welcome to {projectName} |
 | `users.emails.welcome-sign-in.greeting` (T5) | Cześć, | Hi, |
 | `users.emails.welcome-sign-in.greeting-with-name` (T5) | Cześć {name}, | Hi {name}, |
@@ -367,7 +368,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/shared/lib/modules/gato-config-auth.ts`: `GatoAuth.password` gains `enabled?: boolean`; `AuthSettings` gains `passwordEnabled: boolean`; `passwordSwitchProblems` now accepts `false` when magic link is on and reports `auth.password.enabled: false needs auth.magicLink` otherwise (replaces T1's refusal; Changes against the spec, 10).
-- `src/shared/lib/auth/password-switch.ts` (new): `export const PASSWORD_PATHS: readonly string[] = ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password", "/change-password", "/set-password", "/send-verification-email"]`; `export function assertPasswordPathAllowed(input: { path: string; request: Request | undefined; passwordEnabled: boolean }): void` (throws `APIError("FORBIDDEN", { code: "PASSWORD_SIGN_IN_DISABLED", message: "Password sign-in is turned off" })` for a listed path when `request` is set and passwords are off). Called first in `hooks.before` of `src/shared/lib/auth/index.ts`. `/reset-password/:token` (the GET that redirects) is matched by prefix.
+- `src/shared/lib/auth/password-switch.ts` (new): `export const PASSWORD_PATHS: readonly string[] = ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password", "/change-password", "/set-password", "/send-verification-email", "/verify-password"]`; `export function assertPasswordPathAllowed(input: { path: string; request: Request | undefined; passwordEnabled: boolean }): void` (throws `APIError("FORBIDDEN", { code: "PASSWORD_SIGN_IN_DISABLED", message: "Password sign-in is turned off" })` for a listed path when `request` is set and passwords are off). Called first in `hooks.before` of `src/shared/lib/auth/index.ts`. `/reset-password/:token` (the GET that redirects) is matched by prefix.
 - `src/shared/lib/auth/error-messages.ts`: `PASSWORD_SIGN_IN_DISABLED: "auth.error-password-sign-in-disabled"`.
 - Pages `src/app/[locale]/(auth)/forgot-password/page.tsx`, `reset-password/page.tsx`, `set-password/page.tsx`, `sign-up/page.tsx`: `redirect` to `/sign-in` when passwords are off (sign-up keeps no `invitationId`).
 - `src/features/auth/components/sign-in-form.tsx`: `SignInFormProps` gains `passwordEnabled?: boolean` (default `true`) and `email?: string` (prefill from `?email=`). Passwords off: no password field, no "Forgot password?", no "No account yet?" link, description `auth.sign-in-description-magic-link`, `MagicLinkRequest` as the primary button. The sign-in page passes both.
@@ -408,6 +409,12 @@ Polish from the T3 screenshots (any config with magic link on):
 
 18. Account page and methods section, gaps found by the T5 test-writer. Passwords off: the page description is `Manage your details.` (`account.description-passwords-off`, pl `Zarządzaj swoimi danymi.`; passwords on keeps `account.description`), and `Sign-in methods` has no `Password` row. A user with a password account and Google, passwords off -> rows `Google` (with `Disconnect`, because better-auth still sees two accounts) and `Email link`. A user with only Google and magic link on -> no `Disconnect` and no `You cannot disconnect your only sign-in method.` (the email link always works); magic link off -> that text shows as today.
 
+Gaps found while implementing (server actions call better-auth without a request, so the path switch does not see them):
+
+19. `POST /api/auth/verify-password` as a signed-in user -> 403 `PASSWORD_SIGN_IN_DISABLED` (`/verify-password` joins `PASSWORD_PATHS`: it answers whether a password guess is right). With passwords on it is unchanged.
+20. `changePasswordCommand("Password-123", "New-password-123")` as a signed-in user with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled` (text of `auth.error-password-sign-in-disabled`, in pl and en), the stored password hash and the other sessions unchanged. Without a session it still answers `core.session-expired`.
+21. `sendPasswordResetCommand({ userId })` as an admin with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled`, no mail, no `reset-password:` verification row, no `users.password-reset-sent` event; a caller without the `admin` role still gets `core.denied`. The users table's action menu has no `Send password reset` item with passwords off; the other items stay. Passwords on: both unchanged.
+
 ### Mutations to kill
 
 - `request` check removed (server calls refused) -> behaviour 2.
@@ -416,6 +423,7 @@ Polish from the T3 screenshots (any config with magic link on):
 - The invite sends the set-password mail when passwords are off -> behaviour 2.
 - Startup error downgraded to a warning in `production` -> behaviour 4.
 - The `needs auth.magicLink` rule removed, or `magicLink: false` counted as on -> behaviour 12.
+- The passwords-off check removed from `changePasswordCommand` or `sendPasswordResetCommand` -> behaviours 20, 21.
 - `passwordEnabled` resolved to `false` by default -> behaviour 13.
 
 Gates: `npm run verify`; `npm run test:integration`; the `gato-code-review` skill; the `gato-security-review` skill; the `gato-ui-screenshots` skill (sign-in card in passwords-off mode, account page).
