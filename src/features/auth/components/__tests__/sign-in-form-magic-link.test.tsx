@@ -86,6 +86,50 @@ describe("SignInForm without magic link", () => {
   });
 });
 
+describe("SignInForm field validity", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("marks only the email as invalid when the email is empty", async () => {
+    const user = userEvent.setup();
+    renderForm({});
+
+    await user.type(screen.getByLabelText("Password"), "secret-password");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await screen.findByText("Enter a valid email address");
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    expect(mockSignInEmail).not.toHaveBeenCalled();
+  });
+
+  it("marks only the password as invalid when the password is empty", async () => {
+    const user = userEvent.setup();
+    renderForm({});
+
+    await user.type(screen.getByLabelText("Email"), "jan@example.com");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await screen.findByText("Enter your password");
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    expect(mockSignInEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe("SignInForm with magic link", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -240,6 +284,24 @@ describe("SignInForm with magic link", () => {
     });
     expect(
       await screen.findByRole("button", { name: "Send again in 60 s" }),
+    ).toBeDisabled();
+  });
+
+  it("counts down one second per second after a resend", async () => {
+    const user = await requestLink({ magicLink: { expiresInMinutes: 15 } });
+    await screen.findByText("Check your inbox");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    await user.click(screen.getByRole("button", { name: "Send again" }));
+    await screen.findByRole("button", { name: "Send again in 60 s" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Send again in 30 s" }),
     ).toBeDisabled();
   });
 

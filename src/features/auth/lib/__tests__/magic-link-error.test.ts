@@ -68,6 +68,10 @@ describe("magicLinkErrorMessage", () => {
     expect(magicLinkErrorMessage(undefined)).toBeNull();
   });
 
+  it("returns null for a null error", () => {
+    expect(magicLinkErrorMessage(null)).toBeNull();
+  });
+
   test.prop([fc.string().filter((value) => !RECORDED_CODES.includes(value))])(
     "maps every unrecorded string to the generic text",
     (error) => {
