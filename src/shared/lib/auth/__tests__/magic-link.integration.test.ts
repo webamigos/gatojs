@@ -151,6 +151,18 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 400));
 }
 
+function outlastDetachedDelivery(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 2000));
+}
+
+async function untilNoNewMail(): Promise<void> {
+  let seen = -1;
+  while (seen !== mailCapture.sent.length) {
+    seen = mailCapture.sent.length;
+    await outlastDetachedDelivery();
+  }
+}
+
 async function waitForLinkMails(email: string, count: number) {
   await vi.waitFor(() => expect(linkMailsTo(email)).toHaveLength(count), {
     timeout: 4000,
@@ -159,6 +171,12 @@ async function waitForLinkMails(email: string, count: number) {
   const mails = linkMailsTo(email);
   expect(mails).toHaveLength(count);
   return mails;
+}
+
+function linkMailsWithNext(email: string, next: string) {
+  return linkMailsTo(email).filter(
+    (entry) => new URL(signInUrlOf(entry)).searchParams.get("next") === next,
+  );
 }
 
 function signInUrlOf(entry: { props: unknown } | undefined): string {
@@ -766,6 +784,10 @@ const generatedAddress = fc
   .map(([local, domain]) => `${local}@${domain}`);
 
 describe("the same answer for every address", () => {
+  afterAll(async () => {
+    await untilNoNewMail();
+  });
+
   test.prop([fc.oneof(fixtureAddress, generatedAddress)], { numRuns: 20 })(
     "is 200 with exactly { status: true }",
     async (email) => {
@@ -807,14 +829,25 @@ describe("magic link during impersonation", () => {
   it("refuses a link request with 403 IMPERSONATION_BLOCKED", async () => {
     const { cookie } = await impersonationCookie();
 
-    const response = await requestLink("known@example.com", {}, { cookie });
+    const response = await requestLink(
+      "known@example.com",
+      { callbackURL: "/impersonation-probe" },
+      { cookie },
+    );
 
     expect(response.status).toBe(403);
     expect(((await response.json()) as { code?: string }).code).toBe(
       "IMPERSONATION_BLOCKED",
     );
-    await settle();
-    expect(linkMailsTo("known@example.com")).toEqual([]);
+    expect(
+      await prisma.verification.count({
+        where: { identifier: { startsWith: "magic-link:" } },
+      }),
+    ).toBe(0);
+    await outlastDetachedDelivery();
+    expect(
+      linkMailsWithNext("known@example.com", "/impersonation-probe"),
+    ).toEqual([]);
   });
 
   it("redirects a verify to the magic-link error, keeps the impersonation and the token", async () => {

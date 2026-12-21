@@ -233,7 +233,11 @@ describe("a magic link request without an email", () => {
 
     expect(response.status).toBe(400);
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(mailCapture.sent).toEqual([]);
+    expect(
+      mailCapture.sent.filter(
+        (entry) => entry.templateId === "auth.magic-link",
+      ),
+    ).toEqual([]);
   });
 });
 
