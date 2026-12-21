@@ -30,7 +30,8 @@ export type GatoSocialProvider = (
   GatoSocialProviderBase;
 
 export interface GatoAuth {
-  password?: { minLength?: number };
+  password?: { minLength?: number; enabled?: boolean };
+  magicLink?: boolean | { expiresInMinutes?: number };
   session?: { expiresInDays?: number; refreshAfterHours?: number };
   emailVerification?: "off" | "required";
   socialProviders?: readonly GatoSocialProvider[];
@@ -38,14 +39,19 @@ export interface GatoAuth {
 }
 
 export interface AuthSettings {
+  passwordEnabled: boolean;
   passwordMinLength: number;
   sessionExpiresInSeconds: number;
   sessionUpdateAgeSeconds: number;
   emailVerification: "off" | "required";
   socialProviders: readonly GatoSocialProvider[];
   socialSignInForSuperadmin: boolean;
+  magicLink: { expiresInMinutes: number } | null;
 }
 
+export const DEFAULT_MAGIC_LINK_MINUTES = 15;
+export const MIN_MAGIC_LINK_MINUTES = 5;
+export const MAX_MAGIC_LINK_MINUTES = 60;
 const DEFAULT_PASSWORD_MIN_LENGTH = 8;
 const MAX_PASSWORD_MIN_LENGTH = 128;
 const DEFAULT_SESSION_DAYS = 7;
@@ -64,9 +70,20 @@ const MICROSOFT_TENANT_ALIASES: readonly string[] = [
 ];
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function resolveMagicLink(
+  value: GatoAuth["magicLink"],
+): AuthSettings["magicLink"] {
+  if (value === undefined || value === false) {
+    return null;
+  }
+  const minutes = value === true ? undefined : value.expiresInMinutes;
+  return { expiresInMinutes: minutes ?? DEFAULT_MAGIC_LINK_MINUTES };
+}
+
 export function resolveAuthSettings(config: GatoConfig): AuthSettings {
   const auth = config.auth;
   return {
+    passwordEnabled: auth?.password?.enabled ?? true,
     passwordMinLength: auth?.password?.minLength ?? DEFAULT_PASSWORD_MIN_LENGTH,
     sessionExpiresInSeconds:
       (auth?.session?.expiresInDays ?? DEFAULT_SESSION_DAYS) * SECONDS_PER_DAY,
@@ -76,6 +93,7 @@ export function resolveAuthSettings(config: GatoConfig): AuthSettings {
     emailVerification: auth?.emailVerification ?? "off",
     socialProviders: auth?.socialProviders ?? [],
     socialSignInForSuperadmin: auth?.socialSignInForSuperadmin ?? false,
+    magicLink: resolveMagicLink(auth?.magicLink),
   };
 }
 
@@ -315,6 +333,39 @@ function superadminSwitchProblems(auth: GatoAuth): string[] {
     : ["auth.socialSignInForSuperadmin: must be true or false"];
 }
 
+function magicLinkProblems(auth: GatoAuth): string[] {
+  const value: unknown = auth.magicLink;
+  if (value === undefined || typeof value === "boolean") {
+    return [];
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return ["auth.magicLink: must be true, false or an object"];
+  }
+  const minutes = (value as { expiresInMinutes?: unknown }).expiresInMinutes;
+  if (minutes === undefined) {
+    return [];
+  }
+  return rangeProblem(
+    "auth.magicLink.expiresInMinutes",
+    minutes,
+    MIN_MAGIC_LINK_MINUTES,
+    MAX_MAGIC_LINK_MINUTES,
+  );
+}
+
+function passwordSwitchProblems(auth: GatoAuth): string[] {
+  const enabled: unknown = auth.password?.enabled;
+  if (enabled === undefined || enabled === true) {
+    return [];
+  }
+  if (enabled === false) {
+    return resolveMagicLink(auth.magicLink) === null
+      ? ["auth.password.enabled: false needs auth.magicLink"]
+      : [];
+  }
+  return ["auth.password.enabled: must be true or false"];
+}
+
 export function authProblems(config: GatoConfig): string[] {
   const auth = config.auth;
   if (auth === undefined) {
@@ -326,5 +377,7 @@ export function authProblems(config: GatoConfig): string[] {
     ...emailVerificationProblems(auth),
     ...socialProvidersProblems(auth),
     ...superadminSwitchProblems(auth),
+    ...magicLinkProblems(auth),
+    ...passwordSwitchProblems(auth),
   ];
 }

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import gatoConfig from "@/gato.config";
+import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { configuredSocialProviderOptions } from "../lib/social-provider-options";
 import { SocialProviderButtons } from "./social-provider-buttons";
 
@@ -23,6 +25,7 @@ export default async function SocialProvidersContribution(
       locale={context.locale}
       invitationId={context.invitationId}
       next={context.next}
+      passwordEnabled={resolveAuthSettings(gatoConfig).passwordEnabled}
     />
   );
 }

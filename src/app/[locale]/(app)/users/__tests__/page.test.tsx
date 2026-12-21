@@ -8,6 +8,7 @@ const {
   usersManagerProps,
   organizationMembersProps,
   mockEnv,
+  gatoConfig,
 } = vi.hoisted(() => ({
   mockRequireModuleAccess: vi.fn(),
   mockGetUserAccountsQuery: vi.fn(),
@@ -15,16 +16,17 @@ const {
   usersManagerProps: vi.fn(),
   organizationMembersProps: vi.fn(),
   mockEnv: { ADMIN_IMPERSONATION: false, MULTI_ORG: false },
+  gatoConfig: { auth: {} } as { auth: Record<string, unknown> },
 }));
 
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
-vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/modules.data.generated", async () => ({
   modules: (
     await import("@/test/fixtures/organization-roles")
   ).coreModulesUnder({}),
 }));
 vi.mock("@/env", () => ({ env: mockEnv }));
+vi.mock("@/gato.config", () => ({ default: gatoConfig }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));
@@ -75,6 +77,7 @@ describe("/users", () => {
   beforeEach(() => {
     mockEnv.ADMIN_IMPERSONATION = false;
     mockEnv.MULTI_ORG = false;
+    gatoConfig.auth = {};
     mockGetUserAccountsQuery.mockResolvedValue(ACCOUNTS);
     mockGetOrganizationMembersQuery.mockResolvedValue(MEMBERS_DATA);
   });
@@ -160,6 +163,28 @@ describe("/users", () => {
     );
   });
 
+  it.each([
+    ["no auth settings", {}, true],
+    ["magic link on and passwords left on", { magicLink: true }, true],
+    [
+      "passwords turned off",
+      { magicLink: true, password: { enabled: false } },
+      false,
+    ],
+  ])(
+    "with %s UsersManager gets the matching passwordEnabled",
+    async (_label, authSettings, passwordEnabled) => {
+      gatoConfig.auth = authSettings;
+      mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
+
+      render(await UsersPage({ params }));
+
+      expect(usersManagerProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ passwordEnabled }),
+      );
+    },
+  );
+
   it("UsersManager gets exactly the users, the viewer and the organization props", async () => {
     mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
 
@@ -175,6 +200,7 @@ describe("/users", () => {
       "impersonating",
       "multiOrg",
       "organizationId",
+      "passwordEnabled",
       "roles",
       "users",
     ]);

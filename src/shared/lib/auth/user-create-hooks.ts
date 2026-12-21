@@ -24,6 +24,8 @@ import {
   EMAIL_SIGNUP_PATH,
 } from "./signup-decision";
 import { signupEvents } from "./signup-events";
+import { readMagicLinkInvitationHint } from "./magic-link-invitation-hint";
+import { MAGIC_LINK_VERIFY_PATH } from "./magic-link-paths";
 import { hasRequiredSignupField } from "./signup-field-validation";
 import {
   isSignupHandlerFailure,
@@ -92,9 +94,26 @@ function signupMethodOf(
   path: string | undefined,
   context: EndpointContext,
 ): SignupMethod {
-  return isOAuthCallback(path)
-    ? { kind: "social", providerId: context?.params?.id as string }
-    : { kind: "password" };
+  if (isOAuthCallback(path)) {
+    return { kind: "social", providerId: context?.params?.id as string };
+  }
+  if (path === MAGIC_LINK_VERIFY_PATH) {
+    return { kind: "magic-link" };
+  }
+  return { kind: "password" };
+}
+
+async function magicLinkInvitationIdOf(
+  path: string | undefined,
+  context: EndpointContext,
+): Promise<string | null> {
+  if (path !== MAGIC_LINK_VERIFY_PATH) {
+    return null;
+  }
+  const token: unknown = context?.query?.token;
+  return typeof token === "string"
+    ? readMagicLinkInvitationHint(token, new Date())
+    : null;
 }
 
 function requiresSignupFields(path: string | undefined): boolean {
@@ -149,6 +168,7 @@ export const userCreateBefore: NonNullable<UserCreateHooks["before"]> = async (
     },
     body: context?.body,
     oauthServerContext: await oauthServerContextOf(path),
+    magicLinkInvitationId: await magicLinkInvitationIdOf(path, context),
     publicSignup: env.AUTH_PUBLIC_SIGNUP,
     multiOrg: env.MULTI_ORG,
   });

@@ -9,6 +9,7 @@ export default defineModule({
     "/forgot-password",
     "/reset-password",
     "/set-password",
+    "/magic-link",
   ],
   public: true,
 });

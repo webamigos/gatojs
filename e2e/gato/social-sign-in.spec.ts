@@ -1,19 +1,10 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { collectPolicyViolations } from "../helpers";
 
 const SIGN_IN = "/en/sign-in";
 const SIGN_UP_DISABLED_ERROR = "SIGNUP_DISABLED";
 const HEADER_BANNER = "Fixture sign-in banner";
 const WRAPPED_FORM_PANEL = "Fixture sign-in form panel";
-
-function collectPolicyViolations(page: Page): string[] {
-  const violations: string[] = [];
-  page.on("console", (message: ConsoleMessage) => {
-    if (message.text().includes("Content Security Policy")) {
-      violations.push(`${message.type()}: ${message.text()}`);
-    }
-  });
-  return violations;
-}
 
 test.describe("social sign-in on both projects", () => {
   test("the Google button sends the browser to accounts.google.com with the configured client id and logs no policy violation", async ({

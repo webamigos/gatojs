@@ -8,6 +8,10 @@ const EXPECTED: Record<string, { en: string; pl: string }> = {
     en: "Connect your account to an external provider to sign in without a password.",
     pl: "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.",
   },
+  "sign-in-methods-description-no-providers": {
+    en: "Ways you can sign in to your account.",
+    pl: "Sposoby logowania na Twoje konto.",
+  },
   "password-method": { en: "Password", pl: "Hasło" },
   connect: { en: "Connect", pl: "Połącz" },
   disconnect: { en: "Disconnect", pl: "Odłącz" },

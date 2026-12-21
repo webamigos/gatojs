@@ -36,6 +36,7 @@ export interface UserAccountViewer {
   orgRole: OrgRole | null;
   multiOrg: boolean;
   impersonating?: boolean;
+  passwordEnabled?: boolean;
   assignableOrganizationRoles?: readonly string[];
 }
 

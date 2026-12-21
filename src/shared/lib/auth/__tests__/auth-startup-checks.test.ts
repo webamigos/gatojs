@@ -11,20 +11,24 @@ const OPEN_GAP =
 
 const REQUIRED: AuthSettings = {
   passwordMinLength: 8,
+  passwordEnabled: true,
   sessionExpiresInSeconds: 604800,
   sessionUpdateAgeSeconds: 86400,
   emailVerification: "required",
   socialProviders: [],
   socialSignInForSuperadmin: false,
+  magicLink: null,
 };
 
 const OFF: AuthSettings = {
   passwordMinLength: 8,
+  passwordEnabled: true,
   sessionExpiresInSeconds: 604800,
   sessionUpdateAgeSeconds: 86400,
   emailVerification: "off",
   socialProviders: [],
   socialSignInForSuperadmin: false,
+  magicLink: null,
 };
 
 const NOTHING = { errors: [], warnings: [] };
@@ -38,6 +42,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [MAIL_NEVER_ARRIVES], warnings: [] });
   });
@@ -50,6 +55,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [MAIL_NEVER_ARRIVES] });
   });
@@ -62,6 +68,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -74,6 +81,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "smtp",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -86,6 +94,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -98,6 +107,7 @@ describe("required verification without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [MAIL_NEVER_ARRIVES], warnings: [] });
   });
@@ -112,6 +122,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [OPEN_GAP] });
   });
@@ -124,6 +135,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [OPEN_GAP] });
   });
@@ -136,6 +148,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "console",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [OPEN_GAP] });
   });
@@ -148,6 +161,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -160,6 +174,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: false,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -172,6 +187,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: true,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -184,6 +200,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -196,6 +213,7 @@ describe("public multi-org sign-up with verification off", () => {
         mailProvider: "smtp",
         publicSignup: true,
         multiOrg: true,
+        requiredSignupField: false,
       }),
     ).toEqual(NOTHING);
   });
@@ -215,9 +233,17 @@ describe("authStartupFindings invariants", () => {
     mailProviderArbitrary,
     fc.boolean(),
     fc.boolean(),
+    fc.boolean(),
   ])(
     "finds nothing outside staging and production",
-    (settings, targetEnv, mailProvider, publicSignup, multiOrg) => {
+    (
+      settings,
+      targetEnv,
+      mailProvider,
+      publicSignup,
+      multiOrg,
+      requiredSignupField,
+    ) => {
       expect(
         authStartupFindings({
           settings,
@@ -225,6 +251,7 @@ describe("authStartupFindings invariants", () => {
           mailProvider,
           publicSignup,
           multiOrg,
+          requiredSignupField,
         }),
       ).toEqual(NOTHING);
     },
@@ -235,9 +262,10 @@ describe("authStartupFindings invariants", () => {
     mailProviderArbitrary,
     fc.boolean(),
     fc.boolean(),
+    fc.boolean(),
   ])(
     "never reports an error in staging",
-    (settings, mailProvider, publicSignup, multiOrg) => {
+    (settings, mailProvider, publicSignup, multiOrg, requiredSignupField) => {
       expect(
         authStartupFindings({
           settings,
@@ -245,6 +273,7 @@ describe("authStartupFindings invariants", () => {
           mailProvider,
           publicSignup,
           multiOrg,
+          requiredSignupField,
         }).errors,
       ).toEqual([]);
     },
@@ -254,9 +283,10 @@ describe("authStartupFindings invariants", () => {
     fc.constantFrom<TargetEnv>("staging", "production"),
     fc.boolean(),
     fc.boolean(),
+    fc.boolean(),
   ])(
     "finds nothing with SMTP when public multi-org sign-up is not open",
-    (targetEnv, publicSignup, multiOrg) => {
+    (targetEnv, publicSignup, multiOrg, requiredSignupField) => {
       fc.pre(!(publicSignup && multiOrg));
       expect(
         authStartupFindings({
@@ -265,6 +295,7 @@ describe("authStartupFindings invariants", () => {
           mailProvider: "smtp",
           publicSignup,
           multiOrg,
+          requiredSignupField,
         }),
       ).toEqual(NOTHING);
       expect(
@@ -274,6 +305,7 @@ describe("authStartupFindings invariants", () => {
           mailProvider: "smtp",
           publicSignup,
           multiOrg,
+          requiredSignupField,
         }),
       ).toEqual(NOTHING);
     },

@@ -112,6 +112,10 @@
       "stability": "stable",
       "description": "Welcome email sent to a user created by an admin, with the set-password link"
     },
+    "users.welcome-sign-in": {
+      "stability": "experimental",
+      "description": "Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page"
+    },
     "users.impersonation-notice": {
       "stability": "stable",
       "description": "Notice sent to a user when an admin or superadmin starts impersonating them"

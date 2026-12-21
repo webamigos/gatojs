@@ -4,6 +4,7 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
+import { redirectWhenPasswordsOff } from "@/features/auth/lib/redirect-when-passwords-off";
 import { OverridableResetPasswordForm } from "@/features/auth/components/overridable-forms";
 
 interface ResetPasswordPageProps {
@@ -16,6 +17,7 @@ export default async function ResetPasswordPage({
   searchParams,
 }: ResetPasswordPageProps) {
   const { locale } = await params;
+  redirectWhenPasswordsOff(locale);
   const viewer = authPageViewer();
   const { token: rawToken } = await searchParams;
   const token = Array.isArray(rawToken) ? rawToken[0] : rawToken;

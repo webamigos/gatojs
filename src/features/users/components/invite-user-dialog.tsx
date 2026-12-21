@@ -40,14 +40,31 @@ import {
 type InviteUserFormInput = z.input<typeof inviteUserFormSchema>;
 
 export interface InviteUserDialogProps {
+  passwordEnabled?: boolean;
   roles?: string[];
 }
 
 const DEFAULT_ROLES: string[] = [ORG_ROLES.ADMIN, ORG_ROLES.MEMBER];
 
+const PASSWORDS_ON_KEYS = {
+  description: "dialog-invite-description",
+  note: "password-reset-note",
+  invited: "toast-invited",
+  mailFailed: "toast-invite-mail-failed",
+} as const;
+
+const PASSWORDS_OFF_KEYS = {
+  description: "dialog-invite-description-passwords-off",
+  note: "password-reset-note-passwords-off",
+  invited: "toast-invited-passwords-off",
+  mailFailed: "toast-invite-mail-failed-passwords-off",
+} as const;
+
 export function InviteUserDialogBase({
+  passwordEnabled = true,
   roles = DEFAULT_ROLES,
 }: InviteUserDialogProps) {
+  const textKeys = passwordEnabled ? PASSWORDS_ON_KEYS : PASSWORDS_OFF_KEYS;
   const router = useRouter();
   const t = useTranslations("users");
   const tc = useTranslations("common");
@@ -80,9 +97,9 @@ export function InviteUserDialogBase({
     }
     if (result.success) {
       if (result.warning === "mail-failed") {
-        toast.warning(t("toast-invite-mail-failed"));
+        toast.warning(t(textKeys.mailFailed));
       } else {
-        toast.success(t("toast-invited"));
+        toast.success(t(textKeys.invited));
       }
       handleOpenChange(false);
       router.refresh();
@@ -103,9 +120,7 @@ export function InviteUserDialogBase({
           <form onSubmit={handleSubmit(onSubmit)}>
             <DialogHeader>
               <DialogTitle>{t("dialog-invite-title")}</DialogTitle>
-              <DialogDescription>
-                {t("dialog-invite-description")}
-              </DialogDescription>
+              <DialogDescription>{t(textKeys.description)}</DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
@@ -177,7 +192,7 @@ export function InviteUserDialogBase({
               </FormField>
 
               <p className="text-xs text-muted-foreground">
-                {t("password-reset-note")}
+                {t(textKeys.note)}
               </p>
             </div>
 

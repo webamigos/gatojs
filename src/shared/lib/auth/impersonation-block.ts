@@ -1,5 +1,9 @@
 import { APIError } from "better-auth/api";
 import { env } from "@/env";
+import {
+  MAGIC_LINK_REQUEST_PATH,
+  MAGIC_LINK_VERIFY_PATH,
+} from "./magic-link-paths";
 
 export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/change-password",
@@ -27,6 +31,8 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/organization/create",
   "/sign-in/social",
   "/account-info",
+  MAGIC_LINK_REQUEST_PATH,
+  MAGIC_LINK_VERIFY_PATH,
 ];
 
 export const IMPERSONATION_BLOCKED_PREFIXES: readonly string[] = [
@@ -95,11 +101,20 @@ const IMPERSONATION_BLOCKED_ERROR_BODY = {
 
 const BROWSER_NAVIGATION_PREFIX = "/callback/";
 
+function appUrlWithoutSlash(): string {
+  return env.APP_URL.replace(/\/$/, "");
+}
+
 export function impersonationRefusal(
   path: string,
 ): { redirect: string } | { json: typeof IMPERSONATION_BLOCKED_ERROR_BODY } {
+  if (path === MAGIC_LINK_VERIFY_PATH) {
+    return {
+      redirect: `${appUrlWithoutSlash()}/sign-in?method=magic-link&error=${IMPERSONATION_BLOCKED_CODE}`,
+    };
+  }
   if (path.startsWith(BROWSER_NAVIGATION_PREFIX)) {
-    const appUrl = env.APP_URL.replace(/\/$/, "");
+    const appUrl = appUrlWithoutSlash();
     const provider = encodeURIComponent(
       path.slice(BROWSER_NAVIGATION_PREFIX.length),
     );

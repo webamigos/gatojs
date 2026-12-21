@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
@@ -296,6 +296,322 @@ describe("SignInMethodsSection for a password-only user", () => {
     expect(
       screen.queryByRole("button", { name: "Disconnect" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("SignInMethodsSection with magic link", () => {
+  const EMAIL_LINK_HINT =
+    "Always available: you sign in with a link sent to your email address.";
+
+  function emailLinkRow() {
+    const row = screen
+      .queryAllByRole("listitem")
+      .find((item) => within(item).queryByText("Email link") !== null);
+    if (row === undefined) {
+      throw new Error("no Email link row");
+    }
+    return row;
+  }
+
+  it.each([
+    ["passwords on", { magicLink: true }],
+    ["passwords off", { magicLink: true, password: { enabled: false } }],
+  ])(
+    "renders the Email link row without social providers: %s",
+    async (_label, auth) => {
+      useConfig({ auth });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+      await renderSection();
+
+      expect(screen.getByText("Sign-in methods")).toBeVisible();
+      expect(emailLinkRow()).toBeVisible();
+      expect(screen.getByText(EMAIL_LINK_HINT)).toBeVisible();
+      expect(screen.queryAllByRole("button")).toHaveLength(0);
+    },
+  );
+
+  it("renders the Email link row for a user with no linked account", async () => {
+    useConfig({ auth: { magicLink: true } });
+    listUserAccounts.mockResolvedValue([]);
+
+    await renderSection();
+
+    expect(emailLinkRow()).toBeVisible();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("shows the Polish row and hint", async () => {
+    useConfig({ auth: { magicLink: true } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    await renderSection("pl");
+
+    expect(screen.getByText("Link e-mail")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("keeps Disconnect on the linked provider and none on the Email link row", async () => {
+    useConfig({
+      auth: {
+        magicLink: true,
+        socialProviders: [{ id: "google" }, { id: "github" }],
+      },
+    });
+
+    await renderSection();
+
+    expect(within(emailLinkRow()).queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Disconnect" })).toHaveLength(
+      1,
+    );
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(1);
+  });
+
+  it("offers no Disconnect for the only linked account, which the server refuses to unlink", async () => {
+    useConfig({
+      auth: { magicLink: true, socialProviders: [{ id: "google" }] },
+    });
+    listUserAccounts.mockResolvedValue([GOOGLE_ROW]);
+
+    await renderSection();
+
+    expect(emailLinkRow()).toBeVisible();
+    expect(screen.getByText("Google")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Disconnect" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows no Email link row when magic link is off", async () => {
+    useConfig({
+      auth: { magicLink: false, socialProviders: [{ id: "google" }] },
+    });
+
+    await renderSection();
+
+    expect(screen.getByText("Sign-in methods")).toBeVisible();
+    expect(screen.queryByText("Email link")).not.toBeInTheDocument();
+    expect(screen.queryByText(EMAIL_LINK_HINT)).not.toBeInTheDocument();
+  });
+
+  it("stays hidden when magic link is false and no provider is configured", async () => {
+    useConfig({ auth: { magicLink: false } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    const { element } = await renderSection();
+
+    expect(element).toBeNull();
+  });
+});
+
+describe("SignInMethodsSection rows by password and magic link mode", () => {
+  const GOOGLE_ONLY = [{ id: "google" }];
+
+  function row(label: string) {
+    const found = screen
+      .queryAllByRole("listitem")
+      .find((item) => within(item).queryByText(label) !== null);
+    if (found === undefined) {
+      throw new Error(`no ${label} row`);
+    }
+    return found;
+  }
+
+  it.each([
+    ["en", "Password", "Email link", "Disconnect"],
+    ["pl", "Hasło", "Link e-mail", "Odłącz"],
+  ] as const)(
+    "lists Google with Disconnect and the email link, no password, with passwords off: %s",
+    async (locale, password, emailLink, disconnect) => {
+      useConfig({
+        auth: {
+          magicLink: true,
+          password: { enabled: false },
+          socialProviders: GOOGLE_ONLY,
+        },
+      });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW, GOOGLE_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.queryByText(password)).not.toBeInTheDocument();
+      expect(
+        within(row("Google")).getByRole("button", { name: disconnect }),
+      ).toBeEnabled();
+      expect(within(row(emailLink)).queryByRole("button")).toBeNull();
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    },
+  );
+
+  it("lists only the email link for a password-only user with passwords off", async () => {
+    useConfig({ auth: { magicLink: true, password: { enabled: false } } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    await renderSection();
+
+    expect(screen.queryByText("Password")).not.toBeInTheDocument();
+    expect(row("Email link")).toBeVisible();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("keeps the Password row next to Google and the email link with passwords on", async () => {
+    useConfig({ auth: { magicLink: true, socialProviders: GOOGLE_ONLY } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GOOGLE_ROW]);
+
+    await renderSection();
+
+    expect(within(row("Password")).queryByRole("button")).toBeNull();
+    expect(
+      within(row("Google")).getByRole("button", { name: "Disconnect" }),
+    ).toBeEnabled();
+    expect(row("Email link")).toBeVisible();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it.each([
+    [
+      "en, passwords on",
+      "en",
+      { magicLink: true },
+      "You cannot disconnect your only sign-in method.",
+      "Disconnect",
+      "Email link",
+    ],
+    [
+      "pl, passwords on",
+      "pl",
+      { magicLink: true },
+      "Nie możesz odłączyć jedynej metody logowania.",
+      "Odłącz",
+      "Link e-mail",
+    ],
+    [
+      "en, passwords off",
+      "en",
+      { magicLink: true, password: { enabled: false } },
+      "You cannot disconnect your only sign-in method.",
+      "Disconnect",
+      "Email link",
+    ],
+  ] as const)(
+    "shows neither Disconnect nor the only-method hint for a Google-only user with magic link on: %s",
+    async (_label, locale, auth, hint, disconnect, emailLink) => {
+      useConfig({ auth: { ...auth, socialProviders: GOOGLE_ONLY } });
+      listUserAccounts.mockResolvedValue([GOOGLE_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: disconnect }),
+      ).not.toBeInTheDocument();
+      expect(row("Google")).toBeVisible();
+      expect(row(emailLink)).toBeVisible();
+    },
+  );
+
+  it.each([
+    ["en", "You cannot disconnect your only sign-in method.", "Disconnect"],
+    ["pl", "Nie możesz odłączyć jedynej metody logowania.", "Odłącz"],
+  ] as const)(
+    "keeps the only-method hint for a Google-only user with magic link off: %s",
+    async (locale, hint, disconnect) => {
+      useConfig({ auth: { magicLink: false, socialProviders: GOOGLE_ONLY } });
+      listUserAccounts.mockResolvedValue([GOOGLE_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.getByText(hint)).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: disconnect }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    },
+  );
+});
+
+describe("SignInMethodsSection description", () => {
+  const CONNECT_EN =
+    "Connect your account to an external provider to sign in without a password.";
+  const CONNECT_PL =
+    "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.";
+  const WAYS_EN = "Ways you can sign in to your account.";
+  const WAYS_PL = "Sposoby logowania na Twoje konto.";
+  const PASSWORDS_ON = { magicLink: true };
+  const PASSWORDS_OFF = { magicLink: true, password: { enabled: false } };
+
+  it.each([
+    ["en, passwords on", "en", PASSWORDS_ON, WAYS_EN, CONNECT_EN],
+    ["en, passwords off", "en", PASSWORDS_OFF, WAYS_EN, CONNECT_EN],
+    ["pl, passwords on", "pl", PASSWORDS_ON, WAYS_PL, CONNECT_PL],
+    ["pl, passwords off", "pl", PASSWORDS_OFF, WAYS_PL, CONNECT_PL],
+  ] as const)(
+    "does not mention an external provider when none is configured: %s",
+    async (_label, locale, auth, shown, hidden) => {
+      useConfig({ auth });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.getByText(shown)).toBeVisible();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ["en, passwords on", "en", PASSWORDS_ON, CONNECT_EN, WAYS_EN],
+    ["en, passwords off", "en", PASSWORDS_OFF, CONNECT_EN, WAYS_EN],
+    ["pl, passwords on", "pl", PASSWORDS_ON, CONNECT_PL, WAYS_PL],
+    ["pl, passwords off", "pl", PASSWORDS_OFF, CONNECT_PL, WAYS_PL],
+  ] as const)(
+    "is unchanged with a configured provider: %s",
+    async (_label, locale, auth, shown, hidden) => {
+      useConfig({ auth: { ...auth, socialProviders: [{ id: "google" }] } });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.getByText(shown)).toBeVisible();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
+
+  it("is unchanged when the only configured provider is already linked", async () => {
+    useConfig({ auth: { socialProviders: [{ id: "google" }] } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GOOGLE_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(CONNECT_EN)).toBeVisible();
+  });
+
+  it("treats a provider without credentials as not configured", async () => {
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_ID", "");
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_SECRET", "");
+    useConfig({
+      auth: { magicLink: true, socialProviders: [{ id: "google" }] },
+    });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(WAYS_EN)).toBeVisible();
+    expect(screen.queryByText(CONNECT_EN)).not.toBeInTheDocument();
+  });
+
+  it("does not offer connecting when a linked provider is no longer configured", async () => {
+    useConfig({});
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GITHUB_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(WAYS_EN)).toBeVisible();
+    expect(screen.queryByText(CONNECT_EN)).not.toBeInTheDocument();
   });
 });
 

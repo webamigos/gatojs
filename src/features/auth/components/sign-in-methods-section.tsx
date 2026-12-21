@@ -42,7 +42,9 @@ export async function SignInMethodsSection(_props: {
     (account) => account.providerId !== PASSWORD_PROVIDER_ID,
   );
 
-  if (configured.length === 0 && !hasSocialAccount) {
+  const magicLinkEnabled = settings.magicLink !== null;
+
+  if (configured.length === 0 && !hasSocialAccount && !magicLinkEnabled) {
     return null;
   }
 
@@ -57,13 +59,16 @@ export async function SignInMethodsSection(_props: {
   const canConnect =
     context.userRole !== "superadmin" || settings.socialSignInForSuperadmin;
 
+  const description =
+    configured.length === 0
+      ? t("sign-in-methods-description-no-providers")
+      : t("sign-in-methods-description");
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("sign-in-methods-title")}</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {t("sign-in-methods-description")}
-        </p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </CardHeader>
       <CardContent>
         <SignInMethodsList
@@ -71,6 +76,8 @@ export async function SignInMethodsSection(_props: {
           available={available}
           canConnect={canConnect}
           impersonating={context.impersonatedBy !== null}
+          passwordEnabled={settings.passwordEnabled}
+          magicLinkEnabled={magicLinkEnabled}
         />
       </CardContent>
     </Card>
