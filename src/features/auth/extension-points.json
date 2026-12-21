@@ -52,7 +52,7 @@
   "components": {
     "auth.sign-in-form": {
       "stability": "experimental",
-      "description": "Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social."
+      "description": "Replace or wrap the sign-in form. A replacement calls authClient (signupFields, signIn.magicLink), never posts natively to /api/auth/sign-in/social."
     },
     "auth.sign-up-form": {
       "stability": "experimental",
