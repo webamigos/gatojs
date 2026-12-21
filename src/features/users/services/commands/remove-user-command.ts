@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isGlobalAdmin, USER_ROLES } from "@/shared/lib/auth/roles";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
@@ -53,6 +54,7 @@ const removeUser = defineCommand({
       now: new Date(),
       actorIsSuperadmin: context.userRole === USER_ROLES.SUPERADMIN,
       targetIsGlobalAdmin: isGlobalAdmin(resolved.target.role),
+      onApplied: (tx) => emit("users.removed", { userId }, { tx }),
     });
     if (outcome === "last-admin") {
       return failure(ACCOUNT_ACTION_CODES.lastAdmin);
@@ -63,7 +65,12 @@ const removeUser = defineCommand({
     if (outcome === "lost-write") {
       return failure("users.remove-failed");
     }
-    emit("users.removed", { userId });
+    await trackAudit({
+      ...auditActor(context),
+      action: "user.removed",
+      entityType: "user",
+      entityId: userId,
+    });
     logger.info("[USERS] account action", {
       action: "users.remove",
       actorUserId: context.userId,

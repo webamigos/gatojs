@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
@@ -37,14 +38,21 @@ const revokeUserSessions = defineCommand({
       return failure("users.revoke-failed");
     }
     try {
-      await purgeSessions(userId);
+      await purgeSessions(userId, (tx) =>
+        emit("users.sessions-revoked", { userId }, { tx }),
+      );
     } catch (cause) {
       throw new DomainError("users.revoke-failed", {
         code: "users.revoke-failed",
         cause,
       });
     }
-    emit("users.sessions-revoked", { userId });
+    await trackAudit({
+      ...auditActor(context),
+      action: "user.sessions_revoked",
+      entityType: "user",
+      entityId: userId,
+    });
     logger.info("[USERS] account action", {
       action: "users.revoke-sessions",
       actorUserId: context.userId,

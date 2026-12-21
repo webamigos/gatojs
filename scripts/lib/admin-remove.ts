@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { trackAudit } from "@/shared/lib/audit";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
@@ -33,16 +34,18 @@ export function parseAdminRemoveArgs(argv: string[]): {
   return { email: values.email, yes: values.yes };
 }
 
-async function emitRemovedEvents(
+async function auditRemoval(
   userId: string,
   organizationIds: string[],
 ): Promise<void> {
   for (const organizationId of organizationIds) {
-    await emitEvent(
-      { organizationId, actorUserId: null, serviceMode: false },
-      "users.removed",
-      { userId },
-    );
+    await trackAudit({
+      organizationId,
+      actorUserId: null,
+      action: "user.removed",
+      entityType: "user",
+      entityId: userId,
+    });
   }
 }
 
@@ -85,5 +88,10 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
     throw new AdminRemoveError(messages.errors["remove-failed"]);
   }
 
-  await emitRemovedEvents(user.id, organizationIds);
+  await auditRemoval(user.id, organizationIds);
+  await emitEvent(
+    { organizationId: null, actorUserId: null },
+    "users.removed",
+    { userId: user.id },
+  );
 }
