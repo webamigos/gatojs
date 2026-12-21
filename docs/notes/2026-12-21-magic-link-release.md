@@ -7,7 +7,7 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - **Sign-in by email link**, off by default: `auth: { magicLink: true }` in `src/gato.config.ts`, or `magicLink: { expiresInMinutes }` (5 to 60, default 15). Without the key a project gets no endpoint and no button.
 - **Landing page `/magic-link`**: the link in the mail opens a page that names the account, and the user clicks once more to sign in. Mail scanners that open links do not use the link up.
 - **Same answer for every address**: the request never says whether an account exists. Mail goes only to people who can sign in, at most once per address per 60 seconds, and an IP address gets 5 requests per minute.
-- **Passwords-off mode**: `auth: { magicLink: true, password: { enabled: false } }`. The password endpoints answer 403 `PASSWORD_SIGN_IN_DISABLED`; the forgot, reset, set-password and sign-up pages redirect to `/sign-in`; the account and users screens hide password actions. Invitations from the users panel and `npm run admin:create` send the new mail `users.welcome-sign-in`, which links to the sign-in page.
+- **Passwords-off mode**: `auth: { magicLink: true, password: { enabled: false } }`. The password endpoints answer 403 `PASSWORD_SIGN_IN_DISABLED`; the forgot, reset, set-password and sign-up pages redirect to `/sign-in`; the account and users screens hide password actions. A global admin's "Invite user" in the users panel sends the new mail `users.welcome-sign-in`, which links to the sign-in page. `npm run admin:create` sends no mail: it prints the sign-in address, and never a generated password.
 - **Startup checks**: console mail with magic link is a warning in production and staging. With passwords off it is an error in production, because nobody could sign in. Passwords off together with a required sign-up field is a warning.
 - Versions: core 0.78.0. `gatoFormat` stays 22; `gato-cli`, `create-gato-app`, `@gatojs/env` and other modules are unchanged.
 
@@ -20,32 +20,35 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - **`SignupMethod` has a new kind, `{ kind: "magic-link" }`.** A sign-up handler that switches on `method.kind` needs a branch for it.
 - **An unverified password user who signs in by link** becomes verified and loses the password and the linked social accounts (better-auth `revokeUnprovenAccountAccess`). They can set a new password through "forgot password", unless passwords are off.
 - **A link creates no new user while a module declares a required sign-up field.** Existing users still sign in.
-- **A replaced sign-in form** (`auth.sign-in-form`) has to call `authClient.signIn.magicLink({ email, callbackURL })` itself.
+- **A replaced sign-in form** (`auth.sign-in-form`) gets the new props `magicLink`, `passwordEnabled` and `email`. It has to call `authClient.signIn.magicLink({ email, callbackURL })` itself, and hide its password field when `passwordEnabled` is `false`, because password sign-in then always answers 403.
 - **`InviteUserDialogProps` has an optional `passwordEnabled`** (default `true`), next to `roles`. A replaced `users.invite-dialog` should read it to show the right text.
 - **`/sign-in?email=...` prefills the email field**, also with passwords on.
 
 ## Before turning passwords off
 
-- Mail becomes the only way in besides social sign-in. If mail delivery breaks, remove `password.enabled: false` and deploy: password sign-in and reset work again.
+- Mail becomes the only way in besides social sign-in. If mail delivery breaks, fix it or switch `MAIL_PROVIDER`. Turning passwords back on helps only people who know a stored password: reset links go by mail too, and users invited while passwords were off have a random password nobody has seen. As a last resort, turn passwords on and create a new administrator with `npm run admin:create -- --password` for an address that has no account yet.
 - **Stored passwords are kept, not deleted.** They are valid again once passwords are back on. That includes a password set in the meantime with `admin:create --password`, or by an admin through better-auth's `POST /admin/create-user`, which still accepts one.
-- New users cannot register themselves while a module declares a required sign-up field; invite them instead.
+- While a module declares a required sign-up field, new users cannot register themselves, and an **organization invitation does not work for a person without an account**: no link is mailed, because the page that collects the field is closed. A global admin can still add them with "Invite user" in the users panel.
 - A project that adds its own password endpoints through an auth plugin has to block them itself: the switch covers the better-auth core password paths (`PASSWORD_PATHS` in `src/shared/lib/auth/password-switch.ts`).
 
 ## Errors on `/sign-in?method=magic-link&error=...`
 
-Recorded from better-auth 1.7.30 in `src/shared/lib/auth/__tests__/magic-link-error-values.integration.test.ts`, which fails when an upgrade changes them.
+The better-auth 1.7.30 answers are recorded in `src/shared/lib/auth/__tests__/magic-link-error-values.integration.test.ts`, which fails when an upgrade changes them. The two redirects added by GatoJS are covered in `magic-link.integration.test.ts`.
 
 | Case                                                                                    | `error`                 |
 | --------------------------------------------------------------------------------------- | ----------------------- |
 | Link already used, or expired                                                           | `INVALID_TOKEN`         |
 | Suspended account (better-auth answers a plain 403, GatoJS turns it into this redirect) | `BANNED_USER`           |
 | Sign-up closed for this address                                                         | `SIGNUP_DISABLED`       |
-| Opened while impersonating                                                              | `IMPERSONATION_BLOCKED` |
+| The invitation stopped being valid in the meantime                                      | `INVITATION_INVALID`    |
+| A project's sign-up handler failed                                                      | `SIGNUP_HANDLER_FAILED` |
+| Opened while impersonating (added by GatoJS)                                            | `IMPERSONATION_BLOCKED` |
 
 Lesson: a refusal thrown while the session is created skips better-auth's own error redirect. A new check in `session.create.before` needs a test of what the browser gets.
 
 ## Known follow-ups
 
+- A new person who opens an invitation and signs in with a social provider joins the organization, but then sees the invitation again and gets an "invalid invitation" error on Accept. This happens with passwords on too, through "Sign in".
 - On the accept-invitation page with passwords off, "Sign in" and "Create account" both lead to the sign-in page.
 - "Enter your email and we will send you a sign-in link." stays visible above "Check your inbox".
 
