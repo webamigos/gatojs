@@ -12,18 +12,11 @@ function codeOf(returned: unknown): string | null {
 
 function sameOriginUrl(candidate: string | undefined, appUrl: string): URL {
   const fallback = new URL(FALLBACK_ERROR_PATH, appUrl);
-  if (candidate === undefined) {
+  if (candidate === undefined || !URL.canParse(candidate, appUrl)) {
     return fallback;
   }
-  try {
-    const url = new URL(candidate, appUrl);
-    return url.origin === fallback.origin ? url : fallback;
-  } catch (error) {
-    if (error instanceof TypeError) {
-      return fallback;
-    }
-    throw error;
-  }
+  const url = new URL(candidate, appUrl);
+  return url.origin === fallback.origin ? url : fallback;
 }
 
 export function magicLinkVerifyErrorLocation(input: {

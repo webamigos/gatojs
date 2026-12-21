@@ -172,11 +172,11 @@ const validateSocialLink = validateSocialUserInfo(
 
 const magicLinkOn = authSettings.magicLink !== null;
 
-function queryString(query: unknown, key: string): string | undefined {
-  const value =
-    typeof query === "object" && query !== null
-      ? (query as Record<string, unknown>)[key]
-      : undefined;
+function queryString(
+  key: string,
+  query: Record<string, unknown> = {},
+): string | undefined {
+  const value = query[key];
   return typeof value === "string" ? value : undefined;
 }
 
@@ -246,7 +246,7 @@ export const auth = betterAuth({
       if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
         const location = magicLinkVerifyErrorLocation({
           returned: ctx.context.returned,
-          errorCallbackURL: queryString(ctx.query, "errorCallbackURL"),
+          errorCallbackURL: queryString("errorCallbackURL", ctx.query),
           appUrl,
         });
         if (location !== null) {

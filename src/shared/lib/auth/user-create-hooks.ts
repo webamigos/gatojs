@@ -111,7 +111,7 @@ async function magicLinkInvitationIdOf(
     return null;
   }
   const token: unknown = context?.query?.token;
-  return typeof token === "string" && token !== ""
+  return typeof token === "string"
     ? readMagicLinkInvitationHint(token, new Date())
     : null;
 }

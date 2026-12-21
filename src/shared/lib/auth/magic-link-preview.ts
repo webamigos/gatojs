@@ -15,16 +15,18 @@ export function magicLinkTokenIdentifier(token: string): string {
   return `magic-link:${magicLinkTokenDigest(token)}`;
 }
 
-function emailOfRecord(value: string): string | null {
+function parseJson(value: string): unknown {
   try {
-    const parsed = magicLinkRecordSchema.safeParse(JSON.parse(value));
-    return parsed.success ? parsed.data.email : null;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return null;
-    }
-    throw error;
+    return JSON.parse(value);
+  } catch {
+    // WHY: JSON.parse of a string throws only a SyntaxError; an unreadable record is no record.
+    return null;
   }
+}
+
+function emailOfRecord(value: string): string | null {
+  const parsed = magicLinkRecordSchema.safeParse(parseJson(value));
+  return parsed.success ? parsed.data.email : null;
 }
 
 export async function magicLinkEmailForToken(
