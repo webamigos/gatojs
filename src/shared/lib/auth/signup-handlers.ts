@@ -3,7 +3,9 @@ import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 
 export type SignupMethod =
-  { kind: "password" } | { kind: "social"; providerId: string };
+  | { kind: "password" }
+  | { kind: "social"; providerId: string }
+  | { kind: "magic-link" };
 
 export interface SignupHandlerInput {
   userId: string;

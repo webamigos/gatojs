@@ -22,14 +22,33 @@ function featureEmails(feature: string): Record<string, unknown> {
 }
 
 describe("the core email templates in the extension point catalog", () => {
-  it("auth declares auth.password-reset as stable and auth.email-verification", () => {
+  it("auth declares auth.password-reset as stable, auth.email-verification and auth.magic-link", () => {
     expect(Object.keys(featureEmails("auth")).sort()).toEqual([
       "auth.email-verification",
+      "auth.magic-link",
       "auth.password-reset",
     ]);
     expect(featureEmails("auth")["auth.password-reset"]).toMatchObject({
       stability: "stable",
     });
+  });
+
+  it("auth declares auth.magic-link as experimental", () => {
+    expect(featureEmails("auth")["auth.magic-link"]).toMatchObject({
+      stability: "experimental",
+    });
+  });
+
+  it("the generated catalog lists auth.magic-link owned by auth as experimental", () => {
+    expect(extensionPoints.emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "auth.magic-link",
+          module: "auth",
+          stability: "experimental",
+        }),
+      ]),
+    );
   });
 
   it("the generated catalog lists auth.email-verification owned by auth", () => {
@@ -107,6 +126,7 @@ describe("the core email templates in the extension point catalog", () => {
     );
     expect(section).toContain("| `auth.password-reset` | auth | stable |");
     expect(section).toContain("| `auth.email-verification` | auth |");
+    expect(section).toContain("| `auth.magic-link` | auth | experimental |");
     expect(section).toContain(
       "| `organizations.invitation` | organizations | stable |",
     );
@@ -157,6 +177,14 @@ describe("findGatoConfigKeyProblems: email templates", () => {
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
       "modules.users.emails.auth.password-reset: email template auth.password-reset belongs to module auth",
     ]);
+  });
+
+  it("accepts auth.magic-link replaced under the auth module", async () => {
+    write(
+      "src/gato.config.ts",
+      'export default { modules: { auth: { emails: { "auth.magic-link": { replace: () => import("./app/emails/x") } } } } };\n',
+    );
+    await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
   });
 
   it("accepts a catalog template under its owning module", async () => {

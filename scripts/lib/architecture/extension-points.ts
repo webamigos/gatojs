@@ -52,6 +52,7 @@ const CATALOG_FILE = "src/extension-points.generated.ts";
 const CORE_SLOTS_FILE = "src/shared/lib/modules/slots.ts";
 const CORE_EVENTS_FILE = "src/shared/lib/events/core-events.ts";
 const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
+const MAGIC_LINK_PATHS_FILE = "src/shared/lib/auth/magic-link-paths.ts";
 const FEATURES_DIRECTORY = "src/features";
 const MAIL_INDEX_FILE = "src/shared/lib/mail/index.ts";
 const MAIL_EXPORTS: Readonly<Record<string, string>> = {
@@ -385,13 +386,22 @@ function declaredMail(root: string): Found[] {
 }
 
 async function declaredAuthPaths(root: string): Promise<Found[]> {
-  const imported = await importIfExists<{
+  const organizationEvents = await importIfExists<{
     ORGANIZATION_EVENT_PATHS?: Iterable<string>;
   }>(root, ORGANIZATION_EVENTS_FILE);
-  return [...(imported?.ORGANIZATION_EVENT_PATHS ?? [])].map((key) => ({
-    key,
-    file: ORGANIZATION_EVENTS_FILE,
-  }));
+  const magicLink = await importIfExists<{
+    MAGIC_LINK_AUTH_PATHS?: Iterable<string>;
+  }>(root, MAGIC_LINK_PATHS_FILE);
+  return [
+    ...[...(organizationEvents?.ORGANIZATION_EVENT_PATHS ?? [])].map((key) => ({
+      key,
+      file: ORGANIZATION_EVENTS_FILE,
+    })),
+    ...[...(magicLink?.MAGIC_LINK_AUTH_PATHS ?? [])].map((key) => ({
+      key,
+      file: MAGIC_LINK_PATHS_FILE,
+    })),
+  ];
 }
 
 function staleMessage(kind: Kind, { key, module }: CatalogRow): string {

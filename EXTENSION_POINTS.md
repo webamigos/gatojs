@@ -134,6 +134,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `/magic-link/verify` | auth | experimental | better-auth signs in with a link and may create the user; the sign-up gate decides |
 | `/organization/accept-invitation` | organizations | stable | better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added |
 | `/organization/cancel-invitation` | organizations | stable | better-auth cancels an invitation; emits users.invitation-canceled |
 | `/organization/create` | organizations | stable | better-auth creates an organization; emits organizations.created |
@@ -142,6 +143,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 | `/organization/leave` | organizations | stable | better-auth lets a member leave the organization; emits organizations.member-removed |
 | `/organization/remove-member` | organizations | stable | better-auth removes a member; emits organizations.member-removed |
 | `/organization/update-member-role` | organizations | stable | better-auth changes a member role; emits organizations.member-role-changed |
+| `/sign-in/magic-link` | auth | experimental | better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address |
 
 ## Permissions
 
@@ -195,6 +197,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `auth.email-verification` | auth | experimental | Email address confirmation with the verification link, sent when auth.emailVerification is "required" |
+| `auth.magic-link` | auth | experimental | Sign-in email with the one-time magic link, sent when a user asks for one on the sign-in page |
 | `auth.password-reset` | auth | stable | Password reset email with the reset link |
 | `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |

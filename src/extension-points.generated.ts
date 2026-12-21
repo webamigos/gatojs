@@ -105,6 +105,7 @@ export const extensionPoints = {
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
+    { key: "/magic-link/verify", module: "auth", stability: "experimental", description: "better-auth signs in with a link and may create the user; the sign-up gate decides" },
     { key: "/organization/accept-invitation", module: "organizations", stability: "stable", description: "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added" },
     { key: "/organization/cancel-invitation", module: "organizations", stability: "stable", description: "better-auth cancels an invitation; emits users.invitation-canceled" },
     { key: "/organization/create", module: "organizations", stability: "stable", description: "better-auth creates an organization; emits organizations.created" },
@@ -113,6 +114,7 @@ export const extensionPoints = {
     { key: "/organization/leave", module: "organizations", stability: "stable", description: "better-auth lets a member leave the organization; emits organizations.member-removed" },
     { key: "/organization/remove-member", module: "organizations", stability: "stable", description: "better-auth removes a member; emits organizations.member-removed" },
     { key: "/organization/update-member-role", module: "organizations", stability: "stable", description: "better-auth changes a member role; emits organizations.member-role-changed" },
+    { key: "/sign-in/magic-link", module: "auth", stability: "experimental", description: "better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address" },
   ],
   permissions: [
     { key: "organizations.manage-settings", module: "organizations", stability: "stable", description: "Change organization settings such as the timezone (default: owner, admin)" },
@@ -141,6 +143,7 @@ export const extensionPoints = {
   ],
   emails: [
     { key: "auth.email-verification", module: "auth", stability: "experimental", description: "Email address confirmation with the verification link, sent when auth.emailVerification is \"required\"" },
+    { key: "auth.magic-link", module: "auth", stability: "experimental", description: "Sign-in email with the one-time magic link, sent when a user asks for one on the sign-in page" },
     { key: "auth.password-reset", module: "auth", stability: "stable", description: "Password reset email with the reset link" },
     { key: "organizations.invitation", module: "organizations", stability: "stable", description: "Invitation email with the link that accepts the invitation" },
     { key: "users.impersonation-notice", module: "users", stability: "stable", description: "Notice sent to a user when an admin or superadmin starts impersonating them" },
@@ -162,4 +165,4 @@ export type PermissionKey = "organizations.manage-settings" | "uploads.delete-ot
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send" | "mail.transport";
-export type EmailTemplateId = "auth.email-verification" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";
+export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";
