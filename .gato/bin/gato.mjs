@@ -30302,7 +30302,7 @@ var SCAFFOLD_KINDS = [
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.37.0"
+  version: "0.38.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
