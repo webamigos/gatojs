@@ -32,7 +32,7 @@ const MAIL_NEVER_ARRIVES =
 const OPEN_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
 const NOBODY_CAN_REGISTER =
-  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them";
+  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them";
 
 function companyField(required: boolean) {
   return [

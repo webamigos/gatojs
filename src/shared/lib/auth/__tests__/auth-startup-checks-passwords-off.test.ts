@@ -10,7 +10,7 @@ const NOBODY_COULD_SIGN_IN =
   "auth.password.enabled is false but MAIL_PROVIDER is console: nobody could sign in";
 
 const NOBODY_CAN_REGISTER =
-  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them";
+  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them";
 
 const PASSWORDS_OFF: AuthSettings = {
   passwordMinLength: 8,
