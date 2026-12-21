@@ -75,6 +75,10 @@
     "auth.email-verification": {
       "stability": "experimental",
       "description": "Email address confirmation with the verification link, sent when auth.emailVerification is \"required\""
+    },
+    "auth.magic-link": {
+      "stability": "experimental",
+      "description": "Sign-in email with the one-time magic link, sent when a user asks for one on the sign-in page"
     }
   },
   "authPaths": {
