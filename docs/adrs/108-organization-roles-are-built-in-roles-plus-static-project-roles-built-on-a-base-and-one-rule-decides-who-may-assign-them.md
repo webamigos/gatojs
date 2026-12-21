@@ -20,13 +20,13 @@ Business apps built on GatoJS need organization roles beyond `owner | admin | me
 8. **One assignment rule** (D9). `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) decides every role write; `assignableRoles` lists the roles the same rule allows, for the pickers. In order:
    - a requested role that is not declared (including comma lists, arrays, non-strings) → `INVALID_ORGANIZATION_ROLE`;
    - `owner` is never assignable, for any actor, through an invitation or a role change (no ownership transfer in this stage) → `ROLE_NOT_ASSIGNABLE`;
-   - a global `admin`/`superadmin` may assign any other declared role, except to a member whose current role is `owner`;
+   - a global `admin`/`superadmin` may assign any other declared role, except to a member whose current role is `owner`; a global admin decides through this branch even with a membership in the organization, owner included;
    - an organization `owner` may assign any other declared role, to anyone, including another owner (better-auth allows an owner to change an owner);
    - anyone else needs an `admin` base, and the requested role must not be `ownerOnly`, its permissions must be a subset of the actor's, and for a change the target's current permissions must be a subset of the actor's (no demoting someone who can do more) and the target must not be `owner`.
 
    It runs in the `before` hook of `/organization/invite-member` and `/organization/update-member-role` (`orgRoleGuardPlugin` in `src/shared/lib/auth/org-role-guard-plugin.ts`, before better-auth writes), in `users.invite` and in `users.set-organization-role`.
 
-9. **The better-auth endpoints** (D9, T4 review round). The guard reads the session (401 without one), the target organization (`body.organizationId`, empty or `null` falls back to the active organization, any other non-string is refused), the actor's membership in it and, for an update, the target member by `id` and `organizationId` (not found → `ROLE_NOT_ASSIGNABLE`). For `invite-member` with `resend: true` it also decides on the role stored on the pending invitation, because better-auth renews the invitation with that role.
+9. **The better-auth endpoints** (D9, T4 review round). The guard first refuses an undeclared role (400 `INVALID_ORGANIZATION_ROLE`), then reads the session (401 without one), the target organization (`body.organizationId`, empty or `null` falls back to the active organization, any other non-string is refused), the actor's membership in it and, for an update, the target member by `id` and `organizationId` (not found → `ROLE_NOT_ASSIGNABLE`). For `invite-member` with `resend: true` it also decides on the role stored on the pending invitation, because better-auth renews the invitation with that role.
 10. **better-auth configuration** (D10). `organization({ roles: betterAuthOrganizationRoles(roleCatalog) })` (`src/shared/lib/auth/organization-access.ts`): better-auth's own `ownerAc`, `adminAc`, `memberAc`, and each custom role gets its base's statements, so member management follows the base. No `ac` for GatoJS permissions, no `dynamicAccessControl`.
 11. **Events** (D14). `role` in `organizations.member-added`, `organizations.member-role-changed` and `users.invited` must be a declared role at emit time; `previousRole` and `organizations.member-removed.role` are any string of at most 64 characters (they may describe a removed role). Sign-up and accept keep a declared invitation role and turn an undeclared one into `member`.
 
@@ -53,12 +53,12 @@ Business apps built on GatoJS need organization roles beyond `owner | admin | me
 ## Consequences
 
 - Project code never compares `memberRole` or `orgRole` with a role name; it asks `can(context, key)`, `requirePermission(key)` or `checkPermission(key)`.
-- A new path that writes `member.role` or `invitation.role` must call `decideRoleAssignment` before the write; a picker lists `assignableRoles`.
+- A new path that invites a member or changes a member's role must call `decideRoleAssignment` before the write (organization creation and invitation acceptance are not assignments); a picker lists `assignableRoles`.
 - Removing a role from the config: reassign its members first. Members still holding it act as `member`; pending invitations with it join as `member` and cannot be resent.
 - Subscribers and webhook receivers must accept any string in event role fields.
 - Existing projects may fail the new config checks: permission keys must be `<resource>.<action>` with one owning module per resource, and role names in `modules.<module>.permissions` and `modules.<module>.access` must be built-in roles (unknown names were ignored before).
 - An organization owner can no longer grant `owner` through better-auth (better-auth alone allows it); ownership transfer waits for its own feature.
-- All decision code lives under `src/shared/lib/auth/`, so the critical-file mutation gate covers it without a `mutation-gate.json` change.
+- The rule and the guards live under `src/shared/lib/auth/`; the users panel commands are under `src/features/users/services/`; both are on the critical list. The adapters in `src/features/users/contracts/` (`organization-role-rule.ts`, the `user-account.schemas.ts` refine) are not.
 
 ## Enforcement
 

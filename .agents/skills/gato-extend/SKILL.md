@@ -94,7 +94,7 @@ export default defineGatoConfig({
   organizationRoles: {
     accountant: {
       base: "member",
-      label: { en: "Accountant", pl: "Księgowy" },
+      label: { en: "Accountant" },
       permissions: ["invoices.view", "invoices.issue"],
     },
   },
@@ -102,13 +102,13 @@ export default defineGatoConfig({
 ```
 
 - Name: `^[a-z][a-z0-9-]{0,31}$`, not `owner`, `admin`, `member`, `user` or `superadmin`; at most 20 roles. `ownerOnly: true` lets only an owner (or a global admin) assign the role.
-- `label` has one entry for every project locale (`.gato/state.json` `locales`) and no other; a missing or extra locale fails at startup.
+- `label` has one entry per locale in `.gato/state.json` `locales` (a new project has only `en`) and no other; a missing or extra locale fails at startup.
 - `permissions` are keys a module declares (`<resource>.<action>`, listed in the "Permissions" section of `EXTENSION_POINTS.md`). Your own keys go into your module's `defineModule({ permissions })`. A built-in role's grants change only under `modules.<module>.permissions`, and module access lists (`roles`, `multiOrgRoles`) take built-in roles only: a custom role passes them through its base.
 - Pages: `await requirePermission("invoices.issue")` from `@/shared/lib/auth/require-permission` (module access, then the permission; `notFound()` when denied).
-- Actions and commands: `defineCommand({ permission: "invoices.issue" })`, or `const context = await checkPermission(key)` (`null` when denied) or `can(context, key)` from `@/shared/lib/auth/permissions`, then return `failure("<module>.<code>")` with an i18n message. Never call `notFound()` in a server action. `assertServiceModeConfirmed` still runs before Prisma.
+- Actions and commands: `defineCommand({ permission: "invoices.issue" })`, or `const context = await checkPermission(key)` from `@/shared/lib/auth/require-permission` (`null` when denied) or `can(context, key)` from `@/shared/lib/auth/permissions`, then return `failure("<module>.<code>")` with an i18n message. Never call `notFound()` in a server action. `assertServiceModeConfirmed` still runs before Prisma.
 - `requirePermission` doesn't replace `requireModuleEnabled(key)` at a module's route handlers and actions that skip `requireModuleAccess`.
 - Never compare `memberRole` (or `orgRole`) with a role name in code; ask `can(context, key)`, so a role you add later works without a code change.
-- Nobody assigns `owner`. Every path that writes a member's role decides with `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) and pickers list `assignableRoles(...)`; don't write `member.role` around them.
+- Nothing invites as or changes a role to `owner`. Every path that invites or changes a member's role decides with `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) and pickers list `assignableRoles(...)`; don't write `member.role` around them.
 - Removing a role: reassign its members first. A stored role that is no longer declared acts as `member` and logs `ORGANIZATION_ROLE_UNKNOWN`; a pending invitation with it joins as `member`.
 
 ## Dev console tabs

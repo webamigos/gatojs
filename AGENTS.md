@@ -201,7 +201,7 @@ src/app/[locale]/(auth|app)
   banner with the organization name, and every data change needs confirmation in a dialog (contract in "Data and organizations").
 - Custom organization roles: `organizationRoles` in `src/gato.config.ts` (a `member` or `admin` base plus permission grants).
   Pages check with `requirePermission(key)`, actions with `checkPermission(key)` or `can()`; never compare `memberRole`
-  strings. Every role assignment goes through `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`); nobody assigns `owner`.
+  strings. Every invitation and role change goes through `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`); nothing invites as or changes a role to `owner`.
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
 - A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
