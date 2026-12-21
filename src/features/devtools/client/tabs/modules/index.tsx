@@ -246,7 +246,10 @@ function SnapshotView({
                 {t("roleItem", {
                   name: role.name,
                   base: role.base,
-                  permissions: role.permissions.join(", "),
+                  permissions:
+                    role.permissions.length === 0
+                      ? t("none")
+                      : role.permissions.join(", "),
                 })}
               </li>
             ))}
