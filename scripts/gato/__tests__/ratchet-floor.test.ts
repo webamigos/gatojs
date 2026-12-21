@@ -281,7 +281,7 @@ describe("readCurrentState", () => {
     expect(state.strykerBreak).toBe(75);
     expect(
       Object.values(state.allowedPerFile).reduce((sum, n) => sum + n, 0),
-    ).toBe(57);
+    ).toBe(56);
     expect(Object.keys(state.allowedPerFile)).toHaveLength(25);
   });
 
