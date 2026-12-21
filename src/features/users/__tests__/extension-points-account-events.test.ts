@@ -43,6 +43,12 @@ describe("users extension points", () => {
     ]);
   });
 
+  it("says that users.removed has no actor when the admin:remove script removed the user", () => {
+    expect(manifest.events["users.removed"]?.description).toContain(
+      "null when removed by the admin:remove script",
+    );
+  });
+
   it.each([
     "users.invite",
     "users.ban",
