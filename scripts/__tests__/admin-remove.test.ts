@@ -2,16 +2,19 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, mockApplyRemove, removedEvents } = vi.hoisted(() => ({
-  mockApplyRemove: vi.fn(),
-  removedEvents: [] as unknown[],
-  mockPrisma: {
-    member: { findMany: vi.fn() },
-    user: { findUnique: vi.fn(), deleteMany: vi.fn() },
-    session: { deleteMany: vi.fn() },
-    $transaction: vi.fn(),
-  },
-}));
+const { mockPrisma, mockApplyRemove, removedEvents, audited } = vi.hoisted(
+  () => ({
+    mockApplyRemove: vi.fn(),
+    removedEvents: [] as unknown[],
+    audited: [] as unknown[],
+    mockPrisma: {
+      member: { findMany: vi.fn() },
+      user: { findUnique: vi.fn(), deleteMany: vi.fn() },
+      session: { deleteMany: vi.fn() },
+      $transaction: vi.fn(),
+    },
+  }),
+);
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/logger", () => ({
@@ -25,6 +28,11 @@ vi.mock("@/features/users/services/commands/has-secondary-storage", () => ({
 }));
 vi.mock("@/server-registry.generated", () => ({
   gatoConfig: {},
+  auditSinks: [
+    async (entry: unknown) => {
+      audited.push(entry);
+    },
+  ],
   moduleEvents: [],
   moduleSubscribers: [
     {
@@ -153,6 +161,7 @@ describe("adminRemove before touching data", () => {
 describe("adminRemove events", () => {
   beforeEach(() => {
     removedEvents.length = 0;
+    audited.length = 0;
     mockPrisma.member.findMany.mockReset();
     mockPrisma.user.findUnique.mockResolvedValue({
       id: "u1",
@@ -161,7 +170,7 @@ describe("adminRemove events", () => {
     });
   });
 
-  it("emits one users.removed per organization id returned by the removal and reads no memberships itself", async () => {
+  it("emits one user-scoped users.removed for a user of two organizations and reads no memberships itself", async () => {
     mockApplyRemove.mockResolvedValue({
       outcome: "applied",
       organizationIds: ["org-a", "org-b"],
@@ -176,17 +185,8 @@ describe("adminRemove events", () => {
     expect(removedEvents).toEqual([
       {
         name: "users.removed",
-        scope: "organization",
-        organizationId: "org-a",
-        actorUserId: null,
-        serviceMode: false,
-        impersonatedBy: null,
-        payload: { userId: "u1" },
-      },
-      {
-        name: "users.removed",
-        scope: "organization",
-        organizationId: "org-b",
+        scope: "user",
+        organizationId: null,
         actorUserId: null,
         serviceMode: false,
         impersonatedBy: null,
@@ -196,7 +196,63 @@ describe("adminRemove events", () => {
     expect(mockPrisma.member.findMany).not.toHaveBeenCalled();
   });
 
-  it("emits nothing when the removal is refused", async () => {
+  it("emits one users.removed for a user without any organization and audits nothing", async () => {
+    mockApplyRemove.mockResolvedValue({
+      outcome: "applied",
+      organizationIds: [],
+    });
+
+    await adminRemove({
+      email: "old@example.com",
+      yes: true,
+      confirm: async () => false,
+    });
+
+    expect(removedEvents).toEqual([
+      {
+        name: "users.removed",
+        scope: "user",
+        organizationId: null,
+        actorUserId: null,
+        serviceMode: false,
+        impersonatedBy: null,
+        payload: { userId: "u1" },
+      },
+    ]);
+    expect(audited).toEqual([]);
+  });
+
+  it("audits user.removed without an actor once in every organization the user belonged to", async () => {
+    mockApplyRemove.mockResolvedValue({
+      outcome: "applied",
+      organizationIds: ["org-a", "org-b"],
+    });
+
+    await adminRemove({
+      email: "old@example.com",
+      yes: true,
+      confirm: async () => false,
+    });
+
+    expect(audited).toHaveLength(2);
+    expect(audited[0]).toMatchObject({
+      organizationId: "org-a",
+      actorUserId: null,
+      action: "user.removed",
+      entityType: "user",
+      entityId: "u1",
+    });
+    expect(audited[1]).toMatchObject({
+      organizationId: "org-b",
+      actorUserId: null,
+      action: "user.removed",
+      entityType: "user",
+      entityId: "u1",
+    });
+    expect(JSON.stringify(audited)).not.toContain("old@example.com");
+  });
+
+  it("emits and audits nothing when the removal is refused", async () => {
     mockApplyRemove.mockResolvedValue({
       outcome: "last-owner",
       organizationIds: [],
@@ -210,5 +266,6 @@ describe("adminRemove events", () => {
       }),
     ).rejects.toBeInstanceOf(AdminRemoveError);
     expect(removedEvents).toEqual([]);
+    expect(audited).toEqual([]);
   });
 });

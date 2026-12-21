@@ -253,10 +253,10 @@ describe("admin:remove confirmation prompt", () => {
 });
 
 describe("adminRemove event", () => {
-  it("emits users.removed with the removed user id and no actor", async () => {
+  it("emits one user-scoped users.removed with the removed user id and no actor", async () => {
     const owner = await createUser({ email: "owner@example.com" });
     const leaving = await createUser({ email: "leaving@example.com" });
-    const org = await createOrganization({
+    await createOrganization({
       name: "Acme",
       createdAt: new Date(0),
       members: [
@@ -274,8 +274,8 @@ describe("adminRemove event", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.removed",
-        scope: "organization",
-        organizationId: org.id,
+        scope: "user",
+        organizationId: null,
         actorUserId: null,
         serviceMode: false,
         impersonatedBy: null,

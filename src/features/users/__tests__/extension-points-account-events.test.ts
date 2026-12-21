@@ -23,6 +23,26 @@ describe("users extension points", () => {
     expect(manifest.events[name]?.description.length).toBeGreaterThan(0);
   });
 
+  it("names exactly the six admin events about a person as user-scoped", () => {
+    const userScoped = Object.entries(manifest.events)
+      .filter(([, { description }]) =>
+        description.includes(
+          "user-scoped: organizationId is null; actorUserId is the admin",
+        ),
+      )
+      .map(([name]) => name)
+      .sort();
+
+    expect(userScoped).toEqual([
+      "users.banned",
+      "users.password-reset-sent",
+      "users.removed",
+      "users.role-changed",
+      "users.sessions-revoked",
+      "users.unbanned",
+    ]);
+  });
+
   it.each([
     "users.invite",
     "users.ban",
