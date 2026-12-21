@@ -3,8 +3,8 @@ import type {
   SignupMembership,
 } from "@/features/organizations/services/signup-membership";
 import type {
-  EventOrigin,
   EventPayload,
+  OrganizationEventOrigin,
 } from "@/shared/lib/events/define-events";
 
 export interface SignupEventInput {
@@ -19,13 +19,13 @@ type SignupEventName =
 
 export type SignupEventEmit = {
   [N in SignupEventName]: {
-    origin: EventOrigin;
+    origin: OrganizationEventOrigin;
     name: N;
     payload: EventPayload<N>;
   };
 }[SignupEventName];
 
-function signupOrigin(input: SignupEventInput): EventOrigin {
+function signupOrigin(input: SignupEventInput): OrganizationEventOrigin {
   return {
     organizationId: input.applied.organizationId,
     actorUserId: input.userId,

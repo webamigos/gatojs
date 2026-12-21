@@ -1,8 +1,14 @@
 import { moduleEvents, moduleSubscribers } from "@/server-registry.generated";
 import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { coreEvents } from "./core-events";
-import type { EventName, EventOrigin, EventPayload } from "./define-events";
+import type {
+  EventName,
+  EventPayload,
+  EventScope,
+  OriginOf,
+} from "./define-events";
 import { createEventBus, type EventBus } from "./event-bus";
+import { findEventScope } from "./event-scope";
 
 let registryBus: EventBus | undefined;
 
@@ -19,9 +25,17 @@ function bus(): EventBus {
 }
 
 export async function emitEvent<N extends EventName>(
-  origin: EventOrigin,
+  origin: OriginOf<N>,
   name: N,
   payload: EventPayload<N>,
 ): Promise<void> {
   await bus().emit(origin, name, payload);
+}
+
+export function declaredEventScope(name: string): EventScope | undefined {
+  return findEventScope({ core: coreEvents, events: moduleEvents }, name);
+}
+
+export function eventScope(name: EventName): EventScope {
+  return declaredEventScope(name) ?? "organization";
 }

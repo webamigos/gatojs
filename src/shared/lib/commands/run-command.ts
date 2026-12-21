@@ -9,8 +9,9 @@ import {
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
-import { emitEvent, eventOrigin } from "@/shared/lib/events";
-import type { EventName } from "@/shared/lib/events/define-events";
+import { emitEvent, eventOrigin, userEventOrigin } from "@/shared/lib/events";
+import type { EventName, EventOrigin } from "@/shared/lib/events/define-events";
+import { eventScope } from "@/shared/lib/events/emit-event";
 import {
   isModuleEnabled,
   requireModuleEnabled,
@@ -193,6 +194,12 @@ function eventRecorder(command: AnyCommand, recorded: RecordedEvent[]) {
   };
 }
 
+function originFor(name: EventName, context: CommandContext): EventOrigin {
+  return eventScope(name) === "user"
+    ? userEventOrigin(context)
+    : eventOrigin(context);
+}
+
 async function execute(
   command: AnyCommand,
   input: unknown,
@@ -259,7 +266,7 @@ async function execute(
   if (result.success) {
     for (const { name, payload } of recorded) {
       await trace.step(`event:${name}`, () =>
-        emitEvent(eventOrigin(context), name, payload as never),
+        emitEvent(originFor(name, context), name, payload as never),
       );
     }
   }

@@ -15,6 +15,7 @@ import {
 } from "@/server-registry.generated";
 import { env } from "@/env";
 import { project } from "@/shared/config/project";
+import { declaredEventScope } from "@/shared/lib/events/emit-event";
 import {
   createJobRegistry,
   enqueueJob,
@@ -79,6 +80,7 @@ function loadRegistry(): LoadedRegistry {
     jobs: jobEntries,
     schedules: scheduleEntries,
     subscribers: moduleSubscribers,
+    eventScope: declaredEventScope,
     config: gatoConfig,
   });
   const enabledModules = enabledModuleEntries(

@@ -1,6 +1,6 @@
 import type {
-  EventOrigin,
   EventPayload,
+  OrganizationEventOrigin,
 } from "@/shared/lib/events/define-events";
 
 export const ORGANIZATION_EVENT_PATHS: ReadonlySet<string> = new Set([
@@ -44,7 +44,7 @@ type OrganizationEventName =
 
 export type OrganizationEventEmit = {
   [N in OrganizationEventName]: {
-    origin: EventOrigin;
+    origin: OrganizationEventOrigin;
     name: N;
     payload: EventPayload<N>;
   };
@@ -132,7 +132,7 @@ function unvalidatedRole(role: string): string {
 function origin(
   organizationId: string,
   actorUserId: string | null,
-): EventOrigin {
+): OrganizationEventOrigin {
   return { organizationId, actorUserId };
 }
 
