@@ -123,6 +123,11 @@ const TEXTS: ReadonlyArray<readonly [string, string, string]> = [
     "Nieprawidłowa rola w organizacji",
     "Invalid organization role",
   ],
+  [
+    "core.auth-errors.role-not-assignable",
+    "Nie możesz nadać tej roli",
+    "You cannot assign this role",
+  ],
   ["common.table.rows-per-page", "Wierszy na stronę", "Rows per page"],
   ["common.table.previous", "Poprzednia", "Previous"],
   ["common.table.next", "Następna", "Next"],

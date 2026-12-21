@@ -1,56 +1,61 @@
 import { fc, test } from "@fast-check/vitest";
 import { APIError } from "better-auth/api";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/shared/lib/prisma", async () => ({
+  prisma: (await import("./org-role-guard-harness")).fakePrisma,
+}));
+
+import { testId } from "@/test/ids";
 import { orgRoleGuardPlugin } from "../org-role-guard-plugin";
+import {
+  guardDatabase,
+  guardHooksOf,
+  guardRejection,
+  INVITE,
+  matchingGuardHooks,
+  resetGuardDatabase,
+  runGuard as runGuardAs,
+  sessionOf,
+  UPDATE_ROLE,
+} from "./org-role-guard-harness";
 
-type HookContext = Record<string, unknown>;
+const ORG = testId("guard-plugin-org");
+const OWNER_USER = testId("guard-plugin-owner");
+const MEMBER_ID = testId("guard-plugin-member");
 
-interface Hook {
-  matcher: (context: { path?: string }) => boolean;
-  handler: (ctx: HookContext) => Promise<unknown>;
+const OWNER_SESSION = sessionOf(OWNER_USER, ORG);
+
+beforeEach(() => {
+  resetGuardDatabase();
+  guardDatabase.organizations = [{ id: ORG, name: "Org", slug: "org" }];
+  guardDatabase.members = [
+    {
+      id: testId("guard-plugin-owner-member"),
+      organizationId: ORG,
+      userId: OWNER_USER,
+      role: "owner",
+    },
+    {
+      id: MEMBER_ID,
+      organizationId: ORG,
+      userId: testId("guard-plugin-member-user"),
+      role: "member",
+    },
+  ];
+});
+
+const hooksOf = guardHooksOf;
+const matching = matchingGuardHooks;
+
+async function runGuard(path: string, body: unknown): Promise<void> {
+  expect(matching("before", path)).toHaveLength(1);
+  await runGuardAs(path, body, OWNER_SESSION);
 }
 
-const INVITE = "/organization/invite-member";
-const UPDATE_ROLE = "/organization/update-member-role";
-
-function hooksOf(kind: "before" | "after"): Hook[] {
-  const hooks = orgRoleGuardPlugin.hooks as unknown as Partial<
-    Record<"before" | "after", Hook[]>
-  >;
-  return hooks[kind] ?? [];
-}
-
-function matching(kind: "before" | "after", path: string | undefined): Hook[] {
-  return hooksOf(kind).filter((hook) => hook.matcher({ path }));
-}
-
-async function runGuard(path: string, body: unknown): Promise<unknown[]> {
-  const hooks = matching("before", path);
-  expect(hooks).toHaveLength(1);
-  const findOne = vi.fn();
-  const create = vi.fn();
-  const update = vi.fn();
-  const results: unknown[] = [];
-  for (const hook of hooks) {
-    results.push(
-      await hook.handler({
-        path,
-        body,
-        headers: new Headers(),
-        context: { adapter: { findOne, create, update } },
-      }),
-    );
-  }
-  return results;
-}
-
-async function rejection(path: string, body: unknown): Promise<unknown> {
-  try {
-    await runGuard(path, body);
-  } catch (error) {
-    return error;
-  }
-  return undefined;
+function rejection(path: string, body: unknown): Promise<unknown> {
+  return guardRejection(path, body, OWNER_SESSION);
 }
 
 describe("orgRoleGuardPlugin: identity and matchers", () => {
@@ -94,19 +99,60 @@ describe("orgRoleGuardPlugin: identity and matchers", () => {
   });
 });
 
-describe("orgRoleGuardPlugin: a single organization role passes", () => {
+describe("orgRoleGuardPlugin: the owner assigns a built-in role", () => {
   it.each([
-    [INVITE, "owner"],
     [INVITE, "admin"],
     [INVITE, "member"],
-    [UPDATE_ROLE, "owner"],
     [UPDATE_ROLE, "admin"],
     [UPDATE_ROLE, "member"],
   ])("%s with role %j resolves without throwing", async (path, role) => {
     await expect(
-      runGuard(path, { email: "nowy@a.example", memberId: "mem-1", role }),
-    ).resolves.toHaveLength(1);
+      runGuard(path, { email: "nowy@a.example", memberId: MEMBER_ID, role }),
+    ).resolves.toBeUndefined();
   });
+
+  it.each([INVITE, UPDATE_ROLE])(
+    "%s with role owner is refused with 403 ROLE_NOT_ASSIGNABLE",
+    async (path) => {
+      const error = await rejection(path, {
+        email: "nowy@a.example",
+        memberId: MEMBER_ID,
+        role: "owner",
+      });
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: {
+          code: "ROLE_NOT_ASSIGNABLE",
+          message: "You cannot assign this role",
+        },
+      });
+    },
+  );
+});
+
+describe("orgRoleGuardPlugin: a request without a session", () => {
+  it.each([
+    [INVITE, "member"],
+    [UPDATE_ROLE, "member"],
+  ])(
+    "%s with role %j is refused with 401 before any database read",
+    async (path, role) => {
+      guardDatabase.reads = 0;
+
+      const error = await guardRejection(
+        path,
+        { email: "nowy@a.example", memberId: MEMBER_ID, role },
+        null,
+      );
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({ statusCode: 401 });
+      expect(guardDatabase.reads).toBe(0);
+    },
+  );
 });
 
 describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
@@ -129,7 +175,12 @@ describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
     ["no body", undefined],
   ])("%s", async (_label, body) => {
     for (const path of [INVITE, UPDATE_ROLE]) {
-      const error = await rejection(path, body);
+      const error = await rejection(
+        path,
+        typeof body === "object" && body !== null
+          ? { memberId: MEMBER_ID, ...body }
+          : body,
+      );
 
       expect(error).toBeInstanceOf(APIError);
       expect(error).toMatchObject({
@@ -143,24 +194,39 @@ describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
     }
   });
 
-  it("does not touch the database before rejecting", async () => {
-    const findOne = vi.fn();
-    const create = vi.fn();
-    const update = vi.fn();
-    const [hook] = matching("before", INVITE);
-
+  it("rejects without writing to the database", async () => {
     await expect(
-      hook.handler({
-        path: INVITE,
-        body: { email: "nowy@a.example", role: ["admin", "member"] },
-        headers: new Headers(),
-        context: { adapter: { findOne, create, update } },
-      }),
+      runGuardAs(
+        INVITE,
+        { email: "nowy@a.example", role: ["admin", "member"] },
+        OWNER_SESSION,
+      ),
     ).rejects.toBeInstanceOf(APIError);
-
-    expect(create).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [INVITE, ["admin", "member"]],
+    [INVITE, "boss"],
+    [UPDATE_ROLE, "admin,member"],
+    [UPDATE_ROLE, "boss"],
+  ])(
+    "%s with the undeclared role %j is rejected before any database read",
+    async (path, role) => {
+      guardDatabase.reads = 0;
+
+      const error = await rejection(path, {
+        email: "nowy@a.example",
+        memberId: MEMBER_ID,
+        role,
+      });
+
+      expect(error).toMatchObject({
+        statusCode: 400,
+        body: { code: "INVALID_ORGANIZATION_ROLE" },
+      });
+      expect(guardDatabase.reads).toBe(0);
+    },
+  );
 
   test.prop([
     fc.oneof(
@@ -173,7 +239,7 @@ describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
   ])(
     "rejects every role that is not one of the three strings",
     async (role, path) => {
-      const error = await rejection(path, { role });
+      const error = await rejection(path, { memberId: MEMBER_ID, role });
 
       expect(error).toBeInstanceOf(APIError);
       expect(error).toMatchObject({ statusCode: 400 });

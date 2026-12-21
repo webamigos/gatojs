@@ -47,6 +47,7 @@ const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["IMPERSONATION_BLOCKED", "core.errors.impersonation-blocked"],
   ["BANNED_USER", "auth.error-suspended"],
   ["INVALID_ORGANIZATION_ROLE", "core.auth-errors.invalid-role"],
+  ["ROLE_NOT_ASSIGNABLE", "core.auth-errors.role-not-assignable"],
   ["USER_ALREADY_EXISTS", "core.auth-errors.user-already-exists"],
   [
     "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",

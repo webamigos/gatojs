@@ -355,6 +355,16 @@ better-auth endpoints (integration, real `auth.api`, `MULTI_ORG=true`, F):
 24. Owner calls update-member-role `{ memberId: M, role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; M's row still `"member"`; no event. Owner calls invite-member `{ email: "new@example.com", role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; no invitation row. Same with no config (a change: better-auth alone lets an owner grant `owner`).
 23. `authErrorMessageKey({ code: "ROLE_NOT_ASSIGNABLE" })` -> `"core.auth-errors.role-not-assignable"`; the message renders `You cannot assign this role` (`pl`: `Nie możesz nadać tej roli`).
 
+Review round (2026-12-21, security review and test review):
+
+- Missing session: the guard refuses with 401 itself (fail closed) instead of leaving the request to better-auth; behaviors and tests that pinned the pass-through change accordingly.
+- `invite-member` with `resend: true`: better-auth renews the existing invitation with its stored role, so the guard decides on the stored invitation's role as well (refuse when either is not assignable by the actor).
+- `organizationId` in the body: `""` and `null` fall back to the active organization (better-auth's `||`); any non-string (number, object) is refused with 403 `ROLE_NOT_ASSIGNABLE`.
+- Unreachable branches removed: the `INVALID_ORGANIZATION_ROLE` case after `decideRoleAssignment` (undeclared roles are refused earlier with the same catalog) and the separate empty-`memberId` check (the scoped lookup finds no member and refuses the same way).
+- A catalog where `member` holds a permission `admin` lacks (allowed: module `defaultRoles: ["member"]`): an admin inviting (no target) as `admin` is allowed; `assignableRoles` lists it.
+- Accepted and documented, not fixed (T9): the guard reads roles and better-auth writes afterwards without a conditional update, so a concurrent change by an owner within that window can be overwritten.
+- Requirement for T6: `users.set-organization-role` writes through Prisma, so the rule is the only check there; a stored role list containing `owner` (for example `"owner,member"` or `"member, owner"`) counts as owner (never touched).
+
 ### Mutations to kill
 
 - Subset test inverted or replaced by "base is admin" -> behaviors 2, 6.
