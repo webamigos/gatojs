@@ -169,6 +169,28 @@ describe("ModulesTab organization roles", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows none for a custom role without declared permissions", async () => {
+    answerWith(snapshotUnderF());
+
+    mount();
+
+    await screen.findByText("Organization roles");
+    expect(
+      screen.getByText("office-admin (based on admin): none"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows none for a custom role without declared permissions in Polish", async () => {
+    answerWith(snapshotUnderF());
+
+    mount("pl");
+
+    await screen.findByText("Role w organizacji");
+    expect(
+      screen.getByText("office-admin (na bazie admin): brak"),
+    ).toBeInTheDocument();
+  });
+
   it("hides the Organization roles section when the project declares no custom roles", async () => {
     answerWith(
       devtoolsSnapshot({
