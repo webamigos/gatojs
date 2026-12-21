@@ -109,6 +109,24 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     ).toBeVisible();
   });
 
+  test("with magic link off the sign-in card has no sign-in link button", async ({
+    page,
+  }) => {
+    test.skip(
+      process.env.E2E_SERVER_ENTRY !== undefined,
+      "the overlay build turns magic link on",
+    );
+    await page.context().clearCookies();
+    await page.goto("/sign-in");
+
+    await expect(
+      page.getByRole("button", { name: LABELS.signInSubmit }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: t("auth.magic-link-submit") }),
+    ).toHaveCount(0);
+  });
+
   test("an unknown path shows the localized 404 page with a link home", async ({
     page,
   }) => {
