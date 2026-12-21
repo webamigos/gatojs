@@ -46,7 +46,9 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { UserAccountActions } from "../user-account-actions";
 
-type Viewer = typeof SUPERADMIN_VIEWER | typeof ADMIN_VIEWER;
+type Viewer = (typeof SUPERADMIN_VIEWER | typeof ADMIN_VIEWER) & {
+  passwordEnabled?: boolean;
+};
 
 const COPY = {
   en: {
@@ -213,6 +215,52 @@ describe("UserAccountActions menu visibility", () => {
       expect(screen.queryByRole("menuitem", { name: c.suspend })).toBeNull();
     },
   );
+});
+
+describe("UserAccountActions with the password switch", () => {
+  async function menuItems(): Promise<(string | null)[]> {
+    await screen.findByRole("menu");
+    return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  }
+
+  it.each([
+    ["en", ["Suspend account", "Sign out everywhere"]],
+    ["pl", ["Zawieś konto", "Wyloguj ze wszystkich urządzeń"]],
+  ] as const)(
+    "passwords off: an active user's menu has no password reset item in %s",
+    async (locale, items) => {
+      renderActions(locale, {
+        viewer: { ...ADMIN_VIEWER, passwordEnabled: false },
+      });
+      await openMenu(locale);
+      expect(await menuItems()).toEqual(items);
+    },
+  );
+
+  it("passwords off: a suspended user's menu keeps restore and sign out", async () => {
+    renderActions("en", {
+      user: { ...ACTIVE_USER, suspended: true },
+      viewer: { ...SUPERADMIN_VIEWER, passwordEnabled: false },
+    });
+    await openMenu("en");
+    expect(await menuItems()).toEqual([
+      "Restore access",
+      "Sign out everywhere",
+    ]);
+  });
+
+  it.each([
+    ["on", { ...ADMIN_VIEWER, passwordEnabled: true }],
+    ["not stated", ADMIN_VIEWER],
+  ])("passwords %s: the menu has all three items", async (_label, viewer) => {
+    renderActions("en", { viewer });
+    await openMenu("en");
+    expect(await menuItems()).toEqual([
+      "Suspend account",
+      "Send password reset link",
+      "Sign out everywhere",
+    ]);
+  });
 });
 
 describe("UserAccountActions commands", () => {

@@ -72,6 +72,11 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.magic-link-method-hint` (T5) | Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail. | Always available: you sign in with a link sent to your email address. |
 | `auth.error-password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
 | `errors` message of code `auth.password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
+| `auth.sign-in-methods-description-no-providers` (T5) | Sposoby logowania na Twoje konto. | Ways you can sign in to your account. |
+| `users.dialog-invite-description-passwords-off` (T5) | Użytkownik zostanie dodany do bieżącej organizacji i dostanie mailem link do strony logowania. | The user is added to the current organization and receives an email with a link to the sign-in page. |
+| `users.password-reset-note-passwords-off` (T5) | Użytkownik nie potrzebuje hasła: loguje się linkiem wysyłanym na swój adres e-mail. | The user does not need a password: they sign in with a link sent to their email address. |
+| `users.toast-invited-passwords-off` (T5) | Zaproszenie wysłane. Użytkownik dostał mail z linkiem do strony logowania. | Invitation sent. The user received an email with a link to the sign-in page. |
+| `users.toast-invite-mail-failed-passwords-off` (T5) | Zaproszenie utworzone, ale nie udało się wysłać maila. Użytkownik może zalogować się swoim adresem e-mail na stronie logowania. | Invitation created, but the email could not be sent. The user can sign in with their email address on the sign-in page. |
 | `users.emails.welcome-sign-in.subject` (T5) | Witaj w {projectName} | Welcome to {projectName} |
 | `users.emails.welcome-sign-in.greeting` (T5) | Cześć, | Hi, |
 | `users.emails.welcome-sign-in.greeting-with-name` (T5) | Cześć {name}, | Hi {name}, |
@@ -414,6 +419,12 @@ Gaps found while implementing (server actions call better-auth without a request
 19. `POST /api/auth/verify-password` as a signed-in user -> 403 `PASSWORD_SIGN_IN_DISABLED` (`/verify-password` joins `PASSWORD_PATHS`: it answers whether a password guess is right). With passwords on it is unchanged.
 20. `changePasswordCommand("Password-123", "New-password-123")` as a signed-in user with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled` (text of `auth.error-password-sign-in-disabled`, in pl and en), the stored password hash and the other sessions unchanged. Without a session it still answers `core.session-expired`.
 21. `sendPasswordResetCommand({ userId })` as an admin with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled`, no mail, no `reset-password:` verification row, no `users.password-reset-sent` event; a caller without the `admin` role still gets `core.denied`. The users table's action menu has no `Send password reset` item with passwords off; the other items stay. Passwords on: both unchanged.
+
+From the T5 code review:
+
+22. Invite dialog on `/users`, passwords off (`InviteUserDialog` gains `passwordEnabled?: boolean`, default `true`, passed by the users page through `UsersManager`): the description, the note, the success toast and the mail-failed toast use the `-passwords-off` keys of the Messages table, so no text mentions setting or resetting a password. Passwords on: unchanged.
+23. `authStartupFindings` gains the input `requiredSignupField: boolean` (filled at startup with `hasRequiredSignupField(signupFieldDefinitions)`). Passwords off and `true` -> warning `auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them` in `production` and `staging`, never an error; passwords on, or `false` -> no such warning.
+24. `Sign-in methods` with no configured social provider -> the description is `Ways you can sign in to your account.` (`auth.sign-in-methods-description-no-providers`) in both password modes; with a configured provider the description is unchanged.
 
 ### Mutations to kill
 

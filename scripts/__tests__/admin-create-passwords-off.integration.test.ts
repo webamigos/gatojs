@@ -29,7 +29,7 @@ vi.mock("@/server-registry.generated", async () => ({
 }));
 
 import { prisma } from "@/shared/lib/prisma";
-import { resetDatabase } from "@/test/integration/database";
+import { createUser, resetDatabase } from "@/test/integration/database";
 
 const originalArgv = process.argv;
 const originalIsTty = process.stdout.isTTY;
@@ -106,6 +106,52 @@ describe("admin:create with passwords turned off", () => {
           select: { role: true },
         }),
       ).toEqual({ role: "admin" });
+    },
+  );
+
+  it.each([
+    ["without a terminal", false],
+    ["in a terminal", true],
+  ])(
+    "%s and with an explicit --password: prints the sign-in address and never the password",
+    async (_label, terminal) => {
+      const { code, output } = await runCli(
+        ["--email", "boss@example.com", "--password", "Explicit-pass-1"],
+        terminal,
+      );
+
+      expect(output).toContain("Created administrator boss@example.com");
+      expect(output).toContain(
+        "Sign in at http://localhost:3000/sign-in?email=boss%40example.com",
+      );
+      expect(output).not.toContain("Explicit-pass-1");
+      expect(output).not.toContain("Generated password");
+      expect(code).toBe(0);
+    },
+  );
+
+  it.each([
+    ["without --password", []],
+    ["with an explicit --password", ["--password", "Explicit-pass-1"]],
+  ])(
+    "for an existing account %s: prints the sign-in address and never a password",
+    async (_label, passwordArgs) => {
+      await createUser({ email: "boss@example.com", role: "admin" });
+
+      const { code, output } = await runCli([
+        "--email",
+        "boss@example.com",
+        ...passwordArgs,
+      ]);
+
+      expect(output).toContain("Administrator boss@example.com is ready");
+      expect(output).toContain(
+        "Sign in at http://localhost:3000/sign-in?email=boss%40example.com",
+      );
+      expect(output).not.toContain("Explicit-pass-1");
+      expect(output).not.toContain("Generated password");
+      expect(code).toBe(0);
+      expect(await prisma.user.count()).toBe(1);
     },
   );
 });

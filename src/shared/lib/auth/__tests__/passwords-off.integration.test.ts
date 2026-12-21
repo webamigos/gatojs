@@ -180,6 +180,23 @@ describe("HTTP password endpoints with passwords turned off", () => {
     expect(await knownPassword()).toBe(storedHash);
   });
 
+  it.each([
+    ["the right password", "Password-123"],
+    ["a wrong password", "Wrong-password-1"],
+  ])(
+    "POST /verify-password by a signed-in user with %s gets the same refusal",
+    async (_label, password) => {
+      await expectRefused(
+        await call(
+          "POST",
+          "/verify-password",
+          { password },
+          await knownCookie(),
+        ),
+      );
+    },
+  );
+
   it("POST /send-verification-email is refused and sends no mail", async () => {
     await expectRefused(
       await call("POST", "/send-verification-email", {

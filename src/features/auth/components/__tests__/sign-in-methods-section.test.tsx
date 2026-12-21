@@ -535,6 +535,86 @@ describe("SignInMethodsSection rows by password and magic link mode", () => {
   );
 });
 
+describe("SignInMethodsSection description", () => {
+  const CONNECT_EN =
+    "Connect your account to an external provider to sign in without a password.";
+  const CONNECT_PL =
+    "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.";
+  const WAYS_EN = "Ways you can sign in to your account.";
+  const WAYS_PL = "Sposoby logowania na Twoje konto.";
+  const PASSWORDS_ON = { magicLink: true };
+  const PASSWORDS_OFF = { magicLink: true, password: { enabled: false } };
+
+  it.each([
+    ["en, passwords on", "en", PASSWORDS_ON, WAYS_EN, CONNECT_EN],
+    ["en, passwords off", "en", PASSWORDS_OFF, WAYS_EN, CONNECT_EN],
+    ["pl, passwords on", "pl", PASSWORDS_ON, WAYS_PL, CONNECT_PL],
+    ["pl, passwords off", "pl", PASSWORDS_OFF, WAYS_PL, CONNECT_PL],
+  ] as const)(
+    "does not mention an external provider when none is configured: %s",
+    async (_label, locale, auth, shown, hidden) => {
+      useConfig({ auth });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.getByText(shown)).toBeVisible();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ["en, passwords on", "en", PASSWORDS_ON, CONNECT_EN, WAYS_EN],
+    ["en, passwords off", "en", PASSWORDS_OFF, CONNECT_EN, WAYS_EN],
+    ["pl, passwords on", "pl", PASSWORDS_ON, CONNECT_PL, WAYS_PL],
+    ["pl, passwords off", "pl", PASSWORDS_OFF, CONNECT_PL, WAYS_PL],
+  ] as const)(
+    "is unchanged with a configured provider: %s",
+    async (_label, locale, auth, shown, hidden) => {
+      useConfig({ auth: { ...auth, socialProviders: [{ id: "google" }] } });
+      listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+      await renderSection(locale);
+
+      expect(screen.getByText(shown)).toBeVisible();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
+
+  it("is unchanged when the only configured provider is already linked", async () => {
+    useConfig({ auth: { socialProviders: [{ id: "google" }] } });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GOOGLE_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(CONNECT_EN)).toBeVisible();
+  });
+
+  it("treats a provider without credentials as not configured", async () => {
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_ID", "");
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_SECRET", "");
+    useConfig({
+      auth: { magicLink: true, socialProviders: [{ id: "google" }] },
+    });
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(WAYS_EN)).toBeVisible();
+    expect(screen.queryByText(CONNECT_EN)).not.toBeInTheDocument();
+  });
+
+  it("does not offer connecting when a linked provider is no longer configured", async () => {
+    useConfig({});
+    listUserAccounts.mockResolvedValue([PASSWORD_ROW, GITHUB_ROW]);
+
+    await renderSection();
+
+    expect(screen.getByText(WAYS_EN)).toBeVisible();
+    expect(screen.queryByText(CONNECT_EN)).not.toBeInTheDocument();
+  });
+});
+
 describe("SignInMethodsSection provider labels", () => {
   it("uses the label from the settings for a linked provider", async () => {
     useConfig({

@@ -133,4 +133,28 @@ describe("HTTP password endpoints with magic link on and passwords left on", () 
     });
     expect(account.password).not.toBe(storedHash);
   });
+
+  it("POST /verify-password by a signed-in user confirms the right password", async () => {
+    const response = await call(
+      "POST",
+      "/verify-password",
+      { password: "Password-123" },
+      await knownCookie(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+  });
+
+  it("POST /verify-password by a signed-in user answers 400 INVALID_PASSWORD for a wrong password", async () => {
+    const response = await call(
+      "POST",
+      "/verify-password",
+      { password: "Wrong-password-1" },
+      await knownCookie(),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+  });
 });

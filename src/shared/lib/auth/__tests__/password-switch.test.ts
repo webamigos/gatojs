@@ -26,12 +26,13 @@ const REFUSED_PATHS = [
   "/change-password",
   "/set-password",
   "/send-verification-email",
+  "/verify-password",
   "/reset-password/:token",
   "/reset-password/abc",
 ];
 
 describe("PASSWORD_PATHS", () => {
-  it("lists exactly the seven password paths", () => {
+  it("lists exactly the eight password paths", () => {
     expect([...PASSWORD_PATHS].sort()).toEqual([
       "/change-password",
       "/request-password-reset",
@@ -40,6 +41,7 @@ describe("PASSWORD_PATHS", () => {
       "/set-password",
       "/sign-in/email",
       "/sign-up/email",
+      "/verify-password",
     ]);
   });
 });
@@ -88,6 +90,8 @@ describe("assertPasswordPathAllowed", () => {
     "/sign-in/social",
     "/verify-email",
     "/reset-password-x",
+    "/verify-password-x",
+    "/verify-password/abc",
     "/reset-passwords/abc",
     "/sign-in/email-otp",
     "/sign-in/email/extra",
