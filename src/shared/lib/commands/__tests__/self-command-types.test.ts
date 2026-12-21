@@ -61,6 +61,59 @@ function selfCommands() {
   };
 }
 
+function selfCommandEvents() {
+  const definition = {
+    key: "account.x",
+    module: "account",
+    access: "self" as const,
+    blockedWhenImpersonating: false,
+    input: INPUT,
+    failureCode: "account.name-save-failed",
+    run: async () => ({ success: true }),
+  };
+  const user = {
+    ...definition,
+    events: ["account.profile-updated", "users.role-changed"] as const,
+  };
+  const organization = {
+    ...definition,
+    events: ["organizations.timezone-changed"] as const,
+  };
+  const organizationWithUserId = {
+    ...definition,
+    events: ["auth.signed-up"] as const,
+  };
+  const mixed = {
+    ...definition,
+    events: [
+      "account.profile-updated",
+      "organizations.timezone-changed",
+    ] as const,
+  };
+  return {
+    user: () => defineCommand(user),
+    organization: () =>
+      // @ts-expect-error a self command declares only user events
+      defineCommand(organization),
+    organizationWithUserId: () =>
+      // @ts-expect-error an organization event that names a user is not a user event
+      defineCommand(organizationWithUserId),
+    mixed: () =>
+      // @ts-expect-error one organization event among user events is refused
+      defineCommand(mixed),
+    organizationCommand: () =>
+      defineCommand({
+        key: "account.y",
+        module: "account",
+        access: "member",
+        input: INPUT,
+        failureCode: "account.name-save-failed",
+        events: ["account.profile-updated", "organizations.timezone-changed"],
+        run: async () => ({ success: true }),
+      }),
+  };
+}
+
 function hooks() {
   return defineCommandHooks({
     "account.x": {
@@ -94,5 +147,9 @@ describe("types of a self command", () => {
   it("run and hooks get the context of their access and the impersonation decision is required", () => {
     expect(selfCommands).toBeTypeOf("function");
     expect(hooks).toBeTypeOf("function");
+  });
+
+  it("events of a self command are user events", () => {
+    expect(selfCommandEvents).toBeTypeOf("function");
   });
 });

@@ -810,6 +810,69 @@ describe("runCommand on a self command: events", () => {
     },
   );
 
+  describe.each([
+    ["another user", USER_SESSION, { userId: "u-2", fields: ["name"] }],
+    [
+      "the impersonator",
+      IMPERSONATED_SESSION,
+      { userId: "a-1", fields: ["name"] },
+    ],
+    ["no user", USER_SESSION, { fields: ["name"] }],
+  ])("a user event about %s", (_subject, session, payload) => {
+    const REFUSAL = {
+      name: "CommandError",
+      message:
+        "self command account.x cannot emit account.profile-updated about another user",
+    };
+
+    beforeEach(() => {
+      state.session = session;
+    });
+
+    it("is refused at the emit and the events recorded before it are dropped", async () => {
+      let seen: unknown;
+      runSpy.mockImplementation(async (_input, _context, emit) => {
+        emit("account.profile-updated", PROFILE);
+        try {
+          void emit("account.profile-updated", payload);
+        } catch (error) {
+          seen = error;
+          throw error;
+        }
+        return { success: true };
+      });
+
+      const result = await runCommand(selfCommand, { name: "Ann" }, undefined);
+
+      expect(seen).toMatchObject(REFUSAL);
+      expect(result).toEqual(SAVE_FAILED);
+      expect(origins).toEqual([]);
+      expect(received).toEqual([]);
+      expect(enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it("is refused at the emit with tx before anything is enqueued", async () => {
+      let seen: unknown;
+      runSpy.mockImplementation(async (_input, _context, emit) => {
+        try {
+          await emit("account.profile-updated", payload, { tx: "tx-1" });
+        } catch (error) {
+          seen = error;
+          throw error;
+        }
+        return { success: true };
+      });
+
+      const result = await runCommand(selfCommand, { name: "Ann" }, undefined);
+
+      expect(seen).toMatchObject(REFUSAL);
+      expect(result).toEqual(SAVE_FAILED);
+      expect(origins).toEqual([]);
+      expect(received).toEqual([]);
+      expect(enqueueJob).not.toHaveBeenCalled();
+    });
+  });
+
   it("a user event the command does not declare is refused", async () => {
     runSpy.mockImplementation(async (_input, _context, emit) => {
       emit("account.password-changed", {
@@ -960,7 +1023,10 @@ describe("runCommand on a self command: the dev console trace", () => {
       before: () => ({ name: "Ann B." }),
     });
     runSpy.mockImplementation(async (_input, _context, emit) => {
-      emit("account.profile-updated", PROFILE);
+      emit("account.profile-updated", {
+        userId: "sa-1",
+        fields: ["name"],
+      });
       return { success: true };
     });
 
@@ -988,6 +1054,31 @@ describe("runCommand on a self command: the dev console trace", () => {
       failedAt: null,
     });
   });
+
+  it.each([
+    ["no confirmation", undefined],
+    [
+      "a confirmation of the entered organization",
+      { serviceModeConfirmed: true, organizationId: "org-B" },
+    ],
+  ])(
+    "a success with %s is recorded as self access without a passed confirmation",
+    async (_case, confirmation) => {
+      state.session = {
+        user: { id: "sa-1", role: "superadmin" },
+        session: { activeOrganizationId: "org-B" },
+      };
+
+      await runCommand(selfCommand, { name: "Ann" }, confirmation);
+
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        access: "self",
+        confirmationPassed: false,
+        success: true,
+      });
+    },
+  );
 
   it("a missing session is recorded as the failing step", async () => {
     state.session = null;
