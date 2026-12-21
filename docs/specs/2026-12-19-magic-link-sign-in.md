@@ -300,7 +300,7 @@ Recommendation: (a). It keeps "no change without the key" (Goal 7, the DX 5 rule
 **Mutation (strict).** `npm run test:mutation:task` on the changed files. These are added to `mutation-gate.json`'s critical list by a human: `canSignIn`, the cooldown, the impersonation paths, the password switch.
 
 **Versions.**
-- Core minor: 0.77.0, new config keys and a new `SignupMethod` kind.
+- Core minor: 0.78.0 (RBAC took 0.77.0), new config keys and a new `SignupMethod` kind.
 - No `gatoFormat` change: no new module file kind, and `gato.config.ts` keys are typed data.
 - `gato-cli` and `@gatojs/env` unchanged.
 - `users` gets a minor for the welcome-mail variant, if users is a separate module version (it is a core feature today: check at T3).

@@ -29,8 +29,8 @@ auth: {
 - **Errors on verify.** better-auth redirects most failures to `errorCallbackURL`; a coded error thrown outside its redirect (the `admin` plugin's `BANNED_USER` from `session.create.before`) is turned into a redirect with `error=<code>` by a `hooks.after` on `/magic-link/verify` (`magic-link-verify-error.ts`), only to a same-origin URL.
 - **Impersonation (D5).** Both paths join `IMPERSONATION_BLOCKED_PATHS`; verify redirects to `/sign-in?method=magic-link&error=IMPERSONATION_BLOCKED` and leaves the impersonation session and the token alone. Superadmins may use magic link (the mailbox is already their reset credential).
 - **Mail (D7).** A core template `auth.magic-link` (`src/shared/lib/mail/emails/magic-link.tsx`, `sensitive: true`), texts under `auth.emails.magic-link`.
-- **Passwords off (D3).** `auth.password.enabled: false` turns password sign-in, sign-up and reset off while keeping better-auth's password support for server calls. It is accepted only by the release that enforces it; before that, startup refuses `false`.
-- **Startup.** A warning when magic link is on and mail goes to the console in `production` or `staging`.
+- **Passwords off (D3).** `auth.password.enabled: false` turns password sign-in, sign-up and reset off while keeping better-auth's password support for server calls. The HTTP endpoints answer 403 `PASSWORD_SIGN_IN_DISABLED` (`src/shared/lib/auth/password-switch.ts`), and the change-password and send-reset commands refuse, because they call better-auth without a request. It needs `auth.magicLink`; startup refuses it otherwise.
+- **Startup.** A warning when magic link is on and mail goes to the console in `production` or `staging`; with passwords off it is an error in `production`. A warning when passwords are off and a module declares a required sign-up field, because new users then cannot register themselves.
 
 ## Rejected alternatives
 

@@ -453,7 +453,7 @@ Versions: the one bump (see Versions).
 
 Seams:
 
-- Version files in Versions; `npm run gato -- state sync`. `scripts/gato/__tests__/project-config-release.test.ts` pins core 0.76.0: the task's test-writer updates it to 0.77.0 (gato-cli, create-gato-app and `gatoFormat` 22 unchanged) before the bump.
+- Version files in Versions; `npm run gato -- state sync`. `scripts/gato/__tests__/project-config-release.test.ts` pins core 0.76.0: the task's test-writer updates it to 0.78.0 (RBAC took 0.77.0; gato-cli, create-gato-app and `gatoFormat` 22 unchanged) before the bump.
 - `docs/notes/2026-12-2x-magic-link-release.md` (the merge date): the `auth.magicLink` and `auth.password.enabled` keys (add them by hand: `src/gato.config.ts` is a seed file), the landing page and its one extra click, the 15-minute default, the per-address cooldown, the D4 behaviour change (an unverified password user loses the password and social links on the first link sign-in, and can set a new password through "forgot password"), `SignupMethod` widened with `{ kind: "magic-link" }` (handlers that switch on `kind` need a branch), magic link creates no users while a module declares a required sign-up field, a replaced sign-in form calls `authClient.signIn.magicLink({ email, callbackURL })`, passwords-off mode (if T5 shipped), and a lesson section with the `?error=` values T2 recorded.
 - `AGENTS.md` Task Router row "Auth customization (...)": add `magicLink` (and `password.enabled` only if T5 shipped) to the list of `auth` keys (a few words; the file is 29097 B of the 31744 B budget in `scripts/lib/architecture/agent-instructions-budget.ts`). Edit by hand: no prettier on `AGENTS.md`.
 - `.agents/skills/gato-extend/SKILL.md`: a row "turn on sign-in by email link" -> project config `auth.magicLink: true` (or `{ expiresInMinutes }` 5 to 60). Only if T5 shipped in this release (as the release note and T7): the row also covers "or turn passwords off" with `auth.password.enabled: false` (needs magic link and a real mail provider). Without T5, T1 refuses that value at startup, so the skill must not recommend it.
@@ -464,7 +464,7 @@ Seams:
 ### Behaviors
 
 1. `npm run gato -- doctor --agents` passes (AGENTS.md size); `src/__tests__/architecture/agent-instructions-fit-the-budget.test.ts` and `cited-paths-exist.test.ts` pass.
-2. `gato/modules/core.json` version -> `0.77.0`; `gato/gato.json` `gatoFormat` -> `22`; `.gato/state.json` core -> `0.77.0`.
+2. `gato/modules/core.json` version -> `0.78.0`; `gato/gato.json` `gatoFormat` -> `22`; `.gato/state.json` core -> `0.78.0`.
 3. `gato update` from 0.122.0 on a fixture project without `auth.magicLink` -> `npm run verify` green and the sign-in card has no link button.
 
 ### Mutations to kill
@@ -488,7 +488,7 @@ Versions: none.
 Seams:
 
 - gatojs-docs `concepts/sign-in-methods.mdx` (the "Sign-in methods" page from the DX 5 docs branch `docs/dx5-auth-customization`; if that branch is not merged yet, rebase on it): a "Magic link" row in the methods table and a section: config (`auth.magicLink`, `expiresInMinutes` 5 to 60, default 15), sign-up rules (invite-only, public, `MULTI_ORG`, required sign-up fields), the landing page and link scanners, the cooldown and rate limits, superadmins (allowed), unverified password users (D4), a replaced sign-in form, and, only if T5 shipped, passwords-off mode.
-- gatojs-docs `release-notes.mdx`: the core 0.77.0 entry, from T6's release note.
+- gatojs-docs `release-notes.mdx`: the core 0.78.0 entry, from T6's release note.
 - gatojs-docs `guides/email.mdx`: the core emails list gains `auth.magic-link` (sensitive) and, only if T5 shipped, `users.welcome-sign-in`.
 - gatojs-website `src/data/core.ts`, item "Sign-in and invitations": mention sign-in by email link and, only if T5 shipped, the passwords-off mode.
 - gatojs-website `src/data/roadmap.ts`, item "More ways to sign in": drop "Magic links" (leaves email codes, two-factor and passkeys).
@@ -515,8 +515,8 @@ The one bump on the integration branch (T6):
 
 | Item | Change | Why |
 | --- | --- | --- |
-| `gato/modules/core.json` | minor, 0.76.0 -> 0.77.0 (or the next free minor at merge) | new `auth` keys, new endpoints, emails, pages, a widened `SignupMethod` |
-| `.gato/state.json` | core 0.77.0 through `npm run gato -- state sync` | |
+| `gato/modules/core.json` | minor, 0.77.0 -> 0.78.0 (RBAC took 0.77.0 on 2026-12-21) | new `auth` keys, new endpoints, emails, pages, a widened `SignupMethod` |
+| `.gato/state.json` | core 0.78.0 through `npm run gato -- state sync` | |
 | `gato/gato.json` `gatoFormat` | unchanged (22) | no new module file kind and no generated-file change: `gato-cli` only imports `gatoConfig` by reference (`packages/gato-cli/src/generate/registry.ts`) and never reads `auth` keys (verified) |
 | `packages/gato-cli`, `create-gato-app`, `@gatojs/env` | unchanged | no CLI, wizard or env change |
 | other modules | unchanged | `auth` and `users` are core; `legal` untouched |
