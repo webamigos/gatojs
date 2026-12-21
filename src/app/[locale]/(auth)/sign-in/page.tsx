@@ -32,8 +32,8 @@ export default async function SignInPage({
   const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
   const rawEmail = query.email;
   const email = Array.isArray(rawEmail) ? rawEmail[0] : rawEmail;
-  const { error, notice } = signInPageMessages(query);
   const { magicLink, passwordEnabled } = resolveAuthSettings(gatoConfig);
+  const { error, notice } = signInPageMessages(query, passwordEnabled);
   return (
     <OverridableSignInForm
       viewer={viewer}

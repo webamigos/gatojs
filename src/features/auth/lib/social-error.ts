@@ -25,6 +25,16 @@ const PROVIDER_KEYS: Readonly<Record<string, string>> = {
   IMPERSONATION_BLOCKED: "auth.error-social-impersonating",
 };
 
+const PASSWORDS_OFF_KEYS: Readonly<Record<string, string>> = {
+  "auth.error-account-not-linked":
+    "auth.error-account-not-linked-passwords-off",
+  "auth.error-social-not-allowed":
+    "auth.error-social-not-allowed-passwords-off",
+  "auth.error-social-generic": "auth.error-social-generic-passwords-off",
+  "auth.error-social-sign-up-first":
+    "auth.error-social-sign-up-first-passwords-off",
+};
+
 const CANCELLED_CONSENT = "access_denied";
 
 function ownValue(
@@ -34,11 +44,15 @@ function ownValue(
   return Object.hasOwn(map, code) ? map[code] : undefined;
 }
 
-export function socialErrorMessage(input: {
+interface SocialErrorInput {
   error: unknown;
   provider: unknown;
   providers: readonly ProviderOption[];
-}): SocialErrorMessage | null {
+}
+
+function messageWithPasswordsOn(
+  input: SocialErrorInput,
+): SocialErrorMessage | null {
   const { error } = input;
   if (error === undefined || error === null || error === CANCELLED_CONSENT) {
     return null;
@@ -56,4 +70,20 @@ export function socialErrorMessage(input: {
     return { key: GENERIC_KEY };
   }
   return { key: providerKey, values: { provider: configured.label } };
+}
+
+export function socialErrorMessage({
+  passwordEnabled = true,
+  ...input
+}: SocialErrorInput & {
+  passwordEnabled?: boolean;
+}): SocialErrorMessage | null {
+  const message = messageWithPasswordsOn(input);
+  if (message === null || passwordEnabled) {
+    return message;
+  }
+  return {
+    ...message,
+    key: ownValue(PASSWORDS_OFF_KEYS, message.key) ?? message.key,
+  };
 }

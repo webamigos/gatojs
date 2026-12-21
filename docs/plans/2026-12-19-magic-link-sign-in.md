@@ -423,7 +423,7 @@ Gaps found while implementing (server actions call better-auth without a request
 From the T5 code review:
 
 22. Invite dialog on `/users`, passwords off (`InviteUserDialog` gains `passwordEnabled?: boolean`, default `true`, passed by the users page through `UsersManager`): the description, the note, the success toast and the mail-failed toast use the `-passwords-off` keys of the Messages table, so no text mentions setting or resetting a password. Passwords on: unchanged.
-23. `authStartupFindings` gains the input `requiredSignupField: boolean` (filled at startup with `hasRequiredSignupField(signupFieldDefinitions)`). Passwords off and `true` -> warning `auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them` in `production` and `staging`, never an error; passwords on, or `false` -> no such warning.
+23. `authStartupFindings` gains the input `requiredSignupField: boolean` (filled at startup with `hasRequiredSignupField(signupFieldDefinitions)`). Passwords off and `true` -> warning `auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them` in `production` and `staging`, never an error; passwords on, or `false` -> no such warning.
 24. `Sign-in methods` with no configured social provider -> the description is `Ways you can sign in to your account.` (`auth.sign-in-methods-description-no-providers`) in both password modes; with a configured provider the description is unchanged.
 
 ### Mutations to kill
