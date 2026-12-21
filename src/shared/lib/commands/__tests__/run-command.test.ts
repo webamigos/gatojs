@@ -179,7 +179,7 @@ const runSpy = vi.fn<ProbeRun>();
 interface ProbeOptions {
   key?: string;
   module?: string;
-  access?: CommandAccess;
+  access?: Exclude<CommandAccess, "self">;
   input?: CommandSchema;
   permission?: string;
   deniedMessage?: string;

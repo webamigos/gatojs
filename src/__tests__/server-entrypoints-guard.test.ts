@@ -17,6 +17,7 @@ const SESSION_GUARDS = new Set([
   "getImpersonatedByUserId",
   "getSession",
   "readAuthoritativeSession",
+  "getSelfContext",
 ]);
 
 const UNGUARDED_ALLOWED = new Map([
@@ -1810,5 +1811,76 @@ describe("requirePermission and checkPermission as session guards", () => {
         hasUseServerDirective,
       ),
     ).toEqual(["a.ts#issueInvoice"]);
+  });
+});
+
+describe("getSelfContext as a session guard", () => {
+  const guardViolations = (source: string) =>
+    findUnguardedEntrypoints("a.ts", source, hasUseServerDirective);
+
+  const serviceModeViolations = (source: string) =>
+    findUnconfirmedServiceModeEntrypoints(
+      "a.ts",
+      source,
+      hasUseServerDirective,
+    );
+
+  it('accepts a "use server" export that calls getSelfContext, then Prisma, without a service-mode confirmation', () => {
+    const source = [
+      '"use server";',
+      'import { getSelfContext } from "@/shared/lib/auth/self-context";',
+      "export async function rename(input) {",
+      "  const { userId } = await getSelfContext();",
+      "  await prisma.user.update({ where: { id: userId }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual([]);
+    expect(serviceModeViolations(source)).toEqual([]);
+  });
+
+  it("flags the same export without the getSelfContext call", () => {
+    const source = [
+      '"use server";',
+      "export async function rename(input) {",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("flags Prisma before getSelfContext", () => {
+    const source = [
+      '"use server";',
+      'import { getSelfContext } from "@/shared/lib/auth/self-context";',
+      "export async function rename(input) {",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "  await getSelfContext();",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("flags another function imported under the name getSelfContext", () => {
+    const source = [
+      '"use server";',
+      'import { noop as getSelfContext } from "./noop";',
+      "export async function rename(input) {",
+      "  await getSelfContext();",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("getSelfContext does not replace the confirmation of an export that also reads the organization context", () => {
+    const source = [
+      '"use server";',
+      "export async function rename(input) {",
+      "  await getSelfContext();",
+      "  const { organizationId } = await getOrgContext();",
+      "  await prisma.item.updateMany({ where: { organizationId }, data: input });",
+      "}",
+    ].join("\n");
+    expect(serviceModeViolations(source)).toEqual(["a.ts#rename"]);
   });
 });

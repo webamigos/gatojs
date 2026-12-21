@@ -112,7 +112,7 @@ const runSpy = vi.fn<() => Promise<OperationResult<unknown>>>();
 
 type FlagOptions = {
   key?: string;
-  access?: CommandAccess;
+  access?: Exclude<CommandAccess, "self">;
   permission?: string;
   blockedWhenImpersonating?: boolean;
 };
