@@ -689,3 +689,39 @@ describe("users.set-organization-role: a stored role longer than 64 characters",
     expect(vi.mocked(revalidatePath)).not.toHaveBeenCalled();
   });
 });
+
+describe("users.set-organization-role: a stored role of exactly 64 characters", () => {
+  const EDGE = testId("t6-edge-role");
+  const EDGE_MEMBER = testId("t6-member-edge-role");
+  const STORED = "r".repeat(64);
+
+  beforeEach(() => {
+    tables.users.push(user(EDGE));
+    tables.members.push(member(EDGE_MEMBER, ORG_A, EDGE, STORED));
+  });
+
+  it("can still be changed to accountant, answering success and emitting one event with the stored role as previousRole", async () => {
+    const result = await setOrganizationRoleCommand({
+      userId: EDGE,
+      role: "accountant",
+    });
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: EDGE, role: "accountant" },
+    });
+    expect(rolesOf(EDGE)).toEqual({ [ORG_A]: "accountant" });
+    expect(roleChangedEvents()).toEqual([
+      expect.objectContaining({
+        organizationId: ORG_A,
+        rejected: null,
+        payload: {
+          memberId: EDGE_MEMBER,
+          userId: EDGE,
+          previousRole: STORED,
+          role: "accountant",
+        },
+      }),
+    ]);
+  });
+});
