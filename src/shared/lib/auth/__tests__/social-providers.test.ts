@@ -24,6 +24,7 @@ function settingsWith(
     emailVerification,
     socialProviders: providers,
     socialSignInForSuperadmin: false,
+    magicLink: null,
   };
 }
 
