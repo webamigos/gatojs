@@ -5,7 +5,12 @@ import {
   rolePermissions,
   type RoleCatalog,
 } from "./role-catalog";
-import { isGlobalAdmin, ORG_ROLES, type UserRole } from "./roles";
+import {
+  isGlobalAdmin,
+  ORG_ROLES,
+  storedRoleIncludesOwner,
+  type UserRole,
+} from "./roles";
 
 export type RoleAssignmentRefusal =
   "INVALID_ORGANIZATION_ROLE" | "ROLE_NOT_ASSIGNABLE";
@@ -46,10 +51,6 @@ function isSubset(
   whole: ReadonlySet<string>,
 ): boolean {
   return [...part].every((key) => whole.has(key));
-}
-
-export function storedRoleIncludesOwner(stored: string): boolean {
-  return stored.split(",").some((part) => part.trim() === ORG_ROLES.OWNER);
 }
 
 function isOwnerOnly(catalog: RoleCatalog, name: string): boolean {

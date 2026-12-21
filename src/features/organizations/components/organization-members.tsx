@@ -9,6 +9,7 @@ import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
+import { useRoleLabel } from "./use-role-label";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -37,10 +38,21 @@ interface OrganizationMembersProps {
   currentRole: string;
   members: OrganizationMemberRow[];
   invitations: OrganizationInvitationRow[];
+  inviteRoles: string[];
 }
 
-const ASSIGNABLE_ROLES = [ORG_ROLES.ADMIN, ORG_ROLES.MEMBER] as const;
-type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+// WHY: custom role names come from the config at runtime; the better-auth client types
+// only its built-in names, and the server-side guard decides every role.
+type InvitationRole = Parameters<
+  typeof authClient.organization.inviteMember
+>[0]["role"];
+
+function initialInviteRole(inviteRoles: readonly string[]): string {
+  if (inviteRoles.includes(ORG_ROLES.MEMBER)) {
+    return ORG_ROLES.MEMBER;
+  }
+  return inviteRoles[0] ?? ORG_ROLES.MEMBER;
+}
 
 function initials(name: string): string {
   return (
@@ -56,20 +68,20 @@ function initials(name: string): string {
 export function OrganizationMembers({
   organizationName,
   currentUserId,
-  currentRole,
   members,
   invitations,
+  inviteRoles,
 }: OrganizationMembersProps) {
   const t = useTranslations("organizations");
   const tCommon = useTranslations("common");
   const authErrorMessage = useAuthErrorMessage();
   const router = useRouter();
-  const canManage =
-    currentRole === ORG_ROLES.OWNER || currentRole === ORG_ROLES.ADMIN;
+  const labelOf = useRoleLabel();
+  const canManage = inviteRoles.length > 0;
 
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<AssignableRole>(
-    ORG_ROLES.MEMBER,
+  const [inviteRole, setInviteRole] = useState(() =>
+    initialInviteRole(inviteRoles),
   );
   const [inviting, setInviting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,7 +118,7 @@ export function OrganizationMembers({
     try {
       const result = await authClient.organization.inviteMember({
         email,
-        role: inviteRole,
+        role: inviteRole as InvitationRole,
       });
       if (result.error) {
         toast.error(authErrorMessage(result.error, t("toast-invite-error")));
@@ -144,7 +156,7 @@ export function OrganizationMembers({
     );
   }
 
-  function onChangeRole(member: OrganizationMemberRow, role: AssignableRole) {
+  function onChangeRole(member: OrganizationMemberRow, role: string) {
     return runMutation(
       member.memberId,
       () =>
@@ -168,7 +180,7 @@ export function OrganizationMembers({
           <ul className="divide-y">
             {members.map((member) => {
               const isSelf = member.userId === currentUserId;
-              const isOwnerRow = member.role === ORG_ROLES.OWNER;
+              const isChangeable = member.assignableRoles.length > 0;
               return (
                 <li
                   key={member.memberId}
@@ -205,26 +217,26 @@ export function OrganizationMembers({
                       </Tooltip>
                     </TooltipProvider>
                   )}
-                  {canManage && !isOwnerRow && !isSelf ? (
+                  {isChangeable ? (
                     <>
                       <Select
                         value={member.role}
                         onValueChange={(value) =>
                           value &&
                           value !== member.role &&
-                          onChangeRole(member, value as AssignableRole)
+                          onChangeRole(member, value)
                         }
                       >
                         <SelectTrigger
                           className="w-36"
                           disabled={busyId === member.memberId}
                         >
-                          <span>{t(`role.${member.role}`)}</span>
+                          <span>{labelOf(member.role)}</span>
                         </SelectTrigger>
                         <SelectContent>
-                          {ASSIGNABLE_ROLES.map((role) => (
+                          {member.assignableRoles.map((role) => (
                             <SelectItem key={role} value={role}>
-                              {t(`role.${role}`)}
+                              {labelOf(role)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -240,7 +252,7 @@ export function OrganizationMembers({
                     </>
                   ) : (
                     <span className="text-sm text-muted-foreground">
-                      {t(`role.${member.role}`)}
+                      {labelOf(member.role)}
                     </span>
                   )}
                 </li>
@@ -274,17 +286,15 @@ export function OrganizationMembers({
                 <Label>{t("invite-role")}</Label>
                 <Select
                   value={inviteRole}
-                  onValueChange={(value) =>
-                    value && setInviteRole(value as AssignableRole)
-                  }
+                  onValueChange={(value) => value && setInviteRole(value)}
                 >
                   <SelectTrigger className="w-36">
-                    <span>{t(`role.${inviteRole}`)}</span>
+                    <span>{labelOf(inviteRole)}</span>
                   </SelectTrigger>
                   <SelectContent>
-                    {ASSIGNABLE_ROLES.map((role) => (
+                    {inviteRoles.map((role) => (
                       <SelectItem key={role} value={role}>
-                        {t(`role.${role}`)}
+                        {labelOf(role)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -311,7 +321,7 @@ export function OrganizationMembers({
                           {invitation.email}
                         </span>
                         <span className="block text-xs text-muted-foreground">
-                          {t(`role.${invitation.role}`)}
+                          {labelOf(invitation.role)}
                         </span>
                       </span>
                       <Button

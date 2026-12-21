@@ -15,6 +15,7 @@
     "admin": "Admin",
     "member": "Member"
   },
+  "role-unknown": "{role} (removed role, acts as Member)",
   "remove": "Remove",
   "remove-confirm": "Remove {name} from the organization?",
   "invite-title": "Invite someone",

@@ -12,8 +12,6 @@
   "role-admin": "Administrator",
   "role-user": "User",
   "role-superadmin": "Service (Web Amigos)",
-  "org-role-admin": "Organization admin",
-  "org-role-member": "Member",
   "dialog-invite-title": "Invite user",
   "dialog-invite-description": "The user is added to the current organization and receives an email with a link to set their own password.",
   "name-label": "Name",

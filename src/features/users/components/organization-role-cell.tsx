@@ -1,0 +1,98 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { useRouter } from "@/i18n/routing";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
+import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { useRoleLabel } from "@/features/organizations/components/use-role-label";
+import { setOrganizationRoleCommand } from "../services/commands/set-organization-role-command";
+import { ORG_ROLES, storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
+
+interface OrganizationRoleCellProps {
+  userId: string;
+  organizationRole: string | null;
+  roles: readonly string[];
+  disabled?: boolean;
+}
+
+export function OrganizationRoleCell({
+  userId,
+  organizationRole,
+  roles,
+  disabled = false,
+}: OrganizationRoleCellProps) {
+  const t = useTranslations("users");
+  const router = useRouter();
+  const labelOf = useRoleLabel();
+  const serviceModeAction = useServiceModeAction();
+  const [pending, setPending] = useState(false);
+
+  if (organizationRole === null) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        {t("organization-role-none")}
+      </span>
+    );
+  }
+
+  if (storedRoleIncludesOwner(organizationRole)) {
+    return <span className="text-sm">{labelOf(ORG_ROLES.OWNER)}</span>;
+  }
+
+  const currentRole = organizationRole;
+
+  async function changeRole(role: string) {
+    setPending(true);
+    try {
+      const result = await serviceModeAction.run(setOrganizationRoleCommand, {
+        userId,
+        role,
+      });
+      if (result === null) {
+        return;
+      }
+      if (!result.success) {
+        toast.error(result.error ?? t("errors.set-organization-role-failed"));
+        return;
+      }
+      toast.success(t("toast-organization-role-changed"));
+      router.refresh();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <Select
+        value={currentRole}
+        onValueChange={(value) =>
+          value && value !== currentRole && changeRole(value)
+        }
+      >
+        <SelectTrigger
+          className="w-40"
+          aria-label={t("role-label")}
+          disabled={disabled || pending}
+        >
+          <span>{labelOf(currentRole)}</span>
+        </SelectTrigger>
+        <SelectContent>
+          {roles.map((role) => (
+            <SelectItem key={role} value={role}>
+              {labelOf(role)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {serviceModeAction.dialog}
+    </>
+  );
+}
