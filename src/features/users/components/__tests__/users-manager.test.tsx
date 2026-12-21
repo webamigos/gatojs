@@ -94,6 +94,7 @@ function makeUser(
     suspended: false,
     banReason: null,
     banExpires: null,
+    organizationRole: null,
     ...overrides,
   };
 }

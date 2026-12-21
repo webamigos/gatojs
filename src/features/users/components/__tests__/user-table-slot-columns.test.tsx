@@ -29,6 +29,7 @@ const ULA: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 const ADAM: UserAccountListItem = {
@@ -41,6 +42,7 @@ const ADAM: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 const LABELS: Record<string, string> = {
