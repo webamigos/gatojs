@@ -66,21 +66,6 @@
   "errors": {
     "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło."
   },
-  "emails": {
-    "password-reset": {
-      "subject": "Zresetuj hasło",
-      "intro": "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
-      "instruction": "Kliknij poniższy przycisk, aby ustawić nowe hasło:",
-      "button": "Zresetuj hasło",
-      "footer": "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin."
-    },
-    "email-verification": {
-      "subject": "Potwierdź adres e-mail",
-      "intro": "Potwierdź, że ten adres należy do Ciebie, aby dokończyć zakładanie konta.",
-      "button": "Potwierdź adres e-mail",
-      "footer": "Jeśli nie zakładasz konta, zignoruj tę wiadomość. Link wygasa po 24 godzinach."
-    }
-  },
   "sign-in-methods-title": "Metody logowania",
   "sign-in-methods-description": "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.",
   "password-method": "Hasło",
@@ -95,5 +80,42 @@
   "verify-email-resend": "Wyślij link ponownie",
   "verify-email-resent": "Jeśli konto wymaga potwierdzenia, wysłaliśmy nowy link.",
   "email-verified": "Adres e-mail potwierdzony. Możesz się zalogować.",
-  "error-verify-link-invalid": "Link potwierdzający jest nieprawidłowy albo wygasł. Zaloguj się, aby dostać nowy."
+  "error-verify-link-invalid": "Link potwierdzający jest nieprawidłowy albo wygasł. Zaloguj się, aby dostać nowy.",
+  "magic-link-submit": "Wyślij mi link do logowania",
+  "magic-link-divider": "lub",
+  "sign-in-description-magic-link": "Podaj adres e-mail, a wyślemy Ci link do logowania.",
+  "magic-link-sent-title": "Sprawdź skrzynkę",
+  "magic-link-sent": "Jeśli adres {email} może się tu logować, wysłaliśmy na niego link. Link działa przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
+  "magic-link-resend": "Wyślij ponownie",
+  "magic-link-resend-in": "Wyślij ponownie za {seconds} s",
+  "magic-link-change-email": "Użyj innego adresu e-mail",
+  "magic-link-continue-title": "Dokończ logowanie",
+  "magic-link-continue-description": "Ten link zaloguje Cię jako {email}. Jeśli to nie Twoje konto, nie kontynuuj.",
+  "magic-link-continue": "Kontynuuj jako {email}",
+  "magic-link-not-me": "To nie ja",
+  "error-magic-link-invalid": "Ten link do logowania wygasł albo został już użyty. Poproś o nowy.",
+  "error-magic-link-impersonating": "Zakończ działanie jako inny użytkownik, zanim użyjesz linku do logowania.",
+  "error-magic-link-generic": "Nie udało się zalogować tym linkiem. Poproś o nowy.",
+  "error-magic-link-rate-limited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
+  "emails": {
+    "password-reset": {
+      "subject": "Zresetuj hasło",
+      "intro": "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
+      "instruction": "Kliknij poniższy przycisk, aby ustawić nowe hasło:",
+      "button": "Zresetuj hasło",
+      "footer": "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin."
+    },
+    "email-verification": {
+      "subject": "Potwierdź adres e-mail",
+      "intro": "Potwierdź, że ten adres należy do Ciebie, aby dokończyć zakładanie konta.",
+      "button": "Potwierdź adres e-mail",
+      "footer": "Jeśli nie zakładasz konta, zignoruj tę wiadomość. Link wygasa po 24 godzinach."
+    },
+    "magic-link": {
+      "subject": "Twój link do logowania",
+      "intro": "Kliknij przycisk poniżej, aby się zalogować.",
+      "button": "Zaloguj się",
+      "footer": "Link działa jeden raz, przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Kto go otworzy, zaloguje się na Twoje konto, więc nie przekazuj tej wiadomości. Jeśli nie prosiłeś o link, zignoruj ją."
+    }
+  }
 }

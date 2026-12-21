@@ -66,21 +66,6 @@
   "errors": {
     "password-change-failed": "Could not change the password. Check your current password."
   },
-  "emails": {
-    "password-reset": {
-      "subject": "Reset your password",
-      "intro": "We received a request to reset the password for your account.",
-      "instruction": "Click the button below to set a new password:",
-      "button": "Reset password",
-      "footer": "If you did not ask for a password reset, ignore this message. The link expires in 48 hours."
-    },
-    "email-verification": {
-      "subject": "Confirm your email address",
-      "intro": "Confirm that this address belongs to you to finish creating your account.",
-      "button": "Confirm email address",
-      "footer": "If you did not create an account, ignore this message. The link expires in 24 hours."
-    }
-  },
   "sign-in-methods-title": "Sign-in methods",
   "sign-in-methods-description": "Connect your account to an external provider to sign in without a password.",
   "password-method": "Password",
@@ -95,5 +80,42 @@
   "verify-email-resend": "Send the link again",
   "verify-email-resent": "If the account needs confirmation, we sent a new link.",
   "email-verified": "Email address confirmed. You can sign in now.",
-  "error-verify-link-invalid": "The confirmation link is invalid or has expired. Sign in to get a new one."
+  "error-verify-link-invalid": "The confirmation link is invalid or has expired. Sign in to get a new one.",
+  "magic-link-submit": "Email me a sign-in link",
+  "magic-link-divider": "or",
+  "sign-in-description-magic-link": "Enter your email and we will send you a sign-in link.",
+  "magic-link-sent-title": "Check your inbox",
+  "magic-link-sent": "If {email} can sign in here, a link is on its way. It works for {minutes} minutes.",
+  "magic-link-resend": "Send again",
+  "magic-link-resend-in": "Send again in {seconds} s",
+  "magic-link-change-email": "Use a different email",
+  "magic-link-continue-title": "Finish signing in",
+  "magic-link-continue-description": "This link signs you in as {email}. If this is not your account, do not continue.",
+  "magic-link-continue": "Continue as {email}",
+  "magic-link-not-me": "This is not me",
+  "error-magic-link-invalid": "This sign-in link has expired or was already used. Request a new one.",
+  "error-magic-link-impersonating": "Stop acting as another user before you use a sign-in link.",
+  "error-magic-link-generic": "Could not sign you in with this link. Request a new one.",
+  "error-magic-link-rate-limited": "Too many attempts. Wait a minute and try again.",
+  "emails": {
+    "password-reset": {
+      "subject": "Reset your password",
+      "intro": "We received a request to reset the password for your account.",
+      "instruction": "Click the button below to set a new password:",
+      "button": "Reset password",
+      "footer": "If you did not ask for a password reset, ignore this message. The link expires in 48 hours."
+    },
+    "email-verification": {
+      "subject": "Confirm your email address",
+      "intro": "Confirm that this address belongs to you to finish creating your account.",
+      "button": "Confirm email address",
+      "footer": "If you did not create an account, ignore this message. The link expires in 24 hours."
+    },
+    "magic-link": {
+      "subject": "Your sign-in link",
+      "intro": "Click the button below to sign in.",
+      "button": "Sign in",
+      "footer": "The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it."
+    }
+  }
 }
