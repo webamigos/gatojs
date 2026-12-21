@@ -77,6 +77,32 @@ describe("authProblems: auth.magicLink switch", () => {
       "auth.magicLink: must be true, false or an object",
     ]);
   });
+
+  it("refuses null with one problem line", () => {
+    expect(authProblems(withAuth({ magicLink: null }))).toEqual([
+      "auth.magicLink: must be true, false or an object",
+    ]);
+  });
+
+  it("refuses an array with one problem line", () => {
+    expect(authProblems(withAuth({ magicLink: [] }))).toEqual([
+      "auth.magicLink: must be true, false or an object",
+    ]);
+  });
+
+  it("refuses a number with one problem line", () => {
+    expect(authProblems(withAuth({ magicLink: 30 }))).toEqual([
+      "auth.magicLink: must be true, false or an object",
+    ]);
+  });
+
+  it("refuses expiresInMinutes given as a string", () => {
+    expect(
+      authProblems(withAuth({ magicLink: { expiresInMinutes: "15" } })),
+    ).toEqual([
+      "auth.magicLink.expiresInMinutes: must be an integer from 5 to 60: 15",
+    ]);
+  });
 });
 
 describe("authProblems: auth.magicLink.expiresInMinutes", () => {
