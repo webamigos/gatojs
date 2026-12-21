@@ -63,6 +63,7 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - `APP_URL` is `https` in production.
 - `safeNextPath` is used for every redirect that takes user input.
 - Admin and superadmin rules are unchanged (`isGuardedAdminPath`).
+- Every path that writes an organization role (`member.role`, `invitation.role`: better-auth endpoints, commands, scripts) decides with `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) before the write, and nothing assigns `owner` (ADR-108).
 - Rate limits and cookie options match the better-auth configuration; report them as unverified unless you read the upstream source.
 
 ### 4. Service mode

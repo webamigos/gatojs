@@ -331,7 +331,7 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
   [
     "permissions",
     "Permissions",
-    "Check with `can(context, key)`; change default roles under `modules.<module>.permissions`.",
+    "Check with `can(context, key)` or `requirePermission(key)`; change default roles under `modules.<module>.permissions`; add organization roles under `organizationRoles`.",
   ],
   [
     "jobs",

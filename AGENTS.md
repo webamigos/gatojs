@@ -31,6 +31,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
+| Custom organization roles and permissions | `organizationRoles` in `src/gato.config.ts`; `src/shared/lib/auth/role-catalog.ts`, `role-assignment.ts`, `require-permission.ts`; skill `gato-extend`; ADR-108 |
 | Auth customization (slots, sign-up fields, social providers, auth settings) | `auth` in `src/gato.config.ts` (password, session, `emailVerification`, `socialProviders`; secrets in env `AUTH_<ID>_CLIENT_ID`/`_SECRET`); `src/features/<x>/signup.ts` (`defineSignupFields`) and `signup.server.ts` (`defineSignupHandler`); slots and form handles: skill `gato-extend` |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
@@ -198,6 +199,9 @@ src/app/[locale]/(auth|app)
 - A superadmin can enter any organization, always one at a time (no aggregate views). Without a membership,
   `getOrgContext()` returns `orgRole: "owner"` and `serviceMode: true` (service mode): the layout shows a service mode
   banner with the organization name, and every data change needs confirmation in a dialog (contract in "Data and organizations").
+- Custom organization roles: `organizationRoles` in `src/gato.config.ts` (a `member` or `admin` base plus permission grants).
+  Pages check with `requirePermission(key)`, actions with `checkPermission(key)` or `can()`; never compare `memberRole`
+  strings. Every role assignment goes through `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`); nobody assigns `owner`.
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
 - A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
@@ -263,6 +267,7 @@ src/app/[locale]/(auth|app)
     shadowing a parameter name;
   - aliases other than a module-level `const x = <identifier>` (destructuring, a `let` assigned later,
     a parameter) and Prisma re-exported through a module other than `@/shared/lib/prisma`.
+  - a `checkPermission` call whose result is ignored counts as a guard; nothing checks that a `null` stops the action.
 
 ### Tests that try to break the code
 
