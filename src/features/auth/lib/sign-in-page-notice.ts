@@ -33,7 +33,8 @@ export function signInPageMessages(query: {
   provider?: string | string[];
 }): SignInPageMessages {
   if (firstValue(query.verified) !== "1") {
-    return { error: errorMessage(query) };
+    const error = errorMessage(query);
+    return error ? { error } : {};
   }
   if (firstValue(query.error) !== undefined) {
     return { error: { key: VERIFY_LINK_INVALID_KEY } };

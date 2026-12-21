@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { authClient } from "@/shared/lib/auth/client";
 import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { Button } from "@/components/ui/button";
+import { knownMagicLinkErrorMessage } from "../lib/magic-link-error";
 
 export interface MagicLinkRequestProps {
   email: string;
@@ -55,9 +56,18 @@ export function MagicLinkRequest({
 }: MagicLinkRequestProps) {
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const tAll = useTranslations();
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const countdown = useResendCountdown();
+
+  function requestErrorText(error: { status: number; code?: string }): string {
+    if (error.status === TOO_MANY_REQUESTS) {
+      return t("error-magic-link-rate-limited");
+    }
+    const known = knownMagicLinkErrorMessage(error.code);
+    return known ? tAll(known.key) : te("connection");
+  }
 
   async function requestLink(address: string): Promise<RequestOutcome> {
     setSending(true);
@@ -67,11 +77,7 @@ export function MagicLinkRequest({
         callbackURL: safeNextPath(next),
       });
       if (result.error) {
-        toast.error(
-          result.error.status === TOO_MANY_REQUESTS
-            ? t("error-magic-link-rate-limited")
-            : te("connection"),
-        );
+        toast.error(requestErrorText(result.error));
         return "failed";
       }
       countdown.restart();

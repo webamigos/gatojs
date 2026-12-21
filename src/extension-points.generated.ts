@@ -59,7 +59,7 @@ export const extensionPoints = {
   components: [
     { key: "auth.forgot-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the forgot-password form. A replacement calls authClient." },
     { key: "auth.reset-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the reset-password form. A replacement calls authClient." },
-    { key: "auth.sign-in-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-in form. A replacement calls authClient (signupFields, signIn.magicLink), never posts natively to /api/auth/sign-in/social." },
+    { key: "auth.sign-in-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-in form. A replacement uses authClient (signIn.magicLink({ email, callbackURL }) only), no native POST to /api/auth/sign-in/social." },
     { key: "auth.sign-up-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
     { key: "users.invite-dialog", module: "users", stability: "stable", description: "Dialog that invites a user by email" },
   ],

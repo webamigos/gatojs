@@ -12,6 +12,15 @@ const KEYS: Readonly<Record<string, string>> = {
   IMPERSONATION_BLOCKED: "auth.error-magic-link-impersonating",
 };
 
+export function knownMagicLinkErrorMessage(
+  code: unknown,
+): MagicLinkErrorMessage | null {
+  if (typeof code === "string" && Object.hasOwn(KEYS, code)) {
+    return { key: KEYS[code] };
+  }
+  return null;
+}
+
 export function magicLinkErrorMessage(
   error: unknown,
 ): MagicLinkErrorMessage | null {
@@ -19,8 +28,5 @@ export function magicLinkErrorMessage(
   if (code === undefined || code === null) {
     return null;
   }
-  if (typeof code === "string" && Object.hasOwn(KEYS, code)) {
-    return { key: KEYS[code] };
-  }
-  return { key: GENERIC_KEY };
+  return knownMagicLinkErrorMessage(code) ?? { key: GENERIC_KEY };
 }
