@@ -19,6 +19,7 @@ function settingsWith(
 ): AuthSettings {
   return {
     passwordMinLength: 8,
+    passwordEnabled: true,
     sessionExpiresInSeconds: 604800,
     sessionUpdateAgeSeconds: 86400,
     emailVerification,

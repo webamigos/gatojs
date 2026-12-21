@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { authClient } from "@/shared/lib/auth/client";
@@ -14,6 +14,7 @@ export interface MagicLinkRequestProps {
   expiresInMinutes: number;
   onValidate: () => Promise<boolean>;
   primary?: boolean;
+  children?: ReactNode;
   onSentChange?: (sent: boolean) => void;
 }
 
@@ -52,6 +53,7 @@ export function MagicLinkRequest({
   expiresInMinutes,
   onValidate,
   primary,
+  children,
   onSentChange,
 }: MagicLinkRequestProps) {
   const t = useTranslations("auth");
@@ -100,22 +102,36 @@ export function MagicLinkRequest({
     }
   }
 
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void onRequest();
+  }
+
   function onChangeEmail() {
     setSentTo(null);
     onSentChange?.(false);
   }
 
   if (sentTo === null) {
-    return (
+    const requestButton = (
       <Button
-        type="button"
+        type={primary ? "submit" : "button"}
         variant={primary ? "default" : "outline"}
         className="w-full"
         disabled={sending}
-        onClick={() => void onRequest()}
+        onClick={primary ? undefined : () => void onRequest()}
       >
         {sending ? t("sending") : t("magic-link-submit")}
       </Button>
+    );
+    if (!primary) {
+      return requestButton;
+    }
+    return (
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
+        {children}
+        {requestButton}
+      </form>
     );
   }
 
@@ -127,8 +143,10 @@ export function MagicLinkRequest({
 
   return (
     <div role="status" className="space-y-4">
-      <h2 className="text-base font-semibold">{t("magic-link-sent-title")}</h2>
-      <p className="text-sm text-muted-foreground">
+      <h2 className="text-base leading-snug font-medium">
+        {t("magic-link-sent-title")}
+      </h2>
+      <p className="text-sm wrap-anywhere text-muted-foreground">
         {t("magic-link-sent", { email: sentTo, minutes: expiresInMinutes })}
       </p>
       <Button

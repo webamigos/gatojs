@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/routing";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { AcceptInvitationButton } from "@/features/organizations/components/accept-invitation-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -20,6 +21,13 @@ export default async function AcceptInvitationPage({
 
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session?.user) {
+    const signInHref = {
+      pathname: "/sign-in",
+      query: { next: "/accept-invitation/" + encodeURIComponent(id) },
+    };
+    const signUpHref = passwordEnabled()
+      ? { pathname: "/sign-up", query: { invitationId: id } }
+      : signInHref;
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Card className="w-full max-w-md">
@@ -31,19 +39,11 @@ export default async function AcceptInvitationPage({
               {t("accept-description")}
             </p>
             <div className="flex gap-2">
-              <Link
-                href={{
-                  pathname: "/sign-in",
-                  query: {
-                    next: "/accept-invitation/" + encodeURIComponent(id),
-                  },
-                }}
-                className={buttonVariants()}
-              >
+              <Link href={signInHref} className={buttonVariants()}>
                 {t("accept-sign-in")}
               </Link>
               <Link
-                href={{ pathname: "/sign-up", query: { invitationId: id } }}
+                href={signUpHref}
                 className={buttonVariants({ variant: "outline" })}
               >
                 {t("accept-sign-up")}

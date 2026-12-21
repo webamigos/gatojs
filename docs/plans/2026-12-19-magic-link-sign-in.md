@@ -66,9 +66,17 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.emails.magic-link.intro` | Kliknij przycisk poniżej, aby się zalogować. | Click the button below to sign in. |
 | `auth.emails.magic-link.button` | Zaloguj się | Sign in |
 | `auth.emails.magic-link.footer` | Link działa jeden raz, przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Kto go otworzy, zaloguje się na Twoje konto, więc nie przekazuj tej wiadomości. Jeśli nie prosiłeś o link, zignoruj ją. | The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it. |
+| `auth.magic-link-invalid-title` (T5) | Ten link już nie działa | This link no longer works |
+| `account.description-passwords-off` (T5) | Zarządzaj swoimi danymi. | Manage your details. |
 | `auth.magic-link-method` (T5) | Link e-mail | Email link |
 | `auth.magic-link-method-hint` (T5) | Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail. | Always available: you sign in with a link sent to your email address. |
 | `auth.error-password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
+| `errors` message of code `auth.password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
+| `auth.sign-in-methods-description-no-providers` (T5) | Sposoby logowania na Twoje konto. | Ways you can sign in to your account. |
+| `users.dialog-invite-description-passwords-off` (T5) | Użytkownik zostanie dodany do bieżącej organizacji i dostanie mailem link do strony logowania. | The user is added to the current organization and receives an email with a link to the sign-in page. |
+| `users.password-reset-note-passwords-off` (T5) | Użytkownik nie potrzebuje hasła: loguje się linkiem wysyłanym na swój adres e-mail. | The user does not need a password: they sign in with a link sent to their email address. |
+| `users.toast-invited-passwords-off` (T5) | Zaproszenie wysłane. Użytkownik dostał mail z linkiem do strony logowania. | Invitation sent. The user received an email with a link to the sign-in page. |
+| `users.toast-invite-mail-failed-passwords-off` (T5) | Zaproszenie utworzone, ale nie udało się wysłać maila. Użytkownik może zalogować się swoim adresem e-mail na stronie logowania. | Invitation created, but the email could not be sent. The user can sign in with their email address on the sign-in page. |
 | `users.emails.welcome-sign-in.subject` (T5) | Witaj w {projectName} | Welcome to {projectName} |
 | `users.emails.welcome-sign-in.greeting` (T5) | Cześć, | Hi, |
 | `users.emails.welcome-sign-in.greeting-with-name` (T5) | Cześć {name}, | Hi {name}, |
@@ -365,7 +373,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/shared/lib/modules/gato-config-auth.ts`: `GatoAuth.password` gains `enabled?: boolean`; `AuthSettings` gains `passwordEnabled: boolean`; `passwordSwitchProblems` now accepts `false` when magic link is on and reports `auth.password.enabled: false needs auth.magicLink` otherwise (replaces T1's refusal; Changes against the spec, 10).
-- `src/shared/lib/auth/password-switch.ts` (new): `export const PASSWORD_PATHS: readonly string[] = ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password", "/change-password", "/set-password", "/send-verification-email"]`; `export function assertPasswordPathAllowed(input: { path: string; request: Request | undefined; passwordEnabled: boolean }): void` (throws `APIError("FORBIDDEN", { code: "PASSWORD_SIGN_IN_DISABLED", message: "Password sign-in is turned off" })` for a listed path when `request` is set and passwords are off). Called first in `hooks.before` of `src/shared/lib/auth/index.ts`. `/reset-password/:token` (the GET that redirects) is matched by prefix.
+- `src/shared/lib/auth/password-switch.ts` (new): `export const PASSWORD_PATHS: readonly string[] = ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password", "/change-password", "/set-password", "/send-verification-email", "/verify-password"]`; `export function assertPasswordPathAllowed(input: { path: string; request: Request | undefined; passwordEnabled: boolean }): void` (throws `APIError("FORBIDDEN", { code: "PASSWORD_SIGN_IN_DISABLED", message: "Password sign-in is turned off" })` for a listed path when `request` is set and passwords are off). Called first in `hooks.before` of `src/shared/lib/auth/index.ts`. `/reset-password/:token` (the GET that redirects) is matched by prefix.
 - `src/shared/lib/auth/error-messages.ts`: `PASSWORD_SIGN_IN_DISABLED: "auth.error-password-sign-in-disabled"`.
 - Pages `src/app/[locale]/(auth)/forgot-password/page.tsx`, `reset-password/page.tsx`, `set-password/page.tsx`, `sign-up/page.tsx`: `redirect` to `/sign-in` when passwords are off (sign-up keeps no `invitationId`).
 - `src/features/auth/components/sign-in-form.tsx`: `SignInFormProps` gains `passwordEnabled?: boolean` (default `true`) and `email?: string` (prefill from `?email=`). Passwords off: no password field, no "Forgot password?", no "No account yet?" link, description `auth.sign-in-description-magic-link`, `MagicLinkRequest` as the primary button. The sign-in page passes both.
@@ -396,6 +404,28 @@ Config `{ auth: { magicLink: true, password: { enabled: false } } }` unless stat
 12. `authProblems({ auth: { password: { enabled: false } } })` -> `["auth.password.enabled: false needs auth.magicLink"]`; `{ password: { enabled: false }, magicLink: false }` -> the same one line; `{ password: { enabled: false }, magicLink: true }` -> `[]`; `{ password: { enabled: true } }` -> `[]`; the T1 text `auth.password.enabled: false is not supported in this version` appears for none of them.
 13. `resolveAuthSettings({})` -> `passwordEnabled: true`; `{ auth: { password: { enabled: false }, magicLink: true } }` -> `passwordEnabled: false`; `{ auth: { magicLink: true } }` -> `passwordEnabled: true`.
 
+14. Passwords-off card, Enter pressed in the email field with `jan@example.com` -> `authClient.signIn.magicLink` called exactly once with `{ email: "jan@example.com", callbackURL: "/dashboard" }` and `authClient.signIn.email` never called; Enter with an empty email -> `Enter a valid email address`, no call. The `or` divider is not shown.
+
+Polish from the T3 screenshots (any config with magic link on):
+
+15. Landing page without a usable token -> heading `This link no longer works` (`auth.magic-link-invalid-title`, pl `Ten link już nie działa`) above the unchanged text `This sign-in link has expired or was already used. Request a new one.`
+16. `auth.emails.magic-link.footer` and `auth.magic-link-sent` in `en` use ICU `plural`: `minutes: 1` -> `for 1 minute.`, `minutes: 15` -> `for 15 minutes.`; the `pl` texts are unchanged.
+17. Checked in screenshots, not in jsdom: `Continue as {email}` wraps inside the card on a 375 px screen with a 60-character address, and `Check your inbox` has the same type style as the card title `Sign in`.
+
+18. Account page and methods section, gaps found by the T5 test-writer. Passwords off: the page description is `Manage your details.` (`account.description-passwords-off`, pl `Zarządzaj swoimi danymi.`; passwords on keeps `account.description`), and `Sign-in methods` has no `Password` row. A user with a password account and Google, passwords off -> rows `Google` (with `Disconnect`, because better-auth still sees two accounts) and `Email link`. A user with only Google and magic link on -> no `Disconnect` and no `You cannot disconnect your only sign-in method.` (the email link always works); magic link off -> that text shows as today.
+
+Gaps found while implementing (server actions call better-auth without a request, so the path switch does not see them):
+
+19. `POST /api/auth/verify-password` as a signed-in user -> 403 `PASSWORD_SIGN_IN_DISABLED` (`/verify-password` joins `PASSWORD_PATHS`: it answers whether a password guess is right). With passwords on it is unchanged.
+20. `changePasswordCommand("Password-123", "New-password-123")` as a signed-in user with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled` (text of `auth.error-password-sign-in-disabled`, in pl and en), the stored password hash and the other sessions unchanged. Without a session it still answers `core.session-expired`.
+21. `sendPasswordResetCommand({ userId })` as an admin with passwords off -> `{ success: false }` with code `auth.password-sign-in-disabled`, no mail, no `reset-password:` verification row, no `users.password-reset-sent` event; a caller without the `admin` role still gets `core.denied`. The users table's action menu has no `Send password reset` item with passwords off; the other items stay. Passwords on: both unchanged.
+
+From the T5 code review:
+
+22. Invite dialog on `/users`, passwords off (`InviteUserDialog` gains `passwordEnabled?: boolean`, default `true`, passed by the users page through `UsersManager`): the description, the note, the success toast and the mail-failed toast use the `-passwords-off` keys of the Messages table, so no text mentions setting or resetting a password. Passwords on: unchanged.
+23. `authStartupFindings` gains the input `requiredSignupField: boolean` (filled at startup with `hasRequiredSignupField(signupFieldDefinitions)`). Passwords off and `true` -> warning `auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them` in `production` and `staging`, never an error; passwords on, or `false` -> no such warning.
+24. `Sign-in methods` with no configured social provider -> the description is `Ways you can sign in to your account.` (`auth.sign-in-methods-description-no-providers`) in both password modes; with a configured provider the description is unchanged.
+
 ### Mutations to kill
 
 - `request` check removed (server calls refused) -> behaviour 2.
@@ -404,6 +434,7 @@ Config `{ auth: { magicLink: true, password: { enabled: false } } }` unless stat
 - The invite sends the set-password mail when passwords are off -> behaviour 2.
 - Startup error downgraded to a warning in `production` -> behaviour 4.
 - The `needs auth.magicLink` rule removed, or `magicLink: false` counted as on -> behaviour 12.
+- The passwords-off check removed from `changePasswordCommand` or `sendPasswordResetCommand` -> behaviours 20, 21.
 - `passwordEnabled` resolved to `false` by default -> behaviour 13.
 
 Gates: `npm run verify`; `npm run test:integration`; the `gato-code-review` skill; the `gato-security-review` skill; the `gato-ui-screenshots` skill (sign-in card in passwords-off mode, account page).

@@ -15,6 +15,7 @@ export interface AuthStartupInput {
   mailProvider: ReturnType<typeof resolveMailConfig>["provider"] | null;
   publicSignup: boolean;
   multiOrg: boolean;
+  requiredSignupField: boolean;
 }
 
 export interface AuthStartupFindings {
@@ -28,6 +29,10 @@ const OPEN_SIGNUP_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
 const LINKS_NEVER_ARRIVE =
   "auth.magicLink is on but MAIL_PROVIDER is console: sign-in links would never arrive";
+const NOBODY_COULD_SIGN_IN =
+  "auth.password.enabled is false but MAIL_PROVIDER is console: nobody could sign in";
+const NOBODY_CAN_REGISTER =
+  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves, only an admin can add them";
 
 export function authStartupFindings(
   input: AuthStartupInput,
@@ -37,15 +42,22 @@ export function authStartupFindings(
   if (!production && input.targetEnv !== "staging") {
     return findings;
   }
+  const blocking = production ? findings.errors : findings.warnings;
   const required = input.settings.emailVerification === "required";
   if (required && input.mailProvider === "console") {
-    (production ? findings.errors : findings.warnings).push(MAIL_NEVER_ARRIVES);
+    blocking.push(MAIL_NEVER_ARRIVES);
+  }
+  if (!input.settings.passwordEnabled && input.mailProvider === "console") {
+    blocking.push(NOBODY_COULD_SIGN_IN);
   }
   if (!required && input.publicSignup && input.multiOrg) {
     findings.warnings.push(OPEN_SIGNUP_GAP);
   }
   if (input.settings.magicLink !== null && input.mailProvider === "console") {
     findings.warnings.push(LINKS_NEVER_ARRIVE);
+  }
+  if (!input.settings.passwordEnabled && input.requiredSignupField) {
+    findings.warnings.push(NOBODY_CAN_REGISTER);
   }
   return findings;
 }
@@ -58,6 +70,7 @@ export function verifyAuthOnStartup(input: {
   moduleSchemas: readonly z.ZodType[];
   options: EnvCheckOptions;
   settings: AuthSettings;
+  requiredSignupField: boolean;
 }): void {
   if (input.source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
     return;
@@ -73,6 +86,7 @@ export function verifyAuthOnStartup(input: {
     mailProvider: mail.provider,
     publicSignup: checked.env.AUTH_PUBLIC_SIGNUP,
     multiOrg: checked.env.MULTI_ORG,
+    requiredSignupField: input.requiredSignupField,
   });
   for (const warning of warnings) {
     input.io.warn(warning);

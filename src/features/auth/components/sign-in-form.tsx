@@ -37,6 +37,8 @@ export interface SignInFormProps {
   error?: SocialErrorProp;
   notice?: SocialErrorProp;
   magicLink?: { expiresInMinutes: number };
+  passwordEnabled?: boolean;
+  email?: string;
 }
 
 const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
@@ -48,6 +50,8 @@ export function SignInForm({
   error,
   notice,
   magicLink,
+  passwordEnabled = true,
+  email: initialEmail,
 }: SignInFormProps) {
   useSocialErrorToast(error);
   const router = useRouter();
@@ -67,6 +71,7 @@ export function SignInForm({
     formState: { errors, isSubmitting },
   } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
+    defaultValues: { email: initialEmail },
   });
 
   const email = useWatch({ control, name: "email" });
@@ -107,11 +112,32 @@ export function SignInForm({
     }
   }
 
+  const emailField = (
+    <div className="space-y-2">
+      <Label htmlFor="email">{t("email")}</Label>
+      <Input
+        id="email"
+        type="email"
+        aria-invalid={!!errors.email}
+        {...register("email")}
+      />
+      {errors.email && (
+        <p className="text-xs text-destructive">{t("error-invalid-email")}</p>
+      )}
+    </div>
+  );
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>{t("sign-in-title")}</CardTitle>
-        <CardDescription>{t("sign-in-description")}</CardDescription>
+        <CardDescription>
+          {t(
+            passwordEnabled
+              ? "sign-in-description"
+              : "sign-in-description-magic-link",
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {slots?.header}
@@ -134,22 +160,9 @@ export function SignInForm({
             </Button>
           </div>
         )}
-        {!magicLinkSent && (
+        {passwordEnabled && !magicLinkSent && (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">{t("email")}</Label>
-              <Input
-                id="email"
-                type="email"
-                aria-invalid={!!errors.email}
-                {...register("email")}
-              />
-              {errors.email && (
-                <p className="text-xs text-destructive">
-                  {t("error-invalid-email")}
-                </p>
-              )}
-            </div>
+            {emailField}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">{t("password")}</Label>
@@ -187,8 +200,8 @@ export function SignInForm({
           </form>
         )}
         {magicLink && (
-          <div className="mt-4 space-y-4">
-            {!magicLinkSent && (
+          <div className={passwordEnabled ? "mt-4 space-y-4" : undefined}>
+            {passwordEnabled && !magicLinkSent && (
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />
                 <span>{t("magic-link-divider")}</span>
@@ -201,7 +214,10 @@ export function SignInForm({
               expiresInMinutes={magicLink.expiresInMinutes}
               onValidate={() => trigger("email")}
               onSentChange={setMagicLinkSent}
-            />
+              primary={!passwordEnabled}
+            >
+              {passwordEnabled ? null : emailField}
+            </MagicLinkRequest>
           </div>
         )}
         {slots?.methods && <MethodsSection>{slots.methods}</MethodsSection>}

@@ -148,6 +148,7 @@ export const extensionPoints = {
     { key: "organizations.invitation", module: "organizations", stability: "stable", description: "Invitation email with the link that accepts the invitation" },
     { key: "users.impersonation-notice", module: "users", stability: "stable", description: "Notice sent to a user when an admin or superadmin starts impersonating them" },
     { key: "users.welcome", module: "users", stability: "stable", description: "Welcome email sent to a user created by an admin, with the set-password link" },
+    { key: "users.welcome-sign-in", module: "users", stability: "experimental", description: "Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page" },
   ],
   devtoolsTabs: [
     { key: "devtools.mail", module: "devtools", stability: "experimental", description: "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden" },
@@ -165,4 +166,4 @@ export type PermissionKey = "organizations.manage-settings" | "uploads.delete-ot
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send" | "mail.transport";
-export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";
+export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome" | "users.welcome-sign-in";

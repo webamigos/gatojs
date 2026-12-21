@@ -34,6 +34,7 @@ export const AUTH_ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   SESSION_EXPIRED: "core.errors.session-expired",
   IMPERSONATION_BLOCKED: "core.errors.impersonation-blocked",
   BANNED_USER: "auth.error-suspended",
+  PASSWORD_SIGN_IN_DISABLED: "auth.error-password-sign-in-disabled",
   PASSWORD_TOO_SHORT: "auth.error-password-too-short",
   INVALID_EMAIL: "auth.error-invalid-email",
   SIGNUP_FIELD_INVALID: "auth.error-signup-field-invalid",

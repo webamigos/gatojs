@@ -64,10 +64,12 @@
   "error-social-generic": "Nie udało się zalogować przez zewnętrznego dostawcę. Spróbuj ponownie albo użyj hasła.",
   "error-email-not-verified": "Najpierw potwierdź adres e-mail. Link znajdziesz w swojej skrzynce.",
   "errors": {
-    "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło."
+    "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło.",
+    "password-sign-in-disabled": "Logowanie hasłem jest wyłączone. Użyj linku do logowania."
   },
   "sign-in-methods-title": "Metody logowania",
   "sign-in-methods-description": "Połącz konto z zewnętrznym dostawcą, aby logować się bez hasła.",
+  "sign-in-methods-description-no-providers": "Sposoby logowania na Twoje konto.",
   "password-method": "Hasło",
   "connect": "Połącz",
   "disconnect": "Odłącz",
@@ -97,6 +99,10 @@
   "error-magic-link-impersonating": "Zakończ działanie jako inny użytkownik, zanim użyjesz linku do logowania.",
   "error-magic-link-generic": "Nie udało się zalogować tym linkiem. Poproś o nowy.",
   "error-magic-link-rate-limited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
+  "magic-link-invalid-title": "Ten link już nie działa",
+  "magic-link-method": "Link e-mail",
+  "magic-link-method-hint": "Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail.",
+  "error-password-sign-in-disabled": "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
   "emails": {
     "password-reset": {
       "subject": "Zresetuj hasło",

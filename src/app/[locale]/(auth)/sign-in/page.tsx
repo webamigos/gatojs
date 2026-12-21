@@ -17,6 +17,7 @@ interface SignInPageProps {
     provider?: string | string[];
     method?: string | string[];
     verified?: string | string[];
+    email?: string | string[];
   }>;
 }
 
@@ -29,15 +30,19 @@ export default async function SignInPage({
   const query = await searchParams;
   const rawNext = query.next;
   const next = Array.isArray(rawNext) ? rawNext[0] : rawNext;
+  const rawEmail = query.email;
+  const email = Array.isArray(rawEmail) ? rawEmail[0] : rawEmail;
   const { error, notice } = signInPageMessages(query);
-  const magicLink = resolveAuthSettings(gatoConfig).magicLink ?? undefined;
+  const { magicLink, passwordEnabled } = resolveAuthSettings(gatoConfig);
   return (
     <OverridableSignInForm
       viewer={viewer}
       next={next}
       error={error}
       notice={notice}
-      magicLink={magicLink}
+      email={email}
+      magicLink={magicLink ?? undefined}
+      passwordEnabled={passwordEnabled}
       signUpOpen={env.AUTH_PUBLIC_SIGNUP}
       slots={{
         header: hasVisibleContributions("auth.sign-in.header") ? (

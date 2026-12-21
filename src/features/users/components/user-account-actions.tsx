@@ -125,9 +125,11 @@ export function UserAccountActions({
               {t("action-suspend")}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onClick={() => setPending("send-reset")}>
-            {t("action-send-reset")}
-          </DropdownMenuItem>
+          {viewer.passwordEnabled !== false && (
+            <DropdownMenuItem onClick={() => setPending("send-reset")}>
+              {t("action-send-reset")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => setPending("revoke")}>
             {t("action-revoke-sessions")}
           </DropdownMenuItem>

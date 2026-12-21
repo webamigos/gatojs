@@ -27,3 +27,13 @@ export function magicLinkLandingUrl(input: {
   url.searchParams.set("next", input.next);
   return url.toString();
 }
+
+export function signInPageUrl(input: {
+  appUrl: string;
+  locale: Locale;
+  email: string;
+}): string {
+  const url = new URL(localizedPath(input.locale, "/sign-in"), input.appUrl);
+  url.searchParams.set("email", input.email);
+  return url.toString();
+}

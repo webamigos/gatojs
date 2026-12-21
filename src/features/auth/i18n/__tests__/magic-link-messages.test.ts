@@ -52,6 +52,19 @@ const EXPECTED: Record<string, { pl: string; en: string }> = {
     pl: "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
     en: "Too many attempts. Wait a minute and try again.",
   },
+  "magic-link-invalid-title": {
+    pl: "Ten link już nie działa",
+    en: "This link no longer works",
+  },
+  "magic-link-method": { pl: "Link e-mail", en: "Email link" },
+  "magic-link-method-hint": {
+    pl: "Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail.",
+    en: "Always available: you sign in with a link sent to your email address.",
+  },
+  "error-password-sign-in-disabled": {
+    pl: "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
+    en: "Password sign-in is turned off. Use a sign-in link.",
+  },
 };
 
 const EXPECTED_EMAIL: Record<string, { pl: string; en: string }> = {
@@ -63,15 +76,9 @@ const EXPECTED_EMAIL: Record<string, { pl: string; en: string }> = {
   button: { pl: "Zaloguj się", en: "Sign in" },
   footer: {
     pl: "Link działa jeden raz, przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Kto go otworzy, zaloguje się na Twoje konto, więc nie przekazuj tej wiadomości. Jeśli nie prosiłeś o link, zignoruj ją.",
-    en: "The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it.",
+    en: "The link works once, for {minutes, plural, one {# minute} other {# minutes}}. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it.",
   },
 };
-
-const T5_KEYS = [
-  "magic-link-method",
-  "magic-link-method-hint",
-  "error-password-sign-in-disabled",
-];
 
 type Catalog = Record<string, unknown>;
 
@@ -135,11 +142,6 @@ describe("magic link messages: texts", () => {
       "subject",
     ]);
   });
-
-  it.each(T5_KEYS)("leaves the T5 key %s for the passwords-off task", (key) => {
-    expect(Object.hasOwn(catalogs.pl, key)).toBe(false);
-    expect(Object.hasOwn(catalogs.en, key)).toBe(false);
-  });
 });
 
 describe("auth.magic-link-sent formatted", () => {
@@ -169,6 +171,10 @@ describe("auth.magic-link-sent formatted", () => {
 
   it.each([
     [
+      1,
+      "Jeśli adres jan@example.com może się tu logować, wysłaliśmy na niego link. Link działa przez 1 minutę.",
+    ],
+    [
       15,
       "Jeśli adres jan@example.com może się tu logować, wysłaliśmy na niego link. Link działa przez 15 minut.",
     ],
@@ -192,6 +198,11 @@ describe("auth.magic-link-sent formatted", () => {
 
 describe("auth.emails.magic-link.footer formatted", () => {
   it.each([
+    [
+      "en",
+      1,
+      "The link works once, for 1 minute. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it.",
+    ],
     [
       "en",
       15,

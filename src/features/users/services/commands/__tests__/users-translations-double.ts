@@ -21,6 +21,10 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.impersonation-blocked":
         "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
     },
+    auth: {
+      "errors.password-sign-in-disabled":
+        "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
+    },
     users: {
       "errors.invite-failed": "Nie udało się zaprosić użytkownika",
       "errors.invite-email-exists": "Użytkownik z tym adresem już istnieje",
@@ -58,6 +62,10 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.invalid-input": "Invalid data",
       "errors.impersonation-blocked":
         "This action is not available while you act as another user. Return to your own account first.",
+    },
+    auth: {
+      "errors.password-sign-in-disabled":
+        "Password sign-in is turned off. Use a sign-in link.",
     },
     users: {
       "errors.invite-failed": "Could not invite the user",

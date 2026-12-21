@@ -7,6 +7,7 @@ const LINKS_NEVER_ARRIVE =
 
 const MAGIC_LINK_ON: AuthSettings = {
   passwordMinLength: 8,
+  passwordEnabled: true,
   sessionExpiresInSeconds: 604800,
   sessionUpdateAgeSeconds: 86400,
   emailVerification: "off",
@@ -26,6 +27,7 @@ describe("magic link without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [LINKS_NEVER_ARRIVE] });
   });
@@ -38,6 +40,7 @@ describe("magic link without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [LINKS_NEVER_ARRIVE] });
   });
@@ -50,6 +53,7 @@ describe("magic link without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [] });
   });
@@ -62,6 +66,7 @@ describe("magic link without a real mail provider", () => {
         mailProvider: "smtp",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [] });
   });
@@ -74,6 +79,7 @@ describe("magic link without a real mail provider", () => {
         mailProvider: "console",
         publicSignup: false,
         multiOrg: false,
+        requiredSignupField: false,
       }),
     ).toEqual({ errors: [], warnings: [] });
   });
