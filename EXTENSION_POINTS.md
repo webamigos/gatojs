@@ -146,7 +146,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 
 ## Permissions
 
-Check with `can(context, key)`; change default roles under `modules.<module>.permissions`.
+Check with `can(context, key)` or `requirePermission(key)`; change default roles under `modules.<module>.permissions`; add organization roles under `organizationRoles`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |

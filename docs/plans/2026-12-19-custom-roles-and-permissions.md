@@ -110,7 +110,7 @@ Total: about 13 working days for one developer with review; with two lanes about
 
 ## T1. Role catalog and `organizationRoles` config check
 
-**Branch:** `feat/rbac-t1-catalog` · Depends on: none · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t1-catalog` · Depends on: none · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: every other task asks the same questions (which roles exist, what each may do, what a stored name means). One pure catalog answers them, and the config check stops a bad declaration before the app starts. Spec D2, D3, D4, D5, D6, D11, D15.
 
@@ -192,7 +192,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/shared/lib/auth/role
 
 ## T2. `memberRole` in the context and custom grants in `can()`
 
-**Branch:** `feat/rbac-t2-can` · Depends on: T1 · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t2-can` · Depends on: T1 · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: a member's custom grants must reach every check that already exists (`can()` in commands, navigation, pages), and an undeclared stored role must never act as more than `member`. Spec D3, D7, D8, D16.
 
@@ -249,7 +249,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T3. Custom role names through events, sign-up and invitations
 
-**Branch:** `feat/rbac-t3-events` · Depends on: T1 · Status: todo · Size: M · Who: senior · Estimate: 1 day
+**Branch:** `feat/rbac-t3-events` · Depends on: T1 · Status: done · Size: M · Who: senior · Estimate: 1 day
 
 Why: today a custom role would fail every member event (the schemas allow three values) and an invitation with a custom role would join as `member` (`toOrgRole` in `signup-membership.ts`). Spec D12, D14.
 
@@ -301,7 +301,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T4. Assignment rule and better-auth roles
 
-**Branch:** `feat/rbac-t4-assignment` · Depends on: T1, T3 · Status: todo · Size: L · Who: senior · Estimate: 2 days
+**Branch:** `feat/rbac-t4-assignment` · Depends on: T1, T3 · Status: done · Size: L · Who: senior · Estimate: 2 days
 
 Why: better-auth refuses unknown role names, and when it accepts them it has no rule against an admin granting a role with more permissions than the admin has. One rule must decide every assignment, before better-auth writes. Spec D9, D10.
 
@@ -386,7 +386,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T5. `requirePermission`, `checkPermission` and navigation
 
-**Branch:** `feat/rbac-t5-require-permission` · Depends on: T2 · Status: todo · Size: S · Who: senior with junior pairing · Estimate: 1 day
+**Branch:** `feat/rbac-t5-require-permission` · Depends on: T2 · Status: done · Size: S · Who: senior with junior pairing · Estimate: 1 day
 
 Why: a page that only accountants may open needs a guard in one call; the sidebar must show the item exactly when the guard lets the user in. Spec D6.
 
@@ -427,7 +427,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/shared/lib/auth/requ
 
 ## T6. Organization role in the users panel commands
 
-**Branch:** `feat/rbac-t6-users-commands` · Depends on: T3, T4 · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t6-users-commands` · Depends on: T3, T4 · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: with `MULTI_ORG=false` (the default) nothing can change an organization role after the invitation, and global admins can invite only as `admin` or `member`. Spec D9, D13.
 
@@ -486,7 +486,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T7. Role pickers and labels in the UI
 
-**Branch:** `feat/rbac-t7-ui` · Depends on: T4, T6 · Status: todo · Size: M · Who: junior with senior review · Estimate: 1.5 days
+**Branch:** `feat/rbac-t7-ui` · Depends on: T4, T6 · Status: done · Size: M · Who: junior with senior review · Estimate: 1.5 days
 
 Why: the pickers must offer exactly what the server allows (spec D9) and every role must show a translated label (D11).
 
@@ -532,7 +532,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/features/organizatio
 
 ## T8. Dev console: role grants and organization roles
 
-**Branch:** `feat/rbac-t8-devtools` · Depends on: T2, T5 · Status: todo · Size: S · Who: junior · Estimate: 0.5 day
+**Branch:** `feat/rbac-t8-devtools` · Depends on: T2, T5 · Status: done · Size: S · Who: junior · Estimate: 0.5 day
 
 Why: "why can this person do that" must be answerable in the dev console (spec D16); today an allowed check shows "Not in the default roles of this permission".
 
@@ -541,7 +541,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/features/devtools/contracts/snapshot.types.ts`: module `permissions: { key: string; defaultRoles: string[]; grantedBy: string[] }[]`; snapshot `organizationRoles: { name: string; base: string; permissions: string[]; ownerOnly: boolean }[]`.
-- `src/features/devtools/services/snapshot.ts`: fills both from `roleCatalog`.
+- `src/features/devtools/services/snapshot.ts`: fills both from the `organizationRoles` declarations (the catalog folds base permissions in).
 - `src/features/devtools/contracts/views/permissions.ts`: `PermissionRowView.memberRole: string | null`.
 - `src/features/devtools/client/tabs/permissions/index.tsx`, `client/tabs/modules/index.tsx`, `client/messages/{en,pl}.json`: keys from the table.
 

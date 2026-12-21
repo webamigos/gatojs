@@ -16,6 +16,10 @@ Two places read a module definition from `module.ts`: the page guard on the serv
 - `canAccessModule` in `src/shared/lib/auth/permissions.ts` decides in this order: global `admin` or `superadmin` → access; `public: true` → access; no organization role → no access; `adminOnly: true` → access only with `MULTI_ORG=true` and a role from `multiOrgRoles` (R9); otherwise any role, unless `roles` narrows the list.
 - The `users` module has `adminOnly: true` and `multiOrgRoles: ["owner", "admin"]`.
 
+## Amendment: permissions and custom roles
+
+Recorded in [ADR-108](108-organization-roles-are-built-in-roles-plus-static-project-roles-built-on-a-base-and-one-rule-decides-who-may-assign-them.md) (2026-12-21). Module access (`roles`, `adminOnly`, `multiOrgRoles`, `public`) stays on built-in roles: `decideModuleAccess` reads `orgRole`, which for a custom role is its base, and the config check refuses a custom or unknown name in `modules.<module>.access` and `modules.<module>.permissions` (`roleNameProblems` in `src/shared/lib/auth/role-config.ts`). A permission key is `<resource>.<action>` with each resource owned by one module (`permissionKeyProblems`). A page that only some roles may open calls `requirePermission(key)` (`src/shared/lib/auth/require-permission.ts`): access to the module that declares the key, then `can()`, `notFound()` when either denies; `checkPermission(key)` returns the context or `null`. Navigation items with `permission` use the same `can()` with the layout's `memberRole`. Tests: `src/shared/lib/auth/__tests__/role-config.test.ts`, `require-permission.test.ts`, `require-permission-module-disabled.test.ts`, `permission-module.test.ts`.
+
 ## Rejected alternatives
 
 - A client registry with selected fields instead of full definitions (the original plan 1 wording, corrected by R13).
