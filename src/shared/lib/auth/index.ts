@@ -45,7 +45,7 @@ import {
   assertGlobalAdmin,
   requiresGlobalAdminInSingleOrg,
 } from "./single-org-guard";
-import { eventsPlugin } from "./events-plugin";
+import { emitPasswordReset, eventsPlugin } from "./events-plugin";
 import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
@@ -236,6 +236,9 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
+    async onPasswordReset({ user }) {
+      await emitPasswordReset(user.id);
+    },
     async sendResetPassword({ user, url }, request) {
       await sendCoreMail(request, (mail, emails, locale) =>
         mail.sendEmail({
