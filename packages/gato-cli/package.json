@@ -81,7 +81,7 @@
     "@types/node": "^22",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
-    "fast-check": "^4.11.0",
+    "fast-check": "^4.11.1",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.2",
