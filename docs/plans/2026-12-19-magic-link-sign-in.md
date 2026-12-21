@@ -66,6 +66,7 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.emails.magic-link.intro` | Kliknij przycisk poniżej, aby się zalogować. | Click the button below to sign in. |
 | `auth.emails.magic-link.button` | Zaloguj się | Sign in |
 | `auth.emails.magic-link.footer` | Link działa jeden raz, przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Kto go otworzy, zaloguje się na Twoje konto, więc nie przekazuj tej wiadomości. Jeśli nie prosiłeś o link, zignoruj ją. | The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it. |
+| `auth.magic-link-invalid-title` (T5) | Ten link już nie działa | This link no longer works |
 | `auth.magic-link-method` (T5) | Link e-mail | Email link |
 | `auth.magic-link-method-hint` (T5) | Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail. | Always available: you sign in with a link sent to your email address. |
 | `auth.error-password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
@@ -395,6 +396,14 @@ Config `{ auth: { magicLink: true, password: { enabled: false } } }` unless stat
 11. Mail `welcomeSignInEmail` in `pl` with `{ name: "Ola", signInUrl: "https://app.example.com/sign-in?email=ola%40example.com" }` and project name `Acme` -> subject `Witaj w Acme`, `Cześć Ola,`, a `Zaloguj się` button to that URL.
 12. `authProblems({ auth: { password: { enabled: false } } })` -> `["auth.password.enabled: false needs auth.magicLink"]`; `{ password: { enabled: false }, magicLink: false }` -> the same one line; `{ password: { enabled: false }, magicLink: true }` -> `[]`; `{ password: { enabled: true } }` -> `[]`; the T1 text `auth.password.enabled: false is not supported in this version` appears for none of them.
 13. `resolveAuthSettings({})` -> `passwordEnabled: true`; `{ auth: { password: { enabled: false }, magicLink: true } }` -> `passwordEnabled: false`; `{ auth: { magicLink: true } }` -> `passwordEnabled: true`.
+
+14. Passwords-off card, Enter pressed in the email field with `jan@example.com` -> `authClient.signIn.magicLink` called exactly once with `{ email: "jan@example.com", callbackURL: "/dashboard" }` and `authClient.signIn.email` never called; Enter with an empty email -> `Enter a valid email address`, no call. The `or` divider is not shown.
+
+Polish from the T3 screenshots (any config with magic link on):
+
+15. Landing page without a usable token -> heading `This link no longer works` (`auth.magic-link-invalid-title`, pl `Ten link już nie działa`) above the unchanged text `This sign-in link has expired or was already used. Request a new one.`
+16. `auth.emails.magic-link.footer` and `auth.magic-link-sent` in `en` use ICU `plural`: `minutes: 1` -> `for 1 minute.`, `minutes: 15` -> `for 15 minutes.`; the `pl` texts are unchanged.
+17. Checked in screenshots, not in jsdom: `Continue as {email}` wraps inside the card on a 375 px screen with a 60-character address, and `Check your inbox` has the same type style as the card title `Sign in`.
 
 ### Mutations to kill
 
