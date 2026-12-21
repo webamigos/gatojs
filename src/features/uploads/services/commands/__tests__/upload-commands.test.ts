@@ -436,19 +436,26 @@ describe("deleteUploadCommand", () => {
   });
 
   it.each([
-    ["InvalidStorageKeyError", () => new InvalidStorageKeyError()],
-    ["StorageScopeError", () => new StorageScopeError()],
+    [
+      "InvalidStorageKeyError",
+      "orgs/org-1/profile_image/own.jpg",
+      new InvalidStorageKeyError(),
+    ],
+    [
+      "StorageScopeError",
+      "orgs/org-2/editor-image/own.jpg",
+      new StorageScopeError(),
+    ],
   ])(
-    "keeps the row and fails with uploads.delete-failed when storage rejects the key with %s",
-    async (_name, makeError) => {
-      uploadStore.rows[0]!.key = "orgs/org-1/profile_image/own.jpg";
-      const rejection = makeError();
-      mockDeleteObject.mockRejectedValue(rejection);
+    "keeps the row and fails with uploads.delete-failed when the key is rejected with %s",
+    async (_name, key, rejection) => {
+      uploadStore.rows[0]!.key = key;
 
       const result = await deleteUploadCommand({ id: UPLOAD_ID });
 
       expect(result).toEqual(DELETE_FAILED_ERROR);
       expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
+      expect(mockDeleteObject).not.toHaveBeenCalled();
       expect(mockTrackAudit).not.toHaveBeenCalled();
       expect(emittedEvents).toEqual([]);
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -461,7 +468,7 @@ describe("deleteUploadCommand", () => {
 
   it("reports the rejected key failure as uploads.delete-failed in English", async () => {
     intlState.locale = "en";
-    mockDeleteObject.mockRejectedValue(new StorageScopeError());
+    uploadStore.rows[0]!.key = "orgs/org-2/editor-image/own.jpg";
 
     const result = await deleteUploadCommand({ id: UPLOAD_ID });
 

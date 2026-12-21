@@ -126,10 +126,19 @@ vi.mock("@/shared/lib/events/emit-event", async (importOriginal) => {
     await importOriginal<typeof import("@/shared/lib/events/emit-event")>();
   return {
     ...actual,
-    emitEvent: (origin: EventOrigin, name: string, payload: unknown) => {
-      timeline.push(`event:${name}`);
+    emitEvent: (
+      origin: EventOrigin,
+      name: string,
+      payload: unknown,
+      options?: { tx?: unknown },
+    ) => {
       emitCalls.push({ origin, name, payload });
-      return actual.emitEvent(origin as never, name as never, payload as never);
+      return actual.emitEvent(
+        origin as never,
+        name as never,
+        payload as never,
+        options,
+      );
     },
   };
 });
@@ -158,7 +167,8 @@ vi.mock("@/modules.generated", () => ({
 vi.mock("@/server-registry.generated", async () => {
   const { events } = await import("@/features/api-keys/events");
   const record = {
-    run: (event: unknown) => {
+    run: (event: { name: string }) => {
+      timeline.push(`event:${event.name}`);
       delivered.push(event);
     },
   };
@@ -365,7 +375,7 @@ describe("createApiKeyCommand events", () => {
     ]);
   });
 
-  it("emits the event after the audit entry", async () => {
+  it("delivers the event after the audit entry", async () => {
     await createApiKeyCommand(validInput);
 
     expect(timeline).toEqual([
@@ -400,7 +410,7 @@ describe("createApiKeyCommand events", () => {
     expectNoEvent();
   });
 
-  it("emits nothing when the audit write fails", async () => {
+  it("delivers nothing when the audit write fails", async () => {
     mockTrackAudit.mockRejectedValueOnce(new Error("audit down"));
 
     const result = await createApiKeyCommand(validInput);
@@ -410,7 +420,7 @@ describe("createApiKeyCommand events", () => {
       code: "api-keys.create-failed",
       error: "Nie udało się utworzyć klucza",
     });
-    expectNoEvent();
+    expect(delivered).toEqual([]);
   });
 
   it("emits nothing and runs no hook for invalid input", async () => {
@@ -462,7 +472,7 @@ describe("revokeApiKeyCommand events", () => {
     ]);
   });
 
-  it("emits the event after the audit entry", async () => {
+  it("delivers the event after the audit entry", async () => {
     await revokeApiKeyCommand({ id: KEY_ID });
 
     expect(timeline).toEqual([
@@ -559,7 +569,7 @@ describe("deleteApiKeyCommand events", () => {
     ]);
   });
 
-  it("emits the event after the audit entry", async () => {
+  it("delivers the event after the audit entry", async () => {
     await deleteApiKeyCommand({ id: KEY_ID });
 
     expect(timeline).toEqual([

@@ -115,7 +115,7 @@ function captureDevtools(): void {
   );
 }
 
-async function rejection(promise: Promise<void>): Promise<unknown> {
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => null,
     (error: unknown) => error,
@@ -609,7 +609,7 @@ describe("event bus: depth limit of a user event", () => {
 
     await expect(
       bus.emit(USER_ORIGIN, PROFILE, { userId: "u-2", fields: ["name"] }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(runs).toBe(8);
     expect(mockLogger.error.mock.calls).toStrictEqual([

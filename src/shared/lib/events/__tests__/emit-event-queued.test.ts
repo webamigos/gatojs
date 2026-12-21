@@ -82,7 +82,7 @@ describe("emitEvent z subskrybentem queued", () => {
         "users.invited",
         { invitationId: "i1", email: "a@b.c", role: "member" },
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       "Event subscriber failed",

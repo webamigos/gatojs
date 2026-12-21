@@ -120,7 +120,7 @@ function eventEntries() {
   return recorded.filter((entry) => entry.kind === "event");
 }
 
-async function rejection(promise: Promise<void>): Promise<unknown> {
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => "delivered",
     (error: unknown) => error,
