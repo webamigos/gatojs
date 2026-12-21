@@ -10,7 +10,7 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - **`users.set-organization-role`** (command, `experimental` in the extension-point catalog) and an **"Organization role" column** in the users panel: with `MULTI_ORG=false` (the default) a global admin can now change a member's organization role and invite with any assignable role, custom roles included. Service-mode confirmation through `runCommand`, blocked while impersonating, conditional update (a concurrent change fails with `users.set-organization-role-failed`), emits `organizations.member-role-changed`.
 - **Role pickers and labels**: the members screen and the invite dialogs offer exactly the roles the assignment rule allows (`assignableRoles`), with the per-locale labels from the config. The `users.invite-dialog` component handle gets an optional `roles` prop.
 - **Dev console**: the Permissions tab explains a custom role's grant ("Granted by the member's role", the member role); the Modules tab lists the roles that grant each permission and a new "Organization roles" section. The `default-roles` reason now reads "Decided by the default roles of this permission".
-- Versions: core 0.77.0, `gato-cli` 0.38.0 (the "Permissions" intro text of `EXTENSION_POINTS.md` mentions `requirePermission` and organization roles), `gatoFormat` stays 22 (no generated file changes shape). `create-gato-app`, `@gatojs/env` and other modules are unchanged.
+- Versions: core 0.77.0, `gato-cli` 0.38.0 (the "Permissions" intro text of `EXTENSION_POINTS.md` mentions `requirePermission` and organization roles), `gatoFormat` stays 22 (no generated file changes shape). `create-gato-app` 0.6.11 (pins `gato-cli` 0.38.0); `@gatojs/env` and other modules are unchanged.
 
 ## Behaviour changes for projects
 
@@ -45,6 +45,6 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - [ ] `npm run test:mutation:gate` passes on the merged reports; any new `allowed` entry is proposed in a separate commit and approved by a human.
 - [ ] `gato-security-review` on the whole `feat/rbac` diff: no open high or critical finding.
 - [ ] Smoke: a fresh `create-gato-app` project with no `organizationRoles` and the same project with the plan's fixture F pass `npm run verify`.
-- After the merge (owner approves tags): publish `gato-cli` 0.38.0; then gatojs-docs and gatojs-website (RBAC T11).
+- After the merge (owner approves tags): publish `gato-cli` 0.38.0, then `create-gato-app` 0.6.11; then gatojs-docs and gatojs-website (RBAC T11).
 
 Task PRs: #575 (T1), #576 (T2), #577 (T3), #579 (T4), #578 (T5), #581 (T6), #582 (T7), #580 (T8); T9 (ADR-108, amendments, `AGENTS.md`, skills) and T10 (versions, this note) on the `feat/rbac` branch.
