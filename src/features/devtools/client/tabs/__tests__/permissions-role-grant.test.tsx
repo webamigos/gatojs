@@ -86,4 +86,38 @@ describe("permissions tab role grants", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("hides the member role line when the entry has a null member role", () => {
+    mountTab("permissions", [
+      entry(
+        "permission",
+        permissionData({
+          memberRole: null,
+          orgRole: "admin",
+          reason: "default-roles",
+        }),
+      ),
+    ]);
+
+    expect(openDetails("Details").queryByText("Member role")).toBeNull();
+  });
+
+  it("hides the member role line when the entry has no member role field", () => {
+    mountTab(
+      "permissions",
+      [
+        entry("permission", {
+          source: "can",
+          key: "uploads.delete-others",
+          userRole: "user",
+          orgRole: "admin",
+          allowed: true,
+          reason: "default-roles",
+        }),
+      ],
+      { locale: "pl" },
+    );
+
+    expect(openDetails("Szczegóły").queryByText("Rola członka")).toBeNull();
+  });
 });

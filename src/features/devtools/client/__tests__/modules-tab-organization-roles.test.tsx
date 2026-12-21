@@ -168,4 +168,18 @@ describe("ModulesTab organization roles", () => {
       screen.getByText(/^trusted-admin \(based on admin\)/),
     ).toBeInTheDocument();
   });
+
+  it("hides the Organization roles section when the project declares no custom roles", async () => {
+    answerWith(
+      devtoolsSnapshot({
+        modules: [moduleSnapshot({ key: "organizations" })],
+        organizationRoles: [],
+      }),
+    );
+
+    mount();
+
+    await cardOf("organizations");
+    expect(screen.queryByText("Organization roles")).toBeNull();
+  });
 });

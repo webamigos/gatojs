@@ -2,7 +2,11 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
-import type { GatoConfig } from "@/shared/lib/modules/gato-config";
+import {
+  applyGatoConfig,
+  type GatoConfig,
+} from "@/shared/lib/modules/gato-config";
+import { uploadsFixtureModule } from "@/test/fixtures/uploads-module";
 import { buildSnapshot } from "../snapshot";
 
 type SnapshotInput = Parameters<typeof buildSnapshot>[0];
@@ -60,9 +64,12 @@ const modulesUnderF: ModuleDef[] = [
   },
 ];
 
-function input(gatoConfig: GatoConfig): SnapshotInput {
+function input(
+  gatoConfig: GatoConfig,
+  modules: ModuleDef[] = modulesUnderF,
+): SnapshotInput {
   return {
-    modules: modulesUnderF,
+    modules,
     gatoConfig,
     state: {
       gatoFormat: 7,
@@ -173,4 +180,22 @@ describe("buildSnapshot organization roles", () => {
       ]);
     },
   );
+});
+
+describe("buildSnapshot after the project config override", () => {
+  it("shows the default roles overridden by the project config, not the module's own", () => {
+    const modules = applyGatoConfig([uploadsFixtureModule], F);
+
+    expect(
+      buildSnapshot(input(F, modules)).modules.find(
+        (entry) => entry.key === "uploads",
+      )?.permissions,
+    ).toEqual([
+      {
+        key: "uploads.delete-others",
+        defaultRoles: ["owner"],
+        grantedBy: ["accountant", "files-admin"],
+      },
+    ]);
+  });
 });
