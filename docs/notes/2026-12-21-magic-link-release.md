@@ -6,7 +6,7 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 
 - **Sign-in by email link**, off by default: `auth: { magicLink: true }` in `src/gato.config.ts`, or `magicLink: { expiresInMinutes }` (5 to 60, default 15). Without the key a project gets no endpoint and no button.
 - **Landing page `/magic-link`**: the link in the mail opens a page that names the account, and the user clicks once more to sign in. Mail scanners that open links do not use the link up, and a verify address opened from outside the app goes to this page first, so nobody is signed in to someone else's account with one click.
-- **Same answer for every address**: the request never says whether an account exists. Mail goes only to people who can sign in, at most once per address per 60 seconds, and an IP address gets 5 requests per minute.
+- **Same answer for every address**: the request never says whether an account exists. Mail goes only to people who can sign in, at most once per address per 60 seconds, and an IP address gets 5 requests per minute (better-auth applies rate limits in production builds only).
 - **Passwords-off mode**: `auth: { magicLink: true, password: { enabled: false } }`. The password endpoints answer 403 `PASSWORD_SIGN_IN_DISABLED`; the forgot, reset, set-password and sign-up pages redirect to `/sign-in`; the account and users screens hide password actions. A global admin's "Invite user" in the users panel sends the new mail `users.welcome-sign-in`, which links to the sign-in page. `npm run admin:create` sends no mail: it prints the sign-in address, and never a generated password.
 - **Startup checks**: console mail with magic link is a warning in production and staging. With passwords off it is an error in production, because nobody could sign in. Passwords off together with a required sign-up field is a warning.
 - Versions: core 0.78.0. `gatoFormat` stays 22; `gato-cli`, `create-gato-app`, `@gatojs/env` and other modules are unchanged.
@@ -18,11 +18,12 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 ## Behaviour changes for projects
 
 - **`SignupMethod` has a new kind, `{ kind: "magic-link" }`.** A sign-up handler that switches on `method.kind` needs a branch for it.
-- **An unverified password user who signs in by link** becomes verified and loses the password and the linked social accounts (better-auth `revokeUnprovenAccountAccess`). They can set a new password through "forgot password", unless passwords are off.
+- **An unverified password user who signs in by link** becomes verified and loses the password, the linked social accounts and all earlier sessions (better-auth `revokeUnprovenAccountAccess`). They can set a new password through "forgot password", unless passwords are off.
 - **A link creates no new user while a module declares a required sign-up field.** Existing users still sign in.
 - **A replaced sign-in form** (`auth.sign-in-form`) gets the new props `magicLink`, `passwordEnabled` and `email`. It has to call `authClient.signIn.magicLink({ email, callbackURL })` itself, and hide its password field when `passwordEnabled` is `false`, because password sign-in then always answers 403.
 - **`InviteUserDialogProps` has an optional `passwordEnabled`** (default `true`), next to `roles`. A replaced `users.invite-dialog` should read it to show the right text.
 - **`/sign-in?email=...` prefills the email field**, also with passwords on.
+- **Two log messages changed**, so log alerts need the new text: `[USERS] Welcome email not delivered` (was `[USERS] Welcome set-password email not delivered`) and `[USERS] Failed to send welcome email` (was `[USERS] Failed to send set-password email`).
 
 ## Before turning passwords off
 
