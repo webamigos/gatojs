@@ -6,6 +6,7 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
+import { redirectWhenPasswordsOff } from "@/features/auth/lib/redirect-when-passwords-off";
 import { env } from "@/env";
 
 interface SignUpPageProps {
@@ -22,6 +23,7 @@ export default async function SignUpPage({
   searchParams,
 }: SignUpPageProps) {
   const { locale } = await params;
+  redirectWhenPasswordsOff(locale);
   const viewer = authPageViewer();
   const query = await searchParams;
   const { invitationId } = query;

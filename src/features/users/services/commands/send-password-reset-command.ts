@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { createPasswordResetUrl } from "@/shared/lib/auth/password-reset-url";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
@@ -30,6 +31,9 @@ const sendPasswordReset = defineCommand({
   invalidInputCode,
   events: ["users.password-reset-sent"],
   run: async ({ userId }, context, emit): Promise<SendPasswordResetResult> => {
+    if (!passwordEnabled()) {
+      return failure("auth.password-sign-in-disabled");
+    }
     const resolved = await resolveAccountAction({ userId, context });
     if (!resolved.ok) {
       return failure(resolved.code);

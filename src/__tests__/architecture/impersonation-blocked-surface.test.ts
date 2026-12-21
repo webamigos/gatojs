@@ -39,6 +39,8 @@ const BLOCKED_PATHS = [
   "/organization/create",
   "/sign-in/social",
   "/account-info",
+  "/sign-in/magic-link",
+  "/magic-link/verify",
 ];
 
 const BLOCKED_PREFIXES = ["/admin/", "/callback/", "/passkey/", "/two-factor/"];

@@ -26,6 +26,7 @@ interface UsersManagerProps {
   currentOrgRole: OrgRole | null;
   multiOrg: boolean;
   impersonating: boolean;
+  passwordEnabled?: boolean;
   roles: string[];
 }
 
@@ -38,6 +39,7 @@ export function UsersManager({
   currentOrgRole,
   multiOrg,
   impersonating,
+  passwordEnabled,
   roles,
 }: UsersManagerProps) {
   const t = useTranslations("users");
@@ -87,6 +89,7 @@ export function UsersManager({
         orgRole: currentOrgRole,
         multiOrg,
         impersonating,
+        passwordEnabled,
         assignableOrganizationRoles: roles,
       },
       null,
@@ -105,6 +108,7 @@ export function UsersManager({
     currentOrgRole,
     multiOrg,
     impersonating,
+    passwordEnabled,
     organizationId,
     adminImpersonation,
     handleImpersonate,
@@ -123,7 +127,11 @@ export function UsersManager({
               {t("invite-user")}
             </Button>
           ) : (
-            <InviteUserDialog viewer={viewer} roles={roles} />
+            <InviteUserDialog
+              viewer={viewer}
+              roles={roles}
+              passwordEnabled={passwordEnabled}
+            />
           )
         }
       />

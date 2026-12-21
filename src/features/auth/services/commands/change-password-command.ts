@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { auth } from "@/shared/lib/auth";
 import { forwardAuthCookies } from "@/shared/lib/auth/forward-auth-cookies";
 import {
@@ -31,6 +32,9 @@ async function changePassword(
 
     if (!session) {
       return failure("core.session-expired");
+    }
+    if (!passwordEnabled()) {
+      return failure("auth.password-sign-in-disabled");
     }
 
     const response = await auth.api.changePassword({

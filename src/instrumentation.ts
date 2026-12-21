@@ -7,8 +7,13 @@ export async function register() {
 
   const { verifyEnvOnStartup, processStartupIo, resolveTargetEnv } =
     await import("@gatojs/env");
-  const { moduleEnvSchemas, logSinks, gatoConfig, mailTransportDescriptors } =
-    await import("@/server-registry.generated");
+  const {
+    moduleEnvSchemas,
+    logSinks,
+    gatoConfig,
+    mailTransportDescriptors,
+    signupFieldDefinitions,
+  } = await import("@/server-registry.generated");
   const { resolveAuthSettings } =
     await import("@/shared/lib/modules/gato-config-auth");
   const authSettings = resolveAuthSettings(gatoConfig);
@@ -21,12 +26,15 @@ export async function register() {
   });
   const { verifyAuthOnStartup } =
     await import("@/shared/lib/auth/auth-startup-checks");
+  const { hasRequiredSignupField } =
+    await import("@/shared/lib/auth/signup-field-validation");
   verifyAuthOnStartup({
     source: process.env,
     io: processStartupIo,
     moduleSchemas: moduleEnvSchemas,
     options: { mailTransports: mailTransportDescriptors, socialProviderIds },
     settings: authSettings,
+    requiredSignupField: hasRequiredSignupField(signupFieldDefinitions),
   });
   const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/logging-setup");

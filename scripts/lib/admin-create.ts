@@ -6,6 +6,7 @@ import { ORG_ROLES, USER_ROLES } from "@/shared/lib/auth/roles";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { emitEvent } from "@/shared/lib/events";
 import { runOrganizationSetup } from "@/shared/lib/modules/setup";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import { prisma } from "@/shared/lib/prisma";
 
@@ -94,20 +95,25 @@ async function ensureUser(
 
   if (!existing) {
     const providedPassword = options.password?.trim() ? options.password : null;
-    if (providedPassword === null && !options.interactive) {
+    const showsPassword = providedPassword === null && passwordEnabled();
+    if (showsPassword && !options.interactive) {
       throw new AdminCreateError(NO_TERMINAL_PASSWORD_MESSAGE, null);
     }
-    const generatedPassword = providedPassword ? null : generatePassword();
+    const password = providedPassword ?? generatePassword();
     const { user } = await auth.api.createUser({
       body: {
         email: options.email,
-        password: (providedPassword ?? generatedPassword) as string,
+        password,
         name: options.name ?? options.email.split("@")[0],
         role: options.role,
         data: { emailVerified: true },
       },
     });
-    return { userId: user.id, created: true, generatedPassword };
+    return {
+      userId: user.id,
+      created: true,
+      generatedPassword: showsPassword ? password : null,
+    };
   }
 
   if (

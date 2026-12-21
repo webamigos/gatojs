@@ -1,6 +1,6 @@
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type UserRow = {
   id: string;
@@ -148,7 +148,7 @@ const { emitted, memberAdded, transaction, steps, setupHooks } = vi.hoisted(
 );
 
 vi.mock("@/server-registry.generated", () => ({
-  gatoConfig: {},
+  gatoConfig: gatoConfigFile,
   moduleEvents: [],
   moduleSubscribers: [
     {
@@ -1361,5 +1361,62 @@ describe("adminCreate: generated password needs a terminal", () => {
     expect(result.createdUser).toBe(false);
     expect(result.generatedPassword).toBeNull();
     expect(mockAuth.api.createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("adminCreate with passwords turned off", () => {
+  beforeEach(() => {
+    db.users.length = 0;
+    db.orgs.length = 0;
+    db.members.length = 0;
+    db.seq = 0;
+    mockAuth.api.createUser.mockClear();
+    gatoConfigFile.auth = { magicLink: true, password: { enabled: false } };
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    delete gatoConfigFile.auth;
+    vi.resetModules();
+  });
+
+  async function createBoss(interactive: boolean) {
+    const fresh = await import("../admin-create");
+    return fresh.adminCreate({
+      email: "boss@example.com",
+      interactive,
+      ...yes,
+    });
+  }
+
+  it.each([
+    ["without a terminal", false],
+    ["in a terminal", true],
+  ])(
+    "%s: creates the user with a generated password that is not handed back",
+    async (_label, interactive) => {
+      const result = await createBoss(interactive);
+
+      expect(result).toMatchObject({
+        createdUser: true,
+        createdOrganization: true,
+        generatedPassword: null,
+      });
+      expect(db.users.map((user) => user.email)).toEqual(["boss@example.com"]);
+      expect(lastCreateUserPassword()).toMatch(/^[A-Za-z0-9_-]{20}$/);
+    },
+  );
+
+  it("a failure after the user was created does not carry the password", async () => {
+    mockPrisma.$transaction.mockRejectedValueOnce(new Error("db down"));
+
+    const error = await createBoss(false).catch((cause: unknown) => cause);
+
+    expect((error as Error).message).toBe("db down");
+    expect(
+      (error as { generatedPassword?: string | null }).generatedPassword ??
+        null,
+    ).toBeNull();
+    expect(db.users).toHaveLength(1);
   });
 });

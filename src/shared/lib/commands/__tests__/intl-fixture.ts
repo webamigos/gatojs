@@ -28,6 +28,8 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
     auth: {
       "errors.password-change-failed":
         "Could not change the password. Check your current password.",
+      "errors.password-sign-in-disabled":
+        "Password sign-in is turned off. Use a sign-in link.",
     },
     users: {
       "errors.self": "You cannot do this to your own account",
@@ -60,6 +62,8 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
     auth: {
       "errors.password-change-failed":
         "Nie udało się zmienić hasła. Sprawdź aktualne hasło.",
+      "errors.password-sign-in-disabled":
+        "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
     },
     users: {
       "errors.self": "Nie możesz wykonać tej akcji na własnym koncie",

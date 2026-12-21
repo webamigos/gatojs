@@ -31,6 +31,22 @@ const EXPECTED: Record<string, { en: string; pl: string }> = {
     en: "Could not sign in with the external provider. Try again or use your password.",
     pl: "Nie udało się zalogować przez zewnętrznego dostawcę. Spróbuj ponownie albo użyj hasła.",
   },
+  "error-account-not-linked-passwords-off": {
+    en: "An account with this email already exists. Sign in with an email link, then connect {provider} on your account page.",
+    pl: "Konto z tym adresem e-mail już istnieje. Zaloguj się linkiem z maila, a potem połącz {provider} na stronie konta.",
+  },
+  "error-social-not-allowed-passwords-off": {
+    en: "This account cannot sign in with {provider}. Sign in with an email link.",
+    pl: "To konto nie może logować się przez {provider}. Zaloguj się linkiem z maila.",
+  },
+  "error-social-generic-passwords-off": {
+    en: "Could not sign in with the external provider. Try again or use an email link.",
+    pl: "Nie udało się zalogować przez zewnętrznego dostawcę. Spróbuj ponownie albo użyj linku z maila.",
+  },
+  "error-social-sign-up-first-passwords-off": {
+    en: "There is no account for this identity yet. Ask an administrator to add you.",
+    pl: "Nie ma jeszcze konta dla tej tożsamości. Poproś administratora o dodanie konta.",
+  },
   "error-email-not-verified": {
     en: "Confirm your email address first. You will find the link in your inbox.",
     pl: "Najpierw potwierdź adres e-mail. Link znajdziesz w swojej skrzynce.",

@@ -2,9 +2,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { register } from "@/instrumentation";
 
-const { authConfig, fakeTransports } = vi.hoisted(() => ({
+const { authConfig, fakeTransports, signupFields } = vi.hoisted(() => ({
   authConfig: { current: {} as Record<string, unknown> },
   fakeTransports: { current: undefined as unknown[] | undefined },
+  signupFields: { current: undefined as unknown[] | undefined },
 }));
 
 vi.mock("@/server-registry.generated", async (importOriginal) => {
@@ -13,6 +14,9 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
     ...original,
     get mailTransportDescriptors() {
       return fakeTransports.current ?? original.mailTransportDescriptors;
+    },
+    get signupFieldDefinitions() {
+      return signupFields.current ?? original.signupFieldDefinitions;
     },
     get gatoConfig() {
       return {
@@ -27,6 +31,24 @@ const MAIL_NEVER_ARRIVES =
   'auth.emailVerification is "required" but MAIL_PROVIDER is console: verification mail would never arrive';
 const OPEN_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
+const NOBODY_CAN_REGISTER =
+  "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them";
+
+function companyField(required: boolean) {
+  return [
+    {
+      module: "fixture",
+      value: [
+        {
+          id: "fixture.company",
+          kind: "text",
+          label: "fixture.company-label",
+          required,
+        },
+      ],
+    },
+  ];
+}
 
 function stubValidEnv(targetEnv: "staging" | "production") {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
@@ -82,6 +104,7 @@ describe("register: auth startup checks", () => {
   afterEach(() => {
     authConfig.current = {};
     fakeTransports.current = undefined;
+    signupFields.current = undefined;
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -199,4 +222,42 @@ describe("register: auth startup checks", () => {
     expect(output.exit).not.toHaveBeenCalled();
     expect(printed(output.warn)).toContain(OPEN_GAP);
   });
+
+  it.each(["production", "staging"] as const)(
+    "passwords off with a module's required sign-up field warns in %s and keeps running",
+    async (targetEnv) => {
+      stubValidEnv(targetEnv);
+      authConfig.current = { magicLink: true, password: { enabled: false } };
+      signupFields.current = companyField(true);
+      const output = spyOnStartupOutput();
+
+      await register();
+
+      expect(output.exit).not.toHaveBeenCalled();
+      expect(printed(output.warn)).toContain(NOBODY_CAN_REGISTER);
+      expect(printed(output.error)).not.toContain(NOBODY_CAN_REGISTER);
+    },
+  );
+
+  it.each([
+    [
+      "passwords off and an optional field",
+      { magicLink: true, password: { enabled: false } },
+      false,
+    ],
+    ["passwords on and a required field", { magicLink: true }, true],
+  ] as const)(
+    "%s adds no required sign-up field warning",
+    async (_label, auth, required) => {
+      stubValidEnv("production");
+      authConfig.current = auth;
+      signupFields.current = companyField(required);
+      const output = spyOnStartupOutput();
+
+      await register();
+
+      expect(output.exit).not.toHaveBeenCalled();
+      expect(printed(output.warn)).not.toContain(NOBODY_CAN_REGISTER);
+    },
+  );
 });
