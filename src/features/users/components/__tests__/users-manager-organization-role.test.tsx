@@ -6,6 +6,7 @@ import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
 import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
+import { usersMessages } from "./messages";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
 
 const {
@@ -117,11 +118,16 @@ const OUTSIDER = account({
   organizationRole: null,
 });
 
-function renderUsers() {
+function renderUsers(input: { locale?: "en" | "pl"; roles?: string[] } = {}) {
+  const locale = input.locale ?? "en";
   return render(
     <TestIntlProvider
-      locale="en"
-      messages={{ ...coreEn, users: usersEn, organizations: organizationsEn }}
+      locale={locale}
+      messages={
+        locale === "pl"
+          ? usersMessages
+          : { ...coreEn, users: usersEn, organizations: organizationsEn }
+      }
     >
       <UsersManager
         users={[ACCOUNTANT_U, OUTSIDER]}
@@ -132,7 +138,7 @@ function renderUsers() {
         currentOrgRole={null}
         multiOrg={false}
         impersonating={false}
-        roles={GLOBAL_ADMIN_ROLES}
+        roles={input.roles ?? GLOBAL_ADMIN_ROLES}
       />
     </TestIntlProvider>,
   );
@@ -277,5 +283,33 @@ describe("UsersManager organization role column", () => {
 
     await waitFor(() => expect(mockRun).toHaveBeenCalledTimes(1));
     expect(mockSetOrganizationRoleCommand).not.toHaveBeenCalled();
+  });
+
+  it("shows the role label as plain text without a select when the viewer may assign no role", () => {
+    renderUsers({ roles: [] });
+
+    const accountantRow = rowOf("ula@acme.test");
+    expect(within(accountantRow).queryByRole("combobox")).toBeNull();
+    expect(within(accountantRow).getByText("Accountant")).toBeInTheDocument();
+  });
+
+  it("names the organization role select Organization role of the user's name in en", () => {
+    renderUsers();
+
+    expect(
+      within(rowOf("ula@acme.test")).getByRole("combobox", {
+        name: "Organization role of Ula",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("names the organization role select Rola w organizacji: the user's name in pl", () => {
+    renderUsers({ locale: "pl" });
+
+    expect(
+      within(rowOf("ula@acme.test")).getByRole("combobox", {
+        name: "Rola w organizacji: Ula",
+      }),
+    ).toBeInTheDocument();
   });
 });

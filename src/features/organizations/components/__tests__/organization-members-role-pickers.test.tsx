@@ -464,3 +464,128 @@ describe("OrganizationMembers role pickers under custom roles", () => {
     expect(screen.queryByLabelText("Email")).toBeNull();
   });
 });
+
+describe("OrganizationMembers remove button and accessible names under custom roles", () => {
+  const FILES_ADMIN = row({
+    memberId: "m-files",
+    userId: "files-1",
+    email: "files@acme.test",
+    role: "files-admin",
+    assignableRoles: [],
+  });
+  const OWNER_ROW = row({
+    memberId: "m-owner",
+    userId: "owner-1",
+    email: "owner@acme.test",
+    role: "owner",
+  });
+  const ANN_ADMIN = row({
+    memberId: "m-ann",
+    userId: "ann-1",
+    name: "Ann Admin",
+    email: "ann@acme.test",
+    role: "admin",
+    assignableRoles: ["admin", "member", "office-admin"],
+  });
+
+  it("as admin shows Remove on a files admin row that the admin may not change", () => {
+    renderMembers({
+      currentUserId: "admin-1",
+      currentRole: "admin",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [ADMIN_SELF, FILES_ADMIN],
+    });
+
+    const filesRow = rowOf("files@acme.test");
+    expect(within(filesRow).queryByRole("combobox")).toBeNull();
+    expect(within(filesRow).getByText("Files admin")).toBeInTheDocument();
+    expect(
+      within(filesRow).getByRole("button", { name: "Remove" }),
+    ).toBeInTheDocument();
+  });
+
+  it("as admin shows no Remove on the owner row", () => {
+    renderMembers({
+      currentUserId: "admin-1",
+      currentRole: "admin",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [ADMIN_SELF, OWNER_ROW, FILES_ADMIN],
+    });
+
+    expect(
+      within(rowOf("owner@acme.test")).queryByRole("button", {
+        name: "Remove",
+      }),
+    ).toBeNull();
+  });
+
+  it("as admin shows no Remove on the admin's own row", () => {
+    renderMembers({
+      currentUserId: "admin-1",
+      currentRole: "admin",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [ADMIN_SELF, FILES_ADMIN],
+    });
+
+    expect(
+      within(rowOf("admin@acme.test")).queryByRole("button", {
+        name: "Remove",
+      }),
+    ).toBeNull();
+  });
+
+  it("shows no Remove on any row when the actor may invite nobody", () => {
+    renderMembers({
+      currentUserId: "admin-1",
+      currentRole: "admin",
+      inviteRoles: [],
+      members: [ADMIN_SELF, FILES_ADMIN],
+    });
+
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  });
+
+  it("names the role select of a member row Role of the member's name in en", () => {
+    renderMembers({
+      currentUserId: "owner-1",
+      currentRole: "owner",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [OWNER_SELF, ANN_ADMIN],
+    });
+
+    expect(
+      within(rowOf("ann@acme.test")).getByRole("combobox", {
+        name: "Role of Ann Admin",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("names the role select of a member row Rola: the member's name in pl", () => {
+    renderMembers({
+      locale: "pl",
+      currentUserId: "owner-1",
+      currentRole: "owner",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [OWNER_SELF, ANN_ADMIN],
+    });
+
+    expect(
+      within(rowOf("ann@acme.test")).getByRole("combobox", {
+        name: "Rola: Ann Admin",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("links the invitation Role label to the invitation role select", () => {
+    renderMembers({
+      currentUserId: "owner-1",
+      currentRole: "owner",
+      inviteRoles: ["admin", "member", "office-admin"],
+      members: [OWNER_SELF, ANN_ADMIN],
+    });
+
+    expect(screen.getByLabelText("Role")).toBe(
+      within(inviteForm()).getByRole("combobox"),
+    );
+  });
+});
