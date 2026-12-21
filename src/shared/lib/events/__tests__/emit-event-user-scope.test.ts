@@ -37,7 +37,7 @@ vi.mock("@/server-registry.generated", async () => {
 });
 
 import type { EventName } from "../define-events";
-import { emitEvent, eventScope } from "../emit-event";
+import { declaredEventScope, emitEvent, eventScope } from "../emit-event";
 
 beforeEach(() => {
   received.length = 0;
@@ -55,6 +55,16 @@ describe("eventScope", () => {
     ["crm.deal-won", "organization"],
   ])("%s has scope %s", (name, scope) => {
     expect(eventScope(name as EventName)).toBe(scope);
+  });
+});
+
+describe("an event nobody declares", () => {
+  it("has no declared scope", () => {
+    expect(declaredEventScope("crm.unknown")).toBeUndefined();
+  });
+
+  it("is treated as an organization event", () => {
+    expect(eventScope("crm.unknown" as EventName)).toBe("organization");
   });
 });
 

@@ -518,4 +518,50 @@ describe("emit with tx: dev console", () => {
       .sort();
     expect(outcomes).toEqual(["probe.a ok", "probe.b queued"]);
   });
+
+  it("records one entry with the error of the queued subscriber when its enqueue fails", async () => {
+    const entries: unknown[] = [];
+    installDevtoolsSink(
+      {
+        record: (kind, data) => {
+          if (kind === "event") {
+            entries.push(data);
+          }
+        },
+      },
+      vi.fn(),
+    );
+    const failure = new JobPayloadError("payload does not match probe.record");
+    const bus = busWith(
+      DELETED,
+      [plain("probe.a"), queued("probe.b")],
+      async () => {
+        throw failure;
+      },
+    );
+
+    await expect(
+      bus.emit(ORIGIN, DELETED, { uploadId: "up-1" }, { tx: TX }),
+    ).rejects.toBe(failure);
+
+    expect(entries).toEqual([
+      expect.objectContaining({
+        name: "uploads.deleted",
+        organizationId: "org-1",
+        rejected: null,
+        subscribers: [
+          {
+            id: "probe.b",
+            module: "probe",
+            durationMs: expect.any(Number),
+            outcome: "error",
+            error: expect.objectContaining({
+              name: "JobPayloadError",
+              message: "payload does not match probe.record",
+            }),
+          },
+        ],
+      }),
+    ]);
+  });
 });

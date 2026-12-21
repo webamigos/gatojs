@@ -12,6 +12,8 @@ const {
   enqueue,
   mockDeleteObject,
   mockTrackAudit,
+  mockLogger,
+  keyCheck,
   timeline,
 } = vi.hoisted(() => {
   const timeline: string[] = [];
@@ -40,6 +42,8 @@ const {
     enqueue: vi.fn(),
     mockDeleteObject: vi.fn(),
     mockTrackAudit: vi.fn(),
+    mockLogger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+    keyCheck: { failure: null as Error | null },
     timeline,
   };
 });
@@ -61,13 +65,23 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/audit")>()),
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
-vi.mock("@/shared/lib/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
-vi.mock("@/features/storage/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/storage/api")>()),
-  deleteObject: mockDeleteObject,
-}));
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+vi.mock("@/features/storage/api", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/features/storage/api")>();
+  return {
+    ...original,
+    deleteObject: mockDeleteObject,
+    assertKeyInScope: (
+      ...args: Parameters<typeof original.assertKeyInScope>
+    ) => {
+      if (keyCheck.failure !== null) {
+        throw keyCheck.failure;
+      }
+      original.assertKeyInScope(...args);
+    },
+  };
+});
 vi.mock("next-intl/server", async () => {
   const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
   return createUploadsIntlMock({
@@ -154,6 +168,8 @@ beforeEach(() => {
   storedKey(OWN_KEY);
   deleteMany.mockClear();
   mockTrackAudit.mockReset();
+  mockLogger.error.mockReset();
+  keyCheck.failure = null;
   mockDeleteObject.mockReset();
   mockDeleteObject.mockImplementation(async () => {
     timeline.push("delete object");
@@ -216,4 +232,24 @@ describe("deleteUploadCommand: the queued subscriber joins the transaction of th
       expect(mockDeleteObject).not.toHaveBeenCalled();
     },
   );
+
+  it("an unexpected error of the key check is reported as itself, not as a rejected key, and changes nothing", async () => {
+    const failure = new Error("key check crashed");
+    keyCheck.failure = failure;
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual(FAILED);
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).not.toHaveBeenCalledWith(
+      "upload key rejected by storage scope",
+      expect.anything(),
+    );
+    expect(mockLogger.error.mock.calls[0]?.[1]?.err).toBe(failure);
+    expect(timeline).toEqual([]);
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(mockDeleteObject).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
 });
