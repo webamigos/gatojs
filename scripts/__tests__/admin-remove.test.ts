@@ -2,9 +2,19 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, mockApplyRemove, removedEvents } = vi.hoisted(() => ({
+const {
+  mockPrisma,
+  mockApplyRemove,
+  mockEnqueue,
+  removedEvents,
+  audited,
+  timeline,
+} = vi.hoisted(() => ({
   mockApplyRemove: vi.fn(),
+  mockEnqueue: vi.fn(),
   removedEvents: [] as unknown[],
+  audited: [] as unknown[],
+  timeline: [] as string[],
   mockPrisma: {
     member: { findMany: vi.fn() },
     user: { findUnique: vi.fn(), deleteMany: vi.fn() },
@@ -23,30 +33,88 @@ vi.mock("@/features/users/services/commands/account-write", () => ({
 vi.mock("@/features/users/services/commands/has-secondary-storage", () => ({
   hasSecondaryStorage: async () => false,
 }));
-vi.mock("@/server-registry.generated", () => ({
-  gatoConfig: {},
-  moduleEvents: [],
-  moduleSubscribers: [
-    {
-      module: "probe",
-      value: {
-        "users.removed": {
-          id: "probe.removed",
-          run: (event: unknown) => {
-            removedEvents.push(event);
+vi.mock("@/server-registry.generated", async () => {
+  const { z } = await import("zod");
+  return {
+    gatoConfig: {},
+    auditSinks: [
+      async (entry: { organizationId: string }) => {
+        timeline.push(`audit ${entry.organizationId}`);
+        audited.push(entry);
+      },
+    ],
+    moduleEvents: [],
+    moduleSchedules: [],
+    jobRuntimes: [{ enqueue: mockEnqueue }],
+    moduleJobs: [
+      {
+        module: "probe",
+        value: {
+          "probe.record": {
+            scope: "system",
+            payload: z.object({ subject: z.string() }),
+            run: () => undefined,
           },
         },
       },
-    },
-  ],
-  moduleCommandHooks: [],
-}));
+    ],
+    moduleSubscribers: [
+      {
+        module: "probe",
+        value: {
+          "users.removed": [
+            {
+              id: "probe.plain-removed",
+              run: (event: unknown) => {
+                timeline.push("plain subscriber");
+                removedEvents.push(event);
+              },
+            },
+            {
+              id: "probe.queued-removed",
+              queued: {
+                job: "probe.record",
+                payload: (event: { payload: { userId: string } }) => ({
+                  subject: event.payload.userId,
+                }),
+              },
+            },
+          ],
+        },
+      },
+    ],
+    moduleCommandHooks: [],
+  };
+});
 
 import {
   AdminRemoveError,
   adminRemove,
   parseAdminRemoveArgs,
 } from "../lib/admin-remove";
+
+const TX = { client: "removal-transaction" };
+
+interface AppliedInput {
+  onApplied?: (tx: unknown) => Promise<void>;
+}
+
+function removalCommits(organizationIds: string[]): void {
+  mockApplyRemove.mockImplementation(async (input: AppliedInput) => {
+    timeline.push("write");
+    await input.onApplied?.(TX);
+    timeline.push("commit");
+    return { outcome: "applied", organizationIds };
+  });
+}
+
+function removeOldUser(): Promise<void> {
+  return adminRemove({
+    email: "old@example.com",
+    yes: true,
+    confirm: async () => false,
+  });
+}
 
 describe("parseAdminRemoveArgs", () => {
   it("reads the email and defaults yes to false", () => {
@@ -153,6 +221,14 @@ describe("adminRemove before touching data", () => {
 describe("adminRemove events", () => {
   beforeEach(() => {
     removedEvents.length = 0;
+    audited.length = 0;
+    timeline.length = 0;
+    mockApplyRemove.mockReset();
+    mockEnqueue.mockReset();
+    mockEnqueue.mockImplementation(async () => {
+      timeline.push("enqueue");
+      return { outboxId: "o1", duplicate: false };
+    });
     mockPrisma.member.findMany.mockReset();
     mockPrisma.user.findUnique.mockResolvedValue({
       id: "u1",
@@ -161,32 +237,16 @@ describe("adminRemove events", () => {
     });
   });
 
-  it("emits one users.removed per organization id returned by the removal and reads no memberships itself", async () => {
-    mockApplyRemove.mockResolvedValue({
-      outcome: "applied",
-      organizationIds: ["org-a", "org-b"],
-    });
+  it("emits one user-scoped users.removed for a user of two organizations and reads no memberships itself", async () => {
+    removalCommits(["org-a", "org-b"]);
 
-    await adminRemove({
-      email: "old@example.com",
-      yes: true,
-      confirm: async () => false,
-    });
+    await removeOldUser();
 
     expect(removedEvents).toEqual([
       {
         name: "users.removed",
-        scope: "organization",
-        organizationId: "org-a",
-        actorUserId: null,
-        serviceMode: false,
-        impersonatedBy: null,
-        payload: { userId: "u1" },
-      },
-      {
-        name: "users.removed",
-        scope: "organization",
-        organizationId: "org-b",
+        scope: "user",
+        organizationId: null,
         actorUserId: null,
         serviceMode: false,
         impersonatedBy: null,
@@ -196,19 +256,127 @@ describe("adminRemove events", () => {
     expect(mockPrisma.member.findMany).not.toHaveBeenCalled();
   });
 
-  it("emits nothing when the removal is refused", async () => {
-    mockApplyRemove.mockResolvedValue({
-      outcome: "last-owner",
-      organizationIds: [],
+  it("emits one users.removed for a user without any organization and audits nothing", async () => {
+    removalCommits([]);
+
+    await removeOldUser();
+
+    expect(removedEvents).toEqual([
+      {
+        name: "users.removed",
+        scope: "user",
+        organizationId: null,
+        actorUserId: null,
+        serviceMode: false,
+        impersonatedBy: null,
+        payload: { userId: "u1" },
+      },
+    ]);
+    expect(audited).toEqual([]);
+  });
+
+  it("audits user.removed without an actor once in every organization the user belonged to", async () => {
+    removalCommits(["org-a", "org-b"]);
+
+    await removeOldUser();
+
+    expect(audited).toHaveLength(2);
+    expect(audited[0]).toMatchObject({
+      organizationId: "org-a",
+      actorUserId: null,
+      action: "user.removed",
+      entityType: "user",
+      entityId: "u1",
+    });
+    expect(audited[1]).toMatchObject({
+      organizationId: "org-b",
+      actorUserId: null,
+      action: "user.removed",
+      entityType: "user",
+      entityId: "u1",
+    });
+    expect(JSON.stringify(audited)).not.toContain("old@example.com");
+  });
+
+  it("enqueues before the commit, audits every organization after it, then runs the plain subscriber", async () => {
+    removalCommits(["org-a", "org-b"]);
+
+    await removeOldUser();
+
+    expect(timeline).toEqual([
+      "write",
+      "enqueue",
+      "commit",
+      "audit org-a",
+      "audit org-b",
+      "plain subscriber",
+    ]);
+  });
+
+  it("enqueues one system job without an organization or an actor through the removal transaction", async () => {
+    removalCommits(["org-a", "org-b"]);
+
+    await removeOldUser();
+
+    expect(mockEnqueue).toHaveBeenCalledTimes(1);
+    expect(mockEnqueue.mock.calls[0]?.[0]).toMatchObject({
+      job: "probe.record",
+      organizationId: null,
+      envelope: {
+        organizationId: null,
+        actorUserId: null,
+        serviceMode: false,
+        payload: { subject: "u1" },
+      },
+    });
+    expect(mockEnqueue.mock.calls[0]?.[1]?.tx).toBe(TX);
+  });
+
+  it("a failing enqueue fails the removal before the commit, with no audit entry and no plain subscriber call", async () => {
+    removalCommits(["org-a", "org-b"]);
+    mockEnqueue.mockRejectedValue(new Error("outbox insert failed"));
+
+    await expect(removeOldUser()).rejects.toThrow("outbox insert failed");
+
+    expect(timeline).toEqual(["write"]);
+    expect(removedEvents).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it("a commit that fails after the enqueue fails the removal, with no audit entry and no plain subscriber call", async () => {
+    mockApplyRemove.mockImplementation(async (input: AppliedInput) => {
+      await input.onApplied?.(TX);
+      throw new Error("commit failed");
     });
 
-    await expect(
-      adminRemove({
-        email: "old@example.com",
-        yes: true,
-        confirm: async () => false,
-      }),
-    ).rejects.toBeInstanceOf(AdminRemoveError);
+    await expect(removeOldUser()).rejects.toThrow("commit failed");
+
+    expect(timeline).toEqual(["enqueue"]);
     expect(removedEvents).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it.each(["last-admin", "last-owner", "lost-write"])(
+    "enqueues, emits and audits nothing when the removal is refused with %s",
+    async (outcome) => {
+      mockApplyRemove.mockResolvedValue({ outcome, organizationIds: [] });
+
+      await expect(removeOldUser()).rejects.toBeInstanceOf(AdminRemoveError);
+
+      expect(timeline).toEqual([]);
+      expect(removedEvents).toEqual([]);
+      expect(audited).toEqual([]);
+    },
+  );
+
+  it("enqueues, emits and audits nothing for an unknown user", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(removeOldUser()).rejects.toBeInstanceOf(AdminRemoveError);
+
+    expect(mockApplyRemove).not.toHaveBeenCalled();
+    expect(timeline).toEqual([]);
+    expect(removedEvents).toEqual([]);
+    expect(audited).toEqual([]);
   });
 });

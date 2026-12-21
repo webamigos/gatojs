@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isSuspended } from "@/shared/lib/auth/account-status";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
@@ -36,10 +37,20 @@ const unbanUser = defineCommand({
     if (!isSuspended(resolved.target, now)) {
       return failure(ACCOUNT_ACTION_CODES.notSuspended);
     }
-    if (!(await applyUnban({ userId, now }))) {
+    const applied = await applyUnban({
+      userId,
+      now,
+      onApplied: (tx) => emit("users.unbanned", { userId }, { tx }),
+    });
+    if (!applied) {
       return failure(ACCOUNT_ACTION_CODES.notSuspended);
     }
-    emit("users.unbanned", { userId });
+    await trackAudit({
+      ...auditActor(context),
+      action: "user.unsuspended",
+      entityType: "user",
+      entityId: userId,
+    });
     logger.info("[USERS] account action", {
       action: "users.unban",
       actorUserId: context.userId,

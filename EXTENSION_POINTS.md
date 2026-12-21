@@ -97,17 +97,17 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
-| `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite) |
+| `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin |
 | `users.impersonation-started` | users | stable | An admin or superadmin started impersonating a user, with the reason and the session expiry |
 | `users.impersonation-stopped` | users | stable | The impersonator ended an impersonation session, with its duration in seconds |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
 | `users.invited` | users | stable | A user was invited to the organization by email |
-| `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user |
-| `users.removed` | users | stable | An admin removed a user account |
-| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role (user-scoped: organizationId is null) |
-| `users.sessions-revoked` | users | stable | An admin ended all sessions of a user |
-| `users.unbanned` | users | stable | A suspended user account was restored |
+| `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin |
+| `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |
+| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin |
+| `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |
+| `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |
 
 ## Commands
 

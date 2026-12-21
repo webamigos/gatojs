@@ -29,7 +29,8 @@ const setUserRole = defineCommand({
   failureCode: "users.set-role-failed",
   deniedCode: "core.denied",
   invalidInputCode,
-  run: async ({ userId, role }, context): Promise<SetUserRoleResult> => {
+  events: ["users.role-changed"],
+  run: async ({ userId, role }, context, emit): Promise<SetUserRoleResult> => {
     const resolved = await resolveAccountAction({ userId, context });
     if (!resolved.ok) {
       return failure(resolved.code);
@@ -38,13 +39,23 @@ const setUserRole = defineCommand({
     if (!actorIsSuperadmin && role === USER_ROLES.SUPERADMIN) {
       return failure(ACCOUNT_ACTION_CODES.superadminTarget);
     }
+    const previousRole = resolved.target.role;
     const outcome = await applyRole({
       userId,
       role,
-      readRole: resolved.target.role,
+      readRole: previousRole,
       now: new Date(),
       actorIsSuperadmin,
-      losesAnAdmin: isGlobalAdmin(resolved.target.role) && !isGlobalAdmin(role),
+      losesAnAdmin: isGlobalAdmin(previousRole) && !isGlobalAdmin(role),
+      onApplied: async (tx) => {
+        if (previousRole !== role) {
+          await emit(
+            "users.role-changed",
+            { userId, previousRole, role },
+            { tx },
+          );
+        }
+      },
     });
     if (outcome === "last-admin") {
       return failure(ACCOUNT_ACTION_CODES.lastAdmin);

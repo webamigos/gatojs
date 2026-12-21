@@ -310,13 +310,14 @@ describe("purgeSessions", () => {
   it("deletes every session of the user", async () => {
     await expect(purgeSessions("u1")).resolves.toBeUndefined();
 
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-    });
+    expect([
+      ...mockTx.session.deleteMany.mock.calls,
+      ...mockPrisma.session.deleteMany.mock.calls,
+    ]).toEqual([[{ where: { userId: "u1" } }]]);
   });
 
   it("propagates a failing delete", async () => {
+    mockTx.session.deleteMany.mockRejectedValue(new Error("db down"));
     mockPrisma.session.deleteMany.mockRejectedValue(new Error("db down"));
 
     await expect(purgeSessions("u1")).rejects.toThrow("db down");

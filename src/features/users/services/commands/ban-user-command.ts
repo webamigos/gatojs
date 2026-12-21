@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { isSuspended } from "@/shared/lib/auth/account-status";
 import { isGlobalAdmin, USER_ROLES } from "@/shared/lib/auth/roles";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
@@ -83,6 +84,7 @@ const banUser = defineCommand({
     }
     const banExpires = expiryOf(now, banDurationSeconds(duration));
     const actorIsSuperadmin = context.userRole === USER_ROLES.SUPERADMIN;
+    const expiresAt = banExpires?.toISOString() ?? null;
     const outcome = await applyBan({
       userId,
       reason,
@@ -90,6 +92,8 @@ const banUser = defineCommand({
       now,
       actorIsSuperadmin,
       targetIsGlobalAdmin: isGlobalAdmin(resolved.target.role),
+      onApplied: (tx) =>
+        emit("users.banned", { userId, reason, expiresAt }, { tx }),
     });
     if (outcome === "last-admin") {
       return failure(ACCOUNT_ACTION_CODES.lastAdmin);
@@ -97,8 +101,13 @@ const banUser = defineCommand({
     if (outcome === "lost-write") {
       return failure(await refusalAfterLostWrite(userId, actorIsSuperadmin));
     }
-    const expiresAt = banExpires?.toISOString() ?? null;
-    emit("users.banned", { userId, reason, expiresAt });
+    await trackAudit({
+      ...auditActor(context),
+      action: "user.suspended",
+      entityType: "user",
+      entityId: userId,
+      newData: { reason, expiresAt },
+    });
     logger.info("[USERS] account action", {
       action: "users.ban",
       actorUserId: context.userId,
