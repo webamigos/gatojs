@@ -1404,6 +1404,16 @@ describe("runCommand: result and events", () => {
 
     expect(result).toEqual(FAILURE_RESULT);
     expect(received).toEqual([]);
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    const [message, details] = mockLogger.error.mock.calls[0] as [
+      string,
+      { err: Error },
+    ];
+    expect(message).toBe(FAILURE);
+    expect(details.err).toBeInstanceOf(CommandError);
+    expect(details.err.message).toBe(
+      "command probe.silent does not declare event users.invitation-canceled",
+    );
   });
 
   it("a declared emit followed by an undeclared one emits nothing", async () => {
