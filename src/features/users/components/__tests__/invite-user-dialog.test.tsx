@@ -48,7 +48,7 @@ const OWNER: AccessContext = {
 function renderDialog() {
   return render(
     <TestIntlProvider locale="pl" messages={usersMessages}>
-      <InviteUserDialog viewer={OWNER} />
+      <InviteUserDialog viewer={OWNER} roles={["admin", "member"]} />
     </TestIntlProvider>,
   );
 }
@@ -61,7 +61,7 @@ function renderDialogInServiceMode(active: boolean) {
         organizationId="org-7"
         organizationName="Acme Sp. z o.o."
       >
-        <InviteUserDialog viewer={OWNER} />
+        <InviteUserDialog viewer={OWNER} roles={["admin", "member"]} />
       </ServiceModeProvider>
     </TestIntlProvider>,
   );
@@ -154,7 +154,7 @@ describe("InviteUserDialog", () => {
     );
     await user.click(
       await within(document.body).findByRole("option", {
-        name: "Administrator organizacji",
+        name: "Administrator",
       }),
     );
     await user.click(

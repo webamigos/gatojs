@@ -14,6 +14,7 @@ import {
 import type { UserAccountListItem } from "../contracts/user-account.types";
 import { UserAccountActions } from "./user-account-actions";
 import { UserStatusBadge } from "./user-status-badge";
+import { OrganizationRoleCell } from "./organization-role-cell";
 
 const ROLE_BADGES: Record<
   UserRole,
@@ -35,6 +36,7 @@ export interface UserAccountViewer {
   orgRole: OrgRole | null;
   multiOrg: boolean;
   impersonating?: boolean;
+  assignableOrganizationRoles?: readonly string[];
 }
 
 export function buildUserAccountColumns(
@@ -96,6 +98,21 @@ export function buildUserAccountColumns(
             style: "date",
           })}
         </span>
+      ),
+    },
+    {
+      id: "organizationRole",
+      accessorFn: (row) => row.organizationRole ?? "",
+      header: t("role-label"),
+      meta: { label: t("role-label") },
+      cell: ({ row }) => (
+        <OrganizationRoleCell
+          userId={row.original.id}
+          userName={row.original.name}
+          organizationRole={row.original.organizationRole}
+          roles={viewer.assignableOrganizationRoles ?? []}
+          disabled={viewer.impersonating === true}
+        />
       ),
     },
     ...contributedColumns,

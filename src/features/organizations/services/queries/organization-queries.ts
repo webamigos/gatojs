@@ -2,6 +2,11 @@ import { prisma } from "@/shared/lib/prisma";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { isSuspended } from "@/shared/lib/auth/account-status";
 import type { OrgRole } from "@/shared/lib/auth/roles";
+import { roleCatalog } from "@/shared/lib/auth/project-roles";
+import {
+  assignableRoles,
+  type RoleAssignmentActor,
+} from "@/shared/lib/auth/role-assignment";
 import type {
   OrganizationInvitationRow,
   OrganizationMemberRow,
@@ -13,10 +18,23 @@ export interface OrganizationMembersData {
   currentRole: OrgRole;
   members: OrganizationMemberRow[];
   invitations: OrganizationInvitationRow[];
+  inviteRoles: string[];
+}
+
+function rolesAssignableTo(
+  actor: RoleAssignmentActor,
+  targetCurrentRole: string | null,
+): string[] {
+  return assignableRoles({ catalog: roleCatalog, actor, targetCurrentRole });
 }
 
 export async function getOrganizationMembersQuery(): Promise<OrganizationMembersData> {
-  const { userId, organizationId, orgRole } = await getOrgContext();
+  const { userId, organizationId, orgRole, memberRole, userRole } =
+    await getOrgContext();
+  const actor: RoleAssignmentActor = {
+    userRole,
+    memberRole: memberRole ?? null,
+  };
 
   const organization = await prisma.organization.findUniqueOrThrow({
     where: { id: organizationId },
@@ -64,6 +82,8 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
       email: member.user.email,
       role: member.role,
       suspended: isSuspended(member.user, now),
+      assignableRoles:
+        member.user.id === userId ? [] : rolesAssignableTo(actor, member.role),
     })),
     invitations: organization.invitations.map((invitation) => ({
       id: invitation.id,
@@ -72,5 +92,6 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
       status: invitation.status,
       expiresAt: invitation.expiresAt?.toISOString() ?? null,
     })),
+    inviteRoles: rolesAssignableTo(actor, null),
   };
 }

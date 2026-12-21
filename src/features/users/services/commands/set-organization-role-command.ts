@@ -10,7 +10,7 @@ import type { OperationResult } from "@/shared/types/common";
 import type { UsersErrorCode } from "../../contracts/error-codes";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { setOrganizationRoleSchema } from "../../contracts/user-account.schemas";
-import { storedRoleIncludesOwner } from "@/shared/lib/auth/role-assignment";
+import { storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
 import { globalAdminMayAssign } from "../../contracts/organization-role-rule";
 
 type SetOrganizationRoleResult = OperationResult<{

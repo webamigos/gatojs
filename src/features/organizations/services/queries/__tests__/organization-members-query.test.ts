@@ -15,6 +15,12 @@ vi.mock("@/shared/lib/prisma", () => ({
 vi.mock("@/shared/lib/auth/org-context", () => ({
   getOrgContext: () => mockGetOrgContext(),
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/modules.data.generated", async () => ({
+  modules: (
+    await import("@/test/fixtures/organization-roles")
+  ).coreModulesUnder({}),
+}));
 
 import { getOrganizationMembersQuery } from "../organization-queries";
 
@@ -39,6 +45,8 @@ describe("getOrganizationMembersQuery", () => {
       userId: "owner-1",
       organizationId: "org-1",
       orgRole: "owner",
+      memberRole: "owner",
+      userRole: "user",
     });
   });
 
@@ -62,7 +70,7 @@ describe("getOrganizationMembersQuery", () => {
     });
   });
 
-  it("indefinitely banned member is suspended and the row has exactly the old fields plus the flag", async () => {
+  it("indefinitely banned member is suspended and the row has exactly the old fields plus the flag and the roles the owner may assign", async () => {
     mockFindUniqueOrThrow.mockResolvedValue(
       organizationWith({ banned: true, banExpires: null }),
     );
@@ -77,6 +85,7 @@ describe("getOrganizationMembersQuery", () => {
         email: "jan@acme.pl",
         role: "member",
         suspended: true,
+        assignableRoles: ["admin", "member"],
       },
     ]);
   });

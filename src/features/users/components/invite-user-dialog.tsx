@@ -29,22 +29,31 @@ import {
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import { overridable } from "@/shared/lib/modules/overridable";
+import { useRoleLabel } from "@/features/organizations/components/use-role-label";
+import { defaultInviteRole } from "@/features/organizations/components/role-label";
 import { inviteUserCommand } from "../services/commands/invite-user-command";
 import {
-  inviteUserSchema,
-  type InviteUserValues,
-} from "../contracts/user-account.schemas";
+  inviteUserFormSchema,
+  type InviteUserFormValues,
+} from "../contracts/invite-user-form.schemas";
 
-type InviteUserFormValues = z.input<typeof inviteUserSchema>;
+type InviteUserFormInput = z.input<typeof inviteUserFormSchema>;
 
-export type InviteUserDialogProps = Record<never, never>;
+export interface InviteUserDialogProps {
+  roles?: string[];
+}
 
-export function InviteUserDialogBase() {
+const DEFAULT_ROLES: string[] = [ORG_ROLES.ADMIN, ORG_ROLES.MEMBER];
+
+export function InviteUserDialogBase({
+  roles = DEFAULT_ROLES,
+}: InviteUserDialogProps) {
   const router = useRouter();
   const t = useTranslations("users");
   const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const serviceModeAction = useServiceModeAction();
+  const labelOf = useRoleLabel();
 
   const {
     register,
@@ -52,9 +61,9 @@ export function InviteUserDialogBase() {
     control,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<InviteUserFormValues, unknown, InviteUserValues>({
-    resolver: zodResolver(inviteUserSchema),
-    defaultValues: { name: "", email: "", role: ORG_ROLES.MEMBER },
+  } = useForm<InviteUserFormInput, unknown, InviteUserFormValues>({
+    resolver: zodResolver(inviteUserFormSchema),
+    defaultValues: { name: "", email: "", role: defaultInviteRole(roles) },
   });
 
   function handleOpenChange(next: boolean) {
@@ -64,7 +73,7 @@ export function InviteUserDialogBase() {
     setOpen(next);
   }
 
-  async function onSubmit(values: InviteUserValues) {
+  async function onSubmit(values: InviteUserFormValues) {
     const result = await serviceModeAction.run(inviteUserCommand, values);
     if (result === null) {
       return;
@@ -147,25 +156,20 @@ export function InviteUserDialogBase() {
                       <SelectTrigger id="invite-user-role" className="w-full">
                         <SelectValue>
                           {(value: string | undefined) =>
-                            value === ORG_ROLES.ADMIN
-                              ? t("org-role-admin")
-                              : t("org-role-member")
+                            labelOf(value ?? defaultInviteRole(roles))
                           }
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem
-                          value={ORG_ROLES.MEMBER}
-                          label={t("org-role-member")}
-                        >
-                          {t("org-role-member")}
-                        </SelectItem>
-                        <SelectItem
-                          value={ORG_ROLES.ADMIN}
-                          label={t("org-role-admin")}
-                        >
-                          {t("org-role-admin")}
-                        </SelectItem>
+                        {roles.map((role) => (
+                          <SelectItem
+                            key={role}
+                            value={role}
+                            label={labelOf(role)}
+                          >
+                            {labelOf(role)}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   )}

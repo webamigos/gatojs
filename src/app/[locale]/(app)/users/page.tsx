@@ -2,6 +2,8 @@ import { setRequestLocale } from "next-intl/server";
 import { env } from "@/env";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
+import { roleCatalog } from "@/shared/lib/auth/project-roles";
+import { assignableRoles } from "@/shared/lib/auth/role-assignment";
 import { UsersManager } from "@/features/users/components/users-manager";
 import { getUserAccountsQuery } from "@/features/users/services/queries/user-account-queries";
 import { OrganizationMembers } from "@/features/organizations/components/organization-members";
@@ -15,8 +17,14 @@ export default async function UsersPage({ params }: UsersPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const { userId, userRole, organizationId, orgRole, impersonatedBy } =
-    await requireModuleAccess("users");
+  const {
+    userId,
+    userRole,
+    organizationId,
+    orgRole,
+    memberRole,
+    impersonatedBy,
+  } = await requireModuleAccess("users");
 
   if (isGlobalAdmin(userRole)) {
     const users = await getUserAccountsQuery();
@@ -30,6 +38,11 @@ export default async function UsersPage({ params }: UsersPageProps) {
         currentOrgRole={orgRole}
         multiOrg={env.MULTI_ORG}
         impersonating={impersonatedBy !== null}
+        roles={assignableRoles({
+          catalog: roleCatalog,
+          actor: { userRole, memberRole: memberRole ?? null },
+          targetCurrentRole: null,
+        })}
       />
     );
   }
@@ -42,6 +55,7 @@ export default async function UsersPage({ params }: UsersPageProps) {
       currentRole={data.currentRole}
       members={data.members}
       invitations={data.invitations}
+      inviteRoles={data.inviteRoles}
     />
   );
 }
