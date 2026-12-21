@@ -175,10 +175,16 @@ function ModuleCard({ module, t }: { module: ModuleSnapshot; t: Translate }) {
           <ul className="space-y-0.5 text-xs">
             {module.permissions.map((permission) => (
               <li key={permission.key} className="font-mono">
-                {t("permissionItem", {
-                  key: permission.key,
-                  roles: permission.defaultRoles.join(", "),
-                })}
+                {permission.grantedBy.length > 0
+                  ? t("permissionGrantedItem", {
+                      key: permission.key,
+                      roles: permission.defaultRoles.join(", "),
+                      granted: permission.grantedBy.join(", "),
+                    })
+                  : t("permissionItem", {
+                      key: permission.key,
+                      roles: permission.defaultRoles.join(", "),
+                    })}
               </li>
             ))}
           </ul>
@@ -232,6 +238,24 @@ function SnapshotView({
           <ModuleCard key={module.key} module={module} t={t} />
         ))}
       </ul>
+      {snapshot.organizationRoles.length > 0 && (
+        <Section title={t("sections.organizationRoles")}>
+          <ul className="space-y-0.5 text-xs">
+            {snapshot.organizationRoles.map((role) => (
+              <li key={role.name} className="font-mono">
+                {t("roleItem", {
+                  name: role.name,
+                  base: role.base,
+                  permissions:
+                    role.permissions.length === 0
+                      ? t("none")
+                      : role.permissions.join(", "),
+                })}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

@@ -18,7 +18,7 @@ export interface ModuleSnapshot {
   events: string[];
   subscribes: { event: string; id: string }[];
   slots: SlotSnapshot[];
-  permissions: { key: string; defaultRoles: string[] }[];
+  permissions: { key: string; defaultRoles: string[]; grantedBy: string[] }[];
   env: { name: string; present: boolean }[];
 }
 
@@ -26,6 +26,13 @@ export interface SlotSnapshot {
   slot: string;
   id: string;
   priority: number;
+}
+
+export interface OrganizationRoleSnapshot {
+  name: string;
+  base: string;
+  permissions: string[];
+  ownerOnly: boolean;
 }
 
 export type SnapshotHint =
@@ -58,6 +65,7 @@ export interface DevtoolsSnapshot {
     database: boolean;
   };
   modules: ModuleSnapshot[];
+  organizationRoles: OrganizationRoleSnapshot[];
   hints: SnapshotHint[];
 }
 
