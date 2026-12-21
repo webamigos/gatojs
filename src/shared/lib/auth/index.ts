@@ -48,6 +48,9 @@ import { eventsPlugin } from "./events-plugin";
 import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
+import { joinUndeclaredInvitationRoleAsMember } from "./invitation-role";
+import { betterAuthOrganizationRoles } from "./organization-access";
+import { roleCatalog } from "./project-roles";
 import { profileRulesPlugin } from "./profile-rules-plugin";
 import { readImpersonationStart } from "./impersonation-start-scope";
 import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
@@ -409,6 +412,10 @@ export const auth = betterAuth({
     }),
     organization({
       allowUserToCreateOrganization: async () => env.MULTI_ORG,
+      roles: betterAuthOrganizationRoles(roleCatalog),
+      organizationHooks: {
+        beforeAcceptInvitation: joinUndeclaredInvitationRoleAsMember,
+      },
       schema: {
         organization: {
           additionalFields: {

@@ -46,6 +46,7 @@ const MEMBERS = [
     email: "jan@example.com",
     role: "owner",
     suspended: false,
+    assignableRoles: [],
   },
   {
     memberId: "m-2",
@@ -54,6 +55,7 @@ const MEMBERS = [
     email: "anna@example.com",
     role: "member",
     suspended: false,
+    assignableRoles: ["admin", "member"],
   },
 ];
 
@@ -88,6 +90,7 @@ function renderMembers(
         currentRole="owner"
         members={MEMBERS}
         invitations={INVITATIONS}
+        inviteRoles={["admin", "member"]}
         {...overrides}
       />
     </TestIntlProvider>,
@@ -139,7 +142,12 @@ describe("OrganizationMembers", () => {
   });
 
   it("ukrywa zarządzanie przed zwykłym członkiem", () => {
-    renderMembers({ currentRole: "member", currentUserId: "user-2" });
+    renderMembers({
+      currentRole: "member",
+      currentUserId: "user-2",
+      inviteRoles: [],
+      members: MEMBERS.map((member) => ({ ...member, assignableRoles: [] })),
+    });
 
     expect(screen.queryByText("Zaproś osobę")).not.toBeInTheDocument();
     expect(screen.queryByText("Usuń")).not.toBeInTheDocument();

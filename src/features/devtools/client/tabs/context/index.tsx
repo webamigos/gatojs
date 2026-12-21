@@ -85,7 +85,7 @@ export function ContextTab({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="flex w-full max-w-3xl flex-col gap-4">
       <SnapshotNotice status={status} />
       <Section title={t("latest")}>
         {latest === null ? (
@@ -143,7 +143,7 @@ export function ContextTabRoute() {
   const { status, snapshot } = useSnapshot();
   return (
     <div className="flex flex-col gap-4">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full max-w-3xl">
         <GuardStateBlock />
       </div>
       <ContextTab status={status} snapshot={snapshot} />

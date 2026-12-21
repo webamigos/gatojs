@@ -158,7 +158,7 @@ describe("permissions tab", () => {
     fireEvent.click(row(/uploads\.delete-others/));
     expect(
       within(screen.getByLabelText("Details")).getByText(
-        "Not in the default roles of this permission",
+        "Decided by the default roles of this permission",
       ),
     ).toBeTruthy();
   });
@@ -174,7 +174,7 @@ describe("permissions tab", () => {
     fireEvent.click(row(/uploads\.delete-others/));
     expect(
       within(screen.getByLabelText("Szczegóły")).getByText(
-        "Poza domyślnymi rolami tego uprawnienia",
+        "Decydują domyślne role tego uprawnienia",
       ),
     ).toBeTruthy();
   });

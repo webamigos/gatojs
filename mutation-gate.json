@@ -47,13 +47,6 @@
     {
       "file": "src/features/organizations/services/queries/organization-queries.ts",
       "mutator": "ObjectLiteral",
-      "original": "{ select: { id: true, name: true, email: true } }",
-      "replacement": "{}",
-      "reason": "equivalent: the query result is only checked for null/presence, the selected fields do not affect behavior"
-    },
-    {
-      "file": "src/features/organizations/services/queries/organization-queries.ts",
-      "mutator": "ObjectLiteral",
       "original": "{ createdAt: \"desc\" }",
       "replacement": "{}",
       "reason": "UI list display order; the spec does not define an order"

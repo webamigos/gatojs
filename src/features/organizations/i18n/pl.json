@@ -15,7 +15,9 @@
     "admin": "Administrator",
     "member": "Członek"
   },
+  "role-unknown": "{role} (usunięta rola, działa jak Członek)",
   "remove": "Usuń",
+  "role-of": "Rola: {name}",
   "remove-confirm": "Usunąć {name} z organizacji?",
   "invite-title": "Zaproś osobę",
   "invite-email": "Email",

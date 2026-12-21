@@ -89,20 +89,29 @@ export interface ContextEntryData {
   userId: string | null;
   organizationId: string | null;
   orgRole: string | null;
+  memberRole: string | null;
+  roleKnown: boolean;
   userRole: string | null;
   serviceMode: boolean;
 }
 
 export interface PermissionEntryData {
   source:
-    "can" | "canAccessModule" | "requireModuleAccess" | "checkModuleAccess";
+    | "can"
+    | "canAccessModule"
+    | "requireModuleAccess"
+    | "checkModuleAccess"
+    | "requirePermission"
+    | "checkPermission";
   key: string;
   userRole: string;
   orgRole: string | null;
+  memberRole: string | null;
   allowed: boolean;
   reason:
     | "global-admin"
     | "default-roles"
+    | "role-grant"
     | "no-org-role"
     | "module-public"
     | "module-roles"

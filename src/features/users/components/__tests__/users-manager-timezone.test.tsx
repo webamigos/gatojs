@@ -33,6 +33,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/set-organization-role-command", () => ({
+  setOrganizationRoleCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/invite-user-command", () => ({
   inviteUserCommand: vi.fn(),
 }));
@@ -51,6 +54,7 @@ const USER: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 function renderIn(timezone: string) {
@@ -66,6 +70,7 @@ function renderIn(timezone: string) {
           organizationId="org-1"
           currentOrgRole="member"
           multiOrg={false}
+          roles={["admin", "member"]}
         />
       </TimezoneProvider>
     </TestIntlProvider>,

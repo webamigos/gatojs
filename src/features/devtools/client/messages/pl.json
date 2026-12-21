@@ -110,9 +110,11 @@
       "hint": "Sprawdzenia pojawiają się tutaj, gdy aplikacja pyta, czy ktoś może coś zrobić."
     },
     "reasonLabel": "Powód",
+    "memberRoleLabel": "Rola członka",
     "reason": {
       "global-admin": "Administrator globalny",
-      "default-roles": "Poza domyślnymi rolami tego uprawnienia",
+      "default-roles": "Decydują domyślne role tego uprawnienia",
+      "role-grant": "Nadane przez rolę członka",
       "no-org-role": "Użytkownik nie ma roli w organizacji",
       "module-public": "Moduł jest publiczny",
       "module-roles": "Decydują role dopuszczone w module",
@@ -247,12 +249,15 @@
       "events": "Zdarzenia",
       "slots": "Sloty",
       "permissions": "Uprawnienia",
-      "env": "Środowisko"
+      "env": "Środowisko",
+      "organizationRoles": "Role w organizacji"
     },
     "access": "Dostęp: {access}",
     "slotItem": "{slot} · {id} (priorytet {priority})",
     "subscriberItem": "{event} · {id}",
     "permissionItem": "{key} · {roles}",
+    "permissionGrantedItem": "{key} · {roles} + {granted}",
+    "roleItem": "{name} (na bazie {base}): {permissions}",
     "none": "brak"
   },
   "slots": {

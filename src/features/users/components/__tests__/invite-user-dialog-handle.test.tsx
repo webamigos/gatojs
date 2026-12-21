@@ -65,7 +65,7 @@ function register(
 function renderDialog(viewer: AccessContext = OWNER) {
   return render(
     <TestIntlProvider locale="pl" messages={usersMessages}>
-      <InviteUserDialog viewer={viewer} />
+      <InviteUserDialog viewer={viewer} roles={["admin", "member"]} />
     </TestIntlProvider>,
   );
 }
@@ -96,12 +96,17 @@ describe("InviteUserDialog behind the users.invite-dialog handle", () => {
 
   it("a wrapper gets InviteUserDialogBase as Base and renders the core button inside it", async () => {
     const seenBase = vi.fn();
-    function Wrapper({ Base }: { Base: ComponentType }) {
+    function Wrapper({
+      Base,
+      ...props
+    }: {
+      Base: ComponentType<Record<string, unknown>>;
+    }) {
       seenBase(Base);
       return (
         <section data-testid="wrapper">
           <p>crm hint</p>
-          <Base />
+          <Base {...props} />
         </section>
       );
     }
@@ -133,7 +138,7 @@ describe("InviteUserDialog behind the users.invite-dialog handle", () => {
     expect(screen.queryByRole("button", INVITE_BUTTON)).not.toBeInTheDocument();
   });
 
-  it("the replacement receives no props: viewer stays with the handle", async () => {
+  it("the replacement receives only the roles: viewer stays with the handle", async () => {
     const seen = vi.fn();
     function Replacement(props: Record<string, unknown>) {
       seen(props);
@@ -146,6 +151,6 @@ describe("InviteUserDialog behind the users.invite-dialog handle", () => {
     );
     renderDialog(OWNER);
     expect(await screen.findByText("crm invite")).toBeInTheDocument();
-    expect(seen.mock.lastCall?.[0]).toEqual({});
+    expect(seen.mock.lastCall?.[0]).toEqual({ roles: ["admin", "member"] });
   });
 });

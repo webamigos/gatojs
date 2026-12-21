@@ -81,7 +81,8 @@
       "membership-limit": "Osiągnięto limit członków organizacji",
       "member-remove-forbidden": "Nie możesz usunąć tego członka",
       "last-owner": "Nie możesz opuścić organizacji jako jedyny właściciel",
-      "invalid-role": "Nieprawidłowa rola w organizacji"
+      "invalid-role": "Nieprawidłowa rola w organizacji",
+      "role-not-assignable": "Nie możesz nadać tej roli"
     }
   },
   "mail": {

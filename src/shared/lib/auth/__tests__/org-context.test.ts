@@ -97,6 +97,7 @@ describe("getOrgContext", () => {
     await expect(getOrgContext()).resolves.toMatchObject({
       organizationId: "org-1",
       orgRole: "member",
+      memberRole: "member",
     });
     expect(mockGetSession).toHaveBeenCalledTimes(1);
     expect(mockGetSession).toHaveBeenCalledWith(
@@ -135,6 +136,7 @@ describe("getOrgContext", () => {
       userId: "u1",
       organizationId: "org-2",
       orgRole: "member",
+      memberRole: "member",
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
@@ -185,6 +187,7 @@ describe("getOrgContext", () => {
       userId: "u1",
       organizationId: "org-1",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "admin",
       serviceMode: false,
       timezone: "UTC",
@@ -205,6 +208,7 @@ describe("getOrgContext", () => {
 
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "member",
+      memberRole: "customer_experience",
       userRole: "user",
     });
   });
@@ -250,6 +254,7 @@ describe("getOrgContext superadmina", () => {
       userId: "sa-1",
       organizationId: "org-2",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
@@ -272,6 +277,7 @@ describe("getOrgContext superadmina", () => {
       userId: "sa-1",
       organizationId: "org-1",
       orgRole: "member",
+      memberRole: "member",
       userRole: "superadmin",
       serviceMode: false,
       timezone: "UTC",
@@ -288,6 +294,7 @@ describe("getOrgContext superadmina", () => {
 
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "owner",
+      memberRole: "owner",
       serviceMode: false,
       timezone: "UTC",
       impersonatedBy: null,
@@ -355,6 +362,7 @@ describe("getOrgContext superadmina", () => {
       userId: "sa-1",
       organizationId: "org-2",
       orgRole: "owner",
+      memberRole: "owner",
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
@@ -397,6 +405,7 @@ describe("getOrgContext superadmina", () => {
     await expect(getOrgContext()).resolves.toMatchObject({
       organizationId: "org-2",
       orgRole: "owner",
+      memberRole: "owner",
       serviceMode: true,
       timezone: "UTC",
       impersonatedBy: null,

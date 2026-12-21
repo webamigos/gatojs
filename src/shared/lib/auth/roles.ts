@@ -33,3 +33,7 @@ export function toUserRole(role: unknown): UserRole {
 export function isGlobalAdmin(role: unknown): boolean {
   return role === USER_ROLES.ADMIN || role === USER_ROLES.SUPERADMIN;
 }
+
+export function storedRoleIncludesOwner(stored: string): boolean {
+  return stored.split(",").some((part) => part.trim() === ORG_ROLES.OWNER);
+}

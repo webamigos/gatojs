@@ -110,7 +110,7 @@ Total: about 13 working days for one developer with review; with two lanes about
 
 ## T1. Role catalog and `organizationRoles` config check
 
-**Branch:** `feat/rbac-t1-catalog` · Depends on: none · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t1-catalog` · Depends on: none · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: every other task asks the same questions (which roles exist, what each may do, what a stored name means). One pure catalog answers them, and the config check stops a bad declaration before the app starts. Spec D2, D3, D4, D5, D6, D11, D15.
 
@@ -165,6 +165,8 @@ Config check (`role-config.test.ts`, and one `gatoConfigProblems` test proving t
 21. `modules.users.access.multiOrgRoles: ["office-admin"]` -> `modules.users.access.multiOrgRoles: office-admin is not a built-in role; module access uses built-in roles and a custom role passes through its base`.
 22. A test module `invoices` declaring `Invoices.Issue` -> `modules invoices: permission key Invoices.Issue is not <resource>.<action> in lowercase kebab-case`.
 23. Modules `billing` and `invoices` both declaring `invoices.*` keys -> `permission resource invoices is declared by more than one module: billing, invoices`.
+24a. `accountant.ownerOnly: "true"` (cast) or `false` -> `organizationRoles.accountant.ownerOnly: must be true or left out` (security review: a non-boolean would otherwise act as "not owner-only").
+24b. `project-roles.ts`: `roleNames(roleCatalog)` starts with `["owner", "admin", "member"]` and `isDeclaredRole(roleCatalog, "owner")` is `true`; built-in roles have `ownerOnly: false`.
 24. `applyGatoConfig(<shipped modules>, <config with problem 12>)` -> throws `GatoConfigError` whose `problems` contain the literal of behavior 12.
 
 ### Mutations to kill
@@ -180,6 +182,8 @@ Config check (`role-config.test.ts`, and one `gatoConfigProblems` test proving t
 - Role name check in overrides removed -> behavior 20.
 - Resource ownership check removed -> behavior 23.
 
+Implementation notes (review round): `ProjectGatoConfig.organizationRoles[*].permissions` accepts `PermissionKey` or any string (an existing test passes a `GatoConfig` to `defineGatoConfig`), so an unknown key is caught by the config check at startup, not by the compiler. An undeclared stored role resolves to base `member` (`resolveMemberRole`) while `rolePermissions(catalog, <undeclared>)` is empty: T2 must use the resolved base (member's permissions), and pin it with a test.
+
 Done when: behaviors pass, `npm run verify` is green, no other module changes behavior (the existing `can-gato-config.test.ts` and `access-matrix.test.ts` pass unchanged).
 
 How to verify yourself: add F to `src/gato.config.ts` locally, run `npm run dev`, then break one name and see the `Invalid src/gato.config.ts` message; revert.
@@ -188,7 +192,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/shared/lib/auth/role
 
 ## T2. `memberRole` in the context and custom grants in `can()`
 
-**Branch:** `feat/rbac-t2-can` · Depends on: T1 · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t2-can` · Depends on: T1 · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: a member's custom grants must reach every check that already exists (`can()` in commands, navigation, pages), and an undeclared stored role must never act as more than `member`. Spec D3, D7, D8, D16.
 
@@ -239,11 +243,13 @@ Done when: behaviors pass; every existing test in `src/shared/lib/auth/__tests__
 
 How to verify yourself: with F in `src/gato.config.ts`, set a member's `role` to `accountant` in the database (`npx prisma studio`), sign in as them, open the dev console "Context" and "Permissions" tabs.
 
+Implementation notes (owner decision 2026-12-20): `OrgContext.memberRole` is optional in the type (`memberRole?: string`) for backward compatibility with project code and tests that build a context by hand; `getOrgContext()` always sets it (the resolved name, `"owner"` in service mode), and a context without it behaves in `can()` exactly as before.
+
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- src/shared/lib/auth/org-context.ts,src/shared/lib/auth/permissions.ts`; the `gato-code-review` skill.
 
 ## T3. Custom role names through events, sign-up and invitations
 
-**Branch:** `feat/rbac-t3-events` · Depends on: T1 · Status: todo · Size: M · Who: senior · Estimate: 1 day
+**Branch:** `feat/rbac-t3-events` · Depends on: T1 · Status: done · Size: M · Who: senior · Estimate: 1 day
 
 Why: today a custom role would fail every member event (the schemas allow three values) and an invitation with a custom role would join as `member` (`toOrgRole` in `signup-membership.ts`). Spec D12, D14.
 
@@ -254,6 +260,8 @@ Seams:
 - `src/shared/lib/events/core-events.ts`: `role` fields of `organizations.member-added`, `organizations.member-removed`, `organizations.member-role-changed` and `users.invited` -> `z.string().refine((value) => isDeclaredRole(roleCatalog, value))`; `previousRole` -> `z.string().max(64)` (it may be a removed role, a legacy value or an empty stored value: T1 resolves an empty stored role to an undeclared role that acts as `member`, and such a member can still be changed). Worker-safe: `project-roles.ts` imports only data.
 - `src/shared/lib/auth/organization-events.ts`: `unvalidatedRole(role: string): string` (comment stays a `// WHY:` about the bus validating).
 - `src/features/organizations/services/signup-membership.ts`: the invitation role is kept when `isDeclaredRole(roleCatalog, invitation.role)`, else `"member"`; the membership type's `role` becomes `string`.
+- Accept path (review round 2026-12-20, spec D12): better-auth's accept (`acceptInvitationCommand` and the `/organization/accept-invitation` endpoint) copies `invitation.role` into the member row; a role that is not declared when the invitation is used must join as `member`, like sign-up. Seam: a better-auth `before` hook on `/organization/accept-invitation` or `organizationHooks.beforeAcceptInvitation` in core auth code that rewrites an undeclared invitation role to `"member"` (implementer picks the one better-auth 1.7 supports; no Gato file edit without the extension-point rules).
+- `organizations.member-removed.role` (review round 2026-12-20): describes the stored role being removed, which may be undeclared (removed role, legacy value, `""`), so it follows the `previousRole` rule (any string of at most 64 characters), not the declared-role `refine`; spec D14 amended accordingly.
 - `src/features/organizations/services/commands/member-commands.ts`: `joinOrganizationCommand(input: { userId: string; organizationId: string; role: string; invitationId?: string })`.
 
 ### Behaviors
@@ -272,6 +280,9 @@ Under F unless stated:
 10. Isolation: accepting an invitation of organization A creates no member row in organization B and the event's origin has organization A's id.
 11. Stored role `""`, role change to `"member"`: `emitEvent(origin, "organizations.member-role-changed", { memberId, userId, previousRole: "", role: "member" })` -> delivered with `previousRole: ""`; `previousRole` of 65 characters -> rejected (`rejected: "invalid-payload"`).
 
+12. Integration: an existing user accepts an invitation with `role: "gone"` (undeclared under F) through `acceptInvitationCommand` -> member row `role: "member"`; `organizations.member-added` is delivered with `role: "member"` (not rejected).
+13. `emitEvent(origin, "organizations.member-removed", { memberId, userId, role: "gone" })` -> delivered; `role: ""` -> delivered; `role` of 65 characters -> rejected with `invalid-payload`; `organizations.member-added` with `role: "gone"` -> still rejected.
+
 ### Mutations to kill
 
 - `role` schema left as the three-value enum -> behavior 1.
@@ -279,6 +290,8 @@ Under F unless stated:
 - `.min(1)` restored on `previousRole` -> behavior 11; `.max(64)` removed -> behavior 11.
 - `refine` removed (any string accepted) -> behavior 3.
 - `signup-membership` keeping an undeclared role -> behavior 7; still using `toOrgRole` -> behavior 6.
+- the accept-path rewrite removed (undeclared role kept) -> behavior 12; rewrite applied to declared roles too (always `member`) -> behavior 8.
+- `member-removed.role` left on the declared-role `refine` -> behavior 13; `.max(64)` removed there -> behavior 13.
 
 Done when: behaviors pass; the audit log subscriber tests (`src/features/audit-logs/`) pass unchanged; `npm run verify` and `npm run test:integration` are green.
 
@@ -288,7 +301,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T4. Assignment rule and better-auth roles
 
-**Branch:** `feat/rbac-t4-assignment` · Depends on: T1, T3 · Status: todo · Size: L · Who: senior · Estimate: 2 days
+**Branch:** `feat/rbac-t4-assignment` · Depends on: T1, T3 · Status: done · Size: L · Who: senior · Estimate: 2 days
 
 Why: better-auth refuses unknown role names, and when it accepts them it has no rule against an admin granting a role with more permissions than the admin has. One rule must decide every assignment, before better-auth writes. Spec D9, D10.
 
@@ -342,6 +355,16 @@ better-auth endpoints (integration, real `auth.api`, `MULTI_ORG=true`, F):
 24. Owner calls update-member-role `{ memberId: M, role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; M's row still `"member"`; no event. Owner calls invite-member `{ email: "new@example.com", role: "owner" }` -> 403 `ROLE_NOT_ASSIGNABLE`; no invitation row. Same with no config (a change: better-auth alone lets an owner grant `owner`).
 23. `authErrorMessageKey({ code: "ROLE_NOT_ASSIGNABLE" })` -> `"core.auth-errors.role-not-assignable"`; the message renders `You cannot assign this role` (`pl`: `Nie możesz nadać tej roli`).
 
+Review round (2026-12-21, security review and test review):
+
+- Missing session: the guard refuses with 401 itself (fail closed) instead of leaving the request to better-auth; behaviors and tests that pinned the pass-through change accordingly.
+- `invite-member` with `resend: true`: better-auth renews the existing invitation with its stored role, so the guard decides on the stored invitation's role as well (refuse when either is not assignable by the actor).
+- `organizationId` in the body: `""` and `null` fall back to the active organization (better-auth's `||`); any non-string (number, object) is refused with 403 `ROLE_NOT_ASSIGNABLE`.
+- Unreachable branches removed: the `INVALID_ORGANIZATION_ROLE` case after `decideRoleAssignment` (undeclared roles are refused earlier with the same catalog) and the separate empty-`memberId` check (the scoped lookup finds no member and refuses the same way).
+- A catalog where `member` holds a permission `admin` lacks (allowed: module `defaultRoles: ["member"]`): an admin inviting (no target) as `admin` is allowed; `assignableRoles` lists it.
+- Accepted and documented, not fixed (T9): the guard reads roles and better-auth writes afterwards without a conditional update, so a concurrent change by an owner within that window can be overwritten.
+- Requirement for T6: `users.set-organization-role` writes through Prisma, so the rule is the only check there; a stored role list containing `owner` (for example `"owner,member"` or `"member, owner"`) counts as owner (never touched).
+
 ### Mutations to kill
 
 - Subset test inverted or replaced by "base is admin" -> behaviors 2, 6.
@@ -363,7 +386,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T5. `requirePermission`, `checkPermission` and navigation
 
-**Branch:** `feat/rbac-t5-require-permission` · Depends on: T2 · Status: todo · Size: S · Who: senior with junior pairing · Estimate: 1 day
+**Branch:** `feat/rbac-t5-require-permission` · Depends on: T2 · Status: done · Size: S · Who: senior with junior pairing · Estimate: 1 day
 
 Why: a page that only accountants may open needs a guard in one call; the sidebar must show the item exactly when the guard lets the user in. Spec D6.
 
@@ -404,7 +427,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/shared/lib/auth/requ
 
 ## T6. Organization role in the users panel commands
 
-**Branch:** `feat/rbac-t6-users-commands` · Depends on: T3, T4 · Status: todo · Size: M · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/rbac-t6-users-commands` · Depends on: T3, T4 · Status: done · Size: M · Who: senior · Estimate: 1.5 days
 
 Why: with `MULTI_ORG=false` (the default) nothing can change an organization role after the invitation, and global admins can invite only as `admin` or `member`. Spec D9, D13.
 
@@ -446,6 +469,15 @@ Under F, actor a global admin with active organization A, user U a `member` of A
 - Event emitted for an unchanged role -> behavior 6.
 - `access` changed to `"member"` -> behavior 7.
 
+Review round (2026-12-21, test review and security review):
+
+- Race between read and write: the update is conditional on the role it read (`updateMany` with `id`, `organizationId`, `role`); when the row changed in between (for example it became `owner`), the command returns `users.set-organization-role-failed`, the row keeps the new value and no event is emitted.
+- Success refreshes `/users` (`revalidatePath("/users")`); a refusal does not.
+- A stored role longer than 64 characters (a legacy or hand-edited row) is refused before any write with `users.set-organization-role-failed`; row unchanged; no event (the event schema caps `previousRole` at 64, so a write would commit and the emit would fail).
+- The owner-list check moves into the rule: `decideRoleAssignment` and `assignableRoles` treat a target current role whose comma list contains `owner` (any whitespace, for example `"owner,member"`, `"member, owner"`) exactly like `owner`: refused for global admins and admin-based actors (`assignableRoles` = `[]`), while an organization owner may change it as they may change another owner today (matches better-auth); so every caller of the rule is protected, not only this command.
+- The assignment check in `users.invite` `run` is removed: the schema refine applies the same rule with the same catalog, `runCommand` re-parses after before-hooks, and `global-admin` access limits the actor to admin/superadmin, which the rule treats the same; the branch was unreachable (equivalent mutants). The schema refine is the one path.
+- Documented in T9, not changed: a global admin may change a superadmin's organization role and their own organization role (spec D13; organization roles are outside `ADMIN_TARGET_PATHS`).
+
 Done when: behaviors pass; the server-entrypoints architecture test passes without new exceptions; `npm run verify` and `npm run test:integration` are green.
 
 How to verify yourself: `npm run dev` (single organization) with F, sign in as the first admin, open `/users`; after T7 the column is visible; before T7 call the action from a test.
@@ -454,7 +486,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T7. Role pickers and labels in the UI
 
-**Branch:** `feat/rbac-t7-ui` · Depends on: T4, T6 · Status: todo · Size: M · Who: junior with senior review · Estimate: 1.5 days
+**Branch:** `feat/rbac-t7-ui` · Depends on: T4, T6 · Status: done · Size: M · Who: junior with senior review · Estimate: 1.5 days
 
 Why: the pickers must offer exactly what the server allows (spec D9) and every role must show a translated label (D11).
 
@@ -500,7 +532,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- src/features/organizatio
 
 ## T8. Dev console: role grants and organization roles
 
-**Branch:** `feat/rbac-t8-devtools` · Depends on: T2, T5 · Status: todo · Size: S · Who: junior · Estimate: 0.5 day
+**Branch:** `feat/rbac-t8-devtools` · Depends on: T2, T5 · Status: done · Size: S · Who: junior · Estimate: 0.5 day
 
 Why: "why can this person do that" must be answerable in the dev console (spec D16); today an allowed check shows "Not in the default roles of this permission".
 
@@ -509,7 +541,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/features/devtools/contracts/snapshot.types.ts`: module `permissions: { key: string; defaultRoles: string[]; grantedBy: string[] }[]`; snapshot `organizationRoles: { name: string; base: string; permissions: string[]; ownerOnly: boolean }[]`.
-- `src/features/devtools/services/snapshot.ts`: fills both from `roleCatalog`.
+- `src/features/devtools/services/snapshot.ts`: fills both from the `organizationRoles` declarations (the catalog folds base permissions in).
 - `src/features/devtools/contracts/views/permissions.ts`: `PermissionRowView.memberRole: string | null`.
 - `src/features/devtools/client/tabs/permissions/index.tsx`, `client/tabs/modules/index.tsx`, `client/messages/{en,pl}.json`: keys from the table.
 
@@ -619,7 +651,8 @@ Done when: both PRs are merged; links from `AGENTS.md` resolve.
 | core | 0.76.0 | 0.77.0 (or the next free minor if the user events or webhooks release took it) | role catalog and config checks, `memberRole`, `can()` grants, `requirePermission`, the assignment rule and better-auth roles, event role fields, users panel command and UI, dev console |
 | `packages/gato-cli` | 0.37.0 | 0.38.0 (or next) | the "Permissions" intro text in the catalog generator |
 | `gatoFormat` | 22 | 22 | no generated file changes shape (only a sentence of `EXTENSION_POINTS.md`); T10 confirms with `gato generate` on a project |
-| other modules, `@gatojs/env`, `create-gato-app` | unchanged | unchanged | `uploads` and `organizations` permissions keep their keys; no wizard choice |
+| `packages/create-gato-app` | 0.6.10 | 0.6.11 | pins `gato-cli` 0.38.0 (the pin must equal the workspace `gato-cli` version); no wizard choice |
+| other modules, `@gatojs/env` | unchanged | unchanged | `uploads` and `organizations` permissions keep their keys |
 
 ADRs: ADR-108 (new), ADR-08 and ADR-05 amendments, all in T9.
 

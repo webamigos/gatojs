@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import coreEn from "@/app/messages/en.json";
+import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "@/features/users/i18n/en.json";
 import { TestIntlProvider } from "@/test/intl";
 
@@ -32,6 +33,7 @@ vi.mock("@/features/users/services/queries/user-account-queries", () => ({
       email: "jan@example.com",
       role: "user",
       emailVerified: true,
+      organizationRole: "member",
       createdAt: new Date("2026-01-01T00:00:00Z"),
       suspended: false,
       banReason: null,
@@ -107,7 +109,10 @@ beforeEach(() => {
 async function openAccountMenu(): Promise<(string | null)[]> {
   const page = await UsersPage({ params: Promise.resolve({ locale: "en" }) });
   render(
-    <TestIntlProvider locale="en" messages={{ ...coreEn, users: usersEn }}>
+    <TestIntlProvider
+      locale="en"
+      messages={{ ...coreEn, users: usersEn, organizations: organizationsEn }}
+    >
       {page}
     </TestIntlProvider>,
   );

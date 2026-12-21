@@ -48,6 +48,7 @@ const MEMBERS = [
     email: "jan@example.com",
     role: "owner",
     suspended: false,
+    assignableRoles: [],
   },
   {
     memberId: "m-2",
@@ -57,6 +58,7 @@ const MEMBERS = [
     role: "member",
     suspended: true,
     banReason: "spam",
+    assignableRoles: ["admin", "member"],
   },
 ];
 
@@ -78,6 +80,7 @@ function renderMembers(locale: "pl" | "en") {
         currentRole="owner"
         members={MEMBERS}
         invitations={[]}
+        inviteRoles={["admin", "member"]}
       />
     </TestIntlProvider>,
   );
@@ -132,6 +135,7 @@ describe("OrganizationMembers active members", () => {
             currentRole="owner"
             members={MEMBERS.map((member) => ({ ...member, suspended: false }))}
             invitations={[]}
+            inviteRoles={["admin", "member"]}
           />
         </TestIntlProvider>,
       );

@@ -114,10 +114,10 @@ export function AppSidebar({
   const router = useRouter();
   const { collapsed, setCollapsed, mobileOpen, setMobileOpen } = useSidebar();
   const t = useTranslations();
-  const { userRole, orgRole, multiOrg } = accessContext;
+  const { userRole, orgRole, memberRole, multiOrg } = accessContext;
   const entries = useMemo(
-    () => getNavEntries({ userRole, orgRole, multiOrg }),
-    [userRole, orgRole, multiOrg],
+    () => getNavEntries({ userRole, orgRole, memberRole, multiOrg }),
+    [userRole, orgRole, memberRole, multiOrg],
   );
 
   const [menuOpen, setMenuOpen] = useState(false);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessagesEn from "@/app/messages/en.json";
+import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
 
@@ -20,6 +21,9 @@ vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
 }));
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: vi.fn(),
+}));
+vi.mock("../../services/commands/set-organization-role-command", () => ({
+  setOrganizationRoleCommand: vi.fn(),
 }));
 vi.mock("../../services/commands/invite-user-command", () => ({
   inviteUserCommand: vi.fn(),
@@ -41,7 +45,11 @@ vi.mock("sonner", () => ({
 import { UsersManager } from "../users-manager";
 
 const HINT = "Not available while you act as another user";
-const messages = { ...coreMessagesEn, users: usersEn };
+const messages = {
+  ...coreMessagesEn,
+  users: usersEn,
+  organizations: organizationsEn,
+};
 
 const TARGET: UserAccountListItem = {
   id: "user-1",
@@ -53,6 +61,7 @@ const TARGET: UserAccountListItem = {
   suspended: false,
   banReason: null,
   banExpires: null,
+  organizationRole: null,
 };
 
 function renderManager(impersonating: boolean) {
@@ -66,6 +75,7 @@ function renderManager(impersonating: boolean) {
         organizationId="org-1"
         currentOrgRole="member"
         multiOrg={false}
+        roles={["admin", "member"]}
         impersonating={impersonating}
       />
     </TestIntlProvider>,

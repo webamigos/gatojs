@@ -110,9 +110,11 @@
       "hint": "Checks appear here when the app asks whether someone may do something."
     },
     "reasonLabel": "Reason",
+    "memberRoleLabel": "Member role",
     "reason": {
       "global-admin": "Global administrator",
-      "default-roles": "Not in the default roles of this permission",
+      "default-roles": "Decided by the default roles of this permission",
+      "role-grant": "Granted by the member's role",
       "no-org-role": "The user has no role in the organization",
       "module-public": "The module is public",
       "module-roles": "Decided by the roles allowed in the module",
@@ -247,12 +249,15 @@
       "events": "Events",
       "slots": "Slots",
       "permissions": "Permissions",
-      "env": "Environment"
+      "env": "Environment",
+      "organizationRoles": "Organization roles"
     },
     "access": "Access: {access}",
     "slotItem": "{slot} · {id} (priority {priority})",
     "subscriberItem": "{event} · {id}",
     "permissionItem": "{key} · {roles}",
+    "permissionGrantedItem": "{key} · {roles} + {granted}",
+    "roleItem": "{name} (based on {base}): {permissions}",
     "none": "none"
   },
   "slots": {

@@ -48,6 +48,7 @@ const MEMBERS = [
     email: "jan@example.com",
     role: "owner",
     suspended: false,
+    assignableRoles: [],
   },
   {
     memberId: "m-2",
@@ -56,6 +57,7 @@ const MEMBERS = [
     email: "anna@example.com",
     role: "member",
     suspended: false,
+    assignableRoles: ["admin", "member"],
   },
 ];
 
@@ -85,6 +87,7 @@ function renderMembers(locale: typeof PL) {
         currentRole="owner"
         members={MEMBERS}
         invitations={[]}
+        inviteRoles={["admin", "member"]}
       />
     </TestIntlProvider>,
   );

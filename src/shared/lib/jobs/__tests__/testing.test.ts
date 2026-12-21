@@ -195,6 +195,7 @@ describe("createMemoryJobRuntime: drain", () => {
         userId: "u1",
         organizationId: "org-a",
         orgRole: "owner",
+        memberRole: "owner",
         userRole: "user",
         serviceMode: false,
         timezone: "UTC",

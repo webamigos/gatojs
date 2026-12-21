@@ -53,6 +53,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: mockStart,
 }));
+vi.mock("../../services/commands/set-organization-role-command", () => ({
+  setOrganizationRoleCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/invite-user-command", () => ({
   inviteUserCommand: vi.fn(),
 }));
@@ -60,10 +63,10 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: mockToastError },
 }));
 vi.mock("@/shared/lib/modules/overridable", () => ({
-  overridable: (handle: string, Base: ComponentType) =>
+  overridable: (handle: string, Base: ComponentType<Record<string, unknown>>) =>
     function Overridden(props: Record<string, unknown>) {
       mockOverridableProps(handle, props);
-      return <Base />;
+      return <Base {...props} />;
     },
 }));
 
@@ -94,6 +97,7 @@ function makeUser(
     suspended: false,
     banReason: null,
     banExpires: null,
+    organizationRole: null,
     ...overrides,
   };
 }
@@ -110,6 +114,7 @@ function managerElement(users: UserAccountListItem[], viewer: Viewer) {
         organizationId="org-1"
         currentOrgRole="member"
         multiOrg={false}
+        roles={["admin", "member"]}
       />
     </TestIntlProvider>
   );
@@ -544,13 +549,17 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           organizationId="org-1"
           currentOrgRole="owner"
           multiOrg={true}
+          roles={["admin", "member"]}
         />
       </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "admin", orgRole: "owner", multiOrg: true } },
+      {
+        viewer: { userRole: "admin", orgRole: "owner", multiOrg: true },
+        roles: ["admin", "member"],
+      },
     );
   });
 
@@ -566,13 +575,17 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           organizationId="org-1"
           currentOrgRole={null}
           multiOrg={false}
+          roles={["admin", "member"]}
         />
       </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "superadmin", orgRole: null, multiOrg: false } },
+      {
+        viewer: { userRole: "superadmin", orgRole: null, multiOrg: false },
+        roles: ["admin", "member"],
+      },
     );
   });
 
@@ -588,13 +601,17 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           organizationId="org-1"
           currentOrgRole="member"
           multiOrg={true}
+          roles={["admin", "member"]}
         />
       </TestIntlProvider>,
     );
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "user", orgRole: "member", multiOrg: true } },
+      {
+        viewer: { userRole: "user", orgRole: "member", multiOrg: true },
+        roles: ["admin", "member"],
+      },
     );
   });
 
@@ -614,6 +631,7 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
           organizationId="org-1"
           currentOrgRole={props.currentOrgRole}
           multiOrg={props.multiOrg}
+          roles={["admin", "member"]}
         />
       </TestIntlProvider>
     );
@@ -629,7 +647,10 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     );
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "user", orgRole: "member", multiOrg: false } },
+      {
+        viewer: { userRole: "user", orgRole: "member", multiOrg: false },
+        roles: ["admin", "member"],
+      },
     );
 
     rerender(
@@ -642,7 +663,10 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "user", orgRole: "owner", multiOrg: false } },
+      {
+        viewer: { userRole: "user", orgRole: "owner", multiOrg: false },
+        roles: ["admin", "member"],
+      },
     );
   });
 
@@ -665,7 +689,10 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "admin", orgRole: "member", multiOrg: false } },
+      {
+        viewer: { userRole: "admin", orgRole: "member", multiOrg: false },
+        roles: ["admin", "member"],
+      },
     );
   });
 
@@ -688,7 +715,10 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
 
     expect(mockOverridableProps).toHaveBeenLastCalledWith(
       "users.invite-dialog",
-      { viewer: { userRole: "user", orgRole: "member", multiOrg: true } },
+      {
+        viewer: { userRole: "user", orgRole: "member", multiOrg: true },
+        roles: ["admin", "member"],
+      },
     );
   });
 });

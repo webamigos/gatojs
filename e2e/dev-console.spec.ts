@@ -23,6 +23,10 @@ const OPEN_BUTTON = "[data-gato-devtools-button]";
 const COMMANDS_TAB = tabName("tabs.commands");
 const EVENTS_TAB = tabName("tabs.events");
 const REQUESTS_TAB = tabName("tabs.requests");
+const DATABASE_TAB = tabName("tabs.database");
+const CONTEXT_TAB = tabName("tabs.context");
+const MODULES_TAB = tabName("tabs.modules");
+const SLOTS_TAB = tabName("tabs.slots");
 const SETTINGS_TAB = consoleText("tabs.settings");
 const THIS_PAGE_ONLY_LABEL = consoleText("settings.thisPageOnly.label");
 const DETAILS_LABEL = consoleText("entries.details");
@@ -118,6 +122,36 @@ async function dragSeparator(
   await page.mouse.down();
   await page.mouse.move(x, y + deltaY, { steps: 10 });
   await page.mouse.up();
+}
+
+async function databaseRowsAtLeast(
+  page: Page,
+  rows: Locator,
+  minimum: number,
+): Promise<void> {
+  for (let load = 0; load < 30 && (await rows.count()) < minimum; load += 1) {
+    await gotoWithOpenSession(page, "/users");
+    await expect(rows.first()).toBeVisible();
+  }
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(minimum);
+}
+
+async function contentLeftEdge(body: Locator): Promise<number> {
+  return body.evaluate((element) => {
+    const bodyBox = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const innerWidth =
+      bodyBox.width -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    const lefts = Array.from(element.querySelectorAll("*"))
+      .map((child) => child.getBoundingClientRect())
+      .filter(
+        (box) => box.width > 0 && box.height > 0 && box.width < innerWidth - 1,
+      )
+      .map((box) => box.left);
+    return Math.min(...lefts) - bodyBox.left;
+  });
 }
 
 async function panelHeight(panel: Locator): Promise<number> {
@@ -371,4 +405,82 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
       panel.getByRole("button", { name: /GET \/dashboard/ }),
     ).toHaveCount(0);
   });
+  test("clicking the last of 40 Database entries shows its details in view, inside the panel body", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signInAsAdmin(page, baseURL!);
+    await gotoWithOpenSession(page, "/users");
+    const panel = await openConsole(page);
+    await panel.getByRole("tab", { name: DATABASE_TAB }).click();
+    const body = panel.getByRole("tabpanel");
+    const rows = body.getByRole("listitem").getByRole("button");
+
+    await databaseRowsAtLeast(page, rows, 40);
+    const last = rows.nth((await rows.count()) - 1);
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+
+    const details = panel.getByRole("group", { name: DETAILS_LABEL });
+    await expect(details).toBeInViewport();
+    await expect(details.locator(":scope > *").first()).toBeInViewport();
+    const bodyBox = (await body.boundingBox())!;
+    const detailsBox = (await details.boundingBox())!;
+    expect(detailsBox.y).toBeGreaterThanOrEqual(bodyBox.y - 1);
+    expect(detailsBox.y).toBeLessThan(bodyBox.y + bodyBox.height);
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
+  const LEFT_ALIGNED_TABS: {
+    name: string;
+    tab: RegExp | string;
+    ready: (body: Locator) => Locator;
+  }[] = [
+    {
+      name: "Context",
+      tab: CONTEXT_TAB,
+      ready: (body) =>
+        body.getByRole("heading", { name: consoleText("context.flags") }),
+    },
+    {
+      name: "Settings",
+      tab: SETTINGS_TAB,
+      ready: (body) => body.getByText(consoleText("settings.shortcut.label")),
+    },
+    {
+      name: "Modules",
+      tab: MODULES_TAB,
+      ready: (body) => body.getByRole("listitem").first(),
+    },
+    {
+      name: "Slots",
+      tab: SLOTS_TAB,
+      ready: (body) =>
+        body
+          .getByText(consoleText("slots.empty"))
+          .or(body.getByRole("listitem"))
+          .first(),
+    },
+  ];
+
+  for (const { name, tab, ready } of LEFT_ALIGNED_TABS) {
+    test(`the ${name} tab content starts within 24 px of the panel body's left edge at 1280 px`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await signInAsAdmin(page, baseURL!);
+      await gotoWithOpenSession(page, "/dashboard");
+      const panel = await openConsole(page);
+      expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(1270);
+      await panel.getByRole("tab", { name: tab }).click();
+      const body = panel.getByRole("tabpanel");
+      await expect(ready(body)).toBeVisible();
+
+      const left = await contentLeftEdge(body);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left).toBeLessThanOrEqual(24);
+    });
+  }
 });

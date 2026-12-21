@@ -9,6 +9,7 @@ export type PermissionRowView = {
   badge: RowBadge;
   subtitle: string;
   reason: PermissionEntryData["reason"];
+  memberRole: string | null;
 };
 
 export function permissionRow(entry: DevtoolsEntry): PermissionRowView {
@@ -19,5 +20,6 @@ export function permissionRow(entry: DevtoolsEntry): PermissionRowView {
     subtitle: textOf(data.source),
     reason: (data.reason ??
       "unknown-permission") as PermissionRowView["reason"],
+    memberRole: typeof data.memberRole === "string" ? data.memberRole : null,
   };
 }

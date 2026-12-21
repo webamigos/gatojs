@@ -146,6 +146,7 @@ function context(overrides: Partial<OrgContext> = {}): OrgContext {
     userId: "target-1",
     organizationId: "org-a",
     orgRole: "owner",
+    memberRole: "owner",
     userRole: "admin",
     serviceMode: false,
     timezone: "UTC",

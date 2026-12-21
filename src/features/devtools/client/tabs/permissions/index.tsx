@@ -13,6 +13,14 @@ function PermissionDetails({ entry }: { entry: DevtoolsEntry }) {
       </p>
       <p className="font-medium text-muted-foreground">{t("reasonLabel")}</p>
       <p>{t(`reason.${row.reason}`)}</p>
+      {row.memberRole !== null && (
+        <>
+          <p className="font-medium text-muted-foreground">
+            {t("memberRoleLabel")}
+          </p>
+          <p className="font-mono">{row.memberRole}</p>
+        </>
+      )}
     </div>
   );
 }

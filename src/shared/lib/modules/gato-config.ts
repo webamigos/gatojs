@@ -9,6 +9,11 @@ import type {
 } from "@/extension-points.generated";
 import { extensionPoints } from "@/extension-points.generated";
 import { locales, type Locale } from "@/i18n/config";
+import {
+  organizationRolesProblems,
+  permissionKeyProblems,
+  roleNameProblems,
+} from "@/shared/lib/auth/role-config";
 import type { OrgRole } from "@/shared/lib/auth/roles";
 import { normalizeKey } from "@/shared/lib/redaction/sensitive-keys";
 import { isIanaTimeZone } from "@/shared/lib/timezone";
@@ -97,6 +102,13 @@ export interface GatoLogging {
   redactKeys?: readonly string[];
 }
 
+export interface GatoOrganizationRole {
+  base: "member" | "admin";
+  label: Partial<Record<Locale, string>>;
+  permissions: readonly string[];
+  ownerOnly?: boolean;
+}
+
 export interface GatoConfig {
   timezone?: string;
   logging?: GatoLogging;
@@ -105,6 +117,7 @@ export interface GatoConfig {
   app?: GatoApp;
   security?: GatoSecurity;
   auth?: GatoAuth;
+  organizationRoles?: Record<string, GatoOrganizationRole>;
 }
 
 type CatalogKeyedMap<K extends string, V> = [K] extends [never]
@@ -122,11 +135,24 @@ export interface ProjectGatoModuleConfig extends Omit<
   emails?: CatalogKeyedMap<EmailTemplateId, GatoEmailOverride | null>;
 }
 
-export interface ProjectGatoConfig extends Omit<GatoConfig, "modules"> {
+// WHY: a GatoConfig must stay assignable to ProjectGatoConfig, so other strings pass here;
+// editors still suggest the known keys and gatoConfigProblems rejects an unknown one at startup.
+export type ProjectGatoOrganizationRole = Omit<
+  GatoOrganizationRole,
+  "permissions"
+> & {
+  permissions: readonly (PermissionKey | (string & Record<never, never>))[];
+};
+
+export interface ProjectGatoConfig extends Omit<
+  GatoConfig,
+  "modules" | "organizationRoles"
+> {
   modules?: CatalogKeyedMap<
     ModuleKey | typeof CORE_SLOTS_CONFIG_KEY,
     ProjectGatoModuleConfig
   >;
+  organizationRoles?: Record<string, ProjectGatoOrganizationRole>;
 }
 
 export interface ModuleEntry<T> {
@@ -159,9 +185,39 @@ export class GatoConfigError extends Error {
   }
 }
 
+function moduleRoleNameProblems(
+  key: string,
+  moduleConfig: GatoModuleConfig,
+  config: GatoConfig,
+): string[] {
+  const permissionRoles = Object.entries(
+    moduleConfig.permissions ?? {},
+  ).flatMap(([permissionKey, roles]) =>
+    roleNameProblems(
+      `modules.${key}.permissions.${permissionKey}`,
+      roles,
+      config,
+    ),
+  );
+  return [
+    ...permissionRoles,
+    ...roleNameProblems(
+      `modules.${key}.access.roles`,
+      moduleConfig.access?.roles,
+      config,
+    ),
+    ...roleNameProblems(
+      `modules.${key}.access.multiOrgRoles`,
+      moduleConfig.access?.multiOrgRoles,
+      config,
+    ),
+  ];
+}
+
 function moduleProblems(
   moduleDef: ModuleDef,
   moduleConfig: GatoModuleConfig,
+  config: GatoConfig,
 ): string[] {
   const key = moduleDef.key;
   const problems: string[] = [];
@@ -198,7 +254,11 @@ function moduleProblems(
       `modules.${key}.components: component overrides belong in src/gato.components.ts, not src/gato.config.ts`,
     );
   }
-  return [...problems, ...emailOverrideProblems(moduleDef, moduleConfig)];
+  return [
+    ...problems,
+    ...moduleRoleNameProblems(key, moduleConfig, config),
+    ...emailOverrideProblems(moduleDef, moduleConfig),
+  ];
 }
 
 function emailOverrideProblems(
@@ -402,7 +462,7 @@ export function gatoConfigProblems(
       if (moduleDef === undefined) {
         return [`modules.${key}: unknown module: ${key}`];
       }
-      return moduleProblems(moduleDef, moduleConfig);
+      return moduleProblems(moduleDef, moduleConfig, config);
     },
   );
   return [
@@ -414,6 +474,8 @@ export function gatoConfigProblems(
     ...appProblems(modules, config),
     ...securityProblems(config),
     ...authProblems(config),
+    ...organizationRolesProblems(config, modules, locales),
+    ...permissionKeyProblems(modules),
   ];
 }
 

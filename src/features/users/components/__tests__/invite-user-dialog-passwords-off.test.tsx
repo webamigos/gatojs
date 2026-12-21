@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
+import organizationsEn from "@/features/organizations/i18n/en.json";
+import organizationsPl from "@/features/organizations/i18n/pl.json";
 import { TestIntlProvider } from "@/test/intl";
 import usersEn from "../../i18n/en.json";
 import usersPl from "../../i18n/pl.json";
@@ -27,8 +29,8 @@ vi.mock("@/shared/lib/modules/overridable", () => ({
 import { InviteUserDialog } from "../invite-user-dialog";
 
 const MESSAGES = {
-  en: { ...coreEn, users: usersEn },
-  pl: { ...corePl, users: usersPl },
+  en: { ...coreEn, users: usersEn, organizations: organizationsEn },
+  pl: { ...corePl, users: usersPl, organizations: organizationsPl },
 };
 
 const TEXTS = {

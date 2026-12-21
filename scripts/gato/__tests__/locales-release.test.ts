@@ -12,8 +12,8 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the project locales release", () => {
-  it("has core at 0.76.7", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.76.7");
+  it("has core at 0.77.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.77.0");
   });
 
   it("has legal at 0.3.0 requiring core 0.76.0 or newer", () => {
@@ -22,15 +22,15 @@ describe("the versions of the project locales release", () => {
     expect(legal.requiresCore).toBe(">=0.76.0");
   });
 
-  it("has gato-cli at 0.37.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.37.0");
+  it("has gato-cli at 0.38.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.38.0");
   });
 
-  it("has create-gato-app at 0.6.10 pinning gato-cli 0.37.0", () => {
+  it("has create-gato-app at 0.6.11 pinning gato-cli 0.38.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.10");
+    expect(creator.version).toBe("0.6.11");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.37.0",
+      "0.38.0",
     );
   });
 
@@ -45,12 +45,12 @@ describe("the versions of the project locales release", () => {
     expect(state.defaultLocale).toBe("pl");
   });
 
-  it("records core 0.76.7 and legal 0.3.0 in the repository's state", () => {
+  it("records core 0.77.0 and legal 0.3.0 in the repository's state", () => {
     const modules = json(".gato/state.json").modules as Record<
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.76.7");
+    expect(modules.core.version).toBe("0.77.0");
     expect(modules.legal.version).toBe("0.3.0");
   });
 });

@@ -48,7 +48,11 @@ describe("ModulesTab edges", () => {
         modules: [
           moduleSnapshot({
             permissions: [
-              { key: "uploads.manage", defaultRoles: ["owner", "admin"] },
+              {
+                key: "uploads.manage",
+                defaultRoles: ["owner", "admin"],
+                grantedBy: [],
+              },
             ],
           }),
         ],

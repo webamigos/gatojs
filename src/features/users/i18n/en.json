@@ -12,8 +12,6 @@
   "role-admin": "Administrator",
   "role-user": "User",
   "role-superadmin": "Service (Web Amigos)",
-  "org-role-admin": "Organization admin",
-  "org-role-member": "Member",
   "dialog-invite-title": "Invite user",
   "dialog-invite-description": "The user is added to the current organization and receives an email with a link to set their own password.",
   "dialog-invite-description-passwords-off": "The user is added to the current organization and receives an email with a link to the sign-in page.",
@@ -22,6 +20,8 @@
   "email-label": "Email",
   "email-placeholder": "john@company.com",
   "role-label": "Organization role",
+  "organization-role-of": "Organization role of {name}",
+  "organization-role-none": "Not a member",
   "error-name-required": "Enter a name",
   "error-name-too-long": "Use at most 100 characters for the name",
   "error-invalid-email": "Invalid email address",
@@ -76,6 +76,7 @@
   "toast-reset-mail-failed": "The link was created, but the email could not be sent",
   "toast-sessions-revoked": "The user was signed out everywhere",
   "toast-action-error": "The action failed",
+  "toast-organization-role-changed": "Organization role changed",
   "errors": {
     "invite-failed": "Could not invite the user",
     "invite-email-exists": "A user with this address already exists",
@@ -96,7 +97,11 @@
     "remove-failed": "Could not remove the user",
     "last-owner": "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
     "impersonation-start-failed": "Could not sign in as this user",
-    "impersonation-no-organization": "This account has no organization, so you cannot sign in as it"
+    "impersonation-no-organization": "This account has no organization, so you cannot sign in as it",
+    "role-not-assignable": "This role cannot be assigned here",
+    "not-a-member": "This user is not a member of the organization",
+    "owner-role-locked": "The owner's role cannot be changed here",
+    "set-organization-role-failed": "Could not change the organization role"
   },
   "impersonate-dialog-title": "Sign in as {name}",
   "impersonate-reason-label": "Reason (for example a ticket number)",

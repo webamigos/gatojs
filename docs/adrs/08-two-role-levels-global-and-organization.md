@@ -14,6 +14,10 @@ A client app has two kinds of permission. Someone manages the accounts of the wh
 - The organization role is stored in `member.role` (the `organization` plugin): `owner`, `admin`, `member`.
 - Constants and types are in `src/shared/lib/auth/roles.ts` (`USER_ROLES`, `ORG_ROLES`). A module's `roles` field narrows access to organization roles, and a global `admin` or `superadmin` (`isGlobalAdmin`) passes every such check.
 
+## Amendment: custom roles
+
+Recorded in [ADR-108](108-organization-roles-are-built-in-roles-plus-static-project-roles-built-on-a-base-and-one-rule-decides-who-may-assign-them.md) (2026-12-21). `member.role` may also hold a project role declared under `organizationRoles` in `src/gato.config.ts`, built on a base (`member` or `admin`). `getOrgContext()` resolves the stored name with `resolveMemberRole` (`src/shared/lib/auth/role-catalog.ts`): `orgRole` is the base, so every check on built-in roles answers for a custom role as for its base, and the new `memberRole` carries the stored name (`"owner"` in service mode). A stored role that is not declared (a removed role, a comma list, an empty value) still narrows to `member` with no grants, and now logs `ORGANIZATION_ROLE_UNKNOWN` once per process and name and records `roleKnown: false` in the dev console. Global roles are unchanged. Tests: `src/shared/lib/auth/__tests__/org-context-member-role.test.ts`, `org-context-member-role.integration.test.ts`, `role-catalog.test.ts`.
+
 ## Rejected alternatives
 
 None recorded.

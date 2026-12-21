@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
+import organizationsEn from "@/features/organizations/i18n/en.json";
+import organizationsPl from "@/features/organizations/i18n/pl.json";
 import usersEn from "@/features/users/i18n/en.json";
 import usersPl from "@/features/users/i18n/pl.json";
 import { TestIntlProvider } from "@/test/intl";
@@ -38,6 +40,7 @@ vi.mock("@/features/users/services/queries/user-account-queries", () => ({
       email: "jan@example.com",
       role: "user",
       emailVerified: true,
+      organizationRole: "member",
       createdAt: new Date("2026-01-01T00:00:00Z"),
       suspended: false,
       banReason: null,
@@ -97,8 +100,8 @@ vi.mock("@/shared/lib/modules/overridable", () => ({
 import UsersPage from "../page";
 
 const MESSAGES = {
-  en: { ...coreEn, users: usersEn },
-  pl: { ...corePl, users: usersPl },
+  en: { ...coreEn, users: usersEn, organizations: organizationsEn },
+  pl: { ...corePl, users: usersPl, organizations: organizationsPl },
 };
 
 const TEXTS = {

@@ -22235,7 +22235,7 @@ var MARKDOWN_SECTIONS = [
   [
     "permissions",
     "Permissions",
-    "Check with `can(context, key)`; change default roles under `modules.<module>.permissions`."
+    "Check with `can(context, key)` or `requirePermission(key)`; change default roles under `modules.<module>.permissions`; add organization roles under `organizationRoles`."
   ],
   [
     "jobs",
@@ -30302,7 +30302,7 @@ var SCAFFOLD_KINDS = [
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.37.0"
+  version: "0.38.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

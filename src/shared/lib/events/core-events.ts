@@ -1,8 +1,15 @@
 import { z } from "zod";
-import { ORG_ROLES } from "@/shared/lib/auth/roles";
+import { roleCatalog } from "@/shared/lib/auth/project-roles";
+import { isDeclaredRole } from "@/shared/lib/auth/role-catalog";
 import { defineEvents } from "./define-events";
 
-const orgRole = z.enum([ORG_ROLES.OWNER, ORG_ROLES.ADMIN, ORG_ROLES.MEMBER]);
+export const MAX_STORED_ROLE_LENGTH = 64;
+
+const orgRole = z
+  .string()
+  .refine((value) => isDeclaredRole(roleCatalog, value));
+
+const storedOrgRole = z.string().max(MAX_STORED_ROLE_LENGTH);
 
 export const coreEvents = defineEvents({
   "organizations.created": z.object({
@@ -21,12 +28,12 @@ export const coreEvents = defineEvents({
   "organizations.member-removed": z.object({
     memberId: z.string(),
     userId: z.string(),
-    role: orgRole,
+    role: storedOrgRole,
   }),
   "organizations.member-role-changed": z.object({
     memberId: z.string(),
     userId: z.string(),
-    previousRole: orgRole,
+    previousRole: storedOrgRole,
     role: orgRole,
   }),
   "organizations.timezone-changed": z.object({
