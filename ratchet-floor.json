@@ -25,7 +25,7 @@
   ],
   "allowedPerFile": {
     "src/features/organizations/services/queries/default-organization-query.ts": 1,
-    "src/features/organizations/services/queries/organization-queries.ts": 3,
+    "src/features/organizations/services/queries/organization-queries.ts": 2,
     "src/features/users/services/commands/impersonation-commands.ts": 1,
     "src/features/users/services/commands/invite-user-command.ts": 2,
     "src/shared/lib/auth/index.ts": 2,

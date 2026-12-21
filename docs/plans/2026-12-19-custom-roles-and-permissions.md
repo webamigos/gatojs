@@ -651,7 +651,8 @@ Done when: both PRs are merged; links from `AGENTS.md` resolve.
 | core | 0.76.0 | 0.77.0 (or the next free minor if the user events or webhooks release took it) | role catalog and config checks, `memberRole`, `can()` grants, `requirePermission`, the assignment rule and better-auth roles, event role fields, users panel command and UI, dev console |
 | `packages/gato-cli` | 0.37.0 | 0.38.0 (or next) | the "Permissions" intro text in the catalog generator |
 | `gatoFormat` | 22 | 22 | no generated file changes shape (only a sentence of `EXTENSION_POINTS.md`); T10 confirms with `gato generate` on a project |
-| other modules, `@gatojs/env`, `create-gato-app` | unchanged | unchanged | `uploads` and `organizations` permissions keep their keys; no wizard choice |
+| `packages/create-gato-app` | 0.6.10 | 0.6.11 | pins `gato-cli` 0.38.0 (the pin must equal the workspace `gato-cli` version); no wizard choice |
+| other modules, `@gatojs/env` | unchanged | unchanged | `uploads` and `organizations` permissions keep their keys |
 
 ADRs: ADR-108 (new), ADR-08 and ADR-05 amendments, all in T9.
 
