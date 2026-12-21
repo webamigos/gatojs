@@ -351,6 +351,7 @@ describe("buildUserAccountColumns: contributed columns", () => {
       "role",
       "status",
       "createdAt",
+      "organizationRole",
       "crm.score",
       "crm.stage",
       "actions",
@@ -371,16 +372,17 @@ describe("buildUserAccountColumns: contributed columns", () => {
       [score],
     );
 
-    expect(built[5]).toBe(score);
+    expect(built[6]).toBe(score);
   });
 
-  it("without contributed columns → name, email, role, status, createdAt, actions", () => {
+  it("without contributed columns → name, email, role, status, createdAt, organizationRole, actions", () => {
     expect(columns.map(columnIdOf)).toEqual([
       "name",
       "email",
       "role",
       "status",
       "createdAt",
+      "organizationRole",
       "actions",
     ]);
   });

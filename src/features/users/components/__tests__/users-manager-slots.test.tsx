@@ -127,6 +127,7 @@ const BUILT_IN_HEADERS = [
   "Rola",
   "Status",
   "Utworzone",
+  "Rola w organizacji",
 ];
 
 interface ManagerViewer {
@@ -254,7 +255,7 @@ describe("UsersManager without contributions", () => {
     renderManager();
 
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, ""]);
-    expect(within(rowOf("ula@firma.pl")).getAllByRole("cell")).toHaveLength(6);
+    expect(within(rowOf("ula@firma.pl")).getAllByRole("cell")).toHaveLength(7);
   });
 });
 
@@ -339,9 +340,9 @@ describe("UsersManager: contributed columns", () => {
     expect(
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
-    expect(cellTexts("ula@firma.pl")[5]).toBe("score u-1 ula@firma.pl org-1");
-    expect(cellTexts("adam@firma.pl")[5]).toBe("score u-2 adam@firma.pl org-1");
-    expect(cellTexts("ula@firma.pl")).toHaveLength(7);
+    expect(cellTexts("ula@firma.pl")[6]).toBe("score u-1 ula@firma.pl org-1");
+    expect(cellTexts("adam@firma.pl")[6]).toBe("score u-2 adam@firma.pl org-1");
+    expect(cellTexts("ula@firma.pl")).toHaveLength(8);
   });
 
   it("the cell receives exactly row and organizationId", async () => {
@@ -408,7 +409,7 @@ describe("UsersManager: a disabled module contributes nothing", () => {
       await screen.findByText("score u-1 ula@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", ""]);
-    expect(cellTexts("ula@firma.pl")).toHaveLength(7);
+    expect(cellTexts("ula@firma.pl")).toHaveLength(8);
     expect(screen.queryByText(/ghost/)).not.toBeInTheDocument();
     expect(screen.queryByText("Duch")).not.toBeInTheDocument();
   });
@@ -443,7 +444,7 @@ describe("UsersManager: a failing contribution leaves the table", () => {
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
-    expect(cellTexts("ula@firma.pl")[5]).toBe("");
+    expect(cellTexts("ula@firma.pl")[6]).toBe("");
     expect(screen.getByText("ula@firma.pl")).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(
       "Slot contribution failed to render:",
@@ -464,8 +465,8 @@ describe("UsersManager: a failing contribution leaves the table", () => {
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
     expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
-    expect(cellTexts("adam@firma.pl")[5]).toBe("");
-    expect(cellTexts("adam@firma.pl")[6]).toBe("score u-2 adam@firma.pl org-1");
+    expect(cellTexts("adam@firma.pl")[6]).toBe("");
+    expect(cellTexts("adam@firma.pl")[7]).toBe("score u-2 adam@firma.pl org-1");
     expect(screen.getByText("adam@firma.pl")).toBeInTheDocument();
   });
 
