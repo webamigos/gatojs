@@ -29,7 +29,11 @@ export function MagicLinkContinue({
   }
 
   return (
-    <Button type="button" className="w-full" onClick={onContinue}>
+    <Button
+      type="button"
+      className="h-auto min-h-8 w-full py-1 whitespace-normal wrap-anywhere"
+      onClick={onContinue}
+    >
       {t("magic-link-continue", { email })}
     </Button>
   );

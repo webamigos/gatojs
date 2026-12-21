@@ -107,6 +107,14 @@
       "button": "Set password",
       "footer": "If you did not expect this message, ignore it. The link is valid for 48 hours."
     },
+    "welcome-sign-in": {
+      "subject": "Welcome to {projectName}",
+      "greeting": "Hi,",
+      "greeting-with-name": "Hi {name},",
+      "body": "You have an account in {projectName}. Sign in with your email address and we will send you a sign-in link.",
+      "button": "Sign in",
+      "footer": "If you did not expect this message, ignore it."
+    },
     "impersonation-notice": {
       "subject-service-team": "The support team signed in to your account",
       "subject-administrator": "An administrator of your organization signed in to your account",

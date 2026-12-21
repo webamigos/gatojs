@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { env } from "@/env";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { requireUser } from "@/shared/lib/auth/helpers";
+import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { PageHeader } from "@/shared/components/page-header";
 import { Slot } from "@/shared/components/slot";
 import { AccountDetails } from "@/features/account/components/account-details";
@@ -17,11 +18,19 @@ export default async function AccountPage({ params }: AccountPageProps) {
   const context = await requireModuleAccess("account");
   const user = await requireUser();
   const t = await getTranslations("account");
+  const showPassword = passwordEnabled();
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader
+        title={t("title")}
+        description={t(
+          showPassword ? "description" : "description-passwords-off",
+        )}
+      />
       <AccountDetails name={user.name} email={user.email} />
-      <ChangePasswordForm impersonating={context.impersonatedBy !== null} />
+      {showPassword && (
+        <ChangePasswordForm impersonating={context.impersonatedBy !== null} />
+      )}
       <Slot
         id="account.sections"
         context={{ userId: user.id }}

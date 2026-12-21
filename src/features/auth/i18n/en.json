@@ -97,6 +97,10 @@
   "error-magic-link-impersonating": "Stop acting as another user before you use a sign-in link.",
   "error-magic-link-generic": "Could not sign you in with this link. Request a new one.",
   "error-magic-link-rate-limited": "Too many attempts. Wait a minute and try again.",
+  "magic-link-invalid-title": "This link no longer works",
+  "magic-link-method": "Email link",
+  "magic-link-method-hint": "Always available: you sign in with a link sent to your email address.",
+  "error-password-sign-in-disabled": "Password sign-in is turned off. Use a sign-in link.",
   "emails": {
     "password-reset": {
       "subject": "Reset your password",
@@ -115,7 +119,7 @@
       "subject": "Your sign-in link",
       "intro": "Click the button below to sign in.",
       "button": "Sign in",
-      "footer": "The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it."
+      "footer": "The link works once, for {minutes, plural, one {# minute} other {# minutes}}. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it."
     }
   }
 }

@@ -36,6 +36,10 @@ async function main(): Promise<void> {
 
   const { adminCreate } = await import("./lib/admin-create");
   const { prisma } = await import("@/shared/lib/prisma");
+  const { env } = await import("@/env");
+  const { defaultLocale } = await import("@/i18n/config");
+  const { passwordEnabled } = await import("@/shared/lib/app/password-enabled");
+  const { signInPageUrl } = await import("@/shared/lib/auth/magic-link-url");
 
   try {
     const result = await adminCreate({
@@ -62,6 +66,14 @@ async function main(): Promise<void> {
       console.log(
         `Generated password (shown once): ${result.generatedPassword}`,
       );
+    }
+    if (!passwordEnabled()) {
+      const signInUrl = signInPageUrl({
+        appUrl: env.APP_URL,
+        locale: defaultLocale,
+        email,
+      });
+      console.log(`Sign in at ${signInUrl}`);
     }
   } finally {
     await prisma.$disconnect();

@@ -36,6 +36,7 @@ import {
   sendVerificationEmailUnlessVerified,
   type SendCoreMail,
 } from "./email-verification";
+import { assertPasswordPathAllowed } from "./password-switch";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { requiresAuthoritativeSession } from "./session-gate";
@@ -261,6 +262,11 @@ export const auth = betterAuth({
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
+      assertPasswordPathAllowed({
+        path: ctx.path,
+        request: ctx.request,
+        passwordEnabled: authSettings.passwordEnabled,
+      });
       await assertWellFormedIdsInRequestLocale(
         ctx.request,
         ctx.path,

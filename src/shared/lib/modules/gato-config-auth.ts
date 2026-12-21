@@ -39,6 +39,7 @@ export interface GatoAuth {
 }
 
 export interface AuthSettings {
+  passwordEnabled: boolean;
   passwordMinLength: number;
   sessionExpiresInSeconds: number;
   sessionUpdateAgeSeconds: number;
@@ -82,6 +83,7 @@ function resolveMagicLink(
 export function resolveAuthSettings(config: GatoConfig): AuthSettings {
   const auth = config.auth;
   return {
+    passwordEnabled: auth?.password?.enabled ?? true,
     passwordMinLength: auth?.password?.minLength ?? DEFAULT_PASSWORD_MIN_LENGTH,
     sessionExpiresInSeconds:
       (auth?.session?.expiresInDays ?? DEFAULT_SESSION_DAYS) * SECONDS_PER_DAY,
@@ -357,7 +359,9 @@ function passwordSwitchProblems(auth: GatoAuth): string[] {
     return [];
   }
   if (enabled === false) {
-    return ["auth.password.enabled: false is not supported in this version"];
+    return resolveMagicLink(auth.magicLink) === null
+      ? ["auth.password.enabled: false needs auth.magicLink"]
+      : [];
   }
   return ["auth.password.enabled: must be true or false"];
 }

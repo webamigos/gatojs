@@ -202,6 +202,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 | `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |
 | `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |
+| `users.welcome-sign-in` | users | experimental | Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page |
 
 ## Messages
 

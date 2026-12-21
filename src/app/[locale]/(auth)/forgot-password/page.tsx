@@ -3,6 +3,7 @@ import {
   authPageViewer,
   hasVisibleContributions,
 } from "@/features/auth/lib/anonymous-slots";
+import { redirectWhenPasswordsOff } from "@/features/auth/lib/redirect-when-passwords-off";
 import { OverridableForgotPasswordForm } from "@/features/auth/components/overridable-forms";
 
 interface ForgotPasswordPageProps {
@@ -13,6 +14,7 @@ export default async function ForgotPasswordPage({
   params,
 }: ForgotPasswordPageProps) {
   const { locale } = await params;
+  redirectWhenPasswordsOff(locale);
   const viewer = authPageViewer();
   return (
     <OverridableForgotPasswordForm

@@ -56,6 +56,7 @@ export default async function MagicLinkPage({
     return (
       <Card className="w-full max-w-md">
         <CardHeader>
+          <CardTitle>{t("magic-link-invalid-title")}</CardTitle>
           <CardDescription role="alert" className="text-destructive">
             {t("error-magic-link-invalid")}
           </CardDescription>
@@ -73,7 +74,7 @@ export default async function MagicLinkPage({
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>{t("magic-link-continue-title")}</CardTitle>
-        <CardDescription>
+        <CardDescription className="wrap-anywhere">
           {t("magic-link-continue-description", { email })}
         </CardDescription>
       </CardHeader>

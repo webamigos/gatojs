@@ -28,6 +28,8 @@ const OPEN_SIGNUP_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
 const LINKS_NEVER_ARRIVE =
   "auth.magicLink is on but MAIL_PROVIDER is console: sign-in links would never arrive";
+const NOBODY_COULD_SIGN_IN =
+  "auth.password.enabled is false but MAIL_PROVIDER is console: nobody could sign in";
 
 export function authStartupFindings(
   input: AuthStartupInput,
@@ -37,9 +39,13 @@ export function authStartupFindings(
   if (!production && input.targetEnv !== "staging") {
     return findings;
   }
+  const blocking = production ? findings.errors : findings.warnings;
   const required = input.settings.emailVerification === "required";
   if (required && input.mailProvider === "console") {
-    (production ? findings.errors : findings.warnings).push(MAIL_NEVER_ARRIVES);
+    blocking.push(MAIL_NEVER_ARRIVES);
+  }
+  if (!input.settings.passwordEnabled && input.mailProvider === "console") {
+    blocking.push(NOBODY_COULD_SIGN_IN);
   }
   if (!required && input.publicSignup && input.multiOrg) {
     findings.warnings.push(OPEN_SIGNUP_GAP);

@@ -23,6 +23,8 @@ interface SignInMethodsListProps {
   available: readonly { id: string; label: string }[];
   canConnect: boolean;
   impersonating: boolean;
+  passwordEnabled?: boolean;
+  magicLinkEnabled?: boolean;
 }
 
 export function SignInMethodsList({
@@ -30,6 +32,8 @@ export function SignInMethodsList({
   available,
   canConnect,
   impersonating,
+  passwordEnabled = true,
+  magicLinkEnabled = false,
 }: SignInMethodsListProps): ReactNode {
   const t = useTranslations("auth");
   const router = useRouter();
@@ -48,8 +52,12 @@ export function SignInMethodsList({
   }, [connectError, t]);
 
   const isOnlyMethod = methods.length === 1;
+  const visibleMethods = methods.filter(
+    (method) => passwordEnabled || method.providerId !== PASSWORD_PROVIDER_ID,
+  );
   const showHint =
     isOnlyMethod &&
+    !magicLinkEnabled &&
     methods[0]?.providerId !== PASSWORD_PROVIDER_ID &&
     !impersonating;
 
@@ -80,7 +88,7 @@ export function SignInMethodsList({
   return (
     <div className="space-y-3">
       <ul className="divide-y rounded-md border">
-        {methods.map((method) => {
+        {visibleMethods.map((method) => {
           const removable =
             method.providerId !== PASSWORD_PROVIDER_ID &&
             !isOnlyMethod &&
@@ -109,6 +117,14 @@ export function SignInMethodsList({
             </li>
           );
         })}
+        {magicLinkEnabled ? (
+          <li className="space-y-1 p-3">
+            <p className="text-sm font-medium">{t("magic-link-method")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("magic-link-method-hint")}
+            </p>
+          </li>
+        ) : null}
         {available.map((provider) => (
           <li
             key={provider.id}

@@ -107,6 +107,14 @@
       "button": "Ustaw hasło",
       "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją. Link jest ważny przez 48 godzin."
     },
+    "welcome-sign-in": {
+      "subject": "Witaj w {projectName}",
+      "greeting": "Cześć,",
+      "greeting-with-name": "Cześć {name},",
+      "body": "Masz konto w {projectName}. Zaloguj się swoim adresem e-mail, a wyślemy Ci link do logowania.",
+      "button": "Zaloguj się",
+      "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją."
+    },
     "impersonation-notice": {
       "subject-service-team": "Ktoś z zespołu wsparcia otworzył Twoje konto",
       "subject-administrator": "Administrator Twojej organizacji otworzył Twoje konto",
