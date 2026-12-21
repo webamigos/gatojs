@@ -191,7 +191,7 @@ function originFor(name: EventName, context: CommandContext): EventOrigin {
 }
 
 function assertEventDeclared(command: AnyCommand, name: EventName): void {
-  if (!(command.events ?? []).includes(name)) {
+  if (command.events?.includes(name) !== true) {
     throw new CommandError(
       `command ${command.key} does not declare event ${name}`,
     );
