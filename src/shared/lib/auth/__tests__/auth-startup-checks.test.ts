@@ -11,6 +11,7 @@ const OPEN_GAP =
 
 const REQUIRED: AuthSettings = {
   passwordMinLength: 8,
+  passwordEnabled: true,
   sessionExpiresInSeconds: 604800,
   sessionUpdateAgeSeconds: 86400,
   emailVerification: "required",
@@ -21,6 +22,7 @@ const REQUIRED: AuthSettings = {
 
 const OFF: AuthSettings = {
   passwordMinLength: 8,
+  passwordEnabled: true,
   sessionExpiresInSeconds: 604800,
   sessionUpdateAgeSeconds: 86400,
   emailVerification: "off",

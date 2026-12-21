@@ -62,10 +62,11 @@ describe("the core email templates in the extension point catalog", () => {
     );
   });
 
-  it("users declares users.welcome and users.impersonation-notice as stable", () => {
+  it("users declares its three templates, with users.welcome and users.impersonation-notice stable", () => {
     expect(Object.keys(featureEmails("users")).sort()).toEqual([
       "users.impersonation-notice",
       "users.welcome",
+      "users.welcome-sign-in",
     ]);
     expect(featureEmails("users")["users.welcome"]).toMatchObject({
       stability: "stable",
@@ -134,6 +135,7 @@ describe("the core email templates in the extension point catalog", () => {
       "| `users.impersonation-notice` | users | stable |",
     );
     expect(section).toContain("| `users.welcome` | users | stable |");
+    expect(section).toContain("| `users.welcome-sign-in` | users |");
   });
 });
 

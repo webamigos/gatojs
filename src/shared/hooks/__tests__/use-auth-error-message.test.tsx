@@ -44,6 +44,16 @@ describe("useAuthErrorMessage", () => {
     ],
     ["pl", "PASSWORD_TOO_SHORT", "Hasło musi mieć co najmniej 8 znaków"],
     ["pl", "SESSION_EXPIRED", "Sesja wygasła. Zaloguj się ponownie."],
+    [
+      "en",
+      "PASSWORD_SIGN_IN_DISABLED",
+      "Password sign-in is turned off. Use a sign-in link.",
+    ],
+    [
+      "pl",
+      "PASSWORD_SIGN_IN_DISABLED",
+      "Logowanie hasłem jest wyłączone. Użyj linku do logowania.",
+    ],
   ] as const)("%s: code %s resolves to %s", (locale, code, text) => {
     expect(resolverIn(locale)({ code }, "fallback text")).toBe(text);
   });

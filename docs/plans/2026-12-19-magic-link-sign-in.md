@@ -67,6 +67,7 @@ Every key below is added to `pl` and `en` in the same commit as the first code t
 | `auth.emails.magic-link.button` | Zaloguj się | Sign in |
 | `auth.emails.magic-link.footer` | Link działa jeden raz, przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Kto go otworzy, zaloguje się na Twoje konto, więc nie przekazuj tej wiadomości. Jeśli nie prosiłeś o link, zignoruj ją. | The link works once, for {minutes} minutes. Whoever opens it signs in to your account, so do not forward this message. If you did not ask for it, ignore it. |
 | `auth.magic-link-invalid-title` (T5) | Ten link już nie działa | This link no longer works |
+| `account.description-passwords-off` (T5) | Zarządzaj swoimi danymi. | Manage your details. |
 | `auth.magic-link-method` (T5) | Link e-mail | Email link |
 | `auth.magic-link-method-hint` (T5) | Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail. | Always available: you sign in with a link sent to your email address. |
 | `auth.error-password-sign-in-disabled` (T5) | Logowanie hasłem jest wyłączone. Użyj linku do logowania. | Password sign-in is turned off. Use a sign-in link. |
@@ -404,6 +405,8 @@ Polish from the T3 screenshots (any config with magic link on):
 15. Landing page without a usable token -> heading `This link no longer works` (`auth.magic-link-invalid-title`, pl `Ten link już nie działa`) above the unchanged text `This sign-in link has expired or was already used. Request a new one.`
 16. `auth.emails.magic-link.footer` and `auth.magic-link-sent` in `en` use ICU `plural`: `minutes: 1` -> `for 1 minute.`, `minutes: 15` -> `for 15 minutes.`; the `pl` texts are unchanged.
 17. Checked in screenshots, not in jsdom: `Continue as {email}` wraps inside the card on a 375 px screen with a 60-character address, and `Check your inbox` has the same type style as the card title `Sign in`.
+
+18. Account page and methods section, gaps found by the T5 test-writer. Passwords off: the page description is `Manage your details.` (`account.description-passwords-off`, pl `Zarządzaj swoimi danymi.`; passwords on keeps `account.description`), and `Sign-in methods` has no `Password` row. A user with a password account and Google, passwords off -> rows `Google` (with `Disconnect`, because better-auth still sees two accounts) and `Email link`. A user with only Google and magic link on -> no `Disconnect` and no `You cannot disconnect your only sign-in method.` (the email link always works); magic link off -> that text shows as today.
 
 ### Mutations to kill
 

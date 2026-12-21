@@ -198,6 +198,32 @@ describe("magic link landing page", () => {
     expect(screen.queryByText("Finish signing in")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["no token", {}],
+    ["an empty token", { token: "" }],
+    ["a token that reads as none", { token: "used-or-unknown" }],
+  ])(
+    "heads the invalid-link text with a title for %s",
+    async (_label, searchParams) => {
+      await renderPage("en", searchParams);
+
+      const title = screen.getByText("This link no longer works");
+      const text = screen.getByText(INVALID_EN);
+      expect(
+        title.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
+  it("shows no invalid-link title for a usable token", async () => {
+    await renderPage("en", { token: "abc" });
+
+    expect(
+      screen.queryByText("This link no longer works"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(INVALID_EN)).not.toBeInTheDocument();
+  });
+
   it("shows the invalid-link text and no email for a token that reads as none", async () => {
     await renderPage("en", { token: "used-or-unknown", next: "/settings" });
 
@@ -213,6 +239,7 @@ describe("magic link landing page", () => {
   it("shows the Polish invalid-link text with a link to the default-locale sign-in", async () => {
     await renderPage("pl", {});
 
+    expect(screen.getByText("Ten link już nie działa")).toBeInTheDocument();
     expect(screen.getByText(INVALID_PL)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Wróć do logowania" }),

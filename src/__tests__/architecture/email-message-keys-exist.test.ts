@@ -396,6 +396,7 @@ describe("repository email templates", () => {
       "organizations.invitation",
       "users.impersonation-notice",
       "users.welcome",
+      "users.welcome-sign-in",
     ]);
     expect(
       findMissingEmailMessageKeys({

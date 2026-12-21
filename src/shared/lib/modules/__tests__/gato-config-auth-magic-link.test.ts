@@ -48,8 +48,8 @@ function dashboardModule(): ModuleDef {
   };
 }
 
-const PASSWORD_OFF_REFUSED =
-  "auth.password.enabled: false is not supported in this version";
+const PASSWORD_OFF_NEEDS_MAGIC_LINK =
+  "auth.password.enabled: false needs auth.magicLink";
 
 describe("magic link constants", () => {
   it("default to 15 minutes within 5 to 60", () => {
@@ -171,20 +171,34 @@ describe("authProblems: auth.magicLink.expiresInMinutes", () => {
   });
 });
 
-describe("authProblems: auth.password.enabled in this version", () => {
-  it("refuses false", () => {
+describe("authProblems: auth.password.enabled", () => {
+  it("refuses false without a magic link setting", () => {
     expect(authProblems(withAuth({ password: { enabled: false } }))).toEqual([
-      PASSWORD_OFF_REFUSED,
+      PASSWORD_OFF_NEEDS_MAGIC_LINK,
     ]);
   });
 
-  it("refuses false even when magic link is on", () => {
+  it("refuses false when magic link is switched off", () => {
     expect(
-      authProblems(withAuth({ password: { enabled: false }, magicLink: true })),
-    ).toEqual([PASSWORD_OFF_REFUSED]);
+      authProblems(
+        withAuth({ password: { enabled: false }, magicLink: false }),
+      ),
+    ).toEqual([PASSWORD_OFF_NEEDS_MAGIC_LINK]);
   });
 
-  it("refuses false even when magic link has its own duration", () => {
+  it("accepts false when magic link is on", () => {
+    expect(
+      authProblems(withAuth({ password: { enabled: false }, magicLink: true })),
+    ).toEqual([]);
+  });
+
+  it("accepts false when magic link is an empty object", () => {
+    expect(
+      authProblems(withAuth({ password: { enabled: false }, magicLink: {} })),
+    ).toEqual([]);
+  });
+
+  it("accepts false when magic link has its own duration", () => {
     expect(
       authProblems(
         withAuth({
@@ -192,7 +206,7 @@ describe("authProblems: auth.password.enabled in this version", () => {
           magicLink: { expiresInMinutes: 30 },
         }),
       ),
-    ).toEqual([PASSWORD_OFF_REFUSED]);
+    ).toEqual([]);
   });
 
   it("accepts true", () => {
@@ -262,6 +276,7 @@ describe("resolveAuthSettings: magicLink", () => {
   it("leaves the other settings at their defaults when magic link is on", () => {
     expect(resolveAuthSettings({ auth: { magicLink: true } })).toEqual({
       passwordMinLength: 8,
+      passwordEnabled: true,
       sessionExpiresInSeconds: 604800,
       sessionUpdateAgeSeconds: 86400,
       emailVerification: "off",
@@ -269,6 +284,41 @@ describe("resolveAuthSettings: magicLink", () => {
       socialSignInForSuperadmin: false,
       magicLink: { expiresInMinutes: 15 },
     });
+  });
+});
+
+describe("resolveAuthSettings: passwordEnabled", () => {
+  it("is true when the config has no auth block", () => {
+    expect(resolveAuthSettings({}).passwordEnabled).toBe(true);
+  });
+
+  it("is true when only magic link is on", () => {
+    expect(
+      resolveAuthSettings({ auth: { magicLink: true } }).passwordEnabled,
+    ).toBe(true);
+  });
+
+  it("is true when the password block has only a minimum length", () => {
+    expect(
+      resolveAuthSettings({ auth: { password: { minLength: 12 } } })
+        .passwordEnabled,
+    ).toBe(true);
+  });
+
+  it("is true when set to true", () => {
+    expect(
+      resolveAuthSettings({
+        auth: { magicLink: true, password: { enabled: true } },
+      }).passwordEnabled,
+    ).toBe(true);
+  });
+
+  it("is false when passwords are turned off", () => {
+    expect(
+      resolveAuthSettings({
+        auth: { password: { enabled: false }, magicLink: true },
+      }).passwordEnabled,
+    ).toBe(false);
   });
 });
 
@@ -284,13 +334,13 @@ describe("gatoConfigProblems and applyGatoConfig: magic link", () => {
     );
   });
 
-  it("gatoConfigProblems carries the password.enabled line with magic link on", () => {
+  it("gatoConfigProblems carries the password.enabled line without magic link", () => {
     expect(
       gatoConfigProblems(
         [dashboardModule()],
-        withAuth({ magicLink: true, password: { enabled: false } }),
+        withAuth({ password: { enabled: false } }),
       ),
-    ).toContain(PASSWORD_OFF_REFUSED);
+    ).toContain(PASSWORD_OFF_NEEDS_MAGIC_LINK);
   });
 
   it("applyGatoConfig throws GatoConfigError for an out-of-range duration", () => {
@@ -306,15 +356,23 @@ describe("gatoConfigProblems and applyGatoConfig: magic link", () => {
     ]);
   });
 
-  it("applyGatoConfig throws GatoConfigError for passwords turned off", () => {
-    const config = withAuth({ magicLink: true, password: { enabled: false } });
+  it("applyGatoConfig accepts passwords turned off with magic link on", () => {
+    expect(
+      applyGatoConfig([dashboardModule()], {
+        auth: { magicLink: true, password: { enabled: false } },
+      }),
+    ).toEqual([dashboardModule()]);
+  });
+
+  it("applyGatoConfig throws GatoConfigError for passwords turned off without magic link", () => {
+    const config = withAuth({ magicLink: false, password: { enabled: false } });
 
     expect(() => applyGatoConfig([dashboardModule()], config)).toThrow(
       GatoConfigError,
     );
     expect(
       problemsOf(() => applyGatoConfig([dashboardModule()], config)),
-    ).toEqual([PASSWORD_OFF_REFUSED]);
+    ).toEqual([PASSWORD_OFF_NEEDS_MAGIC_LINK]);
   });
 
   it("applyGatoConfig accepts magic link with passwords left on", () => {

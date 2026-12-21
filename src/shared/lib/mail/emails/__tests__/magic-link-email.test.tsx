@@ -118,6 +118,14 @@ describe("auth.magic-link mail", () => {
     );
   });
 
+  it("en: 1 minute uses the singular form", async () => {
+    const entry = await send("en", 1);
+
+    expect(flat(entry?.html ?? "")).toContain(
+      "The link works once, for 1 minute.",
+    );
+  });
+
   it("en: the configured minutes reach the footer", async () => {
     const entry = await send("en", 30);
 
