@@ -15,6 +15,7 @@ import { databaseRows, refusalCount } from "../../../contracts/views/database";
 import { dataOf, formatDuration } from "../../../contracts/views/entry-data";
 import { useEntries } from "../../use-entries";
 import { JsonTree } from "../json-tree";
+import { selectedRowRef } from "../scroll-selected-row";
 import { TabEmpty } from "../tab-empty";
 import { SqlText } from "./sql-text";
 
@@ -165,6 +166,7 @@ export function DatabaseTab() {
           {rows.map((row) => (
             <li key={row.seq} data-tone={row.tone} className="min-w-0">
               <button
+                ref={selectedRowRef(row.seq === selectedSeq)}
                 type="button"
                 aria-pressed={row.seq === selectedSeq}
                 onClick={() => setSelectedSeq(row.seq)}
