@@ -95,6 +95,9 @@ const EXPIRED_IDENTIFIER =
 const IMPERSONATED_TOKEN = "fixture-token-impersonated";
 const IMPERSONATED_IDENTIFIER =
   "magic-link:o396YhgFddBfMS0d2eGws0Z6cbJFoShEZMlZRbbotM4";
+const FETCH_SITE_TOKEN = "fixture-token-fetch-site";
+const FETCH_SITE_IDENTIFIER =
+  "magic-link:zagA2Uk4MXCbmXgbvYok0YeH4sHnIM9C84HGGZBs2zA";
 const LANDING_EXPIRED_TOKEN = "fixture-token-landing-expired";
 const LANDING_EXPIRED_IDENTIFIER =
   "magic-link:xEC6lx5LbB0Tg2b1PI0Rrh9EM2_z5Z1gHsiR9gV4Jsk";
@@ -125,7 +128,7 @@ function requestLink(
 
 function verify(
   token: string,
-  options: { cookie?: string; query?: string } = {},
+  options: { cookie?: string; query?: string; fetchSite?: string } = {},
 ): Promise<Response> {
   const query =
     options.query ??
@@ -135,7 +138,12 @@ function verify(
       `${ORIGIN}/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&${query}`,
       {
         method: "GET",
-        headers: { cookie: options.cookie ?? "NEXT_LOCALE=en" },
+        headers: {
+          cookie: options.cookie ?? "NEXT_LOCALE=en",
+          ...(options.fetchSite === undefined
+            ? {}
+            : { "sec-fetch-site": options.fetchSite }),
+        },
       },
     ),
   );
@@ -484,6 +492,109 @@ describe("a sign-in link for an existing user", () => {
       "http://localhost:3000/en/sign-in?method=magic-link&error=INVALID_TOKEN",
     );
     expect(await sessionsOf("known@example.com")).toBe(0);
+  });
+});
+
+describe("where a verify request comes from", () => {
+  beforeEach(async () => {
+    await insertTokenRow({
+      identifier: FETCH_SITE_IDENTIFIER,
+      email: "known@example.com",
+      name: "known",
+      expiresAt: IN_FIFTEEN_MINUTES,
+    });
+  });
+
+  it.each(["cross-site", "same-site", "none"])(
+    "%s goes to the landing page without a session or a cookie, and the token still signs in from the app",
+    async (fetchSite) => {
+      const refused = await verify(FETCH_SITE_TOKEN, { fetchSite });
+
+      expect(refused.status).toBe(302);
+      expect(refused.headers.get("location")).toBe(
+        "http://localhost:3000/en/magic-link?token=fixture-token-fetch-site&next=%2Fen%2Fsettings",
+      );
+      expect(refused.headers.getSetCookie()).toEqual([]);
+      expect(await sessionsOf("known@example.com")).toBe(0);
+      expect(
+        await prisma.verification.count({
+          where: { identifier: FETCH_SITE_IDENTIFIER },
+        }),
+      ).toBe(1);
+
+      const accepted = await verify(FETCH_SITE_TOKEN, {
+        fetchSite: "same-origin",
+      });
+
+      expect(accepted.status).toBe(302);
+      expect(accepted.headers.get("location")).toBe(
+        "http://localhost:3000/en/settings",
+      );
+      expect(accepted.headers.getSetCookie().join("; ")).toContain(
+        "better-auth.session_token=",
+      );
+      expect(await sessionsOf("known@example.com")).toBe(1);
+    },
+  );
+
+  it("a request without the header signs in", async () => {
+    const response = await verify(FETCH_SITE_TOKEN);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/en/settings",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(1);
+  });
+
+  it("a cross-site request with a default-locale callback goes to the landing page without a prefix", async () => {
+    const response = await verify(FETCH_SITE_TOKEN, {
+      fetchSite: "cross-site",
+      query: "callbackURL=%2Fsettings",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/magic-link?token=fixture-token-fetch-site&next=%2Fsettings",
+    );
+  });
+
+  it("a cross-site request with a callback on another origin goes to the landing page with the home path", async () => {
+    const response = await verify(FETCH_SITE_TOKEN, {
+      fetchSite: "cross-site",
+      query: "callbackURL=https%3A%2F%2Fevil.example%2Fen%2Fx",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/magic-link?token=fixture-token-fetch-site&next=%2Fdashboard",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(0);
+  });
+
+  it("a used token opened directly goes to the landing page, not to the sign-in error", async () => {
+    await verify(FETCH_SITE_TOKEN, { fetchSite: "same-origin" });
+
+    const response = await verify(FETCH_SITE_TOKEN, { fetchSite: "none" });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/en/magic-link?token=fixture-token-fetch-site&next=%2Fen%2Fsettings",
+    );
+  });
+
+  it("a used token from the landing page button lands on INVALID_TOKEN", async () => {
+    await verify(FETCH_SITE_TOKEN, { fetchSite: "same-origin" });
+
+    const response = await verify(FETCH_SITE_TOKEN, {
+      fetchSite: "same-origin",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/en/sign-in?method=magic-link&error=INVALID_TOKEN",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(1);
   });
 });
 
@@ -872,6 +983,32 @@ describe("magic link during impersonation", () => {
       }),
     ).toBe(1);
   });
+
+  it.each(["cross-site", "same-site", "none"])(
+    "refuses a %s verify with the impersonation error before the landing page redirect",
+    async (fetchSite) => {
+      const { cookie, sessionId } = await impersonationCookie();
+      await insertTokenRow({
+        identifier: IMPERSONATED_IDENTIFIER,
+        email: "known@example.com",
+        name: "known",
+        expiresAt: IN_FIFTEEN_MINUTES,
+      });
+
+      const response = await verify(IMPERSONATED_TOKEN, { cookie, fetchSite });
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "http://localhost:3000/sign-in?method=magic-link&error=IMPERSONATION_BLOCKED",
+      );
+      expect(await prisma.session.count({ where: { id: sessionId } })).toBe(1);
+      expect(
+        await prisma.verification.count({
+          where: { identifier: IMPERSONATED_IDENTIFIER },
+        }),
+      ).toBe(1);
+    },
+  );
 });
 
 describe("other existing accounts", () => {

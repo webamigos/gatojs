@@ -15,25 +15,31 @@ function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function errorMessage(query: {
-  method?: string | string[];
-  error?: string | string[];
-  provider?: string | string[];
-}): SocialErrorMessage | undefined {
+function errorMessage(
+  query: {
+    method?: string | string[];
+    error?: string | string[];
+    provider?: string | string[];
+  },
+  passwordEnabled: boolean | undefined,
+): SocialErrorMessage | undefined {
   if (firstValue(query.method) === MAGIC_LINK_METHOD) {
     return magicLinkErrorMessage(firstValue(query.error)) ?? undefined;
   }
-  return socialErrorFromSearchParams(query);
+  return socialErrorFromSearchParams(query, passwordEnabled);
 }
 
-export function signInPageMessages(query: {
-  verified?: string | string[];
-  method?: string | string[];
-  error?: string | string[];
-  provider?: string | string[];
-}): SignInPageMessages {
+export function signInPageMessages(
+  query: {
+    verified?: string | string[];
+    method?: string | string[];
+    error?: string | string[];
+    provider?: string | string[];
+  },
+  passwordEnabled?: boolean,
+): SignInPageMessages {
   if (firstValue(query.verified) !== "1") {
-    const error = errorMessage(query);
+    const error = errorMessage(query, passwordEnabled);
     return error ? { error } : {};
   }
   if (firstValue(query.error) !== undefined) {

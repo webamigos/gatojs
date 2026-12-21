@@ -16,6 +16,7 @@ interface SocialProviderButtonsProps {
   locale: string;
   next?: string;
   invitationId?: string;
+  passwordEnabled?: boolean;
 }
 
 export function SocialProviderButtons({
@@ -24,9 +25,13 @@ export function SocialProviderButtons({
   locale,
   next,
   invitationId,
+  passwordEnabled = true,
 }: SocialProviderButtonsProps): ReactNode {
   const t = useTranslations("auth");
   const { collectSignupFields } = useAuthFormContext();
+  const failureText = passwordEnabled
+    ? t("error-social-generic")
+    : t("error-social-generic-passwords-off");
 
   if (providers.length === 0) {
     return null;
@@ -64,10 +69,10 @@ export function SocialProviderButtons({
         additionalData,
       });
       if (result?.error) {
-        toast.error(t("error-social-generic"));
+        toast.error(failureText);
       }
     } catch {
-      toast.error(t("error-social-generic"));
+      toast.error(failureText);
     }
   }
 

@@ -73,7 +73,7 @@ test.describe("magic link sign-in on the overlay build", () => {
     await page.close();
   });
 
-  test("an invited user sees the landing title as plain text (not a heading), signs in with the mailed link, the used link and the replayed verify request are refused, and no policy violation is logged", async ({
+  test("an invited user sees the landing title as plain text (not a heading), signs in with the mailed link, the used link and the replayed verify request are refused, a verify URL opened from outside the app lands on the landing page, and no policy violation is logged", async ({
     page,
   }) => {
     const violations = collectPolicyViolations(page);
@@ -121,6 +121,17 @@ test.describe("magic link sign-in on the overlay build", () => {
     await expect(page.getByText(MAGIC_USER.email)).toHaveCount(0);
 
     await page.goto(verifyUrl);
+    await expect(page).toHaveURL(/\/magic-link\?token=/);
+    await expect(
+      page.getByText(t("auth.error-magic-link-invalid")),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: t("auth.magic-link-continue", { email: MAGIC_USER.email }),
+      }),
+    ).toHaveCount(0);
+
+    await page.evaluate((url) => window.location.assign(url), verifyUrl);
     await expect(page).toHaveURL(
       /\/sign-in\?method=magic-link&error=INVALID_TOKEN/,
     );

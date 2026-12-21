@@ -15,6 +15,7 @@ import {
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
+import { homePath } from "@/shared/lib/app/home-path";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -82,6 +83,7 @@ import {
 } from "./magic-link-paths";
 import { withMagicLinkSignupName } from "./magic-link-request";
 import { magicLinkVerifyErrorLocation } from "./magic-link-verify-error";
+import { magicLinkLandingRedirect } from "./magic-link-verify-origin";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -282,6 +284,19 @@ export const auth = betterAuth({
         () => getAuthoritativeSessionFromCtx(ctx),
         (url) => ctx.redirect(url),
       );
+      if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
+        const landing = magicLinkLandingRedirect({
+          request: ctx.request,
+          token: queryString("token", ctx.query),
+          callbackURL: queryString("callbackURL", ctx.query),
+          appUrl,
+          homePath: homePath(),
+        });
+        if (landing !== null) {
+          throw ctx.redirect(landing);
+        }
+        return;
+      }
       if (magicLinkOn && ctx.path === MAGIC_LINK_REQUEST_PATH) {
         const named = withMagicLinkSignupName(ctx.body);
         return named === null ? undefined : { context: named };
