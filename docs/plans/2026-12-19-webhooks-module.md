@@ -862,6 +862,8 @@ Seams:
 8. The audit log of A and of B has one `member.removed` row each; no row is written twice.
 9. `users.set-organization-role` from `member` to `admin` -> `organizations.member-role-changed` is enqueued with the transaction of the change. When the enqueue throws, the command returns `users.set-organization-role-failed` and the stored role is still `member`. An unchanged or refused role -> no event.
 10. In-process subscribers of these events run after the commit, never inside the transaction.
+11. The member events of a removal have `serviceMode: false`, also when a superadmin works in C in service mode: removing an account is a global action, not work inside A or B.
+12. The removal locks the user's row before it reads the memberships. A membership added by a transaction that commits first gets its event; one that starts later waits and then fails, because the user is gone. No membership disappears without an event.
 
 ### Mutations to kill
 
