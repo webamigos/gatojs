@@ -21,15 +21,17 @@ export function EndpointSummary({
   return (
     <Card>
       <CardContent>
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <div className="min-w-0 sm:col-span-3">
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 sm:col-span-2">
             <LabeledValue label={t("field-url")}>
               <span className="font-mono text-xs">{url}</span>
             </LabeledValue>
           </div>
-          <LabeledValue label={t("column-status")}>
-            <EndpointStatusBadge endpoint={endpoint} />
-          </LabeledValue>
+          <div className="min-w-0 sm:col-span-2">
+            <LabeledValue label={t("column-status")}>
+              <EndpointStatusBadge endpoint={endpoint} />
+            </LabeledValue>
+          </div>
           <LabeledValue label={t("field-events")}>{events.length}</LabeledValue>
           <LabeledValue label={t("column-last-delivered")}>
             {lastSuccessAt
