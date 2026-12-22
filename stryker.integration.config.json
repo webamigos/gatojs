@@ -5,7 +5,7 @@
     "configFile": "vitest.integration.config.ts",
     "pool": "forks"
   },
-  "checkers": ["typescript"],
+  "checkers": [],
   "tsconfigFile": "tsconfig.json",
   "mutate": [
     "src/features/*/services/**/*.ts",
