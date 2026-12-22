@@ -835,6 +835,44 @@ How to verify yourself: read ADR-106 next to spec D3 to D12; run `npm run gato -
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
+## T9b. Member events when an account is removed and a role changes
+
+**Branch:** `fix/webhooks-t9b-member-events` · Depends on: T8, T9 · Status: todo · Who: junior with senior review · Estimate: 1 day
+
+Why: a receiver that mirrors the member list never learned that a member was gone when the whole account was removed, and a crash after a role change could lose its event. Decided by the owner on 2026-12-22.
+
+Versions: none (integration branch); core is bumped in T10.
+
+Seams:
+
+- `src/features/users/services/commands/account-write.ts` (`applyRemove`): emits one `organizations.member-removed` per membership in the transaction that removes the account, so the command and `npm run admin:remove` behave the same.
+- `src/features/users/services/commands/set-organization-role-command.ts`: emits inside its transaction with `{ tx }`.
+- `scripts/lib/admin-remove.ts`: no second path of its own.
+- ADR-106 "Known limits" and the event descriptions: say what holds after this task.
+
+### Behaviors
+
+1. A superadmin or an admin working in organization C removes user U, a `member` of A (`memberId` `m-a`) and an `admin` of B (`m-b`) -> `organizations.member-removed` twice: organization A with `{ memberId: "m-a", userId: "U", role: "member" }` and organization B with `{ memberId: "m-b", userId: "U", role: "admin" }`, each with the acting user as `actorUserId`; and `users.removed` once, as today. Organization C gets no member event.
+2. An endpoint of A subscribed to `organizations.member-removed` -> one delivery whose body has `organizationId` A; an endpoint of C -> none.
+3. The enqueue of a queued subscriber throws -> the removal fails with `users.remove-failed`; the user, the memberships and the sessions are still there and no event is left.
+4. `last-admin`, `last-owner` and a lost write -> no event.
+5. A user without memberships -> only `users.removed`.
+6. `npm run admin:remove` with `--yes` for the same user U -> the same two member events with `actorUserId: null`.
+7. A stored role longer than 64 characters does not stop the removal: the account is removed, that membership has no event, and one error is logged without the role's value.
+8. The audit log of A and of B has one `member.removed` row each; no row is written twice.
+9. `users.set-organization-role` from `member` to `admin` -> `organizations.member-role-changed` is enqueued with the transaction of the change. When the enqueue throws, the command returns `users.set-organization-role-failed` and the stored role is still `member`. An unchanged or refused role -> no event.
+10. In-process subscribers of these events run after the commit, never inside the transaction.
+
+### Mutations to kill
+
+- The event of B sent to A or to C; the emit without `{ tx }`; the emit after a refused removal; `actorUserId` lost; the role taken from another membership.
+
+Done when: behaviors pass on Postgres with two organizations, ADR-106 is up to date, `npm run verify` is green.
+
+How to verify yourself: add an endpoint for `organizations.member-removed`, remove a member's account on `/users`, and see the delivery in the log.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
 ## T10. Versions, `gatoFormat`, release note, reviews, PR to `main`
 
 **Branch:** `chore/webhooks-t10-release` · Depends on: T0 to T9 · Status: todo · Who: junior with senior review · Estimate: 0.5 day

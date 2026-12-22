@@ -1,6 +1,6 @@
 # ADR-106: Outbound webhooks deliver opted-in organization events, signed in the Standard Webhooks format, from the worker through an outbound guard
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-22
 **Decided by:** the owner (spec D1 to D17 on 2026-12-19, later decisions on 2026-12-22), written up by an agent
 
