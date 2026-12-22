@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
   "requires": ["jobs", "encryption"],
-  "files": ["prisma/schema/webhooks.prisma", "src/features/webhooks/**"],
+  "files": [
+    "prisma/schema/webhooks.prisma",
+    "src/features/webhooks/**",
+    "src/app/[locale]/(app)/webhooks/**"
+  ],
   "dependencies": {},
   "devDependencies": {},
   "env": [],
