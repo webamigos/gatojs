@@ -439,7 +439,7 @@ Architecture tests:
 
 Known limits, to be written in the ADR (T7) with their consequence:
 
-- The check looks at calls, not at branches. A function that calls `runCommand` on one branch and queries on another passes. That second query runs without a scope, so it gets today's check only: a query for another organization, or a `Member` query without an organization filter, is not refused there. Finding this needs control-flow analysis. The rule for people is: one entry point, one wrapper around all its work. The `gato-security-review` skill gets this as a checklist line in T7.
+- The check looks at calls, not at branches (accepted by the owner, 2026-12-22). A function that calls `runCommand` on one branch and queries on another passes. That second query runs without a scope, so it gets today's check only: a query for another organization, or a `Member` query without an organization filter, is not refused there. Finding this needs control-flow analysis. The rule for people is: one entry point, one wrapper around all its work. The `gato-security-review` skill gets this as a checklist line in T7.
 - A call through an object method is not seen.
 
 ### Behaviors

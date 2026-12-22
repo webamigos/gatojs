@@ -21,7 +21,7 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.79.2"],
+    ["core", "0.79.3"],
     ["audit-logs", "0.10.0"],
     ["api-keys", "0.9.1"],
     ["uploads", "0.11.2"],

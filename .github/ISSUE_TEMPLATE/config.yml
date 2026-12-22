@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question or idea
+    url: https://github.com/webamigos/gatojs/discussions
+    about: Ask how something works, propose a feature or show what you built.
+  - name: Discord
+    url: https://discord.gg/hrp2aRArmr
+    about: Chat with the maintainers and other people who build with GatoJS.
   - name: Security vulnerability
     url: https://github.com/webamigos/gatojs/security/advisories/new
     about: Report privately, never in a public issue. See SECURITY.md.

@@ -249,3 +249,98 @@ describe("createSendMagicLink when the eligibility read fails", () => {
     );
   });
 });
+
+describe("createSendMagicLink when send() resolves", () => {
+  it("logs the masked address when send() never asks for a mail", async () => {
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: async () => {},
+      now: () => NOW,
+    });
+
+    await sendMagicLink(
+      {
+        email: "known@example.com",
+        url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+        token: "tok123",
+      },
+      endpointContext(),
+    );
+    await flush();
+
+    expect(mockLogger.error.mock.calls).toEqual([
+      ["[AUTH] Sign-in link not delivered", { to: "kn***@example.com" }],
+    ]);
+  });
+
+  it("logs the masked address when the mail provider refuses the mail", async () => {
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: async (_request, send) => {
+        await send(
+          { sendEmail: async () => ({ ok: false }) } as never,
+          { magicLinkEmail: "magic-link-template" } as never,
+          "en",
+        );
+      },
+      now: () => NOW,
+    });
+
+    await sendMagicLink(
+      {
+        email: "known@example.com",
+        url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+        token: "tok123",
+      },
+      endpointContext(),
+    );
+    await flush();
+
+    expect(mockLogger.error.mock.calls).toEqual([
+      ["[AUTH] Sign-in link not delivered", { to: "kn***@example.com" }],
+    ]);
+  });
+
+  it("logs no error when the mail is delivered", async () => {
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: deliveringSend,
+      now: () => NOW,
+    });
+
+    await sendMagicLink(
+      {
+        email: "known@example.com",
+        url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+        token: "tok123",
+      },
+      endpointContext(),
+    );
+    await flush();
+
+    expect(sentProps).toHaveLength(1);
+    expect(mockLogger.error.mock.calls).toEqual([]);
+  });
+});
+
+describe("createSendMagicLink without an endpoint context", () => {
+  it("mails nothing, logs no error and does not throw", async () => {
+    const sendMagicLink = createSendMagicLink({
+      expiresInMinutes: 15,
+      send: deliveringSend,
+      now: () => NOW,
+    });
+
+    await expect(
+      sendMagicLink({
+        email: "known@example.com",
+        url: "http://localhost:3000/api/auth/magic-link/verify?token=tok123&callbackURL=%2Fsettings",
+        token: "tok123",
+      }),
+    ).resolves.toBeUndefined();
+    await flush();
+
+    expect(sentProps).toEqual([]);
+    expect(mockLogger.error.mock.calls).toEqual([]);
+  });
+});

@@ -53,7 +53,6 @@ export function createSendMagicLink(input: {
   now?: () => Date;
 }): SendMagicLink {
   const clock = input.now ?? (() => new Date());
-  const appUrl = env.APP_URL.replace(/\/$/, "");
 
   async function deliver(
     data: MagicLinkRequestData,
@@ -67,7 +66,7 @@ export function createSendMagicLink(input: {
         to: data.email,
         props: {
           signInUrl: magicLinkLandingUrl({
-            appUrl,
+            appUrl: env.APP_URL,
             locale,
             token: data.token,
             next,
@@ -106,18 +105,21 @@ export function createSendMagicLink(input: {
       loadMagicLinkEligibility(data.email, now),
       hintedInvitation({ next, email: data.email, now }),
     ]);
-    const adapter = ctx?.context.internalAdapter;
-    if (adapter === undefined) {
+    if (ctx === undefined) {
       return;
     }
-    const claimed = await claimMagicLinkCooldown(adapter, data.email, now);
+    const claimed = await claimMagicLinkCooldown(
+      ctx.context.internalAdapter,
+      data.email,
+      now,
+    );
     if (!eligible || !claimed) {
       return;
     }
     const expiresAt = new Date(now.getTime() + input.expiresInMinutes * 60_000);
     const hint = invitationId === null ? null : { invitationId, expiresAt };
     const to = maskEmail(data.email);
-    void storeHintAndDeliver(data, ctx?.request, next, hint).then(
+    void storeHintAndDeliver(data, ctx.request, next, hint).then(
       (delivered) => {
         if (!delivered) {
           logger.error(NOT_DELIVERED, { to });
