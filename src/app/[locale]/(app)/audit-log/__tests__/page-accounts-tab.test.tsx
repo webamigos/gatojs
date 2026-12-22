@@ -68,6 +68,7 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/auth/request-auth", () => ({
   requestAuthGeneration: () => Symbol(),
+  rememberRequestOrganization: vi.fn(),
   readAuthoritativeSession: vi.fn(async () => currentSession.value),
 }));
 vi.mock("@/modules.client.generated", async () => ({
