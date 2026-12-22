@@ -1,0 +1,531 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+
+vi.mock(
+  "@/i18n/routing",
+  async () => (await import("./webhooks-ui-fixture")).routing,
+);
+vi.mock("sonner", async () => (await import("./webhooks-ui-fixture")).sonner);
+vi.mock(
+  "../../services/commands/endpoint-commands",
+  async () => (await import("./webhooks-ui-fixture")).endpointCommands,
+);
+vi.mock(
+  "../../services/commands/delivery-commands",
+  async () => (await import("./webhooks-ui-fixture")).deliveryCommands,
+);
+
+import type {
+  WebhookDeliveryDetails,
+  WebhookDeliveryPage,
+} from "../../contracts/webhook.types";
+import { EndpointDetail } from "../endpoint-detail";
+import {
+  attemptRow,
+  DELIVERY_ID,
+  deliveryCommands,
+  deliveryPage,
+  deliveryRow,
+  endpointRow,
+  EVENTS,
+  inWebhooksApp,
+  loadDelivery,
+  loadOlder,
+  OTHER_DELIVERY_ID,
+  refresh,
+  renderInWebhooksApp,
+  resetWebhooksUi,
+  rowOf,
+  toastError,
+  toastSuccess,
+} from "./webhooks-ui-fixture";
+
+const { resendWebhookDelivery } = deliveryCommands;
+
+function detail(deliveries: WebhookDeliveryPage) {
+  return (
+    <EndpointDetail
+      endpoint={endpointRow()}
+      deliveries={deliveries}
+      events={EVENTS}
+      impersonating={false}
+      loadOlder={loadOlder}
+      loadDelivery={loadDelivery}
+    />
+  );
+}
+
+function renderLog(deliveries: WebhookDeliveryPage, serviceMode = false) {
+  return renderInWebhooksApp(detail(deliveries), { serviceMode });
+}
+
+async function openDelivery(
+  user: UserEvent,
+  delivery: Partial<WebhookDeliveryDetails>,
+): Promise<HTMLElement> {
+  loadDelivery.mockResolvedValue({
+    ...deliveryRow(),
+    attemptLog: [],
+    ...delivery,
+  });
+  renderLog(deliveryPage([deliveryRow()]));
+  await user.click(screen.getByRole("button", { name: "Details" }));
+  return screen.findByRole("dialog", { name: "Delivery details" });
+}
+
+beforeEach(resetWebhooksUi);
+
+describe("the delivery log", () => {
+  it("without deliveries says so", () => {
+    renderLog(deliveryPage());
+
+    expect(screen.getByText("Delivery log")).toBeVisible();
+    expect(screen.getByText("No deliveries yet.")).toBeVisible();
+  });
+
+  it("shows a failed delivery with its attempts and the last status code", () => {
+    renderLog(deliveryPage([deliveryRow()]));
+    const row = within(rowOf("uploads.deleted"));
+
+    expect(row.getByText("Failed")).toBeVisible();
+    expect(row.getByRole("cell", { name: "10" })).toBeVisible();
+    expect(row.getByRole("cell", { name: "503" })).toBeVisible();
+  });
+
+  it("shows a dash when the server never answered", () => {
+    renderLog(
+      deliveryPage([deliveryRow({ lastStatusCode: null, lastError: null })]),
+    );
+
+    expect(
+      within(rowOf("uploads.deleted")).getByRole("cell", { name: "–" }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["pending", "Pending"],
+    ["succeeded", "Delivered"],
+    ["failed", "Failed"],
+    ["canceled", "Canceled"],
+  ])("shows the status %s as %s", (status, label) => {
+    renderLog(deliveryPage([deliveryRow({ status })]));
+
+    expect(within(rowOf("uploads.deleted")).getByText(label)).toBeVisible();
+  });
+
+  it("shows the state that a refresh brings", () => {
+    const { rerender } = renderLog(
+      deliveryPage([deliveryRow({ status: "pending" })]),
+    );
+
+    rerender(
+      inWebhooksApp(
+        detail(deliveryPage([deliveryRow({ status: "succeeded" })])),
+      ),
+    );
+
+    expect(
+      within(rowOf("uploads.deleted")).getByText("Delivered"),
+    ).toBeVisible();
+    expect(screen.queryByText("Pending")).not.toBeInTheDocument();
+  });
+});
+
+describe("resending a delivery", () => {
+  it("resends the delivery of the row and refreshes the log", async () => {
+    const user = userEvent.setup();
+    renderLog(
+      deliveryPage([
+        deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+        deliveryRow(),
+      ]),
+    );
+
+    await user.click(
+      within(rowOf("uploads.deleted")).getByRole("button", { name: "Resend" }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "The event will be sent again shortly",
+      ),
+    );
+    expect(resendWebhookDelivery.mock.calls).toStrictEqual([
+      [{ deliveryId: "0190a000-0000-7000-8000-00000000d001" }],
+    ]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("refused shows the message and no success", async () => {
+    resendWebhookDelivery.mockResolvedValue({
+      success: false,
+      code: "webhooks.endpoint-disabled",
+      error: "The endpoint is disabled. Enable the endpoint first.",
+    });
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "The endpoint is disabled. Enable the endpoint first.",
+      ),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("does not resend twice on a second click", async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    resendWebhookDelivery.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+    answer({ success: true, data: { deliveryId: "again" } });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+
+    expect(resendWebhookDelivery).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("older deliveries", () => {
+  const FIRST = deliveryRow({ id: "d-1", type: "users.invited" });
+  const SECOND = deliveryRow({ id: "d-2", type: "uploads.deleted" });
+  const THIRD = deliveryRow({ id: "d-3", type: "api-keys.created" });
+
+  function shownTypes(): string[] {
+    return screen
+      .getAllByText(/^(users\.invited|uploads\.deleted|api-keys\.created)$/)
+      .map((cell) => cell.textContent ?? "");
+  }
+
+  it("have no button when there are none", () => {
+    renderLog(deliveryPage([FIRST], null));
+
+    expect(
+      screen.queryByRole("button", { name: "Load older" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("follow the current rows page by page until the last one", async () => {
+    loadOlder
+      .mockResolvedValueOnce(deliveryPage([SECOND], "cursor-2"))
+      .mockResolvedValueOnce(deliveryPage([THIRD], null));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"));
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await screen.findByText("uploads.deleted");
+    expect(shownTypes()).toEqual(["users.invited", "uploads.deleted"]);
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await screen.findByText("api-keys.created");
+
+    expect(shownTypes()).toEqual([
+      "users.invited",
+      "uploads.deleted",
+      "api-keys.created",
+    ]);
+    expect(loadOlder.mock.calls).toEqual([["cursor-1"], ["cursor-2"]]);
+    expect(
+      screen.queryByRole("button", { name: "Load older" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("are not added twice on a second click", async () => {
+    let answer: (page: WebhookDeliveryPage) => void = () => undefined;
+    loadOlder.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"));
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    answer(deliveryPage([SECOND], null));
+    await screen.findByText("uploads.deleted");
+
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    expect(shownTypes()).toEqual(["users.invited", "uploads.deleted"]);
+  });
+
+  it("that cannot be read leave the rows and the button", async () => {
+    loadOlder.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"));
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Connection error. Please try again.",
+      ),
+    );
+    expect(shownTypes()).toEqual(["users.invited"]);
+    expect(screen.getByRole("button", { name: "Load older" })).toBeEnabled();
+  });
+
+  it("do not hide a new delivery that a refresh brings", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([SECOND], null));
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([FIRST], "cursor-1"));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await screen.findByText("uploads.deleted");
+
+    rerender(inWebhooksApp(detail(deliveryPage([THIRD, FIRST], "cursor-1"))));
+
+    expect(shownTypes().slice(0, 2)).toEqual([
+      "api-keys.created",
+      "users.invited",
+    ]);
+  });
+
+  it("are read in service mode without a confirmation", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([SECOND], null));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"), true);
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+
+    expect(await screen.findByText("uploads.deleted")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("the details of a delivery", () => {
+  it("shows every attempt", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [
+        attemptRow({
+          number: 7,
+          startedAt: new Date("2026-12-19T10:00:05.000Z"),
+          durationMs: 123,
+          statusCode: 500,
+          error: "http-status",
+        }),
+        attemptRow({
+          number: 8,
+          startedAt: new Date("2026-12-19T11:30:00.000Z"),
+          durationMs: 15000,
+          statusCode: null,
+          error: "timeout",
+        }),
+      ],
+    });
+    const attempts = within(dialog);
+
+    expect(loadDelivery.mock.calls).toEqual([[DELIVERY_ID]]);
+    expect(attempts.getAllByText(/^(Attempt |#)?7$/).length).toBeGreaterThan(0);
+    expect(attempts.getAllByText(/^(Attempt |#)?8$/).length).toBeGreaterThan(0);
+    expect(attempts.getByText(/^12\/19\/26, 10:00(:05)? AM$/)).toBeVisible();
+    expect(attempts.getByText(/^12\/19\/26, 11:30(:00)? AM$/)).toBeVisible();
+    expect(attempts.getByText("500")).toBeVisible();
+    expect(attempts.getByText("123 ms")).toBeVisible();
+    expect(attempts.getByText("15000 ms")).toBeVisible();
+    expect(
+      attempts.getAllByText("The server answered with an error status.").length,
+    ).toBeGreaterThan(0);
+    expect(
+      attempts.getByText("The server did not answer in time."),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["http-status", "The server answered with an error status."],
+    ["redirect", "The server answered with a redirect."],
+    ["timeout", "The server did not answer in time."],
+    ["connect", "The connection failed."],
+    ["tls", "The secure connection (TLS) failed."],
+    ["response-too-large", "The answer was too large."],
+    ["unreachable-address", "The address could not be reached."],
+    ["secret-unreadable", "The signing secret could not be read."],
+    ["payload-too-large", "The event was too large to send."],
+    ["a-code-of-a-later-version", "Unknown error."],
+  ])("explains the error %s as %s", async (error, text) => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      lastError: error,
+      attemptLog: [attemptRow({ error })],
+    });
+
+    expect(within(dialog).getAllByText(text).length).toBeGreaterThan(0);
+    expect(within(dialog).queryByText(error)).not.toBeInTheDocument();
+  });
+
+  it("shows no duration for an address that could not be reached", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      lastStatusCode: null,
+      lastError: "unreachable-address",
+      attemptLog: [
+        attemptRow({
+          error: "unreachable-address",
+          durationMs: null,
+          statusCode: null,
+        }),
+      ],
+    });
+
+    expect(
+      within(dialog).getAllByText("The address could not be reached.").length,
+    ).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("–").length).toBeGreaterThan(0);
+    expect(dialog).not.toHaveTextContent(/null|\d\s*ms/);
+  });
+
+  it("shows a dash for an unknown duration next to a known status code", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [attemptRow({ durationMs: null, statusCode: 503 })],
+    });
+
+    expect(within(dialog).getByText("–")).toBeVisible();
+  });
+
+  it("shows a duration of zero as 0 ms", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [attemptRow({ durationMs: 0 })],
+    });
+
+    expect(within(dialog).getByText("0 ms")).toBeVisible();
+  });
+
+  it("shows no error text for a delivered attempt", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      status: "succeeded",
+      lastStatusCode: 200,
+      lastError: null,
+      attemptLog: [attemptRow({ statusCode: 200, error: null })],
+    });
+
+    expect(within(dialog).getAllByText("200").length).toBeGreaterThan(0);
+    expect(dialog).not.toHaveTextContent("Unknown error.");
+  });
+
+  it("shows markup from the server as plain text", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [
+        attemptRow({ responseSnippet: "<img src=x onerror=alert(1)>" }),
+      ],
+    });
+
+    const snippet = within(dialog).getByText("<img src=x onerror=alert(1)>");
+    expect(snippet).toBeVisible();
+    expect(snippet.closest("pre")).not.toBeNull();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("does not turn an address from the server into a link", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [
+        attemptRow({ responseSnippet: "https://evil.example/sign-in" }),
+      ],
+    });
+
+    expect(
+      within(dialog).getByText("https://evil.example/sign-in"),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("of a waiting delivery say that there was no attempt", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      status: "pending",
+      attempts: 0,
+      lastStatusCode: null,
+      lastError: null,
+      attemptLog: [],
+    });
+
+    expect(within(dialog).getByText("No attempts yet.")).toBeVisible();
+  });
+
+  it("of a delivery removed in the meantime say that it was not found", async () => {
+    loadDelivery.mockResolvedValue(null);
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Delivery not found."),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("that cannot be read show a connection error", async () => {
+    loadDelivery.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Connection error. Please try again.",
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("belong to the last opened delivery when an earlier answer is late", async () => {
+    let answerLate: (delivery: WebhookDeliveryDetails) => void = () =>
+      undefined;
+    loadDelivery
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerLate = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        ...deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+        attemptLog: [attemptRow({ responseSnippet: "answer of the second" })],
+      });
+    const user = userEvent.setup();
+    renderLog(
+      deliveryPage([
+        deliveryRow(),
+        deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+      ]),
+    );
+
+    await user.click(
+      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await user.click(
+      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+    );
+    await screen.findByText("answer of the second");
+    answerLate({
+      ...deliveryRow(),
+      attemptLog: [attemptRow({ responseSnippet: "answer of the first" })],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.getByText("answer of the second")).toBeVisible();
+    expect(screen.queryByText("answer of the first")).not.toBeInTheDocument();
+  });
+});

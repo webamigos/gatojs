@@ -411,6 +411,40 @@ describe("createJobRegistry: liczby w definicji joba", () => {
     },
   );
 
+  describe("dbConnections of a job without its own concurrency", () => {
+    const registryInput = (
+      dbConnections: number,
+      defaultConcurrency?: number,
+    ): JobRegistryInput => ({
+      jobs: [jobs("a", { "a.x": systemJob({ dbConnections }) })],
+      schedules: [],
+      defaultConcurrency,
+    });
+
+    it("refuses 6 with the default concurrency 5", () => {
+      expect(problemsOf(registryInput(6, 5))).toEqual([
+        "- a.x: dbConnections must be at most the default concurrency (5)",
+      ]);
+    });
+
+    it("accepts 5 with the default concurrency 5", () => {
+      expect(() => createJobRegistry(registryInput(5, 5))).not.toThrow();
+    });
+
+    it("accepts any positive whole number when the default is unknown", () => {
+      expect(() => createJobRegistry(registryInput(1000))).not.toThrow();
+    });
+
+    it.each([0, -1, 1.5])(
+      "refuses %s when the default is unknown",
+      (dbConnections) => {
+        expect(problemsOf(registryInput(dbConnections))).toEqual([
+          "- a.x: dbConnections must be a positive integer",
+        ]);
+      },
+    );
+  });
+
   it("lockDurationMs 4999 jest za krótkie", () => {
     expect(
       jobProblems({ "audit-logs.prune": systemJob({ lockDurationMs: 4999 }) }),

@@ -1,0 +1,566 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+
+vi.mock(
+  "@/i18n/routing",
+  async () => (await import("./webhooks-ui-fixture")).routing,
+);
+vi.mock("sonner", async () => (await import("./webhooks-ui-fixture")).sonner);
+vi.mock(
+  "../../services/commands/endpoint-commands",
+  async () => (await import("./webhooks-ui-fixture")).endpointCommands,
+);
+vi.mock(
+  "../../services/commands/delivery-commands",
+  async () => (await import("./webhooks-ui-fixture")).deliveryCommands,
+);
+
+import type { WebhookEndpointRow } from "../../contracts/webhook.types";
+import { EndpointDetail } from "../endpoint-detail";
+import {
+  deliveryCommands,
+  deliveryPage,
+  deliveryRow,
+  endpointCommands,
+  endpointRow,
+  EVENTS,
+  IMPERSONATION_HINT,
+  inWebhooksApp,
+  loadDelivery,
+  loadOlder,
+  navigate,
+  refresh,
+  renderInWebhooksApp,
+  resetWebhooksUi,
+  SECRET,
+  toastError,
+  toastSuccess,
+} from "./webhooks-ui-fixture";
+
+const ID = "0190a000-0000-7000-8000-00000000e001";
+
+const {
+  updateWebhookEndpoint,
+  setWebhookEndpointEnabled,
+  rotateWebhookSecret,
+  deleteWebhookEndpoint,
+} = endpointCommands;
+const { resendWebhookDelivery, sendWebhookTest } = deliveryCommands;
+
+function detail(endpoint: Partial<WebhookEndpointRow>, impersonating: boolean) {
+  return (
+    <EndpointDetail
+      endpoint={endpointRow(endpoint)}
+      deliveries={deliveryPage([deliveryRow()])}
+      events={EVENTS}
+      impersonating={impersonating}
+      loadOlder={loadOlder}
+      loadDelivery={loadDelivery}
+    />
+  );
+}
+
+function renderDetail(
+  endpoint: Partial<WebhookEndpointRow> = {},
+  impersonating = false,
+) {
+  return renderInWebhooksApp(detail(endpoint, impersonating));
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+async function openEditDialog(user: UserEvent) {
+  await user.click(button("Edit"));
+  return within(await screen.findByRole("dialog", { name: "Edit endpoint" }));
+}
+
+async function openConfirmation(user: UserEvent, name: string) {
+  await user.click(button(name));
+  return within(await screen.findByRole("alertdialog"));
+}
+
+async function expectConfirmationClosed() {
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+}
+
+beforeEach(resetWebhooksUi);
+
+describe("the state of an endpoint", () => {
+  it.each([
+    ["failures", "Disabled after repeated failures"],
+    ["gone", "Disabled: the receiver answered 410 Gone"],
+    ["manual", "Disabled"],
+    [null, "Disabled"],
+  ])(
+    "disabled with the reason %s has the badge %s and can be enabled",
+    (disabledReason, badge) => {
+      renderDetail({ enabled: false, disabledReason });
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        "ERP",
+      );
+      expect(screen.getByText(badge)).toBeVisible();
+      expect(button("Enable")).toBeEnabled();
+      expect(
+        screen.queryByRole("button", { name: "Disable" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("enabled has the badge Enabled and can be disabled", () => {
+    renderDetail();
+
+    expect(screen.getByText("Enabled")).toBeVisible();
+    expect(button("Disable")).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Enable" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Enable enables the endpoint and refreshes the page", async () => {
+    const user = userEvent.setup();
+    renderDetail({ enabled: false, disabledReason: "failures" });
+
+    await user.click(button("Enable"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Endpoint enabled"),
+    );
+    expect(setWebhookEndpointEnabled).toHaveBeenCalledWith({
+      id: ID,
+      enabled: true,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("Disable disables the endpoint and refreshes the page", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Disable"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Endpoint disabled"),
+    );
+    expect(setWebhookEndpointEnabled).toHaveBeenCalledWith({
+      id: ID,
+      enabled: false,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("a refused change shows its message and no success", async () => {
+    setWebhookEndpointEnabled.mockResolvedValue({
+      success: false,
+      code: "webhooks.endpoint-not-found",
+      error: "Endpoint not found.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Disable"));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Endpoint not found."),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("editing an endpoint", () => {
+  it("starts with the saved values and nothing to save", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    expect(dialog.getByLabelText("URL")).toHaveValue(
+      "https://hooks.example.com/in",
+    );
+    expect(dialog.getByLabelText("Description")).toHaveValue("ERP");
+    expect(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    ).toBeChecked();
+    expect(
+      dialog.getByRole("checkbox", { name: /^users\.invited/ }),
+    ).toBeChecked();
+    expect(
+      dialog.getByRole("checkbox", { name: /^users\.invitation-canceled/ }),
+    ).not.toBeChecked();
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("sends only a changed description", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    await user.type(dialog.getByLabelText("Description"), " 2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, description: "ERP 2" }],
+    ]);
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Endpoint saved"),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("sends only a changed address", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    await user.type(dialog.getByLabelText("URL"), "-2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, url: "https://hooks.example.com/in-2" }],
+    ]);
+  });
+
+  it("sends only changed events", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    );
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, events: ["users.invited"] }],
+    ]);
+  });
+
+  it("has nothing to save after a change is taken back", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+    const save = dialog.getByRole("button", { name: "Save" });
+    const event = dialog.getByRole("checkbox", { name: /^uploads\.deleted/ });
+
+    await user.type(dialog.getByLabelText("Description"), "x");
+    expect(save).toBeEnabled();
+    await user.type(dialog.getByLabelText("Description"), "{Backspace}");
+    expect(save).toBeDisabled();
+    await user.click(event);
+    expect(save).toBeEnabled();
+    await user.click(event);
+    expect(save).toBeDisabled();
+  });
+
+  it("cannot be saved with an empty field", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+    const save = dialog.getByRole("button", { name: "Save" });
+
+    await user.clear(dialog.getByLabelText("Description"));
+    expect(save).toBeDisabled();
+    await user.type(dialog.getByLabelText("Description"), "ERP 2");
+    expect(save).toBeEnabled();
+    await user.clear(dialog.getByLabelText("URL"));
+    expect(save).toBeDisabled();
+  });
+
+  it("cannot be saved without an event", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    );
+    await user.click(dialog.getByRole("checkbox", { name: /^users\.invited/ }));
+
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows a refused address at its field and keeps the form", async () => {
+    updateWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.invalid-url",
+      error: "Enter an https:// address of a public server.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+    await user.type(dialog.getByLabelText("URL"), "-2");
+
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(
+      await dialog.findByText("Enter an https:// address of a public server."),
+    ).toBeVisible();
+    expect(dialog.getByLabelText("URL")).toBeInvalid();
+    expect(dialog.getByLabelText("URL")).toHaveValue(
+      "https://hooks.example.com/in-2",
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("starts with the new values after the page is refreshed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderDetail();
+    rerender(inWebhooksApp(detail({ description: "ERP 2" }, false)));
+
+    const dialog = await openEditDialog(user);
+
+    expect(dialog.getByLabelText("Description")).toHaveValue("ERP 2");
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});
+
+describe("rotating the secret", () => {
+  it("asks first and calls nothing before the answer", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Rotate secret");
+
+    expect(
+      confirmation.getByText("The previous secret keeps working for 24 hours."),
+    ).toBeVisible();
+    expect(rotateWebhookSecret).not.toHaveBeenCalled();
+  });
+
+  it("canceled calls nothing", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Rotate secret");
+
+    await user.click(confirmation.getByRole("button", { name: "Cancel" }));
+
+    await expectConfirmationClosed();
+    expect(rotateWebhookSecret).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("confirmed shows the new secret once", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Rotate secret");
+
+    await user.click(
+      confirmation.getByRole("button", { name: "Rotate secret" }),
+    );
+
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Signing secret" }),
+    );
+    expect(rotateWebhookSecret.mock.calls).toStrictEqual([[{ id: ID }]]);
+    expect(
+      dialog.getByText("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"),
+    ).toBeVisible();
+    expect(
+      dialog.getByText("Copy the secret now. It will not be shown again."),
+    ).toBeVisible();
+
+    await user.click(dialog.getByRole("button", { name: "Done" }));
+
+    await waitFor(() =>
+      expect(document.documentElement.innerHTML).not.toContain(SECRET),
+    );
+  });
+
+  it("refused shows the message and no secret dialog", async () => {
+    rotateWebhookSecret.mockResolvedValue({
+      success: false,
+      code: "webhooks.rotation-pending",
+      error:
+        "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Rotate secret");
+
+    await user.click(
+      confirmation.getByRole("button", { name: "Rotate secret" }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
+      ),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Signing secret" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("deleting an endpoint", () => {
+  it("canceled calls nothing", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Delete endpoint");
+
+    expect(
+      confirmation.getByText("Delete the endpoint and its delivery log?"),
+    ).toBeVisible();
+    await user.click(confirmation.getByRole("button", { name: "Cancel" }));
+
+    await expectConfirmationClosed();
+    expect(deleteWebhookEndpoint).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("confirmed deletes it and opens the list", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Delete endpoint");
+    expect(deleteWebhookEndpoint).not.toHaveBeenCalled();
+
+    await user.click(
+      confirmation.getByRole("button", { name: "Delete endpoint" }),
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate.mock.calls[0]?.[0]).toBe("/webhooks");
+    expect(deleteWebhookEndpoint.mock.calls).toStrictEqual([[{ id: ID }]]);
+    expect(toastSuccess).toHaveBeenCalledWith("Endpoint deleted");
+  });
+
+  it("refused shows the message and stays on the page", async () => {
+    deleteWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.failed",
+      error: "The webhook change could not be saved.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Delete endpoint");
+
+    await user.click(
+      confirmation.getByRole("button", { name: "Delete endpoint" }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "The webhook change could not be saved.",
+      ),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("sending a test message", () => {
+  it("queues it and refreshes the log", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Send test message"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "The test message will be sent shortly",
+      ),
+    );
+    expect(sendWebhookTest.mock.calls).toStrictEqual([[{ id: ID }]]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("is off for a disabled endpoint", () => {
+    renderDetail({ enabled: false, disabledReason: "manual" });
+
+    expect(button("Send test message")).toBeDisabled();
+  });
+
+  it("over the limit shows the message of the limit", async () => {
+    sendWebhookTest.mockResolvedValue({
+      success: false,
+      code: "webhooks.too-many-manual-deliveries",
+      error:
+        "An organization can send at most 10 test messages and resends in 60 seconds. Try again in a minute.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Send test message"));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "An organization can send at most 10 test messages and resends in 60 seconds. Try again in a minute.",
+      ),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("does not send a second one on a second click", async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    sendWebhookTest.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Send test message"));
+    await user.click(button("Send test message"));
+    answer({ success: true, data: { deliveryId: "test" } });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+
+    expect(sendWebhookTest).toHaveBeenCalledTimes(1);
+    expect(button("Send test message")).toBeEnabled();
+  });
+});
+
+describe("the endpoint page while impersonating", () => {
+  it("does not let the secret be rotated and says why", () => {
+    renderDetail({}, true);
+
+    expect(button("Rotate secret")).toBeDisabled();
+    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+  });
+
+  it("keeps the address read-only and lets the description be saved", async () => {
+    const user = userEvent.setup();
+    renderDetail({}, true);
+    const dialog = await openEditDialog(user);
+
+    expect(dialog.getByLabelText("URL")).toHaveAttribute("readonly");
+    expect(dialog.getByText(IMPERSONATION_HINT)).toBeVisible();
+    await user.type(dialog.getByLabelText("URL"), "-2");
+    await user.type(dialog.getByLabelText("Description"), " 2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, description: "ERP 2" }],
+    ]);
+  });
+
+  it("still sends a test message and resends a delivery", async () => {
+    const user = userEvent.setup();
+    renderDetail({}, true);
+
+    await user.click(button("Send test message"));
+    await waitFor(() => expect(sendWebhookTest).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button("Resend")).toBeEnabled());
+    await user.click(button("Resend"));
+
+    await waitFor(() => expect(resendWebhookDelivery).toHaveBeenCalledTimes(1));
+  });
+
+  it("has no hint and an editable address in a normal session", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(button("Rotate secret")).toBeEnabled();
+    expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
+    const dialog = await openEditDialog(user);
+    expect(dialog.getByLabelText("URL")).not.toHaveAttribute("readonly");
+  });
+});

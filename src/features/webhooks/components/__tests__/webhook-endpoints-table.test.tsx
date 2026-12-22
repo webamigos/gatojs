@@ -1,0 +1,406 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+
+vi.mock(
+  "@/i18n/routing",
+  async () => (await import("./webhooks-ui-fixture")).routing,
+);
+vi.mock("sonner", async () => (await import("./webhooks-ui-fixture")).sonner);
+vi.mock(
+  "../../services/commands/endpoint-commands",
+  async () => (await import("./webhooks-ui-fixture")).endpointCommands,
+);
+vi.mock(
+  "../../services/commands/delivery-commands",
+  async () => (await import("./webhooks-ui-fixture")).deliveryCommands,
+);
+
+import type { WebhookEndpointRow } from "../../contracts/webhook.types";
+import { WebhookEndpointsTable } from "../webhook-endpoints-table";
+import {
+  endpointCommands,
+  endpointRow,
+  EVENTS,
+  IMPERSONATION_HINT,
+  navigate,
+  refresh,
+  renderInWebhooksApp,
+  resetWebhooksUi,
+  rowOf,
+  SECRET,
+  toastError,
+  toastSuccess,
+} from "./webhooks-ui-fixture";
+
+const { createWebhookEndpoint } = endpointCommands;
+
+function renderTable(
+  endpoints: WebhookEndpointRow[] = [],
+  impersonating = false,
+) {
+  return renderInWebhooksApp(
+    <WebhookEndpointsTable
+      endpoints={endpoints}
+      events={EVENTS}
+      impersonating={impersonating}
+    />,
+  );
+}
+
+async function openCreateDialog(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "Add endpoint" }));
+  return within(await screen.findByRole("dialog", { name: "Add endpoint" }));
+}
+
+async function fillCreateDialog(user: UserEvent) {
+  const dialog = await openCreateDialog(user);
+  await user.type(dialog.getByLabelText("URL"), "https://hooks.example.com/in");
+  await user.type(dialog.getByLabelText("Description"), "ERP");
+  await user.click(dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }));
+  return dialog;
+}
+
+beforeEach(resetWebhooksUi);
+
+describe("the list of webhook endpoints", () => {
+  it("without endpoints says so and offers to add one", () => {
+    renderTable();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Webhooks" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Send organization events to other systems."),
+    ).toBeVisible();
+    expect(screen.getByText("No endpoints yet.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add endpoint" })).toBeEnabled();
+  });
+
+  it("does not say that there are no endpoints when there is one", () => {
+    renderTable([endpointRow()]);
+
+    expect(screen.queryByText("No endpoints yet.")).not.toBeInTheDocument();
+  });
+
+  it("shows the host, the number of events and a link to the endpoint page", () => {
+    renderTable([endpointRow()]);
+    const row = within(rowOf("ERP"));
+
+    expect(row.getByText("hooks.example.com")).toBeVisible();
+    expect(row.getByRole("cell", { name: "2" })).toBeVisible();
+    expect(row.getByRole("link", { name: "ERP" })).toHaveAttribute(
+      "href",
+      "/webhooks/0190a000-0000-7000-8000-00000000e001",
+    );
+  });
+
+  it("does not show the path of an address, which can hold a token", () => {
+    renderTable([
+      endpointRow({ url: "https://hooks.example.com/T0/token-value" }),
+    ]);
+
+    expect(document.body).not.toHaveTextContent("token-value");
+  });
+
+  it("shows Never for an endpoint without a delivered event", () => {
+    renderTable([endpointRow({ lastSuccessAt: null })]);
+
+    expect(within(rowOf("ERP")).getByText("Never")).toBeVisible();
+  });
+
+  it.each([
+    [true, null, "Enabled"],
+    [false, "failures", "Disabled after repeated failures"],
+    [false, "gone", "Disabled: the receiver answered 410 Gone"],
+    [false, "manual", "Disabled"],
+    [false, null, "Disabled"],
+  ])(
+    "an endpoint with enabled %s and the reason %s has the badge %s",
+    (enabled, disabledReason, badge) => {
+      renderTable([endpointRow({ enabled, disabledReason })]);
+
+      expect(within(rowOf("ERP")).getByText(badge)).toBeVisible();
+    },
+  );
+});
+
+describe("the dialog that adds an endpoint", () => {
+  it("groups the events by module and describes each of them", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await openCreateDialog(user);
+
+    const uploads = within(dialog.getByRole("group", { name: "uploads" }));
+    const users = within(dialog.getByRole("group", { name: "users" }));
+
+    expect(uploads.getAllByRole("checkbox")).toHaveLength(1);
+    expect(
+      uploads.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    ).not.toBeChecked();
+    expect(
+      uploads.getByText(
+        "A file was deleted from the organization and its storage",
+      ),
+    ).toBeVisible();
+    expect(users.getAllByRole("checkbox")).toHaveLength(2);
+    expect(
+      users.getByText("A user was invited to the organization by email"),
+    ).toBeVisible();
+    expect(
+      users.getByText("An invitation was canceled before it was accepted"),
+    ).toBeVisible();
+  });
+
+  it("can be sent only with an address, a description and an event", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await openCreateDialog(user);
+    const add = dialog.getByRole("button", { name: "Add" });
+    const event = dialog.getByRole("checkbox", { name: /^uploads\.deleted/ });
+
+    expect(add).toBeDisabled();
+    await user.type(
+      dialog.getByLabelText("URL"),
+      "https://hooks.example.com/in",
+    );
+    await user.type(dialog.getByLabelText("Description"), "ERP");
+    expect(add).toBeDisabled();
+    await user.click(event);
+    expect(add).toBeEnabled();
+    await user.clear(dialog.getByLabelText("Description"));
+    await user.type(dialog.getByLabelText("Description"), "   ");
+    expect(add).toBeDisabled();
+    await user.type(dialog.getByLabelText("Description"), "ERP");
+    await user.clear(dialog.getByLabelText("URL"));
+    expect(add).toBeDisabled();
+    expect(createWebhookEndpoint).not.toHaveBeenCalled();
+  });
+
+  it("sends the address, the description and the chosen events", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createWebhookEndpoint).toHaveBeenCalledWith({
+        url: "https://hooks.example.com/in",
+        description: "ERP",
+        events: ["uploads.deleted"],
+      }),
+    );
+  });
+
+  it("does not send an event that was chosen and then cleared", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    const invited = dialog.getByRole("checkbox", { name: /^users\.invited/ });
+
+    await user.click(invited);
+    await user.click(invited);
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createWebhookEndpoint).toHaveBeenCalledWith({
+        url: "https://hooks.example.com/in",
+        description: "ERP",
+        events: ["uploads.deleted"],
+      }),
+    );
+  });
+
+  it("does not add a second endpoint on a second click", async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    createWebhookEndpoint.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    const add = dialog.getByRole("button", { name: "Add" });
+
+    await user.click(add);
+    await user.click(add);
+    answer({ success: true, data: { id: "new", secret: SECRET } });
+    await screen.findByText(SECRET);
+
+    expect(createWebhookEndpoint).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["webhooks.invalid-url", "Enter an https:// address of a public server."],
+    ["webhooks.host-not-allowed", "This address is not allowed in this app."],
+  ])("shows the refusal %s at the address field", async (code, error) => {
+    createWebhookEndpoint.mockResolvedValue({ success: false, code, error });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    expect(await dialog.findByText(error)).toBeVisible();
+    expect(dialog.getByLabelText("URL")).toBeInvalid();
+    expect(dialog.getByLabelText("URL")).toHaveAccessibleDescription(
+      new RegExp(error.replaceAll(".", "\\.")),
+    );
+    expect(dialog.getByLabelText("URL")).toHaveValue(
+      "https://hooks.example.com/in",
+    );
+    expect(document.body).not.toHaveTextContent(code);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", { name: "Signing secret" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows any other refusal in a toast and keeps the form", async () => {
+    createWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.limit-reached",
+      error: "An organization can have at most 10 endpoints.",
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "An organization can have at most 10 endpoints.",
+      ),
+    );
+    expect(dialog.getByLabelText("Description")).toHaveValue("ERP");
+    expect(dialog.getByLabelText("URL")).not.toBeInvalid();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", { name: "Signing secret" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the secret of a new endpoint", () => {
+  async function addEndpoint(user: UserEvent) {
+    const dialog = await fillCreateDialog(user);
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+    return within(
+      await screen.findByRole("dialog", { name: "Signing secret" }),
+    );
+  }
+
+  it("is shown once with a warning, in place of the form", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const secretDialog = await addEndpoint(user);
+
+    expect(
+      secretDialog.getByText("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"),
+    ).toBeVisible();
+    expect(
+      secretDialog.getByText(
+        "Copy the secret now. It will not be shown again.",
+      ),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Add endpoint" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("can be copied", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const secretDialog = await addEndpoint(user);
+
+    await user.click(secretDialog.getByRole("button", { name: "Copy secret" }));
+
+    await expect(navigator.clipboard.readText()).resolves.toBe(
+      "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Secret copied"),
+    );
+  });
+
+  it("stays on the screen when the browser refuses to copy it", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+      new Error("denied"),
+    );
+    renderTable();
+    const secretDialog = await addEndpoint(user);
+
+    await user.click(secretDialog.getByRole("button", { name: "Copy secret" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Could not copy the secret"),
+    );
+    expect(toastSuccess).not.toHaveBeenCalledWith("Secret copied");
+    expect(secretDialog.getByText(SECRET)).toBeVisible();
+  });
+
+  it.each([
+    [
+      "the Done button",
+      (user: UserEvent) =>
+        user.click(screen.getByRole("button", { name: "Done" })),
+    ],
+    ["the Escape key", (user: UserEvent) => user.keyboard("{Escape}")],
+  ])("leaves the page after closing with %s", async (_name, close) => {
+    const user = userEvent.setup();
+    const { container } = renderTable();
+    await addEndpoint(user);
+
+    await close(user);
+
+    await waitFor(() =>
+      expect(screen.queryByText(SECRET)).not.toBeInTheDocument(),
+    );
+    expect(container.ownerDocument.documentElement.innerHTML).not.toContain(
+      SECRET,
+    );
+  });
+
+  it("does not come back, and the form is empty, when the next endpoint is added", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    await addEndpoint(user);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(screen.queryByText(SECRET)).not.toBeInTheDocument(),
+    );
+
+    const dialog = await openCreateDialog(user);
+
+    expect(dialog.getByLabelText("URL")).toHaveValue("");
+    expect(dialog.getByLabelText("Description")).toHaveValue("");
+    expect(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    ).not.toBeChecked();
+    expect(document.body).not.toHaveTextContent(SECRET);
+  });
+});
+
+describe("the list while impersonating", () => {
+  it("does not let an endpoint be added and says why", () => {
+    renderTable([endpointRow()], true);
+
+    expect(screen.getByRole("button", { name: "Add endpoint" })).toBeDisabled();
+    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+  });
+
+  it("has no hint in a normal session", () => {
+    renderTable([endpointRow()]);
+
+    expect(screen.getByRole("button", { name: "Add endpoint" })).toBeEnabled();
+    expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
+  });
+});
