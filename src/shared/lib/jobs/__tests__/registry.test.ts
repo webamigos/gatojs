@@ -411,6 +411,55 @@ describe("createJobRegistry: liczby w definicji joba", () => {
     },
   );
 
+  it("refuses dbConnections above the job's own concurrency also below the default one", () => {
+    expect(
+      problemsOf({
+        jobs: [
+          jobs("audit-logs", {
+            "audit-logs.prune": systemJob({
+              concurrency: 10,
+              dbConnections: 11,
+            }),
+          }),
+        ],
+        schedules: [],
+        defaultConcurrency: 20,
+      }),
+    ).toEqual([
+      "- audit-logs.prune: dbConnections must be at most concurrency (10)",
+    ]);
+  });
+
+  it("refuses dbConnections above the default concurrency of a job without its own", () => {
+    expect(
+      problemsOf({
+        jobs: [
+          jobs("audit-logs", {
+            "audit-logs.prune": systemJob({ dbConnections: 6 }),
+          }),
+        ],
+        schedules: [],
+        defaultConcurrency: 5,
+      }),
+    ).toEqual([
+      "- audit-logs.prune: dbConnections must be at most the default concurrency (5)",
+    ]);
+  });
+
+  it("accepts dbConnections equal to the default concurrency", () => {
+    expect(() =>
+      createJobRegistry({
+        jobs: [
+          jobs("audit-logs", {
+            "audit-logs.prune": systemJob({ dbConnections: 5 }),
+          }),
+        ],
+        schedules: [],
+        defaultConcurrency: 5,
+      }),
+    ).not.toThrow();
+  });
+
   it("lockDurationMs 4999 jest za krótkie", () => {
     expect(
       jobProblems({ "audit-logs.prune": systemJob({ lockDurationMs: 4999 }) }),
