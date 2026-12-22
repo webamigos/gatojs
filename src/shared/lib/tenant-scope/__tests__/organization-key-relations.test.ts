@@ -340,7 +340,11 @@ describe.each(scopes)(
 
 describe("an organization reached in a job", () => {
   it.each([
-    ["PartnerLink", "findMany", { where: own, include: { partner: true } }],
+    [
+      "PartnerLink",
+      "findMany",
+      { where: own, include: { partner: { include: { dataKey: true } } } },
+    ],
     [
       "PartnerLink",
       "findMany",
@@ -361,7 +365,7 @@ describe("an organization reached in a job", () => {
       "create",
       {
         data: { ...ownRow, partnerId: "org-b" },
-        select: { partner: { select: { name: true } } },
+        select: { partner: { select: { members: true } } },
       },
     ],
     ["Label", "findMany", { where: own, include: { organizations: true } }],
@@ -382,7 +386,7 @@ describe("an organization reached in a job", () => {
       },
     ],
   ])(
-    "is refused by another key: %s.%s with %j",
+    "is refused with unfiltered relations by another key: %s.%s with %j",
     async (model, operation, args) => {
       await expectRefused("job", model, operation, args);
     },
@@ -423,6 +427,31 @@ describe("an organization reached in a job", () => {
     ],
   ])(
     "runs by organizationId without a filter: %s.%s with %j",
+    async (model, operation, args) => {
+      await expectRuns("job", model, operation, args);
+    },
+  );
+
+  it.each([
+    ["PartnerLink", "findMany", { where: own, include: { partner: true } }],
+    [
+      "PartnerLink",
+      "create",
+      {
+        data: { ...ownRow, partnerId: "org-b" },
+        select: { partner: { select: { name: true } } },
+      },
+    ],
+    [
+      "PartnerLink",
+      "findMany",
+      {
+        where: own,
+        include: { partner: { include: { members: { where: own } } } },
+      },
+    ],
+  ])(
+    "still runs by another key without unfiltered relations: %s.%s with %j",
     async (model, operation, args) => {
       await expectRuns("job", model, operation, args);
     },
@@ -481,6 +510,22 @@ describe("a relation field named like a relation operator", () => {
   ])("runs with a filter within the organization: %j", async (operator) => {
     await expectRuns("request", "OperatorUse", "findMany", {
       where: { ...own, operator },
+    });
+  });
+
+  it.each([
+    { some: { id: "x" } },
+    { every: { id: "x" } },
+    { none: { id: "x" } },
+  ])("stays an operator on a list: %j", async (someOf) => {
+    await expectRuns("request", "Organization", "findMany", {
+      where: { id: "org-a", someOf },
+    });
+  });
+
+  it("is still checked below an operator on a list", async () => {
+    await expectRefused("request", "Organization", "findMany", {
+      where: { id: "org-a", someOf: { some: { some: { id: "org-b" } } } },
     });
   });
 });
