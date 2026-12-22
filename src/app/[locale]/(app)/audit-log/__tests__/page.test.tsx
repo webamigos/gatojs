@@ -18,6 +18,7 @@ const {
 
 vi.mock("next-intl/server", () => ({
   setRequestLocale: vi.fn(),
+  getLocale: vi.fn(async () => "pl"),
   getTranslations: vi.fn(
     async (scope?: string | { namespace?: string }) => (key: string) => {
       const namespace = typeof scope === "string" ? scope : scope?.namespace;
@@ -33,8 +34,19 @@ vi.mock("@/features/audit-logs/services/queries/audit-log-queries", () => ({
   listAuditLogsQuery: mockListAuditLogs,
   listAuditLogActorsQuery: mockListActors,
 }));
+vi.mock("@/i18n/routing", () => ({ redirect: vi.fn(), Link: "a" }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/auth/request-auth", () => ({
+  readAuthoritativeSession: vi.fn(async () => ({
+    user: { id: "user-1", role: "user" },
+    session: { id: "session-1", activeOrganizationId: "org-1" },
+  })),
+}));
 vi.mock("@/features/audit-logs/components/audit-log-view", () => ({
   AuditLogView: () => <section aria-label="audit log view" />,
+}));
+vi.mock("@/features/audit-logs/components/account-audit-log-view", () => ({
+  AccountAuditLogView: () => <section aria-label="account audit log view" />,
 }));
 
 import AuditLogPage from "../page";
