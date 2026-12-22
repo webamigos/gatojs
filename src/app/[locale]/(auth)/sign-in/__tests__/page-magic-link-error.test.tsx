@@ -133,6 +133,19 @@ describe("sign-in page magic-link errors", () => {
     );
   });
 
+  it.each([
+    ["en", "Too many attempts. Wait a minute and try again."],
+    ["pl", "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie."],
+  ] as const)(
+    "shows the %s rate-limit text for RATE_LIMITED",
+    async (locale, text) => {
+      await renderPage(locale, { method: "magic-link", error: "RATE_LIMITED" });
+
+      expect(toastSpies.error).toHaveBeenCalledTimes(1);
+      expect(toastSpies.error).toHaveBeenCalledWith(text);
+    },
+  );
+
   it("keeps a ban generic", async () => {
     await renderPage("en", { method: "magic-link", error: "BANNED_USER" });
 

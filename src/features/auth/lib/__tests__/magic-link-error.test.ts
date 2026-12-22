@@ -8,6 +8,7 @@ const RECORDED_CODES = [
   "INVITATION_INVALID",
   "SIGNUP_HANDLER_FAILED",
   "IMPERSONATION_BLOCKED",
+  "RATE_LIMITED",
 ];
 
 describe("magicLinkErrorMessage", () => {
@@ -17,6 +18,7 @@ describe("magicLinkErrorMessage", () => {
     ["INVITATION_INVALID", "core.auth-errors.invitation-invalid"],
     ["SIGNUP_HANDLER_FAILED", "core.auth-errors.signup-handler-failed"],
     ["IMPERSONATION_BLOCKED", "auth.error-magic-link-impersonating"],
+    ["RATE_LIMITED", "auth.error-magic-link-rate-limited"],
   ])("maps %s to %s", (error, key) => {
     expect(magicLinkErrorMessage(error)).toEqual({ key });
   });
@@ -30,6 +32,7 @@ describe("magicLinkErrorMessage", () => {
     "user_not_found",
     "failed_to_create_session",
     "invalid_token",
+    "rate_limited",
     "",
   ])("maps %j to the generic magic-link text", (error) => {
     expect(magicLinkErrorMessage(error)).toEqual({
@@ -93,6 +96,7 @@ describe("magicLinkErrorMessage", () => {
         "core.auth-errors.invitation-invalid",
         "core.auth-errors.signup-handler-failed",
         "auth.error-magic-link-impersonating",
+        "auth.error-magic-link-rate-limited",
         "auth.error-magic-link-generic",
       ]).toContain(message?.key);
     },
