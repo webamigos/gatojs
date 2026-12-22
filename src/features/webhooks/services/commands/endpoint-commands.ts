@@ -83,12 +83,20 @@ function updateAuditData(
   changes: Partial<EndpointContent>,
   changed: (keyof EndpointContent)[],
 ) {
-  if (changes.url === undefined) {
+  const { url, events } = changes;
+  if (url === undefined && events === undefined) {
     return { newData: { changed } };
   }
   return {
-    oldData: { host: hostOf(current.url) },
-    newData: { changed, host: hostOf(changes.url) },
+    oldData: {
+      ...(url !== undefined && { host: hostOf(current.url) }),
+      ...(events !== undefined && { events: current.events }),
+    },
+    newData: {
+      changed,
+      ...(url !== undefined && { host: hostOf(url) }),
+      ...(events !== undefined && { events }),
+    },
   };
 }
 

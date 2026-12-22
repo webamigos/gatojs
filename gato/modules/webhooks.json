@@ -13,6 +13,14 @@
   "env": [],
   "schemaRelations": [
     {
+      "model": "User",
+      "field": "createdWebhookEndpoints WebhookEndpoint[]"
+    },
+    {
+      "model": "User",
+      "field": "createdWebhookDeliveries WebhookDelivery[]"
+    },
+    {
       "model": "Organization",
       "field": "webhookEndpoints WebhookEndpoint[]"
     },

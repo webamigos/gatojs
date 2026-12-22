@@ -27,10 +27,10 @@ function validCiphertexts(
   }: SealedEndpointSecrets,
   now: Date,
 ): string[] {
+  const previousValidUntil = previousSecretExpiresAt?.getTime() ?? 0;
   if (
     previousSecretCiphertext === null ||
-    previousSecretExpiresAt === null ||
-    previousSecretExpiresAt <= now
+    previousValidUntil <= now.getTime()
   ) {
     return [secretCiphertext];
   }

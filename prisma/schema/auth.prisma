@@ -23,6 +23,8 @@ model User {
   accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")
   legalTermsAcceptances LegalTermsAcceptance[]
   uploads Upload[]
+  createdWebhookEndpoints WebhookEndpoint[]
+  createdWebhookDeliveries WebhookDelivery[]
   // gato:relations:end
 
   @@map("users")

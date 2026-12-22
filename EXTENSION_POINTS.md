@@ -172,7 +172,7 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | --- | --- | --- | --- |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
-| `webhooks.manage` | webhooks | experimental | Add, change, rotate and delete the webhook endpoints of the organization |
+| `webhooks.manage` | webhooks | experimental | Read, add, change and delete the webhook endpoints of the organization and rotate their secrets |
 
 ## Jobs
 

@@ -10,7 +10,7 @@
   "permissions": {
     "webhooks.manage": {
       "stability": "experimental",
-      "description": "Add, change, rotate and delete the webhook endpoints of the organization"
+      "description": "Read, add, change and delete the webhook endpoints of the organization and rotate their secrets"
     }
   },
   "events": {

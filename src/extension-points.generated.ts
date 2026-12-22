@@ -140,7 +140,7 @@ export const extensionPoints = {
   permissions: [
     { key: "organizations.manage-settings", module: "organizations", stability: "stable", description: "Change organization settings such as the timezone (default: owner, admin)" },
     { key: "uploads.delete-others", module: "uploads", stability: "stable", description: "Delete files uploaded by other members (default: owner, admin)" },
-    { key: "webhooks.manage", module: "webhooks", stability: "experimental", description: "Add, change, rotate and delete the webhook endpoints of the organization" },
+    { key: "webhooks.manage", module: "webhooks", stability: "experimental", description: "Read, add, change and delete the webhook endpoints of the organization and rotate their secrets" },
   ],
   jobs: [
     { key: "audit-logs.prune", module: "audit-logs", stability: "stable", description: "Deletes an organization's audit log entries older than the configured number of days" },

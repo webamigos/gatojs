@@ -18,6 +18,7 @@ model WebhookEndpoint {
   updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
   deliveries   WebhookDelivery[]
 
   @@index([organizationId, createdAt])
@@ -59,6 +60,7 @@ model WebhookDelivery {
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   endpoint     WebhookEndpoint  @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  createdBy    User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
   event        WebhookEvent?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attemptLog   WebhookAttempt[]
 

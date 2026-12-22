@@ -12,20 +12,32 @@ const FAILED: WebhooksErrorCode = "webhooks.failed";
 
 const subscribableEvents = new Set(webhookEventNames(extensionPoints));
 
+const HIDDEN_CHARACTERS = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
+
 export function endpointUrlSchema(policy: OutboundPolicy) {
-  return z.string({ error: INVALID_URL }).superRefine((url, issues) => {
-    const check = checkOutboundUrl(url, policy);
+  return z.string({ error: INVALID_URL }).transform((typed, issues) => {
+    const refuse = (message: WebhooksErrorCode) => {
+      issues.addIssue({ code: "custom", message });
+      return z.NEVER;
+    };
+    const check = checkOutboundUrl(typed, policy);
     if (!check.ok) {
-      issues.addIssue({
-        code: "custom",
-        message:
-          check.problem === "not-allowed" ? HOST_NOT_ALLOWED : INVALID_URL,
-      });
+      return refuse(
+        check.problem === "not-allowed" ? HOST_NOT_ALLOWED : INVALID_URL,
+      );
     }
+    const address = check.url.href;
+    // WHY: parsing can lengthen an address past the limit, and runCommand parses the result again.
+    return checkOutboundUrl(address, policy).ok ? address : refuse(INVALID_URL);
   });
 }
 
-const descriptionSchema = z.string().trim().min(1).max(200);
+const descriptionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((text) => !HIDDEN_CHARACTERS.test(text));
 
 const eventsSchema = z
   .array(
