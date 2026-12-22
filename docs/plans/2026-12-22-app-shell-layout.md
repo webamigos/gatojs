@@ -16,16 +16,15 @@ It reads `collapsed` and the mobile state from `useSidebar()`.
 
 **Header row.** The row above the page content keeps only the `app.header.actions` slot, aligned right. Without contributions it takes no space.
 
-**Tables.** `DataTable` gets `toolbar?: ReactNode`: content on the left of the row that holds `Columns`. Pages without filters show
-`Columns` elsewhere through the existing controlled props (`columnVisibility`, `onColumnVisibilityChange`) with
+**Tables.** `DataTable` does not change. The pages show `Columns` elsewhere through the existing controlled props (`columnVisibility`, `onColumnVisibilityChange`) with
 `useColumnVisibility` and `DataTableColumnVisibility`; the uncontrolled default stays as it is for project tables.
 
-| Page                 | Where `Columns` goes                                          |
-| -------------------- | ------------------------------------------------------------- |
-| Webhooks, API keys   | page header, left of the main button                          |
-| Webhook endpoint     | the row of the `Delivery log` heading, right                  |
-| Users                | the row of the `All` / `Suspended` filters, right (`toolbar`) |
-| Audit log, both tabs | the filter row, right, aligned to the bottom of the fields    |
+| Page                 | Where `Columns` goes                                       |
+| -------------------- | ---------------------------------------------------------- |
+| Webhooks, API keys   | page header, left of the main button                       |
+| Webhook endpoint     | the row of the `Delivery log` heading, right               |
+| Users                | the row of the `All` / `Suspended` filters, right          |
+| Audit log, both tabs | the filter row, right, aligned to the bottom of the fields |
 
 **One frame for every table.** Today Users puts the filters and the table in a padded card, the audit log puts the table in a
 card without padding, and Webhooks and API keys have no card. Every `DataTable` page uses the audit log's form: the table
@@ -46,10 +45,10 @@ New message `organizations.switcher-current`: en `Organization: {name}`, pl `Org
 8. On the mobile menu a successful switch closes the drawer; a refused one leaves it open.
 9. The app layout renders the switcher inside the sidebar (`complementary`) and not inside `main`.
 10. No contribution to `app.header.actions`: `main` has no visible header row before the page content. With one: it is in `main`, before the content.
-11. `DataTable` with `toolbar`: the toolbar and `Columns` share one row, `toolbar` first. With fewer than two hideable columns the toolbar still shows. Without `toolbar`: as today.
+11. Dropped: `DataTable` needs no new prop, because `Columns` stays outside the table's card.
 12. Webhooks and API keys with rows: `Columns` is in the page header (`data-slot="page-header"`) before the main button, exactly once on the page; hiding a column there removes it from the table. With no rows there is no `Columns`.
 13. Webhook endpoint: `Columns` is in the same row as the heading `Delivery log`, once; hiding a column works. No deliveries: no `Columns`.
-14. Users: `Columns` shares the row with the `All` and `Suspended` buttons, once.
+14. Users: `Columns` shares the row with the `All` and `Suspended` buttons, outside the table's card, once.
 15. Audit log, both tabs: `Columns` is in the filter card, once; the choice is still stored under `data-table:columns:audit-log` and `data-table:columns:audit-log-accounts`. No results: no `Columns`.
 16. E2E (`e2e/multi-org.spec.ts`, `e2e/impersonation.spec.ts`): the same scenarios through the new menu; on a phone the switcher is in the drawer.
 17. Webhooks, API keys, the deliveries of an endpoint and Users: the table is inside a card (`data-slot="card"`), and the card holds neither the page header, the `Columns` button nor the `All` / `Suspended` filters. An empty list renders no card.
