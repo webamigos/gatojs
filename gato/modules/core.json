@@ -63,6 +63,7 @@
     "vitest.config.ts",
     "vitest.integration.config.ts",
     "vitest.setup.ts",
+    "webhook-schemas.gato.json",
     "src/__tests__/architecture/**",
     "src/__tests__/docker-publish-worker.test.ts",
     "src/__tests__/env-example.test.ts",
