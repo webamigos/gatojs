@@ -188,6 +188,25 @@ describe("webhook endpoint commands: queued subscribers join the transaction of 
     expect(webhooksProbe.audits).toEqual([]);
   });
 
+  it("a refused rotation enqueues, delivers and audits nothing", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    expect((await rotateWebhookSecret({ id })).success).toBe(true);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    enqueue.mockClear();
+    webhooksProbe.reset();
+
+    expect(await rotateWebhookSecret({ id })).toEqual({
+      success: false,
+      code: "webhooks.rotation-pending",
+      error:
+        "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
+    });
+
+    expect(enqueue).toHaveBeenCalledTimes(0);
+    expect(deliveredEvents()).toEqual([]);
+    expect(webhooksProbe.audits).toEqual([]);
+  });
+
   describe.each([
     {
       name: "update",
