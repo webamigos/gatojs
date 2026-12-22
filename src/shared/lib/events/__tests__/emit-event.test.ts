@@ -44,6 +44,7 @@ vi.mock("@/server-registry.generated", async () => {
 });
 
 import { emitEvent, eventOrigin } from "@/shared/lib/events";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORIGIN = { organizationId: "org-a", actorUserId: "u1" };
 
@@ -124,6 +125,8 @@ describe("emitEvent", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
@@ -157,6 +160,8 @@ describe("emitEvent", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
@@ -186,6 +191,8 @@ describe("emitEvent", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-b",
@@ -215,6 +222,8 @@ describe("emitEvent", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
@@ -277,6 +286,8 @@ describe("emitEvent", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
@@ -286,6 +297,8 @@ describe("emitEvent", () => {
         payload: { invitationId: "i1", email: "a@b.c", role: "member" },
       },
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-b",

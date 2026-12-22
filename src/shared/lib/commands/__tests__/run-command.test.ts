@@ -16,6 +16,7 @@ import type {
   CommandSchema,
   RegisteredCommandHook,
 } from "../define-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const {
   mockGetOrgContext,
@@ -1220,6 +1221,8 @@ describe("runCommand: result and events", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-canceled",
         scope: "organization",
         organizationId: "org-a",
@@ -1244,6 +1247,8 @@ describe("runCommand: result and events", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-canceled",
         scope: "organization",
         organizationId: "org-a",
@@ -1280,6 +1285,8 @@ describe("runCommand: result and events", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-canceled",
         scope: "organization",
         organizationId: "org-a",
@@ -1289,6 +1296,8 @@ describe("runCommand: result and events", () => {
         payload: { invitationId: "inv-1" },
       },
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-canceled",
         scope: "organization",
         organizationId: "org-a",
@@ -1315,6 +1324,8 @@ describe("runCommand: result and events", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-canceled",
         scope: "organization",
         organizationId: "org-a",

@@ -114,4 +114,19 @@ describe("types of user events", () => {
   it("the dev console knows the scope-mismatch rejection", () => {
     expectTypeOf<"scope-mismatch">().toExtend<EventEntryData["rejected"]>();
   });
+
+  it("every envelope has a readonly string id and occurredAt", () => {
+    expectTypeOf<Pick<DomainEvent, "id" | "occurredAt">>().toEqualTypeOf<{
+      readonly id: string;
+      readonly occurredAt: string;
+    }>();
+    expectTypeOf<Pick<UserDomainEvent, "id" | "occurredAt">>().toEqualTypeOf<{
+      readonly id: string;
+      readonly occurredAt: string;
+    }>();
+  });
+
+  it("the dev console entry has a string id or null for a rejected emit", () => {
+    expectTypeOf<EventEntryData["id"]>().toEqualTypeOf<string | null>();
+  });
 });

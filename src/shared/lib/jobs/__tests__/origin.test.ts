@@ -80,6 +80,8 @@ describe("jobOrigin z kontekstu organizacji", () => {
 describe("jobOrigin ze zdarzenia domenowego", () => {
   it("zdarzenie z impersonatedBy daje nadal tylko trzy klucze pochodzenia", () => {
     const event: DomainEvent = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      occurredAt: "2026-12-19T10:00:00.000Z",
       name: "uploads.deleted",
       scope: "organization",
       organizationId: "org-a",
@@ -98,6 +100,8 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
 
   it("kopiuje organizację, aktora i tryb serwisowy, bez nazwy i payloadu", () => {
     const event: DomainEvent = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      occurredAt: "2026-12-19T10:00:00.000Z",
       name: "uploads.deleted",
       scope: "organization",
       organizationId: "org-a",
@@ -116,6 +120,8 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
 
   it("zdarzenie bez aktora daje actorUserId null", () => {
     const event: DomainEvent = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      occurredAt: "2026-12-19T10:00:00.000Z",
       name: "organizations.deleted",
       scope: "organization",
       organizationId: "org-c",

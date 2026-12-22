@@ -62,6 +62,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { testId } from "@/test/ids";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 type Ids = { id: string };
 
@@ -198,6 +199,8 @@ describe("impersonation start on the real auth, audit-logs disabled", () => {
     const session = await impersonationSessionOf(world.target.id);
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.impersonation-started",
         scope: "organization",
         organizationId: world.orgA.id,
@@ -327,6 +330,8 @@ describe("impersonation stop on the real auth, audit-logs disabled", () => {
     expect(stopped.status).toBe(200);
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.impersonation-stopped",
         scope: "organization",
         organizationId: world.orgA.id,

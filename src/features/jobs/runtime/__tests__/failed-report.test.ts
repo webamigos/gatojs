@@ -20,6 +20,7 @@ import {
   type FailedJobSource,
   type JobsFailedPayload,
 } from "../failed-report";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 interface DeliveredEvent {
   name: string;
@@ -819,6 +820,8 @@ describe("emitJobsFailed through the event bus", () => {
     expect(delivery.causes).toStrictEqual(["jobs.failed"]);
     expect(delivery.events).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "jobs.failed",
         scope: "organization",
         organizationId: "org-a",

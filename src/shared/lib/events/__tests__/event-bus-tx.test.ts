@@ -16,6 +16,7 @@ import { JobPayloadError } from "@/shared/lib/jobs";
 import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
 import { EventError, userEvent, type EventOrigin } from "../define-events";
 import { createEventBus, type EventBus } from "../event-bus";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const DELETED = "uploads.deleted";
 const PROFILE = "account.profile-updated";
@@ -274,6 +275,8 @@ describe("emit with tx: plain subscribers", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "uploads.deleted",
         scope: "organization",
         organizationId: "org-1",

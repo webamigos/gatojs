@@ -92,6 +92,7 @@ import {
   adminRemove,
   parseAdminRemoveArgs,
 } from "../lib/admin-remove";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const TX = { client: "removal-transaction" };
 
@@ -244,6 +245,8 @@ describe("adminRemove events", () => {
 
     expect(removedEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.removed",
         scope: "user",
         organizationId: null,
@@ -263,6 +266,8 @@ describe("adminRemove events", () => {
 
     expect(removedEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.removed",
         scope: "user",
         organizationId: null,

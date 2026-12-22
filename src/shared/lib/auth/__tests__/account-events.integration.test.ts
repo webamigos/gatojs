@@ -104,6 +104,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORIGIN = "http://localhost:3000";
 const OLD_PASSWORD = "old-pass-1";
@@ -180,6 +181,8 @@ function profileUpdated(
   impersonatedBy: string | null = null,
 ) {
   return {
+    id: EMITTED_EVENT_ID,
+    occurredAt: EMITTED_OCCURRED_AT,
     name: "account.profile-updated",
     scope: "user",
     organizationId: null,
@@ -196,6 +199,8 @@ function passwordChanged(
   otherSessionsRevoked: boolean,
 ) {
   return {
+    id: EMITTED_EVENT_ID,
+    occurredAt: EMITTED_OCCURRED_AT,
     name: "account.password-changed",
     scope: "user",
     organizationId: null,

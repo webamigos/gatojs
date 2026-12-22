@@ -105,6 +105,7 @@ import {
   translationCalls,
   translationState,
 } from "./users-translations-double";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 
@@ -221,6 +222,8 @@ describe("users.remove: success", () => {
 
     expect(emitted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.removed",
         scope: "user",
         organizationId: null,

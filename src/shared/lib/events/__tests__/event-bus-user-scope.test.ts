@@ -24,6 +24,7 @@ import {
   type EventOrigin,
 } from "../define-events";
 import { createEventBus, type EventBus } from "../event-bus";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const PROFILE = "account.profile-updated";
 const TIMEZONE = "organizations.timezone-changed";
@@ -153,6 +154,8 @@ describe("event bus: envelope scope", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "account.profile-updated",
         scope: "user",
         organizationId: null,
@@ -190,6 +193,8 @@ describe("event bus: envelope scope", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "account.profile-updated",
         scope: "user",
         organizationId: null,
@@ -223,6 +228,8 @@ describe("event bus: envelope scope", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.timezone-changed",
         scope: "organization",
         organizationId: "org-1",
@@ -300,6 +307,7 @@ describe("event bus: origin and event scope must match", () => {
     expect(received).toEqual([]);
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
+      id: null,
       name: "account.profile-updated",
       rejected: "scope-mismatch",
       subscribers: [],
@@ -325,6 +333,7 @@ describe("event bus: origin and event scope must match", () => {
     expect(received).toEqual([]);
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
+      id: null,
       name: "organizations.timezone-changed",
       rejected: "scope-mismatch",
       subscribers: [],
