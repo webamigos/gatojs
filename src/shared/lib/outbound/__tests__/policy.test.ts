@@ -26,7 +26,7 @@ describe("outboundPolicy: allowHttp", () => {
 describe("outboundStartupWarning", () => {
   it("warns when private networks are allowed", () => {
     expect(outboundStartupWarning({ allowPrivateNetworks: true })).toBe(
-      "security.outbound.allowPrivateNetworks is on: webhooks can reach private network addresses",
+      "security.outbound.allowPrivateNetworks is on: outbound requests can reach private network addresses",
     );
   });
 
