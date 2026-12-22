@@ -1,6 +1,6 @@
 # External services client: spec
 
-Date: 2026-12-22 · Status: draft
+Date: 2026-12-22 · Status: accepted by the owner on 2026-12-22; every open question is answered as recommended
 
 Base: `origin/main` at `8a9e059a` (GatoJS 0.127.1). Claims marked **[unmerged]** come from a branch that is not on `main`:
 
@@ -363,9 +363,9 @@ A checklist closes the page: signature on every route, organization from the con
 
 ## Open questions
 
-1. [open] Is a signed request the only authentication in version 1, with no plain shared key? Recommendation: **yes**. The guide provides the verification code, so the simpler option saves little and leaks more.
-2. [open] May a service URL from env reach private and loopback addresses, and use `http:` on them, without an extra switch? Recommendation: **yes**. It is the normal deployment; metadata addresses stay blocked, and user-entered URLs keep the strict guard.
-3. [open] Should this work wait for webhooks T2 and refactor `safeFetch` into a shared transport? Recommendation: **yes**. Otherwise the address check exists twice.
-4. [open] In jobs, is it acceptable that the service is not told about impersonation in version 1? Recommendation: **yes**, with a separate task that adds `impersonatedBy` to the job envelope for audit rows too.
-5. [open] Are direct browser calls only described, not supported? Recommendation: **yes**, until a real module needs them.
-6. [open] Is the dev console tab part of version 1? Recommendation: **yes**, as the last step and the first to drop.
+1. [accepted 2026-12-22] Is a signed request the only authentication in version 1, with no plain shared key? Recommendation: **yes**. The guide provides the verification code, so the simpler option saves little and leaks more.
+2. [accepted 2026-12-22] May a service URL from env reach private and loopback addresses, and use `http:` on them, without an extra switch? Recommendation: **yes**. It is the normal deployment; metadata addresses stay blocked, and user-entered URLs keep the strict guard.
+3. [accepted 2026-12-22] Should this work wait for webhooks T2 and refactor `safeFetch` into a shared transport? Recommendation: **yes**. Otherwise the address check exists twice.
+4. [accepted 2026-12-22] In jobs, is it acceptable that the service is not told about impersonation in version 1? Recommendation: **yes**, with a separate task that adds `impersonatedBy` to the job envelope for audit rows too.
+5. [accepted 2026-12-22] Are direct browser calls only described, not supported? Recommendation: **yes**, until a real module needs them.
+6. [accepted 2026-12-22] Is the dev console tab part of version 1? Recommendation: **yes**, as the last step and the first to drop.
