@@ -158,6 +158,35 @@ describe("DatabaseTab", () => {
     expect(screen.queryByText(/^Refused:/)).toBeNull();
   });
 
+  it.each([
+    ["en", "warning"],
+    ["pl", "ostrzeżenie"],
+  ] as const)(
+    "shows a warning in %s with the badge %s, the default tone and no refusal count",
+    (locale, label) => {
+      seed(
+        entry(1, "tenant-scope", {
+          model: "Member",
+          operation: "findMany",
+          outcome: "warned",
+          reason: "outside-request-organization",
+        }),
+      );
+
+      renderTab(<DatabaseTab />, { locale });
+
+      expect(screen.getByText(label).className).toContain("text-warning");
+      expect(screen.getByText("outside-request-organization")).toBeTruthy();
+      expect(
+        screen
+          .getByText("Member.findMany")
+          .closest("[data-tone]")
+          ?.getAttribute("data-tone"),
+      ).toBe("default");
+      expect(screen.queryByText(/^(Refused|Odmowy):/)).toBeNull();
+    },
+  );
+
   it("does not list entries of other tabs", () => {
     seed(
       entry(1, "command", { key: "users.ban" }),

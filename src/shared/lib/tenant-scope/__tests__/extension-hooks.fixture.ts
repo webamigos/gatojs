@@ -12,12 +12,14 @@ interface ExtensionHooks {
       operation: string;
       args: unknown;
       query: Query;
+      __internalParams?: unknown;
     }): Promise<unknown>;
   };
   [operation: `$${string}Raw${string}`]: (params: {
     operation: string;
     args: unknown;
     query: Query;
+    __internalParams?: unknown;
   }) => Promise<unknown>;
 }
 

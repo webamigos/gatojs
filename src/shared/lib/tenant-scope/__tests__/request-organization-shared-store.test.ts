@@ -8,6 +8,9 @@ const { mockLogger } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 const STORE_KEY = Symbol.for("gatojs.request-organization");
 const READERS_KEY = Symbol.for("gatojs.request-organization.readers");

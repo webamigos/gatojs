@@ -521,6 +521,21 @@ describe("unseenSeverity", () => {
     expect(unseenSeverity([bypass], 0)).toBeNull();
   });
 
+  it("is null for a tenant-scope warning", () => {
+    const warned = entry({
+      seq: 2,
+      kind: "tenant-scope",
+      data: {
+        model: "Member",
+        operation: "findMany",
+        outcome: "warned",
+        reason: "outside-request-organization",
+      },
+    });
+
+    expect(unseenSeverity([warned], 0)).toBeNull();
+  });
+
   it("is error for a log of level error but not warn", () => {
     const errorLog = entry({
       seq: 2,

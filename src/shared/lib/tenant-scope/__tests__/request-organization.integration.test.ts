@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
 import {
   lockForOrganization,
@@ -10,6 +10,10 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 interface World {
   user: { id: string };

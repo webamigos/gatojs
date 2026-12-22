@@ -1,9 +1,13 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 import { lockForOrganization } from "../organization-lock";
 import { runInRequestOrganization } from "../request-organization";
 import { guardRawQuery, withoutTenantScope } from "../tenant-scope-extension";
+
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 const ORG_A = { organizationId: "org-a" };
 const LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))";
