@@ -185,7 +185,7 @@ Details:
 - The cell is filled only after `getOrgContext()` succeeded. Its own membership query runs without a scope.
 - If both carriers are set, `run()` wins.
 - **Known weakness.** Layout and page render at the same time. A component that never asks for the context has a scope only if another part of the page has asked already. The root layout in experiment 1 shows this. So a read across organizations on a page needs its exit always, even when it passes without one today.
-- Handlers and hand-written actions without the wrapper keep today's check only. An architecture test finds them: a file under `src/app/api/` or with `"use server"` that takes an organization context must call `runCommand` or `runInRequestOrganization`.
+- Handlers and hand-written actions without the wrapper keep today's check only. An architecture test finds them: every exported function under `src/app/api/` or in a `"use server"` file that takes an organization context must call `runCommand` or `runInRequestOrganization`. The test does not follow branches: a function that calls the wrapper on one branch only passes, and the other branch keeps today's check only.
 
 (c) is the most exact, but every project query would have to change. (d) depends on undocumented behaviour.
 Decided by:
