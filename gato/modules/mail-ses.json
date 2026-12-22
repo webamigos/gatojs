@@ -1,12 +1,12 @@
 {
   "name": "mail-ses",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Send mail through Amazon SES over the AWS API (MAIL_PROVIDER=ses)",
   "requires": [],
   "requiresCore": ">=0.74.0",
   "files": ["src/features/mail-ses/**"],
   "dependencies": {
-    "@aws-sdk/client-sesv2": "^3.1192.0"
+    "@aws-sdk/client-sesv2": "^3.1194.0"
   },
   "devDependencies": {},
   "env": [
