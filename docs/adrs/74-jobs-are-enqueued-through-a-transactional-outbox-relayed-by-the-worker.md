@@ -87,4 +87,6 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
 - `users.invite` keeps the gap too: both its events follow a better-auth write that has already committed.
 - An `emit` without `tx` also keeps the gap. That includes `users.send-password-reset`, which has no write of its
   own to join. Since task T3 of the same plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`,
-  `users.set-role` and the `admin:remove` script pass `tx` and enqueue in their write's transaction.
+  `users.set-role` and the `admin:remove` script pass `tx` and enqueue in their write's transaction. Since 2026-12-22
+  `users.set-organization-role` does too, and `users.remove` and `admin:remove` also enqueue for
+  `organizations.member-removed`, once per membership.

@@ -114,7 +114,7 @@ function organizationRows() {
   return withoutTenantScope("test assertion", () =>
     prisma.auditLog.findMany({
       select: { organizationId: true, userId: true, action: true },
-      orderBy: { organization: { createdAt: "asc" } },
+      orderBy: [{ organization: { createdAt: "asc" } }, { action: "asc" }],
     }),
   );
 }
@@ -468,11 +468,13 @@ describe("the account row of a removal", () => {
       },
     ]);
     expect(await organizationRows()).toEqual([
+      { organizationId: orgA.id, userId: admin.id, action: "member.removed" },
       { organizationId: orgA.id, userId: admin.id, action: "user.removed" },
+      { organizationId: orgB.id, userId: admin.id, action: "member.removed" },
     ]);
   });
 
-  it("made by the admin:remove script is stored once without an actor, next to one row per organization", async () => {
+  it("made by the admin:remove script is stored once without an actor, next to one membership and one user row per organization", async () => {
     const logged = vi.spyOn(logger, "error");
 
     await adminRemove({
@@ -495,7 +497,9 @@ describe("the account row of a removal", () => {
     ]);
     expect(JSON.stringify(rows)).not.toContain("target@both.example");
     expect(await organizationRows()).toEqual([
+      { organizationId: orgA.id, userId: null, action: "member.removed" },
       { organizationId: orgA.id, userId: null, action: "user.removed" },
+      { organizationId: orgB.id, userId: null, action: "member.removed" },
       { organizationId: orgB.id, userId: null, action: "user.removed" },
     ]);
     expect(logged).not.toHaveBeenCalled();

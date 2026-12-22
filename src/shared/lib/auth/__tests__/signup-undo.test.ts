@@ -7,7 +7,9 @@ const { mockPrisma, mockEnv } = vi.hoisted(() => ({
     member: { create: vi.fn() },
     invitation: { updateMany: vi.fn() },
     organization: { delete: vi.fn() },
-    user: { delete: vi.fn() },
+    user: { delete: vi.fn(), deleteMany: vi.fn() },
+    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     $transaction: vi.fn(),
   },
   mockEnv: {

@@ -21,6 +21,7 @@ const {
     member: { findMany: vi.fn() },
     session: { deleteMany: vi.fn() },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(async () => [{ id: "locked-user" }]),
   },
   mockPrisma: {
     user: { findUnique: vi.fn(), deleteMany: vi.fn(), delete: vi.fn() },
@@ -186,7 +187,12 @@ beforeEach(() => {
   mockTx.user.count.mockResolvedValue(1);
   mockTx.member.findMany.mockReset();
   mockTx.member.findMany.mockResolvedValue([
-    { organizationId: testId("org-a") },
+    {
+      id: testId("m-a"),
+      organizationId: testId("org-a"),
+      userId: testId("u1"),
+      role: "member",
+    },
   ]);
   soleOwnerOrganizationCount.mockReset();
   soleOwnerOrganizationCount.mockResolvedValue(0);

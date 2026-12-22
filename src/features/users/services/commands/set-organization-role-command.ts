@@ -11,6 +11,7 @@ import type { UsersErrorCode } from "../../contracts/error-codes";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { setOrganizationRoleSchema } from "../../contracts/user-account.schemas";
 import { storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
+import { lockOrganizationAgainstDelete } from "./row-locks";
 import { globalAdminMayAssign } from "../../contracts/organization-role-rule";
 
 type SetOrganizationRoleResult = OperationResult<{
@@ -21,7 +22,7 @@ type SetOrganizationRoleResult = OperationResult<{
 type RoleChange =
   | { outcome: "refused"; code: UsersErrorCode }
   | { outcome: "unchanged" }
-  | { outcome: "changed"; memberId: string; previousRole: string };
+  | { outcome: "changed" };
 
 const setOrganizationRole = defineCommand({
   key: "users.set-organization-role",
@@ -40,6 +41,9 @@ const setOrganizationRole = defineCommand({
   ): Promise<SetOrganizationRoleResult> => {
     const change = await prisma.$transaction(
       async (tx): Promise<RoleChange> => {
+        // WHY: the event locks the organization; after the member row that could deadlock
+        // with a delete of the organization, which locks them in the opposite order.
+        await lockOrganizationAgainstDelete(tx, context.organizationId);
         const membership = await tx.member.findFirst({
           where: { userId, organizationId: context.organizationId },
           select: { id: true, role: true },
@@ -82,24 +86,22 @@ const setOrganizationRole = defineCommand({
             code: "users.set-organization-role-failed",
           };
         }
-        return {
-          outcome: "changed",
-          memberId: membership.id,
-          previousRole: membership.role,
-        };
+        await emit(
+          "organizations.member-role-changed",
+          {
+            memberId: membership.id,
+            userId,
+            previousRole: membership.role,
+            role,
+          },
+          { tx },
+        );
+        return { outcome: "changed" };
       },
     );
 
     if (change.outcome === "refused") {
       return failure(change.code);
-    }
-    if (change.outcome === "changed") {
-      emit("organizations.member-role-changed", {
-        memberId: change.memberId,
-        userId,
-        previousRole: change.previousRole,
-        role,
-      });
     }
     revalidatePath("/users");
     return { success: true, data: { userId, role } };

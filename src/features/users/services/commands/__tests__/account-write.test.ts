@@ -17,6 +17,13 @@ const { mockPrisma, mockTx } = vi.hoisted(() => {
 });
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
+  auditSinks: [],
+  moduleCommandHooks: [],
+  moduleEvents: [],
+  moduleSubscribers: [],
+}));
 
 import {
   applyBan,

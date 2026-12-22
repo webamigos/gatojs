@@ -50,6 +50,7 @@ const removeUser = defineCommand({
     }
     const { outcome } = await applyRemove({
       userId,
+      actorUserId: context.userId,
       readRole: stored.role,
       now: new Date(),
       actorIsSuperadmin: context.userRole === USER_ROLES.SUPERADMIN,

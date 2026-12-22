@@ -39,6 +39,8 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | change a security header on pages                                                        | project config    | `security.headers` in src/gato.config.ts (name to value; no `Content-Security-Policy*`, no `Set-Cookie`); the CSP schema is `security.csp` (`mode`, `directives`, `reportUri`)                                                                                                            |
 | run code before or after the proxy (maintenance page, IP block, redirect, extra header) | seed file | `src/gato.proxy.ts`, default export `defineProxyHooks({ before?, after? })` from `@/shared/lib/proxy/`; order: public-file skip, `before(request)` (a returned response ends the chain), next-intl, security headers and CSP, `after(request, response)` |
 | allow an analytics origin, an embed or an image host; set CSP mode | project config | `security.csp` in src/gato.config.ts: add origins per directive under `directives` (`connect-src`, `img-src`, `frame-src`), `mode` of `enforce`, `report-only` or `off`, `reportUri`; a server-rendered project `next/script` needs `nonce={await getCspNonce()}` from `@/shared/lib/proxy/csp-nonce`, because `'strict-dynamic'` ignores host allowlists |
+| limit or widen where user-supplied addresses (webhook endpoints) may point | project config | `security.outbound` in src/gato.config.ts: `allowedHosts` (`example.com`, or `*.example.com` for its subdomains; `[]` allows none), `allowPrivateNetworks: true` for an intranet (never loopback, link-local or metadata addresses) |
+| let organizations receive my event through webhooks | event | `"webhook": true` in `src/features/<x>/extension-points.json`; see "Publish an event as a webhook" below |
 | change `next.config` (plugin, redirect, option)                                          | seed file         | `src/gato.next.ts`, default export `(config, { phase }) => config`; runs last, GatoJS re-checks `output: "standalone"`, its `serverExternalPackages` and its headers; relative imports only (ESLint rejects `@/`)                                                                         |
 | change the font                                                                          | seed file         | `src/gato.fonts.ts`, export `fontVariables` (the class string for `<html>`); `--font-sans` and `--font-mono` are remapped in src/theme.css |
 | add a banner or link to the sign-in page (or sign-up, forgot or reset password) | slot | `defineContribution("auth.sign-in.header", ...)` (or `.footer`; `auth.sign-up.*`, `auth.forgot-password.*`, `auth.reset-password.*`, `auth.methods` next to the provider buttons) in `src/features/<x>/slots.ts`; the viewer is anonymous: only `public` modules show, never read the session; hide or reorder under `modules.auth.slots` |
@@ -59,11 +61,30 @@ src/gato.config.ts is a seed file shipped by `create` (`defineGatoConfig({})`), 
 - Name everything you add after your module: contribution, override, hook and subscriber ids, your events, commands and permissions are `<your-module>.<name>`.
 - A wrong key fails loudly: `npm run typecheck` rejects it in `defineGatoConfig`, importing the registry throws, and the architecture tests name it. Fix the key; never silence the check.
 - Your module's own points (its nav ids, slots, handles, events, commands, permissions) go into `src/features/<x>/extension-points.json` with `stability` and a one-line `description`; then `npm run gato -- generate`. Never edit `EXTENSION_POINTS.md` or `src/extension-points.generated.ts` by hand.
-- An event that organizations may receive through webhooks also gets `"webhook": true`: only a `stable`, organization-scoped event, because its payload becomes a contract with third parties. `"webhookDeprecated": "<replacement event>"` (or `""`) next to it marks one on its way out.
 - Server code (Prisma, `getOrgContext()`) stays out of `module.ts`, `slots.ts`, `client-slots.ts`, `components.ts`, src/gato.components.ts and src/gato.config.ts; it belongs in `subscribers.ts`, `command-hooks.ts`, `setup.ts` or `services/`.
 - A subscriber, hook or setup that touches data filters by the organization it receives, like any other query.
+- A subscriber of `organizations.member-removed` also runs when the whole account was removed, once per membership. Then the user row is gone: do not write a foreign key to `event.payload.userId`, and do not require the row in a job (`findUnique`, not `findUniqueOrThrow`). `event.actorUserId` is `null` (`npm run admin:remove`) or a global admin who may not be a member of the organization. There may be no session, and a session can belong to another organization, so use `event.organizationId`, never `getOrgContext()`. Several calls can run one after another before the admin gets an answer: put slow work in a `queued` subscriber.
 - **Subscribers, audit sinks, log sinks and command hooks must not use Next or React: they also run in the worker** (events a job emits, `jobs.failed`, `trackAudit` in a job, commands a job runs). The same goes for `jobs.ts`, `events.ts`, `setup.ts`, `auth.ts`, `module.ts` and everything they import: no component, `next/*`, `next-intl` or `@/modules.generated`. Put shared logic in a plain `services/` file that both the UI and the subscriber import. The worker build and the architecture test `worker-graph-stays-next-free` name the file that breaks it.
 - A job handler has no session: no `getOrgContext()`, `requireModuleAccess()`, `headers()` or `cookies()`. It uses `ctx.organizationId`, calls services that take `organizationId`, and must be safe to run twice (delivery is at least once). Details: https://docs.gatojs.com/modules/jobs.
+- An organization job cannot run raw SQL: the tenant guard throws. The one exception is `lockForOrganization(tx, ctx.organizationId, "<x>.<name>")` from `@/shared/lib/tenant-scope`, an advisory lock held until the transaction ends.
+- A job that mostly waits for another service, outside a transaction, declares `dbConnections` next to `concurrency` in `defineJobs`: the most Postgres connections its slots hold at once. The worker then keeps all its slots and counts only those connections against `JOBS_DB_POOL_MAX`.
+- The idempotency key toward an external API is `ctx.jobId`, never `ctx.attempt`, which changes on every retry.
+
+## Publish an event as a webhook
+
+An organization receives your event through the `webhooks` module only when you publish it. Its payload then becomes a contract with systems you do not control (ADR-106).
+
+1. Check the payload in `src/features/<x>/events.ts`: ids and facts, no secret, no personal data a receiver does not need. A user event (`userEvent(...)`) cannot be published.
+2. In `src/features/<x>/extension-points.json` set `"stability": "stable"` and `"webhook": true` on the event.
+3. Emit it with `{ tx }` inside the write's transaction, so a crash cannot lose it.
+4. Run `npm run gato -- generate`, then `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, and commit the changed `webhook-schemas.project.json` (in GatoJS itself: `webhook-schemas.gato.json`).
+
+From then on the payload only grows:
+
+- Allowed: a new optional property, a new enum value. Run the command of step 4 again.
+- Refused by the test: removing an event, a property or an enum value, changing a type, a new required property, or making a property required, optional or nullable.
+- To retire an event, add `"webhookDeprecated": "<replacement event>"` (or `""`) next to `"webhook": true`; to retire a property, put `.meta({ deprecated: true })` last on its schema. Both are still sent. Remove them in a later release: the write command refuses a breaking change, so delete the entry from the JSON file by hand first.
+- `data` over 48 KB is not sent; the delivery fails as `payload-too-large`.
 
 ## Add a mail transport
 
