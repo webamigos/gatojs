@@ -413,6 +413,16 @@ describe("shipped module manifests", () => {
         [
           { model: "User", field: "auditLogs AuditLog[]" },
           { model: "Organization", field: "auditLogs AuditLog[]" },
+          {
+            model: "User",
+            field:
+              'accountAuditSubjectLogs AccountAuditLog[] @relation("AccountAuditSubject")',
+          },
+          {
+            model: "User",
+            field:
+              'accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")',
+          },
         ],
       ],
       [

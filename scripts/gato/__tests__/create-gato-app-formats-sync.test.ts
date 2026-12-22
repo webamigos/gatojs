@@ -8,7 +8,7 @@ describe("the GatoJS formats create-gato-app accepts", () => {
     expect([...creatorFormats]).toEqual([...cliFormats]);
   });
 
-  it("include gatoFormat 22 of the current gato/gato.json", () => {
-    expect(creatorFormats).toContain(22);
+  it("include gatoFormat 23 of the current gato/gato.json", () => {
+    expect(creatorFormats).toContain(23);
   });
 });
