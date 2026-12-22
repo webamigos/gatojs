@@ -169,46 +169,92 @@ describe("quoteForCmdShim", () => {
   );
 });
 
+const CMD_PREFIX = ["/d", "/s", "/v:off", "/c"];
+
 describe("spawnPlan", () => {
-  it("runs npm through the shell with the arguments joined into the command", () => {
-    expect(spawnPlan("npm", ["install"], "win32")).toEqual({
-      command: 'npm ^^^"install^^^"',
-      args: [],
-      shell: true,
-    });
-  });
-
-  it("runs npx through the shell with every argument quoted and space separated", () => {
+  it("spawns the given ComSpec with /d /s /v:off /c and the quoted npm line on win32", () => {
     expect(
-      spawnPlan("npx", ["prisma", "migrate", "dev", "--name", "init"], "win32"),
+      spawnPlan("npm", ["install"], "win32", "C:\\Windows\\system32\\cmd.exe"),
     ).toEqual({
-      command:
-        'npx ^^^"prisma^^^" ^^^"migrate^^^" ^^^"dev^^^" ^^^"--name^^^" ^^^"init^^^"',
-      args: [],
-      shell: true,
+      command: "C:\\Windows\\system32\\cmd.exe",
+      args: ["/d", "/s", "/v:off", "/c", '"npm ^^^"install^^^""'],
+      windowsVerbatimArguments: true,
     });
   });
 
-  it("escapes user input such as an admin email for the shell", () => {
+  it("runs npx through cmd with every argument quoted and space separated", () => {
+    expect(
+      spawnPlan(
+        "npx",
+        ["prisma", "migrate", "dev", "--name", "init"],
+        "win32",
+        "cmd.exe",
+      ),
+    ).toEqual({
+      command: "cmd.exe",
+      args: [
+        "/d",
+        "/s",
+        "/v:off",
+        "/c",
+        '"npx ^^^"prisma^^^" ^^^"migrate^^^" ^^^"dev^^^" ^^^"--name^^^" ^^^"init^^^""',
+      ],
+      windowsVerbatimArguments: true,
+    });
+  });
+
+  it("escapes user input such as an admin email inside the cmd line", () => {
     expect(
       spawnPlan(
         "npm",
         ["run", "admin:create", "--", "--email", "a&b@example.com"],
         "win32",
+        "cmd.exe",
       ),
     ).toEqual({
-      command:
-        'npm ^^^"run^^^" ^^^"admin:create^^^" ^^^"--^^^" ^^^"--email^^^" ^^^"a^^^&b@example.com^^^"',
-      args: [],
-      shell: true,
+      command: "cmd.exe",
+      args: [
+        "/d",
+        "/s",
+        "/v:off",
+        "/c",
+        '"npm ^^^"run^^^" ^^^"admin:create^^^" ^^^"--^^^" ^^^"--email^^^" ^^^"a^^^&b@example.com^^^""',
+      ],
+      windowsVerbatimArguments: true,
     });
   });
 
-  it("runs npm without arguments as the bare command through the shell", () => {
-    expect(spawnPlan("npm", [], "win32")).toEqual({
-      command: "npm",
-      args: [],
-      shell: true,
+  it("runs npm without arguments as the bare quoted command", () => {
+    expect(spawnPlan("npm", [], "win32", "cmd.exe")).toEqual({
+      command: "cmd.exe",
+      args: ["/d", "/s", "/v:off", "/c", '"npm"'],
+      windowsVerbatimArguments: true,
+    });
+  });
+
+  it.each(["npm", "npx"])(
+    "turns off delayed expansion, AutoRun and quote stripping heuristics for %s",
+    (command) => {
+      const plan = spawnPlan(command, ["x"], "win32", "cmd.exe");
+      expect(plan.args.slice(0, 4)).toEqual(CMD_PREFIX);
+    },
+  );
+
+  it("wraps the whole cmd line in exactly one outer pair of plain double quotes", () => {
+    const plan = spawnPlan("npm", ["install"], "win32", "cmd.exe");
+    expect(plan.args[4]).toBe('"npm ^^^"install^^^""');
+    expect(plan.args[4]?.startsWith('"npm ')).toBe(true);
+    expect(plan.args[4]?.endsWith('^^^""')).toBe(true);
+  });
+
+  it.each([
+    ["undefined", undefined],
+    ["empty", ""],
+  ] as const)("falls back to cmd.exe when ComSpec is %s", (_label, comSpec) => {
+    expect(spawnPlan("npm", ["install"], "win32", comSpec)).toEqual({
+      command: "cmd.exe",
+      args: ["/d", "/s", "/v:off", "/c", '"npm ^^^"install^^^""'],
+      windowsVerbatimArguments: true,
     });
   });
 
@@ -217,39 +263,91 @@ describe("spawnPlan", () => {
     ["git", ["add", "-A"]],
     ["gh", ["auth", "token"]],
     ["C:\\Program Files\\nodejs\\node.exe", ["gato.js"]],
-  ])("spawns %j directly on win32", (command, args) => {
-    expect(spawnPlan(command, args, "win32")).toEqual({
-      command,
-      args: [...args],
-      shell: false,
-    });
-  });
+  ])(
+    "spawns %j directly on win32 without verbatim arguments",
+    (command, args) => {
+      expect(spawnPlan(command, args, "win32", "cmd.exe")).toEqual({
+        command,
+        args: [...args],
+        windowsVerbatimArguments: false,
+      });
+    },
+  );
 
   it.each([
     ["npm", ["install"], "linux"],
     ["npx", ["prisma"], "darwin"],
     ["npm", ["run", "admin:create", "--", "--email", "a&b @x.com"], "linux"],
-  ] as const)("spawns %j directly on %s", (command, args, platform) => {
-    expect(spawnPlan(command, [...args], platform)).toEqual({
+  ] as const)("spawns %j %j directly on %s", (command, args, platform) => {
+    expect(spawnPlan(command, [...args], platform, undefined)).toEqual({
       command,
       args: [...args],
-      shell: false,
+      windowsVerbatimArguments: false,
+    });
+  });
+
+  it("ignores ComSpec outside win32", () => {
+    expect(spawnPlan("npm", ["install"], "linux", "cmd.exe")).toEqual({
+      command: "npm",
+      args: ["install"],
+      windowsVerbatimArguments: false,
+    });
+  });
+
+  it.each([
+    ["npm", "a\nb"],
+    ["npm", "a\rb"],
+    ["npx", "a\nb"],
+    ["npx", "a\rb"],
+    ["npm", "\r\n"],
+  ])("rejects a line break in a %s argument on win32: %j", (command, value) => {
+    expect(() =>
+      spawnPlan(command, ["run", value], "win32", "cmd.exe"),
+    ).toThrow(TypeError);
+    expect(() =>
+      spawnPlan(command, ["run", value], "win32", "cmd.exe"),
+    ).toThrow(/line break/);
+  });
+
+  it.each([
+    ["npm", "linux"],
+    ["npx", "darwin"],
+  ] as const)(
+    "passes line breaks through for %s on %s",
+    (command, platform) => {
+      expect(
+        spawnPlan(command, ["--email", "a\nb\rc"], platform, undefined),
+      ).toEqual({
+        command,
+        args: ["--email", "a\nb\rc"],
+        windowsVerbatimArguments: false,
+      });
+    },
+  );
+
+  it("passes line breaks through for git on win32", () => {
+    expect(
+      spawnPlan("git", ["commit", "-m", "a\nb\rc"], "win32", "cmd.exe"),
+    ).toEqual({
+      command: "git",
+      args: ["commit", "-m", "a\nb\rc"],
+      windowsVerbatimArguments: false,
     });
   });
 
   it("returns a new args array and leaves the input untouched", () => {
     const args = ["add", "-A"];
-    const plan = spawnPlan("git", args, "win32");
+    const plan = spawnPlan("git", args, "win32", "cmd.exe");
     expect(plan.args).not.toBe(args);
     expect(args).toEqual(["add", "-A"]);
 
     const npmArgs = ["install"];
-    const npmPlan = spawnPlan("npm", npmArgs, "win32");
+    const npmPlan = spawnPlan("npm", npmArgs, "win32", "cmd.exe");
     expect(npmPlan.args).not.toBe(npmArgs);
     expect(npmArgs).toEqual(["install"]);
 
     const linuxArgs = ["install"];
-    const linuxPlan = spawnPlan("npm", linuxArgs, "linux");
+    const linuxPlan = spawnPlan("npm", linuxArgs, "linux", undefined);
     expect(linuxPlan.args).not.toBe(linuxArgs);
     expect(linuxArgs).toEqual(["install"]);
   });
@@ -258,13 +356,14 @@ describe("spawnPlan", () => {
     fc.constantFrom("npm", "npx", "git", "docker"),
     fc.array(hostileString, { maxLength: 5 }),
     fc.constantFrom<NodeJS.Platform>("linux", "darwin"),
+    fc.constantFrom(undefined, "", "cmd.exe"),
   ])(
-    "never uses a shell or changes arguments outside win32",
-    (command, args, platform) => {
-      expect(spawnPlan(command, args, platform)).toEqual({
+    "never uses cmd or changes arguments outside win32",
+    (command, args, platform, comSpec) => {
+      expect(spawnPlan(command, args, platform, comSpec)).toEqual({
         command,
         args,
-        shell: false,
+        windowsVerbatimArguments: false,
       });
     },
   );
