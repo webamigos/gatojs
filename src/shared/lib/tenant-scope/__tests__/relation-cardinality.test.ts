@@ -103,6 +103,34 @@ describe("withRelationCardinality", () => {
     });
   });
 
+  it.each([
+    [
+      "a list in a block comment before the fields",
+      "model Invoice {\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n  customer Customer?\n  lines InvoiceLine?\n}",
+    ],
+    [
+      "a list in a block comment after the fields",
+      "model Invoice {\n  customer Customer?\n  lines InvoiceLine?\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n}",
+    ],
+    [
+      "a to-one relation in block comments around the fields",
+      "model Invoice {\n  /*\n  customer Customer?\n  lines InvoiceLine?\n  */\n  customer Customer[]\n  lines InvoiceLine[]\n  /*\n  customer Customer\n  lines InvoiceLine\n  */\n}",
+    ],
+  ])("counts a field as a list with %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: true,
+      lines: true,
+    });
+  });
+
+  it("keeps a to-one relation that a block comment repeats as to-one", () => {
+    expect(
+      invoiceCardinality(
+        "model Invoice {\n  /*\n  customer Customer\n  */\n  customer Customer?\n  lines InvoiceLine[]\n}",
+      ),
+    ).toEqual({ customer: false, lines: true });
+  });
+
   it("does not describe a scalar list as a relation", () => {
     const dataModel = withRelationCardinality(
       DATA_MODEL,

@@ -541,6 +541,75 @@ describe("a job of another organization inside a request scope", () => {
   });
 });
 
+describe("a request scope inside a job that a request of another organization started", () => {
+  it.each([
+    ["ends", async () => "done", "done"],
+    [
+      "throws",
+      async () => {
+        throw new Error("boom");
+      },
+      "failed: boom",
+    ],
+  ])(
+    "runs for the job's organization and restores the scopes after it %s",
+    async (_label, finish, expected) => {
+      const refusedQuery = vi.fn(async () => "rows");
+      const scopes = () => [
+        currentOrganizationScope(),
+        currentRequestOrganization(),
+      ];
+
+      await runInRequestOrganization(ORG_A, async () => {
+        await runInOrganizationScope("org-b", async () => {
+          const result = await runInRequestOrganization<string>(
+            ORG_B,
+            async () => {
+              expect(scopes()).toEqual(["org-b", "org-b"]);
+              await expect(invoicesOf("org-b")).resolves.toBe("rows");
+              await expect(
+                invoicesOf("org-a", refusedQuery),
+              ).rejects.toMatchObject({
+                name: "TenantScopeError",
+                message: "invoice.findMany outside job organization",
+              });
+              return finish();
+            },
+          ).catch((error: Error) => `failed: ${error.message}`);
+
+          expect(result).toBe(expected);
+          expect(scopes()).toEqual(["org-b", "org-a"]);
+          await expect(invoicesOf("org-b")).resolves.toBe("rows");
+        });
+
+        expect(scopes()).toEqual([undefined, "org-a"]);
+        await expect(invoicesOf("org-a")).resolves.toBe("rows");
+        await expect(invoicesOf("org-b", refusedQuery)).rejects.toMatchObject({
+          name: "TenantScopeError",
+          message:
+            "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+        });
+      });
+
+      expect(scopes()).toEqual([undefined, undefined]);
+      expect(refusedQuery).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not run for the organization of the outer request", async () => {
+    const fn = vi.fn(async () => "x");
+
+    await expect(
+      runInRequestOrganization(ORG_A, () =>
+        runInOrganizationScope("org-b", () =>
+          runInRequestOrganization(ORG_A, fn),
+        ),
+      ),
+    ).rejects.toThrow(new Error(SWITCH_REFUSED));
+    expect(fn).not.toHaveBeenCalled();
+  });
+});
+
 describe("authTenantScopeExtension", () => {
   function askAuth(model: string, operation: string, args: unknown) {
     return askThrough(authTenantScopeExtension, model, operation, args);

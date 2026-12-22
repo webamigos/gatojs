@@ -300,6 +300,29 @@ describe("the extension reads the cardinality from the client's schema text", ()
     ).resolves.toBe("rows");
   });
 
+  it.each([
+    [
+      "before",
+      "model Invoice {\n  /*\n  customer Customer[]\n  */\n  customer Customer?\n}\n",
+    ],
+    [
+      "after",
+      "model Invoice {\n  customer Customer?\n  /*\n  customer Customer[]\n  */\n}\n",
+    ],
+  ])(
+    "refuses the same include when a block comment %s the field declares a list",
+    async (_label, inlineSchema) => {
+      const query = vi.fn(async () => "rows");
+
+      await expect(findInvoices(inlineSchema, query)).rejects.toMatchObject({
+        name: "TenantScopeError",
+        message:
+          "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+      });
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
+
   it("refuses the same include when the schema text does not name the relation", async () => {
     const query = vi.fn(async () => "rows");
 
@@ -693,6 +716,169 @@ describe("a relation filter with an alternative that names no organization", () 
     await expectRefused("Invoice", "findMany", {
       where: { organizationId: "org-a", customer },
     });
+  });
+});
+
+describe("a condition on the organization next to a valid one", () => {
+  it.each([
+    { NOT: { organizationId: "org-b" } },
+    { NOT: [{ organizationId: "org-b" }] },
+    { NOT: { organizationId: { in: ["org-b"] } } },
+    { NOT: { organizationId: "org-a" } },
+    { AND: [{ NOT: { organizationId: "org-b" } }] },
+    { OR: [{ number: "1" }, { NOT: { organizationId: "org-b" } }] },
+  ])("refuses invoice.findMany with the negated %j", async (filter) => {
+    await expectRefused(
+      "Invoice",
+      "findMany",
+      { where: { organizationId: "org-a", ...filter } },
+      "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+    );
+  });
+
+  it.each([
+    ["Invoice", "deleteMany"],
+    ["Member", "findMany"],
+    ["Invitation", "updateMany"],
+  ])("refuses %s.%s with a negated organization", async (model, operation) => {
+    await expectRefused(model, operation, {
+      where: { organizationId: "org-a", NOT: { organizationId: "org-b" } },
+      data: {},
+    });
+  });
+
+  it("refuses organization.findMany with a negated id", async () => {
+    await expectRefused("Organization", "findMany", {
+      where: { id: "org-a", NOT: { id: "org-b" } },
+    });
+  });
+
+  it("refuses a nested read with a negated organization", async () => {
+    await expectRefused("Customer", "findMany", {
+      where: { organizationId: "org-a" },
+      include: {
+        invoices: {
+          where: { organizationId: "org-a", NOT: { organizationId: "org-b" } },
+        },
+      },
+    });
+  });
+});
+
+describe("a doubly negated or negated list condition on the own organization", () => {
+  it.each([
+    { NOT: { NOT: { organizationId: "org-a" } } },
+    { NOT: [{ NOT: [{ organizationId: "org-a" }] }] },
+    { customer: { NOT: { NOT: { organizationId: "org-a" } } } },
+    { NOT: { customer: { isNot: { organizationId: "org-a" } } } },
+  ])("refuses invoice.findMany with %j", async (filter) => {
+    await expectRefused("Invoice", "findMany", {
+      where: { organizationId: "org-a", ...filter },
+    });
+  });
+
+  it("refuses a double negation that is the only filter", async () => {
+    const where = { NOT: { NOT: { organizationId: "org-a" } } };
+
+    await expectRefused(
+      "Invoice",
+      "findMany",
+      { where },
+      "Query Invoice.findMany has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).",
+    );
+    await expectRefused("Member", "findMany", { where });
+  });
+
+  it("refuses a double negation around a relation of invoiceLine", async () => {
+    await expectRefused("InvoiceLine", "findMany", {
+      where: { NOT: { NOT: { invoice: { organizationId: "org-a" } } } },
+    });
+  });
+
+  it.each([
+    { NOT: { invoices: { some: { organizationId: "org-a" } } } },
+    { NOT: [{ invoices: { some: { organizationId: "org-a" } } }] },
+    { NOT: { invoices: { every: { organizationId: "org-a" } } } },
+    { NOT: { invoices: { none: { organizationId: "org-a" } } } },
+  ])("refuses customer.findMany with %j", async (filter) => {
+    await expectRefused("Customer", "findMany", {
+      where: { organizationId: "org-a", ...filter },
+    });
+  });
+});
+
+describe("a nested set of organization rows in a request scope", () => {
+  it.each([
+    [
+      "User",
+      { where: { id: "u-1" }, data: { auditLogs: { set: [] } } },
+      "user.update is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+    ],
+    [
+      "User",
+      {
+        where: { id: "u-1" },
+        data: { auditLogs: { set: [{ id: "l-1", organizationId: "org-a" }] } },
+      },
+      "user.update is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+    ],
+    [
+      "Account",
+      {
+        where: { id: "a-1" },
+        data: { user: { update: { members: { set: [] } } } },
+      },
+      "account.update is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+    ],
+  ])(
+    "refuses %s.update from a row without an organization with %j",
+    async (model, args, message) => {
+      await expectRefused(model, "update", args, message);
+    },
+  );
+
+  it.each([
+    [
+      "Customer",
+      {
+        where: { id: "c-1", organizationId: "org-a" },
+        data: { invoices: { set: [] } },
+      },
+    ],
+    [
+      "Customer",
+      {
+        where: { id: "c-1", organizationId: "org-a" },
+        data: { invoices: { set: [{ id: "i-1", organizationId: "org-a" }] } },
+      },
+    ],
+    ["User", { where: { id: "u-1" }, data: { accounts: { set: [] } } }],
+  ])("runs %s.update with %j", async (model, args) => {
+    await expectRuns(model, "update", args);
+  });
+
+  it("is refused by the request rules only", () => {
+    const dataModel: ScopeDataModel = {
+      ...REQUEST_DATA_MODEL,
+      Tag: {
+        fields: [
+          { name: "id", kind: "scalar", type: "String" },
+          { name: "customers", kind: "object", type: "Customer", isList: true },
+        ],
+      },
+    };
+    const check = (rules: "job" | "request") =>
+      isModelQueryWithinOrganization(
+        dataModel,
+        "Tag",
+        "update",
+        { where: { id: "t-1" }, data: { customers: { set: [] } } },
+        "org-a",
+        rules,
+      );
+
+    expect(check("job")).toBe(true);
+    expect(check("request")).toBe(false);
   });
 });
 
