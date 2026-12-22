@@ -277,5 +277,25 @@ export function describeFanOut(harness: DeliveryHarness): void {
         ),
       ).toEqual([]);
     });
+
+    it("holds an oversized event against no endpoint", async () => {
+      await seedWebhookEndpoint({
+        consecutiveFailures: 19,
+        firstFailureAt: new Date("2026-12-13T10:00:00.000Z"),
+        lastSuccessAt: new Date("2026-12-13T09:00:00.000Z"),
+        createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      });
+
+      await fanOut({ ...PAYLOAD, data: null, dataBytes: 60_011 });
+      const { outcome } = await sendOnlyDelivery();
+
+      expect(outcome).toBe("failed");
+      expect(await endpointState()).toMatchObject({
+        enabled: true,
+        consecutiveFailures: 19,
+        firstFailureAt: new Date("2026-12-13T10:00:00.000Z"),
+        lastSuccessAt: new Date("2026-12-13T09:00:00.000Z"),
+      });
+    });
   });
 }

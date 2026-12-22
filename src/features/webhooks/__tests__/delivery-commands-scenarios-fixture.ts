@@ -238,6 +238,19 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
       await expectNothingAdded();
     });
 
+    it("finds no delivery to repeat for a test message", async () => {
+      await prisma.webhookDelivery.updateMany({
+        where: { id: DELIVERY, organizationId: ORG_A },
+        data: { eventId: null },
+      });
+      await signInAs(world.adam, world.orgA);
+
+      expect(await resendWebhookDelivery({ deliveryId: DELIVERY })).toEqual(
+        DELIVERY_NOT_FOUND,
+      );
+      await expectNothingAdded();
+    });
+
     it.each([[{}], [{ deliveryId: "d-1" }], [null]])(
       "refuses the input %j",
       async (input) => {
@@ -327,6 +340,19 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
       );
       await expectNothingAdded();
       expect(await deliveriesOf(ORG_B)).toEqual([]);
+    });
+
+    it("is refused for a disabled endpoint", async () => {
+      await prisma.webhookEndpoint.updateMany({
+        where: { id: ENDPOINT_A, organizationId: ORG_A },
+        data: { enabled: false, disabledReason: "manual" },
+      });
+      await signInAs(world.adam, world.orgA);
+
+      expect(await sendWebhookTest({ id: ENDPOINT_A })).toEqual(
+        ENDPOINT_DISABLED,
+      );
+      await expectNothingAdded();
     });
 
     it("refuses an invalid id", async () => {

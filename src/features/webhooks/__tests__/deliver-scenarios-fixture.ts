@@ -569,6 +569,17 @@ export function describeDeliver(harness: DeliveryHarness): void {
         ]);
       });
 
+      it("is mailed as an answer of the receiver, without a number of days", async () => {
+        await seedPendingDelivery();
+
+        await deliver(fakeFetch(() => answer(410)).fetch);
+
+        expect(mail.sent).toHaveLength(2);
+        expect(mail.sent[0]?.props).toMatchObject({ days: null });
+        expect(mail.sent[0]?.text).toContain("410 Gone");
+        expect(mail.sent[0]?.text).not.toContain("null");
+      });
+
       it("disables the endpoint also when the mail fails", async () => {
         mail.restore();
         mail = captureMail({ fail: "mail.provider-failed" });
@@ -632,6 +643,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
           days: 6,
           error: "http-status",
         });
+        expect(mail.sent[0]?.text).not.toContain("410 Gone");
       });
 
       it.each(["blocked-address", "dns"] as const)(

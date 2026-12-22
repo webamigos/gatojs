@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@/generated/prisma/client";
 import { newId } from "@/shared/lib/ids";
+import { guardRawQuery } from "@/shared/lib/tenant-scope/tenant-scope-extension";
 
 type Row = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -665,17 +666,18 @@ function rawValues(query: unknown, values: unknown[]): unknown[] {
   return values.length > 0 ? values : (inner ?? []);
 }
 
-function rawQuery(tx?: Transaction) {
-  return async (query: unknown, ...values: unknown[]) => {
-    await tick();
-    assertOpen(tx);
-    const text = rawText(query);
-    if (!text.includes("pg_advisory_xact_lock")) {
-      throw new Error(`memory prisma has no raw query ${text}`);
-    }
-    await lock(JSON.stringify([text, rawValues(query, values)]), tx);
-    return [];
-  };
+function rawQuery(operation: string, tx?: Transaction) {
+  return (query: unknown, ...values: unknown[]) =>
+    guardRawQuery(operation, query, async () => {
+      await tick();
+      assertOpen(tx);
+      const text = rawText(query);
+      if (!text.includes("pg_advisory_xact_lock")) {
+        throw new Error(`memory prisma has no raw query ${text}`);
+      }
+      await lock(JSON.stringify([text, rawValues(query, values)]), tx);
+      return [];
+    });
 }
 
 function delegate(name: string, tx?: Transaction) {
@@ -696,10 +698,10 @@ function clientFor(tx?: Transaction): Record<string, unknown> {
     ...Object.fromEntries(
       Object.keys(MODELS).map((name) => [name, delegate(name, tx)]),
     ),
-    $executeRaw: rawQuery(tx),
-    $queryRaw: rawQuery(tx),
-    $executeRawUnsafe: rawQuery(tx),
-    $queryRawUnsafe: rawQuery(tx),
+    $executeRaw: rawQuery("$executeRaw", tx),
+    $queryRaw: rawQuery("$queryRaw", tx),
+    $executeRawUnsafe: rawQuery("$executeRawUnsafe", tx),
+    $queryRawUnsafe: rawQuery("$queryRawUnsafe", tx),
   };
 }
 
