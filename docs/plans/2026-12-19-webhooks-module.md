@@ -456,6 +456,13 @@ Seams:
   - No migration is committed: `prisma/migrations` is git-ignored in this repository and projects create their own.
   - Owner decision (2026-12-22): while impersonating, `updateWebhookEndpoint` refuses a changed `url` with `core.impersonation-blocked` and writes nothing, also when other fields change in the same call; an update of the description or the events, or one that repeats the current `url`, stays allowed. This narrows behavior 7.
   - Owner decision (2026-12-22): reading needs `webhooks.manage` too. The queries and the pages (T8) call `requirePermission("webhooks.manage")` instead of `requireModuleAccess("webhooks")`, and the nav item `webhooks.list` declares `permission: "webhooks.manage"`, because an endpoint URL often carries a token.
+  - After the security review (2026-12-22):
+    - An update that changes the events audits both lists: `oldData` gains `events: <old list>`, `newData` gains `events: <new list>`, next to the hosts when the address changes too. Event names are not secret, and a new name can send personal data out.
+    - `WebhookEndpoint.createdById` and `WebhookDelivery.createdById` are relations to `User` with `onDelete: SetNull`, like `ApiKey`; the manifest declares `User` -> `createdWebhookEndpoints WebhookEndpoint[]` and `createdWebhookDeliveries WebhookDelivery[]`.
+    - The schemas return the parsed address (`new URL(url).href`), so the stored one is the checked one: `" https://HOOKS.example.com/in "` is saved as `https://hooks.example.com/in`, `https://hooks.example.com` as `https://hooks.example.com/`. An update with another spelling of the current address changes nothing and is allowed while impersonating.
+    - A description with a control character (`\p{Cc}`) or a text direction override (U+202A to U+202E, U+2066 to U+2069) is refused with `webhooks.failed`.
+    - `src/features/webhooks/contracts/webhook.schemas.ts` joins the `critical` list too: it holds the address and event checks.
+    - The `webhooks.manage` description in `extension-points.json` says that it covers reading as well.
   - `src/features/webhooks/services/` joins the `critical` list of `mutation-gate.json`, like the services of the other modules that hold secrets.
 
 ### Behaviors
