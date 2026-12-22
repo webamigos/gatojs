@@ -4,6 +4,7 @@ const ZOD_IMPORT = 'import { z } from "zod";';
 const ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
 const ZOD_SOURCE = ' from "zod";';
 const IMPORT_LINE = /^import\s/;
+const IMPORT_STATEMENT = /^import\s[^;]*;/gm;
 
 function rowTypeBlock(model: string): string {
   return `export type ${model}Row = {
@@ -51,11 +52,11 @@ function importsEnd(lines: readonly string[]): number {
 }
 
 function importsZodZ(source: string): boolean {
-  return source.split("\n").some((line) => {
-    const specifiers = line
-      .slice(line.indexOf("{") + 1, line.indexOf("}"))
-      .replaceAll(" ", "");
-    return line.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
+  return (source.match(IMPORT_STATEMENT) ?? []).some((statement) => {
+    const specifiers = statement
+      .slice(statement.indexOf("{") + 1, statement.indexOf("}"))
+      .replaceAll(/\s/g, "");
+    return statement.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
   });
 }
 

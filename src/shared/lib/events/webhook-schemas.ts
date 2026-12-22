@@ -1,6 +1,18 @@
 import { z } from "zod";
 import { findEventSchema, type DeclaredEvents } from "./event-scope";
 import { webhookEventNames, type WebhookEventCatalog } from "./webhook-events";
+import {
+  asObject,
+  isDeprecated,
+  NULL_TYPE,
+  objectShapeOf,
+  resolveSchema,
+  variantsOf,
+  type JsonObject,
+  type ObjectShape,
+  type SchemaNode,
+  type Variant,
+} from "./webhook-schema-variants";
 
 export type WebhookSchemaSnapshot = Record<string, unknown>;
 
@@ -24,18 +36,14 @@ export interface MarkedBreakingChange extends BreakingChange {
   previouslyDeprecated: boolean;
 }
 
-type JsonObject = Record<string, unknown>;
-
 type SchemaChange = Omit<MarkedBreakingChange, "event">;
 
-interface Variant {
-  type: string | undefined;
-  values: readonly string[] | undefined;
-  schema: JsonObject;
-}
+const OTHER_PROPERTIES = "*";
 
-const NULL_TYPE = "null";
-const STRUCTURED_TYPES = ["object", "array"];
+interface ComparedPair {
+  previous: JsonObject;
+  current: JsonObject;
+}
 
 export function webhookSchemaSnapshot({
   catalog,
@@ -63,58 +71,6 @@ export function webhookSchemaSnapshot({
   );
 }
 
-function asObject(value: unknown): JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as JsonObject)
-    : {};
-}
-
-function isDeprecated(schema: unknown): boolean {
-  return asObject(schema).deprecated === true;
-}
-
-function allowedValues(schema: JsonObject): readonly unknown[] | undefined {
-  if (Object.hasOwn(schema, "const")) {
-    return [schema.const];
-  }
-  return Array.isArray(schema.enum) ? schema.enum : undefined;
-}
-
-function typeOfValue(value: unknown): string {
-  return value === null ? NULL_TYPE : typeof value;
-}
-
-function typesOf(
-  { type }: JsonObject,
-  values: readonly unknown[] | undefined,
-): readonly Variant["type"][] {
-  if (typeof type === "string") {
-    return [type];
-  }
-  if (Array.isArray(type)) {
-    return type.map(String);
-  }
-  return values === undefined
-    ? [undefined]
-    : [...new Set(values.map(typeOfValue))];
-}
-
-function variantsOf(value: unknown): Variant[] {
-  const schema = asObject(value);
-  const union = [schema.anyOf, schema.oneOf].find(Array.isArray);
-  if (union !== undefined) {
-    return union.flatMap(variantsOf);
-  }
-  const values = allowedValues(schema);
-  return typesOf(schema, values).map((type) => ({
-    type,
-    values: values
-      ?.filter((allowed) => allowed !== null)
-      .map((allowed) => JSON.stringify(allowed)),
-    schema,
-  }));
-}
-
 function haveSameTypes(
   previous: readonly Variant[],
   current: readonly Variant[],
@@ -131,10 +87,12 @@ function gainsStructuredVariant(
   previous: readonly Variant[],
   current: readonly Variant[],
 ): boolean {
-  const countOf = (variants: readonly Variant[], structuredType: string) =>
+  const countOf = (variants: readonly Variant[], structuredType: unknown) =>
     variants.filter(({ type }) => type === structuredType).length;
-  return STRUCTURED_TYPES.some(
-    (type) => countOf(current, type) > countOf(previous, type),
+  return current.some(
+    ({ type, structure }) =>
+      structure !== undefined &&
+      countOf(current, type) > countOf(previous, type),
   );
 }
 
@@ -154,10 +112,6 @@ function losesValue(
   });
 }
 
-function requiredNames({ required }: JsonObject): ReadonlySet<unknown> {
-  return new Set(Array.isArray(required) ? required : undefined);
-}
-
 function requirednessChange(
   wasRequired: boolean,
   isRequired: boolean,
@@ -168,113 +122,248 @@ function requirednessChange(
   return isRequired ? "became-required" : "became-optional";
 }
 
-function compareProperties(
-  path: string,
-  previous: JsonObject,
-  current: JsonObject,
-): SchemaChange[] {
-  const previousProperties = asObject(previous.properties);
-  const currentProperties = asObject(current.properties);
-  const previousRequired = requiredNames(previous);
-  const currentRequired = requiredNames(current);
-  const pathOf = (name: string) => (path === "" ? name : `${path}.${name}`);
+function arrayOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
 
-  const changed = Object.entries(previousProperties).flatMap(
-    ([name, schema]): SchemaChange[] => {
-      const at = {
-        path: pathOf(name),
-        previouslyDeprecated: isDeprecated(schema),
-      };
-      if (!Object.hasOwn(currentProperties, name)) {
-        return [{ ...at, change: "property-removed" }];
-      }
-      const change = requirednessChange(
-        previousRequired.has(name),
-        currentRequired.has(name),
+function acceptsAnyType(variants: readonly Variant[]): boolean {
+  return variants.some(({ type }) => type === undefined);
+}
+
+class PayloadComparison {
+  private readonly open: ComparedPair[] = [];
+
+  schemas(
+    path: string,
+    previous: SchemaNode,
+    current: SchemaNode,
+  ): SchemaChange[] {
+    const pair = {
+      previous: resolveSchema(previous).target,
+      current: resolveSchema(current).target,
+    };
+    const isRepeated = this.open.some(
+      (compared) =>
+        compared.previous === pair.previous &&
+        compared.current === pair.current,
+    );
+    if (isRepeated) {
+      return [];
+    }
+    this.open.push(pair);
+    const changes = this.resolvedSchemas(path, previous, current);
+    this.open.pop();
+    return changes;
+  }
+
+  private resolvedSchemas(
+    path: string,
+    previous: SchemaNode,
+    current: SchemaNode,
+  ): SchemaChange[] {
+    const isNull = ({ type }: Variant) => type === NULL_TYPE;
+    const previousVariants = variantsOf(previous);
+    const currentVariants = variantsOf(current);
+    const previousValues = previousVariants.filter((v) => !isNull(v));
+    const currentValues = currentVariants.filter((v) => !isNull(v));
+    const report = (change: BreakingChangeKind): SchemaChange => ({
+      path,
+      change,
+      previouslyDeprecated: isDeprecated(previous),
+    });
+
+    if (
+      !haveSameTypes(previousValues, currentValues) ||
+      gainsStructuredVariant(previousValues, currentValues)
+    ) {
+      return [report("type-changed")];
+    }
+    const becameNullable =
+      currentVariants.some(isNull) && !previousVariants.some(isNull);
+    return [
+      ...(becameNullable ? [report("became-nullable")] : []),
+      ...(losesValue(previousValues, currentValues)
+        ? [report("enum-value-removed")]
+        : []),
+      ...previousValues.flatMap((variant) =>
+        this.closestVariant(path, variant, currentValues),
+      ),
+    ];
+  }
+
+  private closestVariant(
+    path: string,
+    previous: Variant,
+    current: readonly Variant[],
+  ): SchemaChange[] {
+    return current
+      .filter(({ type }) => type === previous.type)
+      .map((variant) => this.variants(path, previous, variant))
+      .reduce((closest, changes) =>
+        changes.length < closest.length ? changes : closest,
       );
-      return [
-        ...(change === undefined ? [] : [{ ...at, change }]),
-        ...compareSchemas(at.path, schema, currentProperties[name]),
-      ];
-    },
-  );
-  const added = Object.keys(currentProperties)
-    .filter(
-      (name) =>
-        !Object.hasOwn(previousProperties, name) && currentRequired.has(name),
-    )
-    .map((name): SchemaChange => ({
-      path: pathOf(name),
-      change: "new-required",
-      previouslyDeprecated: false,
-    }));
-  return [...changed, ...added];
-}
-
-function compareVariants(
-  path: string,
-  previous: Variant,
-  current: Variant,
-): SchemaChange[] {
-  if (previous.type === "object") {
-    return compareProperties(path, previous.schema, current.schema);
   }
-  if (previous.type === "array") {
-    return compareSchemas(
+
+  private variants(
+    path: string,
+    previous: Variant,
+    current: Variant,
+  ): SchemaChange[] {
+    switch (previous.structure) {
+      case "object":
+        return this.objects(path, previous, current);
+      case "array":
+        return this.items(path, previous, current);
+      case "tuple":
+        return this.tuples(path, previous, current);
+      case "intersection":
+        return this.members("allOf", () => path, previous, current);
+      case undefined:
+        return [];
+    }
+  }
+
+  private items(
+    path: string,
+    previous: Variant,
+    current: Variant,
+  ): SchemaChange[] {
+    return this.schemas(
       `${path}[]`,
-      previous.schema.items,
-      current.schema.items,
+      { root: previous.root, value: previous.schema.items },
+      { root: current.root, value: current.schema.items },
     );
   }
-  return [];
-}
 
-function compareWithClosestVariant(
-  path: string,
-  previous: Variant,
-  current: readonly Variant[],
-): SchemaChange[] {
-  return current
-    .filter(({ type }) => type === previous.type)
-    .map((variant) => compareVariants(path, previous, variant))
-    .reduce((closest, changes) =>
-      changes.length < closest.length ? changes : closest,
+  private members(
+    keyword: "allOf" | "prefixItems",
+    pathOf: (index: number) => string,
+    previous: Variant,
+    current: Variant,
+  ): SchemaChange[] {
+    const currentMembers = arrayOf(current.schema[keyword]);
+    return arrayOf(previous.schema[keyword]).flatMap((value, index) =>
+      this.schemas(
+        pathOf(index),
+        { root: previous.root, value },
+        { root: current.root, value: currentMembers[index] },
+      ),
     );
-}
-
-function compareSchemas(
-  path: string,
-  previous: unknown,
-  current: unknown,
-): SchemaChange[] {
-  const isNull = ({ type }: Variant) => type === NULL_TYPE;
-  const previousVariants = variantsOf(previous);
-  const currentVariants = variantsOf(current);
-  const previousValues = previousVariants.filter((v) => !isNull(v));
-  const currentValues = currentVariants.filter((v) => !isNull(v));
-  const report = (change: BreakingChangeKind): SchemaChange => ({
-    path,
-    change,
-    previouslyDeprecated: isDeprecated(previous),
-  });
-
-  if (
-    !haveSameTypes(previousValues, currentValues) ||
-    gainsStructuredVariant(previousValues, currentValues)
-  ) {
-    return [report("type-changed")];
   }
-  const becameNullable =
-    currentVariants.some(isNull) && !previousVariants.some(isNull);
-  return [
-    ...(becameNullable ? [report("became-nullable")] : []),
-    ...(losesValue(previousValues, currentValues)
-      ? [report("enum-value-removed")]
-      : []),
-    ...previousValues.flatMap((variant) =>
-      compareWithClosestVariant(path, variant, currentValues),
-    ),
-  ];
+
+  private tuples(
+    path: string,
+    previous: Variant,
+    current: Variant,
+  ): SchemaChange[] {
+    const pathOf = (index: number) => `${path}[${index}]`;
+    const isRequired = ({ schema }: Variant, index: number) =>
+      index < Number(schema.minItems ?? 0);
+    const requiredness = arrayOf(previous.schema.prefixItems).flatMap(
+      (value, index): SchemaChange[] => {
+        const change = requirednessChange(
+          isRequired(previous, index),
+          isRequired(current, index),
+        );
+        const previouslyDeprecated = isDeprecated({
+          root: previous.root,
+          value,
+        });
+        return change === undefined
+          ? []
+          : [{ path: pathOf(index), change, previouslyDeprecated }];
+      },
+    );
+    return [
+      ...requiredness,
+      ...this.members("prefixItems", pathOf, previous, current),
+      ...this.items(path, previous, current),
+    ];
+  }
+
+  private objects(
+    path: string,
+    previousVariant: Variant,
+    currentVariant: Variant,
+  ): SchemaChange[] {
+    const previous = objectShapeOf(previousVariant);
+    const current = objectShapeOf(currentVariant);
+    const pathOf = (name: string) => (path === "" ? name : `${path}.${name}`);
+    const others = variantsOf(previous.otherProperties);
+    return [
+      ...this.keptProperties(pathOf, previous, current),
+      ...this.addedProperties(pathOf, previous, current, others),
+      ...(others.length === 0
+        ? []
+        : this.schemas(
+            pathOf(OTHER_PROPERTIES),
+            previous.otherProperties,
+            current.otherProperties,
+          )),
+    ];
+  }
+
+  private keptProperties(
+    pathOf: (name: string) => string,
+    previous: ObjectShape,
+    current: ObjectShape,
+  ): SchemaChange[] {
+    return Object.entries(previous.properties).flatMap(
+      ([name, value]): SchemaChange[] => {
+        const property = { root: previous.otherProperties.root, value };
+        const at = {
+          path: pathOf(name),
+          previouslyDeprecated: isDeprecated(property),
+        };
+        if (!Object.hasOwn(current.properties, name)) {
+          return [{ ...at, change: "property-removed" }];
+        }
+        const change = requirednessChange(
+          previous.required.has(name),
+          current.required.has(name),
+        );
+        return [
+          ...(change === undefined ? [] : [{ ...at, change }]),
+          ...this.schemas(at.path, property, {
+            root: current.otherProperties.root,
+            value: current.properties[name],
+          }),
+        ];
+      },
+    );
+  }
+
+  private addedProperties(
+    pathOf: (name: string) => string,
+    previous: ObjectShape,
+    current: ObjectShape,
+    previousOthers: readonly Variant[],
+  ): SchemaChange[] {
+    const hadTypedOthers =
+      previousOthers.length > 0 && !acceptsAnyType(previousOthers);
+    return Object.entries(current.properties)
+      .filter(([name]) => !Object.hasOwn(previous.properties, name))
+      .flatMap(([name, value]): SchemaChange[] => {
+        const path = pathOf(name);
+        return [
+          ...(current.required.has(name)
+            ? [
+                {
+                  path,
+                  change: "new-required" as const,
+                  previouslyDeprecated: false,
+                },
+              ]
+            : []),
+          ...(hadTypedOthers
+            ? this.schemas(path, previous.otherProperties, {
+                root: current.otherProperties.root,
+                value,
+              })
+            : []),
+        ];
+      });
+  }
 }
 
 function mergeRepeated(changes: readonly SchemaChange[]): SchemaChange[] {
@@ -303,13 +392,16 @@ export function markedBreakingChanges(
             event,
             path: "",
             change: "event-removed",
-            previouslyDeprecated: isDeprecated(schema),
+            previouslyDeprecated: asObject(schema).deprecated === true,
           },
         ];
       }
-      return mergeRepeated(compareSchemas("", schema, current[event])).map(
-        (change) => ({ event, ...change }),
+      const changes = new PayloadComparison().schemas(
+        "",
+        { root: asObject(schema), value: schema },
+        { root: asObject(current[event]), value: current[event] },
       );
+      return mergeRepeated(changes).map((change) => ({ event, ...change }));
     },
   );
 }

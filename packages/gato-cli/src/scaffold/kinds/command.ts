@@ -1,4 +1,5 @@
 import { commandPrefix, type CliDistribution } from "../../cli.js";
+import { MAX_DESCRIPTION_LENGTH } from "../../generate/extension-points.js";
 import {
   addCommandKey,
   commandKeyProblem,
@@ -43,6 +44,7 @@ import {
 
 const COMMAND_KINDS = ["create", "update", "delete", "custom"] as const;
 const SOURCE_LOCALE = "en";
+const SHORTENED_ENDING = "...";
 
 type CommandRequest = {
   feature: string;
@@ -125,16 +127,27 @@ async function resolveModel(
       };
 }
 
+function shortened(description: string): string {
+  if (description.length <= MAX_DESCRIPTION_LENGTH) {
+    return description;
+  }
+  const limit = MAX_DESCRIPTION_LENGTH - SHORTENED_ENDING.length;
+  const lastSpace = description.lastIndexOf(" ", limit);
+  return `${description.slice(0, lastSpace === -1 ? limit : lastSpace)}${SHORTENED_ENDING}`;
+}
+
 function eventDescription(
   feature: string,
   model: string | null,
   name: string,
 ): string {
   const subject = name.slice(feature.length + 1);
-  return displayName(
-    model === null || subject.includes("-")
-      ? subject
-      : `${modelKebab(model)}-${subject}`,
+  return shortened(
+    displayName(
+      model === null || subject.includes("-")
+        ? subject
+        : `${modelKebab(model)}-${subject}`,
+    ),
   );
 }
 
