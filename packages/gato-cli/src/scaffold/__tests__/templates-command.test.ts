@@ -5,6 +5,7 @@ import {
   CREATE_NOTE_COMMAND,
   CREATE_NOTE_COMMAND_WITH_PERMISSION,
   DELETE_NOTE_COMMAND,
+  REMIND_NOTES_COMMAND,
   UPDATE_NOTE_COMMAND,
 } from "./data-project.js";
 
@@ -26,11 +27,13 @@ const createRequest = defineCommand({
   failureCode: "time-off.create-request-failed",
   deniedCode: "time-off.create-request-denied",
   invalidInputCode: () => "time-off.create-request-invalid",
-  run: async (_input, context): Promise<CreateRequestResult> => {
+  events: ["time-off.time-off-request-created"],
+  run: async (_input, context, emit): Promise<CreateRequestResult> => {
     const created = await prisma.timeOffRequest.create({
       data: { organizationId: context.organizationId },
       select: { id: true },
     });
+    emit("time-off.time-off-request-created", { timeOffRequestId: created.id });
     return { success: true, data: created };
   },
 });
@@ -43,10 +46,21 @@ export async function createRequestCommand(
 }
 `;
 
+const EVENTS = {
+  create: "notes.created",
+  update: "notes.updated",
+  delete: "notes.deleted",
+  custom: null,
+} as const;
+
 function render(
   kind: "create" | "update" | "delete" | "custom",
   name: string,
-  options: { model?: string | null; permission?: string | null } = {},
+  options: {
+    model?: string | null;
+    permission?: string | null;
+    event?: string;
+  } = {},
 ): string {
   return commandTemplate({
     feature: "notes",
@@ -54,6 +68,7 @@ function render(
     kind,
     model: options.model === undefined ? "Note" : options.model,
     permission: options.permission ?? null,
+    event: options.event ?? EVENTS[kind],
   });
 }
 
@@ -90,6 +105,7 @@ describe("commandTemplate: create", () => {
         kind: "create",
         model: "TimeOffRequest",
         permission: null,
+        event: "time-off.time-off-request-created",
       }),
     ).toBe(CREATE_REQUEST_COMMAND);
   });
@@ -138,6 +154,49 @@ describe("commandTemplate: custom", () => {
     expect(render("custom", "archive-notes", { model: "Note" })).toBe(
       ARCHIVE_NOTES_COMMAND,
     );
+  });
+});
+
+describe("commandTemplate: event", () => {
+  it("renders the exact custom command that emits the event it was given", () => {
+    expect(
+      render("custom", "remind-notes", {
+        model: null,
+        event: "notes.reminder-sent",
+      }),
+    ).toBe(REMIND_NOTES_COMMAND);
+  });
+
+  it("a custom command without an event declares none and emits nothing", () => {
+    const source = render("custom", "archive-notes", { model: null });
+    expect(source).not.toContain("events");
+    expect(source).not.toContain("emit");
+  });
+
+  it("emits after the write of a create command", () => {
+    expect(render("create", "create-note")).toContain(
+      '      select: { id: true },\n    });\n    emit("notes.created", { noteId: created.id });\n    return { success: true, data: created };\n',
+    );
+  });
+
+  it("emits only after the not-found check of update and delete", () => {
+    expect(render("update", "update-note")).toContain(
+      '      return failure("notes.update-note-not-found");\n    }\n    emit("notes.updated", { noteId: id });\n    return { success: true, data: { id } };\n',
+    );
+    expect(render("delete", "delete-note")).toContain(
+      '      return failure("notes.delete-note-not-found");\n    }\n    emit("notes.deleted", { noteId: id });\n    return { success: true, data: null };\n',
+    );
+  });
+
+  it("uses the given event name for the declaration and the emit", () => {
+    const source = render("create", "create-note", {
+      event: "notes.draft-started",
+    });
+    expect(source).toContain('  events: ["notes.draft-started"],\n');
+    expect(source).toContain(
+      '    emit("notes.draft-started", { noteId: created.id });\n',
+    );
+    expect(source).not.toContain("notes.created");
   });
 });
 

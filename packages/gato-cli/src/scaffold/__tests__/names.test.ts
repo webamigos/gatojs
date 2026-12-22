@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { removeTempDirs } from "../../__tests__/helpers.js";
 import {
   camelCase,
+  commandEventName,
   displayName,
   featureNameProblem,
   kebabNameProblem,
@@ -284,6 +285,96 @@ describe("pagePathProblem", () => {
     "an absolute path is refused",
     (segments) => {
       expect(pagePathProblem(`/${segments.join("/")}`)).not.toBeNull();
+    },
+  );
+});
+
+const kebabWords = fc
+  .array(fc.stringMatching(/^[a-z]{2,8}$/), { minLength: 1, maxLength: 3 })
+  .map((words) => ({
+    kebab: words.join("-"),
+    pascal: words
+      .map((word) => word.slice(0, 1).toUpperCase() + word.slice(1))
+      .join(""),
+  }));
+
+describe("commandEventName", () => {
+  it.each([
+    ["invoices", "create", "Invoice", "invoices.created"],
+    ["invoices", "update", "Invoice", "invoices.updated"],
+    ["invoices", "delete", "Invoice", "invoices.deleted"],
+    ["invoices", "create", "LineItem", "invoices.line-item-created"],
+    ["invoices", "update", "LineItem", "invoices.line-item-updated"],
+    ["billing", "delete", "Invoice", "billing.invoice-deleted"],
+    ["invoice", "create", "Invoice", "invoice.created"],
+    ["boxes", "create", "Box", "boxes.created"],
+    ["line-items", "delete", "LineItem", "line-items.deleted"],
+    ["invoices", "create", "Invoices", "invoices.created"],
+    ["invoices", "create", "InvoiceLine", "invoices.invoice-line-created"],
+    ["invoice", "create", "Invoices", "invoice.invoices-created"],
+  ] as const)("%s %s %s gives %s", (feature, kind, model, expected) => {
+    expect(commandEventName({ feature, kind, model, event: undefined })).toBe(
+      expected,
+    );
+  });
+
+  it("gives a custom command no event by default", () => {
+    expect(
+      commandEventName({
+        feature: "invoices",
+        kind: "custom",
+        model: null,
+        event: undefined,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["custom", null],
+    ["create", "Invoice"],
+    ["update", "Invoice"],
+    ["delete", "Invoice"],
+  ] as const)("takes the given name for %s", (kind, model) => {
+    expect(
+      commandEventName({
+        feature: "invoices",
+        kind,
+        model,
+        event: "invoices.reminder-sent",
+      }),
+    ).toBe("invoices.reminder-sent");
+  });
+
+  test.prop([kebabWords, kebabWords])(
+    "names the model unless the feature is the model or its plural",
+    (feature, model) => {
+      fc.pre(
+        ![model.kebab, `${model.kebab}s`, `${model.kebab}es`].includes(
+          feature.kebab,
+        ),
+      );
+      expect(
+        commandEventName({
+          feature: feature.kebab,
+          kind: "create",
+          model: model.pascal,
+          event: undefined,
+        }),
+      ).toBe(`${feature.kebab}.${model.kebab}-created`);
+    },
+  );
+
+  test.prop([kebabWords, fc.constantFrom("", "s", "es")])(
+    "drops the model when the feature is the model or its plural",
+    (model, plural) => {
+      expect(
+        commandEventName({
+          feature: `${model.kebab}${plural}`,
+          kind: "create",
+          model: model.pascal,
+          event: undefined,
+        }),
+      ).toBe(`${model.kebab}${plural}.created`);
     },
   );
 });

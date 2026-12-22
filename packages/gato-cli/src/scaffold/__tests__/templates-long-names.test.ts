@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { commandTemplate } from "../templates/command.js";
 import { addInputSchema } from "../templates/contracts.js";
+import { addEventSchema } from "../templates/events.js";
 import { queryTemplate } from "../templates/query.js";
 import {
+  CUSTOM_EMIT_LAYOUTS,
+  EMIT_LAYOUTS,
+  EVENT_FILES,
+  EVENTS_PROPERTY_LAYOUTS,
   LONG_COMMAND_FILES,
   LONG_QUERY_FILES,
   PRISMA_CALL_LAYOUTS,
@@ -33,6 +38,26 @@ describe("commandTemplate with long names prints what Prettier prints", () => {
       expect(commandTemplate(input)).toContain(expected);
     },
   );
+
+  it.each(EVENTS_PROPERTY_LAYOUTS)(
+    "%o lays out the events property",
+    (input, expected) => {
+      expect(commandTemplate(input)).toContain(expected);
+    },
+  );
+
+  it.each([...EMIT_LAYOUTS, ...CUSTOM_EMIT_LAYOUTS])(
+    "%o lays out the emit call",
+    (input, expected) => {
+      expect(commandTemplate(input)).toContain(expected);
+    },
+  );
+});
+
+describe("addEventSchema with long event names prints what Prettier prints", () => {
+  it.each(EVENT_FILES)("%o renders the exact file", (input, expected) => {
+    expect(addEventSchema(null, input)).toEqual({ next: expected });
+  });
 });
 
 describe("queryTemplate with long names prints what Prettier prints", () => {
