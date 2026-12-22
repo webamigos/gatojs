@@ -964,6 +964,13 @@ Added after the code review of the whole branch:
 23. The startup warning of `allowPrivateNetworks` says "outbound requests can reach private network addresses" and does not name webhooks.
 24. `disableEndpoint` in `services/endpoint-health.ts` is used by the delete or removed: no production export serves only tests.
 
+Added after the review of T9c:
+
+25. Each batch of a delete takes the endpoint lock (`lockEndpoint`) in its own short transaction, and the delete goes on until no delivery of the endpoint is left: a short batch does not end it.
+26. Two deletes at the same time of one endpoint with 12,000 deliveries, where no statement may remove more than 5,000 -> one `{ success: true }`, one `webhooks.endpoint-not-found`, 0 deliveries left, one event.
+27. The daily prune removes old deliveries of the endpoint while it is deleted -> the delete succeeds, 0 deliveries left.
+28. A `410` answer to a running send is saved while the endpoint is deleted -> no deadlock; the delete succeeds and no error is logged.
+
 ### Mutations to kill
 
 - The next batch without the "full" condition; the share per job name removed; the second check under the lock removed; the first check removed; the limit of the count; the `organizationId` filter of a batch delete; the order "disable, log, endpoint"; the recipients' role condition.
@@ -972,7 +979,7 @@ Added after the code review of the whole branch:
 
 - Access needs the permission and a base role from the module's `roles`; a custom role based on `member` gets a 404 with the permission too.
 - `allowPrivateNetworks` uses the resolver of the operating system; `content-type: application/json` is sent; at most 50 events and a description of 200 characters per endpoint.
-- Known limits: 20 slots per worker and 5 sends per organization, so four organizations with hanging receivers fill one worker: add worker replicas; internal services on public addresses are reachable; event data also stays in `job_outbox` for 7 days and in a failed fan-out job for 14 days; an endpoint outlives the person who added it, who is named only in the audit log.
+- Known limits: 20 slots per worker and 5 sends per organization, so four organizations with hanging receivers fill one worker: add worker replicas; a waiting delivery is looked at every five minutes, so a backlog of 30,000 writes about 100 job rows per second until it is sent; internal services on public addresses are reachable; event data also stays in `job_outbox` for 7 days and in a failed fan-out job for 14 days; an endpoint outlives the person who added it, who is named only in the audit log.
 - "A long delete can hold up sends" is replaced by what holds after this task.
 
 Done when: behaviors pass on Postgres and Redis, ADR-106 is up to date, `npm run verify` is green.
