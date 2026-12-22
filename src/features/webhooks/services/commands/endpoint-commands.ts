@@ -9,6 +9,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { outboundPolicy } from "@/shared/lib/outbound";
 import { prisma } from "@/shared/lib/prisma";
 import { createWebhookSecret } from "@/shared/lib/signing";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import type { OperationResult } from "@/shared/types/common";
 import { hasSameEvents } from "../../contracts/same-events";
 import {
@@ -18,13 +19,16 @@ import {
   setEndpointEnabledSchema,
   updateEndpointSchema,
 } from "../../contracts/webhook.schemas";
+import { deleteInBatches } from "../delete-in-batches";
 import { lockEndpoint } from "../endpoint-health";
 import { sealSecret } from "../endpoint-secret";
 
 const MODULE_KEY = "webhooks";
 const MANAGE = "webhooks.manage";
 const ENDPOINT_LIMIT = 10;
-// WHY: the delete cascades to the whole delivery log, which can take longer than the default 5 s.
+const CREATE_LOCK = "webhooks.create-endpoint";
+// WHY: a delete can wait for a result or another delete that holds the endpoint's lock, longer
+// than the default 5 s.
 const DELETE_TIMEOUT_MS = 60_000;
 const PREVIOUS_SECRET_VALID_MS = 24 * 60 * 60 * 1000;
 const ENTITY_TYPE = "webhook_endpoint";
@@ -98,6 +102,38 @@ function updateAuditData(
   };
 }
 
+function disabledByHand() {
+  return { enabled: false, disabledReason: "manual", disabledAt: new Date() };
+}
+
+async function stopNewDeliveries(
+  id: string,
+  organizationId: string,
+): Promise<void> {
+  await prisma.$transaction(
+    async (tx) => {
+      await lockEndpoint(tx, { endpointId: id, organizationId });
+      await tx.webhookEndpoint.updateMany({
+        where: { id, organizationId, enabled: true },
+        data: disabledByHand(),
+      });
+    },
+    { timeout: DELETE_TIMEOUT_MS },
+  );
+}
+
+async function deleteLog(
+  endpointId: string,
+  organizationId: string,
+): Promise<void> {
+  await deleteInBatches((limit) =>
+    prisma.webhookDelivery.deleteMany({
+      where: { organizationId, endpointId },
+      limit,
+    }),
+  );
+}
+
 const createEndpoint = defineCommand({
   key: "webhooks.create-endpoint",
   blockedWhenImpersonating: true,
@@ -119,7 +155,7 @@ const createEndpoint = defineCommand({
     const secretCiphertext = await sealSecret(organizationId, secret);
     const summary = hostAndEvents({ url, events });
     const { id } = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`;
+      await lockForOrganization(tx, organizationId, CREATE_LOCK);
       const endpoints = await tx.webhookEndpoint.count({
         where: { organizationId },
       });
@@ -228,11 +264,7 @@ const setEndpointEnabled = defineCommand({
               consecutiveFailures: 0,
               firstFailureAt: null,
             }
-          : {
-              enabled: false,
-              disabledReason: "manual",
-              disabledAt: new Date(),
-            },
+          : disabledByHand(),
       });
       if (switched.count > 0 && enabled) {
         await emit("webhooks.endpoint-enabled", { endpointId: id }, { tx });
@@ -333,6 +365,8 @@ const deleteEndpoint = defineCommand({
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
     const endpoint = await findOrganizationEndpoint(id, organizationId);
+    await stopNewDeliveries(id, organizationId);
+    await deleteLog(id, organizationId);
     await prisma.$transaction(
       async (tx) => {
         await lockEndpoint(tx, { endpointId: id, organizationId });

@@ -2,25 +2,9 @@ import "server-only";
 
 import type { SystemJobContext } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
+import { deleteInBatches, type DeleteBatch } from "./delete-in-batches";
 
-const BATCH_SIZE = 5000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-type DeleteBatch = (limit: number) => Promise<{ count: number }>;
-
-async function deleteInBatches(
-  deleteBatch: DeleteBatch,
-  signal: AbortSignal,
-): Promise<number> {
-  let deleted = 0;
-  let count = BATCH_SIZE;
-  while (count === BATCH_SIZE) {
-    signal.throwIfAborted();
-    ({ count } = await deleteBatch(BATCH_SIZE));
-    deleted += count;
-  }
-  return deleted;
-}
 
 function deleteOldDeliveries(
   organizationId: string,

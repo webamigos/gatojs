@@ -2,8 +2,6 @@ import "server-only";
 
 import { trackAudit } from "@/shared/lib/audit";
 import { emitEvent } from "@/shared/lib/events";
-import type { OrganizationJobContext } from "@/shared/lib/jobs";
-import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { mailedErrorSchema } from "../contracts/disabled-email.schemas";
 import { publicDeliveryError } from "./delivery-error";
@@ -154,21 +152,4 @@ export async function disableLockedEndpoint(
       newData: { reason },
     });
   };
-}
-
-export async function disableEndpoint(
-  endpointId: string,
-  reason: DisableReason,
-  { organizationId }: OrganizationJobContext,
-): Promise<void> {
-  const ref = { endpointId, organizationId };
-  const report = await prisma.$transaction(async (tx) => {
-    await lockEndpoint(tx, ref);
-    return disableLockedEndpoint(tx, ref, {
-      reason,
-      error: null,
-      now: new Date(),
-    });
-  });
-  await report?.();
 }
