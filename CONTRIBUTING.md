@@ -17,6 +17,7 @@ The getting-started guide is https://docs.gatojs.com/quickstart.
 
 ## Before you start
 
+- Questions and early ideas go to [Discussions](https://github.com/webamigos/gatojs/discussions); a design worth an ADR starts in the RFC and architecture category.
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Read [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md). They are the rules for humans and AI agents alike: data access through `getOrgContext()` and an `organizationId` filter, the service mode contract, no code comments except `// WHY:`, no edits to generated files.
 - Kit-only rules (the CLI, manifests, releases) are in [`gato/CLAUDE.md`](gato/CLAUDE.md). New decisions are ADRs in [`docs/adrs/`](docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log); known gotchas are in [`docs/lessons.md`](docs/lessons.md).
