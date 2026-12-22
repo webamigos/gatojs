@@ -105,7 +105,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.invited` | users | stable | A user was invited to the organization by email |
 | `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin |
 | `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |
-| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin |
+| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |
 | `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |
 | `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |
 

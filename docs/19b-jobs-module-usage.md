@@ -196,8 +196,10 @@ await prisma.$transaction(async (tx) => {
   `jobs` module `enqueueJob` throws `JobsUnavailableError`: a module that must work without it checks
   `isModuleEnabled("jobs")` and does the work inline.
 - **Result.** `{ outboxId, duplicate }`.
-- A `system` job cannot be enqueued from inside an organization scope (a request with an active organization, or an
-  organization job): it throws `JobOptionsError`. Fan out through an event subscriber or a dispatcher job.
+- A `system` job can be enqueued from a request, also when the user has an active organization. It cannot be enqueued from
+  inside an `organization` job: that throws `JobOptionsError`. The same limit applies to a user event emitted inside an
+  organization job, because its queued subscribers name `system` jobs: with `tx` the emit rejects and the write rolls
+  back, without `tx` the job is lost and the error is logged.
 
 ### Fan-out to organizations
 

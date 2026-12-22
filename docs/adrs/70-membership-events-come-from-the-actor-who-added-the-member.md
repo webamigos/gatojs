@@ -25,6 +25,7 @@ added by an admin invite or by a single-organization sign-up never emitted `orga
 - `joinOrganizationCommand` (`src/features/organizations/services/commands/member-commands.ts`) writes the member (with
   `invitationId`, also the invitation status `accepted`, in one transaction), returns `{ memberId }` and writes no audit
   row. Core writes no organization audit row directly; every one comes from an event subscriber (ADR-61).
+  Amended by [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md): `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions` and `users.send-password-reset` now write their organization audit row directly.
 - `applySignupMembership` returns `{ organizationId, memberId }` (`memberId: null` for a new organization).
 - The pure `signupEvents` (`src/shared/lib/auth/signup-events.ts`) maps a sign-up to events, all with the membership's
   organization and the new user as actor:

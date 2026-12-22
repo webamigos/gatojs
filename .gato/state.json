@@ -61,7 +61,7 @@
       "manifest": {
         "name": "audit-logs",
         "version": "0.10.0",
-        "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
+        "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
         "requiresCore": ">=0.79.0",
         "files": [

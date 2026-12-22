@@ -58,7 +58,7 @@
     },
     "users.role-changed": {
       "stability": "stable",
-      "description": "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin"
+      "description": "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create)"
     },
     "users.impersonation-started": {
       "stability": "stable",
