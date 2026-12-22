@@ -1,6 +1,6 @@
 # Two-factor sign-in (TOTP and backup codes), refreshed: spec
 
-Date: 2026-12-22 · Status: draft, waits for the owner's answers to the open questions
+Date: 2026-12-22 · Status: accepted by the owner on 2026-12-22; every open question is answered as recommended
 
 Refreshes D19, D21 and D22 of [`2026-12-04-auth-methods.md`](2026-12-04-auth-methods.md) and task T7 of [its plan](../plans/2026-12-04-auth-methods.md) before anything is built. Once accepted, this file wins where they differ. Its decisions are R1 to R12.
 
@@ -236,8 +236,8 @@ The plan may split this, but the setting is accepted only from the release that 
 
 ## Open questions
 
-1. [open] Should 2FA be a core setting (`auth.twoFactor`) instead of the `auth-2fa` module from D19? Recommendation: yes; our own checks reject the module's column, and magic link took the same route (R1).
-2. [open] In the first release, should a user with 2FA be refused magic link and social sign-in, with a code step for them following as T7b? Recommendation: yes; it is safe now, and T7b removes the inconvenience (R2).
-3. [open] Until T7b, should the app refuse to start with 2FA on and passwords off? Recommendation: yes; users with 2FA could not sign in there (R4).
-4. [open] May any global admin reset another user's 2FA, with superadmins reset only by a superadmin, plus a server script for the last admin? Recommendation: yes; the same rules as for suspending and removing accounts (R6).
-5. [open] Is the current password alone enough to turn 2FA off or get new backup codes? Recommendation: yes; it is the library's behaviour, and the owner gets a mail (R7).
+1. [accepted 2026-12-22] Should 2FA be a core setting (`auth.twoFactor`) instead of the `auth-2fa` module from D19? Recommendation: yes; our own checks reject the module's column, and magic link took the same route (R1).
+2. [accepted 2026-12-22] In the first release, should a user with 2FA be refused magic link and social sign-in, with a code step for them following as T7b? Recommendation: yes; it is safe now, and T7b removes the inconvenience (R2).
+3. [accepted 2026-12-22] Until T7b, should the app refuse to start with 2FA on and passwords off? Recommendation: yes; users with 2FA could not sign in there (R4).
+4. [accepted 2026-12-22] May any global admin reset another user's 2FA, with superadmins reset only by a superadmin, plus a server script for the last admin? Recommendation: yes; the same rules as for suspending and removing accounts (R6).
+5. [accepted 2026-12-22] Is the current password alone enough to turn 2FA off or get new backup codes? Recommendation: yes; it is the library's behaviour, and the owner gets a mail (R7).
