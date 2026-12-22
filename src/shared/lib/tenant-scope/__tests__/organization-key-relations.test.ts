@@ -593,3 +593,282 @@ describe("a one-to-one child without an organization that holds the key", () => 
     });
   });
 });
+
+describe.each(scopes)(
+  "a one-to-one key on the organization in a %s",
+  (scope) => {
+    const holdOwnOrganization = { connect: ownOrganization };
+    const connect = { connect: ownRow };
+    const connectOrCreate = {
+      connectOrCreate: { where: ownRow, create: ownRow },
+    };
+
+    it.each([
+      [
+        "Slot",
+        "update",
+        { where: ownRow, data: { mainOf: holdOwnOrganization } },
+      ],
+      [
+        "Slot",
+        "upsert",
+        {
+          where: ownRow,
+          create: ownRow,
+          update: { mainOf: holdOwnOrganization },
+        },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { mainSlot: connect } },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { mainSlot: connectOrCreate } },
+      ],
+      [
+        "Organization",
+        "update",
+        {
+          where: ownOrganization,
+          data: {
+            slots: {
+              update: { where: ownRow, data: { mainOf: holdOwnOrganization } },
+            },
+          },
+        },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { parent: holdOwnOrganization } },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { child: holdOwnOrganization } },
+      ],
+    ])(
+      "refuses a write that can clear it on another one: %s.%s with %j",
+      async (model, operation, args) => {
+        await expectRefused(scope, model, operation, args);
+      },
+    );
+
+    it.each([
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { mainSlot: { create: ownRow } } },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { mainSlotId: "x-1" } },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { favoriteSlot: connect } },
+      ],
+      [
+        "Organization",
+        "update",
+        { where: ownOrganization, data: { group: holdOwnOrganization } },
+      ],
+      [
+        "Slot",
+        "update",
+        { where: ownRow, data: { favoriteOf: holdOwnOrganization } },
+      ],
+      ["Slot", "create", { data: { ...ownRow, mainOf: holdOwnOrganization } }],
+    ])(
+      "runs a write that clears nothing: %s.%s with %j",
+      async (model, operation, args) => {
+        await expectRuns(scope, model, operation, args);
+      },
+    );
+  },
+);
+
+describe("a one-to-one write by another key than organizationId", () => {
+  interface OneToOneWrite {
+    model: "Organization" | "Slot" | "Perk";
+    relation: string;
+    operation: "connect" | "create" | "connectOrCreate";
+    isRefused: boolean;
+  }
+
+  const refused = (
+    model: OneToOneWrite["model"],
+    relation: string,
+    operation: OneToOneWrite["operation"],
+  ): OneToOneWrite => ({ model, relation, operation, isRefused: true });
+  const runs = (
+    model: OneToOneWrite["model"],
+    relation: string,
+    operation: OneToOneWrite["operation"],
+  ): OneToOneWrite => ({ model, relation, operation, isRefused: false });
+
+  const write = fc.constantFrom(
+    refused("Organization", "heldSlot", "connect"),
+    refused("Organization", "heldSlot", "create"),
+    refused("Organization", "heldSlot", "connectOrCreate"),
+    refused("Organization", "perk", "connect"),
+    refused("Organization", "perk", "create"),
+    refused("Organization", "perk", "connectOrCreate"),
+    refused("Organization", "mainSlot", "connect"),
+    runs("Organization", "mainSlot", "create"),
+    refused("Organization", "mainSlot", "connectOrCreate"),
+    refused("Slot", "holder", "connect"),
+    refused("Slot", "holder", "create"),
+    refused("Slot", "holder", "connectOrCreate"),
+    refused("Perk", "holder", "connect"),
+    refused("Slot", "mainOf", "connect"),
+    refused("Slot", "mainOf", "create"),
+    refused("Slot", "mainOf", "connectOrCreate"),
+  );
+
+  const ownRowWithAnyId = fc.record({
+    id: fc.string(),
+    organizationId: fc.constant("org-a"),
+  });
+
+  test.prop([
+    fc.constantFrom<Scope>("request", "job"),
+    write,
+    fc.constantFrom("update", "upsert"),
+    ownRowWithAnyId,
+    ownRowWithAnyId,
+  ])(
+    "runs only when no other row can lose its key",
+    async (
+      scope,
+      { model, relation, operation, isRefused },
+      root,
+      row,
+      target,
+    ) => {
+      const linked = model === "Organization" ? target : ownOrganization;
+      const payloads = {
+        connect: linked,
+        create: linked,
+        connectOrCreate: { where: linked, create: linked },
+      };
+      const where = model === "Organization" ? ownOrganization : row;
+      const data = { [relation]: { [operation]: payloads[operation] } };
+      const args =
+        root === "update"
+          ? { where, data }
+          : { where, create: where, update: data };
+
+      const { outcome, query } = await ask(scope, model, root, args);
+
+      expect(query).toHaveBeenCalledTimes(isRefused ? 0 : 1);
+      expect(outcome).toEqual(
+        isRefused
+          ? expect.objectContaining({ name: "TenantScopeError" })
+          : "rows",
+      );
+    },
+  );
+});
+
+describe.each(scopes)("a model without an organization in a %s", (scope) => {
+  it("cannot reach an organization without a filter", async () => {
+    await expectRefused(scope, "Memo", "findMany", {
+      include: { keeper: true },
+    });
+  });
+
+  it("can be listed below another organization", async () => {
+    await expectRuns(scope, "Slot", "findMany", {
+      where: own,
+      include: { mainOf: { include: { memos: true } } },
+    });
+  });
+});
+
+describe("a connect to the own organization in a request", () => {
+  it("is refused when another condition names another organization", async () => {
+    await expectRefused("request", "Customer", "update", {
+      where: ownRow,
+      data: {
+        organization: {
+          connect: {
+            id: "org-a",
+            members: { some: { organizationId: "org-b" } },
+          },
+        },
+      },
+    });
+  });
+
+  it("runs when every condition names the own organization", async () => {
+    await expectRuns("request", "Customer", "update", {
+      where: ownRow,
+      data: {
+        organization: {
+          connect: {
+            id: "org-a",
+            members: { some: { organizationId: "org-a" } },
+          },
+        },
+      },
+    });
+  });
+});
+
+describe("a key named organizationId that points at another model", () => {
+  const profile = { id: "p-1" };
+
+  describe.each(scopes)("read in a %s", (scope) => {
+    it.each([
+      ["OrgProfile", { include: { contacts: true } }],
+      ["OrgProfile", { select: { contacts: { select: { id: true } } } }],
+      ["OrgProfile", { select: { _count: { select: { contacts: true } } } }],
+      ["OrgProfile", { include: { badge: true } }],
+      [
+        "Contact",
+        { where: own, include: { profile: { include: { contacts: true } } } },
+      ],
+    ])("is refused without a filter: %s with %j", async (model, args) => {
+      await expectRefused(scope, model, "findMany", args);
+    });
+
+    it.each([
+      ["OrgProfile", { include: { contacts: { where: own } } }],
+      [
+        "Contact",
+        {
+          where: own,
+          include: { profile: { include: { contacts: { where: own } } } },
+        },
+      ],
+    ])("runs with a pinned filter: %s with %j", async (model, args) => {
+      await expectRuns(scope, model, "findMany", args);
+    });
+  });
+
+  it.each([
+    ["OrgProfile", { where: profile, data: { contacts: { set: [] } } }],
+    ["OrgProfile", { where: profile, data: { contacts: { set: [ownRow] } } }],
+    ["OrgProfile", { where: profile, data: { badge: { connect: ownRow } } }],
+    ["OrgProfile", { where: profile, data: { badge: { create: ownRow } } }],
+    ["Badge", { where: ownRow, data: { profile: { connect: profile } } }],
+  ])(
+    "refuses a write that detaches rows in a request: %s with %j",
+    async (model, args) => {
+      await expectRefused("request", model, "update", args);
+    },
+  );
+
+  it("keeps the job rule for a list that is not the organization's", async () => {
+    await expectRuns("job", "OrgProfile", "update", {
+      where: profile,
+      data: { contacts: { set: [] } },
+    });
+  });
+});

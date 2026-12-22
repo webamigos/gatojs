@@ -216,6 +216,57 @@ describe("withRelationCardinality", () => {
     });
   });
 
+  it("finds the other side of a self relation whose key field comes first", () => {
+    const dataModel = withRelationCardinality(
+      {
+        Organization: {
+          fields: [
+            {
+              name: "parent",
+              kind: "object",
+              type: "Organization",
+              relationName: "tree",
+            },
+            {
+              name: "child",
+              kind: "object",
+              type: "Organization",
+              relationName: "tree",
+            },
+          ],
+        },
+      },
+      'model Organization {\n  parent Organization? @relation("tree", fields: [parentId], references: [id])\n  child Organization? @relation("tree")\n}',
+    );
+
+    expect(fieldOf(dataModel, "Organization", "parent")?.opposite).toEqual({
+      isList: false,
+      holdsForeignKey: false,
+      holdsOrganizationKey: false,
+    });
+    expect(fieldOf(dataModel, "Organization", "child")?.opposite).toEqual({
+      isList: false,
+      holdsForeignKey: true,
+      holdsOrganizationKey: false,
+    });
+  });
+
+  it("finds the other side when both models name the field alike", () => {
+    const dataModel = withRelationCardinality(
+      {
+        Left: { fields: [{ name: "pair", kind: "object", type: "Right" }] },
+        Right: { fields: [{ name: "pair", kind: "object", type: "Left" }] },
+      },
+      "model Left {\n  pair Right?\n}\n\nmodel Right {\n  pair Left @relation(fields: [leftId], references: [id])\n}",
+    );
+
+    expect(fieldOf(dataModel, "Left", "pair")?.opposite).toEqual({
+      isList: false,
+      holdsForeignKey: true,
+      holdsOrganizationKey: false,
+    });
+  });
+
   it("does not describe a scalar list as a relation", () => {
     const dataModel = withRelationCardinality(
       DATA_MODEL,

@@ -8,26 +8,34 @@ import {
 
 const REPLACING_OPERATIONS: readonly string[] = ["connect", "connectOrCreate"];
 
+function usesAny(value: unknown, operations: readonly string[]): boolean {
+  return operations.some(
+    (operation) => readField(value, operation) !== undefined,
+  );
+}
+
 // WHY: "set" detaches every row it does not list, and a one-to-one relation detaches the row it
 // had. From a row without an organization, such as a user, those can be rows of any organization.
-function operationsDetachingTarget(
+function detachesTarget(
   relation: ScopeField,
+  value: unknown,
   isNewRow: boolean,
-): readonly string[] {
+): boolean {
   const keepsAttachedRow =
     isNewRow || relation.isList === true || relation.holdsForeignKey === true;
-  return keepsAttachedRow
-    ? ["set"]
-    : ["set", "create", ...REPLACING_OPERATIONS];
+  return (
+    usesAny(value, ["set"]) ||
+    (!keepsAttachedRow && usesAny(value, ["create", ...REPLACING_OPERATIONS]))
+  );
 }
 
 // WHY: Prisma first clears the foreign key on the row that already points at the connected one,
 // and that row can belong to any organization.
-function operationsDetachingSibling(relation: ScopeField): readonly string[] {
+function detachesSibling(relation: ScopeField, value: unknown): boolean {
   const hasNoSiblingToDetach =
     relation.opposite?.isList === true ||
     relation.opposite?.holdsForeignKey === true;
-  return hasNoSiblingToDetach ? [] : REPLACING_OPERATIONS;
+  return !hasNoSiblingToDetach && usesAny(value, REPLACING_OPERATIONS);
 }
 
 function hasOrganization(check: ScopeCheck, model: string): boolean {
@@ -35,38 +43,21 @@ function hasOrganization(check: ScopeCheck, model: string): boolean {
 }
 
 // WHY: a row belongs to an organization through organizationId only, so a relation to Organization
-// by another key says nothing about the owner of the rows it links.
-function isSourceOwner(
+// by another key can link rows of two organizations, whichever side holds that key.
+function hasSameOwner(
   check: ScopeCheck,
   source: string,
   relation: ScopeField,
 ): boolean {
-  return source === ORGANIZATION_MODEL
-    ? relation.opposite?.holdsOrganizationKey === true
-    : hasOrganization(check, source);
-}
-
-function isTargetOwner(check: ScopeCheck, relation: ScopeField): boolean {
-  return relation.type === ORGANIZATION_MODEL
-    ? relation.holdsOrganizationKey === true
-    : hasOrganization(check, relation.type);
-}
-
-function detachingOperations(
-  check: ScopeCheck,
-  source: string,
-  relation: ScopeField,
-  isNewRow: boolean,
-): readonly string[] {
-  const canLoseTarget =
-    hasOrganization(check, relation.type) &&
-    !isSourceOwner(check, source, relation);
-  const canLoseSibling =
-    hasOrganization(check, source) && !isTargetOwner(check, relation);
-  return [
-    ...(canLoseTarget ? operationsDetachingTarget(relation, isNewRow) : []),
-    ...(canLoseSibling ? operationsDetachingSibling(relation) : []),
-  ];
+  if (source === ORGANIZATION_MODEL) {
+    return relation.opposite?.holdsOrganizationKey === true;
+  }
+  if (relation.type === ORGANIZATION_MODEL) {
+    return relation.holdsOrganizationKey === true;
+  }
+  return (
+    hasOrganization(check, source) && hasOrganization(check, relation.type)
+  );
 }
 
 export function isDetachWithin(
@@ -79,10 +70,13 @@ export function isDetachWithin(
   const isChecked =
     check.rules === "request" ||
     [source, relation.type].includes(ORGANIZATION_MODEL);
-  return (
-    !isChecked ||
-    detachingOperations(check, source, relation, isNewRow).every(
-      (operation) => readField(value, operation) === undefined,
-    )
-  );
+  if (!isChecked || hasSameOwner(check, source, relation)) {
+    return true;
+  }
+  const canLoseTarget =
+    hasOrganization(check, relation.type) &&
+    detachesTarget(relation, value, isNewRow);
+  const canLoseSibling =
+    hasOrganization(check, source) && detachesSibling(relation, value);
+  return !canLoseTarget && !canLoseSibling;
 }

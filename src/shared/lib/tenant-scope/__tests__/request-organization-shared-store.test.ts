@@ -121,6 +121,12 @@ describe("the request scope with several module copies in one process", () => {
     ).rejects.toMatchObject({ name: "TenantScopeError" });
   });
 
+  it("asks a reader that another copy left under the shared key", () => {
+    Reflect.set(globalThis, READERS_KEY, new Set([() => "org-a"]));
+
+    expect(copyA.currentRequestOrganization()).toBe("org-a");
+  });
+
   it("asks the readers of every copy", () => {
     copyA.registerRequestOrganizationReader(() => undefined);
     copyB.registerRequestOrganizationReader(() => "org-a");
