@@ -126,12 +126,24 @@ async function deleteLog(
   endpointId: string,
   organizationId: string,
 ): Promise<void> {
-  await deleteInBatches((limit) =>
-    prisma.webhookDelivery.deleteMany({
-      where: { organizationId, endpointId },
-      limit,
-    }),
-  );
+  const where = { organizationId, endpointId };
+  const deleteBatch = (limit: number) =>
+    prisma.$transaction(
+      async (tx) => {
+        await lockEndpoint(tx, { endpointId, organizationId });
+        return tx.webhookDelivery.deleteMany({ where, limit });
+      },
+      { timeout: DELETE_TIMEOUT_MS },
+    );
+  let left: { id: string } | null;
+  // WHY: the prune can take rows of a batch first, so a short batch does not mean an empty log.
+  do {
+    await deleteInBatches(deleteBatch);
+    left = await prisma.webhookDelivery.findFirst({
+      where,
+      select: { id: true },
+    });
+  } while (left !== null);
 }
 
 const createEndpoint = defineCommand({

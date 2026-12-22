@@ -127,8 +127,10 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
   `audit-logs`, `jobs`, `uploads` and `webhooks` modules have 14 queues that need at least 15 connections
   (`webhooks.deliver` counts as 2), which leaves room for 3 jobs of your project. Raise the variable by one for every
   job after that; with more queues than budget the worker logs `JOBS_DB_POOL_MAX is too small`.
-  A job that declares `dbConnections` (`webhooks.deliver`: 10 slots, 2 connections) keeps its `concurrency` and counts
+  A job that declares `dbConnections` (`webhooks.deliver`: 20 slots, 2 connections) keeps its `concurrency` and counts
   only its declared connections, so in the logged plan the totals are connections and `jobs` lists slots.
+  With `webhooks`, set `JOBS_DB_POOL_MAX` above 20: a burst of deliveries of one organization can hold a connection in
+  each of the 20 slots for a moment, and at 20 a transaction of another job can then fail with `P2028`.
   Both pools count against the database's connection limit: keep web replicas × `DATABASE_POOL_MAX` (default `10`) +
   worker replicas × (`JOBS_DB_POOL_MAX` + 1) below `max_connections` minus a reserve for migrations, backups and
   `psql`. At the defaults a web replica opens up to 10 connections and a worker replica up to 21, so one of each needs
