@@ -217,8 +217,8 @@ the web app. Check the worker's logs and `GET /health` on its port, `REDIS_URL` 
 and that the prefix is the same. Jobs enqueued meanwhile are safe in the outbox and run when a worker is back.
 
 **Redis is down.** Enqueueing keeps working (the outbox is Postgres); the relay retries and `/admin/jobs` shows the
-outbox growing. After Redis returns, rows are relayed in order of creation. Jobs already in Redis survive only with
-AOF.
+outbox growing. After Redis returns, the jobs take turns, each with its oldest rows first. Jobs already in Redis survive
+only with AOF.
 
 **A stuck outbox.** On `/admin/jobs`, "Pending" grows and "Oldest pending" keeps climbing while workers are live:
 

@@ -15,6 +15,7 @@ model JobOutbox {
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([dispatchedAt, availableAt, createdAt])
+  @@index([job, dispatchedAt, availableAt, createdAt])
   @@index([organizationId, createdAt])
   @@map("job_outbox")
 }
