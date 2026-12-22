@@ -21,6 +21,7 @@ const CMD_METACHARACTERS = new Set([
   ",",
   "*",
   "?",
+  ":",
   " ",
 ]);
 
@@ -111,6 +112,7 @@ const hostileString = fc.string({
       "*",
       "?",
       "`",
+      ":",
       "'",
       "@",
     ),
@@ -130,8 +132,10 @@ describe("quoteForCmdShim", () => {
     ["hi!", '^^^"hi^^^!^^^"'],
     ["^", '^^^"^^^^^^^"'],
     ['say "hi"', '^^^"say^^^ \\^^^"hi\\^^^"^^^"'],
-    ["C:\\dir\\", '^^^"C:\\dir\\\\^^^"'],
+    ["C:\\dir\\", '^^^"C^^^:\\dir\\\\^^^"'],
     ['a\\"b', '^^^"a\\\\\\^^^"b^^^"'],
+    ["%PATH:C=X%", '^^^"^^^%PATH^^^:C=X^^^%^^^"'],
+    ["a:b", '^^^"a^^^:b^^^"'],
   ])("escapes %j as %j", (input, expected) => {
     expect(quoteForCmdShim(input)).toBe(expected);
   });
@@ -218,7 +222,7 @@ describe("spawnPlan", () => {
         "/s",
         "/v:off",
         "/c",
-        '"npm ^^^"run^^^" ^^^"admin:create^^^" ^^^"--^^^" ^^^"--email^^^" ^^^"a^^^&b@example.com^^^""',
+        '"npm ^^^"run^^^" ^^^"admin^^^:create^^^" ^^^"--^^^" ^^^"--email^^^" ^^^"a^^^&b@example.com^^^""',
       ],
       windowsVerbatimArguments: true,
     });
