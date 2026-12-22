@@ -160,6 +160,19 @@ describe("webhooks.prune next to a resend of an old event", () => {
     expect(await eventsOf(ORG_A)).toEqual([]);
   });
 
+  it("deletes the old event after a resend that holds the lock for 6 seconds", async () => {
+    const pruning = await inTransaction(async (tx) => {
+      await lockForOrganization(tx, ORG_A, "webhooks.resend");
+      const pruning = watched(prune());
+      await gates.untilAllWait([pruning]);
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return { result: pruning.result };
+    });
+
+    expect(await pruning.result).toMatchObject({ status: "fulfilled" });
+    expect(await eventsOf(ORG_A)).toEqual([]);
+  });
+
   it("does not wait for a resend of an organization that has nothing to delete", async () => {
     await seedRecentForeignLog();
 

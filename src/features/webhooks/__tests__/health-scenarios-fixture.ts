@@ -171,6 +171,24 @@ export function describeEndpointHealth(harness: DeliveryHarness): void {
       expect(webhooksProbe.audits).toHaveLength(1);
     });
 
+    it("keeps the time of the last notice when every recipient refuses the next one", async () => {
+      await seedFailing();
+      await prisma.webhookEndpoint.updateMany({
+        where: { id: ENDPOINT_A, organizationId: ORG_A },
+        data: { disabledNoticeAt: new Date("2026-12-17T10:00:00.000Z") },
+      });
+      queueProbe.refusedRecipients.push("adam@a.example", "alice@a.example");
+
+      await disable();
+
+      expect(mail.sent).toHaveLength(2);
+      expect(enqueuedMails()).toEqual([]);
+      expect(await endpointState()).toMatchObject({
+        enabled: false,
+        disabledNoticeAt: new Date("2026-12-17T10:00:00.000Z"),
+      });
+    });
+
     it("mails at the next disable after a notice that every recipient missed", async () => {
       await seedFailing();
       queueProbe.refusedRecipients.push("adam@a.example", "alice@a.example");
