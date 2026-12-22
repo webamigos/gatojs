@@ -43,6 +43,7 @@ import {
   outboxRows,
   queuedProbe,
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
+import { undoSignup } from "@/shared/lib/auth/signup-undo";
 import { prisma } from "@/shared/lib/prisma";
 import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 import {
@@ -560,3 +561,83 @@ describe.skipIf(!jobsInstalled)(
     });
   },
 );
+
+describe("users.remove and the undo of a failed sign-up of the same user", () => {
+  let signedUp: { id: string };
+  let orgD: { id: string };
+
+  function undo(): Promise<void> {
+    return undoSignup({
+      userId: signedUp.id,
+      membership: {
+        action: "create",
+        organizationName: "Org D",
+        role: "owner",
+      },
+      applied: { organizationId: orgD.id, memberId: null },
+    });
+  }
+
+  // WHY: both sides need the owner row of the new organization, so holding it keeps the first
+  // one in the middle of its transaction until the second one waits for the first.
+  async function interleave(
+    first: () => Promise<unknown>,
+    second: () => Promise<unknown>,
+  ): Promise<[unknown, unknown]> {
+    let running: [Promise<unknown>, Promise<unknown>] | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        const pid = await backendPid(tx);
+        await tx.$queryRaw`SELECT id FROM members WHERE user_id = ${signedUp.id}::uuid FOR UPDATE`;
+        const firstRun = first();
+        const firstPid = await firstPidBlockedBy(pid);
+        running = [firstRun, second()];
+        await firstPidBlockedBy(firstPid);
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+    if (running === undefined) {
+      throw new Error("nothing was started");
+    }
+    return Promise.all(running);
+  }
+
+  async function expectBothGoneWithoutAnError(): Promise<void> {
+    expect(logs.records.filter(({ level }) => level === "error")).toEqual([]);
+    expect(await accountOf(signedUp.id)).toEqual(ACCOUNT_GONE);
+    expect(await prisma.organization.count({ where: { id: orgD.id } })).toBe(0);
+    expect(queuedProbe.delivered).toEqual([]);
+    expect(memberProbe.removedUsers).toEqual([]);
+  }
+
+  beforeEach(async () => {
+    signedUp = await createUser({ email: "new@d.example" });
+    orgD = await createOrganization({
+      name: "Org D",
+      createdAt: new Date("2026-04-01T00:00:00.000Z"),
+      members: [{ userId: signedUp.id, role: "owner" }],
+    });
+  });
+
+  it("the undo starts first: it removes both, and the removal finds no user to delete", async () => {
+    const [, removal] = await interleave(undo, () =>
+      removeUserCommand({ userId: signedUp.id }),
+    );
+
+    await expectBothGoneWithoutAnError();
+    expect(removal).toMatchObject({
+      success: false,
+      code: "users.remove-failed",
+    });
+  });
+
+  it("the removal starts first: it is refused for the only owner, and the undo then removes both", async () => {
+    const [removal] = await interleave(
+      () => removeUserCommand({ userId: signedUp.id }),
+      undo,
+    );
+
+    await expectBothGoneWithoutAnError();
+    expect(removal).toMatchObject({ success: false, code: "users.last-owner" });
+  });
+});
