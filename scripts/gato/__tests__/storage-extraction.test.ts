@@ -144,7 +144,7 @@ describe("the storage module manifest", () => {
 
   it("declares the S3 client as its only dependency", () => {
     expect(manifest().dependencies).toEqual({
-      "@aws-sdk/client-s3": "^3.1189.0",
+      "@aws-sdk/client-s3": "^3.1194.0",
     });
   });
 

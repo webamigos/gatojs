@@ -21,12 +21,12 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.79.1"],
+    ["core", "0.79.2"],
     ["audit-logs", "0.10.0"],
     ["api-keys", "0.9.1"],
-    ["uploads", "0.11.1"],
-    ["storage", "0.3.2"],
-    ["jobs", "0.14.1"],
+    ["uploads", "0.11.2"],
+    ["storage", "0.3.3"],
+    ["jobs", "0.14.2"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
     (name, version) => {
@@ -60,8 +60,8 @@ describe("the versions of the user events release", () => {
   it("leaves the unchanged modules and packages on their versions", () => {
     expect(json("gato/modules/encryption.json").version).toBe("0.4.0");
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
-    expect(json("gato/modules/mail-resend.json").version).toBe("0.1.0");
-    expect(json("gato/modules/mail-ses.json").version).toBe("0.1.0");
+    expect(json("gato/modules/mail-resend.json").version).toBe("0.1.1");
+    expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
     expect(json("packages/env/package.json").version).toBe("0.8.0");
   });
 

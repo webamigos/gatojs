@@ -158,14 +158,14 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("what better-auth 1.7.30 answers on /magic-link/verify", () => {
+describe("what better-auth 1.7.31 answers on /magic-link/verify", () => {
   it("records the installed better-auth version these values belong to", async () => {
     const { readFile } = await import("node:fs/promises");
     const manifest = JSON.parse(
       await readFile("node_modules/better-auth/package.json", "utf8"),
     ) as { version: string };
 
-    expect(manifest.version).toBe("1.7.30");
+    expect(manifest.version).toBe("1.7.31");
   });
 
   it("a reused token redirects to the error callback with INVALID_TOKEN", async () => {

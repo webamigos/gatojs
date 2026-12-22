@@ -56,9 +56,9 @@ const SES_ENV = [
 describe("the mail-ses manifest", () => {
   const manifest = () => readJson("gato/modules/mail-ses.json");
 
-  it("names the module and starts at version 0.1.0", () => {
+  it("names the module and starts at version 0.1.1", () => {
     expect(manifest().name).toBe("mail-ses");
-    expect(manifest().version).toBe("0.1.0");
+    expect(manifest().version).toBe("0.1.1");
   });
 
   it("describes SES over the AWS API", () => {
@@ -74,7 +74,7 @@ describe("the mail-ses manifest", () => {
 
   it("depends on @aws-sdk/client-sesv2 only", () => {
     expect(manifest().dependencies).toEqual({
-      "@aws-sdk/client-sesv2": "^3.1192.0",
+      "@aws-sdk/client-sesv2": "^3.1194.0",
     });
   });
 
@@ -90,14 +90,14 @@ describe("the mail-ses manifest", () => {
 });
 
 describe("mail-ses in the repository", () => {
-  it("is recorded in .gato/state.json with its 0.1.0 manifest", () => {
+  it("is recorded in .gato/state.json with its 0.1.1 manifest", () => {
     const state = readJson(".gato/state.json") as {
       modules: Record<string, { manifest: { name: string; version: string } }>;
     };
 
     expect(state.modules["mail-ses"]?.manifest).toMatchObject({
       name: "mail-ses",
-      version: "0.1.0",
+      version: "0.1.1",
     });
   });
 
@@ -113,7 +113,7 @@ describe("mail-ses in the repository", () => {
       dependencies: Record<string, string>;
     };
 
-    expect(pkg.dependencies["@aws-sdk/client-sesv2"]).toBe("^3.1192.0");
+    expect(pkg.dependencies["@aws-sdk/client-sesv2"]).toBe("^3.1194.0");
   });
 
   it("puts SES_REGION and SES_CONFIGURATION_SET under a mail-ses block in .env.example", () => {
