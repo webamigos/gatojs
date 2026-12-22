@@ -191,6 +191,16 @@ Added after the test review (2026-12-22):
 26. A job scope of `org-b` entered inside a request scope of `org-a` follows the job rules for `org-b`; after it the request scope of `org-a` holds again.
 27. `lockForOrganization(tx, "org-a", name)` in the request scope of `org-a` runs without an exit; for `"org-b"` it is refused. The ADR (T7) names it as the second exception for raw SQL, and T3 adds no exit where the code already uses it.
 
+Added after the security review (2026-12-22). Behaviors 28, 29 and 32 are request rules only; the job rules do not change.
+
+28. An organization's lists need no filter only on the query's root row, pinned to the scope's own `id`, and only when the listed model has one relation to `Organization`. An organization reached through a relation, and a model with two relations to `Organization`, need a pinned `where`: `invoice` -> `customer` -> `organization: { select: { members: true } }`, `partnerLink` -> `partner: { include: { members: true } }` and `organization.findUnique` of `org-a` with `include: { partnerOf: true }` -> each refused; each with `where: { organizationId: "org-a" }` on the list -> runs. `organization.findUnique` of `org-a` with `include: { members: true }` -> runs.
+29. A nested `connect`, `create` or `connectOrCreate` that can detach an existing organization row through a one-to-one relation is refused, like `set`. From a row without an organization: `user.update` (also the update of an `upsert`) with `data: { profile: { connect: { id: "p-1", organizationId: "org-a" } } }` -> refused; the same in `user.create` -> runs. From the row with the foreign key: `profile.create` or `profile.update` with `user: { connect: { id: "u-1" } }` or `connectOrCreate` -> refused, because Prisma first clears `userId` on the profile that has it, also one of `org-b` (checked on Postgres with Prisma 7.10.1); `userId: "u-1"` -> runs, because the unique key refuses a taken user. One-to-many relations, and one-to-one relations between two organization models, keep their rules.
+30. `$queryRawTyped` is refused in a request scope and in a job scope with the texts of `$queryRaw`; inside an exit and without a scope -> runs.
+31. Comments are removed before the schema text is read, so a field in a comment counts for nothing. A comment sign inside a string, such as `@default("/*")`, starts no comment.
+32. `every`, `some`, `none`, `is` and `isNot` in a relation filter are operators, also when the target model has a field with that name.
+
+Accepted limits, to name in the ADR (T7): `orderBy` on a relation `_count` can count rows of every organization, which reveals an order and no rows; `user.delete` cascades to the user's memberships in every organization.
+
 ### Mutations to kill
 
 - Request scope read before the job scope -> behavior 19.
@@ -203,6 +213,10 @@ Added after the test review (2026-12-22):
 - Comparison with the active organization removed -> behavior 16.
 - Readers replaced by a single slot -> behavior 17.
 - `fn` returned without `await` inside `run()` -> behavior 18.
+- An organization's lists open below the root row, or for a model with two relations to `Organization` -> behavior 28.
+- One-to-one `connect`, `create` or `connectOrCreate` allowed in an update, or refused in a create or for a list -> behavior 29.
+- The `$queryRawTyped` hook removed -> behavior 30.
+- A field name looked up before the relation operator -> behavior 32.
 
 Done when: behaviors pass, existing tests in `src/shared/lib/tenant-scope/__tests__/` pass (the fake client in `tenant-scope-extension.test.ts` may gain a schema text; no expectation changes), and `worker-graph-stays-next-free` passes.
 
