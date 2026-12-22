@@ -27,6 +27,14 @@ vi.mock("../last-admin-guard", async (importOriginal) => ({
   soleOwnerOrganizationCount,
 }));
 
+vi.mock("@/server-registry.generated", () => ({
+  gatoConfig: {},
+  auditSinks: [],
+  moduleCommandHooks: [],
+  moduleEvents: [],
+  moduleSubscribers: [],
+}));
+
 import { applyRemove } from "../account-write";
 
 const NOW = new Date("2026-12-08T10:00:00.000Z");
@@ -37,6 +45,7 @@ const ADMIN_REMOVES_PLAIN_USER = {
   now: NOW,
   actorIsSuperadmin: false,
   targetIsGlobalAdmin: false,
+  actorUserId: "s1",
 } as const;
 
 const ADMIN_REMOVES_ADMIN = {
@@ -78,8 +87,8 @@ beforeEach(() => {
 describe("applyRemove: deleted memberships", () => {
   it("returns the organization ids of the memberships read inside the transaction when applied", async () => {
     mockTx.member.findMany.mockResolvedValue([
-      { organizationId: "org-a" },
-      { organizationId: "org-b" },
+      { id: "m-a", organizationId: "org-a", userId: "u1", role: "member" },
+      { id: "m-b", organizationId: "org-b", userId: "u1", role: "admin" },
     ]);
 
     expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
@@ -92,7 +101,9 @@ describe("applyRemove: deleted memberships", () => {
   });
 
   it("returns no organization ids when the removal is refused", async () => {
-    mockTx.member.findMany.mockResolvedValue([{ organizationId: "org-a" }]);
+    mockTx.member.findMany.mockResolvedValue([
+      { id: "m-a", organizationId: "org-a", userId: "u1", role: "member" },
+    ]);
     soleOwnerOrganizationCount.mockResolvedValue(1);
 
     expect(await applyRemove(ADMIN_REMOVES_PLAIN_USER)).toEqual({
