@@ -19,6 +19,18 @@ const HEADERS = {
   "webhook-timestamp": "1614265330",
   "webhook-signature": SIGNATURE,
 };
+const EMPTY_KEY_SIGNATURE = "v1,woH/1mJtZGSMCmpFTxRYbStS24eLLD/oXIYr4PYyZ7g=";
+const BAD_SECRETS = [
+  ["an empty secret", ""],
+  ["a prefix without a value", "whsec_"],
+  ["only characters outside base64", "whsec_!!!"],
+  ["no prefix", "MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"],
+  [
+    "a stray character in the base64",
+    "whsec_MfKQ9r8GKYqrT!wjUPD8ILPZIo2LaLaSw",
+  ],
+  ["one base64 character too many", "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwA"],
+];
 
 function verifyReference(
   overrides: Partial<Parameters<typeof verifyWebhook>[0]> = {},
@@ -81,6 +93,40 @@ describe("signWebhook", () => {
         body: "",
       }),
     ).toBe("v1,v48jdbgvh29KJz2Qc+ghw8G6vG3nAKnujWBg8oM/62A=");
+  });
+
+  it.each(BAD_SECRETS)(
+    "refuses %s without repeating it in the error",
+    (_kind, secret) => {
+      expect(() =>
+        signWebhook({
+          secrets: [secret],
+          id: ID,
+          timestamp: TIMESTAMP,
+          body: BODY,
+        }),
+      ).toThrow(/^Webhook secret must be whsec_ followed by base64$/);
+    },
+  );
+
+  it.each(BAD_SECRETS)(
+    "refuses %s listed after a good secret",
+    (_kind, secret) => {
+      expect(() =>
+        signWebhook({
+          secrets: [SECRET, secret],
+          id: ID,
+          timestamp: TIMESTAMP,
+          body: BODY,
+        }),
+      ).toThrow(/^Webhook secret must be whsec_ followed by base64$/);
+    },
+  );
+
+  it("refuses to produce an unsigned message when there are no secrets", () => {
+    expect(() =>
+      signWebhook({ secrets: [], id: ID, timestamp: TIMESTAMP, body: BODY }),
+    ).toThrow(/^Webhook signing needs at least one secret$/);
   });
 });
 
@@ -210,7 +256,42 @@ describe("verifyWebhook", () => {
     );
   });
 
+  describe("bad receiver secrets", () => {
+    it.each(BAD_SECRETS)(
+      "%s matches neither the right signature nor one made with an empty key",
+      (_kind, secret) => {
+        expect(
+          verifyReference({
+            secrets: [secret],
+            headers: {
+              ...HEADERS,
+              "webhook-signature": `${SIGNATURE} ${EMPTY_KEY_SIGNATURE}`,
+            },
+          }),
+        ).toEqual({ ok: false, problem: "signature" });
+      },
+    );
+
+    it.each(BAD_SECRETS)(
+      "%s does not stop the right secret after it from matching",
+      (_kind, secret) => {
+        expect(verifyReference({ secrets: [secret, SECRET] })).toEqual({
+          ok: true,
+        });
+      },
+    );
+  });
+
   describe("missing headers", () => {
+    it.each(["webhook-id", "webhook-timestamp", "webhook-signature"])(
+      "reports missing-header when %s is empty",
+      (name) => {
+        expect(
+          verifyReference({ headers: { ...HEADERS, [name]: "" } }),
+        ).toEqual({ ok: false, problem: "missing-header" });
+      },
+    );
+
     it.each([
       [
         "webhook-id",

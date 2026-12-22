@@ -101,6 +101,16 @@ describe("retryDelayMs", () => {
       },
     );
 
+    it("is ignored when it is not a number", () => {
+      expect(
+        retryDelayMs({
+          attempt: 1,
+          retryAfterSeconds: Number.NaN,
+          random: middle,
+        }),
+      ).toBe(5_000);
+    });
+
     it("does not extend an exhausted schedule", () => {
       expect(
         retryDelayMs({ attempt: 10, retryAfterSeconds: 120, random: middle }),
