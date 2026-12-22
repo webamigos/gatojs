@@ -126,6 +126,8 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
   The concurrency budget is the pool minus 2 reserved connections: the default `10` gives a budget of 8, enough for the
   7 queues of the built-in `audit-logs`, `jobs` and `uploads` modules; a pool of 5 (budget 3) is too small for them and
   the worker logs `JOBS_DB_POOL_MAX is too small`.
+  A job that declares `dbConnections` (`webhooks.deliver`: 10 slots, 2 connections) keeps its `concurrency` and counts
+  only its declared connections, so in the logged plan the totals are connections and `jobs` lists slots.
   Keep web replicas × `DATABASE_POOL_MAX` + worker replicas × (`JOBS_DB_POOL_MAX` + 1) below `max_connections` minus a
   reserve.
 - **Shared instance.** Give every app on one Redis its own `JOBS_PREFIX`.

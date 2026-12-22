@@ -76,6 +76,7 @@ export interface JobDefinition<
   attempts?: number;
   backoff?: JobBackoff;
   concurrency?: number;
+  dbConnections?: number;
   globalConcurrency?: number;
   lockDurationMs?: number;
   timeoutMs?: number;

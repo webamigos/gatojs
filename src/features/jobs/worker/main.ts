@@ -83,6 +83,7 @@ function loadRegistry(): LoadedRegistry {
     subscribers: moduleSubscribers,
     eventScope: declaredEventScope,
     config: gatoConfig,
+    defaultConcurrency: readJobsEnv().JOBS_CONCURRENCY,
   });
   const enabledModules = enabledModuleEntries(
     modules.map((moduleDef) => ({ module: moduleDef.key, value: null })),
