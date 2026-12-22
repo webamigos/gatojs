@@ -24,6 +24,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
 | `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
+| `webhooks` | webhooks | experimental | Outbound webhooks: organization endpoints with signing secrets for selected events |
 
 ## Nav items
 
@@ -38,6 +39,7 @@ Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`.
 | `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |
+| `webhooks.list` | webhooks | experimental | Webhooks link in the sidebar |
 
 ## Slots
 
@@ -109,6 +111,12 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |  |
 | `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |  |
 | `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |  |
+| `webhooks.endpoint-created` | webhooks | experimental | A webhook endpoint was added; carries its host and events, never the full URL or the secret |  |
+| `webhooks.endpoint-deleted` | webhooks | experimental | A webhook endpoint was deleted with its delivery log |  |
+| `webhooks.endpoint-disabled` | webhooks | experimental | A webhook endpoint was disabled, by hand or after failed deliveries |  |
+| `webhooks.endpoint-enabled` | webhooks | experimental | A disabled webhook endpoint was enabled again |  |
+| `webhooks.endpoint-updated` | webhooks | experimental | The address, description or events of a webhook endpoint changed; carries the names of the changed fields |  |
+| `webhooks.secret-rotated` | webhooks | experimental | A webhook endpoint got a new signing secret; carries no secret |  |
 
 ## Commands
 
@@ -133,6 +141,11 @@ Add `before` hooks from `command-hooks.ts`.
 | `users.set-role` | users | stable | Change a user's global role and refuse to demote the last active administrator |
 | `users.start-impersonation` | users | stable | Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate |
 | `users.unban` | users | stable | Restore a suspended user account |
+| `webhooks.create-endpoint` | webhooks | experimental | Add a webhook endpoint and return its signing secret once |
+| `webhooks.delete-endpoint` | webhooks | experimental | Delete a webhook endpoint with its delivery log |
+| `webhooks.rotate-secret` | webhooks | experimental | Replace the signing secret and return the new one once |
+| `webhooks.set-endpoint-enabled` | webhooks | experimental | Enable or disable a webhook endpoint |
+| `webhooks.update-endpoint` | webhooks | experimental | Change the address, description or events of a webhook endpoint |
 
 ## Better-auth paths
 
@@ -159,6 +172,7 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | --- | --- | --- | --- |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
+| `webhooks.manage` | webhooks | experimental | Add, change, rotate and delete the webhook endpoints of the organization |
 
 ## Jobs
 

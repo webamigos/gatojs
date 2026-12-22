@@ -1,0 +1,27 @@
+{
+  "nav": "Webhooki",
+  "errors": {
+    "invalid-url": "Podaj adres https:// do publicznego serwera.",
+    "host-not-allowed": "Ten adres nie jest dozwolony w tej aplikacji.",
+    "unknown-event": "Wybierz zdarzenia z listy.",
+    "no-events": "Wybierz co najmniej jedno zdarzenie.",
+    "limit-reached": "Organizacja może mieć najwyżej 10 endpointów.",
+    "endpoint-not-found": "Nie znaleziono endpointu.",
+    "rotation-pending": "Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.",
+    "failed": "Nie udało się zapisać zmian webhooka."
+  },
+  "audit": {
+    "endpoint-created": "Dodano endpoint webhooka",
+    "endpoint-updated": "Zmieniono endpoint webhooka",
+    "endpoint-enabled": "Włączono endpoint webhooka",
+    "endpoint-disabled": "Wyłączono endpoint webhooka",
+    "endpoint-auto-disabled": "Endpoint webhooka wyłączony automatycznie",
+    "endpoint-deleted": "Usunięto endpoint webhooka",
+    "secret-rotated": "Wygenerowano nowy sekret webhooka",
+    "delivery-resent": "Ponownie wysłano zdarzenie webhooka",
+    "test-sent": "Wysłano testową wiadomość webhooka"
+  },
+  "permissions": {
+    "manage": "Zarządzanie webhookami"
+  }
+}

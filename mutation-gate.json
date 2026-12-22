@@ -30,7 +30,8 @@
     "src/shared/lib/mail/queue.ts",
     "src/shared/lib/ids/",
     "src/shared/lib/outbound/",
-    "src/shared/lib/signing/"
+    "src/shared/lib/signing/",
+    "src/features/webhooks/services/"
   ],
   "allowed": [
     {

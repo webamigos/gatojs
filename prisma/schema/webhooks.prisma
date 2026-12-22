@@ -1,0 +1,88 @@
+model WebhookEndpoint {
+  id                       String    @id @default(uuid(7)) @db.Uuid
+  organizationId           String    @map("organization_id") @db.Uuid
+  createdById              String?   @map("created_by_id") @db.Uuid
+  url                      String
+  description              String
+  events                   String[]
+  secretCiphertext         String    @map("secret_ciphertext")
+  previousSecretCiphertext String?   @map("previous_secret_ciphertext")
+  previousSecretExpiresAt  DateTime? @map("previous_secret_expires_at") @db.Timestamptz
+  enabled                  Boolean   @default(true)
+  disabledReason           String?   @map("disabled_reason")
+  disabledAt               DateTime? @map("disabled_at") @db.Timestamptz
+  consecutiveFailures      Int       @default(0) @map("consecutive_failures")
+  firstFailureAt           DateTime? @map("first_failure_at") @db.Timestamptz
+  lastSuccessAt            DateTime? @map("last_success_at") @db.Timestamptz
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([organizationId, createdAt])
+  @@map("webhook_endpoints")
+}
+
+model WebhookEvent {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  type           String
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz
+  data           Json?
+  dataBytes      Int?     @map("data_bytes")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([organizationId, createdAt])
+  @@map("webhook_events")
+}
+
+model WebhookDelivery {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  endpointId     String    @map("endpoint_id") @db.Uuid
+  eventId        String?   @map("event_id") @db.Uuid
+  createdById    String?   @map("created_by_id") @db.Uuid
+  sequence       Int       @default(0)
+  status         String    @default("pending")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime? @map("next_attempt_at") @db.Timestamptz
+  lastStatusCode Int?      @map("last_status_code")
+  lastError      String?   @map("last_error")
+  claimToken     String?   @map("claim_token")
+  claimedUntil   DateTime? @map("claimed_until") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  endpoint     WebhookEndpoint  @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        WebhookEvent?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  attemptLog   WebhookAttempt[]
+
+  @@unique([endpointId, eventId, sequence])
+  @@index([organizationId, createdAt])
+  @@index([eventId])
+  @@map("webhook_deliveries")
+}
+
+model WebhookAttempt {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  deliveryId      String   @map("delivery_id") @db.Uuid
+  number          Int
+  startedAt       DateTime @map("started_at") @db.Timestamptz
+  durationMs      Int      @map("duration_ms")
+  statusCode      Int?     @map("status_code")
+  error           String?
+  responseSnippet String?  @map("response_snippet")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  delivery     WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, startedAt])
+  @@index([deliveryId])
+  @@map("webhook_attempts")
+}
