@@ -21,7 +21,7 @@ type SetOrganizationRoleResult = OperationResult<{
 type RoleChange =
   | { outcome: "refused"; code: UsersErrorCode }
   | { outcome: "unchanged" }
-  | { outcome: "changed"; memberId: string; previousRole: string };
+  | { outcome: "changed" };
 
 const setOrganizationRole = defineCommand({
   key: "users.set-organization-role",
@@ -82,24 +82,22 @@ const setOrganizationRole = defineCommand({
             code: "users.set-organization-role-failed",
           };
         }
-        return {
-          outcome: "changed",
-          memberId: membership.id,
-          previousRole: membership.role,
-        };
+        await emit(
+          "organizations.member-role-changed",
+          {
+            memberId: membership.id,
+            userId,
+            previousRole: membership.role,
+            role,
+          },
+          { tx },
+        );
+        return { outcome: "changed" };
       },
     );
 
     if (change.outcome === "refused") {
       return failure(change.code);
-    }
-    if (change.outcome === "changed") {
-      emit("organizations.member-role-changed", {
-        memberId: change.memberId,
-        userId,
-        previousRole: change.previousRole,
-        role,
-      });
     }
     revalidatePath("/users");
     return { success: true, data: { userId, role } };

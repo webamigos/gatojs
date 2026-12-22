@@ -1,7 +1,9 @@
 import { USER_ROLES, type UserRole } from "@/shared/lib/auth/roles";
 import { prisma } from "@/shared/lib/prisma";
+import { announceRemovedMemberships } from "./announce-removed-memberships";
 import {
   lockAdminSet,
+  lockUser,
   remainingActiveAdmins,
   soleOwnerOrganizationCount,
 } from "./last-admin-guard";
@@ -152,11 +154,16 @@ export interface RemoveResult {
 }
 
 type RemoveTransactionResult =
-  | { outcome: "applied"; organizationIds: string[] }
+  | {
+      outcome: "applied";
+      organizationIds: string[];
+      afterCommit: () => Promise<void>;
+    }
   | { outcome: "last-admin" | "last-owner"; organizationIds: [] };
 
 interface RemoveInput {
   userId: string;
+  actorUserId: string | null;
   readRole: string;
   now: Date;
   actorIsSuperadmin: boolean;
@@ -169,6 +176,20 @@ class RemoveLostWrite extends Error {
 }
 
 export async function applyRemove(input: RemoveInput): Promise<RemoveResult> {
+  const result = await removeOrLoseWrite(input);
+  if (result.outcome !== "applied") {
+    return result;
+  }
+  const { outcome, organizationIds, afterCommit } = result;
+  await afterCommit();
+  return { outcome, organizationIds };
+}
+
+async function removeOrLoseWrite(
+  input: RemoveInput,
+): Promise<
+  RemoveTransactionResult | { outcome: "lost-write"; organizationIds: [] }
+> {
   try {
     return await removeInTransaction(input);
   } catch (error) {
@@ -193,12 +214,20 @@ async function removeInTransaction(
         return { outcome: "last-admin", organizationIds: [] };
       }
     }
+    await lockUser(tx, input.userId);
     if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
       return { outcome: "last-owner", organizationIds: [] };
     }
     const memberships = await tx.member.findMany({
       where: { userId: input.userId },
     });
+    // WHY: a queued event locks its organization, and deleting an organization locks it
+    // before the rows inside, so the events go before the delete that locks those rows.
+    const afterCommit = await announceRemovedMemberships(
+      tx,
+      memberships,
+      input.actorUserId,
+    );
     await tx.session.deleteMany({ where: { userId: input.userId } });
     const { count } = await tx.user.deleteMany({
       where: {
@@ -210,13 +239,14 @@ async function removeInTransaction(
       },
     });
     if (count === 0) {
-      // WHY: throwing rolls back the session purge when the compare-and-set lost
+      // WHY: throwing rolls back the events and the session purge when the compare-and-set lost
       throw new RemoveLostWrite();
     }
     await input.onApplied?.(tx);
     return {
       outcome: "applied",
       organizationIds: memberships.map((member) => member.organizationId),
+      afterCommit,
     };
   });
 }
