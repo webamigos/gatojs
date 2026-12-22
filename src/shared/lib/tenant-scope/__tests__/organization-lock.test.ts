@@ -28,22 +28,31 @@ function lazily(run: () => Promise<number>): Promise<number> {
 
 function fakeTransaction(respond: RunStatement = async () => 1) {
   const statements: Prisma.Sql[] = [];
-  const tx = {
-    $executeRaw: (
-      query: TemplateStringsArray | Prisma.Sql,
-      ...values: unknown[]
-    ) => {
+  const guarded = (operation: string, args: unknown, statement: Prisma.Sql) =>
+    lazily(() =>
+      guardRawQuery(operation, args, async () => {
+        statements.push(statement);
+        return respond(statement);
+      }),
+    );
+  const tagged =
+    (operation: string) =>
+    (query: TemplateStringsArray | Prisma.Sql, ...values: unknown[]) => {
       const statement =
         query instanceof Prisma.Sql
           ? query
           : Prisma.sql(query, ...(values as string[]));
-      return lazily(() =>
-        guardRawQuery("$executeRaw", statement, async () => {
-          statements.push(statement);
-          return respond(statement);
-        }),
-      );
-    },
+      return guarded(operation, statement, statement);
+    };
+  const unsafe =
+    (operation: string) =>
+    (query: string, ...values: unknown[]) =>
+      guarded(operation, [query, ...values], Prisma.raw(query));
+  const tx = {
+    $executeRaw: tagged("$executeRaw"),
+    $queryRaw: tagged("$queryRaw"),
+    $executeRawUnsafe: unsafe("$executeRawUnsafe"),
+    $queryRawUnsafe: unsafe("$queryRawUnsafe"),
   };
   return { tx, statements };
 }
@@ -155,4 +164,159 @@ describe("lockForOrganization", () => {
       "withoutTenantScope",
     ]);
   });
+});
+
+describe("raw SQL guard on near misses of the lock statement", () => {
+  type FakeTransaction = ReturnType<typeof fakeTransaction>["tx"];
+
+  const NAME = "webhooks.send";
+
+  function exactStatement(): Prisma.Sql {
+    return Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"}))`;
+  }
+
+  function withExtraValue(): Prisma.Sql {
+    const statement = exactStatement();
+    statement.values.push("org-b");
+    return statement;
+  }
+
+  async function runInJob(run: (tx: FakeTransaction) => Promise<number>) {
+    const { tx, statements } = fakeTransaction();
+    const outcome = await runInOrganizationScope("org-a", async () => {
+      try {
+        return await run(tx);
+      } catch (error) {
+        return error;
+      }
+    });
+    return { outcome, statements };
+  }
+
+  it("lets the exact statement through $executeRaw", async () => {
+    const { outcome, statements } = await runInJob((tx) =>
+      tx.$executeRaw(exactStatement()),
+    );
+
+    expect(outcome).toBe(1);
+    expect(statements).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      nearMiss: "an extra space",
+      statement: Prisma.sql`SELECT  pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"}))`,
+    },
+    {
+      nearMiss: "a trailing space",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"})) `,
+    },
+    {
+      nearMiss: "a second statement at the end",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"})); SELECT 1`,
+    },
+    {
+      nearMiss: "pg_try_advisory_xact_lock",
+      statement: Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"}))`,
+    },
+    {
+      nearMiss: "a cast between the values",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}::text), hashtext(${"org-a"}))`,
+    },
+    {
+      nearMiss: "the name and the organization swapped",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${"org-a"}), hashtext(${NAME}))`,
+    },
+    {
+      nearMiss: "another organization",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-b"}))`,
+    },
+    {
+      nearMiss: "a third placeholder and value",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${"org-a"}), ${"org-b"})`,
+    },
+    {
+      nearMiss: "a third value behind the exact text",
+      statement: withExtraValue(),
+    },
+    {
+      nearMiss: "a number as the name",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${5}), hashtext(${"org-a"}))`,
+    },
+    {
+      nearMiss: "null as the name",
+      statement: Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${null}), hashtext(${"org-a"}))`,
+    },
+  ])("refuses $nearMiss and runs no SQL", async ({ statement }) => {
+    const { outcome, statements } = await runInJob((tx) =>
+      tx.$executeRaw(statement),
+    );
+
+    expect(outcome).toMatchObject({
+      name: "TenantScopeError",
+      operation: "$executeRaw",
+      message: "$executeRaw is not allowed in an organization job",
+    });
+    expect(statements).toEqual([]);
+  });
+
+  it("refuses the exact statement through $queryRaw and runs no SQL", async () => {
+    const { outcome, statements } = await runInJob((tx) =>
+      tx.$queryRaw(exactStatement()),
+    );
+
+    expect(outcome).toMatchObject({
+      name: "TenantScopeError",
+      operation: "$queryRaw",
+      message: "$queryRaw is not allowed in an organization job",
+    });
+    expect(statements).toEqual([]);
+  });
+
+  it.each([
+    {
+      operation: "$executeRawUnsafe" as const,
+      message: "$executeRawUnsafe is not allowed in an organization job",
+    },
+    {
+      operation: "$queryRawUnsafe" as const,
+      message: "$queryRawUnsafe is not allowed in an organization job",
+    },
+  ])(
+    "refuses the lock text through $operation and runs no SQL",
+    async ({ operation, message }) => {
+      const { outcome, statements } = await runInJob((tx) =>
+        tx[operation](
+          "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+          NAME,
+          "org-a",
+        ),
+      );
+
+      expect(outcome).toMatchObject({
+        name: "TenantScopeError",
+        operation,
+        message,
+      });
+      expect(statements).toEqual([]);
+    },
+  );
+
+  it.each(["$executeRawUnsafe", "$queryRawUnsafe"])(
+    "refuses the exact statement object when the operation is %s",
+    async (operation) => {
+      let reachedDatabase = false;
+
+      await runInOrganizationScope("org-a", async () => {
+        await expect(
+          guardRawQuery(operation, exactStatement(), async () => {
+            reachedDatabase = true;
+            return 1;
+          }),
+        ).rejects.toMatchObject({ name: "TenantScopeError", operation });
+      });
+
+      expect(reachedDatabase).toBe(false);
+    },
+  );
 });

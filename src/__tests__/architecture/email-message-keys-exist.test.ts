@@ -397,6 +397,7 @@ describe("repository email templates", () => {
       "users.impersonation-notice",
       "users.welcome",
       "users.welcome-sign-in",
+      "webhooks.endpoint-disabled",
     ]);
     expect(
       findMissingEmailMessageKeys({
