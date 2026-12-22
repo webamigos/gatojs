@@ -296,6 +296,7 @@ describe("the features a project module owns through its manifest", () => {
       "a single file inside a GatoJS feature",
       "src/features/users/emails/custom.ts",
     ],
+    ["a glob for some files of a GatoJS feature", "src/features/users/**/*.ts"],
   ])("do not include the feature of %s", async (_label, file) => {
     const root = createRoot({
       gato: {},
