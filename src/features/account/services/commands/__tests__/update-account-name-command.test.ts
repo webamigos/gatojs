@@ -54,12 +54,25 @@ vi.mock("@/server-registry.generated", () => ({
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     user: {
-      findUnique: async ({ where }: { where: { id?: string } }) => {
+      findUnique: async ({
+        where,
+        select,
+      }: {
+        where: { id?: string };
+        select: Record<string, boolean>;
+      }) => {
         if (database.down) {
           throw new Error("read failed");
         }
         const name = storedNames.get(where.id ?? "");
-        return name === undefined ? null : { name };
+        if (name === undefined) {
+          return null;
+        }
+        return Object.fromEntries(
+          Object.entries({ id: where.id, name }).filter(
+            ([column]) => select[column],
+          ),
+        );
       },
     },
   },
@@ -511,6 +524,15 @@ describe("updateAccountNameCommand: an unchanged name", () => {
 
     expect(result).toEqual(SAVE_FAILED);
     expect(mockAuthApi.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("a missing stored row does not stop the write, whose result is returned", async () => {
+    storedNames.clear();
+
+    const result = await updateAccountNameCommand({ name: "Anna" });
+
+    expect(result).toEqual({ success: true, data: { name: "Anna" } });
+    expect(updateUserArgument().body).toEqual({ name: "Anna" });
   });
 
   it("a user whose row is gone gets a failed save, never a success", async () => {
