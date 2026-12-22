@@ -30,9 +30,15 @@ export interface GatoCsp {
   reportUri?: string;
 }
 
+export interface GatoOutbound {
+  allowedHosts?: readonly string[];
+  allowPrivateNetworks?: boolean;
+}
+
 export interface GatoSecurity {
   headers?: Record<string, string>;
   csp?: GatoCsp;
+  outbound?: GatoOutbound;
 }
 
 const HEADER_NAME_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -50,6 +56,7 @@ const UNSAFE_SCRIPT_SOURCES: readonly string[] = [
   "'unsafe-inline'",
   "'unsafe-eval'",
 ];
+const HOST_NAME_OR_WILDCARD = /^(\*\.)?([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
 function headerProblem(
   name: string,
@@ -161,10 +168,21 @@ function cspProblems(csp: GatoCsp): string[] {
   ];
 }
 
+function allowedHostsProblems(allowedHosts: readonly string[]): string[] {
+  return allowedHosts.flatMap((host, index) =>
+    HOST_NAME_OR_WILDCARD.test(host)
+      ? []
+      : [
+          `security.outbound.allowedHosts[${index}]: use a host name such as example.com or *.example.com`,
+        ],
+  );
+}
+
 export function securityProblems(config: GatoConfig): string[] {
   const security = config.security ?? {};
   return [
     ...headersProblems(security.headers ?? {}),
     ...(security.csp === undefined ? [] : cspProblems(security.csp)),
+    ...allowedHostsProblems(security.outbound?.allowedHosts ?? []),
   ];
 }
