@@ -82,6 +82,34 @@ function assertKnownRole(role: string): asserts role is GlobalAdminRole {
   }
 }
 
+async function raiseRole(
+  account: { id: string; email: string; role: string },
+  role: GlobalAdminRole,
+): Promise<void> {
+  const { afterCommit } = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: account.id, role: account.role },
+      data: { role },
+    });
+    if (count !== 1) {
+      throw new Error(
+        `The role of ${account.email} changed in the meantime. Run the command again`,
+      );
+    }
+    return emitEvent(
+      { organizationId: null, actorUserId: null },
+      "users.role-changed",
+      {
+        userId: account.id,
+        previousRole: roleFromStored(account.role),
+        role,
+      },
+      { tx },
+    );
+  });
+  await afterCommit();
+}
+
 async function ensureUser(
   options: AdminCreateOptions & { role: GlobalAdminRole },
 ): Promise<{
@@ -127,10 +155,7 @@ async function ensureUser(
     if (!approved) {
       throw new Error("Aborted");
     }
-    await prisma.user.update({
-      where: { id: existing.id },
-      data: { role: options.role },
-    });
+    await raiseRole(existing, options.role);
   }
   return { userId: existing.id, created: false, generatedPassword: null };
 }
