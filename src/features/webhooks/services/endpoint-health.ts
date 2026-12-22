@@ -23,8 +23,6 @@ export type DisableReason = "failures" | "gone";
 interface EndpointHealth {
   consecutiveFailures: number;
   firstFailureAt: Date | null;
-  lastSuccessAt?: Date | null;
-  createdAt?: Date;
 }
 
 interface EndpointRef {
