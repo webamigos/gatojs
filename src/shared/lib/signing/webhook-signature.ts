@@ -6,21 +6,20 @@ const DEFAULT_TOLERANCE_SECONDS = 300;
 
 export type WebhookVerifyProblem = "missing-header" | "timestamp" | "signature";
 
+function encodeSecret(key: Buffer): string {
+  return `${SECRET_PREFIX}${key.toString("base64")}`;
+}
+
 export function createWebhookSecret(
   random: (bytes: number) => Buffer = randomBytes,
 ): string {
-  return `${SECRET_PREFIX}${random(SECRET_BYTES).toString("base64")}`;
+  return encodeSecret(random(SECRET_BYTES));
 }
 
 function signingKey(secret: string): Buffer | null {
-  if (!secret.startsWith(SECRET_PREFIX)) {
-    return null;
-  }
-
-  const encoded = secret.slice(SECRET_PREFIX.length);
-  const key = Buffer.from(encoded, "base64");
+  const key = Buffer.from(secret.slice(SECRET_PREFIX.length), "base64");
   // WHY: Buffer.from skips characters outside base64, so a damaged secret would silently become a weaker key.
-  const isIntact = key.length > 0 && key.toString("base64") === encoded;
+  const isIntact = key.length > 0 && encodeSecret(key) === secret;
 
   return isIntact ? key : null;
 }
