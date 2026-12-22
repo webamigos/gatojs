@@ -55,6 +55,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { adminCreate, type AdminCreateOptions } from "../lib/admin-create";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 function run(options: Partial<AdminCreateOptions> = {}) {
   return adminCreate({
@@ -118,6 +119,8 @@ describe.skipIf(!jobsInstalled)("adminCreate role event", () => {
     );
     expect(queuedProbe.delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.role-changed",
         scope: "user",
         organizationId: null,

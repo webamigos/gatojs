@@ -41,6 +41,8 @@ async function deliver(
 ): Promise<void> {
   await onlySubscriberOf(name).run?.(
     Object.freeze({
+      id: "0190a000-0000-7000-8000-000000000001",
+      occurredAt: "2026-12-19T10:00:00.000Z",
       name,
       scope: "user",
       organizationId: null,

@@ -1,6 +1,7 @@
 import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { JobOutboxEntry } from "@/shared/lib/jobs";
+import { z } from "zod";
+import type { JobOutboxEntry, RegisteredJob } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import {
   runInOrganizationScope,
@@ -13,6 +14,7 @@ import {
 } from "@/test/integration/database";
 import { insertOutboxRow } from "../insert";
 import { listenForOutbox } from "../listen";
+import { createOutboxRelay } from "../relay";
 
 const QUIET_WINDOW_MS = 1000;
 
@@ -239,4 +241,155 @@ describe("listenForOutbox with a real pg client", () => {
       await outbox.close();
     }
   });
+});
+
+describe("a relay that is woken once", () => {
+  const DELIVER = "webhooks.deliver";
+  const MAIL = "jobs.send-system-mail";
+  const POLL_NEVER_MS = 600_000;
+
+  const jobs = [DELIVER, MAIL].map((name): RegisteredJob => ({
+    name,
+    module: "jobs-test",
+    definition: {
+      scope: "organization",
+      payload: z.object({}),
+      run: () => undefined,
+    },
+  }));
+
+  async function createDueRows(
+    job: string,
+    count: number,
+    createdAt: string,
+  ): Promise<void> {
+    await withoutTenantScope("test: seed due outbox rows", () =>
+      prisma.jobOutbox.createMany({
+        data: Array.from({ length: count }, () => ({
+          organizationId: orgA.id,
+          job,
+          envelope: {
+            v: 1,
+            organizationId: orgA.id,
+            actorUserId: null,
+            serviceMode: false,
+            cause: null,
+            trace: null,
+            failedReportedAt: null,
+            payload: {},
+          },
+          createdAt: new Date(createdAt),
+          availableAt: new Date(createdAt),
+        })),
+      }),
+    );
+  }
+
+  async function rowsLeft(): Promise<number> {
+    return withoutTenantScope("test: count waiting outbox rows", () =>
+      prisma.jobOutbox.count({ where: { dispatchedAt: null } }),
+    );
+  }
+
+  async function startRelay(add: () => Promise<void> = async () => undefined) {
+    const added: { job: string; jobId: string }[] = [];
+    const relay = createOutboxRelay({
+      jobs,
+      queue: {
+        add: async (job, _envelope, options) => {
+          added.push({ job, jobId: String(options.jobId) });
+          await add();
+          return { id: options.jobId };
+        },
+      },
+    });
+    const outbox = await listenForOutbox({
+      createClient: () => new Client({ connectionString: connectionString() }),
+      onWake: () => relay.dispatchBatch(),
+      pollIntervalMs: POLL_NEVER_MS,
+    });
+    return { added, outbox };
+  }
+
+  function wakeOnce(): Promise<unknown> {
+    return listener.query("NOTIFY gato_job_outbox");
+  }
+
+  it("dispatches all of 250 due rows", async () => {
+    await createDueRows(DELIVER, 250, "2026-01-10T10:00:00.000Z");
+    const { added, outbox } = await startRelay();
+
+    try {
+      await wakeOnce();
+      await waitUntil(() => added.length >= 250, 8000);
+      await sleep(300);
+    } finally {
+      await outbox.close();
+    }
+
+    expect(added).toHaveLength(250);
+    expect(await rowsLeft()).toBe(0);
+  });
+
+  it("dispatches 1000 deliveries and a newer mail, the mail in the first 100", async () => {
+    await createDueRows(DELIVER, 1000, "2026-01-10T10:00:00.000Z");
+    await createDueRows(MAIL, 1, "2026-01-10T11:00:00.000Z");
+    const { added, outbox } = await startRelay();
+
+    try {
+      await wakeOnce();
+      await waitUntil(() => added.length >= 1001, 12_000);
+      await sleep(300);
+    } finally {
+      await outbox.close();
+    }
+
+    expect(added.slice(0, 100).map(({ job }) => job)).toContain(MAIL);
+    expect(added).toHaveLength(1001);
+    expect(await rowsLeft()).toBe(0);
+  }, 30_000);
+
+  it("tries one batch per wake while the queue is down", async () => {
+    await createDueRows(DELIVER, 250, "2026-01-10T10:00:00.000Z");
+    const { added, outbox } = await startRelay(async () => {
+      throw new Error("redis down");
+    });
+
+    try {
+      await wakeOnce();
+      await waitUntil(() => added.length >= 100, 8000);
+      await sleep(QUIET_WINDOW_MS);
+      expect(added).toHaveLength(100);
+
+      await wakeOnce();
+      await waitUntil(() => added.length >= 200, 8000);
+      await sleep(QUIET_WINDOW_MS);
+      expect(added).toHaveLength(200);
+    } finally {
+      await outbox.close();
+    }
+
+    expect(await rowsLeft()).toBe(250);
+  });
+
+  it("shares 1000 due rows with a second relay, each row added once", async () => {
+    await createDueRows(DELIVER, 500, "2026-01-10T10:00:00.000Z");
+    await createDueRows(MAIL, 500, "2026-01-10T10:00:00.000Z");
+    const first = await startRelay();
+    const second = await startRelay();
+    const added = () => [...first.added, ...second.added];
+
+    try {
+      await wakeOnce();
+      await waitUntil(() => added().length >= 1000, 12_000);
+      await sleep(300);
+    } finally {
+      await first.outbox.close();
+      await second.outbox.close();
+    }
+
+    expect(added()).toHaveLength(1000);
+    expect(new Set(added().map(({ jobId }) => jobId)).size).toBe(1000);
+    expect(await rowsLeft()).toBe(0);
+  }, 30_000);
 });

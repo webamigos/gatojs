@@ -1,6 +1,6 @@
 # ADR-101: User-level facts are user-scoped events and account audit rows, and self-service writes are self commands
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-22
 **Decided by:** the owner (spec decisions D1 to D19 of 2026-12-17), drafted by an agent
 
@@ -27,7 +27,7 @@ This ADR supersedes ADR-71.
 
 7. **A separate table** (D7). `AccountAuditLog` (`prisma/schema/audit-logs.prisma`) has no `organizationId`, so the tenant-scope guard does not apply and the rule "every query on `AuditLog` filters by organization" stays without exceptions. `AuditEvent` is a union; `isAccountAuditEvent(event)` tells the two shapes apart, and a project audit sink that reads `event.organizationId` as a string no longer compiles. Eight subscribers in `src/features/audit-logs/services/account-audit-subscribers.ts`, one per user event, write the rows.
 8. **Organization rows come from the commands.** The spec assumed that the five admin commands already called `trackAudit`. They did not: `audit-logs` subscribers wrote the rows from `event.organizationId`, which is now `null`. The commands `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions` and `users.send-password-reset` now call `trackAudit` themselves, so the admin's active organization keeps the same row, next to the account row. `users.set-role` writes only the account row.
-9. **The `admin:remove` script** has no active organization. It writes one organization audit row for each organization the user was a member of, and one account row without an actor. Queued subscribers of `users.removed` enqueue in the removal transaction.
+9. **The `admin:remove` script** has no active organization. It writes one organization audit row for each organization the user was a member of, and one account row without an actor. Queued subscribers of `users.removed` enqueue in the removal transaction. Amended 2026-12-22: like `users.remove`, the script also emits one `organizations.member-removed` per membership in that transaction, with the membership's organization as the origin and without an actor. With `audit-logs` installed, each of those organizations gets a `member.removed` row next to its `user.removed` row. After `users.remove` that row names the global admin who removed the account, with name and email, also when the admin is not a member of the organization (decided by the owner on 2026-12-22).
 10. **Who reads account rows.** Global admins, in the "Accounts" tab on `/audit-log`. The page is inside the `(app)` layout, so the admin needs an active organization, as on `/admin/jobs`.
 11. **Impersonation** (D8). A name change while impersonating stays allowed. The event and the account row keep the user as actor and name the administrator in `impersonatedBy`.
 

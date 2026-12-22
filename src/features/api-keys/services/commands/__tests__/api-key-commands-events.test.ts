@@ -196,6 +196,7 @@ import {
   deleteApiKeyCommand,
   revokeApiKeyCommand,
 } from "../api-key-commands";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const OWNER_CONTEXT = {
   userId: "user-1",
@@ -337,6 +338,8 @@ describe("createApiKeyCommand events", () => {
     });
     expect(delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "api-keys.created",
         scope: "organization",
         organizationId: "org-1",
@@ -461,6 +464,8 @@ describe("revokeApiKeyCommand events", () => {
     ]);
     expect(delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "api-keys.revoked",
         scope: "organization",
         organizationId: "org-1",
@@ -558,6 +563,8 @@ describe("deleteApiKeyCommand events", () => {
     ]);
     expect(delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "api-keys.deleted",
         scope: "organization",
         organizationId: "org-1",

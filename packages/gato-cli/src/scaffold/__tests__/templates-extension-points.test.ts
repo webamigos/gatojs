@@ -55,4 +55,44 @@ describe("addCatalogEntries", () => {
     });
     expect(next.endsWith("}\n")).toBe(true);
   });
+
+  it("adds an experimental event entry between the nav and the commands of a new catalogue", () => {
+    expect(
+      addCatalogEntries(null, {
+        feature: "notes",
+        nav: { "notes.home": "Notes link in the sidebar" },
+        commands: { "notes.create-note": "Create note" },
+        events: { "notes.created": "Note created" },
+      }),
+    ).toBe(
+      '{\n  "stability": "experimental",\n  "description": "Notes",\n  "nav": {\n    "notes.home": {\n      "stability": "experimental",\n      "description": "Notes link in the sidebar"\n    }\n  },\n  "events": {\n    "notes.created": {\n      "stability": "experimental",\n      "description": "Note created"\n    }\n  },\n  "commands": {\n    "notes.create-note": {\n      "stability": "experimental",\n      "description": "Create note"\n    }\n  }\n}\n',
+    );
+  });
+
+  it("keeps an existing event entry, its stability and its text", () => {
+    const previous =
+      '{ "stability": "stable", "description": "Mine", "events": { "notes.created": { "stability": "stable", "description": "Mine too" } } }';
+
+    expect(
+      JSON.parse(
+        addCatalogEntries(previous, {
+          feature: "notes",
+          events: {
+            "notes.created": "Note created",
+            "notes.deleted": "Note deleted",
+          },
+        }),
+      ),
+    ).toEqual({
+      stability: "stable",
+      description: "Mine",
+      events: {
+        "notes.created": { stability: "stable", description: "Mine too" },
+        "notes.deleted": {
+          stability: "experimental",
+          description: "Note deleted",
+        },
+      },
+    });
+  });
 });

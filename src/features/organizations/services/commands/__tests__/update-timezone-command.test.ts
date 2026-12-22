@@ -158,6 +158,7 @@ vi.mock("@/server-registry.generated", () => ({
 }));
 
 import { updateOrganizationTimezoneCommand } from "../update-timezone-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const OWNER_CONTEXT = {
   userId: "owner-a",
@@ -243,6 +244,8 @@ describe("updateOrganizationTimezoneCommand: changing the zone", () => {
 
     expect(delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.timezone-changed",
         scope: "organization",
         organizationId: "org-a",
@@ -489,6 +492,8 @@ describe("updateOrganizationTimezoneCommand: service mode", () => {
     expect(storedZone("org-a")).toBe("Europe/Warsaw");
     expect(delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.timezone-changed",
         scope: "organization",
         organizationId: "org-a",

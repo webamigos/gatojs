@@ -31,6 +31,8 @@ interface RunnableSubscriber {
 async function actionsWrittenBySubscribers(): Promise<string[]> {
   for (const [name, subscriber] of Object.entries(accountAuditSubscribers)) {
     await (subscriber as unknown as RunnableSubscriber).run({
+      id: "0190a000-0000-7000-8000-000000000001",
+      occurredAt: "2026-12-19T10:00:00.000Z",
       name,
       scope: "user",
       organizationId: null,

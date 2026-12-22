@@ -44,6 +44,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { adminRemove } from "../lib/admin-remove";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -317,6 +318,8 @@ describe.skipIf(!jobsInstalled)("adminRemove event", () => {
     ]);
     expect(queuedProbe.delivered).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.removed",
         scope: "user",
         organizationId: null,

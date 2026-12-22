@@ -129,6 +129,7 @@ import {
   recordInviteSignupMember,
 } from "@/shared/lib/auth/invite-signup-scope";
 import { inviteUserCommand } from "../invite-user-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const WELCOME_URL =
   "http://localhost:3000/api/auth/reset-password/tok?callbackURL=%2Fset-password";
@@ -665,6 +666,8 @@ describe("inviteUserCommand", () => {
       expect(result).toEqual({ success: true, data: { userId: "new-user-1" } });
       expect(emitted).toEqual([
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "users.invited",
           scope: "organization",
           organizationId: "org-1",
@@ -678,6 +681,8 @@ describe("inviteUserCommand", () => {
           },
         },
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "organizations.member-added",
           scope: "organization",
           organizationId: "org-1",
@@ -707,6 +712,8 @@ describe("inviteUserCommand", () => {
       expect(result).toEqual({ success: true, data: { userId: "new-user-1" } });
       expect(emitted).toEqual([
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "users.invited",
           scope: "organization",
           organizationId: "org-1",
@@ -748,6 +755,8 @@ describe("inviteUserCommand", () => {
       expect(result).toEqual({ success: true, data: { userId: "new-user-1" } });
       expect(emitted).toEqual([
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "users.invited",
           scope: "organization",
           organizationId: "org-1",
@@ -761,6 +770,8 @@ describe("inviteUserCommand", () => {
           },
         },
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "organizations.member-added",
           scope: "organization",
           organizationId: "org-1",
@@ -785,6 +796,8 @@ describe("inviteUserCommand", () => {
 
       expect(result).toEqual({ success: true, data: { userId: "user-77" } });
       expect(emitted[1]).toEqual({
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-1",
@@ -841,6 +854,8 @@ describe("inviteUserCommand", () => {
 
       expect(emitted).toEqual([
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "users.invited",
           scope: "organization",
           organizationId: "org-9",
@@ -854,6 +869,8 @@ describe("inviteUserCommand", () => {
           },
         },
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "organizations.member-added",
           scope: "organization",
           organizationId: "org-9",

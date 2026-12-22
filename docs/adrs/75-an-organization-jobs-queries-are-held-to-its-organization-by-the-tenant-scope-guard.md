@@ -1,6 +1,6 @@
 # ADR-75: An organization job's queries are held to its organization by the tenant-scope guard
 
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-22: the guard refuses raw SQL in an organization job, see the amendment)
 **Date:** 2026-12-04
 **Decided by:** Patryk (jobs module spec, decision 17.1/8), written up by an agent
 
@@ -50,14 +50,28 @@ organization")`.
 - A service a job calls takes `organizationId` as an argument and filters by it. A query in `services/queries/` that
   starts with `getOrgContext()` cannot be reused from a job; split an inner function with an explicit organization
   and let the query wrap it.
-- Raw SQL is not covered by the guard (as before) and does not belong in a job handler.
+- Raw SQL does not belong in an organization job; the guard refuses it (see the amendment below).
 - A handler that needs data of other organizations is a design smell: make it a system job that dispatches.
+
+## Amendment: raw SQL
+
+2026-12-22, with [ADR-106](106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md).
+
+- **The guard refuses raw SQL in an organization job.** `$queryRaw`, `$executeRaw`, `$queryRawUnsafe` and
+  `$executeRawUnsafe` throw `TenantScopeError` inside the scope, also in a transaction, because the guard cannot tell
+  which organization a raw query touches. This replaces the first version of this ADR, which left raw SQL uncovered.
+- **The only exception is `lockForOrganization(tx, organizationId, name)`**
+  (`src/shared/lib/tenant-scope/organization-lock.ts`), an advisory lock held until the transaction ends. The guard
+  lets through only that exact statement for the job's own organization, and runs its own copy of it.
+- **Outside an organization job raw SQL is still not checked**, in a request or in a system job.
 
 ## Enforcement
 
 - `src/shared/lib/tenant-scope/__tests__/` (`organization-scope*.test.ts`, `organization-scope.integration.test.ts`,
   `tenant-scope-shared-store.test.ts`): the value check for every filter shape, nested writes, `createMany`, and the
   `withoutTenantScope` refusal. `src/shared/lib/tenant-scope/` is on the mutation gate's critical list.
+- Raw SQL: `organization-scope-model.test.ts`, `organization-lock.test.ts` and `organization-scope.integration.test.ts` in
+  the same directory.
 - `src/features/jobs/runtime/__tests__/consumer.integration.test.ts`: the handler runs inside the scope and a deleted
   organization is skipped.
 

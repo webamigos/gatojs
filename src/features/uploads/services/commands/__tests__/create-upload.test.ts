@@ -66,6 +66,8 @@ vi.mock("@/shared/lib/prisma", () => ({
     member: { findFirst: mockMemberFindFirst },
     organization: { findUnique: mockOrganizationFindUnique },
     upload: { create: mockUploadCreate },
+    $transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+      work({ upload: { create: mockUploadCreate } }),
   },
 }));
 vi.mock("@/features/storage/api", async (importOriginal) => ({
@@ -110,9 +112,18 @@ vi.mock("@/modules.data.generated", () => ({
     },
   ],
 }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
   gatoConfig: {},
   auditSinks: [],
+  moduleEvents: [
+    {
+      module: "uploads",
+      value: (await import("@/features/uploads/events")).events,
+    },
+  ],
+  moduleSubscribers: [],
+  moduleJobs: [],
+  jobRuntimes: [],
 }));
 
 import { createUpload } from "../create-upload";

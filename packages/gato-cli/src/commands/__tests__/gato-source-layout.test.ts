@@ -171,12 +171,12 @@ describe("create from a gato/ checkout", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("refuses gatoFormat 24 with the update gato-cli message and creates no directory", async () => {
+  it("refuses gatoFormat 25 with the update gato-cli message and creates no directory", async () => {
     await editJson(source, "gato/gato.json", (json) => {
-      json.gatoFormat = 24;
+      json.gatoFormat = 25;
     });
     await expect(messageOf(create(opts()))).resolves.toBe(
-      "This project uses GatoJS format 24; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 25; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });

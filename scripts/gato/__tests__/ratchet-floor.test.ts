@@ -287,7 +287,8 @@ describe("readCurrentState", () => {
 
   it("reads the critical prefixes including the ratchet directory", () => {
     const state = readCurrentState(".");
-    expect(state.critical).toHaveLength(29);
+    expect(state.critical).toHaveLength(34);
+    expect(state.critical).toContain("src/shared/lib/outbound/");
     expect(state.critical).toContain("src/features/storage/services/");
     expect(state.critical).toContain("src/features/uploads/services/");
     expect(state.critical).toContain("src/shared/lib/auth/");
@@ -299,6 +300,14 @@ describe("readCurrentState", () => {
     expect(state.critical).toContain("src/shared/lib/mail/queue.ts");
     expect(state.critical).toContain("src/shared/lib/logger.ts");
     expect(state.critical).toContain("src/shared/lib/ids/");
+    expect(state.critical).toContain("src/shared/lib/signing/");
+    expect(state.critical).toContain("src/features/webhooks/services/");
+    expect(state.critical).toContain(
+      "src/features/webhooks/contracts/webhook.schemas.ts",
+    );
+    expect(state.critical).toContain(
+      "src/features/webhooks/contracts/same-events.ts",
+    );
   });
 
   it("reads the legacy allowlist paths", () => {

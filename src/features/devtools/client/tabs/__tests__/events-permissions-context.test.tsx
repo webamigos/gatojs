@@ -12,6 +12,7 @@ installTabEnvironment();
 const row = (name: RegExp) => screen.getByRole("button", { name });
 
 const eventData = (overrides: Record<string, unknown> = {}) => ({
+  id: "0190a000-0000-7000-8000-000000000001",
   name: "users.invited",
   organizationId: "org-1",
   actorUserId: "user-1",

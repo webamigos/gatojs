@@ -38,6 +38,7 @@ vi.mock("@/server-registry.generated", async () => {
 
 import type { EventName } from "../define-events";
 import { declaredEventScope, emitEvent, eventScope } from "../emit-event";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 beforeEach(() => {
   received.length = 0;
@@ -85,6 +86,8 @@ describe("emitEvent with a user event", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "account.profile-updated",
         scope: "user",
         organizationId: null,

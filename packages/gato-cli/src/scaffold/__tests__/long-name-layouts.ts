@@ -1,7 +1,9 @@
 import type { commandTemplate } from "../templates/command.js";
+import type { addEventSchema } from "../templates/events.js";
 import type { queryTemplate } from "../templates/query.js";
 
 type CommandInput = Parameters<typeof commandTemplate>[0];
+type EventSchemaInput = Parameters<typeof addEventSchema>[1];
 type QueryInput = Parameters<typeof queryTemplate>[0];
 
 export const LONG_COMMAND_FILES: [CommandInput, string][] = [
@@ -12,8 +14,10 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "create",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: null,
+      event:
+        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",
     },
-    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  run: async (\n    _input,\n    context,\n  ): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const created =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success: true, data: created };\n  },\n});\n\nexport async function createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
+    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  events: [\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",\n  ],\n  run: async (\n    _input,\n    context,\n    emit,\n  ): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const created =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(\n      "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: created.id },\n    );\n    return { success: true, data: created };\n  },\n});\n\nexport async function createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
   ],
   [
     {
@@ -22,8 +26,10 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "update",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: null,
+      event:
+        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",
     },
-    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  run: async (\n    { id },\n    context,\n  ): Promise<UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0) {\n      return failure(\n        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-not-found",\n      );\n    }\n    return { success: true, data: { id } };\n  },\n});\n\nexport async function updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
+    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  events: [\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",\n  ],\n  run: async (\n    { id },\n    context,\n    emit,\n  ): Promise<UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0) {\n      return failure(\n        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.update-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-not-found",\n      );\n    }\n    emit(\n      "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: id },\n    );\n    return { success: true, data: { id } };\n  },\n});\n\nexport async function updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<UpdateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    updateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
   ],
   [
     {
@@ -32,8 +38,10 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "delete",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: null,
+      event:
+        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",
     },
-    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult =\n  OperationResult<null>;\n\nconst deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  run: async (\n    { id },\n    context,\n  ): Promise<DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0) {\n      return failure(\n        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-not-found",\n      );\n    }\n    return { success: true, data: null };\n  },\n});\n\nexport async function deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
+    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult =\n  OperationResult<null>;\n\nconst deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  events: [\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",\n  ],\n  run: async (\n    { id },\n    context,\n    emit,\n  ): Promise<DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0) {\n      return failure(\n        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.delete-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-not-found",\n      );\n    }\n    emit(\n      "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: id },\n    );\n    return { success: true, data: null };\n  },\n});\n\nexport async function deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<DeleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    deleteAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
   ],
   [
     {
@@ -42,6 +50,7 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "custom",
       model: null,
       permission: null,
+      event: null,
     },
     '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport type { OperationResult } from "@/shared/types/common";\nimport { customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult =\n  OperationResult<null>;\n\nconst customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  run: async (): Promise<CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => ({\n    success: true,\n    data: null,\n  }),\n});\n\nexport async function customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
   ],
@@ -52,8 +61,10 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "create",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.manage",
+      event:
+        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",
     },
-    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  permission: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.manage",\n  input: createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  run: async (\n    _input,\n    context,\n  ): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const created =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success: true, data: created };\n  },\n});\n\nexport async function createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
+    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  permission: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.manage",\n  input: createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.create-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  events: [\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",\n  ],\n  run: async (\n    _input,\n    context,\n    emit,\n  ): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    const created =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(\n      "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: created.id },\n    );\n    return { success: true, data: created };\n  },\n});\n\nexport async function createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CreateAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    createAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
   ],
   [
     {
@@ -62,6 +73,7 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "custom",
       model: null,
       permission: null,
+      event: null,
     },
     '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport type { OperationResult } from "@/shared/types/common";\nimport { archiveNotesOlderThanAYearSchema } from "../../contracts/notes.schemas";\n\ntype ArchiveNotesOlderThanAYearResult = OperationResult<null>;\n\nconst archiveNotesOlderThanAYear = defineCommand({\n  key: "notes.archive-notes-older-than-a-year",\n  module: "notes",\n  access: "module",\n  input: archiveNotesOlderThanAYearSchema,\n  failureCode: "notes.archive-notes-older-than-a-year-failed",\n  deniedCode: "notes.archive-notes-older-than-a-year-denied",\n  invalidInputCode: () => "notes.archive-notes-older-than-a-year-invalid",\n  run: async (): Promise<ArchiveNotesOlderThanAYearResult> => ({\n    success: true,\n    data: null,\n  }),\n});\n\nexport async function archiveNotesOlderThanAYearCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<ArchiveNotesOlderThanAYearResult> {\n  return runCommand(archiveNotesOlderThanAYear, input, confirmation);\n}\n',
   ],
@@ -72,8 +84,10 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "update",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: null,
+      event:
+        "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",
     },
-    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { updateNoteSchema } from "../../contracts/notes.schemas";\n\ntype UpdateNoteResult = OperationResult<{ id: string }>;\n\nconst updateNote = defineCommand({\n  key: "notes.update-note",\n  module: "notes",\n  access: "module",\n  input: updateNoteSchema,\n  failureCode: "notes.update-note-failed",\n  deniedCode: "notes.update-note-denied",\n  invalidInputCode: () => "notes.update-note-invalid",\n  run: async ({ id }, context): Promise<UpdateNoteResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0) {\n      return failure("notes.update-note-not-found");\n    }\n    return { success: true, data: { id } };\n  },\n});\n\nexport async function updateNoteCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<UpdateNoteResult> {\n  return runCommand(updateNote, input, confirmation);\n}\n',
+    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { updateNoteSchema } from "../../contracts/notes.schemas";\n\ntype UpdateNoteResult = OperationResult<{ id: string }>;\n\nconst updateNote = defineCommand({\n  key: "notes.update-note",\n  module: "notes",\n  access: "module",\n  input: updateNoteSchema,\n  failureCode: "notes.update-note-failed",\n  deniedCode: "notes.update-note-denied",\n  invalidInputCode: () => "notes.update-note-invalid",\n  events: [\n    "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",\n  ],\n  run: async ({ id }, context, emit): Promise<UpdateNoteResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0) {\n      return failure("notes.update-note-not-found");\n    }\n    emit(\n      "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-updated",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: id },\n    );\n    return { success: true, data: { id } };\n  },\n});\n\nexport async function updateNoteCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<UpdateNoteResult> {\n  return runCommand(updateNote, input, confirmation);\n}\n',
   ],
   [
     {
@@ -82,8 +96,33 @@ export const LONG_COMMAND_FILES: [CommandInput, string][] = [
       kind: "delete",
       model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx",
       permission: null,
+      event:
+        "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",
     },
-    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { deleteNoteSchema } from "../../contracts/notes.schemas";\n\ntype DeleteNoteResult = OperationResult<null>;\n\nconst deleteNote = defineCommand({\n  key: "notes.delete-note",\n  module: "notes",\n  access: "module",\n  input: deleteNoteSchema,\n  failureCode: "notes.delete-note-failed",\n  deniedCode: "notes.delete-note-denied",\n  invalidInputCode: () => "notes.delete-note-invalid",\n  run: async ({ id }, context): Promise<DeleteNoteResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0) {\n      return failure("notes.delete-note-not-found");\n    }\n    return { success: true, data: null };\n  },\n});\n\nexport async function deleteNoteCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<DeleteNoteResult> {\n  return runCommand(deleteNote, input, confirmation);\n}\n',
+    '"use server";\n\nimport { failure } from "@/shared/lib/commands/command-errors";\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport { prisma } from "@/shared/lib/prisma";\nimport type { OperationResult } from "@/shared/types/common";\nimport { deleteNoteSchema } from "../../contracts/notes.schemas";\n\ntype DeleteNoteResult = OperationResult<null>;\n\nconst deleteNote = defineCommand({\n  key: "notes.delete-note",\n  module: "notes",\n  access: "module",\n  input: deleteNoteSchema,\n  failureCode: "notes.delete-note-failed",\n  deniedCode: "notes.delete-note-denied",\n  invalidInputCode: () => "notes.delete-note-invalid",\n  events: [\n    "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",\n  ],\n  run: async ({ id }, context, emit): Promise<DeleteNoteResult> => {\n    const { count } =\n      await prisma.abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwx.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0) {\n      return failure("notes.delete-note-not-found");\n    }\n    emit(\n      "notes.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-deleted",\n      { abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: id },\n    );\n    return { success: true, data: null };\n  },\n});\n\nexport async function deleteNoteCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<DeleteNoteResult> {\n  return runCommand(deleteNote, input, confirmation);\n}\n',
+  ],
+  [
+    {
+      feature: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",
+      name: "custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-sent",
+    },
+    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport type { OperationResult } from "@/shared/types/common";\nimport { customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema } from "../../contracts/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.schemas";\n\ntype CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult =\n  OperationResult<null>;\n\nconst customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn = defineCommand({\n  key: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn",\n  module: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst",\n  access: "module",\n  input: customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnSchema,\n  failureCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-failed",\n  deniedCode:\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-denied",\n  invalidInputCode: () =>\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.custom-abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-invalid",\n  events: [\n    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-sent",\n  ],\n  run: async (\n    _input,\n    _context,\n    emit,\n  ): Promise<CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> => {\n    emit(\n      "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-sent",\n      {},\n    );\n    return { success: true, data: null };\n  },\n});\n\nexport async function customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<CustomAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnResult> {\n  return runCommand(\n    customAbcdefghijKlmnopqrstUvwxyzabcdEfghijklmn,\n    input,\n    confirmation,\n  );\n}\n',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "archive-notes-older-than-a-year",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event: "notes.archived",
+    },
+    '"use server";\n\nimport { defineCommand } from "@/shared/lib/commands/define-command";\nimport { runCommand } from "@/shared/lib/commands/run-command";\nimport type { OperationResult } from "@/shared/types/common";\nimport { archiveNotesOlderThanAYearSchema } from "../../contracts/notes.schemas";\n\ntype ArchiveNotesOlderThanAYearResult = OperationResult<null>;\n\nconst archiveNotesOlderThanAYear = defineCommand({\n  key: "notes.archive-notes-older-than-a-year",\n  module: "notes",\n  access: "module",\n  input: archiveNotesOlderThanAYearSchema,\n  failureCode: "notes.archive-notes-older-than-a-year-failed",\n  deniedCode: "notes.archive-notes-older-than-a-year-denied",\n  invalidInputCode: () => "notes.archive-notes-older-than-a-year-invalid",\n  events: ["notes.archived"],\n  run: async (\n    _input,\n    _context,\n    emit,\n  ): Promise<ArchiveNotesOlderThanAYearResult> => {\n    emit("notes.archived", {});\n    return { success: true, data: null };\n  },\n});\n\nexport async function archiveNotesOlderThanAYearCommand(\n  input: unknown,\n  confirmation?: unknown,\n): Promise<ArchiveNotesOlderThanAYearResult> {\n  return runCommand(archiveNotesOlderThanAYear, input, confirmation);\n}\n',
   ],
 ];
 
@@ -116,6 +155,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdResult = OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -126,6 +166,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdeResult = OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -136,6 +177,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefResult = OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -146,6 +188,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefgResult = OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -156,6 +199,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghResult = OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -166,6 +210,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghiResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -176,6 +221,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -186,6 +232,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijkResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -196,6 +243,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -206,6 +254,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -216,6 +265,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -226,6 +276,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnoResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -236,6 +287,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -246,6 +298,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -256,6 +309,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -266,6 +320,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrsResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -276,6 +331,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -286,6 +342,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -296,6 +353,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -306,6 +364,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwResult = OperationResult<{\n  id: string;\n}>;\n\nconst ",
   ],
@@ -316,6 +375,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Note",
       permission: null,
+      event: "notes.created",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxResult =\n  OperationResult<{ id: string }>;\n\nconst ",
   ],
@@ -326,6 +386,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdResult = OperationResult<null>;\n\nconst ",
   ],
@@ -336,6 +397,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdeResult = OperationResult<null>;\n\nconst ",
   ],
@@ -346,6 +408,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefResult = OperationResult<null>;\n\nconst ",
   ],
@@ -356,6 +419,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefgResult = OperationResult<null>;\n\nconst ",
   ],
@@ -366,6 +430,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghResult = OperationResult<null>;\n\nconst ",
   ],
@@ -376,6 +441,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghiResult = OperationResult<null>;\n\nconst ",
   ],
@@ -386,6 +452,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijResult = OperationResult<null>;\n\nconst ",
   ],
@@ -396,6 +463,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijkResult = OperationResult<null>;\n\nconst ",
   ],
@@ -406,6 +474,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklResult = OperationResult<null>;\n\nconst ",
   ],
@@ -416,6 +485,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmResult = OperationResult<null>;\n\nconst ",
   ],
@@ -426,6 +496,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnResult = OperationResult<null>;\n\nconst ",
   ],
@@ -436,6 +507,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnoResult = OperationResult<null>;\n\nconst ",
   ],
@@ -446,6 +518,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopResult = OperationResult<null>;\n\nconst ",
   ],
@@ -456,6 +529,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqResult = OperationResult<null>;\n\nconst ",
   ],
@@ -466,6 +540,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrResult = OperationResult<null>;\n\nconst ",
   ],
@@ -476,6 +551,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrsResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -486,6 +562,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -496,6 +573,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -506,6 +584,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -516,6 +595,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -526,6 +606,7 @@ export const RESULT_TYPE_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Note",
       permission: null,
+      event: "notes.deleted",
     },
     "\n\ntype AbcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxResult =\n  OperationResult<null>;\n\nconst ",
   ],
@@ -539,8 +620,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyza",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyza-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyza.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyza.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -549,8 +631,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzab",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzab-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzab.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzab.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -559,8 +642,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabc",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabc-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabc.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabc.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -569,8 +653,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcd",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcd-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcd.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcd.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -579,8 +664,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcde",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcde-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcde.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcde.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -589,8 +675,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdef",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdef-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdef.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdef.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -599,8 +686,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefg",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefg-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefg.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefg.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -609,8 +697,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefgh",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefgh-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefgh.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefgh.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -619,8 +708,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghi",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghi-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghi.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghi.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -629,8 +719,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghij",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghij-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghij.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghij.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -639,8 +730,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijk",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijk-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijk.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijk.create({\n      data: { organizationId: context.organizationId },\n      select: { id: true },\n    });\n    emit(",
   ],
   [
     {
@@ -649,8 +741,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijkl",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijkl-created",
     },
-    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijkl.create(\n      {\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      },\n    );\n    return { success",
+    "\n    const created = await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijkl.create(\n      {\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      },\n    );\n    emit(",
   ],
   [
     {
@@ -659,8 +752,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklm",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklm-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklm.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklm.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -669,8 +763,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmn",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -679,8 +774,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmno",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -689,8 +785,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -699,8 +796,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -709,8 +807,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -719,8 +818,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -729,8 +829,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -739,8 +840,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -749,8 +851,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -759,8 +862,9 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "create",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-created",
     },
-    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    return { success",
+    "\n    const created =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw.create({\n        data: { organizationId: context.organizationId },\n        select: { id: true },\n      });\n    emit(",
   ],
   [
     {
@@ -769,6 +873,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyza",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyza-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyza.updateMany({\n      where: { id, organizationId: context.organizationId },\n      data: { updatedAt: new Date() },\n    });\n    if (count === 0)",
   ],
@@ -779,6 +884,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzab",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzab-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzab.updateMany({\n      where: { id, organizationId: context.organizationId },\n      data: { updatedAt: new Date() },\n    });\n    if (count === 0)",
   ],
@@ -789,6 +895,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabc",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabc-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabc.updateMany({\n      where: { id, organizationId: context.organizationId },\n      data: { updatedAt: new Date() },\n    });\n    if (count === 0)",
   ],
@@ -799,6 +906,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcd",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcd-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcd.updateMany({\n      where: { id, organizationId: context.organizationId },\n      data: { updatedAt: new Date() },\n    });\n    if (count === 0)",
   ],
@@ -809,6 +917,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcde",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcde-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcde.updateMany({\n      where: { id, organizationId: context.organizationId },\n      data: { updatedAt: new Date() },\n    });\n    if (count === 0)",
   ],
@@ -819,6 +928,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdef",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdef-updated",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcdef.updateMany(\n      {\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      },\n    );\n    if (count === 0)",
   ],
@@ -829,6 +939,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefg",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefg-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefg.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -839,6 +950,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefgh",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefgh-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefgh.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -849,6 +961,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghi",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghi-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghi.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -859,6 +972,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghij",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghij-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghij.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -869,6 +983,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijk",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijk-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijk.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -879,6 +994,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijkl",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijkl-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijkl.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -889,6 +1005,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklm",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklm-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklm.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -899,6 +1016,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmn",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -909,6 +1027,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmno",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -919,6 +1038,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -929,6 +1049,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -939,6 +1060,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -949,6 +1071,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -959,6 +1082,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -969,6 +1093,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu.updateMany({\n        where: { id, organizationId: context.organizationId },\n        data: { updatedAt: new Date() },\n      });\n    if (count === 0)",
   ],
@@ -979,6 +1104,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0)",
   ],
@@ -989,6 +1115,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "update",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-updated",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw.updateMany(\n        {\n          where: { id, organizationId: context.organizationId },\n          data: { updatedAt: new Date() },\n        },\n      );\n    if (count === 0)",
   ],
@@ -999,6 +1126,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyza",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyza-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyza.deleteMany({\n      where: { id, organizationId: context.organizationId },\n    });\n    if (count === 0)",
   ],
@@ -1009,6 +1137,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzab",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzab-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzab.deleteMany({\n      where: { id, organizationId: context.organizationId },\n    });\n    if (count === 0)",
   ],
@@ -1019,6 +1148,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabc",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabc-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabc.deleteMany({\n      where: { id, organizationId: context.organizationId },\n    });\n    if (count === 0)",
   ],
@@ -1029,6 +1159,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcd",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcd-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcd.deleteMany({\n      where: { id, organizationId: context.organizationId },\n    });\n    if (count === 0)",
   ],
@@ -1039,6 +1170,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcde",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcde-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcde.deleteMany({\n      where: { id, organizationId: context.organizationId },\n    });\n    if (count === 0)",
   ],
@@ -1049,6 +1181,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdef",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdef-deleted",
     },
     "\n    const { count } = await prisma.mabcdefghijklmnopqrstuvwxyzabcdef.deleteMany(\n      {\n        where: { id, organizationId: context.organizationId },\n      },\n    );\n    if (count === 0)",
   ],
@@ -1059,6 +1192,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefg",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefg-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefg.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1069,6 +1203,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefgh",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefgh-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefgh.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1079,6 +1214,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghi",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghi-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghi.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1089,6 +1225,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghij",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghij-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghij.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1099,6 +1236,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijk",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijk-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijk.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1109,6 +1247,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijkl",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijkl-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijkl.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1119,6 +1258,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklm",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklm-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklm.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1129,6 +1269,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmn",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmn.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1139,6 +1280,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmno",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmno.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1149,6 +1291,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnop.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1159,6 +1302,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1169,6 +1313,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1179,6 +1324,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1189,6 +1335,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1199,6 +1346,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu.deleteMany({\n        where: { id, organizationId: context.organizationId },\n      });\n    if (count === 0)",
   ],
@@ -1209,6 +1357,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0)",
   ],
@@ -1219,6 +1368,7 @@ export const PRISMA_CALL_LAYOUTS: [CommandInput, string][] = [
       kind: "delete",
       model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
       permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-deleted",
     },
     "\n    const { count } =\n      await prisma.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw.deleteMany(\n        {\n          where: { id, organizationId: context.organizationId },\n        },\n      );\n    if (count === 0)",
   ],
@@ -2138,5 +2288,397 @@ export const QUERY_GUARD_LAYOUTS: [QueryInput, string][] = [
       model: "Note",
     },
     '\n  const { organizationId } = await requireModuleAccess(\n    "abcdefghijklmnopqrstuvwxyzab",\n  );\n',
+  ],
+];
+
+export const EMIT_LAYOUTS: [CommandInput, string][] = [
+  [
+    {
+      feature: "notes",
+      name: "create-note",
+      kind: "create",
+      model: "Ma",
+      permission: null,
+      event: "notes.ma-created",
+    },
+    '\n    emit("notes.ma-created", { maId: created.id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "create-note",
+      kind: "create",
+      model: "Mabcdefghijklmno",
+      permission: null,
+      event: "notes.mabcdefghijklmno-created",
+    },
+    '\n    emit("notes.mabcdefghijklmno-created", { mabcdefghijklmnoId: created.id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "create-note",
+      kind: "create",
+      model: "Mabcdefghijklmnop",
+      permission: null,
+      event: "notes.mabcdefghijklmnop-created",
+    },
+    '\n    emit("notes.mabcdefghijklmnop-created", {\n      mabcdefghijklmnopId: created.id,\n    });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "create-note",
+      kind: "create",
+      model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-created",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-created", {\n      mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwId: created.id,\n    });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "update-note",
+      kind: "update",
+      model: "Ma",
+      permission: null,
+      event: "notes.ma-updated",
+    },
+    '\n    emit("notes.ma-updated", { maId: id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "update-note",
+      kind: "update",
+      model: "Mabcdefghijklmnopqrs",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrs-updated",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrs-updated", { mabcdefghijklmnopqrsId: id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "update-note",
+      kind: "update",
+      model: "Mabcdefghijklmnopqrst",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrst-updated",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrst-updated", {\n      mabcdefghijklmnopqrstId: id,\n    });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "update-note",
+      kind: "update",
+      model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-updated",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-updated", {\n      mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwId: id,\n    });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "delete-note",
+      kind: "delete",
+      model: "Ma",
+      permission: null,
+      event: "notes.ma-deleted",
+    },
+    '\n    emit("notes.ma-deleted", { maId: id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "delete-note",
+      kind: "delete",
+      model: "Mabcdefghijklmnopqrs",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrs-deleted",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrs-deleted", { mabcdefghijklmnopqrsId: id });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "delete-note",
+      kind: "delete",
+      model: "Mabcdefghijklmnopqrst",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrst-deleted",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrst-deleted", {\n      mabcdefghijklmnopqrstId: id,\n    });\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "delete-note",
+      kind: "delete",
+      model: "Mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw",
+      permission: null,
+      event: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-deleted",
+    },
+    '\n    emit("notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-deleted", {\n      mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwId: id,\n    });\n    return { succes',
+  ],
+];
+
+export const EVENTS_PROPERTY_LAYOUTS: [CommandInput, string][] = [
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event: "notes.mabcdefghijabcdefghijabcdefghijabc",
+    },
+    '\n  events: ["notes.mabcdefghijabcdefghijabcdefghijabc"],\n  run:',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefgh",
+    },
+    '\n  events: ["notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefgh"],\n  run:',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghi",
+    },
+    '\n  events: [\n    "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghi",\n  ],\n  run:',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij",
+    },
+    '\n  events: [\n    "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij",\n  ],\n  run:',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija",
+    },
+    '\n  events: [\n    "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija",\n  ],\n  run:',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",
+    },
+    '\n  events: [\n    "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",\n  ],\n  run:',
+  ],
+];
+
+export const CUSTOM_EMIT_LAYOUTS: [CommandInput, string][] = [
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event: "notes.mabcdefghijabcdefghijabcdefghijabc",
+    },
+    '\n    emit("notes.mabcdefghijabcdefghijabcdefghijabc", {});\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdef",
+    },
+    '\n    emit("notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdef", {});\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefg",
+    },
+    '\n    emit(\n      "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefg",\n      {},\n    );\n    return { succes',
+  ],
+  [
+    {
+      feature: "notes",
+      name: "remind-notes",
+      kind: "custom",
+      model: null,
+      permission: null,
+      event:
+        "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",
+    },
+    '\n    emit(\n      "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",\n      {},\n    );\n    return { succes',
+  ],
+];
+
+export const EVENT_FILES: [EventSchemaInput, string][] = [
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.ma-created",
+      fields: { maId: "z.string()" },
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.ma-created": z.object({ maId: z.string() }),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijklmn-created",
+      fields: { mabcdefghijklmnId: "z.string()" },
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijklmn-created": z.object({ mabcdefghijklmnId: z.string() }),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijklmno-created",
+      fields: { mabcdefghijklmnoId: "z.string()" },
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijklmno-created": z.object({\n    mabcdefghijklmnoId: z.string(),\n  }),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-created",
+      fields: {
+        mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwId: "z.string()",
+      },
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw-created": z.object({\n    mabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwId: z.string(),\n  }),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabc",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabc": z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijab",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijab": z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc": z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcd",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcd": z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcde",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcde": z.object(\n    {},\n  ),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdef",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdef": z.object(\n    {},\n  ),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefg",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefg": z.object(\n    {},\n  ),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefgh",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefgh": z.object(\n    {},\n  ),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghi",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghi":\n    z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij":\n    z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/notes/events.ts",
+      name: "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc",
+      fields: {},
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "notes.mabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabc":\n    z.object({}),\n});\n',
+  ],
+  [
+    {
+      path: "src/features/abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst/events.ts",
+      name: "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created",
+      fields: {
+        abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: "z.string()",
+      },
+    },
+    'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created":\n    z.object({\n      abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: z.string(),\n    }),\n});\n',
   ],
 ];

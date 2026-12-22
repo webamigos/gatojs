@@ -1,6 +1,6 @@
 # ADR-61: Domain events carry the organization of their origin and run subscribers one at a time after the operation succeeded
 
-**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit; amended 2026-12-22: user-scoped events)
+**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit; amended 2026-12-22: user-scoped events, event identity and webhook events)
 **Date:** 2026-11-26
 **Decided by:** Patryk Omiotek (extensibility decision 7A), implemented by an agent
 
@@ -102,7 +102,7 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - **Dev console:** an event emitted with `tx` is recorded once, after `afterCommit` or when an insert fails. An event whose transaction rolled back later leaves no event entry.
 - **Converted commands:** `api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete` and `organizations.update-timezone`. `uploads.delete` now deletes the storage object after the commit: the worst case is an orphaned object, logged with its key, never a row pointing to a deleted object.
 - **Limitation, the better-auth edge:** events emitted from `after` hooks or callbacks (`src/shared/lib/auth/events-plugin.ts`, `user-create-hooks.ts`, `impersonation-emit.ts`, and `account.profile-updated` and `account.password-changed`) follow a write better-auth has already committed, so there is no `tx` to pass. A crash between that commit and the outbox insert still loses the queued job. `users.invite` has the same limitation: its events follow `auth.api.signUpEmail`. Closing it needs better-auth transaction hooks.
-- **Not converted by choice:** `createOrganizationWithOwnerCommand`, the organization events of the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. Since task T3 of the plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`, `users.set-role` and the `admin:remove` script enqueue in their write's transaction, and so does the `admin:create` script when it raises a role. `users.send-password-reset` has no write of its own to join, so it keeps the gap.
+- **Not converted by choice:** `createOrganizationWithOwnerCommand`, the organization events of the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. Since task T3 of the plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`, `users.set-role` and the `admin:remove` script enqueue in their write's transaction, and so does the `admin:create` script when it raises a role. Since 2026-12-22 `users.set-organization-role` does too, and `users.remove` and `admin:remove` also emit one `organizations.member-removed` per membership there. `users.send-password-reset` has no write of its own to join, so it keeps the gap.
 - This is not the rejected `in-transaction` mode: only the outbox insert joins the transaction, no subscriber code decides whether the operation succeeds, and only an emitter that owns its transaction can pass `tx`.
 
 ## Amendment: user-scoped events
@@ -112,3 +112,15 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - An event whose schema is wrapped in `userEvent(...)` is about a person, not an organization. Its subscriber gets `scope: "user"`, `organizationId: null` and `serviceMode: false`, and the person is `event.payload.userId`. Every other event has `scope: "organization"` and works as described above.
 - `users.banned`, `users.unbanned`, `users.removed`, `users.password-reset-sent` and `users.sessions-revoked` moved to user scope.
 - A queued subscriber of a user event must name a `system` job; an `organization` job is refused. Its default `jobKey` hashes the event name, the subscriber id and an id made per emit instead of the payload.
+
+## Amendment: event identity and webhook events
+
+2026-12-22, [ADR-106](106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md).
+
+- **Identity.** Every event a subscriber receives has an `id` (UUID v7) and `occurredAt` (ISO 8601, the time of the emit). The bus sets both, once per emit, so all subscribers of one emit see the same values. A payload cannot set them.
+- **Job keys.** The default `jobKey` of a queued subscriber is unchanged: two emits of an organization event with the same payload give one job. A subscriber that needs one job per emit passes `jobKey: (event) => event.id`, or a key that contains it.
+- **Webhook events.** `"webhook": true` on an event in `extension-points.json` lets organizations receive it through the `webhooks` module. The event must be `stable`, declared on the bus and organization-scoped. `gato generate` checks the first, `webhook-events-registry.test.ts` the other two.
+- **Additive payloads.** The payload of a webhook event is a contract with receivers outside the project. A new event, a new optional property and a new enum value are allowed. Not allowed: removing an event, a property or an enum value, changing a type, adding a required property, or making a property required, optional or nullable.
+- **How it is checked.** `webhook-schemas.gato.json` holds the payload schemas of GatoJS events and `webhook-schemas.project.json` those of project events. `webhook-schemas-contract.test.ts` fails on a breaking change. After an additive change it asks for `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, which updates the files.
+- **Breaking changes in GatoJS.** A second test compares the schemas with those of the last release, so editing the file does not hide a change. A breaking change needs a release that marks the property (`.meta({ deprecated: true })`) or the event (`"webhookDeprecated"`), and then a `gatoFormat` bump. A new required property is never accepted: add it as optional first.
+- **Not seen by the comparison:** the value type of a `z.record`, tuple items, intersections and `$ref`. A reviewer checks those in the diff of the JSON file.

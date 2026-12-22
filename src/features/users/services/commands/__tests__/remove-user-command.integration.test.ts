@@ -75,6 +75,7 @@ import { removeUserCommand } from "../remove-user-command";
 import { FAILURES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 import { testId } from "@/test/ids";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 type Ids = { id: string };
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -268,6 +269,8 @@ describe("users.remove: what the removal deletes on real Postgres", () => {
     expect(await exists(world.bystander.id)).toBe(true);
     expect(domainEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.removed",
         scope: "user",
         organizationId: null,

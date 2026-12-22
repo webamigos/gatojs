@@ -72,6 +72,8 @@ function startedEvent(sessionId: string) {
     impersonatedBy: "u-admin",
   };
   return Object.freeze({
+    id: "0190a000-0000-7000-8000-000000000001",
+    occurredAt: "2026-12-19T10:00:00.000Z",
     name: "users.impersonation-started",
     organizationId: "org-acme",
     actorUserId: "u-admin",

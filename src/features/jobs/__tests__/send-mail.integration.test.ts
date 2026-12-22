@@ -91,6 +91,13 @@ function outboxRows(organizationId: string) {
   return prisma.jobOutbox.findMany({ where: { organizationId } });
 }
 
+// WHY: Prisma fills available_at from the host clock and the relay compares it with now() of the
+// database, which can run behind. This moves the rows to the database clock and keeps their delay.
+async function moveOutboxToDatabaseClock(): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE job_outbox SET available_at = now() + (available_at - created_at)`;
+}
+
 beforeEach(async () => {
   await prisma.$executeRawUnsafe("DELETE FROM job_outbox");
   await resetDatabase();
@@ -277,6 +284,7 @@ describe.skipIf(!redisUrl)(
     it("sends the mail exactly once and does not send again on a second relay pass", async () => {
       expect(redisClientListFilter(redisUrl ?? "")).toContain("db=");
       await queuedMail(orgA.id, { idempotencyKey: "invoice-42" });
+      await moveOutboxToDatabaseClock();
       const relay = createOutboxRelay({ queue: adder(), jobs: [MAIL_JOB] });
 
       const first = await relay.dispatchBatch();
@@ -301,6 +309,7 @@ describe.skipIf(!redisUrl)(
 
     it("queues the job with five attempts, exponential backoff and the retention window", async () => {
       await queuedMail(orgA.id);
+      await moveOutboxToDatabaseClock();
       await createOutboxRelay({
         queue: adder(),
         jobs: [MAIL_JOB],
@@ -330,6 +339,7 @@ describe.skipIf(!redisUrl)(
       const transport = useMailTransport({ id: "rec", send: transportSend });
       try {
         await queuedMail(orgA.id);
+        await moveOutboxToDatabaseClock();
         await createOutboxRelay({
           queue: adder(),
           jobs: [RETRYING_MAIL_JOB],
@@ -360,6 +370,7 @@ describe.skipIf(!redisUrl)(
       const transport = useMailTransport({ id: "rec", send: transportSend });
       try {
         await queuedMail(orgA.id);
+        await moveOutboxToDatabaseClock();
         await createOutboxRelay({
           queue: adder(),
           jobs: [RETRYING_MAIL_JOB],

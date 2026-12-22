@@ -71,9 +71,10 @@ async function signIn(user: Ids, organization: Ids): Promise<void> {
   headerStore.current = new Headers({ cookie: cookie.split(";")[0] ?? "" });
 }
 
-async function auditRows() {
+async function userAuditRows() {
   return withoutTenantScope("test assertion", () =>
     prisma.auditLog.findMany({
+      where: { entityType: "user" },
       omit: { id: true, createdAt: true },
       orderBy: { organization: { createdAt: "asc" } },
     }),
@@ -190,7 +191,7 @@ describe.each(CASES)(
       const result = await testCase.run();
 
       expect(result.success).toBe(true);
-      expect(await auditRows()).toEqual([
+      expect(await userAuditRows()).toEqual([
         {
           organizationId: orgA.id,
           userId: admin.id,
@@ -217,7 +218,7 @@ describe.each(CASES)(
       });
 
       expect(result.success).toBe(true);
-      expect(await auditRows()).toEqual([
+      expect(await userAuditRows()).toEqual([
         {
           organizationId: orgB.id,
           userId: superadmin.id,
@@ -246,7 +247,7 @@ describe("changes without an organization audit row", () => {
     });
 
     expect(result.success).toBe(true);
-    expect(await auditRows()).toEqual([]);
+    expect(await userAuditRows()).toEqual([]);
   });
 
   it("a refused suspension stores none", async () => {
@@ -262,7 +263,7 @@ describe("changes without an organization audit row", () => {
       success: false,
       code: "users.already-suspended",
     });
-    expect(await auditRows()).toEqual([]);
+    expect(await userAuditRows()).toEqual([]);
   });
 });
 
@@ -292,7 +293,7 @@ describe("the admin:remove script through the generated registry", () => {
       serviceMode: false,
       impersonatedBy: null,
     };
-    expect(await auditRows()).toEqual([
+    expect(await userAuditRows()).toEqual([
       { organizationId: orgA.id, ...row },
       { organizationId: orgB.id, ...row },
     ]);

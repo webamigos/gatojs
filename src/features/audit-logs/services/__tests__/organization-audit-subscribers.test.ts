@@ -27,6 +27,8 @@ function onlySubscriberOf(name: string): Subscriber {
 
 function event(name: string, payload: unknown, serviceMode: boolean) {
   return Object.freeze({
+    id: "0190a000-0000-7000-8000-000000000001",
+    occurredAt: "2026-12-19T10:00:00.000Z",
     name,
     organizationId: "org-a",
     actorUserId: "user-actor",
@@ -390,6 +392,8 @@ function impersonatedEvent(
   impersonatedBy: string | null,
 ) {
   return Object.freeze({
+    id: "0190a000-0000-7000-8000-000000000001",
+    occurredAt: "2026-12-19T10:00:00.000Z",
     name,
     organizationId: "org-a",
     actorUserId: "user-target",

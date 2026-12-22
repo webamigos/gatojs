@@ -389,6 +389,9 @@ describe("repository email templates", () => {
       return id === undefined ? [] : [{ path: relative, source, id }];
     });
 
+    const webhooksEmails = features.includes("webhooks")
+      ? ["webhooks.endpoint-disabled"]
+      : [];
     expect(files.map((file) => file.id).sort()).toEqual([
       "auth.email-verification",
       "auth.magic-link",
@@ -397,6 +400,7 @@ describe("repository email templates", () => {
       "users.impersonation-notice",
       "users.welcome",
       "users.welcome-sign-in",
+      ...webhooksEmails,
     ]);
     expect(
       findMissingEmailMessageKeys({

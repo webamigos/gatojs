@@ -51,10 +51,21 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Gato Project", slug: "gato-project" },
 }));
-vi.mock("@/server-registry.generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/server-registry.generated")>()),
-  moduleCommandHooks: [],
-}));
+vi.mock("@/server-registry.generated", async () => {
+  const { modules } = await import("@/modules.data.generated");
+  const { events } = await import("@/features/api-keys/events");
+  return {
+    modules,
+    gatoConfig: {},
+    auditSinks: [],
+    moduleCommandHooks: [],
+    moduleEvents: [{ module: "api-keys", value: events }],
+    moduleSubscribers: [],
+    moduleJobs: [],
+    moduleSchedules: [],
+    jobRuntimes: [],
+  };
+});
 
 import { createApiKeyCommand } from "../api-key-commands";
 

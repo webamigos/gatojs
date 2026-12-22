@@ -131,6 +131,7 @@ describe("generate", () => {
       "src/modules.generated.ts",
       "src/public-files.generated.ts",
       "src/server-registry.generated.ts",
+      "webhook-schemas.project.json",
     ]);
     const data = await read(dir, "src/modules.data.generated.ts");
     expect(data).toContain('import demoModule from "@/features/demo/module"');
@@ -930,6 +931,8 @@ describe("generate: extension points catalog", () => {
         "  module: string;",
         "  stability: ExtensionPointStability;",
         "  description: string;",
+        "  webhook?: true;",
+        "  webhookDeprecated?: string;",
         "}",
         "",
         "export const extensionPoints = {",

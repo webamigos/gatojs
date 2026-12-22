@@ -14,6 +14,7 @@ import {
 import { coreEvents } from "../core-events";
 import type { DomainEvent } from "../define-events";
 import { createEventBus } from "../event-bus";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const INVITED_PAYLOAD = {
   invitationId: "i1",
@@ -69,6 +70,8 @@ describe("createEventBus: impersonatedBy comes only from the origin", () => {
 
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
