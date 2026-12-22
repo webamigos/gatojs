@@ -410,7 +410,7 @@ describe("planWorkerConcurrency for the seven queues of the built-in jobs module
     g: 5,
   };
 
-  it("fits the seven queues into the default pool of 10", () => {
+  it("fits the seven queues into a pool of 10", () => {
     const plan = planWorkerConcurrency({ poolMax: 10, jobs: sevenJobs });
 
     expect(plan).toMatchObject({
