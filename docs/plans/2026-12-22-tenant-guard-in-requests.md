@@ -243,6 +243,13 @@ Seams:
 10. `readCallSite` for a location `{ fileName: "/app/src/x.ts", lineNumber: 7, columnNumber: 3 }` -> `"/app/src/x.ts:7"`; for `undefined`, for `getLocation` returning `null` and for one that throws -> `null`.
 11. The repository's `src/gato.config.ts` exports `{ security: { requestTenantGuard: "error" } }` (runs only when `gato/gato.json` exists, as today).
 
+Settled while the tests were written (2026-12-22):
+
+- `readCallSite` gives `null` when the file name starts with `node:`. Prisma records `node:internal/process/task_queues` for raw SQL, which says nothing about the caller.
+- `lockForOrganization` for another organization in `"warn"` mode follows the raw SQL rule: it runs with one `raw-query-in-request` warning. In a job it stays refused.
+- The set of reported warnings lives under a `Symbol.for` key that starts with `gatojs.`, like the other stores. The tests clear those keys.
+- `requestTenantGuard: null` (cast) gives `"error"`, and `securityProblems` reports `security.requestTenantGuard: must be "warn" or "error": null`.
+
 ### Mutations to kill
 
 - Missing key treated as `"error"`, or an unknown value as `"warn"` -> behavior 1.
