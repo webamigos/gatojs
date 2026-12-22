@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@/generated/prisma/client";
 import { currentOrganizationScope } from "./organization-scope";
-import { readField } from "./organization-scope-check";
+import { readField } from "./organization-scope-model";
 
 const LOCK_OPERATION = "$executeRaw";
 

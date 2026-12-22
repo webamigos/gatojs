@@ -1,28 +1,24 @@
-export interface RelationFacts {
-  isList: boolean;
-  holdsForeignKey: boolean;
-  holdsOrganizationKey: boolean;
-}
+import {
+  ORGANIZATION_FIELD,
+  ORGANIZATION_ID_FIELD,
+  ORGANIZATION_MODEL,
+  type ScopeCheck,
+  type ScopeDataModel,
+  type ScopeField,
+  type ScopeRules,
+  entriesOf,
+  fieldsOf,
+  isRecord,
+  listOf,
+  modelKind,
+  pinFieldOf,
+  readField,
+  relationFieldOf,
+} from "./organization-scope-model";
+import { isDetachWithin } from "./relation-detach";
 
-export interface ScopeField extends Partial<RelationFacts> {
-  name: string;
-  kind: string;
-  type: string;
-  relationName?: string;
-  opposite?: RelationFacts;
-}
+export { type ScopeDataModel, isRecord, readField };
 
-export type ScopeRules = "job" | "request";
-
-export type ScopeDataModel = Readonly<
-  Record<string, { fields: readonly ScopeField[] }>
->;
-
-export const SCOPE_WRITABLE_IDENTITY_MODELS: readonly string[] = [];
-
-export const ORGANIZATION_FIELD = "organizationId";
-const ORGANIZATION_MODEL = "Organization";
-const ORGANIZATION_ID_FIELD = "id";
 const COUNT_KEY = "_count";
 const NEGATION_KEY = "NOT";
 const NEGATED_RELATION_OPERATOR = "isNot";
@@ -33,8 +29,6 @@ const RELATION_OPERATORS: readonly string[] = [
   "every",
   "none",
 ];
-const REPLACING_OPERATIONS: readonly string[] = ["connect", "connectOrCreate"];
-const IDENTITY_MODELS: readonly string[] = ["User", "Session", "Account"];
 const IDENTITY_RELATION_OPERATIONS: readonly string[] = [
   "connect",
   "disconnect",
@@ -63,22 +57,6 @@ const CREATE_MANY_OPERATIONS: readonly string[] = [
   "createMany",
   "createManyAndReturn",
 ];
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function readField(value: unknown, key: string): unknown {
-  return isRecord(value) ? value[key] : undefined;
-}
-
-function entriesOf(value: unknown): [string, unknown][] {
-  return isRecord(value) ? Object.entries(value) : [];
-}
-
-function listOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [value];
-}
 
 export function isPinnedFilterTo(
   value: unknown,
@@ -165,62 +143,6 @@ export function isOrganizationRelationWithin(
     isRecord(value.connect) &&
     value.connect.id === organizationId
   );
-}
-
-type ScopeModelKind =
-  "organization" | "tenant" | "identity" | "other" | "unknown";
-
-const PIN_FIELD_BY_KIND: Readonly<Partial<Record<ScopeModelKind, string>>> = {
-  organization: ORGANIZATION_ID_FIELD,
-  tenant: ORGANIZATION_FIELD,
-};
-
-interface ScopeCheck {
-  dataModel: ScopeDataModel;
-  organizationId: string;
-  rules: ScopeRules;
-}
-
-function isReadOnlyIdentityModel(model: string): boolean {
-  return (
-    IDENTITY_MODELS.includes(model) &&
-    !SCOPE_WRITABLE_IDENTITY_MODELS.includes(model)
-  );
-}
-
-function fieldsOf(check: ScopeCheck, model: string): readonly ScopeField[] {
-  return check.dataModel[model]?.fields ?? [];
-}
-
-function modelKind(check: ScopeCheck, model: string): ScopeModelKind {
-  const fields = fieldsOf(check, model);
-  if (fields.length === 0) {
-    return "unknown";
-  }
-  if (model === ORGANIZATION_MODEL) {
-    return "organization";
-  }
-  if (fields.some((field) => field.name === ORGANIZATION_FIELD)) {
-    return "tenant";
-  }
-  if (check.rules === "job" && isReadOnlyIdentityModel(model)) {
-    return "identity";
-  }
-  return "other";
-}
-
-function relationFieldOf(
-  check: ScopeCheck,
-  model: string,
-  key: string,
-): ScopeField | undefined {
-  return fieldsOf(check, model).find(
-    (field) => field.name === key && field.kind === "object",
-  );
-}
-
-function pinFieldOf(check: ScopeCheck, model: string): string | undefined {
-  return PIN_FIELD_BY_KIND[modelKind(check, model)];
 }
 
 // WHY: the target model can have a relation named like an operator. On a list the key is always
@@ -322,85 +244,6 @@ function isWhereWithin(
     (pinField === undefined ||
       isWherePinnedTo(where, check.organizationId, pinField)) &&
     areConditionsWithin(check, model, where)
-  );
-}
-
-// WHY: "set" detaches every row it does not list, and a one-to-one relation detaches the row it
-// had. From a row without an organization, such as a user, those can be rows of any organization.
-function operationsDetachingTarget(
-  relation: ScopeField,
-  isNewRow: boolean,
-): readonly string[] {
-  const keepsAttachedRow =
-    isNewRow || relation.isList === true || relation.holdsForeignKey === true;
-  return keepsAttachedRow
-    ? ["set"]
-    : ["set", "create", ...REPLACING_OPERATIONS];
-}
-
-// WHY: Prisma first clears the foreign key on the row that already points at the connected one,
-// and that row can belong to any organization.
-function operationsDetachingSibling(relation: ScopeField): readonly string[] {
-  const hasNoSiblingToDetach =
-    relation.opposite?.isList === true ||
-    relation.opposite?.holdsForeignKey === true;
-  return hasNoSiblingToDetach ? [] : REPLACING_OPERATIONS;
-}
-
-function hasOrganization(check: ScopeCheck, model: string): boolean {
-  return pinFieldOf(check, model) !== undefined;
-}
-
-// WHY: a row belongs to an organization through organizationId only, so a relation to Organization
-// by another key says nothing about the owner of the rows it links.
-function isSourceOwner(
-  check: ScopeCheck,
-  source: string,
-  relation: ScopeField,
-): boolean {
-  return source === ORGANIZATION_MODEL
-    ? relation.opposite?.holdsOrganizationKey === true
-    : hasOrganization(check, source);
-}
-
-function isTargetOwner(check: ScopeCheck, relation: ScopeField): boolean {
-  return relation.type === ORGANIZATION_MODEL
-    ? relation.holdsOrganizationKey === true
-    : hasOrganization(check, relation.type);
-}
-
-function detachingOperations(
-  check: ScopeCheck,
-  source: string,
-  relation: ScopeField,
-  isNewRow: boolean,
-): readonly string[] {
-  const canLoseTarget =
-    hasOrganization(check, relation.type) &&
-    !isSourceOwner(check, source, relation);
-  const canLoseSibling =
-    hasOrganization(check, source) && !isTargetOwner(check, relation);
-  return [
-    ...(canLoseTarget ? operationsDetachingTarget(relation, isNewRow) : []),
-    ...(canLoseSibling ? operationsDetachingSibling(relation) : []),
-  ];
-}
-
-function isDetachWithin(
-  check: ScopeCheck,
-  source: string,
-  relation: ScopeField,
-  value: unknown,
-  isNewRow: boolean,
-): boolean {
-  const isChecked =
-    check.rules === "request" ||
-    [source, relation.type].includes(ORGANIZATION_MODEL);
-  return (
-    !isChecked ||
-    detachingOperations(check, source, relation, isNewRow).every(
-      (operation) => readField(value, operation) === undefined,
-    )
   );
 }
 

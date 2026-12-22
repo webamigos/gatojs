@@ -2,7 +2,7 @@ import type {
   RelationFacts,
   ScopeDataModel,
   ScopeField,
-} from "./organization-scope-check";
+} from "./organization-scope-model";
 
 const STRING_OR_COMMENT = /"(?:\\.|[^"\\])*"|\/\/.*|\/\*[\s\S]*?\*\//g;
 const MODEL_BLOCK = /model (\w+) \{([^}]*)\}/g;
