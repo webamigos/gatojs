@@ -115,20 +115,20 @@ Developer messages, asserted as literals (`<query>` is for example `invoice.find
 
 Estimates are working days of one developer, review included.
 
-| Task | Title                                                 | Branch                            | Depends on                    | Who                        | Estimate |
-| ---- | ----------------------------------------------------- | --------------------------------- | ----------------------------- | -------------------------- | -------- |
-| T1   | Request scope and request rules                       | `feat/tenant-guard-t1-scope`      | none                          | senior                     | 2.5 days |
-| T2   | `security.requestTenantGuard`: warn or error          | `feat/tenant-guard-t2-mode`       | T1                            | senior                     | 1.5 days |
-| T3   | Exits and filters in GatoJS, a client for better-auth | `feat/tenant-guard-t3-exits`      | T1, webhooks on `main`        | senior                     | 2.5 days |
-| T4   | Commands run in the scope                             | `feat/tenant-guard-t4-commands`   | T2, T3                        | senior                     | 1 day    |
-| T5   | Page renders get the scope                            | `feat/tenant-guard-t5-renders`    | T2, T3                        | senior                     | 2 days   |
-| T6   | Handlers, hand-written actions, architecture tests    | `feat/tenant-guard-t6-entries`    | T1, T3                        | senior with junior pairing | 2 days   |
-| T7   | ADR, `AGENTS.md`, skills                              | `docs/tenant-guard-t7-adr`        | T4, T5, T6                    | junior with senior review  | 1 day    |
-| T8   | Versions, reviews, PR to `main`                       | `chore/tenant-guard-t8-release`   | T1 to T7                      | junior with senior review  | 0.5 day  |
-| T9   | gatojs-docs                                           | (other repository)                | T8 merged                     | junior                     | 0.5 day  |
-| T10  | `"error"` by default                                  | `feat/tenant-guard-default-error` | T8 and one release in between | senior                     | 0.5 day  |
+| Task | Title                                                 | Branch                            | Depends on                                         | Who                        | Estimate |
+| ---- | ----------------------------------------------------- | --------------------------------- | -------------------------------------------------- | -------------------------- | -------- |
+| T1   | Request scope and request rules                       | `feat/tenant-guard-t1-scope`      | none                                               | senior                     | 2.5 days |
+| T2   | `security.requestTenantGuard`: warn or error          | `feat/tenant-guard-t2-mode`       | T1                                                 | senior                     | 1.5 days |
+| T3   | Exits and filters in GatoJS, a client for better-auth | `feat/tenant-guard-t3-exits`      | T1, webhooks on `main`                             | senior                     | 2.5 days |
+| T4   | Commands run in the scope                             | `feat/tenant-guard-t4-commands`   | T2, T3                                             | senior                     | 1 day    |
+| T5   | Page renders get the scope                            | `feat/tenant-guard-t5-renders`    | T2, T3                                             | senior                     | 2 days   |
+| T6   | Handlers, hand-written actions, architecture tests    | `feat/tenant-guard-t6-entries`    | T1, T3                                             | senior with junior pairing | 2.5 days |
+| T7   | ADR, `AGENTS.md`, skills                              | `docs/tenant-guard-t7-adr`        | T4, T5, T6                                         | junior with senior review  | 1 day    |
+| T8   | Versions, reviews, PR to `main`                       | `chore/tenant-guard-t8-release`   | T1 to T7                                           | junior with senior review  | 0.5 day  |
+| T9   | gatojs-docs                                           | (other repository)                | T8 merged                                          | junior                     | 0.5 day  |
+| T10  | `"error"` by default                                  | `feat/tenant-guard-default-error` | T8, then at least one minor release and four weeks | senior                     | 0.5 day  |
 
-Total: 14 days for one developer. Critical path to the release: T1, T3, T5, T7, T8 (8.5 days). T1 to T7 match the spec's outline; T8 and T9 split its T7; T10 is its T8.
+Total: 14.5 days for one developer. Critical path to the release: T1, T3, T6, T7, T8 (9 days). T1 to T7 match the spec's outline; T8 and T9 split its T7; T10 is its T8.
 
 ## T1. Request scope and request rules
 
@@ -414,7 +414,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm ru
 
 ## T6. Handlers, hand-written actions, architecture tests
 
-**Branch:** `feat/tenant-guard-t6-entries` · Depends on: T1, T3 (C5) · Status: todo · Who: senior with junior pairing · Estimate: 2 days
+**Branch:** `feat/tenant-guard-t6-entries` · Depends on: T1, T3 (C5) · Status: todo · Who: senior with junior pairing · Estimate: 2.5 days
 
 Why: Next.js gives no way to set the scope for a route handler or an action on its own. They need one wrapper each, and a test that finds a forgotten one. The same goes for raw SQL, which the guard cannot check without a scope. Spec D2, D5; C4.
 
@@ -432,31 +432,36 @@ Seams, the wrapper goes where the context is taken:
 
 Architecture tests:
 
-- `scripts/lib/architecture/organization-entrypoints.ts`: `export function findUnscopedEntrypoints(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. An entry point is `src/app/**/route.ts` or a file with `"use server"` at the top. The function follows value imports from it, through files under `src/features/` and `src/app/api/`. If a file on the way calls `getOrgContext`, `resolveOrgContext`, `requireModuleAccess`, `checkModuleAccess`, `requirePermission`, `checkPermission` or `authenticateApiKey`, then one of those files must call `runCommand` or `runInRequestOrganization`. It reads the syntax tree, not the text: `accept-invitation-command.ts` only mentions `getOrgContext()` in a comment.
+- `scripts/lib/architecture/organization-entrypoints.ts`: `export function findUnscopedEntrypoints(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. An entry point is one exported function: a method of `src/app/**/route.ts` or an export of a file with `"use server"` at the top. The check follows the functions it uses, local ones and value imports, through files under `src/features/` and `src/app/api/`. If a function on the way calls `getOrgContext`, `resolveOrgContext`, `requireModuleAccess`, `checkModuleAccess`, `requirePermission`, `checkPermission` or `authenticateApiKey`, then one of those functions must call `runCommand` or `runInRequestOrganization`. It reads the syntax tree, not the text: `accept-invitation-command.ts` only mentions `getOrgContext()` in a comment.
 - `scripts/lib/architecture/raw-sql.ts`: `export function findUnscopedRawSql(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. Every `$queryRaw`, `$executeRaw`, `$queryRawUnsafe` and `$executeRawUnsafe` call outside `src/features/jobs/outbox/`, `src/test/`, `src/shared/lib/tenant-scope/` and tests must be inside a `withoutTenantScope` callback in the same file, or in the exceptions.
 - `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts` and `raw-sql-is-deliberate.test.ts`. `gato/modules/core.json` already ships `src/__tests__/architecture/**` and `scripts/**`.
-- Exceptions of a project: `tenant-guard.project.json` in its root, optional, `{ "entrypoints": { "<path>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`, like `command-events.project.json` from webhooks. The repository's own exceptions are in the tests: one, `src/app/api/healthcheck/route.ts` with `connection check, reads no table`.
+- Exceptions of a project: `tenant-guard.project.json` in its root, optional, `{ "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`, like `command-events.project.json` from webhooks. The repository's own exceptions are in the tests: one, `src/app/api/healthcheck/route.ts` (raw SQL) with `connection check, reads no table`.
 
-Known limits, to be written in the test's failure text or ADR: the check is per file, so a file with two actions and one wrapper passes; a call through an object method is not seen.
+Known limits, to be written in the ADR (T7) with their consequence:
+
+- The check looks at calls, not at branches. A function that calls `runCommand` on one branch and queries on another passes. That second query runs without a scope, so it gets today's check only: a query for another organization, or a `Member` query without an organization filter, is not refused there. Finding this needs control-flow analysis. The rule for people is: one entry point, one wrapper around all its work. The `gato-security-review` skill gets this as a checklist line in T7.
+- A call through an object method is not seen.
 
 ### Behaviors
 
-1. A route that calls `getOrgContext()` and Prisma without a wrapper -> `["src/app/api/x/route.ts takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command."]`. With the wrapper -> `[]`.
-2. The route calls a service, the service calls `requireModuleAccess` -> reported by the route's path. The wrapper in the service -> `[]`.
+1. A route that calls `getOrgContext()` and Prisma without a wrapper -> `["src/app/api/x/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command."]`. With the wrapper -> `[]`.
+2. The route calls a service, the service calls `requireModuleAccess` -> reported by the route's path and method. The wrapper in the service -> `[]`.
 3. A `"use server"` file with `runCommand` -> `[]`. A `services/queries/` file with `getOrgContext()` and no `"use server"` -> not an entry point, `[]`.
 4. `getOrgContext()` only in a comment or in a type import -> `[]`.
-5. An exception with a reason -> `[]`; with an empty reason -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts"] needs a reason`; for a file that no longer needs it -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts"] is stale. Remove the entry.`
+5. An exception with a reason -> `[]`; with an empty reason -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts#GET"] needs a reason`; for a file that no longer needs it -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts#GET"] is stale. Remove the entry.`
 6. `prisma.$queryRaw` as a tagged template outside an exit -> `["src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId."]`. Inside the callback -> `[]`. In `src/features/jobs/outbox/relay.ts` -> `[]`.
 7. On the repository: both functions -> `[]`. With the five wrappers taken out of the sources in memory -> exactly the five entry points of the table.
 8. Integration, uploads: a user of A posts a file -> `201` and a row in A; the queries of `createUpload` see the scope A. Without a session -> `401`; without an organization -> `403`; in service mode without the confirmation -> `403` and no row.
 9. `GET /api/uploads/<id>` for a private file of B by a user of A -> `404`; for a public file of B -> `200`; for an own private file -> `200`.
 10. `GET /api/v1/organization` with a key of A -> `200` with A's `id`, `name` and `slug`; with a revoked key -> `401`.
 11. `devtoolsGuardState` and `devtoolsJobsOverview` -> the same results as before, also when another organization has a failed job.
+12. A `"use server"` file `src/features/x/a.ts` with two exports, `save` (calls `runCommand`) and `list` (calls `getOrgContext()` and Prisma) -> only `src/features/x/a.ts#list` is reported. The same when `list` takes the context through a local helper, and when `save` and `list` import two functions of one service file and only the one used by `save` calls the wrapper. A route with a wrapped `POST` and an unwrapped `GET` -> only `#GET`.
 
 ### Mutations to kill
 
 - Any of the five wrappers removed -> behavior 7.
 - Imports not followed -> behavior 2.
+- The wrapper looked for in the file, not in the functions of the entry point -> behavior 12.
 - Raw SQL in a tagged template not seen, or the folder exception widened to `src/features/jobs/` -> behavior 6 (add `src/features/jobs/services/x.ts` -> reported).
 - An exception accepted without a reason, or a stale one accepted -> behavior 5.
 - The visibility check of a private file weakened -> behavior 9.
@@ -483,6 +488,7 @@ Seams:
 - `.agents/skills/gato-new-module/SKILL.md`, `gato-code-review/SKILL.md`, `gato-extend/SKILL.md` (line 54 quotes the old empty config) and `gato-security-review/SKILL.md` (line 55 says the guard does not cover raw SQL). Rules to add:
   - A read across organizations on a page needs its exit, even if it passes without one: another component may set the scope first.
   - A subscriber that looks up all organizations of a user needs an exit.
+  - One handler or hand-written action, one wrapper around all its work. The architecture test does not see a branch that queries outside it, so a reviewer checks that.
   - Every domain table has `organizationId`; a foreign key between such tables is composite, so the database refuses a link across organizations.
   - A test with two organizations stays mandatory. A swallowed error hides a refusal, so assert the effect (the row), not only the command's success.
 
@@ -555,7 +561,7 @@ Done when: the pages are merged and `AGENTS.md` links resolve. Gates: the checks
 
 ## T10. `"error"` by default
 
-**Branch:** `feat/tenant-guard-default-error` · Depends on: T8 and at least one release in between · Status: todo · Who: senior · Estimate: 0.5 day
+**Branch:** `feat/tenant-guard-default-error` · Depends on: T8, then at least one minor release and at least four weeks (both) · Status: todo · Who: senior · Estimate: 0.5 day
 
 Why: `"warn"` protects nobody. It is a step for existing projects, not a place to stay. Spec D10.
 
