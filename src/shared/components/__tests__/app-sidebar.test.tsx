@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
@@ -368,5 +368,79 @@ describe("AppSidebar footer with an empty development slot", () => {
 
     expect(container.querySelector("[data-gato-slot]")).toBeNull();
     expect(screen.getByText("Stopka modułu")).toBeInTheDocument();
+  });
+});
+
+describe("AppSidebar organization switcher", () => {
+  const withSwitcher = {
+    organizationSwitcher: <button type="button">Acme switcher</button>,
+  };
+
+  function renderWithSwitcher(props: object = withSwitcher) {
+    return render(
+      <TestIntlProvider locale="pl" messages={messages}>
+        <SidebarProvider>
+          <MobileHeader />
+          <AppSidebar
+            accessContext={member}
+            userName="Jan Kowalski"
+            userEmail="jan@firma.pl"
+            {...props}
+          />
+        </SidebarProvider>
+      </TestIntlProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    delete generatedBranding.logo;
+  });
+
+  it("is between the brand and the navigation", () => {
+    renderWithSwitcher();
+
+    const sidebar = within(screen.getByRole("complementary"));
+    const switcher = sidebar.getByRole("button", { name: "Acme switcher" });
+    expect(
+      sidebar.getByRole("heading", { name: "Sidebar Test Project" }),
+    ).toAppearBefore(switcher);
+    expect(switcher).toAppearBefore(sidebar.getByRole("navigation"));
+  });
+
+  it("stays in the collapsed sidebar", async () => {
+    const user = userEvent.setup();
+    renderWithSwitcher();
+
+    await user.click(screen.getByRole("button", { name: "Zwiń menu" }));
+
+    expect(
+      within(screen.getByRole("complementary")).getByRole("button", {
+        name: "Acme switcher",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("is also in the mobile drawer", async () => {
+    const user = userEvent.setup();
+    renderWithSwitcher();
+
+    await user.click(screen.getByRole("button", { name: "Otwórz menu" }));
+
+    const sidebars = screen.getAllByRole("complementary");
+    expect(sidebars).toHaveLength(2);
+    expect(
+      within(sidebars[1]).getByRole("button", { name: "Acme switcher" }),
+    ).toBeInTheDocument();
+  });
+
+  it("without a switcher nothing stands between the brand and the navigation", () => {
+    renderWithSwitcher({});
+
+    const navigation = screen.getByRole("navigation");
+    expect(navigation.previousElementSibling).toContainElement(
+      within(screen.getByRole("complementary")).getByRole("heading", {
+        name: "Sidebar Test Project",
+      }),
+    );
   });
 });

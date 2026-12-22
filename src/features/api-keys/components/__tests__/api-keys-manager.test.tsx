@@ -756,3 +756,59 @@ describe("ApiKeysManager", () => {
     });
   });
 });
+
+describe("ApiKeysManager table layout", () => {
+  it("has one Columns button, in the page header before the button that adds a key", () => {
+    renderManager([makeKey()]);
+
+    const columns = screen.getByRole("button", { name: "Kolumny" });
+    const create = screen.getByRole("button", { name: "Nowy klucz" });
+    const header = screen
+      .getByRole("heading", { level: 1, name: "Klucze API" })
+      .closest('[data-slot="page-header"]');
+    expect(header).toContainElement(columns);
+    expect(header).toContainElement(create);
+    expect(columns).toAppearBefore(create);
+  });
+
+  it("hides a column of the table", async () => {
+    const user = userEvent.setup();
+    renderManager([makeKey()]);
+    expect(
+      screen.getByRole("columnheader", { name: "Status" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Kolumny" }));
+    await user.click(await screen.findByRole("switch", { name: /^status$/i }));
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Status" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Nazwa" }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts the table alone in a card", () => {
+    renderManager([makeKey()]);
+
+    const card = screen.getByRole("table").closest('[data-slot="card"]');
+    expect(card).toBeInTheDocument();
+    expect(card).not.toContainElement(
+      screen.getByRole("heading", { level: 1 }),
+    );
+    expect(card).not.toContainElement(
+      screen.getByRole("button", { name: "Kolumny" }),
+    );
+  });
+
+  it("without keys has neither the Columns button nor a card", () => {
+    const { container } = renderManager([]);
+
+    expect(screen.getByText("Brak kluczy API.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Kolumny" }),
+    ).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="card"]')).toBeNull();
+  });
+});

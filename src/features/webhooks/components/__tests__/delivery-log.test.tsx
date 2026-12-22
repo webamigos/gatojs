@@ -1202,3 +1202,78 @@ describe("the spinner of a resend", () => {
     await waitFor(() => expect(buttonsWithSpinner(drawer)).toEqual([]));
   });
 });
+
+describe("the Columns button of the delivery log", () => {
+  it("is once on the page, in one row with the heading and apart from the table", () => {
+    renderLog(deliveryPage([deliveryRow()]));
+
+    const row = screen.getByRole("heading", {
+      name: "Delivery log",
+    }).parentElement;
+    const columns = screen.getByRole("button", { name: "Columns" });
+    expect(row).toContainElement(columns);
+    expect(row).not.toContainElement(screen.getByRole("table"));
+    expect(
+      screen.getByRole("heading", { name: "Delivery log" }),
+    ).toAppearBefore(columns);
+  });
+
+  it("hides a column of the table", async () => {
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+    expect(
+      screen.getByRole("columnheader", { name: "Attempts" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(
+      await screen.findByRole("switch", { name: /^attempts$/i }),
+    );
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Attempts" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Event" }),
+    ).toBeInTheDocument();
+  });
+
+  it("is absent without deliveries", () => {
+    renderLog(deliveryPage());
+
+    expect(
+      screen.queryByRole("button", { name: "Columns" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the frame of the delivery log", () => {
+  it("is a card that holds the table alone", () => {
+    renderLog(deliveryPage([deliveryRow()], "cursor-1"));
+
+    const card = screen.getByRole("table").closest('[data-slot="card"]');
+    expect(card).toBeInTheDocument();
+    expect(card).not.toContainElement(
+      screen.getByRole("heading", { name: "Delivery log" }),
+    );
+    expect(card).not.toContainElement(
+      screen.getByRole("button", { name: "Columns" }),
+    );
+    expect(card).not.toContainElement(
+      screen.getByRole("button", { name: "Load older" }),
+    );
+  });
+
+  it("is absent without deliveries", () => {
+    renderLog(deliveryPage());
+
+    expect(
+      screen.getByText("No deliveries yet.").closest('[data-slot="card"]'),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("region", { name: "Delivery log" })
+        .querySelector('[data-slot="card"]'),
+    ).toBeNull();
+  });
+});

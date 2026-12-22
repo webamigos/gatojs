@@ -722,3 +722,63 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     );
   });
 });
+
+describe("UsersManager table layout", () => {
+  it("has one Columns button, in one row with the status filters", () => {
+    renderManager([makeUser()]);
+
+    const columns = screen.getByRole("button", { name: "Kolumny" });
+    const row = columns.closest('[data-slot="users-toolbar"]');
+    const suspended = screen.getByRole("button", { name: "Zawieszone" });
+    expect(row).toContainElement(
+      screen.getByRole("button", { name: "Wszystkie" }),
+    );
+    expect(row).toContainElement(suspended);
+    expect(row).not.toContainElement(screen.getByRole("table"));
+    expect(suspended).toAppearBefore(columns);
+  });
+
+  it("hides a column and keeps it hidden after the filter changes", async () => {
+    const user = userEvent.setup();
+    renderManager([makeUser({ suspended: true })]);
+    expect(
+      screen.getByRole("columnheader", { name: "Email" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Kolumny" }));
+    await user.click(await screen.findByRole("switch", { name: "Email" }));
+    expect(
+      screen.queryByRole("columnheader", { name: "Email" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zawieszone" }));
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Email" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Status" }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts the table alone in a card", () => {
+    renderManager([makeUser()]);
+
+    const card = screen.getByRole("table").closest('[data-slot="card"]');
+    expect(card).toBeInTheDocument();
+    expect(card).not.toContainElement(
+      screen.getByRole("heading", { level: 1 }),
+    );
+    for (const name of ["Kolumny", "Wszystkie", "Zawieszone"]) {
+      expect(card).not.toContainElement(screen.getByRole("button", { name }));
+    }
+  });
+
+  it("without users has neither the Columns button nor a card", () => {
+    const { container } = renderManager([]);
+
+    expect(
+      screen.queryByRole("button", { name: "Kolumny" }),
+    ).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="card"]')).toBeNull();
+  });
+});

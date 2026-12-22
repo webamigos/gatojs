@@ -371,11 +371,12 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
     await expect(page.getByRole("status")).toContainText(REASON);
     await page.goto(`${EN_PREFIX}/dashboard`);
 
-    const orgSwitcher = en("organizations.switcher-label");
-    const switcher = page.getByRole("group", { name: orgSwitcher });
+    const switcher = page
+      .getByRole("complementary")
+      .getByRole("group", { name: en("organizations.switcher-label") });
     await expect(switcher).toBeVisible();
-    await switcher.getByRole("combobox", { name: orgSwitcher }).click();
-    const options = page.getByRole("option");
+    await switcher.getByRole("button").click();
+    const options = page.getByRole("menuitemradio");
     await expect(options).toHaveCount(names.own.length);
     for (const name of names.own) {
       await expect(options.filter({ hasText: name })).toHaveCount(1);
