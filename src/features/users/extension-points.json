@@ -38,27 +38,27 @@
     },
     "users.banned": {
       "stability": "stable",
-      "description": "A user account was suspended, with the reason and the expiry (null when indefinite)"
+      "description": "A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin"
     },
     "users.unbanned": {
       "stability": "stable",
-      "description": "A suspended user account was restored"
+      "description": "A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin"
     },
     "users.password-reset-sent": {
       "stability": "stable",
-      "description": "An admin sent a password reset link to a user"
+      "description": "An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin"
     },
     "users.sessions-revoked": {
       "stability": "stable",
-      "description": "An admin ended all sessions of a user"
+      "description": "An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin"
     },
     "users.removed": {
       "stability": "stable",
-      "description": "An admin removed a user account"
+      "description": "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script)"
     },
     "users.role-changed": {
       "stability": "stable",
-      "description": "A user's global role changed, with the previous and the new role (user-scoped: organizationId is null)"
+      "description": "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin"
     },
     "users.impersonation-started": {
       "stability": "stable",

@@ -18,7 +18,12 @@ const { mockPrisma, mockTx } = vi.hoisted(() => {
 
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 
-import { applyBan, applyUnban, purgeSessions } from "../account-write";
+import {
+  applyBan,
+  applyRole,
+  applyUnban,
+  purgeSessions,
+} from "../account-write";
 
 const NOW = new Date("2026-12-04T10:00:00.000Z");
 const EXPIRES = new Date("2026-12-11T10:00:00.000Z");
@@ -306,17 +311,33 @@ describe("applyUnban", () => {
   });
 });
 
+describe("applyRole", () => {
+  it("returns applied without an onApplied callback when it updated exactly one row", async () => {
+    const applied = await applyRole({
+      userId: "u1",
+      role: "admin",
+      readRole: "user",
+      now: NOW,
+      actorIsSuperadmin: true,
+      losesAnAdmin: false,
+    });
+
+    expect(applied).toBe("applied");
+  });
+});
+
 describe("purgeSessions", () => {
   it("deletes every session of the user", async () => {
     await expect(purgeSessions("u1")).resolves.toBeUndefined();
 
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-    });
+    expect([
+      ...mockTx.session.deleteMany.mock.calls,
+      ...mockPrisma.session.deleteMany.mock.calls,
+    ]).toEqual([[{ where: { userId: "u1" } }]]);
   });
 
   it("propagates a failing delete", async () => {
+    mockTx.session.deleteMany.mockRejectedValue(new Error("db down"));
     mockPrisma.session.deleteMany.mockRejectedValue(new Error("db down"));
 
     await expect(purgeSessions("u1")).rejects.toThrow("db down");

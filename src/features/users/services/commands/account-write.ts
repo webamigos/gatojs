@@ -10,6 +10,8 @@ type TransactionClient = Parameters<
   Parameters<typeof prisma.$transaction>[0]
 >[0];
 
+type OnApplied = (tx: TransactionClient) => Promise<void>;
+
 export async function deleteUserOfFailedSignup(
   tx: TransactionClient,
   userId: string,
@@ -26,6 +28,7 @@ export async function applyBan(input: {
   now: Date;
   actorIsSuperadmin: boolean;
   targetIsGlobalAdmin: boolean;
+  onApplied?: OnApplied;
 }): Promise<BanOutcome> {
   return prisma.$transaction(async (tx) => {
     await lockAdminSet(tx);
@@ -56,30 +59,45 @@ export async function applyBan(input: {
         banExpires: input.banExpires,
       },
     });
-    if (count === 1) {
-      await tx.session.deleteMany({ where: { userId: input.userId } });
+    if (count !== 1) {
+      return "lost-write";
     }
-    return count === 1 ? "applied" : "lost-write";
+    await tx.session.deleteMany({ where: { userId: input.userId } });
+    await input.onApplied?.(tx);
+    return "applied";
   });
 }
 
 export async function applyUnban(input: {
   userId: string;
   now: Date;
+  onApplied?: OnApplied;
 }): Promise<boolean> {
-  const { count } = await prisma.user.updateMany({
-    where: {
-      id: input.userId,
-      banned: true,
-      OR: [{ banExpires: null }, { banExpires: { gte: input.now } }],
-    },
-    data: { banned: false, banReason: null, banExpires: null },
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: {
+        id: input.userId,
+        banned: true,
+        OR: [{ banExpires: null }, { banExpires: { gte: input.now } }],
+      },
+      data: { banned: false, banReason: null, banExpires: null },
+    });
+    if (count !== 1) {
+      return false;
+    }
+    await input.onApplied?.(tx);
+    return true;
   });
-  return count === 1;
 }
 
-export async function purgeSessions(userId: string): Promise<void> {
-  await prisma.session.deleteMany({ where: { userId } });
+export async function purgeSessions(
+  userId: string,
+  onApplied?: OnApplied,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.session.deleteMany({ where: { userId } });
+    await onApplied?.(tx);
+  });
 }
 
 export type RoleOutcome = "applied" | "lost-write" | "last-admin";
@@ -91,6 +109,7 @@ export async function applyRole(input: {
   now: Date;
   actorIsSuperadmin: boolean;
   losesAnAdmin: boolean;
+  onApplied?: OnApplied;
 }): Promise<RoleOutcome> {
   return prisma.$transaction(async (tx) => {
     await lockAdminSet(tx);
@@ -113,10 +132,14 @@ export async function applyRole(input: {
       },
       data: { role: input.role },
     });
-    if (count === 1 && input.role !== input.readRole) {
+    if (count !== 1) {
+      return "lost-write";
+    }
+    if (input.role !== input.readRole) {
       await tx.session.deleteMany({ where: { userId: input.userId } });
     }
-    return count === 1 ? "applied" : "lost-write";
+    await input.onApplied?.(tx);
+    return "applied";
   });
 }
 
@@ -138,6 +161,7 @@ interface RemoveInput {
   now: Date;
   actorIsSuperadmin: boolean;
   targetIsGlobalAdmin: boolean;
+  onApplied?: OnApplied;
 }
 
 class RemoveLostWrite extends Error {
@@ -189,6 +213,7 @@ async function removeInTransaction(
       // WHY: throwing rolls back the session purge when the compare-and-set lost
       throw new RemoveLostWrite();
     }
+    await input.onApplied?.(tx);
     return {
       outcome: "applied",
       organizationIds: memberships.map((member) => member.organizationId),

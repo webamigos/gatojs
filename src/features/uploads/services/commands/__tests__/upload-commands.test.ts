@@ -97,10 +97,24 @@ vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   trackAudit: (event: unknown) => mockTrackAudit(event),
 }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
-vi.mock("@/features/storage/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/storage/api")>()),
-  deleteObject: mockDeleteObject,
+const { scopeCheck } = vi.hoisted(() => ({
+  scopeCheck: { failure: null as Error | null },
 }));
+
+vi.mock("@/features/storage/api", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/storage/api")>();
+  return {
+    ...actual,
+    deleteObject: mockDeleteObject,
+    assertKeyInScope: (...args: Parameters<typeof actual.assertKeyInScope>) => {
+      if (scopeCheck.failure !== null) {
+        throw scopeCheck.failure;
+      }
+      actual.assertKeyInScope(...args);
+    },
+  };
+});
 vi.mock("next-intl/server", async () => {
   const { createUploadsIntlMock } = await import("./uploads-intl-fixture");
   return createUploadsIntlMock(intlState);
@@ -234,6 +248,7 @@ beforeEach(() => {
 beforeEach(() => {
   hookStore.entries.length = 0;
   emittedEvents.length = 0;
+  scopeCheck.failure = null;
 });
 
 describe("deleteUploadCommand", () => {
@@ -465,6 +480,34 @@ describe("deleteUploadCommand", () => {
       );
     },
   );
+
+  it("an unexpected error from the scope check is not reported as a rejected key and deletes nothing", async () => {
+    const unexpected = new Error("scope check crashed");
+    scopeCheck.failure = unexpected;
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
+    expect(mockDeleteObject).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+    expect(emittedEvents).toEqual([]);
+    expect(mockLogger.error.mock.calls).toStrictEqual([
+      ["uploads.delete-failed", { err: unexpected }],
+    ]);
+  });
+
+  it("a DomainError from the scope check reaches the caller with its own code", async () => {
+    scopeCheck.failure = new DomainError("uploads.delete-denied", {
+      code: "uploads.delete-denied",
+    });
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
 
   it("reports the rejected key failure as uploads.delete-failed in English", async () => {
     intlState.locale = "en";

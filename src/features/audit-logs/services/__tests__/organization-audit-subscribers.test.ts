@@ -46,21 +46,16 @@ beforeEach(() => {
 });
 
 describe("organizationAuditSubscribers: subscriptions", () => {
-  it("subscribes to exactly the organization events, the suspension events, users.removed and the two impersonation events", () => {
+  it("subscribes to exactly the organization events, the invitation events and the two impersonation events", () => {
     expect(Object.keys(organizationAuditSubscribers).sort()).toEqual([
       "organizations.member-removed",
       "organizations.member-role-changed",
       "organizations.timezone-changed",
-      "users.banned",
       "users.impersonation-started",
       "users.impersonation-stopped",
       "users.invitation-accepted",
       "users.invitation-canceled",
       "users.invited",
-      "users.password-reset-sent",
-      "users.removed",
-      "users.sessions-revoked",
-      "users.unbanned",
     ]);
   });
 
@@ -437,7 +432,6 @@ describe("organizationAuditSubscribers: impersonation attribution", () => {
       "organizations.timezone-changed",
       { previous: null, timezone: "Europe/Warsaw" },
     ],
-    ["users.removed", { userId: "u-m", email: "m@a.example" }],
   ])(
     "%s carries impersonatedBy into the audit entry",
     async (name, payload) => {

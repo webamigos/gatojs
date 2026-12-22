@@ -96,6 +96,15 @@ describe("types of user events", () => {
 
   it("EventOf resolves to the envelope of the event's scope", () => {
     expectTypeOf<EventOf<"users.role-changed">>().toExtend<UserDomainEvent>();
+    expectTypeOf<EventOf<"users.banned">>().toExtend<UserDomainEvent>();
+    expectTypeOf<EventOf<"users.unbanned">>().toExtend<UserDomainEvent>();
+    expectTypeOf<EventOf<"users.removed">>().toExtend<UserDomainEvent>();
+    expectTypeOf<
+      EventOf<"users.sessions-revoked">
+    >().toExtend<UserDomainEvent>();
+    expectTypeOf<
+      EventOf<"users.password-reset-sent">
+    >().toExtend<UserDomainEvent>();
     expectTypeOf<EventOf<"organizations.created">>().toExtend<DomainEvent>();
     expectTypeOf<AnyDomainEvent>().toEqualTypeOf<
       DomainEvent | UserDomainEvent

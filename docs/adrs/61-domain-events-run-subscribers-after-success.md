@@ -87,7 +87,7 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 
 ## Amendment (user suspension, 2026-12-06)
 
-- Core declares four events, emitted by the `users` commands after the transaction commits: `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` `{ userId }` and `users.sessions-revoked` `{ userId }`. No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
+- Core declares four events, emitted by the `users` commands. The ban, unban and revoke-sessions commands enqueue in their write's transaction; `users.send-password-reset` has no write of its own and emits after the mail is sent (see "Amendment: transactional emit"): `users.banned` `{ userId, reason, expiresAt }`, `users.unbanned` `{ userId }`, `users.password-reset-sent` `{ userId }` and `users.sessions-revoked` `{ userId }`. No payload carries an email, name or IP. A lapsed ban emits nothing (ADR-82).
 
 ## Amendment: transactional emit
 
@@ -102,5 +102,5 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - **Dev console:** an event emitted with `tx` is recorded once, after `afterCommit` or when an insert fails. An event whose transaction rolled back later leaves no event entry.
 - **Converted commands:** `api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete` and `organizations.update-timezone`. `uploads.delete` now deletes the storage object after the commit: the worst case is an orphaned object, logged with its key, never a row pointing to a deleted object.
 - **Limitation, the better-auth edge:** events emitted from `after` hooks or callbacks (`src/shared/lib/auth/events-plugin.ts`, `user-create-hooks.ts`, `impersonation-emit.ts`, and the planned `account.profile-updated` and `account.password-changed`) follow a write better-auth has already committed, so there is no `tx` to pass. A crash between that commit and the outbox insert still loses the queued job. `users.invite` has the same limitation: its events follow `auth.api.signUpEmail`. Closing it needs better-auth transaction hooks.
-- **Not converted by choice:** `createOrganizationWithOwnerCommand`, the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. The admin `users.*` commands follow in task T3 of the plan.
+- **Not converted by choice:** `createOrganizationWithOwnerCommand`, the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. Since task T3 of the plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`, `users.set-role` and the `admin:remove` script enqueue in their write's transaction. `users.send-password-reset` has no write of its own to join, so it keeps the gap.
 - This is not the rejected `in-transaction` mode: only the outbox insert joins the transaction, no subscriber code decides whether the operation succeeds, and only an emitter that owns its transaction can pass `tx`.

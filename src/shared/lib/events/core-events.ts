@@ -54,23 +54,33 @@ export const coreEvents = defineEvents({
   "users.invitation-canceled": z.object({
     invitationId: z.string(),
   }),
-  "users.banned": z.object({
-    userId: z.string(),
-    reason: z.string(),
-    expiresAt: z.string().nullable(),
-  }),
-  "users.unbanned": z.object({
-    userId: z.string(),
-  }),
-  "users.password-reset-sent": z.object({
-    userId: z.string(),
-  }),
-  "users.sessions-revoked": z.object({
-    userId: z.string(),
-  }),
-  "users.removed": z.object({
-    userId: z.string(),
-  }),
+  "users.banned": userEvent(
+    z.object({
+      userId: z.string(),
+      reason: z.string(),
+      expiresAt: z.string().nullable(),
+    }),
+  ),
+  "users.unbanned": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.password-reset-sent": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.sessions-revoked": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.removed": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
   "users.role-changed": userEvent(
     z.object({
       userId: z.string(),

@@ -17,10 +17,26 @@ describe("core user events", () => {
     ["account.profile-updated", ["fields", "userId"]],
     ["account.password-changed", ["method", "otherSessionsRevoked", "userId"]],
     ["users.role-changed", ["previousRole", "role", "userId"]],
+    ["users.banned", ["expiresAt", "reason", "userId"]],
+    ["users.unbanned", ["userId"]],
+    ["users.removed", ["userId"]],
+    ["users.sessions-revoked", ["userId"]],
+    ["users.password-reset-sent", ["userId"]],
   ])("%s is user-scoped and declares exactly %j", (name, keys) => {
     expect(declared).toHaveProperty([name]);
     expect(isUserEventSchema(declared[name])).toBe(true);
     expect(Object.keys(declared[name].shape).sort()).toEqual(keys);
+  });
+
+  it.each([
+    "users.invited",
+    "users.invitation-accepted",
+    "users.invitation-canceled",
+    "users.impersonation-started",
+    "users.impersonation-stopped",
+  ])("%s stays an organization event", (name) => {
+    expect(declared).toHaveProperty([name]);
+    expect(isUserEventSchema(declared[name])).toBe(false);
   });
 
   it.each([

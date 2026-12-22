@@ -4,6 +4,8 @@ import { createEnv } from "@gatojs/env";
 import { vi } from "vitest";
 import { z } from "zod";
 import type { JobRuntime } from "@/shared/lib/jobs/runtime";
+import type { AuditSink } from "@/shared/lib/audit";
+import type { JobScope } from "@/shared/lib/jobs/define-jobs";
 import { prisma } from "@/shared/lib/prisma";
 import type { EventMap } from "../define-events";
 
@@ -55,6 +57,8 @@ export function queuedProbeRegistry(input: {
   declared: EventMap;
   subscribedTo: readonly string[];
   subjectField: string;
+  jobScope?: JobScope;
+  auditSinks?: readonly AuditSink[];
 }) {
   const subscribersOf = (event: string) => [
     {
@@ -77,7 +81,7 @@ export function queuedProbeRegistry(input: {
     gatoConfig: {},
     env: createEnv([]),
     authPlugins: [],
-    auditSinks: [],
+    auditSinks: input.auditSinks ?? [],
     logSinks: [],
     signupFieldDefinitions: [],
     signupHandlers: [],
@@ -91,7 +95,7 @@ export function queuedProbeRegistry(input: {
         module: "probe",
         value: {
           "probe.record": {
-            scope: "organization",
+            scope: input.jobScope ?? "organization",
             payload: z.object({ subject: z.string() }),
             run: () => undefined,
           },

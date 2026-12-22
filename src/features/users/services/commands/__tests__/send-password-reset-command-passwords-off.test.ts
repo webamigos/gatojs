@@ -13,6 +13,7 @@ const {
   authOptions,
   emitted,
   rawEmits,
+  audited,
   settings,
 } = vi.hoisted(() => ({
   mockPrisma: {
@@ -30,6 +31,7 @@ const {
   authOptions: { secondaryStorage: undefined as unknown },
   emitted: [] as unknown[],
   rawEmits: [] as { name: string; payload: unknown }[],
+  audited: [] as { action: string }[],
   settings: { auth: {} as Record<string, unknown> },
 }));
 
@@ -82,7 +84,11 @@ vi.mock("@/server-registry.generated", () => ({
   moduleMailTransports: [],
   mailTransportDescriptors: [],
   gatoConfig: settings,
-  auditSinks: [],
+  auditSinks: [
+    async (entry: { action: string }) => {
+      audited.push(entry);
+    },
+  ],
   moduleCommandHooks: [],
   moduleEvents: [],
   moduleSubscribers: [
@@ -146,6 +152,7 @@ function expectNothingHappened() {
   expect(mockPrisma.verification.create).not.toHaveBeenCalled();
   expect(rawEmits).toEqual([]);
   expect(emitted).toEqual([]);
+  expect(audited).toEqual([]);
   expect(mockRevalidatePath).not.toHaveBeenCalled();
 }
 
@@ -153,6 +160,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   emitted.length = 0;
   rawEmits.length = 0;
+  audited.length = 0;
   settings.auth = { magicLink: true, password: { enabled: false } };
   authOptions.secondaryStorage = undefined;
   translationState.locale = "pl";
@@ -180,7 +188,7 @@ const DISABLED = {
 
 describe("users.send-password-reset with passwords turned off", () => {
   it.each(LOCALES)(
-    "an admin is refused in %s: no link, no mail, no event",
+    "an admin is refused in %s: no link, no mail, no event, no audit entry",
     async (locale) => {
       translationState.locale = locale;
 
@@ -241,5 +249,8 @@ describe("users.send-password-reset with passwords on", () => {
     expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockSendMail).toHaveBeenCalledTimes(1);
     expect(emitted).toHaveLength(1);
+    expect(audited.map(({ action }) => action)).toEqual([
+      "user.password_reset_sent",
+    ]);
   });
 });

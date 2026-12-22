@@ -1,36 +1,41 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-const { domainEvents } = vi.hoisted(() => ({
-  domainEvents: [] as unknown[],
-}));
+const { audited } = vi.hoisted(() => ({ audited: [] as unknown[] }));
 
-vi.mock("@/server-registry.generated", async () => ({
-  signupFieldDefinitions: [],
-  signupHandlers: [],
-  gatoConfig: {},
-  env: (await import("@gatojs/env")).createEnv([]),
-  authPlugins: [],
-  auditSinks: [],
-  moduleCommandHooks: [],
-  moduleEvents: [],
-  moduleSubscribers: [
-    {
-      module: "probe",
-      value: {
-        "users.removed": {
-          id: "probe.removed",
-          run: (event: unknown) => {
-            domainEvents.push(event);
-          },
-        },
+vi.mock("@/server-registry.generated", async () => {
+  const { queuedProbeRegistry } =
+    await import("@/shared/lib/events/__tests__/queued-probe-registry");
+  return queuedProbeRegistry({
+    module: "users",
+    declared: {},
+    subscribedTo: ["users.removed"],
+    subjectField: "userId",
+    jobScope: "system",
+    auditSinks: [
+      async (entry) => {
+        audited.push(entry);
       },
-    },
-  ],
-}));
+    ],
+  });
+});
 
+import {
+  clearOutbox,
+  jobsInstalled,
+  outboxRows,
+  queuedProbe,
+} from "@/shared/lib/events/__tests__/queued-probe-registry";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -86,11 +91,18 @@ async function banForever(email: string): Promise<void> {
 }
 
 beforeEach(async () => {
-  domainEvents.length = 0;
+  audited.length = 0;
+  queuedProbe.reset();
+  if (jobsInstalled) {
+    await clearOutbox();
+  }
   await resetDatabase();
 });
 
 afterAll(async () => {
+  if (jobsInstalled) {
+    await clearOutbox();
+  }
   await prisma.$disconnect();
 });
 
@@ -252,47 +264,184 @@ describe("admin:remove confirmation prompt", () => {
   });
 });
 
-describe("adminRemove event", () => {
-  it("emits users.removed with the removed user id and no actor", async () => {
-    const owner = await createUser({ email: "owner@example.com" });
-    const leaving = await createUser({ email: "leaving@example.com" });
-    const org = await createOrganization({
-      name: "Acme",
-      createdAt: new Date(0),
-      members: [
-        { userId: owner.id, role: "owner" },
-        { userId: leaving.id, role: "member" },
-      ],
-    });
+async function createLeavingMember() {
+  const owner = await createUser({ email: "owner@example.com" });
+  const leaving = await createUser({ email: "leaving@example.com" });
+  const members = [
+    { userId: owner.id, role: "owner" as const },
+    { userId: leaving.id, role: "member" as const },
+  ];
+  const acme = await createOrganization({
+    name: "Acme",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    members,
+  });
+  const globex = await createOrganization({
+    name: "Globex",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members,
+  });
+  await createSession({ userId: leaving.id, activeOrganizationId: acme.id });
+  return { leaving, acme, globex };
+}
 
-    await adminRemove({
-      email: "leaving@example.com",
-      yes: true,
-      confirm: async () => false,
-    });
+async function accountOf(userId: string) {
+  return {
+    users: await prisma.user.count({ where: { id: userId } }),
+    memberships: await prisma.member.count({ where: { userId } }),
+    sessions: await prisma.session.count({ where: { userId } }),
+  };
+}
 
-    expect(domainEvents).toEqual([
+function removeByEmail(email: string): Promise<void> {
+  return adminRemove({ email, yes: true, confirm: async () => false });
+}
+
+describe.skipIf(!jobsInstalled)("adminRemove event", () => {
+  it("commits one outbox row with the removal, delivers one user-scoped users.removed and audits both organizations", async () => {
+    const { leaving, acme, globex } = await createLeavingMember();
+
+    await removeByEmail("leaving@example.com");
+
+    expect(await accountOf(leaving.id)).toEqual({
+      users: 0,
+      memberships: 0,
+      sessions: 0,
+    });
+    expect(await outboxRows()).toEqual([
+      {
+        organizationId: null,
+        payload: { subject: leaving.id },
+        transaction: expect.stringMatching(/^[0-9]+$/),
+      },
+    ]);
+    expect(queuedProbe.delivered).toEqual([
       {
         name: "users.removed",
-        scope: "organization",
-        organizationId: org.id,
+        scope: "user",
+        organizationId: null,
         actorUserId: null,
         serviceMode: false,
         impersonatedBy: null,
         payload: { userId: leaving.id },
       },
     ]);
+    expect(audited).toHaveLength(2);
+    expect(audited).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          organizationId: acme.id,
+          actorUserId: null,
+          action: "user.removed",
+          entityId: leaving.id,
+        }),
+        expect.objectContaining({
+          organizationId: globex.id,
+          actorUserId: null,
+          action: "user.removed",
+          entityId: leaving.id,
+        }),
+      ]),
+    );
   });
 
-  it("emits nothing when the removal is refused", async () => {
+  it("a failure after the outbox insert keeps the user, memberships and session and leaves no outbox row, event or audit entry", async () => {
+    const { leaving } = await createLeavingMember();
+    queuedProbe.failAfterInsert = true;
+
+    await expect(removeByEmail("leaving@example.com")).rejects.toThrow(
+      "failed after the outbox insert",
+    );
+
+    expect(queuedProbe.inserted).toBe(1);
+    expect(await accountOf(leaving.id)).toEqual({
+      users: 1,
+      memberships: 2,
+      sessions: 1,
+    });
+    expect(await outboxRows()).toEqual([]);
+    expect(queuedProbe.delivered).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it("leaves no outbox row, event or audit entry when the last administrator is refused", async () => {
     await createUser({ email: "only@example.com", role: "admin" });
-    await expect(
-      adminRemove({
-        email: "only@example.com",
-        yes: true,
-        confirm: async () => false,
-      }),
-    ).rejects.toThrow(LAST_ADMIN_TEXT);
-    expect(domainEvents).toEqual([]);
+
+    await expect(removeByEmail("only@example.com")).rejects.toThrow(
+      LAST_ADMIN_TEXT,
+    );
+
+    expect(await userExists("only@example.com")).toBe(true);
+    expect(await outboxRows()).toEqual([]);
+    expect(queuedProbe.delivered).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it("leaves no outbox row, event or audit entry when the sole owner is refused", async () => {
+    await createLeavingMember();
+
+    await expect(removeByEmail("owner@example.com")).rejects.toThrow(
+      LAST_OWNER_TEXT,
+    );
+
+    expect(await userExists("owner@example.com")).toBe(true);
+    expect(await outboxRows()).toEqual([]);
+    expect(queuedProbe.delivered).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it("leaves no outbox row, event or audit entry for an unknown user", async () => {
+    await expect(removeByEmail("ghost@example.com")).rejects.toThrow(
+      "No user with email ghost@example.com",
+    );
+
+    expect(await outboxRows()).toEqual([]);
+    expect(queuedProbe.delivered).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+});
+
+describe.skipIf(!jobsInstalled)("admin:remove with a failing enqueue", () => {
+  const originalArgv = process.argv;
+
+  afterEach(() => {
+    process.argv = originalArgv;
+    vi.restoreAllMocks();
+  });
+
+  it("prints the error, exits 1 without 'Removed <email>' and keeps the user", async () => {
+    const { leaving } = await createLeavingMember();
+    queuedProbe.failAfterInsert = true;
+    const printed: unknown[] = [];
+    const outcomes: unknown[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      outcomes.push(line);
+    });
+    vi.spyOn(console, "error").mockImplementation((line: unknown) => {
+      printed.push(line);
+    });
+    vi.spyOn(process, "exit").mockImplementation(((code: unknown) => {
+      outcomes.push(`exit ${String(code)}`);
+    }) as typeof process.exit);
+    process.argv = [
+      "node",
+      "scripts/admin-remove.ts",
+      "--email",
+      "leaving@example.com",
+      "--yes",
+    ];
+
+    await import("../admin-remove");
+    await vi.waitFor(() => expect(outcomes).toHaveLength(1), {
+      timeout: 10_000,
+    });
+
+    expect(outcomes).toEqual(["exit 1"]);
+    expect(printed).toEqual(["failed after the outbox insert"]);
+    expect(await accountOf(leaving.id)).toEqual({
+      users: 1,
+      memberships: 2,
+      sessions: 1,
+    });
   });
 });
