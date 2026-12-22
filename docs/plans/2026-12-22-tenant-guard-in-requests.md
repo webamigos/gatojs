@@ -184,6 +184,31 @@ Fixture: `SCOPE_DATA_MODEL` plus `Customer` (`organizationId`, `invoices` list),
 22. `authTenantScopeExtension` in the scope: `member.findMany({ where: { userId: "u-1" } })` -> runs; `invoice.findMany({})` -> refused with the text of behavior 2; in a job scope -> refused by the job rules.
 23. Two copies of the module (`vi.resetModules()` between imports, as in `tenant-scope-shared-store.test.ts`): a scope set through one copy is seen by the guard of the other.
 
+Added after the test review (2026-12-22):
+
+24. A negated relation filter on an organization is refused, also with the scope's own id, because it means "every other organization": `customer: { NOT: { organizationId: "org-a" } }`, `customer: { isNot: { organizationId: "org-a" } }`, `NOT: { customer: { organizationId: "org-a" } }` next to `organizationId: "org-a"` -> each refused. `NOT: { customer: { name: "Acme" } }` -> runs. `invoices: { none: { organizationId: "org-a" } }` on a `customer` of `org-a` -> runs.
+25. `customer: { OR: [{ organizationId: "org-a" }, { name: "x" }] }` next to `organizationId: "org-a"` -> runs: a relation filter without an organization passes too. With `"org-b"` in it -> refused.
+26. A job scope of `org-b` entered inside a request scope of `org-a` follows the job rules for `org-b`; after it the request scope of `org-a` holds again.
+27. `lockForOrganization(tx, "org-a", name)` in the request scope of `org-a` runs without an exit; for `"org-b"` it is refused. The ADR (T7) names it as the second exception for raw SQL, and T3 adds no exit where the code already uses it.
+
+Added after the security review (2026-12-22). Behaviors 28, 29 and 32 are request rules only; the job rules change only as in behavior 34.
+
+28. An organization's lists need no filter only on the query's root row, pinned to the scope's own `id`, and only when the listed model has one relation to `Organization`. An organization reached through a relation, and a model with two relations to `Organization`, need a pinned `where`: `invoice` -> `customer` -> `organization: { select: { members: true } }`, `partnerLink` -> `partner: { include: { members: true } }` and `organization.findUnique` of `org-a` with `include: { partnerOf: true }` -> each refused; each with `where: { organizationId: "org-a" }` on the list -> runs. `organization.findUnique` of `org-a` with `include: { members: true }` -> runs.
+29. A nested `connect`, `create` or `connectOrCreate` that can detach an existing organization row through a one-to-one relation is refused, like `set`. From a row without an organization: `user.update` (also the update of an `upsert`) with `data: { profile: { connect: { id: "p-1", organizationId: "org-a" } } }` -> refused; the same in `user.create` -> runs. From the row with the foreign key: `profile.create` or `profile.update` with `user: { connect: { id: "u-1" } }` or `connectOrCreate` -> refused, because Prisma first clears `userId` on the profile that has it, also one of `org-b` (checked on Postgres with Prisma 7.10.1); `userId: "u-1"` -> runs, because the unique key refuses a taken user. One-to-many relations, and one-to-one relations between two organization models, keep their rules.
+30. `$queryRawTyped` is refused in a request scope and in a job scope with the texts of `$queryRaw`; inside an exit and without a scope -> runs.
+31. Comments are removed before the schema text is read, so a field in a comment counts for nothing. A comment sign inside a string, such as `@default("/*")`, starts no comment.
+32. `every`, `some`, `none`, `is` and `isNot` in a relation filter are operators, also when the target model has a field with that name.
+
+Added after the second security review (2026-12-22). They narrow behaviors 28, 29 and 32.
+
+33. A relation to `Organization` is the organization's own only when its foreign key is exactly `[organizationId]`. Another key, a key of two fields, a many-to-many relation and a relation the schema text does not describe do not count. This is added to the relation count of behavior 28 and holds for reads and writes, from both sides. `organization.findUnique` of `org-a` with `include: { referrals: true }`, where `partnerId` is the model's only relation to `Organization` -> refused; with `where: { organizationId: "org-a" }` on the list -> runs. `organization.update` of `org-a` with `referrals: { set: [] }`, a many-to-many `labels: { set: [] }`, or a one-to-one `heldSlot` (key `holderId`) with `connect`, `create` or `connectOrCreate`, and `slot.update` with `holder: { connect: { id: "org-a" } }` -> refused, also for own rows, because the row that loses the key can belong to `org-b`. The same writes through `organizationId` (`members: { set: [...] }`, a one-to-one `dataKey`), and `connect` or `create` of an own row in a list by another key -> run.
+34. Job rules (accepted by the owner): in a job, the lists and one-to-one relations of models with `organizationId` below an organization reached by a key other than `organizationId` are refused without a pinned `where`, and so are an own organization's list or one-to-one relation by another key, and the writes of behavior 33. `partnerLink` with `partner: { include: { members: true } }` and `organization.findUnique` of `org-a` with `include: { partnerOf: true }` -> refused. The organization alone stays readable, as in a request: `partnerLink` with `include: { partner: true }`, and a `create` that selects `partner.name` -> run. Everything else in jobs stays: `customer` -> `organization` -> `members` of the job's organization, and `organization` -> `links` by `organizationId` next to a second relation -> run. A list of a model without `organizationId` below another organization still runs, in a request and in a job: the child-table limit of D9.
+35. A relation field named `some`, `every`, `none`, `is` or `isNot` makes a filter ambiguous, so both readings are checked: `operator: { some: { id: "org-b" } }`, where `some` is a relation of `Operator` to `Organization` -> refused; with `"org-a"` -> runs. On a list relation they are always operators: `someOf: { some: { id: "x" } }` -> runs.
+36. A relation the schema text does not describe is unknown and refused, also a field named `undefined` and a relation to `Organization`. In a request a list of organizations (`label` -> `organizations`) needs `where: { id: "org-a" }` (spec D4.2); only a to-one relation to `Organization` needs no filter.
+37. Behavior 33 also holds when the key of a one-to-one relation is on `Organization`, because the row that loses it is another organization. With `mainSlotId` unique on `Organization`: `slot.update` with `mainOf: { connect: { id: "org-a" } }`, and `organization.update` of `org-a` with `mainSlot` and `connect` or `connectOrCreate` of an own slot -> refused in requests and jobs; `mainSlot: { create: … }` of an own slot, a new slot that connects `mainOf`, and the same writes when the key is not unique (a list on the other side) -> run. A self relation is never its own other side: with `parentId` unique, `parent: { connect: { id: "org-a" } }` -> refused, in any order of the fields.
+
+Accepted limits, to name in the ADR (T7): `orderBy` on a relation `_count` can count rows of every organization, which reveals an order and no rows; `user.delete` cascades to the user's memberships in every organization; a list of a model without `organizationId` below another organization runs (D9); in a job, `profile.update` with `user: { connect: … }` through a one-to-one relation still clears `userId` on the profile of another organization, because behavior 29 is a request rule. A model whose `organizationId` is a foreign key to a model other than Organization, itself without an `organizationId`, can have a row moved to another organization by connecting that relation; no GatoJS model has such a key.
+
 ### Mutations to kill
 
 - Request scope read before the job scope -> behavior 19.
@@ -196,6 +221,15 @@ Fixture: `SCOPE_DATA_MODEL` plus `Customer` (`organizationId`, `invoices` list),
 - Comparison with the active organization removed -> behavior 16.
 - Readers replaced by a single slot -> behavior 17.
 - `fn` returned without `await` inside `run()` -> behavior 18.
+- An organization's lists open below the root row, or for a model with two relations to `Organization` -> behavior 28.
+- One-to-one `connect`, `create` or `connectOrCreate` allowed in an update, or refused in a create or for a list -> behavior 29.
+- The `$queryRawTyped` hook removed -> behavior 30.
+- A field name looked up before the relation operator -> behavior 32.
+- The key of a relation to `Organization` ignored, compared by a part of its name, or an unknown key taken as own -> behaviors 33, 34.
+- The writes of behavior 33 checked only in a request, or every job write checked like a request -> behavior 34.
+- Only one reading of an ambiguous filter checked -> behavior 35.
+- The key of a one-to-one relation looked at on one side only, or a self relation taken as its own other side -> behavior 37.
+- `=== true` or `=== false` on a fact from the schema text replaced by `!== false` or `!== true` -> behavior 36.
 
 Done when: behaviors pass, existing tests in `src/shared/lib/tenant-scope/__tests__/` pass (the fake client in `tenant-scope-extension.test.ts` may gain a schema text; no expectation changes), and `worker-graph-stays-next-free` passes.
 
@@ -235,6 +269,13 @@ Seams:
 9. Dev console: behavior 3 records `{ model: "Member", operation: "findMany", outcome: "warned", reason: "outside-request-organization" }` every time, also when the log line is skipped. The Database tab shows the badge `warning` (en) and `ostrzeżenie` (pl) with tone `default`; the refused count does not include it.
 10. `readCallSite` for a location `{ fileName: "/app/src/x.ts", lineNumber: 7, columnNumber: 3 }` -> `"/app/src/x.ts:7"`; for `undefined`, for `getLocation` returning `null` and for one that throws -> `null`.
 11. The repository's `src/gato.config.ts` exports `{ security: { requestTenantGuard: "error" } }` (runs only when `gato/gato.json` exists, as today).
+
+Settled while the tests were written (2026-12-22):
+
+- `readCallSite` gives `null` when the file name starts with `node:`. Prisma records `node:internal/process/task_queues` for raw SQL, which says nothing about the caller.
+- `lockForOrganization` for another organization in `"warn"` mode follows the raw SQL rule: it runs with one `raw-query-in-request` warning. In a job it stays refused.
+- The set of reported warnings lives under a `Symbol.for` key that starts with `gatojs.`, like the other stores. The tests clear those keys.
+- `requestTenantGuard: null` (cast) gives `"error"`, and `securityProblems` reports `security.requestTenantGuard: must be "warn" or "error": null`.
 
 ### Mutations to kill
 
@@ -337,6 +378,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/shared/lib/commands/run-command.ts`, `executeInOrganization` (`:375`): everything after the `permission` step (hooks, the `organization` step, `run`, event delivery) runs in `runInRequestOrganization(context, …)`. `executeSelf` does not change. The names and order of trace steps do not change.
+- Integration tests that replace `@/gato.config` (review of T2, M1): 28 of the 29 files do not set `requestTenantGuard`, so they would run in `"warn"` and hide a refusal from behavior 8. The test-writer sets `security: { requestTenantGuard: "error" }` in them and adds a test that fails when an integration test replaces the config without stating the mode.
 
 ### Behaviors
 

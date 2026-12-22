@@ -5,4 +5,5 @@ export default defineGatoConfig({
     socialProviders: [{ id: "google" }, { id: "github" }],
     magicLink: true,
   },
+  security: { requestTenantGuard: "error" },
 });

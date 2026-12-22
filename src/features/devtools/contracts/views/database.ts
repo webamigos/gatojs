@@ -17,7 +17,7 @@ import {
 } from "./entry-data";
 
 export type DatabaseBadge =
-  "possible-n-plus-one" | "slow" | "refused" | "bypass";
+  "possible-n-plus-one" | "slow" | "refused" | "bypass" | "warned";
 
 export interface DatabaseRow {
   seq: number;

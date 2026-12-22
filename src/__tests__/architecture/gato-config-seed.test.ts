@@ -14,11 +14,16 @@ describe("src/gato.config.ts seed", () => {
     expect(fs.existsSync(path.join(repoRoot, "src/gato.config.ts"))).toBe(true);
   });
 
-  it.runIf(hasGato)("exports an empty config by default", async () => {
-    const seed = (await import("@/gato.config")) as { default: unknown };
+  it.runIf(hasGato)(
+    "sets only the strict tenant guard by default",
+    async () => {
+      const seed = (await import("@/gato.config")) as { default: unknown };
 
-    expect(seed.default).toEqual({});
-  });
+      expect(seed.default).toEqual({
+        security: { requestTenantGuard: "error" },
+      });
+    },
+  );
 
   it.runIf(hasGato)("gato/modules/core.json owns src/gato.config.ts", () => {
     const core = JSON.parse(readText("gato/modules/core.json")) as {

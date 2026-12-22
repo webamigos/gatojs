@@ -1,7 +1,8 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import gatoConfig from "@/gato.config";
 import { Prisma } from "@/generated/prisma/client";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
+import { requestTenantGuardOf } from "@/shared/lib/modules/gato-config-security";
 import { organizationLockIn } from "./organization-lock";
 import { currentOrganizationScope } from "./organization-scope";
 import {
@@ -10,6 +11,13 @@ import {
   isRecord,
   readField,
 } from "./organization-scope-check";
+import { withRelationCardinality } from "./relation-cardinality";
+import { readCallSite, warnOutsideRequest } from "./request-guard-warning";
+import { currentRequestOrganization } from "./request-organization";
+import {
+  currentTenantScopeBypass,
+  runInTenantScopeBypass,
+} from "./tenant-scope-bypass";
 import {
   TenantScopeError,
   isTenantScopeSatisfied,
@@ -19,28 +27,7 @@ import {
 
 const RAW_QUERY_MODEL = "$raw";
 
-interface TenantScopeBypass {
-  reason: string;
-}
-
-const BYPASS_STORE_KEY = Symbol.for("gatojs.tenant-scope.bypass");
-
-type GlobalWithBypassStore = typeof globalThis & { [key: symbol]: unknown };
-
-// WHY: the production server bundles this module into several chunks, and the Prisma client on
-// globalThis runs the guard of the copy that created it, so every copy must share one bypass store.
-function sharedBypassStorage(): AsyncLocalStorage<TenantScopeBypass> {
-  const globalStore = globalThis as GlobalWithBypassStore;
-  const existing = globalStore[BYPASS_STORE_KEY];
-  if (existing instanceof AsyncLocalStorage) {
-    return existing as AsyncLocalStorage<TenantScopeBypass>;
-  }
-  const created = new AsyncLocalStorage<TenantScopeBypass>();
-  globalStore[BYPASS_STORE_KEY] = created;
-  return created;
-}
-
-const bypassStorage = sharedBypassStorage();
+type RequestOrganizationLookup = () => string | undefined;
 
 export async function withoutTenantScope<T>(
   reason: string,
@@ -52,14 +39,13 @@ export async function withoutTenantScope<T>(
   if (currentOrganizationScope() !== undefined) {
     throw new Error("withoutTenantScope is not allowed in an organization job");
   }
-  // WHY: Prisma queries are lazy thenables; awaiting inside run() executes them within the bypass context.
-  return bypassStorage.run({ reason }, async () => await fn());
+  return runInTenantScopeBypass(reason, fn);
 }
 
 function recordTenantScope(
   model: string,
   operation: string,
-  outcome: "refused" | "bypass",
+  outcome: "refused" | "bypass" | "warned",
   reason: string | null,
 ): void {
   devtoolsProbe.record("tenant-scope", () => ({
@@ -80,11 +66,30 @@ function refusal(
   return error;
 }
 
+function refuseOrWarn(
+  model: string,
+  operation: string,
+  rule: TenantScopeViolation,
+  hookParams?: unknown,
+): void {
+  if (requestTenantGuardOf(gatoConfig) === "error") {
+    throw refusal(model, operation, rule);
+  }
+  recordTenantScope(model, operation, "warned", rule);
+  warnOutsideRequest({
+    model,
+    operation,
+    rule,
+    callSite: readCallSite(hookParams),
+  });
+}
+
 interface TenantQueryParams<T> {
   model: string;
   operation: string;
   args: unknown;
   query: (args: unknown) => Promise<T>;
+  hookParams?: unknown;
 }
 
 function guardOrganizationJobQuery<T>(
@@ -107,6 +112,24 @@ function guardOrganizationJobQuery<T>(
   return query(args);
 }
 
+function isWithinRequestOrganization<T>(
+  { model, operation, args }: TenantQueryParams<T>,
+  organizationId: string,
+  dataModel: ScopeDataModel | undefined,
+): boolean {
+  return (
+    dataModel !== undefined &&
+    isModelQueryWithinOrganization(
+      dataModel,
+      model,
+      operation,
+      args,
+      organizationId,
+      "request",
+    )
+  );
+}
+
 export async function guardTenantQuery<T>(
   params: TenantQueryParams<T>,
   isScoped: (model: string) => boolean = isTenantScoped,
@@ -114,16 +137,32 @@ export async function guardTenantQuery<T>(
   // decides, and outside a job only isScoped did.
   hasOrganization?: (model: string) => boolean,
   dataModel?: ScopeDataModel,
+  requestOrganization: RequestOrganizationLookup = currentRequestOrganization,
 ): Promise<T> {
   const organizationId = currentOrganizationScope();
   if (organizationId !== undefined) {
     return guardOrganizationJobQuery(params, organizationId, dataModel);
   }
   const { model, operation, args, query } = params;
-  if (!isScoped(model) || isTenantScopeSatisfied(operation, args)) {
+  const isFiltered =
+    !isScoped(model) || isTenantScopeSatisfied(operation, args);
+  const requested = requestOrganization();
+  if (
+    isFiltered &&
+    requested !== undefined &&
+    !isWithinRequestOrganization(params, requested, dataModel)
+  ) {
+    refuseOrWarn(
+      model,
+      operation,
+      "outside-request-organization",
+      params.hookParams,
+    );
+  }
+  if (isFiltered) {
     return query(args);
   }
-  const bypass = bypassStorage.getStore();
+  const bypass = currentTenantScopeBypass();
   if (bypass === undefined) {
     throw refusal(model, operation);
   }
@@ -140,30 +179,28 @@ export async function guardRawQuery<T>(
   operation: string,
   args: unknown,
   query: (args: unknown) => Promise<T>,
+  requestOrganization: RequestOrganizationLookup = currentRequestOrganization,
 ): Promise<T> {
-  const organizationId = currentOrganizationScope();
+  const jobOrganizationId = currentOrganizationScope();
+  const organizationId = jobOrganizationId ?? requestOrganization();
   if (organizationId === undefined) {
     return query(args);
   }
   const lock = organizationLockIn(operation, args, organizationId);
-  if (lock === null) {
+  if (lock !== null) {
+    return query(lock);
+  }
+  if (jobOrganizationId !== undefined) {
     throw refusal(RAW_QUERY_MODEL, operation, "raw-query-in-job");
   }
-  return query(lock);
+  refuseOrWarn(RAW_QUERY_MODEL, operation, "raw-query-in-request");
+  return query(args);
 }
 
 interface RawQueryHookParams<A, R> {
   operation: string;
   args: A;
   query: (args: A) => Promise<R>;
-}
-
-function guardRawQueryHook<A, R>({
-  operation,
-  args,
-  query,
-}: RawQueryHookParams<A, R>): Promise<R> {
-  return guardRawQuery(operation, args, (nextArgs) => query(nextArgs as A));
 }
 
 export function readScopeDataModel(client: unknown): ScopeDataModel {
@@ -174,30 +211,72 @@ export function readScopeDataModel(client: unknown): ScopeDataModel {
   return models as ScopeDataModel;
 }
 
-export const tenantScopeExtension = Prisma.defineExtension((client) => {
-  const dataModel = readScopeDataModel(client);
-  return client.$extends({
-    name: "tenant-scope",
-    query: {
-      $allModels: {
-        $allOperations({ model, operation, args, query }) {
-          return guardTenantQuery(
-            {
-              model,
-              operation,
-              args,
-              query: (nextArgs) => query(nextArgs as typeof args),
-            },
-            isTenantScoped,
-            undefined,
-            dataModel,
-          );
+function readInlineSchema(client: unknown): string {
+  const schema = readField(readField(client, "_engineConfig"), "inlineSchema");
+  if (typeof schema !== "string") {
+    throw new Error("tenant-scope needs the schema text of the Prisma client");
+  }
+  return schema;
+}
+
+function defineTenantScopeExtension(
+  requestOrganization: RequestOrganizationLookup,
+) {
+  function guardRawQueryHook<A, R>({
+    operation,
+    args,
+    query,
+  }: RawQueryHookParams<A, R>): Promise<R> {
+    return guardRawQuery(
+      operation,
+      args,
+      (nextArgs) => query(nextArgs as A),
+      requestOrganization,
+    );
+  }
+
+  return Prisma.defineExtension((client) => {
+    const dataModel = withRelationCardinality(
+      readScopeDataModel(client),
+      readInlineSchema(client),
+    );
+    return client.$extends({
+      name: "tenant-scope",
+      query: {
+        $allModels: {
+          $allOperations(params) {
+            const { model, operation, args, query } = params;
+            return guardTenantQuery(
+              {
+                model,
+                operation,
+                args,
+                query: (nextArgs) => query(nextArgs as typeof args),
+                hookParams: params,
+              },
+              isTenantScoped,
+              undefined,
+              dataModel,
+              requestOrganization,
+            );
+          },
         },
+        $queryRaw: guardRawQueryHook,
+        $executeRaw: guardRawQueryHook,
+        $queryRawUnsafe: guardRawQueryHook,
+        $executeRawUnsafe: guardRawQueryHook,
+        // WHY: Prisma types this key as never without the typedSql preview feature, although the
+        // client has the method and calls the hook.
+        $queryRawTyped: guardRawQueryHook as never,
       },
-      $queryRaw: guardRawQueryHook,
-      $executeRaw: guardRawQueryHook,
-      $queryRawUnsafe: guardRawQueryHook,
-      $executeRawUnsafe: guardRawQueryHook,
-    },
+    });
   });
-});
+}
+
+export const tenantScopeExtension = defineTenantScopeExtension(
+  currentRequestOrganization,
+);
+
+export const authTenantScopeExtension = defineTenantScopeExtension(
+  () => undefined,
+);
