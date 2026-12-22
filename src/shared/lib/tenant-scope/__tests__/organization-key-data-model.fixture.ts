@@ -21,6 +21,7 @@ export const KEYS_DATA_MODEL: Record<string, { fields: RuntimeField[] }> = {
   Organization: {
     fields: [
       ...strings("id", "name", "region"),
+      ...strings("mainSlotId", "favoriteSlotId", "parentId", "groupId"),
       relation("members", "Member", "MemberToOrganization"),
       relation("customers", "Customer", "CustomerToOrganization"),
       relation("dataKey", "DataKey", "DataKeyToOrganization"),
@@ -38,6 +39,13 @@ export const KEYS_DATA_MODEL: Record<string, { fields: RuntimeField[] }> = {
       relation("noneOf", "Operator", "none"),
       relation("isOf", "Operator", "is"),
       relation("isNotOf", "Operator", "isNot"),
+      relation("mainSlot", "Slot", "mainSlot"),
+      relation("favoriteSlot", "Slot", "favorite"),
+      relation("parent", "Organization", "tree"),
+      relation("child", "Organization", "tree"),
+      relation("group", "Organization", "group"),
+      relation("grouped", "Organization", "group"),
+      relation("memos", "Memo", "MemoToOrganization"),
     ],
   },
   Member: {
@@ -64,6 +72,14 @@ export const KEYS_DATA_MODEL: Record<string, { fields: RuntimeField[] }> = {
       ...strings("id", "organizationId", "holderId"),
       relation("organization", "Organization", "own"),
       relation("holder", "Organization", "holder"),
+      relation("mainOf", "Organization", "mainSlot"),
+      relation("favoriteOf", "Organization", "favorite"),
+    ],
+  },
+  Memo: {
+    fields: [
+      ...strings("id", "keeperId"),
+      relation("keeper", "Organization", "MemoToOrganization"),
     ],
   },
   Perk: {
@@ -179,6 +195,18 @@ const MODEL_TEXTS: readonly string[] = [
   isOf      Operator[]    @relation("is")
   isNotOf   Operator[]    @relation("isNot")
 
+  mainSlotId     String?        @unique
+  favoriteSlotId String?
+  parentId       String?        @unique
+  groupId        String?
+  mainSlot       Slot?          @relation("mainSlot", fields: [mainSlotId], references: [id])
+  favoriteSlot   Slot?          @relation("favorite", fields: [favoriteSlotId], references: [id])
+  parent         Organization?  @relation("tree", fields: [parentId], references: [id])
+  child          Organization?  @relation("tree")
+  group          Organization?  @relation("group", fields: [groupId], references: [id])
+  grouped        Organization[] @relation("group")
+  memos          Memo[]
+
   @@unique([id, region])
 }`,
   `model Member {
@@ -205,6 +233,13 @@ const MODEL_TEXTS: readonly string[] = [
   holderId       String?       @unique
   organization   Organization  @relation("own", fields: [organizationId], references: [id])
   holder         Organization? @relation("holder", fields: [holderId], references: [id])
+  mainOf         Organization? @relation("mainSlot")
+  favoriteOf     Organization[] @relation("favorite")
+}`,
+  `model Memo {
+  id       String       @id
+  keeperId String
+  keeper   Organization @relation(fields: [keeperId], references: [id])
 }`,
   `model Perk {
   id             String        @id
