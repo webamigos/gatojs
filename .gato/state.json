@@ -704,8 +704,7 @@
         ],
         "files": [
           "prisma/schema/webhooks.prisma",
-          "src/features/webhooks/**",
-          "src/app/[locale]/(app)/webhooks/**"
+          "src/features/webhooks/**"
         ],
         "dependencies": {},
         "devDependencies": {},
