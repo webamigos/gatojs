@@ -15,7 +15,6 @@ export function retryDelayMs(input: {
   const {
     attempt,
     schedule = STANDARD_RETRY_SCHEDULE_MS,
-    retryAfterSeconds = 0,
     random = Math.random,
   } = input;
   const scheduledMs = schedule[attempt - 1];
@@ -26,9 +25,10 @@ export function retryDelayMs(input: {
 
   const jitter = (random() * 2 - 1) * JITTER_RATIO;
   const delayMs = Math.round(scheduledMs * (1 + jitter));
+  // WHY: a Retry-After that did not parse is NaN, and Math.max would return NaN for it.
+  const retryAfterSeconds = input.retryAfterSeconds || 0;
   const retryAfterMs =
     Math.min(retryAfterSeconds, MAX_RETRY_AFTER_SECONDS) * 1000;
 
-  // WHY: Math.max would return NaN for an unparsable Retry-After; the comparison keeps the schedule delay.
-  return retryAfterMs > delayMs ? retryAfterMs : delayMs;
+  return Math.max(delayMs, retryAfterMs);
 }

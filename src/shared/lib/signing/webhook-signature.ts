@@ -45,6 +45,10 @@ export function signWebhook(input: {
   timestamp: number;
   body: string;
 }): string {
+  if (input.secrets.length === 0) {
+    throw new Error("Webhook signing needs at least one secret");
+  }
+
   const content = `${input.id}.${input.timestamp}.${input.body}`;
 
   return input.secrets
@@ -78,9 +82,7 @@ export function verifyWebhook(input: {
     return { ok: false, problem: "missing-header" };
   }
 
-  const isFresh =
-    /^\d+$/.test(timestamp) &&
-    Math.abs(now() - Number(timestamp)) <= toleranceSeconds;
+  const isFresh = Math.abs(now() - Number(timestamp)) <= toleranceSeconds;
   if (!isFresh) {
     return { ok: false, problem: "timestamp" };
   }
