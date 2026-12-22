@@ -423,7 +423,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "10",
+            "example": "16",
             "required": false
           },
           {
