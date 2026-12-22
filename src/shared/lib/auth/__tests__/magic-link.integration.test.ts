@@ -598,6 +598,58 @@ describe("where a verify request comes from", () => {
   });
 });
 
+describe("unusual verify requests", () => {
+  beforeEach(async () => {
+    await insertTokenRow({
+      identifier: FETCH_SITE_IDENTIFIER,
+      email: "known@example.com",
+      name: "known",
+      expiresAt: IN_FIFTEEN_MINUTES,
+    });
+  });
+
+  it("treats a repeated error callback as absent and uses the default sign-in page", async () => {
+    const response = await verify(FETCH_SITE_TOKEN, {
+      query:
+        "callbackURL=%2Fen%2Fsettings&errorCallbackURL=%2Fen%2Fsign-in&errorCallbackURL=%2Fen%2Fsign-in",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/sign-in?method=magic-link&error=VALIDATION_ERROR",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(0);
+  });
+
+  it("treats a repeated token as absent: a cross-site request gets the error page, not a landing page with both tokens", async () => {
+    const response = await verify(FETCH_SITE_TOKEN, {
+      fetchSite: "cross-site",
+      query:
+        "token=other&callbackURL=%2Fen%2Fsettings&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/en/sign-in?method=magic-link&error=VALIDATION_ERROR",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(0);
+  });
+
+  it("a verify without a callback signs in and keeps better-auth's own 200 JSON answer", async () => {
+    const response = await verify(FETCH_SITE_TOKEN, { query: "" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(await response.json()).toMatchObject({
+      user: { email: "known@example.com" },
+    });
+    expect(response.headers.getSetCookie().join("; ")).toContain(
+      "better-auth.session_token=",
+    );
+    expect(await sessionsOf("known@example.com")).toBe(1);
+  });
+});
+
 describe("invite-only sign-up through a link", () => {
   it("an unknown address gets the same answer, no mail and no user row", async () => {
     const response = await requestLink("stranger@example.com");
