@@ -1,0 +1,610 @@
+# Tenant guard in requests: plan
+
+Spec: [`2026-12-22-tenant-guard-in-requests.md`](../specs/2026-12-22-tenant-guard-in-requests.md), accepted by the owner on 2026-12-22 with every recommended answer (D1 to D11, open questions 1 to 5). This plan does not reopen them. Where the code says something else than the spec, see "Where the spec and the code differ". Base when written: `main` at `2fc468a2` (GatoJS 0.128.1, core 0.79.1, `api-keys` 0.9.1, `uploads` 0.11.1, `jobs` 0.14.1, `gatoFormat` 23, latest ADR 109, ADR 106 reserved by webhooks). Task mode: strict (the GatoJS repository has `gato/gato.json`; check with `npm run task:mode`).
+
+Integration branch: `feat/tenant-guard`, created from `origin/main` before T1. Every task is one branch and one PR into it. Versions are bumped once, in T8, which opens the PR to `main`. T9 and T10 come after that merge.
+
+**Order with webhooks:** merge `feat/webhooks` to `main` first and start T3 to T6 after it. T1 and T2 can start now. The reasons are in "Overlap with feat/webhooks".
+
+## Who this plan is for
+
+A developer new to the repository should be able to take any task. Read in this order: the spec's "Brief" and "Main findings", `AGENTS.md` ("Data and organizations", "Tests that try to break the code"), "How the guard works" below, then the task. Skills: `.agents/skills/gato-task/SKILL.md` (how a task runs), `.agents/skills/gato-ship/SKILL.md` (task to PR), `.agents/skills/gato-security-review/SKILL.md` (T1, T3 to T6, T8).
+
+Why this work exists: every domain row belongs to an organization, and one wrong filter shows a customer someone else's data. Today a request is refused only when the filter is missing. After this plan a request is also refused when the filter names another organization, in nested reads and writes, on `Member` and `Invitation`, and for raw SQL.
+
+## How the guard works
+
+Terms used in every task:
+
+- **Guard:** a Prisma extension that sees every query before the database does (`src/shared/lib/tenant-scope/tenant-scope-extension.ts`, `guardTenantQuery` at `:109`, `guardRawQuery` at `:138`).
+- **Today's check:** a query on a model with `organizationId` must have some organization filter (`isTenantScopeSatisfied`, `src/shared/lib/tenant-scope/tenant-scope.ts:172`). `Member` and `Invitation` are outside it (`:15`).
+- **Job scope:** set by `runInOrganizationScope` (`organization-scope.ts:24`) for organization jobs. Inside it the **strict check** runs (`isModelQueryWithinOrganization`, `organization-scope-check.ts:476`), raw SQL is refused and there is no exit. This plan does not change it.
+- **Request scope (new):** the organization of the current request. Two carriers: `runInRequestOrganization(context, fn)` around a function, and a React `cache()` cell for page renders. If both are set, the function wins.
+- **Exit:** `withoutTenantScope(reason, fn)` (`tenant-scope-extension.ts:44`).
+
+The guard's order after T1 and T2:
+
+1. A job scope is active: job rules, as today.
+2. An exit is active: today's behaviour of an exit.
+3. A request scope is active: strict check with the request rules. A violation throws in `"error"` mode. In `"warn"` mode it logs and goes on to step 4.
+4. Today's check.
+
+An organization scope entered inside an exit ends that exit for its function. A job scope already works like this, because the guard reads it first (`tenant-scope-extension.ts:117`).
+
+## Where the spec and the code differ
+
+Checked in the code on `2fc468a2`. "Probe" means a throwaway script that ran against the installed Prisma 7.10.1 client; it opened no database connection. None of these changes a decision of the spec.
+
+| #   | The spec says                                                                                     | The code says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | This plan does                                                                                                                                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | D8: event subscribers in a request pass, because they use the event's organization                | Not for impersonation. `users.start-impersonation` runs in the admin's organization, and better-auth's session hook emits `users.impersonation-started` for the **target's** organization (`src/shared/lib/auth/index.ts:399`, `src/shared/lib/auth/impersonation-events.ts:47`). If the two differ, the audit row (`src/features/audit-logs/services/write-audit-log.ts:32`), the notice (`src/features/users/subscribers.ts:62`) and any queued subscriber are refused. The bus and `trackAudit` log and swallow the error (`src/shared/lib/events/event-bus.ts:457`, `src/shared/lib/audit.ts:90`), so **the audit row of an impersonation would vanish and the command would still succeed**. The suite cannot see it: its two-organization tests register no audit sink and only a recording subscriber (`start-impersonation-command-events.integration.test.ts`, the registry mock) | T3 emits that event inside an exit and the scope of the event's organization, with a test that uses the real audit subscriber                                                                                                                                                                                                             |
+| C2  | D4: allow a to-one relation                                                                       | The guard cannot tell to-one from to-many. The runtime data model has only `name`, `kind`, `type`, `relationName` and `dbName` for a field, no `isList` (`src/generated/prisma/internal/class.ts` after `prisma generate`; probe)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | T1 reads it from the schema text the client carries (`_engineConfig.inlineSchema`). Probe: all 38 relation fields found, 20 to-one and 18 to-many. An unknown field counts as to-many, so it is refused. `_engineConfig` is internal to Prisma, like `_runtimeDataModel`, which the guard already reads (`tenant-scope-extension.ts:164`) |
+| C3  | D10: the warning holds the call site                                                              | In production there is none. Prisma records it only when `errorFormat` is not `"minimal"`, and `src/shared/lib/prisma.ts:41` sets `"minimal"` outside development. The stack seen by the extension holds Prisma frames only, because queries are lazy (probe)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `callSite` is filled in development and `null` elsewhere. Changing `errorFormat` would capture a stack on every production query, so the plan does not. The dev console path of D10 keeps working                                                                                                                                         |
+| C4  | D2: a file under `src/app/api/` or with `"use server"` that takes a context must call the wrapper | Both uploads routes take the context two files away, in `src/features/uploads/services/api-org-context.ts:22`. A check of single files would miss them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | T6 follows imports inside `src/features/`. A trial script found exactly the five entry points the spec names                                                                                                                                                                                                                              |
+| C5  | Outline: T6 needs only T1                                                                         | The raw SQL test fails until T3 has added the exits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | T6 depends on T1 and T3                                                                                                                                                                                                                                                                                                                   |
+| C6  | Outline T7: a `create-gato-app` seed                                                              | `create-gato-app` holds no copy of the config. A new project gets the repository's own `src/gato.config.ts` (`seedFiles` in `gato/gato.json`), and `gato-config-seed.test.ts:17` requires it to be `{}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One line in `src/gato.config.ts` gives both the repository and new projects `"error"`. It moves to T2 and the test changes there. The `create-gato-app` package does not change                                                                                                                                                           |
+| C7  | D2: one small reader on `globalThis`                                                              | The production server can hold several copies of a module (the WHY comments in `organization-scope.ts:7` and `tenant-scope-extension.ts:29`). Each copy would have its own `cache()` cell, and one reader would see only one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | The reader is a set on `globalThis`. Every copy adds its own, and the guard takes the first organization found                                                                                                                                                                                                                            |
+| C8  | D9: GatoJS has no to-one relation between organization models                                     | True on `main`. No longer true with webhooks: `WebhookDelivery.endpoint` and others (`prisma/schema/webhooks.prisma` on `feat/webhooks-t6-module`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Good: T1's rule gets a real case. T4 tests it if webhooks is merged                                                                                                                                                                                                                                                                       |
+
+Two small limits follow from D4 and stay:
+
+- A child model without `organizationId` that includes its parent (`invoiceLine` with `include: { invoice: true }`) is refused. The spec allows to-one only "from an organization's row". The fix for the author is to query from the parent.
+- `src/features/organizations/services/queries/default-organization-query.ts:37` reads the oldest organization for a superadmin. It sits in the same function as `:9`, so T3 puts the whole function in one exit.
+
+## Overlap with feat/webhooks
+
+Compared with `feat/webhooks` at `9f091f6c`, `feat/webhooks-t6-module` at `202f779b` and `feat/webhooks-t6b-outbound-hardening` at `a8f578cd`.
+
+| Area                                                               | Webhooks                                                    | This plan                                                                                              | Conflict                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `src/shared/lib/tenant-scope/`                                     | no change                                                   | T1, T2                                                                                                 | none                                                              |
+| `src/shared/lib/commands/run-command.ts`                           | only its tests change                                       | T4                                                                                                     | none in code                                                      |
+| `src/shared/lib/events/event-bus.ts`                               | event `id` and `occurredAt`                                 | no change                                                                                              | none in code. Fan-out of webhook events needs C1 fixed            |
+| `src/shared/lib/modules/gato-config-security.ts`                   | adds `outbound` to `GatoSecurity` and to `securityProblems` | T2 adds `requestTenantGuard` to the same two places                                                    | small, by hand: keep both                                         |
+| `src/shared/lib/devtools/kinds.ts`                                 | `EventEntryData.id`                                         | T2, `TenantScopeEntryData`                                                                             | different lines                                                   |
+| `src/features/uploads/services/commands/create-upload.ts`          | the write moved into a transaction that also emits          | T6 wraps the same function                                                                             | **real conflict**                                                 |
+| `src/features/webhooks/services/commands/endpoint-commands.ts:116` | raw advisory lock inside a command                          | refused by T4, listed by T6                                                                            | **breaks without an exit**                                        |
+| `mutation-gate.json`                                               | two new critical folders                                    | no new folder: tenant-scope, auth and commands are already critical. A human may add `allowed` entries | small                                                             |
+| `AGENTS.md`, skills, `docs/adrs/README.md`                         | webhooks T9                                                 | T7                                                                                                     | small, text. `AGENTS.md` has 30 089 of 31 744 allowed bytes today |
+| Versions                                                           | webhooks T10                                                | T8                                                                                                     | take the next free numbers                                        |
+
+Recommended order: webhooks merges first, then `main` is merged into `feat/tenant-guard` before T3. T3 then adds the exit for the webhooks lock, and T4's full run covers webhooks code. T1 and T2 do not have to wait.
+
+The other order also works, at a price: `feat/webhooks` would have to add its own exit, repeat its integration run with the scope on, and resolve `create-upload.ts`.
+
+## Process per task
+
+1. `test-writer` writes the tests from the Behaviors and shows the red run for the right reason.
+2. The implementer makes them green with the tests locked (`.gato/phase` = `implement` in its worktree).
+3. `test-reviewer` runs its checklist and `npm run test:mutation:task -- <changed files>`. Every surviving mutant in a changed line is killed, justified as equivalent, or message text.
+4. Gates, as listed in each task. Integration tests set `INTEGRATION_DATABASE_URL` and `INTEGRATION_REDIS_URL` to the agent's own containers.
+
+Tests of the guard ship to projects, and a project may run in `"warn"`. So a test that depends on the mode mocks `@/gato.config` and never relies on the repository's own setting.
+
+## Messages and locale
+
+Users of the app get no new message: a refused query becomes the command's existing failure code. Guard messages are for developers and are in English. The dev console gets one label, in `src/features/devtools/client/messages/{pl,en}.json`:
+
+| Key                     | pl          | en      |
+| ----------------------- | ----------- | ------- |
+| `database.badge.warned` | ostrzeżenie | warning |
+
+Developer messages, asserted as literals (`<query>` is for example `invoice.findMany`):
+
+| Case                                     | Text                                                                                                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wrong or missing organization in a scope | `<query> is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).` |
+| Raw SQL in a scope                       | `$queryRaw is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.`                                            |
+| Second organization without an exit      | `runInRequestOrganization cannot switch the organization. Use withoutTenantScope(reason, …) first.`                                                                              |
+| Blank id                                 | `runInRequestOrganization needs an organization id`                                                                                                                              |
+| Wrong config value                       | `security.requestTenantGuard: must be "warn" or "error": strict`                                                                                                                 |
+
+## Waves
+
+| Wave            | Tasks      | Notes                                                                                                               |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1               | T1         | everything needs it                                                                                                 |
+| 2               | T2, T3     | T2 edits the guard, config and dev console; T3 edits features, auth and `prisma.ts`. T3 after webhooks is on `main` |
+| 3               | T4, T5, T6 | separate files: `run-command.ts`; `request-auth.ts` and `org-context.ts`; routes, actions and architecture tests    |
+| 4               | T7         | ADR, `AGENTS.md`, skills                                                                                            |
+| 5               | T8         | versions, reviews, PR to `main`                                                                                     |
+| after the merge | T9         | gatojs-docs                                                                                                         |
+| a later release | T10        | `"error"` by default                                                                                                |
+
+## Task table
+
+Estimates are working days of one developer, review included.
+
+| Task | Title                                                 | Branch                            | Depends on                    | Who                        | Estimate |
+| ---- | ----------------------------------------------------- | --------------------------------- | ----------------------------- | -------------------------- | -------- |
+| T1   | Request scope and request rules                       | `feat/tenant-guard-t1-scope`      | none                          | senior                     | 2.5 days |
+| T2   | `security.requestTenantGuard`: warn or error          | `feat/tenant-guard-t2-mode`       | T1                            | senior                     | 1.5 days |
+| T3   | Exits and filters in GatoJS, a client for better-auth | `feat/tenant-guard-t3-exits`      | T1, webhooks on `main`        | senior                     | 2.5 days |
+| T4   | Commands run in the scope                             | `feat/tenant-guard-t4-commands`   | T2, T3                        | senior                     | 1 day    |
+| T5   | Page renders get the scope                            | `feat/tenant-guard-t5-renders`    | T2, T3                        | senior                     | 2 days   |
+| T6   | Handlers, hand-written actions, architecture tests    | `feat/tenant-guard-t6-entries`    | T1, T3                        | senior with junior pairing | 2 days   |
+| T7   | ADR, `AGENTS.md`, skills                              | `docs/tenant-guard-t7-adr`        | T4, T5, T6                    | junior with senior review  | 1 day    |
+| T8   | Versions, reviews, PR to `main`                       | `chore/tenant-guard-t8-release`   | T1 to T7                      | junior with senior review  | 0.5 day  |
+| T9   | gatojs-docs                                           | (other repository)                | T8 merged                     | junior                     | 0.5 day  |
+| T10  | `"error"` by default                                  | `feat/tenant-guard-default-error` | T8 and one release in between | senior                     | 0.5 day  |
+
+Total: 14 days for one developer. Critical path to the release: T1, T3, T5, T7, T8 (8.5 days). T1 to T7 match the spec's outline; T8 and T9 split its T7; T10 is its T8.
+
+## T1. Request scope and request rules
+
+**Branch:** `feat/tenant-guard-t1-scope` · Depends on: none · Status: todo · Who: senior · Estimate: 2.5 days
+
+Why: the job check cannot run in requests as it is. It refuses every account write and every `include` of a to-one relation (spec, experiment 2). This task adds the second scope and its rules. Nothing sets the scope yet, so the app behaves as before. Spec D3, D4, D5, D6, D9; C2 and C7 above.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/tenant-scope/request-organization.ts` (new, no React or Next import: the worker loads this folder):
+  - `export interface RequestOrganization { organizationId: string }`. `OrgContext` and `ApiKeyContext` both fit.
+  - `export async function runInRequestOrganization<T>(context: RequestOrganization, fn: () => Promise<T>): Promise<T>`. It awaits `fn` inside `run()`, because Prisma queries are lazy (as `organization-scope.ts:37`).
+  - `export function currentRequestOrganization(): string | undefined`: the function carrier first, then the readers; `undefined` inside an exit.
+  - `export function registerRequestOrganizationReader(reader: () => string | undefined): void` (C7).
+  - The stores live on `globalThis` under `Symbol.for("gatojs.request-organization")` and `Symbol.for("gatojs.request-organization.readers")`.
+- `src/shared/lib/tenant-scope/tenant-scope-bypass.ts` (new): the bypass store moves here from `tenant-scope-extension.ts:21-42`, with the same `Symbol.for("gatojs.tenant-scope.bypass")` key, so the two files do not import each other. `withoutTenantScope` stays exported from `tenant-scope-extension.ts`.
+- `src/shared/lib/tenant-scope/relation-cardinality.ts` (new): `export function withRelationCardinality(dataModel: ScopeDataModel, inlineSchema: string): ScopeDataModel` sets `isList` on every field of kind `object`.
+- `src/shared/lib/tenant-scope/organization-scope-check.ts`: `ScopeField` gets `isList?: boolean`; `export type ScopeRules = "job" | "request"`; `isModelQueryWithinOrganization(dataModel, model, operation, args, organizationId, rules: ScopeRules = "job")`. Request rules:
+  - `User`, `Session` and `Account` can be written; their nested relations are still checked.
+  - A to-one relation (`isList === false`) from a model with `organizationId` to another one needs no filter. What it includes is still checked.
+  - Every relation filter inside any `where` (top level, nested reads, nested writes, inside `AND`, `OR`, `NOT`, `is`, `isNot`, `some`, `every`, `none`) that uses `organizationId`, or `id` of `Organization`, must be pinned to the scope. A relation filter without them passes.
+- `src/shared/lib/tenant-scope/tenant-scope.ts`: `TenantScopeViolation` gets `"outside-request-organization"` and `"raw-query-in-request"`, with the texts above.
+- `src/shared/lib/tenant-scope/tenant-scope-extension.ts`: steps 1 to 4 of "How the guard works", always in error mode until T2. When today's check fails too, the error keeps today's reason `"missing-organization-filter"` and its text, which is more precise. New `export const authTenantScopeExtension`: the same extension without step 3, for T3.
+- `src/shared/lib/tenant-scope/index.ts`: also exports `runInRequestOrganization`.
+
+### Behaviors
+
+Fixture: `SCOPE_DATA_MODEL` plus `Customer` (`organizationId`, `invoices` list), `Invoice` (`organizationId`, `customer` to-one, `lines` list) and `InvoiceLine` (no `organizationId`, `invoice` to-one). The scope is `org-a` unless stated. "Runs" means the query callback is called once with the same arguments; "refused" means `TenantScopeError` and zero calls.
+
+1. `invoice.findMany` with `where: { organizationId: "org-a" }` -> runs. With `"org-b"` -> refused: `invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).`
+2. `invoice.findMany` with `{}` -> refused with today's text: `Query Invoice.findMany has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).`
+3. `invoice.create` with `data.organizationId: "org-b"` -> refused. `createMany` with rows of `"org-a"` and `"org-b"` -> refused.
+4. `invoice.findMany`, own organization, `include: { customer: true }` -> runs. With `include: { customer: { include: { invoices: true } } }` -> refused. With `invoices: { where: { organizationId: "org-a" } }` there -> runs.
+5. `customer.findMany`, own organization, `include: { invoices: true }` -> refused.
+6. The query of behavior 4 with `isList` missing on `customer` -> refused.
+7. `invoiceLine.findMany` with `where: { invoice: { organizationId: "org-a" } }` -> runs; the same with `include: { invoice: true }` -> refused.
+8. `user.update({ where: { id: "u-1" }, data: { name: "X" } })`, `session.deleteMany({ where: { userId: "u-1" } })` and `account.create({ data: { userId: "u-1" } })` -> run. `user.update` with `data: { members: { create: { organizationId: "org-b", role: "member" } } }` -> refused.
+9. `user.findUnique` with `include: { members: true }` -> refused; with `members: { where: { organizationId: "org-a" } }` -> runs.
+10. `member.findMany({ where: { userId: "u-1" } })` and `invitation.delete({ where: { id: "i-1" } })` -> refused; with `organizationId: "org-a"` added -> run.
+11. Relation filters next to `organizationId: "org-a"` on `invoice`: `customer: { organizationId: "org-b" }`, `customer: { is: { organizationId: "org-b" } }`, `OR: [{ customer: { organizationId: "org-b" } }]`, `NOT: { customer: { organizationId: "org-b" } }`, `customer: { organizationId: { not: "org-a" } }`, `customer: { organizationId: { in: ["org-a", "org-b"] } }`, `organization: { id: "org-b" }` -> each refused. `customer: { organizationId: "org-a" }`, `customer: { name: "Acme" }`, `customer: { is: null }` -> each runs.
+12. `member.findMany` with `where: { organizationId: "org-a", user: { members: { some: { organizationId: "org-b" } } } }` -> refused. `invoiceLine.findMany` with `where: { invoice: { organizationId: "org-b" } }` -> refused.
+13. `$queryRaw`, `$executeRaw`, `$queryRawUnsafe`, `$executeRawUnsafe` -> each refused; for the first: `$queryRaw is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.` Without a scope -> each runs.
+14. `withoutTenantScope("compare", …)` in the scope: `member.findMany({ where: { userId: "u-1" } })` and `$queryRaw` -> run. The same `member.findMany` right after the exit -> refused.
+15. In the scope of `org-a`, `withoutTenantScope("event of another organization", () => runInRequestOrganization({ organizationId: "org-b" }, …))`: a query for `org-b` -> runs; for `org-a` -> refused.
+16. `runInRequestOrganization({ organizationId: "org-b" }, fn)` directly inside `org-a`, or inside a job scope of `org-a` -> throws `runInRequestOrganization cannot switch the organization. Use withoutTenantScope(reason, …) first.`; `fn` is not called. With `"org-a"` -> runs `fn` and returns its value. With `" "` -> throws `runInRequestOrganization needs an organization id`.
+17. Two readers registered, the first returning `undefined` and the second `"org-a"` -> `currentRequestOrganization()` is `"org-a"`. The same with `runInRequestOrganization({ organizationId: "org-a" }, …)` and a reader returning `undefined` -> `"org-a"`. No reader and no `run` -> `undefined`.
+18. 50 parallel `runInRequestOrganization` calls, half for `org-a` and half for `org-b`, each awaiting 1 ms before its query -> each query sees its own organization. After `fn` throws -> no scope is left.
+19. Job scope of `org-a`: behavior 4's first query -> refused with `invoice.findMany outside job organization`; `user.update` of behavior 8 -> refused with `user.update outside job organization`; `withoutTenantScope` -> throws `withoutTenantScope is not allowed in an organization job`. `currentOrganizationScope()` inside a request scope -> `undefined`.
+20. `withRelationCardinality` with the schema text `model Invoice {\n  customer Customer? @relation(fields: [customerId], references: [id])\n  lines InvoiceLine[]\n}` -> `customer.isList` is `false`, `lines.isList` is `true`. A commented line `// customer Customer[]` before it changes nothing. A relation that is not in the text -> no `isList`.
+21. With the real generated client, every field of kind `object` has a boolean `isList`; `Organization.members` is `true`, `Member.organization` is `false`.
+22. `authTenantScopeExtension` in the scope: `member.findMany({ where: { userId: "u-1" } })` -> runs; `invoice.findMany({})` -> refused with the text of behavior 2; in a job scope -> refused by the job rules.
+23. Two copies of the module (`vi.resetModules()` between imports, as in `tenant-scope-shared-store.test.ts`): a scope set through one copy is seen by the guard of the other.
+
+### Mutations to kill
+
+- Request scope read before the job scope -> behavior 19.
+- `rules` ignored, or `"request"` as the default -> behaviors 8, 19.
+- `isList === false` replaced by `!isList` -> behavior 6.
+- To-one allowed without looking at what it includes, or also from a model without `organizationId` -> behaviors 4, 7.
+- `OR`, `NOT`, `is` or `some` dropped from the relation filter walk -> behaviors 11, 12.
+- `{ not }` or a mixed `in` accepted as pinned -> behavior 11.
+- Exit read after the request scope, or not ended by a new scope -> behaviors 14, 15.
+- Comparison with the active organization removed -> behavior 16.
+- Readers replaced by a single slot -> behavior 17.
+- `fn` returned without `await` inside `run()` -> behavior 18.
+
+Done when: behaviors pass, existing tests in `src/shared/lib/tenant-scope/__tests__/` pass (the fake client in `tenant-scope-extension.test.ts` may gain a schema text; no expectation changes), and `worker-graph-stays-next-free` passes.
+
+How to verify yourself: `npx vitest run src/shared/lib/tenant-scope`; then `npm run test:integration -- tenant-scope`.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T2. `security.requestTenantGuard`: warn or error
+
+**Branch:** `feat/tenant-guard-t2-mode` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1.5 days
+
+Why: an existing project may have queries that the new rules refuse. It must learn about them before a customer's page breaks. Spec D10; C3 and C6.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/modules/gato-config-security.ts`: `GatoSecurity.requestTenantGuard?: RequestTenantGuardMode`; `export const REQUEST_TENANT_GUARD_MODES = ["warn", "error"] as const`; `export function requestTenantGuardOf(config: GatoConfig): RequestTenantGuardMode` (missing key: `"warn"`; any value other than `"warn"`: `"error"`). `securityProblems` reports a wrong value.
+- `src/shared/lib/tenant-scope/tenant-scope-extension.ts` reads the mode from `@/gato.config`, as `src/shared/lib/auth/project-roles.ts:1` does. That import reaches neither Prisma nor the server registry, so there is no cycle.
+- `src/shared/lib/tenant-scope/request-guard-warning.ts` (new): `export function warnOutsideRequest(input: { model: string; operation: string; rule: TenantScopeViolation; callSite: string | null }): void`. Log text `[TENANT] Query outside the organization of the request`, code `TENANT_GUARD_WARNING`. The set of reported `model`, `operation`, `rule` is on `globalThis`, so it is once per process and not once per module copy.
+- `export function readCallSite(params: unknown): string | null` in the same file: `<file>:<line>` from `__internalParams.callsite.getLocation()`, which is internal to Prisma. Any other shape gives `null`; it never throws.
+- `src/shared/lib/devtools/kinds.ts:139`: `outcome` gets `"warned"`.
+- `src/features/devtools/contracts/views/database.ts` (`DatabaseBadge`), `src/features/devtools/client/tabs/database/index.tsx` (`BADGE_VARIANT`: `warned: "warning"`), the two message files.
+- `src/gato.config.ts`: `defineGatoConfig({ security: { requestTenantGuard: "error" } })`. The same key in `scripts/gato/e2e/overlay/src/gato.config.ts`, which replaces it in the fixture build.
+- `src/__tests__/architecture/gato-config-seed.test.ts:17`: written anew by the test-writer.
+
+### Behaviors
+
+1. `requestTenantGuardOf({})` -> `"warn"`; with `"error"` -> `"error"`; with `"warn"` -> `"warn"`; with `"strict"` forced by a cast -> `"error"`.
+2. `securityProblems` for `requestTenantGuard: "strict"` (cast) -> `['security.requestTenantGuard: must be "warn" or "error": strict']`; for `"warn"`, `"error"` and a missing key -> `[]`.
+3. Mode `"warn"`, scope `org-a`: `member.findMany({ where: { userId: "u-1" } })` -> runs and returns its rows; one `logger.warn` with `[TENANT] Query outside the organization of the request` and `{ code: "TENANT_GUARD_WARNING", model: "Member", operation: "findMany", rule: "outside-request-organization", callSite: null }`.
+4. The same query again -> runs, no second log line. `member.count` with the same filter -> one more log line. Through a second copy of the module -> no new line.
+5. Mode `"warn"`: `$queryRaw` in the scope -> runs, one warning with `model: "$raw"`, `operation: "$queryRaw"`, `rule: "raw-query-in-request"`.
+6. Mode `"warn"`: `invoice.findMany({})` in the scope -> **refused** with today's text and no warning.
+7. Mode `"warn"`, job scope: behavior 3's query -> refused with `member.findMany outside job organization`.
+8. The log line for `where: { userId: "secret-user" }` does not contain `secret-user`.
+9. Dev console: behavior 3 records `{ model: "Member", operation: "findMany", outcome: "warned", reason: "outside-request-organization" }` every time, also when the log line is skipped. The Database tab shows the badge `warning` (en) and `ostrzeżenie` (pl) with tone `default`; the refused count does not include it.
+10. `readCallSite` for a location `{ fileName: "/app/src/x.ts", lineNumber: 7, columnNumber: 3 }` -> `"/app/src/x.ts:7"`; for `undefined`, for `getLocation` returning `null` and for one that throws -> `null`.
+11. The repository's `src/gato.config.ts` exports `{ security: { requestTenantGuard: "error" } }` (runs only when `gato/gato.json` exists, as today).
+
+### Mutations to kill
+
+- Missing key treated as `"error"`, or an unknown value as `"warn"` -> behavior 1.
+- `"warn"` returning without step 4 -> behavior 6.
+- `"warn"` applied to a job -> behavior 7.
+- `rule` or `operation` dropped from the "once" key -> behavior 4.
+- Dev console record behind the "once" check -> behavior 9.
+
+Done when: behaviors pass and `npm run gato -- doctor --files` is clean.
+
+How to verify yourself: set `"warn"`, call `runInRequestOrganization` around a wrong query in a scratch page, run `npm run dev` and open the Database tab of the dev console. Remove the page.
+
+Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill; the `gato-ui-screenshots` skill for the new badge.
+
+## T3. Exits and filters in GatoJS, a client for better-auth
+
+**Branch:** `feat/tenant-guard-t3-exits` · Depends on: T1, webhooks on `main` · Status: todo · Who: senior · Estimate: 2.5 days
+
+Why: some GatoJS code reads across organizations on purpose: account administration, the organization switcher, sign-up, locks. T4 and T5 would refuse it. An exit with a reason says it is deliberate. Spec D5, D6, D7, D8; C1.
+
+Versions: none (integration branch).
+
+Before starting: merge `main` into `feat/tenant-guard` and run `grep -rnE "(query|execute)Raw" src --include=*.ts`. A call that is not in the table is new; give it an exit too.
+
+Seams, filters first (the code knows the organization, so no exit is needed):
+
+| Place                                                                | Change                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/features/organizations/services/commands/member-commands.ts:22` | `where: { id: input.invitationId, organizationId: input.organizationId }`                        |
+| `src/features/users/services/commands/invite-user-command.ts:126`    | `discardInvitation(invitationId, organizationId)` deletes with both; the id comes from `context` |
+
+Exits, `withoutTenantScope(reason, …)`:
+
+| Place                                                                                     | Reason text                                                                       |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/features/api-keys/services/commands/api-key-commands.ts:64`                          | `api-keys: lock while counting active keys`                                       |
+| `src/features/users/services/commands/last-admin-guard.ts:11`                             | `users: lock on the set of global admins`                                         |
+| `last-admin-guard.ts:35-48`, the body of `soleOwnerOrganizationCount`                     | `users: organizations where the user is the only owner`                           |
+| `src/features/users/services/commands/account-write.ts:199`                               | `users: memberships of a removed user`                                            |
+| `src/features/jobs/outbox/insert.ts:78`                                                   | `jobs: wake the relay`. The early return for a job scope at `:75` stays before it |
+| `src/features/organizations/services/queries/default-organization-query.ts:9-41`          | `organizations: first organization of a user`                                     |
+| `src/features/organizations/services/signup-membership.ts:74`                             | `sign-up: invitation lookup before the organization is known`                     |
+| `src/shared/lib/auth/signup-decision.ts:57`                                               | `sign-up: pending invitations of an email`                                        |
+| `src/features/organizations/services/queries/switchable-organizations-query.ts:19`, `:34` | `organizations: switcher list`                                                    |
+| `src/features/jobs/services/queries/jobs-overview-query.ts:115`                           | `jobs admin: names of organizations with failed jobs`                             |
+| `src/features/webhooks/services/commands/endpoint-commands.ts:116` (from webhooks)        | `webhooks: lock while counting endpoints`                                         |
+
+The impersonation event (C1), `src/shared/lib/auth/impersonation-emit.ts:40`: in `recordImpersonation`, the membership count and `emitEvent` run inside `withoutTenantScope("auth: impersonation belongs to the target's organization", () => runInRequestOrganization({ organizationId: session.activeOrganizationId }, …))`. An exit alone would also switch off today's check for every subscriber, including project code; the inner scope keeps them checked, against the right organization. Without an active organization nothing is emitted, as today.
+
+The client for better-auth:
+
+- `src/shared/lib/prisma.ts`: `export const authPrisma`, built from the same base client with `authTenantScopeExtension` and `userProfileExtension`. Both clients share one engine and one pool (probe: the same engine object). Both live on `globalThis`; when `globalThis.prisma` is missing, both are made again (`prisma-probe.test.ts` deletes it to reload).
+- `src/shared/lib/auth/index.ts:193`: `prismaAdapter(authPrisma, …)`. Our own code in better-auth hooks keeps using `prisma`.
+- Tests: at least 27 files in `src/shared/lib/auth/__tests__/` mock `@/shared/lib/prisma` and load the real `auth`. Vitest throws on an export missing from a mock, so each gets `authPrisma` with the same fake as `prisma`. This is a mechanical change for the test-writer, before the implementation. `prisma-probe.test.ts` also mocks the extension module and needs `authTenantScopeExtension`.
+
+### Behaviors
+
+Integration tests on real Postgres with organizations A and B, mode `"error"`, the calls made inside `runInRequestOrganization({ organizationId: A }, …)` unless stated.
+
+1. `createApiKey` in A -> success; with 10 active keys in A -> `api-keys.limit-reached`; 10 active keys in B do not count.
+2. `lockAdminSet(tx)` -> no error. `soleOwnerOrganizationCount(tx, u)` for a user who is the only owner of B and one of two owners of A -> `1`.
+3. `applyRemove` for a user with memberships in A and B -> `{ outcome: "applied", organizationIds: [A, B] }` in any order; no row of the user is left in `members`.
+4. `getDefaultActiveOrganizationId(u)` for a member of B only -> B, and no `[AUTH] Failed to resolve active organization` in the log. For a superadmin without memberships -> the oldest organization.
+5. `joinOrganizationCommand` with an invitation of A -> the membership exists and the invitation is `accepted`. With `organizationId: A` and an invitation of B -> rejects; no membership is created and B's invitation stays `pending`.
+6. `inviteUserCommand` when sign-up fails -> the invitation of A is gone; a pending invitation of B for the same email is still there.
+7. A user of A and B: `getSwitchableOrganizationsQuery()` -> both, sorted by name. A superadmin -> all organizations, `isMember: false` where there is no membership.
+8. A failed job of B in the jobs overview -> its row has B's name.
+9. `enqueueJob` for an organization job in A -> one `job_outbox` row and one notification on the channel; a system job (`jobs.run-now`) -> one row with `organizationId: null`. The same organization job enqueued inside a job scope of A -> one row and no notification, as today.
+10. **C1:** a superadmin in B starts impersonating a member of A through `startImpersonationCommand`, called inside the scope of B, with the real audit sink and the real subscribers of `audit-logs` and `users`, and one queued test subscriber -> `{ success: true }`; exactly one audit row for the start, with `organizationId: A`; one `job_outbox` row with `organizationId: A`; none for B; no `Event subscriber failed` and no `trackAudit failed` in the log.
+11. As 10, with an extra test subscriber that runs `prisma.auditLog.findMany({})` -> that subscriber fails with today's missing filter text, and the audit row of behavior 10 is still written.
+12. `auth.api.getSession` with a session older than `updateAge` inside the scope of A -> the session is refreshed. A better-auth member lookup by user for a member of B -> found.
+13. `authPrisma.user.update` with a name that breaks the profile rules -> `UserProfileRuleError`, as with `prisma`.
+14. With `DATABASE_POOL_MAX=1`, one query through each client, one after the other -> both succeed, and Postgres counts one connection of the test.
+
+### Mutations to kill
+
+- Any exit removed -> the behavior that covers its place (1 to 9).
+- `organizationId` dropped from the invitation update or delete -> behaviors 5, 6.
+- Impersonation event emitted without the exit, without the inner scope, or in the admin's organization -> behaviors 10, 11.
+- `prismaAdapter` given `prisma` again -> behavior 12.
+- `userProfileExtension` missing on `authPrisma` -> behavior 13.
+- A second base client -> behavior 14.
+- The early return for a job scope moved after the exit -> behavior 9.
+
+Done when: behaviors pass, and the whole integration suite is green (nothing sets the scope in production code yet, so this proves that nothing changed).
+
+How to verify yourself: `npm run dev:local`, sign in as a user of two organizations, open the switcher, invite a user, remove a user. All work as before.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T4. Commands run in the scope
+
+**Branch:** `feat/tenant-guard-t4-commands` · Depends on: T2, T3 · Status: todo · Who: senior · Estimate: 1 day
+
+Why: commands write data, and all of them go through one function. One change covers every command of GatoJS and of every project. Spec D2.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/commands/run-command.ts`, `executeInOrganization` (`:375`): everything after the `permission` step (hooks, the `organization` step, `run`, event delivery) runs in `runInRequestOrganization(context, …)`. `executeSelf` does not change. The names and order of trace steps do not change.
+
+### Behaviors
+
+Unit tests with a probe command, `failureMessage: "Probe failed"`, context organization `org-a`, mode `"error"`.
+
+1. `run` reads `currentRequestOrganization()` -> `"org-a"`. So do a `before` hook, a subscriber of an event emitted without `tx`, and one delivered after `{ tx }` commits.
+2. The parser of the input and the permission check see `undefined`. After `runCommand` returns, and after `run` throws, `currentRequestOrganization()` is `undefined`.
+3. A self command -> `undefined` in `run`.
+4. Integration: `run` queries `auditLog` with `organizationId` of B -> the command returns `{ success: false, error: "Probe failed" }`; the log holds `auditLog.findMany is outside the organization of this request.` and so on (full text in "Messages"). An `update` aimed at a row of B -> the same result, and the row is unchanged.
+5. Service mode: a superadmin who entered A, with the confirmation of A -> the scope is A and the command succeeds. Without the confirmation -> the existing service-mode error, and `run` is not called.
+6. A command called from another command of the same organization -> succeeds.
+7. `users.remove`, `users.invite`, `users.start-impersonation`, `jobs.run-now`, `api-keys.create`, through their exported functions -> success, also with a queued subscriber on the user event they emit.
+8. The full integration suite in mode `"error"` -> zero failures. The spec measured 181 with the job rules.
+9. Only when webhooks is merged: a command that reads `webhookDelivery` of its organization with `include: { endpoint: true }` -> succeeds.
+
+### Mutations to kill
+
+- `runInRequestOrganization` removed -> behaviors 1, 4.
+- Hooks or event delivery left outside -> behavior 1.
+- The scope opened before the permission check, or also for self commands -> behaviors 2, 3.
+
+Done when: behaviors pass. If the full suite finds a site that T3 missed, decide as the spec does: filter when the organization is known, exit otherwise. Add it to T3's tables in this plan in the same PR.
+
+How to verify yourself: `npm run test:integration` with the two `INTEGRATION_*` variables set to your own containers.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- src/shared/lib/commands/run-command.ts`; the `gato-code-review` and `gato-security-review` skills.
+
+## T5. Page renders get the scope
+
+**Branch:** `feat/tenant-guard-t5-renders` · Depends on: T2, T3 · Status: todo · Who: senior · Estimate: 2 days
+
+Why: pages read data, and a page has no function to wrap: its components render later. React `cache()` keeps a value for one render, and `getOrgContext()` already uses it (ADR-109). Spec D2, experiment 1; C7.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/auth/request-auth.ts`: the state at `:8` gets `organizationId?: string`. New `export function rememberRequestOrganization(generation: symbol, organizationId: string): void` writes only when `generation` is still the current one. `forgetRequestAuth()` also clears it. The module registers its reader with `registerRequestOrganizationReader` when it loads. The worker never loads this file (`WORKER_SESSION_FILES` replaces the files that import it), so it has no reader.
+- `src/shared/lib/auth/org-context.ts:118`: `resolveOnce` calls `rememberRequestOrganization` right before each of its two successful returns, so its own queries run without a scope.
+- `scripts/gato/e2e/overlay/src/app/[locale]/(app)/tenant-probe/` (new, only in the fixture build): a page, a child component behind `Suspense`, a server action and a route handler in its own folder (`tenant-probe/count/route.ts`) that run one `prisma.member.count({ where: { organizationId } })` for the id in the query string and show the count or `refused`. `Member` is the right probe: without a scope it is not guarded, so `refused` proves the scope.
+- `e2e/gato/tenant-guard.spec.ts` (new) and its entry in the `multi-org` project of `playwright.config.ts` (the `gatoOverlay` list).
+
+### Behaviors
+
+Unit tests use `src/test/request-scope.ts`, which imitates `cache()`.
+
+1. In one request: before `getOrgContext()` -> `currentRequestOrganization()` is `undefined`; after it resolved with `org-a` -> `"org-a"`.
+2. `getOrgContext()` rejecting with `NoOrganizationError`, or redirecting to sign-in -> `undefined`.
+3. A superadmin in service mode in `org-b` -> `"org-b"`.
+4. `forgetRequestAuth()` after behavior 1 -> `undefined`; the next `getOrgContext()`, now with `org-b` -> `"org-b"`.
+5. `getOrgContext()` starts, `forgetRequestAuth()` runs, then the first call resolves with `org-a` -> `undefined`.
+6. Two parallel requests with `org-a` and `org-b` -> each sees its own. Outside a request -> `undefined` after `getOrgContext()`.
+7. A cell with `org-a` and `runInRequestOrganization({ organizationId: "org-a" }, …)` -> `"org-a"`; with `"org-b"` -> throws the switch error of T1.
+
+Real build (`npm run test:e2e:gato`), a user who is a member of A and the id of B:
+
+8. `/en/tenant-probe?organization=<A>` -> page and child show `1`. With `<B>` -> both show `refused`.
+9. The action with `<B>` without a wrapper -> a number (today's check only); inside `runInRequestOrganization` -> `refused`. The render after an action shows A's result as in 8.
+10. The route handler, the same two cases as 9.
+11. 20 parallel page requests, half by a user of A and half by a user of B, each with its own id -> 20 times `1`.
+12. The existing `core-auth`, `multi-org`, `impersonation`, `jobs-admin` and `user-suspension` specs -> green with mode `"error"`. They render the real pages, which the spec did not test.
+
+### Mutations to kill
+
+- `rememberRequestOrganization` missing on the member path or the service-mode path -> behaviors 1, 3.
+- Written before the context is known to be good -> behavior 2.
+- The generation check removed -> behavior 5.
+- Not cleared by `forgetRequestAuth()` -> behavior 4.
+
+Done when: behaviors pass, `session-writes-forget-request-auth` and `worker-graph-stays-next-free` pass, and `npm run test:e2e` and `npm run test:e2e:gato` are green.
+
+How to verify yourself: `npm run dev:local`, open the dashboard, members, users, audit log, API keys, uploads and `/admin/jobs` with the dev console open. The Database tab shows no refused query.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm run test:e2e:gato`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T6. Handlers, hand-written actions, architecture tests
+
+**Branch:** `feat/tenant-guard-t6-entries` · Depends on: T1, T3 (C5) · Status: todo · Who: senior with junior pairing · Estimate: 2 days
+
+Why: Next.js gives no way to set the scope for a route handler or an action on its own. They need one wrapper each, and a test that finds a forgotten one. The same goes for raw SQL, which the guard cannot check without a scope. Spec D2, D5; C4.
+
+Versions: none (integration branch).
+
+Seams, the wrapper goes where the context is taken:
+
+| Entry point                                                   | Where `runInRequestOrganization` goes                                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/api/uploads/route.ts`                                | in `createUpload` (`src/features/uploads/services/commands/create-upload.ts:46`), around everything after the service-mode check       |
+| `src/app/api/uploads/[id]/route.ts`                           | in `src/features/uploads/services/read-upload.ts:69-72`, around `readStoredObject` for a non-public file. A public file has no context |
+| `src/app/api/v1/organization/route.ts:21`                     | around `readOrganizationForApiKey(auth.context)`                                                                                       |
+| `src/features/devtools/services/guard-state.ts:34`            | around `readGuardState`                                                                                                                |
+| `src/features/jobs/services/commands/devtools-overview.ts:19` | around `getJobsOverviewQuery()`                                                                                                        |
+
+Architecture tests:
+
+- `scripts/lib/architecture/organization-entrypoints.ts`: `export function findUnscopedEntrypoints(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. An entry point is `src/app/**/route.ts` or a file with `"use server"` at the top. The function follows value imports from it, through files under `src/features/` and `src/app/api/`. If a file on the way calls `getOrgContext`, `resolveOrgContext`, `requireModuleAccess`, `checkModuleAccess`, `requirePermission`, `checkPermission` or `authenticateApiKey`, then one of those files must call `runCommand` or `runInRequestOrganization`. It reads the syntax tree, not the text: `accept-invitation-command.ts` only mentions `getOrgContext()` in a comment.
+- `scripts/lib/architecture/raw-sql.ts`: `export function findUnscopedRawSql(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. Every `$queryRaw`, `$executeRaw`, `$queryRawUnsafe` and `$executeRawUnsafe` call outside `src/features/jobs/outbox/`, `src/test/`, `src/shared/lib/tenant-scope/` and tests must be inside a `withoutTenantScope` callback in the same file, or in the exceptions.
+- `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts` and `raw-sql-is-deliberate.test.ts`. `gato/modules/core.json` already ships `src/__tests__/architecture/**` and `scripts/**`.
+- Exceptions of a project: `tenant-guard.project.json` in its root, optional, `{ "entrypoints": { "<path>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`, like `command-events.project.json` from webhooks. The repository's own exceptions are in the tests: one, `src/app/api/healthcheck/route.ts` with `connection check, reads no table`.
+
+Known limits, to be written in the test's failure text or ADR: the check is per file, so a file with two actions and one wrapper passes; a call through an object method is not seen.
+
+### Behaviors
+
+1. A route that calls `getOrgContext()` and Prisma without a wrapper -> `["src/app/api/x/route.ts takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command."]`. With the wrapper -> `[]`.
+2. The route calls a service, the service calls `requireModuleAccess` -> reported by the route's path. The wrapper in the service -> `[]`.
+3. A `"use server"` file with `runCommand` -> `[]`. A `services/queries/` file with `getOrgContext()` and no `"use server"` -> not an entry point, `[]`.
+4. `getOrgContext()` only in a comment or in a type import -> `[]`.
+5. An exception with a reason -> `[]`; with an empty reason -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts"] needs a reason`; for a file that no longer needs it -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts"] is stale. Remove the entry.`
+6. `prisma.$queryRaw` as a tagged template outside an exit -> `["src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId."]`. Inside the callback -> `[]`. In `src/features/jobs/outbox/relay.ts` -> `[]`.
+7. On the repository: both functions -> `[]`. With the five wrappers taken out of the sources in memory -> exactly the five entry points of the table.
+8. Integration, uploads: a user of A posts a file -> `201` and a row in A; the queries of `createUpload` see the scope A. Without a session -> `401`; without an organization -> `403`; in service mode without the confirmation -> `403` and no row.
+9. `GET /api/uploads/<id>` for a private file of B by a user of A -> `404`; for a public file of B -> `200`; for an own private file -> `200`.
+10. `GET /api/v1/organization` with a key of A -> `200` with A's `id`, `name` and `slug`; with a revoked key -> `401`.
+11. `devtoolsGuardState` and `devtoolsJobsOverview` -> the same results as before, also when another organization has a failed job.
+
+### Mutations to kill
+
+- Any of the five wrappers removed -> behavior 7.
+- Imports not followed -> behavior 2.
+- Raw SQL in a tagged template not seen, or the folder exception widened to `src/features/jobs/` -> behavior 6 (add `src/features/jobs/services/x.ts` -> reported).
+- An exception accepted without a reason, or a stale one accepted -> behavior 5.
+- The visibility check of a private file weakened -> behavior 9.
+
+Done when: behaviors pass on the repository and in the assembled project of the "Assemble" CI job.
+
+How to verify yourself: remove one wrapper and run `npx vitest run src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts`; it names the route. Put it back.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T7. ADR, `AGENTS.md`, skills
+
+**Branch:** `docs/tenant-guard-t7-adr` · Depends on: T4, T5, T6 · Status: todo · Who: junior with senior review · Estimate: 1 day
+
+Why: people and agents follow these files. If they still say that requests are not checked, they will write exits where a filter belongs. Spec, "What the ADR would say".
+
+Versions: none (integration branch).
+
+Seams:
+
+- `docs/adrs/<next free number>-…md`: 110 today, but other plans are being written. Content: the spec's list, plus C1 (an event of another organization is emitted inside an exit and that organization's scope), C2 and C3. Add it to `docs/adrs/README.md`.
+- Amendments: ADR-51 (what is outside the guard now, and all callers of the exit instead of two), ADR-75 ("Requests do not set the scope" no longer holds; raw SQL is already refused in a job), ADR-109 (the cell also holds the organization).
+- `AGENTS.md`, "Data and organizations": the scope, the wrapper for handlers and hand-written actions, the exit for raw SQL. The file has 1 655 bytes left (30 089 of 31 744), so replace text instead of adding it. Do not run prettier on it: padded tables break the limit. Check `CLAUDE.md` for consistency.
+- `.agents/skills/gato-new-module/SKILL.md`, `gato-code-review/SKILL.md`, `gato-extend/SKILL.md` (line 54 quotes the old empty config) and `gato-security-review/SKILL.md` (line 55 says the guard does not cover raw SQL). Rules to add:
+  - A read across organizations on a page needs its exit, even if it passes without one: another component may set the scope first.
+  - A subscriber that looks up all organizations of a user needs an exit.
+  - Every domain table has `organizationId`; a foreign key between such tables is composite, so the database refuses a link across organizations.
+  - A test with two organizations stays mandatory. A swallowed error hides a refusal, so assert the effect (the row), not only the command's success.
+
+### Behaviors
+
+1. `npx vitest run src/__tests__/architecture` -> green, including the size limit, cited paths and documented commands.
+2. `grep -rn "Requests do not set the scope" docs/adrs AGENTS.md .agents` -> only the amendment that says it no longer holds.
+3. Each "Decision" line of the new ADR names a test or file of T1 to T6 in "Enforcement".
+
+### Mutations to kill
+
+- None: no code changes.
+
+Done when: behaviors pass and a reader who did not take part can say, from `AGENTS.md` alone, what a route handler must do.
+
+How to verify yourself: `npm run verify`.
+
+Gates: `npm run verify`; the `gato-code-review` skill.
+
+## T8. Versions, reviews, PR to `main`
+
+**Branch:** `chore/tenant-guard-t8-release` · Depends on: T1 to T7 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+
+Why: an integration branch bumps versions once (ADR-87).
+
+Versions: see "Versions".
+
+Seams:
+
+- `gato/modules/core.json`, `api-keys.json`, `uploads.json`, `jobs.json`, `webhooks.json` when merged, with `requiresCore` where a module imports `runInRequestOrganization`.
+- The PR description carries the release note: what is refused now; `security.requestTenantGuard`, a missing key means `"warn"`, and in that mode production is as safe as before and not safer; how to find violations (set `"error"` locally, run the integration tests, click through the pages with the dev console open); a later release makes `"error"` the default; **two new architecture tests can fail `npm test` after the update, also in `"warn"`**: wrap the entry point, use an exit, or add a reason to `tenant-guard.project.json`; tests that mock `@/shared/lib/prisma` and load the real `auth` need `authPrisma` in the mock.
+
+### Behaviors
+
+1. `npm run gato -- generate` -> no diff; `npm run gato -- doctor --files` -> clean; `gatoFormat` is unchanged.
+2. A new project from the branch -> `src/gato.config.ts` has `requestTenantGuard: "error"`, and `npm run verify` is green in it.
+3. A project of the previous release updated to the branch (`scripts/gato/ci/update-previous-release.sh`) -> its `src/gato.config.ts` is unchanged, the mode is `"warn"`, and `npm run verify` is green.
+4. The `gato-security-review` skill on the whole branch -> no open finding of severity high or critical.
+
+### Mutations to kill
+
+- None (release task); `npm run test:mutation:gate` passes on the merged reports.
+
+Done when: the PR `feat/tenant-guard` -> `main` is open, checks are green and a human approves.
+
+How to verify yourself: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm run test:mutation:gate`.
+
+Gates: the four commands above; the `gato-code-review` and `gato-security-review` skills.
+
+## T9. gatojs-docs
+
+**Branch:** in `webamigos/gatojs-docs` · Depends on: T8 merged · Status: todo · Who: junior · Estimate: 0.5 day
+
+Why: a project author meets the guard first as an error message.
+
+Versions: none.
+
+Content: the page `concepts/organizations` (what is checked, the scope, exits, to-one relations, known gaps), the configuration page (`security.requestTenantGuard`), the upgrade note with the three steps from T8, one example of a route handler with the wrapper.
+
+### Behaviors
+
+1. The docs build and its link check -> green.
+2. The handler example pasted into a new project -> `npm run typecheck` and the T6 test pass.
+
+### Mutations to kill
+
+- None: documentation.
+
+Done when: the pages are merged and `AGENTS.md` links resolve. Gates: the checks of that repository.
+
+## T10. `"error"` by default
+
+**Branch:** `feat/tenant-guard-default-error` · Depends on: T8 and at least one release in between · Status: todo · Who: senior · Estimate: 0.5 day
+
+Why: `"warn"` protects nobody. It is a step for existing projects, not a place to stay. Spec D10.
+
+Versions: core minor.
+
+Seams: `requestTenantGuardOf` in `src/shared/lib/modules/gato-config-security.ts`. The release note has a `BREAKING CHANGE:` footer and says how to keep `"warn"` for a while.
+
+### Behaviors
+
+1. `requestTenantGuardOf({})` -> `"error"`; with `"warn"` -> `"warn"`.
+2. A project without the key, a query for another organization in a command -> the command's failure code, and the query does not run.
+3. The upgrade job with a project of the previous release -> `npm run verify` green.
+
+### Mutations to kill
+
+- The default left at `"warn"`, or an explicit `"warn"` ignored -> behavior 1.
+
+Done when: behaviors pass and the owner has agreed to the release. How to verify yourself: remove the key in a scratch project and repeat behavior 2.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
+
+## Versions
+
+One bump, in T8. Numbers are from `2fc468a2`; take the next free ones after webhooks.
+
+| Package or module             | From           | To               | Why                                                                                |
+| ----------------------------- | -------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| core                          | 0.79.1         | 0.80.0 (or next) | request scope, `security.requestTenantGuard`, `authPrisma`, two architecture tests |
+| `api-keys`                    | 0.9.1          | next patch       | exit for the lock                                                                  |
+| `uploads`                     | 0.11.1         | next patch       | wrappers                                                                           |
+| `jobs`                        | 0.14.1         | next patch       | exits, one wrapper                                                                 |
+| `webhooks`                    | not on `main`  | next patch       | exit for the lock                                                                  |
+| `gatoFormat`                  | 23             | unchanged        | no generated file, region or state field changes                                   |
+| `gato-cli`, `create-gato-app` | 0.39.0, 0.6.12 | unchanged        | see C6                                                                             |
+
+`mutation-gate.json`: no new critical path. If the reviewer finds an equivalent mutant, an agent proposes the `allowed` entry and a human adds it.
+
+## Not verified
+
+- No page of the real app was rendered with the check on. T5 behavior 12 does it.
+- C1 comes from reading the code. T3 behavior 10 should be red with the scope on and the fix missing; the test-writer shows that run.
+- The two better-auth clients were checked for a shared engine object, not against a database. T3 behavior 14 does it.
+- Whether the production build really has several copies of `request-auth.ts` was not checked. The set of readers is safe either way.
+- Under `use cache` the cell is empty, by the Next.js docs, so such a function gets today's check only. The repository does not use it.
+
+## Open questions
+
+For the owner. None blocks T1 or T2.
+
+1. [open] Webhooks first, then T3 to T6? Recommendation: yes, see "Overlap with feat/webhooks".
+2. [open] May the two architecture tests fail `npm test` in an updated project that is still in `"warn"`? Recommendation: yes. It stops a build, not a customer's page, and the project can add a reason in `tenant-guard.project.json`. The command events test of webhooks works the same way.
+3. [open] When does T10 ship? The spec says "a later release". Recommendation: at least one minor release and four weeks after T8, once the projects of Web Amigos run in `"error"`.
