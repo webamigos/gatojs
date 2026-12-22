@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extensionPoints } from "@/extension-points.generated";
 import { moduleEvents } from "@/server-registry.generated";
 import { coreEvents } from "@/shared/lib/events/core-events";
@@ -145,6 +145,32 @@ describe("releaseBaselineProblems", () => {
     );
   });
 
+  describe("a property removed from both variants of a union", () => {
+    const union = (first: unknown, second: unknown) => ({
+      "a.b": object({
+        u: {
+          anyOf: [
+            object({ k: text, x: first }),
+            object({ k: text, x: second }),
+          ],
+        },
+      }),
+    });
+    const without = { "a.b": object({ u: object({ k: text }) }) };
+
+    it("is refused once when only the last variant was deprecated", () => {
+      expect(problems(union(text, deprecatedText), without)).toEqual([
+        "webhook payload a.b u.x: property-removed since v0.130.0; mark it deprecated in a release first (.meta({ deprecated: true }) on the field, webhookDeprecated on the event), then change it with a gatoFormat bump",
+      ]);
+    });
+
+    it("is accepted when both variants were deprecated", () => {
+      expect(problems(union(deprecatedText, deprecatedText), without)).toEqual(
+        [],
+      );
+    });
+  });
+
   it("accepts the removal of an event released as deprecated, with a new format", () => {
     expect(problems({ "a.b": { ...WITH_X, deprecated: true } }, {})).toEqual(
       [],
@@ -190,6 +216,7 @@ describe("releaseBaselineProblems", () => {
 const directories: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -275,6 +302,26 @@ describe("readReleaseBaseline", () => {
     });
   });
 
+  it("reads the given repository when a git hook points GIT_DIR at another one", () => {
+    const dir = createRepository({
+      [SNAPSHOT]: "{}",
+      [FORMAT]: '{ "gatoFormat": 22 }',
+    });
+    git(dir, "tag", "v0.130.0");
+    const other = createRepository({
+      [SNAPSHOT]: "{}",
+      [FORMAT]: '{ "gatoFormat": 9 }',
+    });
+    git(other, "tag", "v9.9.9");
+    vi.stubEnv("GIT_DIR", path.join(other, ".git"));
+
+    expect(readReleaseBaseline({ repoDir: dir, env: {} })).toEqual({
+      tag: "v0.130.0",
+      baseline: {},
+      baselineFormat: 22,
+    });
+  });
+
   it("has no baseline when the release did not have the file yet", () => {
     const dir = createRepository({ [FORMAT]: '{ "gatoFormat": 22 }' });
     git(dir, "tag", "v0.130.0");
@@ -313,18 +360,36 @@ describe("readReleaseBaseline", () => {
       return dir;
     };
 
-    it("fails in CI and says how to get the tags", () => {
-      const repoDir = untagged();
+    const taggedOnAnotherBranch = () => {
+      const dir = createRepository({ [SNAPSHOT]: "{}" });
+      git(dir, "checkout", "-q", "-b", "other");
+      commit(dir, { [FORMAT]: '{ "gatoFormat": 9 }' });
+      git(dir, "tag", "v0.99.0");
+      git(dir, "checkout", "-q", "main");
+      return dir;
+    };
+
+    it.each([
+      ["there is none", untagged],
+      ["the only one is on another branch", taggedOnAnotherBranch],
+    ])("fails in CI and says how to get the tags when %s", (_label, create) => {
+      const repoDir = create();
       expect(() =>
         readReleaseBaseline({ repoDir, env: { CI: "true" } }),
       ).toThrow(NO_TAG);
     });
 
-    it("gives the reason to skip on a developer's machine", () => {
-      expect(readReleaseBaseline({ repoDir: untagged(), env: {} })).toEqual({
-        skipReason: NO_TAG,
-      });
-    });
+    it.each([
+      ["there is none", untagged],
+      ["the only one is on another branch", taggedOnAnotherBranch],
+    ])(
+      "gives the reason to skip on a developer's machine when %s",
+      (_label, create) => {
+        expect(readReleaseBaseline({ repoDir: create(), env: {} })).toEqual({
+          skipReason: NO_TAG,
+        });
+      },
+    );
   });
 });
 

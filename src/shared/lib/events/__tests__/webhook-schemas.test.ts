@@ -355,6 +355,139 @@ describe("breakingChanges", () => {
     });
   });
 
+  describe("types, enums and unions of a value", () => {
+    const value = (schema: unknown) => object({ x: schema }, ["x"]);
+    const number = { type: "number" };
+    const only = (...values: string[]) => ({ type: "string", enum: values });
+    const list = (items: unknown) => ({ type: "array", items });
+    const anyOf = (...variants: unknown[]) => ({ anyOf: variants });
+
+    it.each([
+      [
+        "an enum without a type loses its only number",
+        { enum: ["a", 1] },
+        { enum: ["a"] },
+        "type-changed",
+      ],
+      [
+        "an enum without a type gains null",
+        { enum: ["a"] },
+        { enum: ["a", null] },
+        "became-nullable",
+      ],
+      [
+        "one of two types is swapped for another",
+        { type: ["string", "number"] },
+        { type: ["string", "boolean"] },
+        "type-changed",
+      ],
+      [
+        "one of two types is dropped",
+        { type: ["string", "number"] },
+        { type: "string" },
+        "type-changed",
+      ],
+      [
+        "a variant of any type is dropped",
+        anyOf({}, text),
+        text,
+        "type-changed",
+      ],
+      [
+        "an enum inside a union loses a value",
+        anyOf(only("a", "b"), number),
+        anyOf(only("a"), number),
+        "enum-value-removed",
+      ],
+      [
+        "an array gains a variant with other items",
+        list(text),
+        anyOf(list(text), list(number)),
+        "type-changed",
+      ],
+    ])("reports the value when %s", (_label, previous, current, change) => {
+      expect(changes(value(previous), value(current))).toEqual([
+        { event: "a.b", path: "x", change },
+      ]);
+    });
+
+    it.each([
+      [
+        "an enum without a type is never null any more",
+        { enum: ["a", null] },
+        { enum: ["a"] },
+      ],
+      ["any string is narrowed to an enum", text, only("a")],
+      ["an enum is opened to any string", only("a", "b"), text],
+      [
+        "an enum inside a union is opened to any string",
+        anyOf(only("a"), number),
+        anyOf(text, number),
+      ],
+      [
+        "an enum gains a variant with another value",
+        only("a"),
+        anyOf(only("a"), only("b")),
+      ],
+      [
+        "the object variants change their order",
+        anyOf(object({ a: text }, ["a"]), object({ b: text }, ["b"])),
+        anyOf(object({ b: text }, ["b"]), object({ a: text }, ["a"])),
+      ],
+      [
+        "an object variant covered by the other one is dropped",
+        anyOf(object({ a: text }), object({ a: text, b: text })),
+        object({ a: text, b: text }),
+      ],
+    ])("accepts the value when %s", (_label, previous, current) => {
+      expect(changes(value(previous), value(current))).toEqual([]);
+    });
+
+    it("reports only the value when an object gains another object variant", () => {
+      const user = object({ email: text }, ["email"]);
+      const bot = object({ name: text }, ["name"]);
+      expect(
+        changes(
+          object({ actor: user }, ["actor"]),
+          object({ actor: anyOf(user, bot) }, ["actor"]),
+        ),
+      ).toEqual([{ event: "a.b", path: "actor", change: "type-changed" }]);
+    });
+
+    it("compares an object variant with the closest current one", () => {
+      expect(
+        changes(
+          value(anyOf(object({ a: text, c: text }), object({ b: text }))),
+          value(anyOf(object({ a: text }), object({ b: text }))),
+        ),
+      ).toEqual([{ event: "a.b", path: "x.c", change: "property-removed" }]);
+    });
+
+    it("compares with the first of equally close object variants", () => {
+      expect(
+        changes(
+          value(anyOf(object({ a: text, b: text }), object({ c: text }))),
+          value(anyOf(object({ a: text }), object({ b: text }))),
+        ),
+      ).toEqual([
+        { event: "a.b", path: "x.b", change: "property-removed" },
+        { event: "a.b", path: "x.c", change: "property-removed" },
+      ]);
+    });
+
+    it("compares an object variant only with objects", () => {
+      expect(
+        changes(
+          value(anyOf(object({ a: text }), text)),
+          value(anyOf(object({ c: text }, ["c"]), text)),
+        ),
+      ).toEqual([
+        { event: "a.b", path: "x.a", change: "property-removed" },
+        { event: "a.b", path: "x.c", change: "new-required" },
+      ]);
+    });
+  });
+
   describe("events", () => {
     it("reports a removed event", () => {
       expect(breakingChanges({ "a.b": x }, {})).toEqual([
@@ -413,7 +546,7 @@ describe("breakingChanges", () => {
     ).toEqual([{ event: "a.b", path: "role", change: "became-nullable" }]);
   });
 
-  const { schema: schemas } = fc.letrec((tie) => ({
+  const { schema: schemas, object: objectSchemas } = fc.letrec((tie) => ({
     schema: fc.oneof(
       { maxDepth: 3 },
       fc.constantFrom(
@@ -427,17 +560,32 @@ describe("breakingChanges", () => {
       fc.record({
         anyOf: fc.tuple(tie("schema"), fc.constant({ type: "null" })),
       }),
-      fc
-        .dictionary(fc.string(), tie("schema"), { maxKeys: 4 })
-        .chain((properties) =>
-          fc.record({
-            type: fc.constant("object"),
-            properties: fc.constant(properties),
-            required: fc.subarray(Object.keys(properties)),
-          }),
-        ),
+      fc.record({ anyOf: fc.tuple(tie("object"), tie("object")) }),
+      tie("object"),
     ),
+    object: fc
+      .dictionary(fc.string(), tie("schema"), { maxKeys: 4 })
+      .chain((properties) =>
+        fc.record({
+          type: fc.constant("object"),
+          properties: fc.constant(properties),
+          required: fc.subarray(Object.keys(properties)),
+        }),
+      ),
   }));
+
+  test.prop([objectSchemas, fc.string(), schemas])(
+    "accepts a new optional property on any object schema",
+    (previous, name, added) => {
+      fc.pre(!Object.hasOwn(previous.properties, name));
+      expect(
+        changes(previous, {
+          ...previous,
+          properties: { ...previous.properties, [name]: added },
+        }),
+      ).toEqual([]);
+    },
+  );
 
   test.prop([fc.dictionary(fc.string(), schemas)])(
     "finds nothing between a snapshot and itself",

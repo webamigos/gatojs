@@ -44,6 +44,7 @@ interface Fixture {
   project?: unknown;
   features?: readonly string[];
   projectModules?: readonly string[];
+  manifestFiles?: Record<string, readonly string[]>;
 }
 
 function createRoot({
@@ -51,6 +52,7 @@ function createRoot({
   project,
   features = ["users", "uploads"],
   projectModules = [],
+  manifestFiles = {},
 }: Fixture): string {
   const root = mkdtempSync(path.join(tmpdir(), "webhook-schemas-"));
   roots.push(root);
@@ -63,7 +65,10 @@ function createRoot({
     JSON.stringify({
       modules: { core: {} },
       projectModules: Object.fromEntries(
-        projectModules.map((name) => [name, { manifest: { name } }]),
+        projectModules.map((name) => [
+          name,
+          { manifest: { name, files: manifestFiles[name] } },
+        ]),
       ),
     }),
   );
@@ -261,6 +266,46 @@ describe("modules that are not installed", () => {
       "crm.lead-won": ID,
       "invoices.paid": ID,
     });
+  });
+});
+
+describe("the features a project module owns through its manifest", () => {
+  it("are the ones with a glob, whatever the name of the module and its other files", async () => {
+    const root = createRoot({
+      gato: {},
+      project: {},
+      features: ["users", "billing"],
+      projectModules: ["invoicing"],
+      manifestFiles: {
+        invoicing: ["prisma/schema/billing.prisma", "src/features/billing/**"],
+      },
+    });
+    expect(
+      await run(root, { "billing.paid": ID, "users.invited": ID }, WRITE),
+    ).toEqual([]);
+    expect(json(root, GATO)).toEqual({ "users.invited": ID });
+    expect(json(root, PROJECT)).toEqual({ "billing.paid": ID });
+  });
+
+  it.each([
+    [
+      "a feature directory of a nested package",
+      "packages/kit/src/features/users/**",
+    ],
+    [
+      "a single file inside a GatoJS feature",
+      "src/features/users/emails/custom.ts",
+    ],
+  ])("do not include the feature of %s", async (_label, file) => {
+    const root = createRoot({
+      gato: {},
+      project: {},
+      projectModules: ["branding"],
+      manifestFiles: { branding: [file] },
+    });
+    expect(await run(root, { "users.invited": ID }, WRITE)).toEqual([]);
+    expect(json(root, GATO)).toEqual({ "users.invited": ID });
+    expect(json(root, PROJECT)).toEqual({});
   });
 });
 
