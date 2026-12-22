@@ -5,9 +5,11 @@ import type { OutboundPolicy } from "@/shared/lib/outbound";
 import {
   createEndpointSchema,
   deliveryIdSchema,
+  deliveryListSchema,
   endpointIdSchema,
   endpointUrlSchema,
   invalidEndpointCode,
+  setEndpointEnabledSchema,
   updateEndpointSchema,
 } from "../webhook.schemas";
 
@@ -348,6 +350,49 @@ describe("endpointIdSchema and deliveryIdSchema", () => {
       expect(accepts(deliveryIdSchema, input)).toBe(false);
     },
   );
+});
+
+describe("ids typed in another case", () => {
+  const TYPED = "0190A000-0000-7000-8000-0000000000AB";
+  const STORED = "0190a000-0000-7000-8000-0000000000ab";
+
+  it("become the lower-case id of the row in every contract", () => {
+    expect(endpointIdSchema.parse({ id: TYPED })).toEqual({ id: STORED });
+    expect(
+      setEndpointEnabledSchema.parse({ id: TYPED, enabled: true }),
+    ).toEqual({ id: STORED, enabled: true });
+    expect(
+      updateEndpointSchema(PRODUCTION).parse({ id: TYPED, description: "ERP" }),
+    ).toEqual({ id: STORED, description: "ERP" });
+    expect(deliveryIdSchema.parse({ deliveryId: TYPED })).toEqual({
+      deliveryId: STORED,
+    });
+    expect(
+      deliveryListSchema.parse({ endpointId: TYPED, cursor: TYPED }),
+    ).toEqual({ endpointId: STORED, cursor: STORED });
+  });
+
+  it("list needs no cursor", () => {
+    expect(deliveryListSchema.parse({ endpointId: STORED })).toEqual({
+      endpointId: STORED,
+    });
+  });
+
+  it.each([
+    {},
+    { endpointId: "e-1" },
+    { endpointId: STORED, cursor: "d-1" },
+    { endpointId: STORED, cursor: "" },
+    { cursor: STORED },
+  ])("list refuses %j", (input) => {
+    expect(accepts(deliveryListSchema, input)).toBe(false);
+  });
+
+  it("enabled refuses an id that is not a UUID", () => {
+    expect(
+      accepts(setEndpointEnabledSchema, { id: "e-1", enabled: true }),
+    ).toBe(false);
+  });
 });
 
 describe("invalidEndpointCode", () => {

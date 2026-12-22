@@ -17,13 +17,12 @@ import {
   endpointIdSchema,
   invalidEndpointCode,
 } from "../../contracts/webhook.schemas";
-import { enqueueAttempt } from "../delivery-job";
+import { enqueueAttempt, MANUAL_DELIVERY_LOCK } from "../delivery-job";
 import type { WebhookTransaction } from "../transaction";
 
 const MODULE_KEY = "webhooks";
 const MANAGE = "webhooks.manage";
 const ENTITY_TYPE = "webhook_endpoint";
-const MANUAL_LOCK = "webhooks.resend";
 const MANUAL_LIMIT = 10;
 const MANUAL_WINDOW_MS = 60_000;
 
@@ -136,7 +135,7 @@ const resendDelivery = defineCommand({
     const { organizationId } = context;
     const resent = await prisma.$transaction(async (tx) => {
       // WHY: two resends at once would take the same sequence number.
-      await lockForOrganization(tx, organizationId, MANUAL_LOCK);
+      await lockForOrganization(tx, organizationId, MANUAL_DELIVERY_LOCK);
       const original = await findRepeatableDelivery(
         tx,
         originalId,
@@ -181,7 +180,11 @@ const sendTest = defineCommand({
   ): Promise<OperationResult<{ deliveryId: string }>> => {
     const deliveryId = await prisma.$transaction(async (tx) => {
       // WHY: tests and resends share one limit, so they are counted under one lock.
-      await lockForOrganization(tx, context.organizationId, MANUAL_LOCK);
+      await lockForOrganization(
+        tx,
+        context.organizationId,
+        MANUAL_DELIVERY_LOCK,
+      );
       await assertEndpointEnabled(tx, endpointId, context.organizationId);
       const id = await addDelivery(tx, context, { endpointId, eventId: null });
       await emit("webhooks.test-sent", { endpointId, deliveryId: id }, { tx });

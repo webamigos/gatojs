@@ -29,11 +29,12 @@ export async function getWebhookEndpoint(
   id: string,
 ): Promise<WebhookEndpointRow | null> {
   const { organizationId } = await requirePermission("webhooks.manage");
-  if (!endpointIdSchema.safeParse({ id }).success) {
+  const parsed = endpointIdSchema.safeParse({ id });
+  if (!parsed.success) {
     return null;
   }
   return prisma.webhookEndpoint.findFirst({
-    where: { id, organizationId },
+    where: { id: parsed.data.id, organizationId },
     select: ENDPOINT_FIELDS,
   });
 }

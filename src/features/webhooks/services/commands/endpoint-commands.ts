@@ -22,6 +22,7 @@ import {
 import { deleteInBatches } from "../delete-in-batches";
 import { lockEndpoint } from "../endpoint-health";
 import { sealSecret } from "../endpoint-secret";
+import type { WebhookTransaction } from "../transaction";
 
 const MODULE_KEY = "webhooks";
 const MANAGE = "webhooks.manage";
@@ -42,8 +43,12 @@ interface EndpointContent {
   events: string[];
 }
 
-async function findOrganizationEndpoint(id: string, organizationId: string) {
-  const endpoint = await prisma.webhookEndpoint.findFirst({
+async function findOrganizationEndpoint(
+  db: Pick<WebhookTransaction, "webhookEndpoint">,
+  id: string,
+  organizationId: string,
+) {
+  const endpoint = await db.webhookEndpoint.findFirst({
     where: { id, organizationId },
     select: {
       url: true,
@@ -215,22 +220,21 @@ const updateEndpoint = defineCommand({
   events: ["webhooks.endpoint-updated"],
   run: async ({ id, ...content }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
-    const current = await findOrganizationEndpoint(id, organizationId);
-    const changes = changesTo(current, content);
-    const changed = CONTENT_FIELDS.filter(
-      (field) => changes[field] !== undefined,
-    );
-    if (changed.length === 0) {
-      return { success: true };
-    }
-    if (changes.url !== undefined && context.impersonatedBy !== null) {
-      throw codedError("core.impersonation-blocked");
-    }
-    await prisma.$transaction(async (tx) => {
+    const auditData = await prisma.$transaction(async (tx) => {
       await lockEndpoint(tx, { endpointId: id, organizationId });
+      const current = await findOrganizationEndpoint(tx, id, organizationId);
+      const changes = changesTo(current, content);
+      const changed = CONTENT_FIELDS.filter(
+        (field) => changes[field] !== undefined,
+      );
+      if (changed.length === 0) {
+        return null;
+      }
+      if (changes.url !== undefined && context.impersonatedBy !== null) {
+        throw codedError("core.impersonation-blocked");
+      }
       const updated = await tx.webhookEndpoint.updateMany({
         where: { id, organizationId },
-        // WHY: writing a repeated url could undo an address change saved since the read.
         data: changes,
       });
       if (updated.count === 0) {
@@ -241,13 +245,17 @@ const updateEndpoint = defineCommand({
         { endpointId: id, changed },
         { tx },
       );
+      return updateAuditData(current, changes, changed);
     });
+    if (auditData === null) {
+      return { success: true };
+    }
     await trackAudit({
       ...auditActor(context),
       action: "webhook.endpoint_updated",
       entityType: ENTITY_TYPE,
       entityId: id,
-      ...updateAuditData(current, changes, changed),
+      ...auditData,
     });
     return { success: true };
   },
@@ -291,7 +299,7 @@ const setEndpointEnabled = defineCommand({
       return switched.count;
     });
     if (count === 0) {
-      await findOrganizationEndpoint(id, organizationId);
+      await findOrganizationEndpoint(prisma, id, organizationId);
       return { success: true };
     }
     await trackAudit({
@@ -323,7 +331,7 @@ const rotateSecret = defineCommand({
     emit,
   ): Promise<OperationResult<{ secret: string }>> => {
     const { organizationId } = context;
-    const current = await findOrganizationEndpoint(id, organizationId);
+    const current = await findOrganizationEndpoint(prisma, id, organizationId);
     const secret = createWebhookSecret();
     const secretCiphertext = await sealSecret(organizationId, secret);
     const now = new Date();
@@ -351,7 +359,7 @@ const rotateSecret = defineCommand({
       return rotated.count;
     });
     if (count === 0) {
-      await findOrganizationEndpoint(id, organizationId);
+      await findOrganizationEndpoint(prisma, id, organizationId);
       throw codedError("webhooks.rotation-pending");
     }
     await trackAudit({
@@ -376,7 +384,7 @@ const deleteEndpoint = defineCommand({
   events: ["webhooks.endpoint-deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
-    const endpoint = await findOrganizationEndpoint(id, organizationId);
+    const endpoint = await findOrganizationEndpoint(prisma, id, organizationId);
     await stopNewDeliveries(id, organizationId);
     await deleteLog(id, organizationId);
     await prisma.$transaction(

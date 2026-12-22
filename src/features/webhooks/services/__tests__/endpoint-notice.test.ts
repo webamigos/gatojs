@@ -82,6 +82,7 @@ describe("the notice about a disabled endpoint", () => {
     expect(await endpointState()).toMatchObject({
       enabled: false,
       disabledReason: "gone",
+      disabledNoticeAt: null,
     });
     expect(mail.sent).toEqual([]);
     const failures = logs.records.filter(

@@ -29,6 +29,11 @@ import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { resetDatabase } from "@/test/integration/database";
+import {
+  openGates,
+  watched,
+  type Running,
+} from "../../../__tests__/delete-gates-fixture";
 import { untilBlocked } from "../../../__tests__/delivery-world-fixture";
 import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
 import {
@@ -99,6 +104,44 @@ async function whileAnotherTransactionHoldsTheRow<T>(
     { timeout: 20_000 },
   );
   return running;
+}
+
+async function inTheOrderOfTheLock<T>(
+  endpointId: string,
+  commands: (() => Promise<T>)[],
+): Promise<T[]> {
+  const gates = await openGates();
+  try {
+    const { running } = await prisma.$transaction(
+      async (tx) => {
+        await lockForOrganization(
+          tx,
+          world.orgA.id,
+          `webhooks.endpoint:${endpointId}`,
+        );
+        const running: Promise<T>[] = [];
+        const works: Running<unknown>[] = [];
+        for (const command of commands) {
+          const started = command();
+          running.push(started);
+          works.push(watched(started));
+          await gates.untilAllWait(works);
+        }
+        return { running };
+      },
+      { timeout: 20_000 },
+    );
+    return await Promise.all(running);
+  } finally {
+    await gates.close();
+  }
+}
+
+function auditedChanges() {
+  return webhooksProbe.audits.map(({ oldData, newData }) => ({
+    oldData,
+    newData,
+  }));
 }
 
 beforeEach(async () => {
@@ -305,42 +348,154 @@ describe("an endpoint that changes between the read and the write of a command",
     expect(deliveredEvents()).toEqual([]);
     expect(webhooksProbe.audits).toEqual([]);
   });
+});
 
-  it("an impersonated update that repeats the old address keeps the address saved meanwhile", async () => {
+describe("updates of one endpoint that wait for its lock", () => {
+  it("audit the address that each of them replaced", async () => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      url: "https://a.example.com/",
+    });
+    await signInAs(world.alice, world.orgA);
+
+    const results = await inTheOrderOfTheLock(id, [
+      () => updateWebhookEndpoint({ id, url: "https://b.example.com" }),
+      () => updateWebhookEndpoint({ id, url: "https://c.example.com" }),
+    ]);
+
+    expect(results).toEqual([{ success: true }, { success: true }]);
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      url: "https://c.example.com/",
+    });
+    expect(auditedChanges()).toHaveLength(2);
+    expect(auditedChanges()).toContainEqual({
+      oldData: { host: "a.example.com" },
+      newData: { changed: ["url"], host: "b.example.com" },
+    });
+    expect(auditedChanges()).toContainEqual({
+      oldData: { host: "b.example.com" },
+      newData: { changed: ["url"], host: "c.example.com" },
+    });
+  });
+
+  it("audit the events that each of them replaced", async () => {
     const { id } = await seedEndpoint(world.orgA.id);
-    await signInAs(world.alice, world.orgA, {
-      impersonatedBy: world.superadmin.id,
+    await signInAs(world.alice, world.orgA);
+
+    await inTheOrderOfTheLock(id, [
+      () => updateWebhookEndpoint({ id, events: ["users.invited"] }),
+      () =>
+        updateWebhookEndpoint({ id, events: ["organizations.member-removed"] }),
+    ]);
+
+    expect(auditedChanges()).toHaveLength(2);
+    expect(auditedChanges()).toContainEqual({
+      oldData: { events: ["organizations.member-added"] },
+      newData: { changed: ["events"], events: ["users.invited"] },
+    });
+    expect(auditedChanges()).toContainEqual({
+      oldData: { events: ["users.invited"] },
+      newData: {
+        changed: ["events"],
+        events: ["organizations.member-removed"],
+      },
+    });
+  });
+
+  it("write once when the second repeats the first", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+    const change = () =>
+      updateWebhookEndpoint({ id, url: "https://b.example.com" });
+
+    const results = await inTheOrderOfTheLock(id, [change, change]);
+
+    expect(results).toEqual([{ success: true }, { success: true }]);
+    expect(auditedChanges()).toEqual([
+      {
+        oldData: { host: "seeded.example.com" },
+        newData: { changed: ["url"], host: "b.example.com" },
+      },
+    ]);
+    expect(deliveredEvents()).toHaveLength(1);
+  });
+
+  it("write twice when the second brings the old address back", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    const results = await inTheOrderOfTheLock(id, [
+      () => updateWebhookEndpoint({ id, url: "https://b.example.com" }),
+      () => updateWebhookEndpoint({ id, url: "https://seeded.example.com/in" }),
+    ]);
+
+    expect(results).toEqual([{ success: true }, { success: true }]);
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      url: "https://seeded.example.com/in",
+    });
+    expect(auditedChanges()).toHaveLength(2);
+    expect(auditedChanges()).toContainEqual({
+      oldData: { host: "b.example.com" },
+      newData: { changed: ["url"], host: "seeded.example.com" },
+    });
+  });
+
+  async function impersonatedAfterTheOwner(
+    id: string,
+    url: string,
+  ): Promise<unknown> {
+    const [, impersonated] = await inTheOrderOfTheLock(id, [
+      async () => {
+        await signInAs(world.alice, world.orgA);
+        return updateWebhookEndpoint({
+          id,
+          url: "https://owner.example.com/new",
+        });
+      },
+      async () => {
+        await signInAs(world.alice, world.orgA, {
+          impersonatedBy: world.superadmin.id,
+        });
+        return updateWebhookEndpoint({ id, url, description: "ERP 2" });
+      },
+    ]);
+    return impersonated;
+  }
+
+  it("refuse to an impersonator the address that the owner has just replaced", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+
+    expect(
+      await impersonatedAfterTheOwner(id, "https://seeded.example.com/in"),
+    ).toEqual({
+      success: false,
+      code: "core.impersonation-blocked",
+      error:
+        "This action is not available while you act as another user. Return to your own account first.",
     });
 
-    const result = await whileAnotherTransactionHoldsTheRow(
-      (tx) =>
-        tx.webhookEndpoint.update({
-          where: { id, organizationId: world.orgA.id },
-          data: { url: "https://owner.example.com/new" },
-        }),
-      () =>
-        updateWebhookEndpoint({
-          id,
-          url: "https://seeded.example.com/in",
-          description: "ERP 2",
-        }),
-    );
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      url: "https://owner.example.com/new",
+      description: "Seeded",
+    });
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(deliveredEvents()).toHaveLength(1);
+  });
 
-    expect(result).toEqual({ success: true });
+  it("allow an impersonator to repeat the address that the owner has just saved", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+
+    expect(
+      await impersonatedAfterTheOwner(id, "https://owner.example.com/new"),
+    ).toEqual({ success: true });
+
     expect(await endpointRow(id, world.orgA.id)).toMatchObject({
       url: "https://owner.example.com/new",
       description: "ERP 2",
     });
-    expect(deliveredEvents()).toEqual([
-      {
-        name: "webhooks.endpoint-updated",
-        payload: { endpointId: id, changed: ["description"] },
-      },
-    ]);
-    expect(webhooksProbe.audits).toHaveLength(1);
-    expect(webhooksProbe.audits[0]?.newData).toEqual({
-      changed: ["description"],
+    expect(auditedChanges()).toHaveLength(2);
+    expect(auditedChanges()).toContainEqual({
+      oldData: undefined,
+      newData: { changed: ["description"] },
     });
-    expect(webhooksProbe.audits[0]?.oldData).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import type { JobEnqueueOptions } from "@/shared/lib/jobs";
 
 export const DELIVER_JOB = "webhooks.deliver";
+export const MANUAL_DELIVERY_LOCK = "webhooks.resend";
 
 export interface DeliverPayload {
   deliveryId: string;

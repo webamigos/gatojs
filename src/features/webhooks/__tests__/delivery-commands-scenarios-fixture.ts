@@ -17,6 +17,7 @@ import {
 } from "../services/commands/delivery-commands";
 import {
   deleteWebhookEndpoint,
+  rotateWebhookSecret,
   setWebhookEndpointEnabled,
   updateWebhookEndpoint,
 } from "../services/commands/endpoint-commands";
@@ -25,6 +26,7 @@ import {
   getWebhookDelivery,
   listWebhookDeliveries,
 } from "../services/queries/delivery-queries";
+import { getWebhookEndpoint } from "../services/queries/endpoint-queries";
 import {
   answer,
   asOrganizationJob,
@@ -97,6 +99,42 @@ const TOO_MANY = {
 };
 const CONFIRMED_ORG_A = { serviceModeConfirmed: true, organizationId: ORG_A };
 const CONFIRMED_ORG_B = { serviceModeConfirmed: true, organizationId: ORG_B };
+
+const TYPED_ENDPOINT = "0190A000-0000-7000-8000-00000000E001";
+const TYPED_DELIVERY = "0190A000-0000-7000-8000-00000000D001";
+
+const COMMANDS_BY_TYPED_ID: [
+  string,
+  () => Promise<{ success: boolean }>,
+  string,
+][] = [
+  [
+    "update",
+    () => updateWebhookEndpoint({ id: TYPED_ENDPOINT, description: "ERP 2" }),
+    "webhooks.endpoint-updated",
+  ],
+  [
+    "disable",
+    () => setWebhookEndpointEnabled({ id: TYPED_ENDPOINT, enabled: false }),
+    "webhooks.endpoint-disabled",
+  ],
+  [
+    "rotate",
+    () => rotateWebhookSecret({ id: TYPED_ENDPOINT }),
+    "webhooks.secret-rotated",
+  ],
+  [
+    "delete",
+    () => deleteWebhookEndpoint({ id: TYPED_ENDPOINT }),
+    "webhooks.endpoint-deleted",
+  ],
+  ["test", () => sendWebhookTest({ id: TYPED_ENDPOINT }), "webhooks.test-sent"],
+  [
+    "resend",
+    () => resendWebhookDelivery({ deliveryId: TYPED_DELIVERY }),
+    "webhooks.delivery-resent",
+  ],
+];
 
 const COMMANDS: [string, (confirmation?: unknown) => Promise<unknown>][] = [
   [
@@ -644,6 +682,64 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
     });
   });
 
+  describe(`an id sent in upper case on ${harness.store}`, () => {
+    beforeEach(async () => {
+      await seedPendingDelivery();
+    });
+
+    it.each(COMMANDS_BY_TYPED_ID)(
+      "%s finds the row and reports its lower-case id",
+      async (_name, command, event) => {
+        await signInAs(world.adam, world.orgA);
+
+        expect(await command()).toMatchObject({ success: true });
+
+        expect(deliveredEvents()).toMatchObject([
+          { name: event, payload: { endpointId: ENDPOINT_A } },
+        ]);
+        expect(webhooksProbe.audits).toMatchObject([{ entityId: ENDPOINT_A }]);
+      },
+    );
+
+    it.each(COMMANDS_BY_TYPED_ID)(
+      "%s finds nothing of another organization",
+      async (_name, command) => {
+        await signInAs(world.bob, world.orgB);
+
+        expect(await command()).toMatchObject({ success: false });
+
+        await expectNothingAdded();
+      },
+    );
+
+    it("the queries find the rows", async () => {
+      await seedWebhookDelivery({
+        id: OTHER_DELIVERY,
+        sequence: 1,
+        createdAt: new Date("2026-12-19T09:00:00.000Z"),
+      });
+      await signInAs(world.adam, world.orgA);
+
+      const page = await listWebhookDeliveries({ endpointId: TYPED_ENDPOINT });
+      const next = await listWebhookDeliveries({
+        endpointId: TYPED_ENDPOINT,
+        cursor: TYPED_DELIVERY,
+      });
+
+      expect(await getWebhookEndpoint(TYPED_ENDPOINT)).toMatchObject({
+        id: ENDPOINT_A,
+      });
+      expect(await getWebhookDelivery(TYPED_DELIVERY)).toMatchObject({
+        id: DELIVERY,
+      });
+      expect(page.items.map(({ id }) => id)).toEqual([
+        DELIVERY,
+        OTHER_DELIVERY,
+      ]);
+      expect(next.items.map(({ id }) => id)).toEqual([OTHER_DELIVERY]);
+    });
+  });
+
   describe(`endpoint commands next to the delivery on ${harness.store}`, () => {
     afterEach(() => {
       vi.useRealTimers();
@@ -701,6 +797,16 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
         () =>
           updateWebhookEndpoint({
             id: ENDPOINT_A,
+            url: "https://new.example.com/in",
+          }),
+        { success: true },
+        { url: "https://new.example.com/in", enabled: true },
+      ],
+      [
+        "an update by the id in upper case",
+        () =>
+          updateWebhookEndpoint({
+            id: TYPED_ENDPOINT,
             url: "https://new.example.com/in",
           }),
         { success: true },

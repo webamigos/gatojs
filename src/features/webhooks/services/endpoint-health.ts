@@ -93,7 +93,7 @@ async function notifyManagers(
   if (!isNoticeDue(disabledNoticeAt, now)) {
     return;
   }
-  await mailEndpointDisabled(tx, organizationId, {
+  const { accepted } = await mailEndpointDisabled(tx, organizationId, {
     description,
     host: new URL(url).host,
     days: reason === "gone" ? null : failingDays(firstFailureAt, now),
@@ -101,10 +101,11 @@ async function notifyManagers(
     url: endpointPageUrl(id),
   });
   // WHY: sendEmail swallows a database error, which aborts the transaction; a write after it
-  // throws then, while a commit would silently roll everything back.
+  // throws then, while a commit would silently roll everything back. So a refused notice writes
+  // too, the time that was there.
   await tx.webhookEndpoint.updateMany({
     where: { id, organizationId },
-    data: { disabledNoticeAt: now },
+    data: { disabledNoticeAt: accepted > 0 ? now : disabledNoticeAt },
   });
 }
 

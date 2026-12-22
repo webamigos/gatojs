@@ -26,6 +26,7 @@ import {
   seedWebhookEvent,
   type DeliveryHarness,
 } from "./delivery-world-fixture";
+import { queueProbe } from "./queue-probe-fixture";
 import { disableAutomatically } from "./disable-endpoint-fixture";
 import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
 
@@ -148,6 +149,81 @@ export function describeEndpointHealth(harness: DeliveryHarness): void {
       ]);
       expect(await endpointState()).toMatchObject({
         disabledNoticeAt: new Date("2026-12-19T10:00:00.000Z"),
+      });
+    });
+
+    it("keeps no time of a notice that the mail layer refused to every recipient", async () => {
+      await seedFailing();
+      queueProbe.refusedRecipients.push("adam@a.example", "alice@a.example");
+
+      await disable();
+
+      expect(enqueuedMails()).toEqual([]);
+      expect(mail.sent).toHaveLength(2);
+      expect(mail.sent.every(({ error }) => error !== null)).toBe(true);
+      expect(await endpointState()).toMatchObject({
+        enabled: false,
+        disabledReason: "failures",
+        disabledAt: new Date("2026-12-19T10:00:00.000Z"),
+        disabledNoticeAt: null,
+      });
+      expect(deliveredEvents()).toHaveLength(1);
+      expect(webhooksProbe.audits).toHaveLength(1);
+    });
+
+    it("mails at the next disable after a notice that every recipient missed", async () => {
+      await seedFailing();
+      queueProbe.refusedRecipients.push("adam@a.example", "alice@a.example");
+      await disable();
+      queueProbe.refusedRecipients.length = 0;
+
+      vi.setSystemTime(new Date("2026-12-19T10:05:00.000Z"));
+      await enableAgain();
+      await disable();
+
+      expect(enqueuedMails()).toEqual([
+        { organizationId: ORG_A, to: "adam@a.example", inTransaction: true },
+        { organizationId: ORG_A, to: "alice@a.example", inTransaction: true },
+      ]);
+      expect(await endpointState()).toMatchObject({
+        disabledNoticeAt: new Date("2026-12-19T10:05:00.000Z"),
+      });
+    });
+
+    it.each([
+      ["adam@a.example", "alice@a.example"],
+      ["alice@a.example", "adam@a.example"],
+    ])(
+      "keeps the time of a notice refused to %s and accepted for %s",
+      async (refused, accepted) => {
+        await seedFailing();
+        queueProbe.refusedRecipients.push(refused);
+
+        await disable();
+
+        expect(enqueuedMails()).toEqual([
+          { organizationId: ORG_A, to: accepted, inTransaction: true },
+        ]);
+        expect(await endpointState()).toMatchObject({
+          enabled: false,
+          disabledNoticeAt: new Date("2026-12-19T10:00:00.000Z"),
+        });
+      },
+    );
+
+    it("keeps no time of a notice when nobody can receive it", async () => {
+      await seedFailing();
+      await prisma.member.deleteMany({
+        where: { organizationId: ORG_A, role: { in: ["owner", "admin"] } },
+      });
+
+      await disable();
+
+      expect(mail.sent).toEqual([]);
+      expect(await endpointState()).toMatchObject({
+        enabled: false,
+        disabledReason: "failures",
+        disabledNoticeAt: null,
       });
     });
 
