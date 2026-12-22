@@ -164,6 +164,12 @@ describe("checkOutboundUrl: host names", () => {
     ["https://intranet/x"],
     ["https://intranet./x"],
     ["https://intranet/x.example.com"],
+    ["https://localhost../x"],
+    ["https://127.0.0.1../x"],
+    ["https://hooks.example.com../x"],
+    ["https://hooks..example.com/x"],
+    ["https://.example.com/x"],
+    ["https://./x"],
   ])("%s is refused", (url) => {
     expect(checkOutboundUrl(url, {})).toEqual({ ok: false, problem: "host" });
   });

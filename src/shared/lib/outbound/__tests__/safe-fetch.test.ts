@@ -122,6 +122,21 @@ describe("safeFetch: a delivered request", () => {
     expect(options.rejectUnauthorized).not.toBe(false);
   });
 
+  it("sends the Host header and TLS server name without a trailing dot", async () => {
+    const { outcome, requests, sentText } = send({
+      url: "https://hooks.example.com./in",
+      server: { status: 204 },
+    });
+    await flush();
+
+    expect(outcome.value?.status).toBe(204);
+    expect(sentText()).toMatch(/\r\nhost: hooks\.example\.com\r\n/i);
+    const [options] = requests;
+    expect(options.servername ?? options.hostname ?? options.host).toBe(
+      "hooks.example.com",
+    );
+  });
+
   it("sends plain http when the policy allows it, without waiting for TLS", async () => {
     const { outcome } = send({
       url: "http://hooks.example.com/in",
