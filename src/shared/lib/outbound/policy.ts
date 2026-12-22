@@ -20,6 +20,6 @@ export function outboundPolicy(
 
 export function outboundStartupWarning(policy: OutboundPolicy): string | null {
   return policy.allowPrivateNetworks
-    ? "security.outbound.allowPrivateNetworks is on: webhooks can reach private network addresses"
+    ? "security.outbound.allowPrivateNetworks is on: outbound requests can reach private network addresses"
     : null;
 }
