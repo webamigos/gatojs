@@ -214,7 +214,8 @@ describe("users.revoke-sessions on real Postgres", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.sessions-revoked",
-        organizationId: world.orgA.id,
+        scope: "user",
+        organizationId: null,
         actorUserId: world.admin.id,
         serviceMode: false,
         impersonatedBy: null,
@@ -304,8 +305,8 @@ describe("users.revoke-sessions on real Postgres", () => {
     expect(domainEvents).toEqual([
       expect.objectContaining({
         name: "users.sessions-revoked",
-        organizationId: world.orgA.id,
-        serviceMode: true,
+        organizationId: null,
+        serviceMode: false,
       }),
     ]);
   });
@@ -346,7 +347,8 @@ describe("users.send-password-reset on real Postgres", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.password-reset-sent",
-        organizationId: world.orgA.id,
+        scope: "user",
+        organizationId: null,
         actorUserId: world.admin.id,
         serviceMode: false,
         impersonatedBy: null,

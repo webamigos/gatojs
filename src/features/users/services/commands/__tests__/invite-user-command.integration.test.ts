@@ -329,7 +329,8 @@ describe.skipIf(!hasAuditLogs)(
         select: { id: true },
       });
       const invited = recordedEvents.filter(
-        (event) => event.action === "member.invited",
+        (event): event is Extract<AuditEvent, { organizationId: string }> =>
+          event.action === "member.invited",
       );
       expect(invited).toHaveLength(2);
       expect(invited.map((event) => event.entityId)).toEqual([
@@ -393,6 +394,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
@@ -405,6 +407,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
@@ -493,6 +496,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     });
     expect(domainEvents[1]).toEqual({
       name: "organizations.member-added",
+      scope: "organization",
       organizationId: world.orgA.id,
       actorUserId: world.superadmin.id,
       serviceMode: true,
@@ -535,6 +539,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
     expect(domainEvents).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
@@ -543,6 +548,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "users.invitation-accepted",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
@@ -551,6 +557,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       },
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineJobs, defineSchedules } from "@/shared/lib/jobs";
 import { dispatchAuditLogPruning } from "./services/jobs/dispatch-audit-log-pruning";
+import { pruneAccountAuditLogs } from "./services/jobs/prune-account-audit-logs";
 import { pruneAuditLogs } from "./services/jobs/prune-audit-logs";
 
 const retentionSettings = z.object({
@@ -14,6 +15,13 @@ export const jobs = defineJobs({
     attempts: 3,
     globalConcurrency: 1,
     run: (payload, ctx) => pruneAuditLogs(payload.olderThanDays, ctx),
+  },
+  "audit-logs.prune-accounts": {
+    scope: "system",
+    payload: retentionSettings,
+    attempts: 3,
+    globalConcurrency: 1,
+    run: (payload, ctx) => pruneAccountAuditLogs(payload.olderThanDays, ctx),
   },
   "audit-logs.prune-dispatch": {
     scope: "system",

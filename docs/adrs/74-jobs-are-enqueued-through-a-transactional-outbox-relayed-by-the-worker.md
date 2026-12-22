@@ -1,6 +1,6 @@
 # ADR-74: Jobs are enqueued through a transactional outbox relayed by the worker
 
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-21: queued subscribers and `tx`)
 **Date:** 2026-12-04
 **Decided by:** Patryk (jobs module spec, decision 17.1/6), written up by an agent
 
@@ -52,8 +52,8 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
 
 ## Consequences
 
-- A command that needs a job to be atomic with its write passes `tx`. A queued event subscriber (ADR-61) inserts after
-  the operation's transaction, so a crash in between loses the insert; the command enqueues itself when that matters.
+- A command that needs a job to be atomic with its write passes `tx`. For a queued event subscriber (ADR-61) a command
+  passes `tx` to `emit`; see [the amendment](#amendment-queued-subscribers-and-tx) for the emitters that keep a gap.
 - There is no ordering guarantee between jobs: concurrency, retries, several replicas and one queue per job all reorder.
 - `jobKey` deduplicates for the 7 days the outbox keeps dispatched rows and for BullMQ's retention after that.
 - A stuck outbox (a dead worker, Redis down, terminal rows) is visible on `/admin/jobs`; runbook in
@@ -72,3 +72,19 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
 - Plans `docs/plans/2026-11-28-jobs-task-2-enqueue.md`, `docs/plans/2026-11-28-jobs-task-6-outbox.md`,
   `docs/plans/2026-11-29-jobs-task-6-outbox-hardening.md`.
 - open-mercato coalescing spec; an earlier Web Amigos project's agent schedule dispatcher.
+
+## Amendment: queued subscribers and `tx`
+
+2026-12-21, user events plan, task T1b. It replaces the consequence "the command enqueues itself when that matters".
+
+- A command passes `tx` to `emit`: `await emit(name, payload, { tx })` inside its `prisma.$transaction`. The outbox rows of
+  the event's queued subscribers commit or roll back with the write. A failed insert rejects `emit`, so the transaction
+  rolls back. Outside a command, `emitEvent(origin, name, payload, { tx })` does the same (ADR-61, "Amendment:
+  transactional emit").
+- Events emitted at the better-auth edge and the emitters not converted yet (`createOrganizationWithOwnerCommand`, the
+  `admin:create` script, `jobs.failed`) keep the gap: their insert happens after the commit, so a crash in between loses
+  it, and a failed insert is only logged.
+- `users.invite` keeps the gap too: both its events follow a better-auth write that has already committed.
+- An `emit` without `tx` also keeps the gap. That includes `users.send-password-reset`, which has no write of its
+  own to join. Since task T3 of the same plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`,
+  `users.set-role` and the `admin:remove` script pass `tx` and enqueue in their write's transaction.

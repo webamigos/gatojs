@@ -24,9 +24,10 @@ function configWith(override: Record<string, unknown> | null): GatoConfig {
 }
 
 describe("audit-logs job declarations", () => {
-  it("declares exactly the prune and prune-dispatch jobs", () => {
+  it("declares exactly the prune, prune-accounts and prune-dispatch jobs", () => {
     expect(Object.keys(jobs).sort()).toEqual([
       "audit-logs.prune",
+      "audit-logs.prune-accounts",
       "audit-logs.prune-dispatch",
     ]);
   });
@@ -47,30 +48,40 @@ describe("audit-logs job declarations", () => {
     expect(definition.globalConcurrency).toBe(1);
   });
 
-  it.each([["audit-logs.prune"], ["audit-logs.prune-dispatch"]] as const)(
-    "%s accepts olderThanDays from 1 to 3650",
-    (name) => {
-      const { payload } = jobs[name];
+  it("declares prune-accounts as a system job with 3 attempts and global concurrency 1", () => {
+    const definition = jobs["audit-logs.prune-accounts"];
 
-      expect(payload.safeParse({ olderThanDays: 1 }).success).toBe(true);
-      expect(payload.safeParse({ olderThanDays: 365 }).success).toBe(true);
-      expect(payload.safeParse({ olderThanDays: 3650 }).success).toBe(true);
-    },
-  );
+    expect(definition.scope).toBe("system");
+    expect(definition.attempts).toBe(3);
+    expect(definition.globalConcurrency).toBe(1);
+  });
 
-  it.each([["audit-logs.prune"], ["audit-logs.prune-dispatch"]] as const)(
-    "%s rejects an invalid olderThanDays",
-    (name) => {
-      const { payload } = jobs[name];
+  it.each([
+    ["audit-logs.prune"],
+    ["audit-logs.prune-accounts"],
+    ["audit-logs.prune-dispatch"],
+  ] as const)("%s accepts olderThanDays from 1 to 3650", (name) => {
+    const { payload } = jobs[name];
 
-      expect(payload.safeParse({ olderThanDays: 0 }).success).toBe(false);
-      expect(payload.safeParse({ olderThanDays: -5 }).success).toBe(false);
-      expect(payload.safeParse({ olderThanDays: 3651 }).success).toBe(false);
-      expect(payload.safeParse({ olderThanDays: 1.5 }).success).toBe(false);
-      expect(payload.safeParse({ olderThanDays: "30" }).success).toBe(false);
-      expect(payload.safeParse({}).success).toBe(false);
-    },
-  );
+    expect(payload.safeParse({ olderThanDays: 1 }).success).toBe(true);
+    expect(payload.safeParse({ olderThanDays: 365 }).success).toBe(true);
+    expect(payload.safeParse({ olderThanDays: 3650 }).success).toBe(true);
+  });
+
+  it.each([
+    ["audit-logs.prune"],
+    ["audit-logs.prune-accounts"],
+    ["audit-logs.prune-dispatch"],
+  ] as const)("%s rejects an invalid olderThanDays", (name) => {
+    const { payload } = jobs[name];
+
+    expect(payload.safeParse({ olderThanDays: 0 }).success).toBe(false);
+    expect(payload.safeParse({ olderThanDays: -5 }).success).toBe(false);
+    expect(payload.safeParse({ olderThanDays: 3651 }).success).toBe(false);
+    expect(payload.safeParse({ olderThanDays: 1.5 }).success).toBe(false);
+    expect(payload.safeParse({ olderThanDays: "30" }).success).toBe(false);
+    expect(payload.safeParse({}).success).toBe(false);
+  });
 
   it("builds a valid job registry with the module's jobs and schedule", () => {
     expect(() => registry()).not.toThrow();

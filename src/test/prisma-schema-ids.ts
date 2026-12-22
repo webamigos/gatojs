@@ -122,6 +122,7 @@ function foreignKeyViolations(
 const UNRELATED_ID_COLUMNS: ReadonlyMap<string, readonly string[]> = new Map([
   ["Session", ["activeOrganizationId", "impersonatedBy"]],
   ["AuditLog", ["impersonatedBy"]],
+  ["AccountAuditLog", ["impersonatedBy"]],
 ]);
 
 function unrelatedIdColumnViolations(model: PrismaModel): string[] {

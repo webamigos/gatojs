@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
 import { isDeclaredRole } from "@/shared/lib/auth/role-catalog";
-import { defineEvents } from "./define-events";
+import { defineEvents, userEvent } from "./define-events";
 
 export const MAX_STORED_ROLE_LENGTH = 64;
 
@@ -10,6 +10,8 @@ const orgRole = z
   .refine((value) => isDeclaredRole(roleCatalog, value));
 
 const storedOrgRole = z.string().max(MAX_STORED_ROLE_LENGTH);
+
+const globalRole = z.enum(["user", "admin", "superadmin"]);
 
 export const coreEvents = defineEvents({
   "organizations.created": z.object({
@@ -52,23 +54,40 @@ export const coreEvents = defineEvents({
   "users.invitation-canceled": z.object({
     invitationId: z.string(),
   }),
-  "users.banned": z.object({
-    userId: z.string(),
-    reason: z.string(),
-    expiresAt: z.string().nullable(),
-  }),
-  "users.unbanned": z.object({
-    userId: z.string(),
-  }),
-  "users.password-reset-sent": z.object({
-    userId: z.string(),
-  }),
-  "users.sessions-revoked": z.object({
-    userId: z.string(),
-  }),
-  "users.removed": z.object({
-    userId: z.string(),
-  }),
+  "users.banned": userEvent(
+    z.object({
+      userId: z.string(),
+      reason: z.string(),
+      expiresAt: z.string().nullable(),
+    }),
+  ),
+  "users.unbanned": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.password-reset-sent": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.sessions-revoked": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.removed": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "users.role-changed": userEvent(
+    z.object({
+      userId: z.string(),
+      previousRole: globalRole,
+      role: globalRole,
+    }),
+  ),
   "users.impersonation-started": z.object({
     targetUserId: z.string(),
     reason: z.string(),
@@ -81,6 +100,19 @@ export const coreEvents = defineEvents({
     durationSeconds: z.number().int().nonnegative(),
     endedBy: z.literal("actor"),
   }),
+  "account.profile-updated": userEvent(
+    z.object({
+      userId: z.string(),
+      fields: z.array(z.string()).min(1),
+    }),
+  ),
+  "account.password-changed": userEvent(
+    z.object({
+      userId: z.string(),
+      method: z.enum(["change", "reset"]),
+      otherSessionsRevoked: z.boolean(),
+    }),
+  ),
   "auth.signed-up": z.object({
     userId: z.string(),
     email: z.string(),

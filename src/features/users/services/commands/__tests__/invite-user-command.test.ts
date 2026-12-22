@@ -666,6 +666,7 @@ describe("inviteUserCommand", () => {
       expect(emitted).toEqual([
         {
           name: "users.invited",
+          scope: "organization",
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
@@ -678,6 +679,7 @@ describe("inviteUserCommand", () => {
         },
         {
           name: "organizations.member-added",
+          scope: "organization",
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
@@ -706,6 +708,7 @@ describe("inviteUserCommand", () => {
       expect(emitted).toEqual([
         {
           name: "users.invited",
+          scope: "organization",
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
@@ -746,6 +749,7 @@ describe("inviteUserCommand", () => {
       expect(emitted).toEqual([
         {
           name: "users.invited",
+          scope: "organization",
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
@@ -758,6 +762,7 @@ describe("inviteUserCommand", () => {
         },
         {
           name: "organizations.member-added",
+          scope: "organization",
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
@@ -781,6 +786,7 @@ describe("inviteUserCommand", () => {
       expect(result).toEqual({ success: true, data: { userId: "user-77" } });
       expect(emitted[1]).toEqual({
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
@@ -836,6 +842,7 @@ describe("inviteUserCommand", () => {
       expect(emitted).toEqual([
         {
           name: "users.invited",
+          scope: "organization",
           organizationId: "org-9",
           actorUserId: "super-1",
           serviceMode: true,
@@ -848,6 +855,7 @@ describe("inviteUserCommand", () => {
         },
         {
           name: "organizations.member-added",
+          scope: "organization",
           organizationId: "org-9",
           actorUserId: "super-1",
           serviceMode: true,

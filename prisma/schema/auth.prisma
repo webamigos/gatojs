@@ -19,6 +19,8 @@ model User {
   // gato:relations:start
   createdApiKeys ApiKey[]
   auditLogs AuditLog[]
+  accountAuditSubjectLogs AccountAuditLog[] @relation("AccountAuditSubject")
+  accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")
   legalTermsAcceptances LegalTermsAcceptance[]
   uploads Upload[]
   // gato:relations:end

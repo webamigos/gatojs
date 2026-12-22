@@ -303,13 +303,14 @@ describe("users.ban: success", () => {
     ]);
   });
 
-  it("emits exactly one users.banned with the organization and the admin as origin, after the transaction", async () => {
+  it("emits exactly one user-scoped users.banned with the admin as actor and no organization, after the transaction", async () => {
     await banUserCommand(BAN_INPUT);
 
     expect(emitted).toEqual([
       {
         name: "users.banned",
-        organizationId: testId("org-1"),
+        scope: "user",
+        organizationId: null,
         actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
@@ -773,13 +774,14 @@ describe("users.unban: success", () => {
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("emits exactly one users.unbanned with the organization and the admin as origin", async () => {
+  it("emits exactly one user-scoped users.unbanned with the admin as actor and no organization", async () => {
     await unbanUserCommand({ userId: testId("u1") });
 
     expect(emitted).toEqual([
       {
         name: "users.unbanned",
-        organizationId: testId("org-1"),
+        scope: "user",
+        organizationId: null,
         actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
@@ -1113,7 +1115,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       },
     );
 
-    it("a confirmation for the active organization succeeds and the event origin is marked as service mode", async () => {
+    it("a confirmation for the active organization succeeds and the event carries neither the organization nor the service mode", async () => {
       const result = await command.run(command.inputFor(testId("u1")), {
         serviceModeConfirmed: true,
         organizationId: ORG_ID,
@@ -1123,9 +1125,9 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       expect(emitted).toEqual([
         expect.objectContaining({
           name: command.eventName,
-          organizationId: testId("org-1"),
+          organizationId: null,
           actorUserId: testId("s1"),
-          serviceMode: true,
+          serviceMode: false,
         }),
       ]);
     });

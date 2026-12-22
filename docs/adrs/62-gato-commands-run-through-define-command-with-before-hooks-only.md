@@ -65,3 +65,7 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 ## Amendment (command error codes, 2026-12-07)
 
 - `defineCommand` takes `failureCode`, `deniedCode` and `invalidInputCode`; `OperationResult` carries an optional `code`, and `runCommand` turns it into text for the request locale on every path (ADR-88). The `*Message` fields stay accepted and are deprecated.
+
+## Amendment (self commands and transactional emit, 2026-12-22)
+
+- Amended by [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md): `access` can also be `"self"`, a command on the signed-in user's own account without an organization; a `before` hook for it declares `scope: "self"`; and `emit` takes `{ tx }`, which enqueues the queued subscribers in the command's transaction, before `run` returns.

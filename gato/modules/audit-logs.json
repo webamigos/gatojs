@@ -1,8 +1,8 @@
 {
   "name": "audit-logs",
-  "version": "0.9.1",
-  "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
-  "requiresCore": ">=0.71.0",
+  "version": "0.10.0",
+  "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
+  "requiresCore": ">=0.79.0",
   "requires": [],
   "files": [
     "prisma/schema/audit-logs.prisma",
@@ -14,7 +14,15 @@
   "env": [],
   "schemaRelations": [
     { "model": "User", "field": "auditLogs AuditLog[]" },
-    { "model": "Organization", "field": "auditLogs AuditLog[]" }
+    { "model": "Organization", "field": "auditLogs AuditLog[]" },
+    {
+      "model": "User",
+      "field": "accountAuditSubjectLogs AccountAuditLog[] @relation(\"AccountAuditSubject\")"
+    },
+    {
+      "model": "User",
+      "field": "accountAuditActorLogs AccountAuditLog[] @relation(\"AccountAuditActor\")"
+    }
   ],
   "compose": null,
   "workspaces": []

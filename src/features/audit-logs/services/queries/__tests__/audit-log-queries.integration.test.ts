@@ -93,6 +93,13 @@ async function seed(input: {
   });
 }
 
+async function setTimezone(organizationId: string, timezone: string) {
+  await prisma.organization.update({
+    where: { id: organizationId },
+    data: { timezone },
+  });
+}
+
 async function seedSequence(organizationId: string, count: number) {
   for (let index = 0; index < count; index += 1) {
     await seed({
@@ -128,7 +135,7 @@ beforeEach(async () => {
 });
 
 beforeAll(() => {
-  vi.stubEnv("TZ", "Europe/Warsaw");
+  vi.stubEnv("TZ", "UTC");
 });
 
 afterAll(async () => {
@@ -277,25 +284,26 @@ describe("listAuditLogsQuery na prawdziwej bazie", () => {
   });
 
   it("filtry from i to obejmują końce zakresu włącznie", async () => {
+    await setTimezone(world.orgA.id, "Europe/Warsaw");
     await seed({
       organizationId: world.orgA.id,
       entityId: "before",
-      createdAt: new Date(2026, 9, 28, 23, 59, 59, 999),
+      createdAt: new Date("2026-10-28T22:59:59.999Z"),
     });
     await seed({
       organizationId: world.orgA.id,
       entityId: "start",
-      createdAt: new Date(2026, 9, 29, 0, 0, 0, 0),
+      createdAt: new Date("2026-10-28T23:00:00.000Z"),
     });
     await seed({
       organizationId: world.orgA.id,
       entityId: "end",
-      createdAt: new Date(2026, 9, 29, 23, 59, 59, 999),
+      createdAt: new Date("2026-10-29T22:59:59.999Z"),
     });
     await seed({
       organizationId: world.orgA.id,
       entityId: "after",
-      createdAt: new Date(2026, 9, 30, 0, 0, 0, 0),
+      createdAt: new Date("2026-10-29T23:00:00.000Z"),
     });
     await signInAs(world.alice, world.orgA);
 
@@ -602,5 +610,143 @@ describe("listAuditLogsQuery: zakresy, stabilność i kształt aktora", () => {
       "marek",
       "zofia",
     ]);
+  });
+});
+
+describe("listAuditLogsQuery day filters in the organization's timezone", () => {
+  async function seedAt(entityId: string, iso: string) {
+    await seed({
+      organizationId: world.orgA.id,
+      entityId,
+      createdAt: new Date(iso),
+    });
+  }
+
+  it("finds a row under the day the organization sees, not the server's", async () => {
+    await setTimezone(world.orgA.id, "Europe/Warsaw");
+    await seedAt("late-evening", "2026-12-17T23:30:00.000Z");
+    await signInAs(world.alice, world.orgA);
+
+    const shownDay = await listAuditLogsQuery({
+      from: "2026-12-18",
+      to: "2026-12-18",
+    });
+    const dayBefore = await listAuditLogsQuery({
+      from: "2026-12-17",
+      to: "2026-12-17",
+    });
+
+    expect(shownDay.items.map((row) => row.entityId)).toEqual(["late-evening"]);
+    expect(shownDay.totalItems).toBe(1);
+    expect(dayBefore.items).toEqual([]);
+    expect(dayBefore.totalItems).toBe(0);
+  });
+
+  it("uses the timezone of the active organization, not of another one", async () => {
+    await setTimezone(world.orgA.id, "Asia/Tokyo");
+    await setTimezone(world.orgB.id, "Europe/Warsaw");
+    await seedAt("a1", "2026-12-17T15:30:00.000Z");
+    await seed({
+      organizationId: world.orgB.id,
+      entityId: "b1",
+      createdAt: new Date("2026-12-17T15:30:00.000Z"),
+    });
+    const day = { from: "2026-12-17", to: "2026-12-17" };
+
+    await signInAs(world.alice, world.orgA);
+    const inTokyo = await listAuditLogsQuery(day);
+    await signInAs(world.bob, world.orgB);
+    const inWarsaw = await listAuditLogsQuery(day);
+
+    expect(inTokyo.items).toEqual([]);
+    expect(inWarsaw.items.map((row) => row.entityId)).toEqual(["b1"]);
+  });
+
+  it.each([
+    [
+      "the 23-hour day",
+      "Europe/Warsaw",
+      "2026-03-29",
+      "2026-03-28T22:59:59.999Z",
+      "2026-03-28T23:00:00.000Z",
+      "2026-03-29T21:59:59.999Z",
+      "2026-03-29T22:00:00.000Z",
+    ],
+    [
+      "the 25-hour day",
+      "Europe/Warsaw",
+      "2026-10-25",
+      "2026-10-24T21:59:59.999Z",
+      "2026-10-24T22:00:00.000Z",
+      "2026-10-25T22:59:59.999Z",
+      "2026-10-25T23:00:00.000Z",
+    ],
+    [
+      "a day west of UTC",
+      "America/Los_Angeles",
+      "2026-12-17",
+      "2026-12-17T07:59:59.999Z",
+      "2026-12-17T08:00:00.000Z",
+      "2026-12-18T07:59:59.999Z",
+      "2026-12-18T08:00:00.000Z",
+    ],
+  ])(
+    "covers %s in %s (%s) and nothing around it",
+    async (_name, timezone, day, before, start, end, after) => {
+      await setTimezone(world.orgA.id, timezone);
+      await seedAt("before", before);
+      await seedAt("start", start);
+      await seedAt("end", end);
+      await seedAt("after", after);
+      await signInAs(world.alice, world.orgA);
+
+      const result = await listAuditLogsQuery({ from: day, to: day });
+
+      expect(result.items.map((row) => row.entityId)).toEqual(["end", "start"]);
+      expect(result.totalItems).toBe(2);
+    },
+  );
+
+  it("gives an empty list when from is later than to", async () => {
+    await seedAt("a1", "2026-12-17T12:00:00.000Z");
+    await signInAs(world.alice, world.orgA);
+
+    const result = await listAuditLogsQuery({
+      from: "2026-12-18",
+      to: "2026-12-17",
+    });
+
+    expect(result.items).toEqual([]);
+    expect(result.totalItems).toBe(0);
+  });
+
+  it("accepts the last day of the year 9999", async () => {
+    await setTimezone(world.orgA.id, "America/Los_Angeles");
+    await seedAt("a1", "2026-12-17T12:00:00.000Z");
+    await signInAs(world.alice, world.orgA);
+
+    const result = await listAuditLogsQuery({ to: "9999-12-31" });
+
+    expect(result.items.map((row) => row.entityId)).toEqual(["a1"]);
+  });
+});
+
+describe("listAuditLogsQuery impersonator whose account is gone", () => {
+  it("stays without an impersonator in the organization's log", async () => {
+    await prisma.auditLog.create({
+      data: {
+        organizationId: world.orgA.id,
+        userId: world.carol.id,
+        impersonatedBy: "01a27925-0900-7000-8000-0000000000ff",
+        action: "member.invited",
+        entityType: "member",
+      },
+    });
+    await signInAs(world.alice, world.orgA);
+
+    const result = await listAuditLogsQuery({});
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.impersonatedBy).toBeNull();
   });
 });

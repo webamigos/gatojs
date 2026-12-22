@@ -80,25 +80,41 @@ function zoneOffsetMs(instant: number, timeZone: string): number {
   }).formatToParts(new Date(instant));
   const value = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find((part) => part.type === type)?.value);
-  const asUtc = Date.UTC(
-    value("year"),
-    value("month") - 1,
-    value("day"),
-    value("hour"),
-    value("minute"),
-    value("second"),
-  );
-  return asUtc - Math.floor(instant / 1000) * 1000;
+  const asUtc = new Date(0);
+  asUtc.setUTCFullYear(value("year"), value("month") - 1, value("day"));
+  asUtc.setUTCHours(value("hour"), value("minute"), value("second"));
+  return asUtc.getTime() - Math.floor(instant / 1000) * 1000;
 }
 
-export function endOfDayInTimeZone(day: string, timeZone: string): Date {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function firstInstantFrom(localMidnight: number, timeZone: string): Date {
+  const [withEarlierOffset, withLaterOffset] = [
+    localMidnight - zoneOffsetMs(localMidnight - DAY_MS, timeZone),
+    localMidnight - zoneOffsetMs(localMidnight + DAY_MS, timeZone),
+  ];
+  // WHY: a clock change can skip midnight or repeat it, so the two offsets give
+  // different instants; the first one not still on the previous day is the start.
+  const reachesMidnight = (instant: number): boolean =>
+    instant + zoneOffsetMs(instant, timeZone) >= localMidnight;
+  const earlier = Math.min(withEarlierOffset, withLaterOffset);
+  const later = Math.max(withEarlierOffset, withLaterOffset);
+  return new Date(reachesMidnight(earlier) ? earlier : later);
+}
+
+function utcMidnight(day: string): number {
   const parsed = parseCalendarDay(day);
   if (!parsed) {
     throw new RangeError(`Invalid calendar day: ${day}`);
   }
   const [year, month, date] = parsed;
-  const localMidnight = Date.UTC(year, month - 1, date + 1);
-  let instant = localMidnight - zoneOffsetMs(localMidnight, timeZone);
-  instant = localMidnight - zoneOffsetMs(instant, timeZone);
-  return new Date(instant);
+  return Date.UTC(year, month - 1, date);
+}
+
+export function startOfDayInTimeZone(day: string, timeZone: string): Date {
+  return firstInstantFrom(utcMidnight(day), timeZone);
+}
+
+export function endOfDayInTimeZone(day: string, timeZone: string): Date {
+  return firstInstantFrom(utcMidnight(day) + DAY_MS, timeZone);
 }

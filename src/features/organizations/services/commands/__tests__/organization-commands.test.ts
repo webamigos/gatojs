@@ -64,6 +64,7 @@ describe("createOrganizationWithOwnerCommand", () => {
     expect(emitted).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: "org-1",
         actorUserId: "u1",
         serviceMode: false,
@@ -84,6 +85,7 @@ describe("createOrganizationWithOwnerCommand", () => {
     expect(emitted).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: "org-2",
         actorUserId: "u7",
         serviceMode: false,

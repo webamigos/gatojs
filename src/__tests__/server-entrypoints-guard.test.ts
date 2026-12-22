@@ -17,6 +17,7 @@ const SESSION_GUARDS = new Set([
   "getImpersonatedByUserId",
   "getSession",
   "readAuthoritativeSession",
+  "getSelfContext",
 ]);
 
 const UNGUARDED_ALLOWED = new Map([
@@ -54,6 +55,7 @@ interface SourceScope {
   functions: Map<string, LocalFunction>;
   importedNames: Map<string, string>;
   prismaBindings: Set<string>;
+  selfCommands: Set<string>;
 }
 
 const PRISMA_MODULE = "@/shared/lib/prisma";
@@ -137,11 +139,119 @@ function isModuleImport(
   );
 }
 
+const COMMAND_DEFINER = "defineCommand";
+
+const COMMAND_DEFINER_MODULE = "@/shared/lib/commands/define-command";
+
+const SELF_ACCESS = "self";
+
+function declaredNameCounts(file: ts.SourceFile): Map<string, number> {
+  const counts = new Map<string, number>();
+  const visit = (node: ts.Node) => {
+    const name = (node as ts.Node & { name?: ts.Node }).name;
+    const declares =
+      ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionLike(node) ||
+      ts.isClassLike(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node);
+    if (declares && name && ts.isIdentifier(name)) {
+      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return counts;
+}
+
+function commandDefinerNames(file: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  for (const statement of file.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !isModuleImport(statement, COMMAND_DEFINER_MODULE)
+    ) {
+      continue;
+    }
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const specifier of bindings.elements) {
+        if (
+          (specifier.propertyName ?? specifier.name).text === COMMAND_DEFINER
+        ) {
+          names.add(specifier.name.text);
+        }
+      }
+    }
+  }
+  return names;
+}
+
+function isProvenSelfDefinition(definition: ts.Expression | undefined) {
+  if (!definition || !ts.isObjectLiteralExpression(definition)) {
+    return false;
+  }
+  const isOpaque = definition.properties.some(
+    (property) =>
+      ts.isSpreadAssignment(property) ||
+      ts.isComputedPropertyName(property.name),
+  );
+  const access = definition.properties.filter(
+    (property) =>
+      property.name !== undefined &&
+      (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
+      property.name.text === "access",
+  );
+  const [only] = access;
+  return (
+    !isOpaque &&
+    access.length === 1 &&
+    only !== undefined &&
+    ts.isPropertyAssignment(only) &&
+    ts.isStringLiteral(only.initializer) &&
+    only.initializer.text === SELF_ACCESS
+  );
+}
+
+function provenSelfCommands(file: ts.SourceFile): Set<string> {
+  const definers = commandDefinerNames(file);
+  const declared = declaredNameCounts(file);
+  const proven = new Set<string>();
+  for (const statement of file.statements) {
+    if (
+      !ts.isVariableStatement(statement) ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const)
+    ) {
+      continue;
+    }
+    for (const { name, initializer } of statement.declarationList
+      .declarations) {
+      if (
+        ts.isIdentifier(name) &&
+        declared.get(name.text) === 1 &&
+        initializer &&
+        ts.isCallExpression(initializer) &&
+        ts.isIdentifier(initializer.expression) &&
+        definers.has(initializer.expression.text) &&
+        declared.get(initializer.expression.text) === 1 &&
+        isProvenSelfDefinition(initializer.arguments[0])
+      ) {
+        proven.add(name.text);
+      }
+    }
+  }
+  return proven;
+}
+
 function scopeOf(file: ts.SourceFile): SourceScope {
   const scope: SourceScope = {
     functions: collectFunctions(file),
     importedNames: new Map(),
     prismaBindings: new Set(["prisma"]),
+    selfCommands: provenSelfCommands(file),
   };
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
@@ -232,6 +342,19 @@ function isCommandRun(call: ts.CallExpression, scope: SourceScope): boolean {
   const localName = localCalleeName(call);
   return (
     localName !== null && originalName(localName, scope) === COMMAND_RUNNER
+  );
+}
+
+function isSelfCommandRun(
+  call: ts.CallExpression,
+  scope: SourceScope,
+): boolean {
+  const [command] = call.arguments;
+  return (
+    isCommandRun(call, scope) &&
+    command !== undefined &&
+    ts.isIdentifier(command) &&
+    scope.selfCommands.has(command.text)
   );
 }
 
@@ -402,10 +525,13 @@ function serviceModeEventsOf(
     ) {
       events.push("confirmation");
     }
-    if (isCommandRun(child, scope)) {
+    const isOrganizationRun =
+      isCommandRun(child, scope) && !isSelfCommandRun(child, scope);
+    if (isOrganizationRun) {
       events.push("orgContext");
     }
     if (
+      isOrganizationRun &&
       isReturnedCommandRun(child, fn, scope) &&
       isTrustedConfirmation(child.arguments[2], trusted)
     ) {
@@ -471,6 +597,128 @@ function findUnconfirmedServiceModeEntrypoints(
       violations.push(`${path}#${name}`);
     }
   }
+  return violations;
+}
+
+function topLevelDeclarations(file: ts.SourceFile): Map<string, ts.Node> {
+  const declarations = new Map<string, ts.Node>();
+  for (const statement of file.statements) {
+    if (
+      (ts.isFunctionDeclaration(statement) ||
+        ts.isClassDeclaration(statement)) &&
+      statement.name
+    ) {
+      declarations.set(statement.name.text, statement);
+    }
+    if (ts.isVariableStatement(statement)) {
+      for (const { name, initializer } of statement.declarationList
+        .declarations) {
+        if (ts.isIdentifier(name) && initializer) {
+          declarations.set(name.text, initializer);
+        }
+      }
+    }
+  }
+  return declarations;
+}
+
+function withoutAssertions(node: ts.Node | undefined): ts.Node | undefined {
+  return node &&
+    (ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isParenthesizedExpression(node))
+    ? withoutAssertions(node.expression)
+    : node;
+}
+
+function literalProperty(
+  definition: ts.ObjectLiteralExpression,
+  key: string,
+): string | undefined {
+  for (const property of definition.properties) {
+    if (
+      ts.isPropertyAssignment(property) &&
+      !ts.isComputedPropertyName(property.name) &&
+      property.name.getText().replace(/["']/g, "") === key
+    ) {
+      const value = withoutAssertions(property.initializer);
+      return value && ts.isStringLiteralLike(value) ? value.text : undefined;
+    }
+  }
+  return undefined;
+}
+
+function isNameOfMember(node: ts.Identifier): boolean {
+  const { parent } = node;
+  return (
+    (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+    (ts.isPropertyAssignment(parent) && parent.name === node) ||
+    (ts.isMethodDeclaration(parent) && parent.name === node)
+  );
+}
+
+function reachesOrganizationContext(
+  root: ts.Node,
+  scope: SourceScope,
+  declarations: Map<string, ts.Node>,
+): boolean {
+  const visited = new Set<ts.Node>();
+  const reaches = (node: ts.Node): boolean => {
+    if (ts.isTypeNode(node)) {
+      return false;
+    }
+    if (ts.isIdentifier(node)) {
+      if (ORG_CONTEXT_SOURCES.has(originalName(node.text, scope))) {
+        return true;
+      }
+      const local = isNameOfMember(node)
+        ? undefined
+        : declarations.get(node.text);
+      if (local && !visited.has(local)) {
+        visited.add(local);
+        return reaches(local);
+      }
+    }
+    return ts.forEachChild(node, reaches) ?? false;
+  };
+  return reaches(root);
+}
+
+function findSelfCommandsWithOrganizationContext(
+  path: string,
+  source: string,
+): string[] {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const scope = scopeOf(file);
+  const declarations = topLevelDeclarations(file);
+  const violations: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      calleeName(node, scope) === COMMAND_DEFINER
+    ) {
+      const argument = withoutAssertions(node.arguments[0]);
+      const definition =
+        argument && ts.isIdentifier(argument)
+          ? withoutAssertions(declarations.get(argument.text))
+          : argument;
+      if (
+        definition &&
+        ts.isObjectLiteralExpression(definition) &&
+        literalProperty(definition, "access") === SELF_ACCESS &&
+        reachesOrganizationContext(definition, scope, declarations)
+      ) {
+        const name =
+          ts.isVariableDeclaration(node.parent) &&
+          ts.isIdentifier(node.parent.name)
+            ? node.parent.name.text
+            : literalProperty(definition, "key");
+        violations.push(`${path}#${name ?? "unnamed self command"}`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
   return violations;
 }
 
@@ -1810,5 +2058,471 @@ describe("requirePermission and checkPermission as session guards", () => {
         hasUseServerDirective,
       ),
     ).toEqual(["a.ts#issueInvoice"]);
+  });
+});
+
+describe("getSelfContext as a session guard", () => {
+  const guardViolations = (source: string) =>
+    findUnguardedEntrypoints("a.ts", source, hasUseServerDirective);
+
+  const serviceModeViolations = (source: string) =>
+    findUnconfirmedServiceModeEntrypoints(
+      "a.ts",
+      source,
+      hasUseServerDirective,
+    );
+
+  it('accepts a "use server" export that calls getSelfContext, then Prisma, without a service-mode confirmation', () => {
+    const source = [
+      '"use server";',
+      'import { getSelfContext } from "@/shared/lib/auth/self-context";',
+      "export async function rename(input) {",
+      "  const { userId } = await getSelfContext();",
+      "  await prisma.user.update({ where: { id: userId }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual([]);
+    expect(serviceModeViolations(source)).toEqual([]);
+  });
+
+  it("flags the same export without the getSelfContext call", () => {
+    const source = [
+      '"use server";',
+      "export async function rename(input) {",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("flags Prisma before getSelfContext", () => {
+    const source = [
+      '"use server";',
+      'import { getSelfContext } from "@/shared/lib/auth/self-context";',
+      "export async function rename(input) {",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "  await getSelfContext();",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("flags another function imported under the name getSelfContext", () => {
+    const source = [
+      '"use server";',
+      'import { noop as getSelfContext } from "./noop";',
+      "export async function rename(input) {",
+      "  await getSelfContext();",
+      "  await prisma.user.update({ where: { id: input.id }, data: input });",
+      "}",
+    ].join("\n");
+    expect(guardViolations(source)).toEqual(["a.ts#rename"]);
+  });
+
+  it("getSelfContext does not replace the confirmation of an export that also reads the organization context", () => {
+    const source = [
+      '"use server";',
+      "export async function rename(input) {",
+      "  await getSelfContext();",
+      "  const { organizationId } = await getOrgContext();",
+      "  await prisma.item.updateMany({ where: { organizationId }, data: input });",
+      "}",
+    ].join("\n");
+    expect(serviceModeViolations(source)).toEqual(["a.ts#rename"]);
+  });
+});
+
+describe("findSelfCommandsWithOrganizationContext", () => {
+  const PREAMBLE = [
+    '"use server";',
+    'import { defineCommand } from "@/shared/lib/commands/define-command";',
+  ];
+
+  const violationsOf = (...lines: string[]) =>
+    findSelfCommandsWithOrganizationContext(
+      "a.ts",
+      [...PREAMBLE, ...lines].join("\n"),
+    );
+
+  it.each([
+    ["getOrgContext", "getOrgContext()"],
+    ["requireModuleAccess", 'requireModuleAccess("account")'],
+    ["requirePermission", 'requirePermission("account.edit")'],
+    ["checkPermission", 'checkPermission("account.edit")'],
+  ])("reports a self command whose run calls %s", (_name, call) => {
+    expect(
+      violationsOf(
+        "const rename = defineCommand({",
+        '  key: "account.rename",',
+        '  access: "self",',
+        "  run: async (input) => {",
+        `    const { organizationId } = await ${call};`,
+        "    await prisma.item.updateMany({ where: { organizationId }, data: input });",
+        "    return { success: true };",
+        "  },",
+        "});",
+      ),
+    ).toEqual(["a.ts#rename"]);
+  });
+
+  it.each([
+    [
+      "an import alias",
+      [
+        'import { getOrgContext as ctx } from "@/shared/lib/auth/org-context";',
+        'const rename = defineCommand({ access: "self", run: async () => ctx() });',
+      ],
+    ],
+    [
+      "a module constant alias",
+      [
+        "const ctx = getOrgContext;",
+        'const rename = defineCommand({ access: "self", run: async () => ctx() });',
+      ],
+    ],
+    [
+      "a namespace import",
+      [
+        'import * as org from "@/shared/lib/auth/org-context";',
+        'const rename = defineCommand({ access: "self", run: async () => org.getOrgContext() });',
+      ],
+    ],
+    [
+      "a function passed as a value",
+      [
+        'const rename = defineCommand({ access: "self", run: async () => retry(getOrgContext) });',
+      ],
+    ],
+    [
+      "a method shorthand run",
+      [
+        'const rename = defineCommand({ access: "self", async run() { return getOrgContext(); } });',
+      ],
+    ],
+    [
+      "a local helper",
+      [
+        "async function load() { return getOrgContext(); }",
+        'const rename = defineCommand({ access: "self", run: async () => load() });',
+      ],
+    ],
+    [
+      "a helper called by a helper that also calls itself",
+      [
+        "const inner = async () => getOrgContext();",
+        "async function outer(again) { return again ? outer(false) : inner(); }",
+        'const rename = defineCommand({ access: "self", run: async () => outer(true) });',
+      ],
+    ],
+    [
+      "a helper object",
+      [
+        "const helpers = { load: () => getOrgContext() };",
+        'const rename = defineCommand({ access: "self", run: async () => helpers.load() });',
+      ],
+    ],
+    [
+      "a run declared outside the definition",
+      [
+        "async function save() { return getOrgContext(); }",
+        'const rename = defineCommand({ access: "self", run: save });',
+      ],
+    ],
+    [
+      "a shorthand run declared outside the definition",
+      [
+        "const run = async () => getOrgContext();",
+        'const rename = defineCommand({ access: "self", run });',
+      ],
+    ],
+    [
+      "a property other than run",
+      [
+        'const rename = defineCommand({ access: "self", invalidInputCode: () => getOrgContext(), run });',
+      ],
+    ],
+    [
+      "a const access",
+      [
+        'const rename = defineCommand({ access: "self" as const, run: () => getOrgContext() });',
+      ],
+    ],
+    [
+      "a definition held in a constant",
+      [
+        'const definition = { access: "self", run: () => getOrgContext() } as const;',
+        "const rename = defineCommand(definition);",
+      ],
+    ],
+  ])("reports organization context reached through %s", (_case, lines) => {
+    expect(violationsOf(...lines)).toEqual(["a.ts#rename"]);
+  });
+
+  it("reports only the offending command of a file, a nameless one by its key", () => {
+    expect(
+      violationsOf(
+        'const clean = defineCommand({ access: "self", run: async (input, context) => context.userId });',
+        'const rename = defineCommand({ access: "self", run: () => getOrgContext() });',
+        'register(defineCommand({ key: "account.inline", access: "self", run: () => getOrgContext() }));',
+      ),
+    ).toEqual(["a.ts#rename", "a.ts#account.inline"]);
+  });
+
+  it("accepts a self command that uses only its self context", () => {
+    expect(
+      violationsOf(
+        "async function save(userId, data) { return prisma.user.update({ where: { id: userId }, data }); }",
+        "const rename = defineCommand({",
+        '  access: "self",',
+        "  run: async (input, context) => save(context.userId, input),",
+        "});",
+      ),
+    ).toEqual([]);
+  });
+
+  it("accepts organization context elsewhere in the file of a self command", () => {
+    expect(
+      violationsOf(
+        "async function list() { return getOrgContext(); }",
+        'const rename = defineCommand({ access: "self", run: async (input) => input.list });',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([["member"], ["module"], ["global-admin"]])(
+    "leaves a %s command alone",
+    (access) => {
+      expect(
+        violationsOf(
+          `const rename = defineCommand({ access: "${access}", run: () => getOrgContext() });`,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it("no self command in src reaches the organization context", () => {
+    const files = listSourceFiles(SRC)
+      .map((path) => ({
+        path: relative(process.cwd(), path),
+        source: readFileSync(path, "utf8"),
+      }))
+      .filter(({ source }) => source.includes(COMMAND_DEFINER));
+
+    expect(files.map(({ path }) => path)).toContain(
+      "src/features/users/services/commands/invite-user-command.ts",
+    );
+    expect(
+      files.flatMap(({ path, source }) =>
+        findSelfCommandsWithOrganizationContext(path, source),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("runCommand on a self command needs no service-mode confirmation", () => {
+  const RUNNER =
+    'import { runCommand } from "@/shared/lib/commands/run-command";';
+  const DEFINER =
+    'import { defineCommand } from "@/shared/lib/commands/define-command";';
+  const SELF =
+    'const rename = defineCommand({ key: "account.rename", module: "account", access: "self", run });';
+  const EXPORT =
+    "export async function renameCommand(input) { return runCommand(rename, input); }";
+
+  const sourceOf = (...lines: string[]) =>
+    ['"use server";', RUNNER, ...lines].join("\n");
+
+  const guardViolations = (source: string) =>
+    findUnguardedEntrypoints("a.ts", source, hasUseServerDirective);
+
+  const serviceModeViolations = (source: string) =>
+    findUnconfirmedServiceModeEntrypoints(
+      "a.ts",
+      source,
+      hasUseServerDirective,
+    );
+
+  it.each([
+    ["without a confirmation argument", [DEFINER, SELF, EXPORT]],
+    [
+      "with an explicit undefined",
+      [
+        DEFINER,
+        SELF,
+        "export const renameCommand = async (input) => runCommand(rename, input, undefined);",
+      ],
+    ],
+    [
+      "with defineCommand under an import alias",
+      [
+        'import { defineCommand as command } from "@/shared/lib/commands/define-command";',
+        'const rename = command({ access: "self", run });',
+        EXPORT,
+      ],
+    ],
+  ])("accepts a local self command run %s", (_case, lines) => {
+    const source = sourceOf(...lines);
+    expect(guardViolations(source)).toEqual([]);
+    expect(serviceModeViolations(source)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "an organization command",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: "member", run });',
+        EXPORT,
+      ],
+    ],
+    [
+      "a command without access",
+      [DEFINER, "const rename = defineCommand({ run });", EXPORT],
+    ],
+    ["an unresolved command", [DEFINER, EXPORT]],
+    [
+      "an imported command",
+      ['import { rename } from "./rename-command";', EXPORT],
+    ],
+    [
+      "an access held in a variable",
+      [
+        DEFINER,
+        'const access = "self";',
+        "const rename = defineCommand({ access, run });",
+        EXPORT,
+      ],
+    ],
+    [
+      "a computed access",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: isOwn ? "self" : "member", run });',
+        EXPORT,
+      ],
+    ],
+    [
+      "a spread that may override the access",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: "self", ...definition });',
+        EXPORT,
+      ],
+    ],
+    [
+      "a computed key that may override the access",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: "self", [key]: "member" });',
+        EXPORT,
+      ],
+    ],
+    [
+      "an access declared twice",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: "self", access: "member" });',
+        EXPORT,
+      ],
+    ],
+    [
+      "self only in another property",
+      [
+        DEFINER,
+        'const rename = defineCommand({ access: "member", scope: "self", nested: { access: "self" } });',
+        EXPORT,
+      ],
+    ],
+    [
+      "a reassignable binding",
+      [DEFINER, 'let rename = defineCommand({ access: "self", run });', EXPORT],
+    ],
+    [
+      "a plain object",
+      [DEFINER, 'const rename = { access: "self", run };', EXPORT],
+    ],
+    [
+      "a wrapped definition",
+      [
+        DEFINER,
+        'const rename = widen(defineCommand({ access: "self", run }));',
+        EXPORT,
+      ],
+    ],
+    [
+      "defineCommand from another module",
+      ['import { defineCommand } from "./fake";', SELF, EXPORT],
+    ],
+    [
+      "another function imported as defineCommand",
+      [
+        'import { noop as defineCommand } from "@/shared/lib/commands/define-command";',
+        SELF,
+        EXPORT,
+      ],
+    ],
+    [
+      "a parameter that shadows the self command",
+      [
+        DEFINER,
+        SELF,
+        "export async function renameCommand(rename, input) { return runCommand(rename, input); }",
+      ],
+    ],
+    [
+      "a local that shadows the self command",
+      [
+        DEFINER,
+        SELF,
+        "export async function renameCommand(input) { const { rename } = commands; return runCommand(rename, input); }",
+      ],
+    ],
+    [
+      "a choice between two commands",
+      [
+        DEFINER,
+        SELF,
+        "export async function renameCommand(input) { return runCommand(input.own ? rename : other, input); }",
+      ],
+    ],
+  ])("still requires a confirmation for %s", (_case, lines) => {
+    expect(serviceModeViolations(sourceOf(...lines))).toEqual([
+      "a.ts#renameCommand",
+    ]);
+  });
+
+  it("a self command does not cover an organization command run without a confirmation in the same file", () => {
+    const source = sourceOf(
+      DEFINER,
+      SELF,
+      'const archive = defineCommand({ access: "member", run });',
+      EXPORT,
+      "export async function archiveCommand(input) { return runCommand(archive, input); }",
+    );
+    expect(serviceModeViolations(source)).toEqual(["a.ts#archiveCommand"]);
+  });
+
+  it("a confirmation handed to a self command confirms nothing for an organization context read beside it", () => {
+    const source = sourceOf(
+      DEFINER,
+      SELF,
+      "export async function renameCommand(input, confirmation) {",
+      "  await getOrgContext();",
+      "  return runCommand(rename, input, confirmation);",
+      "}",
+    );
+    expect(serviceModeViolations(source)).toEqual(["a.ts#renameCommand"]);
+  });
+
+  it("Prisma before a self command is still a guard violation", () => {
+    const source = sourceOf(
+      DEFINER,
+      SELF,
+      "export async function renameCommand(input) {",
+      "  await prisma.user.findMany();",
+      "  return runCommand(rename, input);",
+      "}",
+    );
+    expect(guardViolations(source)).toEqual(["a.ts#renameCommand"]);
   });
 });

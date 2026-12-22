@@ -21,9 +21,28 @@ const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
   };
   const mockPrisma = {
     user: {
-      findUnique: vi.fn(async ({ where }: { where: { email: string } }) => {
-        return db.users.find((u) => u.email === where.email) ?? null;
-      }),
+      findUnique: vi.fn(
+        async ({ where }: { where: { email?: string; id?: string } }) =>
+          db.users.find((u) => u.email === where.email || u.id === where.id) ??
+          null,
+      ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string; role?: string };
+          data: Partial<UserRow>;
+        }) => {
+          const user = db.users.find(
+            (u) =>
+              u.id === where.id &&
+              (where.role === undefined || u.role === where.role),
+          );
+          Object.assign(user ?? {}, data);
+          return { count: user ? 1 : 0 };
+        },
+      ),
       update: vi.fn(
         async ({
           where,
@@ -90,6 +109,9 @@ const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
         return { ...data, id: `member-${++db.seq}` };
       }),
     },
+    session: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    $executeRaw: vi.fn(async () => 0),
+    $queryRaw: vi.fn(async () => []),
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(mockPrisma)),
   };
   const mockAuth = {
@@ -851,6 +873,7 @@ describe("adminCreate: organizations.created", () => {
     expect(emitted.map(({ event }) => event)).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: "org-2",
         actorUserId: "user-1",
         serviceMode: false,
@@ -879,6 +902,7 @@ describe("adminCreate: organizations.created", () => {
     expect(emitted.map(({ event }) => event)).toEqual([
       {
         name: "organizations.created",
+        scope: "organization",
         organizationId: "org-2",
         actorUserId: "user-1",
         serviceMode: false,
@@ -904,6 +928,7 @@ describe("adminCreate: organizations.created", () => {
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
@@ -997,6 +1022,7 @@ describe("adminCreate: seed hooks", () => {
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1142,6 +1168,7 @@ describe("adminCreate: organizations.member-added", () => {
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1177,6 +1204,7 @@ describe("adminCreate: organizations.member-added", () => {
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-old",
         actorUserId: "u-b",
         serviceMode: false,
@@ -1198,6 +1226,7 @@ describe("adminCreate: organizations.member-added", () => {
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
         name: "organizations.member-added",
+        scope: "organization",
         organizationId: "org-2",
         actorUserId: "user-3",
         serviceMode: false,

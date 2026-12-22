@@ -1,18 +1,19 @@
 import type {
-  EventOrigin,
   EventPayload,
+  OrganizationEventOrigin,
 } from "@/shared/lib/events/define-events";
 
-export const ORGANIZATION_EVENT_PATHS: ReadonlySet<string> = new Set([
-  "/organization/create",
-  "/organization/invite-member",
-  "/organization/cancel-invitation",
-  "/organization/accept-invitation",
-  "/organization/update-member-role",
-  "/organization/remove-member",
-  "/organization/leave",
-  "/organization/delete",
-]);
+export const ORGANIZATION_EVENT_PATHS: ReadonlySet<string | undefined> =
+  new Set([
+    "/organization/create",
+    "/organization/invite-member",
+    "/organization/cancel-invitation",
+    "/organization/accept-invitation",
+    "/organization/update-member-role",
+    "/organization/remove-member",
+    "/organization/leave",
+    "/organization/delete",
+  ]);
 
 export interface PreviousMemberRole {
   memberId: string;
@@ -44,7 +45,7 @@ type OrganizationEventName =
 
 export type OrganizationEventEmit = {
   [N in OrganizationEventName]: {
-    origin: EventOrigin;
+    origin: OrganizationEventOrigin;
     name: N;
     payload: EventPayload<N>;
   };
@@ -86,7 +87,7 @@ function withStrings<T>(value: unknown, keys: readonly (keyof T)[]): T | null {
     : null;
 }
 
-function field(value: unknown, key: string): unknown {
+export function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
@@ -132,7 +133,7 @@ function unvalidatedRole(role: string): string {
 function origin(
   organizationId: string,
   actorUserId: string | null,
-): EventOrigin {
+): OrganizationEventOrigin {
   return { organizationId, actorUserId };
 }
 

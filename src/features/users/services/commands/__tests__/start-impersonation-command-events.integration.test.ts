@@ -164,6 +164,7 @@ describe("users.start-impersonation events on the real auth", () => {
     expect(received).toEqual([
       {
         name: "users.impersonation-started",
+        scope: "organization",
         organizationId: world.orgA.id,
         actorUserId: world.superadmin.id,
         serviceMode: true,

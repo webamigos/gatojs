@@ -14,6 +14,7 @@ An audit entry stores the state before and after a change (`oldData`, `newData`)
 - A key is sensitive when, after lowercasing and removing `-` and `_`, it contains one of the fragments: `password`, `secret`, `token`, `apikey`, `authorization`, `cookie`, `privatekey`, `hashedkey`. Its value is replaced with `"[REDACTED]"`.
 - Redaction descends recursively through objects and arrays. An object with a `toJSON` method is redacted on the result of that method, that is on what `JSON.stringify` would write.
 - The module does not delete old entries. Retention (cleaning entries older than 60 days) is a non-goal in the plan 3 spec and was to come with the `worker` module.
+  **Amendment (2026-12-22):** retention now exists as the schedule `audit-logs.prune-daily`, which deletes organization and account rows older than 365 days by default. It needs the `jobs` module and is off by default, so without it the tables still grow without bound.
 
 ## Rejected alternatives
 

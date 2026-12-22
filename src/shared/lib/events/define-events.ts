@@ -10,15 +10,35 @@ export type EventSchema = z.ZodObject<
 
 export type EventMap = Record<string, EventSchema>;
 
-export interface EventOrigin {
+export type EventScope = "organization" | "user";
+
+declare const userEventBrand: unique symbol;
+
+interface UserEventBrand {
+  readonly [userEventBrand]: true;
+}
+
+export type UserEventSchema<S extends EventSchema = EventSchema> = S &
+  UserEventBrand;
+
+export interface OrganizationEventOrigin {
   organizationId: string;
   actorUserId: string | null;
   serviceMode?: boolean;
   impersonatedBy?: string | null;
 }
 
+export interface UserEventOrigin {
+  organizationId: null;
+  actorUserId: string | null;
+  impersonatedBy?: string | null;
+}
+
+export type EventOrigin = OrganizationEventOrigin | UserEventOrigin;
+
 export interface DomainEvent<N extends string = string, P = unknown> {
   readonly name: N;
+  readonly scope: "organization";
   readonly organizationId: string;
   readonly actorUserId: string | null;
   readonly serviceMode: boolean;
@@ -26,12 +46,24 @@ export interface DomainEvent<N extends string = string, P = unknown> {
   readonly payload: Readonly<P>;
 }
 
-export interface EventSubscriber<E extends DomainEvent = DomainEvent> {
+export interface UserDomainEvent<N extends string = string, P = unknown> {
+  readonly name: N;
+  readonly scope: "user";
+  readonly organizationId: null;
+  readonly actorUserId: string | null;
+  readonly serviceMode: false;
+  readonly impersonatedBy: string | null;
+  readonly payload: Readonly<P>;
+}
+
+export type AnyDomainEvent = DomainEvent | UserDomainEvent;
+
+export interface EventSubscriber<E extends AnyDomainEvent = AnyDomainEvent> {
   id: string;
   run(event: E): Promise<void> | void;
 }
 
-export interface QueuedSubscriber<E extends DomainEvent = DomainEvent> {
+export interface QueuedSubscriber<E extends AnyDomainEvent = AnyDomainEvent> {
   id: string;
   queued: {
     job: string;
@@ -40,7 +72,7 @@ export interface QueuedSubscriber<E extends DomainEvent = DomainEvent> {
   };
 }
 
-export type AnySubscriber<E extends DomainEvent = DomainEvent> =
+export type AnySubscriber<E extends AnyDomainEvent = AnyDomainEvent> =
   EventSubscriber<E> | QueuedSubscriber<E>;
 
 export type LooseSubscriberMap = Record<
@@ -63,10 +95,17 @@ export type EventName = keyof KnownEvents & string;
 
 export type EventPayload<N extends EventName> = z.input<KnownEvents[N]>;
 
-export type EventOf<N extends EventName> = DomainEvent<
-  N,
-  z.output<KnownEvents[N]>
->;
+export type EventOf<N extends EventName> = N extends EventName
+  ? KnownEvents[N] extends UserEventBrand
+    ? UserDomainEvent<N, z.output<KnownEvents[N]>>
+    : DomainEvent<N, z.output<KnownEvents[N]>>
+  : never;
+
+export type OriginOf<N extends EventName> = N extends EventName
+  ? KnownEvents[N] extends UserEventBrand
+    ? UserEventOrigin
+    : OrganizationEventOrigin
+  : never;
 
 export type SubscriberMap = {
   [N in EventName]?:
@@ -83,6 +122,19 @@ export function isQueuedSubscriber(
   return "queued" in subscriber;
 }
 
+const userEventSchemas = new WeakSet<EventSchema>();
+
+export function userEvent<const S extends EventSchema>(
+  schema: S,
+): UserEventSchema<S> {
+  userEventSchemas.add(schema);
+  return schema as UserEventSchema<S>;
+}
+
+export function isUserEventSchema(schema: EventSchema): boolean {
+  return userEventSchemas.has(schema);
+}
+
 export function defineEvents<const M extends EventMap>(map: M): M {
   return map;
 }
@@ -91,11 +143,22 @@ export function defineSubscribers<const M extends SubscriberMap>(map: M): M {
   return map;
 }
 
-export function eventOrigin(context: OrgContext): EventOrigin {
+export function eventOrigin(context: OrgContext): OrganizationEventOrigin {
   return {
     organizationId: context.organizationId,
     actorUserId: context.userId,
     serviceMode: context.serviceMode,
     impersonatedBy: context.impersonatedBy,
+  };
+}
+
+export function userEventOrigin(source: {
+  userId: string;
+  impersonatedBy: string | null;
+}): UserEventOrigin {
+  return {
+    organizationId: null,
+    actorUserId: source.userId,
+    impersonatedBy: source.impersonatedBy,
   };
 }

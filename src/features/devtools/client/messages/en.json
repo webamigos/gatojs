@@ -100,6 +100,7 @@
     "queued": "queued",
     "rejected": {
       "unknown-event": "The event is not declared by any module",
+      "scope-mismatch": "The origin does not match the event scope (organization or user)",
       "invalid-payload": "The payload does not match the event schema",
       "depth-exceeded": "The event chain went too deep"
     }

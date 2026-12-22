@@ -120,7 +120,7 @@ function eventEntries() {
   return recorded.filter((entry) => entry.kind === "event");
 }
 
-async function rejection(promise: Promise<void>): Promise<unknown> {
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => "delivered",
     (error: unknown) => error,
@@ -156,6 +156,7 @@ describe("core events under a config with custom organization roles", () => {
     expect(received).toEqual([
       {
         name: "organizations.member-role-changed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -309,6 +310,7 @@ describe("core events under a config with custom organization roles", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -510,6 +512,7 @@ describe("organizations.member-removed describes the stored role being removed",
     expect(received).toEqual([
       {
         name: "organizations.member-removed",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,

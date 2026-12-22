@@ -4,11 +4,14 @@ import {
   type GatoConfig,
   type ModuleEntry,
 } from "@/shared/lib/modules/gato-config";
-import {
-  isQueuedSubscriber,
-  type LooseSubscriberMap,
-  type QueuedSubscriber,
+import type {
+  EventScope,
+  LooseSubscriberMap,
 } from "@/shared/lib/events/define-events";
+import {
+  registeredQueuedSubscribers,
+  type RegisteredQueuedSubscriber,
+} from "@/shared/lib/events/queued-scope";
 import { DEFAULT_TIMEZONE, isIanaTimeZone } from "@/shared/lib/timezone";
 import { isFiveFieldCron, splitCronFields } from "./cron";
 import type {
@@ -25,6 +28,7 @@ export interface JobRegistryInput {
   jobs: readonly ModuleEntry<JobMap>[];
   schedules: readonly ModuleEntry<ScheduleMap>[];
   subscribers?: readonly ModuleEntry<LooseSubscriberMap>[];
+  eventScope?: (event: string) => EventScope | undefined;
   modules?: readonly { key: string; requires?: readonly string[] }[];
   config?: GatoConfig;
 }
@@ -305,36 +309,30 @@ function scheduleProblems(
   return problems.map((problem) => line(schedule.id, problem));
 }
 
-interface RegisteredQueuedSubscriber {
-  module: string;
-  event: string;
-  subscriber: QueuedSubscriber;
-}
-
-function registeredQueuedSubscribers(
-  input: JobRegistryInput,
-): RegisteredQueuedSubscriber[] {
-  return (input.subscribers ?? []).flatMap((entry) =>
-    Object.entries(entry.value).flatMap(([event, value]) =>
-      [value ?? []]
-        .flat()
-        .filter(isQueuedSubscriber)
-        .map((subscriber) => ({ module: entry.module, event, subscriber })),
-    ),
-  );
+function queuedJobScopeProblems(
+  job: RegisteredJob,
+  eventScope: EventScope | undefined,
+): string[] {
+  if (eventScope === "user") {
+    return job.definition.scope === "system"
+      ? []
+      : ["a queued subscriber of a user event needs a system job"];
+  }
+  return job.definition.scope === "organization"
+    ? []
+    : ["a queued subscriber needs an organization job"];
 }
 
 function queuedSubscriberProblems(
   { module, event, subscriber }: RegisteredQueuedSubscriber,
   jobsByName: ReadonlyMap<string, RegisteredJob>,
-  modules: JobRegistryInput["modules"],
+  { modules, eventScope }: Pick<JobRegistryInput, "modules" | "eventScope">,
 ): string[] {
   const job = jobsByName.get(subscriber.queued.job);
   const problems = [
-    ...(job === undefined ? [`unknown job ${subscriber.queued.job}`] : []),
-    ...(job !== undefined && job.definition.scope !== "organization"
-      ? ["a queued subscriber needs an organization job"]
-      : []),
+    ...(job === undefined
+      ? [`unknown job ${subscriber.queued.job}`]
+      : queuedJobScopeProblems(job, eventScope?.(event))),
     ...(modules !== undefined &&
     modules.find(({ key }) => key === module)?.requires?.includes("jobs") !==
       true
@@ -351,8 +349,7 @@ function registryProblems(
   jobs: readonly RegisteredJob[],
   schedules: readonly RegisteredSchedule[],
   overrides: Overrides,
-  queued: readonly RegisteredQueuedSubscriber[],
-  modules: JobRegistryInput["modules"],
+  input: JobRegistryInput,
 ): string[] {
   const jobsByName = new Map(jobs.map((job) => [job.name, job]));
   const problems = [
@@ -372,8 +369,8 @@ function registryProblems(
         jobsByName.get(schedule.definition.job),
       ),
     ),
-    ...queued.flatMap((entry) =>
-      queuedSubscriberProblems(entry, jobsByName, modules),
+    ...registeredQueuedSubscribers(input.subscribers ?? []).flatMap((entry) =>
+      queuedSubscriberProblems(entry, jobsByName, input),
     ),
   ];
   return [...new Set(problems)].sort();
@@ -439,13 +436,7 @@ export function createJobRegistry(input: JobRegistryInput): JobRegistry {
   const schedules = registeredSchedules(input);
   const configured = configuredOverrides(input.config);
   const overrides = ownedOverrides(schedules, configured);
-  const problems = registryProblems(
-    jobs,
-    schedules,
-    overrides,
-    registeredQueuedSubscribers(input),
-    input.modules,
-  );
+  const problems = registryProblems(jobs, schedules, overrides, input);
   if (problems.length > 0) {
     throw new JobRegistryError(problems);
   }

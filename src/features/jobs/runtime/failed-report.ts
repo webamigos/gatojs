@@ -1,5 +1,5 @@
 import type { Logger } from "@gatojs/observability";
-import { emitEvent, type EventOrigin } from "@/shared/lib/events";
+import { emitEvent, type OrganizationEventOrigin } from "@/shared/lib/events";
 import {
   envelopeSchema,
   runAsJobsFailedDelivery,
@@ -34,9 +34,9 @@ export interface JobsFailedPayload {
 }
 
 export type EmitJobsFailed = (
-  origin: EventOrigin,
+  origin: OrganizationEventOrigin,
   payload: JobsFailedPayload,
-) => Promise<void>;
+) => Promise<unknown>;
 
 export const emitJobsFailed: EmitJobsFailed = (origin, payload) =>
   runAsJobsFailedDelivery(() => emitEvent(origin, "jobs.failed", payload));

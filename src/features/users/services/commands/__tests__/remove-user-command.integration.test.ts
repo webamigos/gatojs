@@ -269,7 +269,8 @@ describe("users.remove: what the removal deletes on real Postgres", () => {
     expect(domainEvents).toEqual([
       {
         name: "users.removed",
-        organizationId: world.orgA.id,
+        scope: "user",
+        organizationId: null,
         actorUserId: world.admin.id,
         serviceMode: false,
         impersonatedBy: null,

@@ -1,8 +1,11 @@
 import { globalRegistry, type z } from "zod";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type { SelfContext } from "@/shared/lib/auth/self-context";
 import type {
   EventName,
   EventPayload,
+  OriginOf,
+  UserEventOrigin,
 } from "@/shared/lib/events/define-events";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import {
@@ -13,7 +16,9 @@ import {
 import type { OperationResult } from "@/shared/types/common";
 import { isDeclaredCodeShape } from "./error-code-shape";
 
-export type CommandAccess = "member" | "module" | "global-admin";
+export type OrganizationCommandAccess = "member" | "module" | "global-admin";
+
+export type CommandAccess = OrganizationCommandAccess | "self";
 
 export type CommandSchema = z.ZodObject<
   z.core.$ZodShape,
@@ -24,19 +29,26 @@ export type CommandInput = Record<string, unknown>;
 
 export type CommandContext = Readonly<OrgContext>;
 
-export type CommandEmit<E extends EventName> = <N extends E>(
-  name: N,
-  payload: EventPayload<N>,
-) => void;
+export type UserEventName = {
+  [N in EventName]: OriginOf<N> extends UserEventOrigin ? N : never;
+}[EventName];
 
-export interface CommandDefinition<
-  S extends CommandSchema,
-  R extends OperationResult<unknown>,
-  E extends EventName = never,
-> {
+export interface CommandEmitOptions {
+  tx: unknown;
+}
+
+export interface CommandEmit<E extends EventName> {
+  <N extends E>(name: N, payload: EventPayload<N>): void;
+  <N extends E>(
+    name: N,
+    payload: EventPayload<N>,
+    options: CommandEmitOptions,
+  ): Promise<void>;
+}
+
+interface CommandDefinitionBase<S extends CommandSchema, E extends EventName> {
   key: string;
   module: string;
-  access: CommandAccess;
   input: S;
   failureCode?: string;
   deniedCode?: string;
@@ -44,18 +56,48 @@ export interface CommandDefinition<
   failureMessage?: string;
   deniedMessage?: string;
   invalidInputMessage?: (error: z.ZodError) => string;
-  permission?: string;
-  blockedWhenImpersonating?: boolean;
   events?: readonly E[];
   translateResult?: <T extends OperationResult<unknown>>(
     result: T,
   ) => Promise<T>;
+}
+
+export interface OrganizationCommandDefinition<
+  S extends CommandSchema,
+  R extends OperationResult<unknown>,
+  E extends EventName = never,
+> extends CommandDefinitionBase<S, E> {
+  access: OrganizationCommandAccess;
+  permission?: string;
+  blockedWhenImpersonating?: boolean;
   run(
     input: z.output<S>,
     context: CommandContext,
     emit: CommandEmit<E>,
   ): Promise<R>;
 }
+
+export interface SelfCommandDefinition<
+  S extends CommandSchema,
+  R extends OperationResult<unknown>,
+  E extends EventName = never,
+> extends CommandDefinitionBase<S, E> {
+  access: "self";
+  permission?: undefined;
+  blockedWhenImpersonating: boolean;
+  events?: readonly (E & UserEventName)[];
+  run(
+    input: z.output<S>,
+    context: SelfContext,
+    emit: CommandEmit<E>,
+  ): Promise<R>;
+}
+
+export type CommandDefinition<
+  S extends CommandSchema,
+  R extends OperationResult<unknown>,
+  E extends EventName = never,
+> = OrganizationCommandDefinition<S, R, E> | SelfCommandDefinition<S, R, E>;
 
 type CommandFailure =
   { failureCode: string } | { failureCode?: undefined; failureMessage: string };
@@ -68,20 +110,39 @@ export type Command<
 
 export interface CommandHook {
   id: string;
+  scope?: undefined;
   before(
     input: CommandInput,
     context: CommandContext,
   ): CommandInput | void | Promise<CommandInput | void>;
 }
 
-export type CommandHookMap = Record<
-  string,
-  CommandHook | readonly CommandHook[]
->;
+export interface SelfCommandHook {
+  id: string;
+  scope: "self";
+  before(
+    input: CommandInput,
+    context: SelfContext,
+  ): CommandInput | void | Promise<CommandInput | void>;
+}
 
-export interface RegisteredCommandHook {
+export type AnyCommandHook = CommandHook | SelfCommandHook;
+
+// WHY: the optional scope on the list keeps `scope` a discriminant of the whole union, so an
+// inline `before` still infers its context.
+type CommandHookList = readonly AnyCommandHook[] & {
+  readonly scope?: undefined;
+};
+
+export type CommandHookMap = Record<string, AnyCommandHook | CommandHookList>;
+
+export interface AnyRegisteredCommandHook {
   module: string;
   command: string;
+  hook: AnyCommandHook;
+}
+
+export interface RegisteredCommandHook extends AnyRegisteredCommandHook {
   hook: CommandHook;
 }
 
@@ -124,6 +185,41 @@ function assertErrorCodes(
   }
 }
 
+function assertSelfDefinition({
+  key,
+  permission,
+  input,
+  blockedWhenImpersonating,
+}: {
+  key: string;
+  permission?: string;
+  input: CommandSchema;
+  blockedWhenImpersonating?: boolean;
+}): void {
+  if (permission !== undefined) {
+    throw new CommandError(`self command ${key} must not declare a permission`);
+  }
+  if (takesOrganizationId(input)) {
+    throw new CommandError(`self command ${key} must not take organizationId`);
+  }
+  if (letsUnknownKeysThrough(input)) {
+    throw new CommandError(
+      `self command ${key} must not let unknown input keys through`,
+    );
+  }
+  const [field] = organizationScopedKeys(input);
+  if (field !== undefined) {
+    throw new CommandError(
+      `self command ${key} must not take an organization-scoped field: ${field}`,
+    );
+  }
+  if (blockedWhenImpersonating === undefined) {
+    throw new CommandError(
+      `self command ${key} must set blockedWhenImpersonating`,
+    );
+  }
+}
+
 export function defineCommand<
   S extends CommandSchema,
   R extends OperationResult<unknown>,
@@ -136,6 +232,9 @@ export function defineCommand<
   }
   assertErrorCodes(definition);
   assertMarksReachable(definition.input);
+  if (definition.access === "self") {
+    assertSelfDefinition(definition);
+  }
   return Object.freeze({ ...definition }) as Command<S, R, E>;
 }
 
@@ -144,18 +243,18 @@ export function defineCommandHooks<const M extends CommandHookMap>(map: M): M {
 }
 
 function isHookList(
-  value: CommandHook | readonly CommandHook[],
-): value is readonly CommandHook[] {
+  value: AnyCommandHook | CommandHookList,
+): value is CommandHookList {
   return Array.isArray(value);
 }
 
-function byId(left: RegisteredCommandHook, right: RegisteredCommandHook) {
+function byId(left: AnyRegisteredCommandHook, right: AnyRegisteredCommandHook) {
   return left.hook.id < right.hook.id ? -1 : 1;
 }
 
 function entryHooks(
   entry: ModuleEntry<CommandHookMap>,
-): RegisteredCommandHook[] {
+): AnyRegisteredCommandHook[] {
   return Object.entries(entry.value).flatMap(([command, value]) =>
     (isHookList(value) ? [...value] : [value])
       .map((hook) => ({ module: entry.module, command, hook }))
@@ -181,7 +280,7 @@ function declaredCommands(
 
 function registryProblems(
   commands: readonly { module: string; key: string }[],
-  hooks: readonly RegisteredCommandHook[],
+  hooks: readonly AnyRegisteredCommandHook[],
 ): string[] {
   const known = new Set(commands.map(({ key }) => key));
   return [
@@ -216,7 +315,7 @@ function registryProblems(
 export function commandHookRegistry(
   { modules, hooks }: CommandHookRegistryInput,
   config: GatoConfig,
-): readonly RegisteredCommandHook[] {
+): readonly AnyRegisteredCommandHook[] {
   const problems = registryProblems(
     declaredCommands(modules),
     hooks.flatMap(entryHooks),
@@ -268,21 +367,35 @@ function isMark(schema: Schema): boolean {
   return globalRegistry.get(schema)?.organizationScoped === true;
 }
 
-function marksIn(root: Schema, followedOnly: boolean): Set<Schema> {
-  const marks = new Set<Schema>();
+function reachableSchemas(root: Schema, followedOnly: boolean): Schema[] {
   const visited = new Set<Schema>();
   const visit = (schema: Schema): void => {
     if (visited.has(schema)) {
       return;
     }
     visited.add(schema);
-    if (isMark(schema)) {
-      marks.add(schema);
-    }
     partsOf(schema, followedOnly).forEach(visit);
   };
   visit(root);
-  return marks;
+  return [...visited];
+}
+
+function marksIn(root: Schema, followedOnly: boolean): Set<Schema> {
+  return new Set(reachableSchemas(root, followedOnly).filter(isMark));
+}
+
+function hasOrganizationIdKey(schema: Schema): boolean {
+  const { shape } = schema._zod.def as { shape?: z.core.$ZodShape };
+  return shape !== undefined && ORGANIZATION_ID in shape;
+}
+
+function takesOrganizationId(input: CommandSchema): boolean {
+  return reachableSchemas(input, false).some(hasOrganizationIdKey);
+}
+
+function letsUnknownKeysThrough(input: CommandSchema): boolean {
+  const { catchall } = input._zod.def;
+  return catchall !== undefined && catchall._zod.def.type !== "never";
 }
 
 function isMarked(field: Schema): boolean {

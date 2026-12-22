@@ -222,7 +222,8 @@ describe("users.remove: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.removed",
-        organizationId: testId("org-1"),
+        scope: "user",
+        organizationId: null,
         actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
@@ -669,7 +670,9 @@ describe("users.remove: access and refusals", () => {
       );
 
       expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
-      expect(emitted).toEqual([expect.objectContaining({ serviceMode: true })]);
+      expect(emitted).toEqual([
+        expect.objectContaining({ organizationId: null, serviceMode: false }),
+      ]);
     });
 
     it("a confirmation for another organization is refused", async () => {

@@ -6,11 +6,16 @@ import {
   checkModuleAccess,
   requireModuleAccess,
 } from "@/shared/lib/auth/require-module-access";
+import {
+  getSelfContext,
+  type SelfContext,
+} from "@/shared/lib/auth/self-context";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
-import { emitEvent, eventOrigin } from "@/shared/lib/events";
-import type { EventName } from "@/shared/lib/events/define-events";
+import { emitEvent, eventOrigin, userEventOrigin } from "@/shared/lib/events";
+import type { EventName, EventOrigin } from "@/shared/lib/events/define-events";
+import { eventScope } from "@/shared/lib/events/emit-event";
 import {
   isModuleEnabled,
   requireModuleEnabled,
@@ -33,19 +38,37 @@ import {
   CommandError,
   hasModulePrefix,
   organizationScopedKeys,
+  type AnyCommandHook,
+  type AnyRegisteredCommandHook,
   type Command,
   type CommandContext,
+  type CommandEmitOptions,
+  type CommandHook,
   type CommandInput,
   type CommandSchema,
-  type RegisteredCommandHook,
+  type SelfCommandHook,
 } from "./define-command";
 
 type AnyCommand = Command<CommandSchema, OperationResult<unknown>, EventName>;
 
+type SelfCommand = Extract<AnyCommand, { access: "self" }>;
+
+type OrganizationCommand = Exclude<AnyCommand, SelfCommand>;
+
+interface BeforeHook<C> {
+  id: string;
+  before(
+    input: CommandInput,
+    context: C,
+  ): CommandInput | void | Promise<CommandInput | void>;
+}
+
 interface RecordedEvent {
   name: EventName;
-  payload: unknown;
+  deliver: () => Promise<unknown>;
 }
+
+type OriginResolver = (name: EventName, payload: unknown) => EventOrigin;
 
 function deniedError(command: AnyCommand): DomainError {
   if (command.deniedCode !== undefined) {
@@ -127,7 +150,9 @@ async function moduleContext(command: AnyCommand): Promise<OrgContext> {
   return context;
 }
 
-async function sessionContext(command: AnyCommand): Promise<OrgContext> {
+async function sessionContext(
+  command: OrganizationCommand,
+): Promise<OrgContext> {
   if (command.access === "module") {
     return moduleContext(command);
   }
@@ -137,21 +162,73 @@ async function sessionContext(command: AnyCommand): Promise<OrgContext> {
   return getOrgContext();
 }
 
-function hooksOf(command: AnyCommand): RegisteredCommandHook[] {
-  const registered: readonly RegisteredCommandHook[] = moduleCommandHooks;
-  return registered.filter(
-    (entry) => entry.command === command.key && isModuleEnabled(entry.module),
-  );
+function assertNotImpersonated(
+  command: AnyCommand,
+  context: { impersonatedBy: string | null },
+): void {
+  if (
+    command.blockedWhenImpersonating === true &&
+    context.impersonatedBy !== null
+  ) {
+    throw codedError("core.impersonation-blocked");
+  }
 }
 
-async function inputAfterHooks(
+function enabledHooks(command: AnyCommand): AnyCommandHook[] {
+  const registered: readonly AnyRegisteredCommandHook[] = moduleCommandHooks;
+  return registered
+    .filter(
+      (entry) => entry.command === command.key && isModuleEnabled(entry.module),
+    )
+    .map(({ hook }) => hook);
+}
+
+function organizationHooks(command: OrganizationCommand): CommandHook[] {
+  return enabledHooks(command).map((hook) => {
+    if (hook.scope === "self") {
+      throw new CommandError(
+        `command hook ${hook.id} is a self hook; ${command.key} is not a self command`,
+      );
+    }
+    return hook;
+  });
+}
+
+function selfHooks(command: SelfCommand): SelfCommandHook[] {
+  return enabledHooks(command).map((hook) => {
+    if (hook.scope !== "self") {
+      throw new CommandError(
+        `command hook ${hook.id} is an organization hook; ${command.key} is a self command`,
+      );
+    }
+    return hook;
+  });
+}
+
+async function parseInput(
   command: AnyCommand,
+  input: unknown,
+  trace: CommandTrace,
+) {
+  const parsed = await trace.step("parse", () =>
+    command.input.safeParse(input),
+  );
+  if (!parsed.success) {
+    trace.rejectedAt("parse");
+  }
+  return parsed;
+}
+
+async function inputAfterHooks<C>(
+  command: AnyCommand,
+  hooks: readonly BeforeHook<C>[],
   input: CommandInput,
-  context: CommandContext,
+  context: C,
   trace: CommandTrace,
 ): Promise<CommandInput> {
+  trace.parsed(input);
   let current = input;
-  for (const { hook } of hooksOf(command)) {
+  for (const hook of hooks) {
     const before = current;
     current =
       (await trace.step(
@@ -160,7 +237,15 @@ async function inputAfterHooks(
         (next) => next !== before,
       )) ?? current;
   }
-  return current;
+  return trace.step("reparse", () => {
+    const outcome = command.input.safeParse(current);
+    if (!outcome.success) {
+      throw new CommandError(
+        `before hooks returned invalid input for ${command.key}`,
+      );
+    }
+    return outcome.data;
+  });
 }
 
 function assertOrganizationScope(
@@ -182,15 +267,154 @@ function assertOrganizationScope(
   }
 }
 
-function eventRecorder(command: AnyCommand, recorded: RecordedEvent[]) {
-  return (name: EventName, payload: unknown): void => {
-    if (!(command.events ?? []).includes(name)) {
-      throw new CommandError(
-        `command ${command.key} does not declare event ${name}`,
-      );
+function organizationCommandOrigin(
+  name: EventName,
+  context: CommandContext,
+): EventOrigin {
+  return eventScope(name) === "user"
+    ? userEventOrigin(context)
+    : eventOrigin(context);
+}
+
+function selfCommandOrigin(
+  command: SelfCommand,
+  name: EventName,
+  payload: unknown,
+  context: SelfContext,
+): EventOrigin {
+  if (eventScope(name) !== "user") {
+    throw new CommandError(
+      `self command ${command.key} may emit only user events: ${name}`,
+    );
+  }
+  if ((payload as { userId?: unknown }).userId !== context.userId) {
+    throw new CommandError(
+      `self command ${command.key} cannot emit ${name} about another user`,
+    );
+  }
+  return userEventOrigin(context);
+}
+
+function assertEventDeclared(command: AnyCommand, name: EventName): void {
+  const events: readonly EventName[] | undefined = command.events;
+  if (events?.includes(name) !== true) {
+    throw new CommandError(
+      `command ${command.key} does not declare event ${name}`,
+    );
+  }
+}
+
+function eventRecorder(
+  command: AnyCommand,
+  originOf: OriginResolver,
+  recorded: RecordedEvent[],
+) {
+  return (
+    name: EventName,
+    payload: unknown,
+    options?: CommandEmitOptions,
+  ): void | Promise<void> => {
+    assertEventDeclared(command, name);
+    const origin = originOf(name, payload);
+    const emit = () => emitEvent(origin, name, payload as never, options);
+    if (options?.tx === undefined) {
+      recorded.push({ name, deliver: emit });
+      return;
     }
-    recorded.push({ name, payload });
+    return emit().then(({ afterCommit }) => {
+      recorded.push({ name, deliver: afterCommit });
+    });
   };
+}
+
+async function runAndDeliver(
+  command: AnyCommand,
+  originOf: OriginResolver,
+  run: (emit: never) => Promise<OperationResult<unknown>>,
+  trace: CommandTrace,
+): Promise<OperationResult<unknown>> {
+  const recorded: RecordedEvent[] = [];
+  const result = await trace.step("run", () =>
+    run(eventRecorder(command, originOf, recorded) as never),
+  );
+  if (result.success) {
+    for (const { name, deliver } of recorded) {
+      await trace.step(`event:${name}`, deliver);
+    }
+  }
+  return result;
+}
+
+async function executeSelf(
+  command: SelfCommand,
+  input: unknown,
+  trace: CommandTrace,
+): Promise<OperationResult<unknown>> {
+  const context = await trace.step("session", getSelfContext);
+  trace.session(context);
+  assertNotImpersonated(command, context);
+  const parsed = await parseInput(command, input, trace);
+  if (!parsed.success) {
+    return invalidInputResult(command, parsed.error);
+  }
+  const accepted = await inputAfterHooks(
+    command,
+    selfHooks(command),
+    parsed.data,
+    context,
+    trace,
+  );
+  return runAndDeliver(
+    command,
+    (name, payload) => selfCommandOrigin(command, name, payload, context),
+    (emit) => command.run(accepted, context, emit),
+    trace,
+  );
+}
+
+async function executeInOrganization(
+  command: OrganizationCommand,
+  input: unknown,
+  confirmation: unknown,
+  trace: CommandTrace,
+): Promise<OperationResult<unknown>> {
+  const sessionCtx = await trace.step("session", () => sessionContext(command));
+  trace.session(sessionCtx);
+  assertNotImpersonated(command, sessionCtx);
+  await trace.step("confirmation", () => {
+    assertServiceModeConfirmed(sessionCtx, confirmation);
+    trace.confirmed();
+  });
+  const parsed = await parseInput(command, input, trace);
+  if (!parsed.success) {
+    return invalidInputResult(command, parsed.error);
+  }
+  await trace.step("permission", () => {
+    if (
+      command.permission !== undefined &&
+      !can(sessionCtx, command.permission)
+    ) {
+      throw deniedError(command);
+    }
+  });
+  const context: CommandContext = Object.freeze({ ...sessionCtx });
+  const original: CommandInput = { ...parsed.data };
+  const accepted = await inputAfterHooks(
+    command,
+    organizationHooks(command),
+    parsed.data,
+    context,
+    trace,
+  );
+  await trace.step("organization", () =>
+    assertOrganizationScope(command, original, accepted, context),
+  );
+  return runAndDeliver(
+    command,
+    (name) => organizationCommandOrigin(name, context),
+    (emit) => command.run(accepted, context, emit),
+    trace,
+  );
 }
 
 async function execute(
@@ -205,65 +429,9 @@ async function execute(
     requireModuleEnabled(command.module);
   });
   await trace.step("declared", () => assertDeclared(command));
-  const sessionCtx = await trace.step("session", () => sessionContext(command));
-  trace.session(sessionCtx);
-  if (
-    command.blockedWhenImpersonating === true &&
-    sessionCtx.impersonatedBy !== null
-  ) {
-    throw codedError("core.impersonation-blocked");
-  }
-  await trace.step("confirmation", () => {
-    assertServiceModeConfirmed(sessionCtx, confirmation);
-    trace.confirmed();
-  });
-  const parsed = await trace.step("parse", () =>
-    command.input.safeParse(input),
-  );
-  if (!parsed.success) {
-    trace.rejectedAt("parse");
-    return invalidInputResult(command, parsed.error);
-  }
-  await trace.step("permission", () => {
-    if (
-      command.permission !== undefined &&
-      !can(sessionCtx, command.permission)
-    ) {
-      throw deniedError(command);
-    }
-  });
-  const context: CommandContext = Object.freeze({ ...sessionCtx });
-  const original: CommandInput = { ...parsed.data };
-  trace.parsed(original);
-  const hooked = await inputAfterHooks(command, parsed.data, context, trace);
-  const reparsed = await trace.step("reparse", () => {
-    const outcome = command.input.safeParse(hooked);
-    if (!outcome.success) {
-      throw new CommandError(
-        `before hooks returned invalid input for ${command.key}`,
-      );
-    }
-    return outcome;
-  });
-  await trace.step("organization", () =>
-    assertOrganizationScope(command, original, reparsed.data, context),
-  );
-  const recorded: RecordedEvent[] = [];
-  const result = await trace.step("run", () =>
-    command.run(
-      reparsed.data,
-      context,
-      eventRecorder(command, recorded) as never,
-    ),
-  );
-  if (result.success) {
-    for (const { name, payload } of recorded) {
-      await trace.step(`event:${name}`, () =>
-        emitEvent(eventOrigin(context), name, payload as never),
-      );
-    }
-  }
-  return result;
+  return command.access === "self"
+    ? executeSelf(command, input, trace)
+    : executeInOrganization(command, input, confirmation, trace);
 }
 
 async function runWithErrorHandling(

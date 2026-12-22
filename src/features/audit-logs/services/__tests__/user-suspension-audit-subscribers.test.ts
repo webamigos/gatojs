@@ -1,174 +1,32 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { moduleSubscribers } from "@/server-registry.generated";
 
-const { trackAudit } = vi.hoisted(() => ({ trackAudit: vi.fn() }));
-
-vi.mock("@/shared/lib/audit", () => ({ trackAudit }));
-
-import { organizationAuditSubscribers } from "../organization-audit-subscribers";
-
-interface Subscriber {
-  id: string;
-  run: (event: unknown) => Promise<void> | void;
+function subscriberIds(event: string): string[] {
+  return moduleSubscribers
+    .flatMap(({ value }) => {
+      const entry = (value as Record<string, unknown>)[event];
+      return [entry ?? []].flat() as { id: string }[];
+    })
+    .map(({ id }) => id);
 }
 
-function only(name: string): Subscriber {
-  const entry = (organizationAuditSubscribers as Record<string, unknown>)[name];
-  const list = [entry]
-    .flat()
-    .filter((item) => item !== undefined) as Subscriber[];
-  expect(list).toHaveLength(1);
-  return list[0];
-}
-
-function event(
-  name: string,
-  payload: unknown,
-  serviceMode = false,
-  organizationId = "org-1",
-) {
-  return Object.freeze({
-    name,
-    organizationId,
-    actorUserId: "a1",
-    serviceMode,
-    payload: Object.freeze(payload),
-  });
-}
-
-beforeEach(() => {
-  trackAudit.mockReset();
-  trackAudit.mockResolvedValue(undefined);
-});
-
-describe("user suspension audit subscribers", () => {
+describe("registered subscribers of the user-scoped admin events", () => {
   it.each([
-    ["users.banned", "audit-logs.user-suspended"],
-    ["users.unbanned", "audit-logs.user-unsuspended"],
-    ["users.sessions-revoked", "audit-logs.user-sessions-revoked"],
-    ["users.password-reset-sent", "audit-logs.user-password-reset-sent"],
-  ])("%s has exactly one subscriber with the id %s", (name, id) => {
-    expect(only(name).id).toBe(id);
+    ["users.banned", "audit-logs.account-suspended"],
+    ["users.unbanned", "audit-logs.account-unsuspended"],
+    ["users.removed", "audit-logs.account-removed"],
+    ["users.sessions-revoked", "audit-logs.account-sessions-revoked"],
+    ["users.password-reset-sent", "audit-logs.account-password-reset-sent"],
+    ["users.role-changed", "audit-logs.account-role-changed"],
+  ])("the only registered subscriber of %s is %s", (name, id) => {
+    expect(subscriberIds(name)).toEqual([id]);
   });
 
-  it("users.banned writes user.suspended with the reason and expiry in newData", async () => {
-    await only("users.banned").run(
-      event("users.banned", { userId: "u1", reason: "spam", expiresAt: null }),
-    );
-    expect(trackAudit).toHaveBeenCalledTimes(1);
-    expect(trackAudit.mock.calls[0][0]).toEqual({
-      organizationId: "org-1",
-      actorUserId: "a1",
-      serviceMode: false,
-      action: "user.suspended",
-      entityType: "user",
-      entityId: "u1",
-      newData: { reason: "spam", expiresAt: null },
-    });
-  });
-
-  it("users.banned keeps a non-null expiry string in newData", async () => {
-    await only("users.banned").run(
-      event("users.banned", {
-        userId: "u2",
-        reason: "abuse",
-        expiresAt: "2026-12-12T10:00:00.000Z",
-      }),
-    );
-    expect(trackAudit.mock.calls[0][0]).toEqual({
-      organizationId: "org-1",
-      actorUserId: "a1",
-      serviceMode: false,
-      action: "user.suspended",
-      entityType: "user",
-      entityId: "u2",
-      newData: { reason: "abuse", expiresAt: "2026-12-12T10:00:00.000Z" },
-    });
-  });
-
-  it.each([
-    ["users.unbanned", "user.unsuspended"],
-    ["users.sessions-revoked", "user.sessions_revoked"],
-    ["users.password-reset-sent", "user.password_reset_sent"],
-  ])("%s writes %s with only the ids and no data", async (name, action) => {
-    await only(name).run(event(name, { userId: "u1" }));
-    expect(trackAudit).toHaveBeenCalledTimes(1);
-    expect(trackAudit.mock.calls[0][0]).toEqual({
-      organizationId: "org-1",
-      actorUserId: "a1",
-      serviceMode: false,
-      action,
-      entityType: "user",
-      entityId: "u1",
-    });
-  });
-
-  it.each([
-    ["users.banned", { userId: "u1", reason: "spam", expiresAt: null }],
-    ["users.unbanned", { userId: "u1" }],
-    ["users.sessions-revoked", { userId: "u1" }],
-    ["users.password-reset-sent", { userId: "u1" }],
-  ])(
-    "%s from a service-mode origin writes serviceMode true",
-    async (name, payload) => {
-      await only(name).run(event(name, payload, true));
-      expect(trackAudit.mock.calls[0][0]).toMatchObject({ serviceMode: true });
-    },
-  );
-
-  it.each([
-    ["users.banned", { userId: "target-user", reason: "r", expiresAt: null }],
-    ["users.unbanned", { userId: "target-user" }],
-    ["users.sessions-revoked", { userId: "target-user" }],
-    ["users.password-reset-sent", { userId: "target-user" }],
-  ])(
-    "%s takes the organization from the event origin, not the target",
-    async (name, payload) => {
-      await only(name).run(event(name, payload, false, "org-origin"));
-      expect(trackAudit.mock.calls[0][0]).toMatchObject({
-        organizationId: "org-origin",
-        entityId: "target-user",
-      });
-    },
-  );
-});
-
-describe("users.removed audit subscriber", () => {
-  it("has exactly one subscriber with the id audit-logs.user-removed", () => {
-    expect(only("users.removed").id).toBe("audit-logs.user-removed");
-  });
-
-  it("writes user.removed for the removed user with the actor and organization of the origin and no data", async () => {
-    await only("users.removed").run(
-      event("users.removed", { userId: "u9" }, false, "org-origin"),
-    );
-
-    expect(trackAudit).toHaveBeenCalledTimes(1);
-    expect(trackAudit.mock.calls[0][0]).toEqual({
-      organizationId: "org-origin",
-      actorUserId: "a1",
-      serviceMode: false,
-      action: "user.removed",
-      entityType: "user",
-      entityId: "u9",
-    });
-  });
-
-  it("from a service-mode origin writes serviceMode true", async () => {
-    await only("users.removed").run(
-      event("users.removed", { userId: "u9" }, true),
-    );
-
-    expect(trackAudit.mock.calls[0][0]).toMatchObject({ serviceMode: true });
-  });
-
-  it("does not put an email or any payload field except the user id into the audit entry", async () => {
-    await only("users.removed").run(
-      event("users.removed", { userId: "u9", email: "gone@example.com" }),
-    );
-
-    expect(JSON.stringify(trackAudit.mock.calls[0][0])).not.toContain(
-      "gone@example.com",
-    );
+  it("the generated registry keeps the audit-logs subscriber of an organization event", () => {
+    expect(subscriberIds("users.invited")).toEqual([
+      "audit-logs.member-invited",
+    ]);
   });
 });
 

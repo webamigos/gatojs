@@ -45,7 +45,7 @@ import {
   assertGlobalAdmin,
   requiresGlobalAdminInSingleOrg,
 } from "./single-org-guard";
-import { eventsPlugin } from "./events-plugin";
+import { emitPasswordReset, eventsPlugin } from "./events-plugin";
 import { impersonationPlugin } from "./impersonation-plugin";
 import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
@@ -53,6 +53,7 @@ import { joinUndeclaredInvitationRoleAsMember } from "./invitation-role";
 import { betterAuthOrganizationRoles } from "./organization-access";
 import { roleCatalog } from "./project-roles";
 import { profileRulesPlugin } from "./profile-rules-plugin";
+import { assertProfileUpdateNotFromHttp } from "./profile-update-path";
 import { readImpersonationStart } from "./impersonation-start-scope";
 import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
 import { configuredSocialProviders } from "./social-provider-credentials";
@@ -236,6 +237,9 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
+    async onPasswordReset({ user }) {
+      await emitPasswordReset(user.id);
+    },
     async sendResetPassword({ user, url }, request) {
       await sendCoreMail(request, (mail, emails, locale) =>
         mail.sendEmail({
@@ -267,6 +271,7 @@ export const auth = betterAuth({
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
+      assertProfileUpdateNotFromHttp(ctx.path, ctx.request);
       assertPasswordPathAllowed({
         path: ctx.path,
         request: ctx.request,

@@ -10,7 +10,7 @@ export interface ExtensionPoint {
 
 export const extensionPoints = {
   modules: [
-    { key: "account", module: "account", stability: "stable", description: "Account page with the user details and the password change form" },
+    { key: "account", module: "account", stability: "stable", description: "Account page: user details and password form. A module's auth.ts before hook runs after the impersonation check: never widen a request the core approved" },
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages" },
@@ -24,7 +24,7 @@ export const extensionPoints = {
     { key: "organizations", module: "organizations", stability: "stable", description: "Organizations, memberships, invitation acceptance and the no-organization page" },
     { key: "storage", module: "storage", stability: "experimental", description: "Object storage for other modules: local disk or S3" },
     { key: "uploads", module: "uploads", stability: "stable", description: "Organization files on disk or in S3 storage" },
-    { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles and impersonation" },
+    { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request" },
   ],
   navItems: [
     { key: "account.home", module: "account", stability: "stable", description: "Account link in the sidebar" },
@@ -64,6 +64,8 @@ export const extensionPoints = {
     { key: "users.invite-dialog", module: "users", stability: "stable", description: "Dialog that invites a user by email" },
   ],
   events: [
+    { key: "account.password-changed", module: "account", stability: "stable", description: "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)" },
+    { key: "account.profile-updated", module: "account", stability: "stable", description: "A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks" },
     { key: "api-keys.created", module: "api-keys", stability: "stable", description: "An API key was created in the organization" },
     { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization" },
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
@@ -76,18 +78,20 @@ export const extensionPoints = {
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
     { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
-    { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended, with the reason and the expiry (null when indefinite)" },
+    { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.impersonation-started", module: "users", stability: "stable", description: "An admin or superadmin started impersonating a user, with the reason and the session expiry" },
     { key: "users.impersonation-stopped", module: "users", stability: "stable", description: "The impersonator ended an impersonation session, with its duration in seconds" },
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
-    { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user" },
-    { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account" },
-    { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user" },
-    { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored" },
+    { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin" },
+    { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script)" },
+    { key: "users.role-changed", module: "users", stability: "stable", description: "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create)" },
+    { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin" },
+    { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin" },
   ],
   commands: [
+    { key: "account.update-name", module: "account", stability: "stable", description: "Change your own name; self command, hooks get a SelfContext" },
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
     { key: "api-keys.delete", module: "api-keys", stability: "stable", description: "Delete an API key of the organization" },
     { key: "api-keys.revoke", module: "api-keys", stability: "stable", description: "Revoke an API key of the organization" },
@@ -96,7 +100,7 @@ export const extensionPoints = {
     { key: "organizations.update-timezone", module: "organizations", stability: "stable", description: "Change the organization timezone (null = the app default); emits organizations.timezone-changed" },
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
     { key: "users.ban", module: "users", stability: "stable", description: "Suspend a user account for a preset time or indefinitely and end its sessions" },
-    { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
+    { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role; the name limits are checked again after module hooks" },
     { key: "users.remove", module: "users", stability: "stable", description: "Remove a user account; refused for the last active administrator and the only owner of an organization" },
     { key: "users.revoke-sessions", module: "users", stability: "stable", description: "End all sessions of a user" },
     { key: "users.send-password-reset", module: "users", stability: "stable", description: "Email a password reset link to a user" },
@@ -123,7 +127,8 @@ export const extensionPoints = {
   ],
   jobs: [
     { key: "audit-logs.prune", module: "audit-logs", stability: "stable", description: "Deletes an organization's audit log entries older than the configured number of days" },
-    { key: "audit-logs.prune-dispatch", module: "audit-logs", stability: "stable", description: "Enqueues audit-logs.prune for each organization with the configured retention" },
+    { key: "audit-logs.prune-accounts", module: "audit-logs", stability: "stable", description: "Deletes account audit rows older than the configured number of days" },
+    { key: "audit-logs.prune-dispatch", module: "audit-logs", stability: "stable", description: "Enqueues audit-logs.prune for each organization and audit-logs.prune-accounts once, with the configured retention" },
     { key: "jobs.organization-schedules-tick", module: "jobs", stability: "stable", description: "Every minute, enqueues the organization schedules that are due; runs one at a time" },
     { key: "jobs.outbox-prune", module: "jobs", stability: "stable", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
     { key: "jobs.purge-organization", module: "jobs", stability: "stable", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
@@ -161,10 +166,10 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban";
+export type EventName = "account.password-changed" | "account.profile-updated" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.unbanned";
+export type CommandKey = "account.update-name" | "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
-export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
+export type JobName = "audit-logs.prune" | "audit-logs.prune-accounts" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send" | "mail.transport";
 export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome" | "users.welcome-sign-in";

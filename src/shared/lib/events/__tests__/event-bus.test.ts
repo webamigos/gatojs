@@ -24,6 +24,7 @@ const INVITED_PAYLOAD = {
 };
 const INVITED_EVENT = {
   name: "users.invited",
+  scope: "organization",
   organizationId: "org-a",
   actorUserId: "u1",
   serviceMode: false,
@@ -151,6 +152,7 @@ describe("createEventBus: delivery", () => {
     expect(received).toEqual([
       {
         name: "auth.signed-up",
+        scope: "organization",
         organizationId: "org-z",
         actorUserId: null,
         serviceMode: false,
@@ -165,7 +167,7 @@ describe("createEventBus: delivery", () => {
 
     await expect(
       bus.emit(ORIGIN, "users.invited", INVITED_PAYLOAD),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
 
@@ -223,6 +225,7 @@ describe("createEventBus: delivery", () => {
     expect(received).toEqual([
       {
         name: "invoices.issued",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -254,7 +257,7 @@ describe("createEventBus: a failing subscriber", () => {
 
     await expect(
       bus.emit(ORIGIN, "users.invited", INVITED_PAYLOAD),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(log).toEqual(["probe.a", "probe.b"]);
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -287,7 +290,7 @@ describe("createEventBus: a failing subscriber", () => {
 
     await expect(
       bus.emit(ORIGIN, "users.invited", INVITED_PAYLOAD),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ afterCommit: expect.any(Function) });
 
     expect(log).toEqual(["probe.a", "probe.b"]);
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -1275,6 +1278,7 @@ describe("createEventBus: event schemas must be strip-mode z.object()", () => {
     expect(received).toEqual([
       {
         name: "m.x",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
@@ -1336,7 +1340,9 @@ describe("createEventBus: nested emits are capped at depth 8", () => {
     const runs = { a: 0, b: 0 };
     const bus = pingPongBus(runs);
 
-    await expect(bus.emit(ORIGIN, "m.a", {})).resolves.toBeUndefined();
+    await expect(bus.emit(ORIGIN, "m.a", {})).resolves.toEqual({
+      afterCommit: expect.any(Function),
+    });
 
     expect(runs).toEqual({ a: 4, b: 4 });
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
@@ -1533,6 +1539,7 @@ describe("createEventBus: service mode comes only from the origin", () => {
     expect(received).toEqual([
       {
         name: "users.invited",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: true,

@@ -196,8 +196,10 @@ await prisma.$transaction(async (tx) => {
   `jobs` module `enqueueJob` throws `JobsUnavailableError`: a module that must work without it checks
   `isModuleEnabled("jobs")` and does the work inline.
 - **Result.** `{ outboxId, duplicate }`.
-- A `system` job cannot be enqueued from inside an organization scope (a request with an active organization, or an
-  organization job): it throws `JobOptionsError`. Fan out through an event subscriber or a dispatcher job.
+- A `system` job can be enqueued from a request, also when the user has an active organization. It cannot be enqueued from
+  inside an `organization` job: that throws `JobOptionsError`. The same limit applies to a user event emitted inside an
+  organization job, because its queued subscribers name `system` jobs: with `tx` the emit rejects and the write rolls
+  back, without `tx` the job is lost and the error is logged.
 
 ### Fan-out to organizations
 
@@ -276,14 +278,35 @@ export const subscribers = defineSubscribers({
 });
 ```
 
-- After the operation succeeded, the bus calls `enqueueJob(jobOrigin(event), job, payload(event), { jobKey })`: an outbox
-  insert, one subscriber at a time in registry order. An insert error is logged like any subscriber failure and never
-  rethrown, so the operation is unaffected. The insert happens after the operation's transaction: a crash between the
-  two loses it. A command that needs atomicity enqueues the job itself with `tx`.
-- The job must be an `organization` job, and the subscriber's module must `require` `jobs` in its manifest (the registry
-  check fails otherwise). The job runs with the event's organization, actor and service-mode flag.
+- For each queued subscriber the bus calls `enqueueJob(jobOrigin(event), job, payload(event), { jobKey })`: an outbox
+  insert, one subscriber at a time in registry order.
+- **Pass `tx` to `emit`** in a command that writes in a transaction, instead of enqueueing the job by hand:
+
+  ```ts
+  await prisma.$transaction(async (tx) => {
+    await tx.upload.deleteMany({
+      where: { id, organizationId: context.organizationId },
+    });
+    await emit("uploads.deleted", { uploadId: id }, { tx });
+  });
+  ```
+
+  The insert then commits or rolls back with the write, and an insert error rejects `emit`, so the write rolls back too.
+  Let that error propagate or return `success: false`. Plain subscribers still run after the command succeeded. Outside
+  a command, call `emitEvent(origin, name, payload, { tx })` and then the returned `afterCommit()` once the transaction
+  resolved.
+
+- Without `tx` the insert happens after the operation succeeded: a crash between the two loses it, and an insert error is
+  logged like any subscriber failure and never rethrown. Events emitted at the better-auth edge (sign-up, membership,
+  invitations, impersonation, profile and password changes) have no `tx` to pass and keep this gap
+  ([ADR-61](adrs/61-domain-events-run-subscribers-after-success.md), "Amendment: transactional emit").
+- For an organization event the job must be an `organization` job; it runs with the event's organization, actor and
+  service-mode flag. For a user event (`event.organizationId` is `null`, for example `account.profile-updated` or
+  `users.banned`) the job must be a `system` job; it runs without an organization. The subscriber's module must `require`
+  `jobs` in its manifest. The registry check fails otherwise.
 - `jobKey` defaults to a hash of the event name, the subscriber id and the payload, so the same event delivered twice
-  enqueues once. Give `jobKey: (event) => string` to choose your own.
+  enqueues once. For a user event the hash uses an id made per emit instead of the payload, so two identical changes
+  enqueue two jobs. Give `jobKey: (event) => string` to choose your own.
 - A queued subscriber of `organizations.deleted` is rejected: its outbox row would reference the deleted organization.
 
 ## Reacting to a failed job

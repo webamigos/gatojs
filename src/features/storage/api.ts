@@ -10,6 +10,7 @@ import type {
 } from "./contracts/storage.types";
 
 export {
+  assertKeyInScope,
   globalScope,
   organizationScope,
   parseStorageKey,

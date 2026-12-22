@@ -50,7 +50,7 @@ export function isTruncatedData(value: unknown): value is TruncatedData {
 export interface CommandEntryData {
   key: string;
   module: string;
-  access: "module" | "global-admin" | "session";
+  access: "module" | "global-admin" | "session" | "self";
   permission: string | null;
   input: unknown;
   confirmationPassed: boolean;
@@ -73,7 +73,12 @@ export interface EventEntryData {
   impersonatedBy: string | null;
   payload: unknown;
   depth: number;
-  rejected: "unknown-event" | "invalid-payload" | "depth-exceeded" | null;
+  rejected:
+    | "unknown-event"
+    | "scope-mismatch"
+    | "invalid-payload"
+    | "depth-exceeded"
+    | null;
   subscribers: {
     id: string;
     module: string;

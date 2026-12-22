@@ -38,7 +38,18 @@
   "action-user-sessions-revoked": "Sesje unieważnione",
   "action-user-password-reset-sent": "Wysłano link do resetu hasła",
   "action-user-removed": "Użytkownik usunięty",
+  "action-user-role-changed": "Zmieniono rolę globalną",
+  "action-account-profile-updated": "Zaktualizowano profil",
+  "action-account-password-changed": "Zmieniono hasło",
   "action-impersonation-started": "Rozpoczęto podszywanie się",
   "action-impersonation-stopped": "Zakończono podszywanie się",
-  "impersonated-by": "jako {target}, przez {actor}"
+  "impersonated-by": "jako {target}, przez {actor}",
+  "tab-organization": "Organizacja",
+  "tab-accounts": "Konta",
+  "accounts-description": "Zmiany kont użytkowników w całej aplikacji. Widoczne dla administratorów globalnych.",
+  "accounts-empty": "Brak zmian kont",
+  "col-subject": "Użytkownik",
+  "detail-fields": "Zmienione pola",
+  "password-method-change": "Zmiana hasła",
+  "password-method-reset": "Link resetujący"
 }

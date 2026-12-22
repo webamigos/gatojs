@@ -179,7 +179,7 @@ const runSpy = vi.fn<ProbeRun>();
 interface ProbeOptions {
   key?: string;
   module?: string;
-  access?: CommandAccess;
+  access?: Exclude<CommandAccess, "self">;
   input?: CommandSchema;
   permission?: string;
   deniedMessage?: string;
@@ -1221,6 +1221,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1244,6 +1245,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "u-target",
         serviceMode: false,
@@ -1279,6 +1281,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1287,6 +1290,7 @@ describe("runCommand: result and events", () => {
       },
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
@@ -1312,6 +1316,7 @@ describe("runCommand: result and events", () => {
     expect(received).toEqual([
       {
         name: "users.invitation-canceled",
+        scope: "organization",
         organizationId: "org-a",
         actorUserId: "super-1",
         serviceMode: true,
@@ -1399,6 +1404,16 @@ describe("runCommand: result and events", () => {
 
     expect(result).toEqual(FAILURE_RESULT);
     expect(received).toEqual([]);
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    const [message, details] = mockLogger.error.mock.calls[0] as [
+      string,
+      { err: Error },
+    ];
+    expect(message).toBe(FAILURE);
+    expect(details.err).toBeInstanceOf(CommandError);
+    expect(details.err.message).toBe(
+      "command probe.silent does not declare event users.invitation-canceled",
+    );
   });
 
   it("a declared emit followed by an undeclared one emits nothing", async () => {
