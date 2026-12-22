@@ -351,6 +351,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/shared/lib/commands/run-command.ts`, `executeInOrganization` (`:375`): everything after the `permission` step (hooks, the `organization` step, `run`, event delivery) runs in `runInRequestOrganization(context, …)`. `executeSelf` does not change. The names and order of trace steps do not change.
+- Integration tests that replace `@/gato.config` (review of T2, M1): 28 of the 29 files do not set `requestTenantGuard`, so they would run in `"warn"` and hide a refusal from behavior 8. The test-writer sets `security: { requestTenantGuard: "error" }` in them and adds a test that fails when an integration test replaces the config without stating the mode.
 
 ### Behaviors
 
