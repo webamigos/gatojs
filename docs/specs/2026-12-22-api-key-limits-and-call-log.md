@@ -1,6 +1,6 @@
 # API key limits and call log: spec
 
-Date: 2026-12-22 · Status: draft for the owner
+Date: 2026-12-22 · Status: accepted by the owner on 2026-12-22; every open question is answered as recommended
 
 Base: `13420fa1` on `feat/user-events` (core 0.79.0), which is **not merged to main** (`8a9e059a`, GatoJS 0.127.1). Task mode: strict.
 
@@ -320,8 +320,8 @@ These parts repeat the same facts and need matching edits: section 3 (rate limit
 
 ## Open questions
 
-1. [open] Is 300 calls a minute per key right as the default, also for existing projects after an upgrade (D2)? Recommendation: yes. The operator can raise it with one variable.
-2. [open] May only the operator change the limit in the first release (D3)? Recommendation: yes. A lower limit per key can be added later.
-3. [open] Should MCP tool calls go to the call log instead of the audit log, for 30 days instead of 90 and without argument names (D5, D7)? This replaces your decisions Q11 and Q14, and the part of the approved additions that writes an audit row per call. Recommendation: yes. The audit log stays readable.
-4. [open] May an address with more than 60 failed calls a minute be refused for up to a minute, even with a valid key (D9)? Recommendation: yes. The block is short and saves the lookup.
-5. [open] Should we send the draft `RateLimit` headers now, marked experimental (D11)? Recommendation: yes. `Retry-After` stays the only promise.
+1. [accepted 2026-12-22] Is 300 calls a minute per key right as the default, also for existing projects after an upgrade (D2)? Recommendation: yes. The operator can raise it with one variable.
+2. [accepted 2026-12-22] May only the operator change the limit in the first release (D3)? Recommendation: yes. A lower limit per key can be added later.
+3. [accepted 2026-12-22] Should MCP tool calls go to the call log instead of the audit log, for 30 days instead of 90 and without argument names (D5, D7)? This replaces your decisions Q11 and Q14, and the part of the approved additions that writes an audit row per call. Recommendation: yes. The audit log stays readable.
+4. [accepted 2026-12-22] May an address with more than 60 failed calls a minute be refused for up to a minute, even with a valid key (D9)? Recommendation: yes. The block is short and saves the lookup.
+5. [accepted 2026-12-22] Should we send the draft `RateLimit` headers now, marked experimental (D11)? Recommendation: yes. `Retry-After` stays the only promise.
