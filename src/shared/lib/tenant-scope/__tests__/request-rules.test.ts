@@ -313,16 +313,12 @@ describe("the extension reads the cardinality from the client's schema text", ()
       "model Invoice {\n  customer Customer?\n  /*\n  customer Customer[]\n  */\n}\n",
     ],
   ])(
-    "refuses the same include when a block comment %s the field declares a list",
+    "runs the same include when a block comment %s the field declares a list",
     async (_label, inlineSchema) => {
       const query = vi.fn(async () => "rows");
 
-      await expect(findInvoices(inlineSchema, query)).rejects.toMatchObject({
-        name: "TenantScopeError",
-        message:
-          "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
-      });
-      expect(query).not.toHaveBeenCalled();
+      await expect(findInvoices(inlineSchema, query)).resolves.toBe("rows");
+      expect(query).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -647,6 +643,53 @@ describe("relation filters next to the scope's organization", () => {
         });
       },
     );
+  });
+});
+
+describe("filters whose fields need the data model", () => {
+  it("runs a filter object on a scalar field", async () => {
+    await expectRuns("Invoice", "findMany", {
+      where: { organizationId: "org-a", number: { in: ["1"] } },
+    });
+  });
+
+  it("refuses a filter through a relation to a model the client does not know", async () => {
+    const { outcome, query } = await ask(
+      "Invoice",
+      "findMany",
+      { where: { organizationId: "org-a", ghost: { id: "g-1" } } },
+      {
+        ...REQUEST_DATA_MODEL,
+        Invoice: {
+          fields: [
+            { name: "id", kind: "scalar", type: "String" },
+            { name: "organizationId", kind: "scalar", type: "String" },
+            { name: "ghost", kind: "object", type: "Ghost", isList: false },
+          ],
+        },
+      },
+    );
+
+    expect(outcome).toMatchObject({
+      name: "TenantScopeError",
+      message:
+        "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("refuses a connect of the own organization that filters by members of another one", async () => {
+    await expectRefused("Invoice", "update", {
+      where: { id: "i-1", organizationId: "org-a" },
+      data: {
+        organization: {
+          connect: {
+            id: "org-a",
+            members: { some: { organizationId: "org-b" } },
+          },
+        },
+      },
+    });
   });
 });
 

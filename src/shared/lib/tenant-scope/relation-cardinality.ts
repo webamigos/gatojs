@@ -1,44 +1,75 @@
 import type { ScopeDataModel, ScopeField } from "./organization-scope-check";
 
-const MODEL_START = /^\s*model\s+(\w+)\s*\{/;
-const BLOCK_END = /^\s*\}/;
-const FIELD = /^\s*(\w+)\s+\w+(\[\])?/;
+const STRING_OR_COMMENT = /"(?:\\.|[^"\\])*"|\/\/.*|\/\*[\s\S]*?\*\//g;
+const MODEL_BLOCK = /model (\w+) \{([^}]*)\}/g;
+const FIELD = /(\w+)\s+\w+(\[\])?/;
+const FOREIGN_KEY_ARGUMENT = "fields:";
 
-function fieldKey(model: string, field: string): string {
+interface FieldText {
+  isList: boolean;
+  holdsForeignKey: boolean;
+}
+
+type SchemaFields = ReadonlyMap<string, FieldText>;
+
+function fieldKey(
+  model: string | undefined,
+  field: string | undefined,
+): string {
   return `${model}.${field}`;
 }
 
-function readListFlags(inlineSchema: string): Map<string, boolean> {
-  const flags = new Map<string, boolean>();
-  let model: string | undefined;
-  for (const line of inlineSchema.split("\n")) {
-    const started = MODEL_START.exec(line)?.[1];
-    if (started !== undefined || BLOCK_END.test(line)) {
-      model = started;
-      continue;
+// WHY: strings are matched together with comments, so a comment sign inside a string starts no
+// comment; without both, every brace left in the text opens or closes a block.
+function withoutStringsAndComments(inlineSchema: string): string {
+  return inlineSchema.replace(STRING_OR_COMMENT, "");
+}
+
+function readSchemaFields(inlineSchema: string): SchemaFields {
+  const fields = new Map<string, FieldText>();
+  const blocks = withoutStringsAndComments(inlineSchema).matchAll(MODEL_BLOCK);
+  for (const [, model, body] of blocks) {
+    for (const line of String(body).split("\n")) {
+      const field = FIELD.exec(line);
+      fields.set(fieldKey(model, field?.[1]), {
+        isList: field?.[2] !== undefined,
+        holdsForeignKey: line.includes(FOREIGN_KEY_ARGUMENT),
+      });
     }
-    const field = FIELD.exec(line);
-    if (model === undefined || field?.[1] === undefined) {
-      continue;
-    }
-    const key = fieldKey(model, field[1]);
-    // WHY: a block comment can hold an old copy of a field; a list seen anywhere stays a list,
-    // because the guard lets a to-one relation pass without a filter.
-    flags.set(key, flags.get(key) === true || field[2] !== undefined);
   }
-  return flags;
+  return fields;
+}
+
+function oppositeFieldText(
+  dataModel: ScopeDataModel,
+  schemaFields: SchemaFields,
+  model: string,
+  field: ScopeField,
+): FieldText | undefined {
+  const opposite = dataModel[field.type]?.fields.find(
+    ({ type, relationName }) =>
+      type === model && relationName === field.relationName,
+  );
+  return opposite && schemaFields.get(fieldKey(field.type, opposite.name));
 }
 
 export function withRelationCardinality(
   dataModel: ScopeDataModel,
   inlineSchema: string,
 ): ScopeDataModel {
-  const flags = readListFlags(inlineSchema);
+  const schemaFields = readSchemaFields(inlineSchema);
   const describeField = (model: string, field: ScopeField): ScopeField => {
-    const isList = flags.get(fieldKey(model, field.name));
-    return field.kind === "object" && isList !== undefined
-      ? { ...field, isList }
-      : field;
+    const text = schemaFields.get(fieldKey(model, field.name));
+    if (field.kind !== "object" || text === undefined) {
+      return field;
+    }
+    const opposite = oppositeFieldText(dataModel, schemaFields, model, field);
+    return {
+      ...field,
+      ...text,
+      isOppositeList: opposite?.isList,
+      isForeignKeyOpposite: opposite?.holdsForeignKey,
+    };
   };
   return Object.fromEntries(
     Object.entries(dataModel).map(([model, { fields }]) => [

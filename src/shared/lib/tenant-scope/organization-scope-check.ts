@@ -2,7 +2,11 @@ export interface ScopeField {
   name: string;
   kind: string;
   type: string;
+  relationName?: string;
   isList?: boolean;
+  holdsForeignKey?: boolean;
+  isOppositeList?: boolean;
+  isForeignKeyOpposite?: boolean;
 }
 
 export type ScopeRules = "job" | "request";
@@ -17,7 +21,10 @@ export const ORGANIZATION_FIELD = "organizationId";
 const ORGANIZATION_MODEL = "Organization";
 const ORGANIZATION_ID_FIELD = "id";
 const COUNT_KEY = "_count";
-const NEGATING_FILTER_KEYS: readonly string[] = ["NOT", "isNot"];
+const NEGATION_KEY = "NOT";
+const NEGATED_RELATION_OPERATOR = "isNot";
+const RELATION_OPERATORS: readonly string[] = ["is", "some", "every", "none"];
+const REPLACING_OPERATIONS: readonly string[] = ["connect", "connectOrCreate"];
 const IDENTITY_MODELS: readonly string[] = ["User", "Session", "Account"];
 const IDENTITY_RELATION_OPERATIONS: readonly string[] = [
   "connect",
@@ -207,8 +214,21 @@ function pinFieldOf(check: ScopeCheck, model: string): string | undefined {
   return PIN_FIELD_BY_KIND[modelKind(check, model)];
 }
 
-// WHY: a key that is not a field (AND, OR, NOT, is, isNot, some, every, none, a compound selector)
-// holds conditions on the same model, so walking it as one leaves no unchecked condition.
+// WHY: the target model can have a field named like an operator, so the operators are taken off
+// here, the only place where they can stand, before any key is looked up as a field.
+function relationConditions(filter: unknown): unknown[] {
+  return listOf(filter)
+    .flatMap(entriesOf)
+    .map(([key, value]) => {
+      if (key === NEGATED_RELATION_OPERATOR) {
+        return { [NEGATION_KEY]: value };
+      }
+      return RELATION_OPERATORS.includes(key) ? value : { [key]: value };
+    });
+}
+
+// WHY: a key that is not a field (AND, OR, NOT, a compound selector) holds conditions on the same
+// model, so walking it as one leaves no unchecked condition.
 function isFilterConditionWithin(
   check: ScopeCheck,
   model: string,
@@ -224,12 +244,12 @@ function isFilterConditionWithin(
       check,
       model,
       value,
-      isNegated || NEGATING_FILTER_KEYS.includes(key),
+      isNegated || key === NEGATION_KEY,
     );
   }
   return (
     field.kind !== "object" ||
-    isFilterWithin(check, field.type, value, isNegated)
+    isFilterWithin(check, field.type, relationConditions(value), isNegated)
   );
 }
 
@@ -274,19 +294,44 @@ function isWhereWithin(
   );
 }
 
-// WHY: "set" detaches every row it does not list, and from a row without an organization, such as
-// a user, those can be rows of any organization.
+// WHY: "set" detaches every row it does not list, and a one-to-one relation detaches the row it
+// had. From a row without an organization, such as a user, those can be rows of any organization.
+function operationsDetachingTarget(
+  relation: ScopeField,
+  isNewRow: boolean,
+): readonly string[] {
+  const keepsAttachedRow =
+    isNewRow || relation.isList === true || relation.holdsForeignKey === true;
+  return keepsAttachedRow
+    ? ["set"]
+    : ["set", "create", ...REPLACING_OPERATIONS];
+}
+
+// WHY: Prisma first clears the foreign key on the row that already points at the connected one,
+// and that row can belong to any organization.
+function operationsDetachingSibling(relation: ScopeField): readonly string[] {
+  const hasNoSiblingToDetach =
+    relation.isOppositeList === true || relation.isForeignKeyOpposite === true;
+  return hasNoSiblingToDetach ? [] : REPLACING_OPERATIONS;
+}
+
 function isDetachWithin(
   check: ScopeCheck,
   source: string,
-  target: string,
+  relation: ScopeField,
   value: unknown,
+  isNewRow: boolean,
 ): boolean {
-  return (
-    check.rules === "job" ||
-    readField(value, "set") === undefined ||
-    pinFieldOf(check, target) === undefined ||
-    pinFieldOf(check, source) !== undefined
+  const isSourceOwned = pinFieldOf(check, source) !== undefined;
+  const isTargetOwned = pinFieldOf(check, relation.type) !== undefined;
+  if (check.rules === "job" || isSourceOwned === isTargetOwned) {
+    return true;
+  }
+  const detaching = isTargetOwned
+    ? operationsDetachingTarget(relation, isNewRow)
+    : operationsDetachingSibling(relation);
+  return detaching.every(
+    (operation) => readField(value, operation) === undefined,
   );
 }
 
@@ -295,11 +340,12 @@ function isFieldWriteWithin(
   model: string,
   key: string,
   value: unknown,
+  isNewRow: boolean,
 ): boolean {
   const relation = relationFieldOf(check, model, key);
   if (relation !== undefined) {
     return (
-      isDetachWithin(check, model, relation.type, value) &&
+      isDetachWithin(check, model, relation, value, isNewRow) &&
       isRelationWriteWithin(check, relation.type, value)
     );
   }
@@ -313,9 +359,10 @@ function isDataWithin(
   check: ScopeCheck,
   model: string,
   data: unknown,
+  isNewRow = false,
 ): boolean {
   return entriesOf(data).every(([key, value]) =>
-    isFieldWriteWithin(check, model, key, value),
+    isFieldWriteWithin(check, model, key, value, isNewRow),
   );
 }
 
@@ -328,7 +375,7 @@ function isCreatedRowWithin(
   return (
     (pinField === undefined ||
       readField(row, pinField) === check.organizationId) &&
-    isDataWithin(check, model, row)
+    isDataWithin(check, model, row, true)
   );
 }
 
@@ -452,6 +499,32 @@ function isRelationWriteWithin(
   );
 }
 
+interface ProjectionSource {
+  model: string;
+  isQueryRoot: boolean;
+}
+
+function hasOneOrganizationRelation(check: ScopeCheck, model: string): boolean {
+  return (
+    fieldsOf(check, model).filter(({ type }) => type === ORGANIZATION_MODEL)
+      .length === 1
+  );
+}
+
+// WHY: the operation check pins the root organization to the scope. One reached through a relation
+// can be any organization, and a second relation can list rows that belong to another one.
+function isListOfOwnOrganization(
+  check: ScopeCheck,
+  source: ProjectionSource,
+  target: string,
+): boolean {
+  return (
+    modelKind(check, source.model) === "organization" &&
+    (check.rules === "job" ||
+      (source.isQueryRoot && hasOneOrganizationRelation(check, target)))
+  );
+}
+
 function isTrustedToOneRelation(
   check: ScopeCheck,
   source: string,
@@ -466,18 +539,18 @@ function isTrustedToOneRelation(
 
 function isRelationReachable(
   check: ScopeCheck,
-  source: string,
+  source: ProjectionSource,
   relation: ScopeField,
   where: unknown,
 ): boolean {
   const kind = modelKind(check, relation.type);
   if (kind === "organization") {
-    return modelKind(check, source) === "tenant";
+    return modelKind(check, source.model) === "tenant";
   }
   if (kind === "tenant") {
     return (
-      modelKind(check, source) === "organization" ||
-      isTrustedToOneRelation(check, source, relation) ||
+      isListOfOwnOrganization(check, source, relation.type) ||
+      isTrustedToOneRelation(check, source.model, relation) ||
       isWherePinnedTo(where, check.organizationId, ORGANIZATION_FIELD)
     );
   }
@@ -499,43 +572,51 @@ function countSelection(
 
 function isSelectedFieldWithin(
   check: ScopeCheck,
-  model: string,
+  source: ProjectionSource,
   key: string,
   value: unknown,
 ): boolean {
   if (key === COUNT_KEY) {
-    return isSelectionWithin(check, model, countSelection(check, model, value));
+    return isSelectionWithin(
+      check,
+      source,
+      countSelection(check, source.model, value),
+    );
   }
-  const relation = relationFieldOf(check, model, key);
+  const relation = relationFieldOf(check, source.model, key);
   if (relation === undefined || !value) {
     return true;
   }
   const where = readField(value, "where");
   return (
-    isRelationReachable(check, model, relation, where) &&
+    isRelationReachable(check, source, relation, where) &&
     areConditionsWithin(check, relation.type, where) &&
-    isProjectionWithin(check, relation.type, value)
+    isProjectionWithin(
+      check,
+      { model: relation.type, isQueryRoot: false },
+      value,
+    )
   );
 }
 
 function isSelectionWithin(
   check: ScopeCheck,
-  model: string,
+  source: ProjectionSource,
   selection: unknown,
 ): boolean {
   return entriesOf(selection).every(([key, value]) =>
-    isSelectedFieldWithin(check, model, key, value),
+    isSelectedFieldWithin(check, source, key, value),
   );
 }
 
 function isProjectionWithin(
   check: ScopeCheck,
-  model: string,
+  source: ProjectionSource,
   args: unknown,
 ): boolean {
   return (
-    isSelectionWithin(check, model, readField(args, "include")) &&
-    isSelectionWithin(check, model, readField(args, "select"))
+    isSelectionWithin(check, source, readField(args, "include")) &&
+    isSelectionWithin(check, source, readField(args, "select"))
   );
 }
 
@@ -580,6 +661,6 @@ export function isModelQueryWithinOrganization(
   }
   return (
     isOperationWithin(check, model, operation, args) &&
-    isProjectionWithin(check, model, args)
+    isProjectionWithin(check, { model, isQueryRoot: true }, args)
   );
 }

@@ -151,7 +151,11 @@ describe("a request scope of organization A on Postgres", () => {
 
         await expect(
           (async () => lockForOrganization(tx, world.orgB.id, "test.lock"))(),
-        ).rejects.toBeInstanceOf(Error);
+        ).rejects.toMatchObject({
+          name: "TenantScopeError",
+          message:
+            "$executeRaw is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.",
+        });
         await expect(heldLocks()).resolves.toEqual([{ locks: 0 }]);
 
         await lockForOrganization(tx, world.orgA.id, "test.lock");

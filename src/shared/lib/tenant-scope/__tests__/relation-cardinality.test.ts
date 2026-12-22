@@ -105,22 +105,74 @@ describe("withRelationCardinality", () => {
 
   it.each([
     [
-      "a list in a block comment before the fields",
+      "a list in a block comment before them",
       "model Invoice {\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n  customer Customer?\n  lines InvoiceLine?\n}",
     ],
     [
-      "a list in a block comment after the fields",
+      "a list in a block comment after them",
       "model Invoice {\n  customer Customer?\n  lines InvoiceLine?\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n}",
     ],
+  ])("reads both fields as to-one with %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: false,
+      lines: false,
+    });
+  });
+
+  it.each([
     [
       "a to-one relation in block comments around the fields",
       "model Invoice {\n  /*\n  customer Customer?\n  lines InvoiceLine?\n  */\n  customer Customer[]\n  lines InvoiceLine[]\n  /*\n  customer Customer\n  lines InvoiceLine\n  */\n}",
     ],
-  ])("counts a field as a list with %s", (_label, inlineSchema) => {
+  ])("reads both fields as lists with %s", (_label, inlineSchema) => {
     expect(invoiceCardinality(inlineSchema)).toEqual({
       customer: true,
       lines: true,
     });
+  });
+
+  it.each([
+    [
+      "a commented model line inside the model",
+      "model Invoice {\n  // model Archive {\n  customer Customer?\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "a model line in a block comment inside the model",
+      "model Invoice {\n  /*\n  model Archive {\n  */\n  customer Customer?\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "a brace in a block comment that starts after a field",
+      "model Invoice {\n  id String @id /* old\n  customer Customer[]\n  lines InvoiceLine\n  }\n  */\n  customer Customer?\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "fields on the lines where block comments end",
+      "model Invoice {\n  /*\n  customer Customer[]\n  */ customer Customer?\n  /*\n  lines InvoiceLine\n  */ lines InvoiceLine[]\n}",
+    ],
+    [
+      "a block comment between the name and the type",
+      "model Invoice {\n  customer /* Customer[] */ Customer?\n  lines /* InvoiceLine */ InvoiceLine[]\n}",
+    ],
+    [
+      "a line comment that holds the start of a block comment",
+      "model Invoice {\n  // files in src/*\n  customer Customer?\n  lines InvoiceLine[]\n  /* the end */\n}",
+    ],
+    [
+      "comment signs inside default values",
+      'model Invoice {\n  path String @default("/*")\n  customer Customer?\n  lines InvoiceLine[]\n  cron String @default("*/5 * * * *")\n  url String @default("https://example.com")\n}',
+    ],
+  ])("reads the fields next to %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: false,
+      lines: true,
+    });
+  });
+
+  it("does not read a model from a block comment", () => {
+    expect(
+      invoiceCardinality(
+        "/*\nmodel Invoice {\n  customer Customer?\n  lines InvoiceLine[]\n}\n*/\nmodel Archive {\n  id String @id\n}",
+      ),
+    ).toEqual({ customer: undefined, lines: undefined });
   });
 
   it("keeps a to-one relation that a block comment repeats as to-one", () => {
