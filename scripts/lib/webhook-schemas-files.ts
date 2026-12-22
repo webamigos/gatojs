@@ -25,7 +25,7 @@ interface SchemaFile {
 const GATO_FILE = "webhook-schemas.gato.json";
 const PROJECT_FILE = "webhook-schemas.project.json";
 const STATE_FILE = ".gato/state.json";
-const FEATURE_GLOB = /^src\/features\/([^/*]+)\//;
+const FEATURE_GLOB = /^src\/features\/([^/*]+)\/\*\*$/;
 
 const WRITE_IN_CI =
   "WEBHOOK_SCHEMAS_WRITE is set in CI; write the webhook schemas locally and commit them";

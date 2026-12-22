@@ -29,13 +29,13 @@ type JsonObject = Record<string, unknown>;
 type SchemaChange = Omit<MarkedBreakingChange, "event">;
 
 interface Variant {
-  type: string;
+  type: string | undefined;
   values: readonly string[] | undefined;
   schema: JsonObject;
 }
 
-const ANY_TYPE = "any";
 const NULL_TYPE = "null";
+const STRUCTURED_TYPES = ["object", "array"];
 
 export function webhookSchemaSnapshot({
   catalog,
@@ -52,7 +52,7 @@ export function webhookSchemaSnapshot({
       if (schema === undefined) {
         throw new Error(`webhook event ${name} is not declared on the bus`);
       }
-      const jsonSchema = z.toJSONSchema(schema, { io: "output" });
+      const jsonSchema = z.toJSONSchema(schema);
       return [
         name,
         deprecatedEvents.has(name)
@@ -87,7 +87,7 @@ function typeOfValue(value: unknown): string {
 function typesOf(
   { type }: JsonObject,
   values: readonly unknown[] | undefined,
-): readonly string[] {
+): readonly Variant["type"][] {
   if (typeof type === "string") {
     return [type];
   }
@@ -95,7 +95,7 @@ function typesOf(
     return type.map(String);
   }
   return values === undefined
-    ? [ANY_TYPE]
+    ? [undefined]
     : [...new Set(values.map(typeOfValue))];
 }
 
@@ -127,24 +127,35 @@ function haveSameTypes(
   );
 }
 
+function gainsStructuredVariant(
+  previous: readonly Variant[],
+  current: readonly Variant[],
+): boolean {
+  const countOf = (variants: readonly Variant[], structuredType: string) =>
+    variants.filter(({ type }) => type === structuredType).length;
+  return STRUCTURED_TYPES.some(
+    (type) => countOf(current, type) > countOf(previous, type),
+  );
+}
+
 function losesValue(
   previous: readonly Variant[],
   current: readonly Variant[],
 ): boolean {
-  const currentValues = new Set(current.flatMap(({ values }) => values ?? []));
+  const isStillAllowed = (value: string) =>
+    current.some(({ values }) => values?.includes(value));
   return previous.some(({ type, values }) => {
     const acceptsAnyValue = current.some(
       (variant) => variant.type === type && variant.values === undefined,
     );
     return (
-      !acceptsAnyValue &&
-      (values ?? []).some((value) => !currentValues.has(value))
+      !acceptsAnyValue && (values ?? []).some((value) => !isStillAllowed(value))
     );
   });
 }
 
 function requiredNames({ required }: JsonObject): ReadonlySet<unknown> {
-  return new Set(Array.isArray(required) ? required : []);
+  return new Set(Array.isArray(required) ? required : undefined);
 }
 
 function requirednessChange(
@@ -247,7 +258,10 @@ function compareSchemas(
     previouslyDeprecated: isDeprecated(previous),
   });
 
-  if (!haveSameTypes(previousValues, currentValues)) {
+  if (
+    !haveSameTypes(previousValues, currentValues) ||
+    gainsStructuredVariant(previousValues, currentValues)
+  ) {
     return [report("type-changed")];
   }
   const becameNullable =
