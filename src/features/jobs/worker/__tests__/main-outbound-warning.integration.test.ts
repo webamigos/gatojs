@@ -33,7 +33,7 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
 });
 
 const WARNING =
-  "security.outbound.allowPrivateNetworks is on: webhooks can reach private network addresses";
+  "security.outbound.allowPrivateNetworks is on: outbound requests can reach private network addresses";
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 
 async function freePort(): Promise<number> {
@@ -82,7 +82,10 @@ async function warningsOfOneRun(allowPrivateNetworks: boolean) {
     .forEach((listener) => process.removeListener("SIGINT", listener));
   expect(stderr.mock.calls).toEqual([]);
   return state.records.filter(
-    ({ message }) => message === WARNING || !message || message === "null",
+    ({ message }) =>
+      message.includes("allowPrivateNetworks") ||
+      !message ||
+      message === "null",
   );
 }
 
@@ -103,7 +106,9 @@ describe.skipIf(!redisUrl)("worker start and security.outbound", () => {
   it("warns once when private networks are allowed", async () => {
     vi.stubEnv("JOBS_PREFIX", prefix);
 
-    expect(await warningsOfOneRun(true)).toMatchObject([{ level: "warn" }]);
+    expect(await warningsOfOneRun(true)).toMatchObject([
+      { level: "warn", message: WARNING },
+    ]);
   }, 90_000);
 
   it("says nothing when they are not", async () => {

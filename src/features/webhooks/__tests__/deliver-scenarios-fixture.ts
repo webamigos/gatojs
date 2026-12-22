@@ -15,7 +15,6 @@ import { verifyWebhook } from "@/shared/lib/signing";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import { deliverWebhook } from "../services/deliver";
-import { disableEndpoint } from "../services/endpoint-health";
 import { recoverStalledDeliveries } from "../services/recover";
 import {
   answer,
@@ -53,6 +52,7 @@ import {
   type DeliveryHarness,
   type FetchCall,
 } from "./delivery-world-fixture";
+import { disableAutomatically } from "./disable-endpoint-fixture";
 import { queueProbe } from "./queue-probe-fixture";
 import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
 
@@ -111,9 +111,7 @@ function recover() {
 }
 
 function disableAsGone() {
-  return asOrganizationJob(ORG_A, () =>
-    disableEndpoint(ENDPOINT_A, "gone", organizationContext()),
-  );
+  return disableAutomatically("gone");
 }
 
 function autoDisableAudits() {
@@ -1649,6 +1647,9 @@ export function describeDeliver(harness: DeliveryHarness): void {
         [5, 5000],
         [6, 10_000],
         [40, 40_000],
+        [295, 295_000],
+        [300, 300_000],
+        [301, 300_000],
         [1000, 300_000],
       ])(
         "with %i waiting deliveries defers for %i ms",
@@ -1743,6 +1744,139 @@ export function describeDeliver(harness: DeliveryHarness): void {
           expect(await send()).toEqual({ outcome: "deferred", sent: 0 });
 
           expect(enqueuedJobs()).toMatchObject([{ delayMs }]);
+        },
+      );
+
+      it("reads at most 300 waiting deliveries of a backlog of 1000", async () => {
+        await seedPendingDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 5);
+        await seedWaiting(999);
+
+        expect(await send()).toEqual({ outcome: "deferred", sent: 0 });
+
+        expect(harness.mostDeliveriesRead()).toBe(300);
+      });
+
+      const sendBehindTheLock = async () => {
+        const { fetch, calls } = fakeFetch(() => answer(204));
+        const { running, endedBehindTheLock } = await prisma.$transaction(
+          async (tx) => {
+            await lockForOrganization(tx, ORG_A, "webhooks.send");
+            let hasEnded = false;
+            const running = deliver(fetch).finally(() => {
+              hasEnded = true;
+            });
+            await untilBlocked(harness, running);
+            return { running, endedBehindTheLock: hasEnded };
+          },
+          { timeout: 15_000 },
+        );
+        return {
+          outcome: await running,
+          endedBehindTheLock,
+          sent: calls.length,
+        };
+      };
+
+      it("defers a sixth send without waiting for the send lock of the organization", async () => {
+        await seedPendingDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 5);
+
+        expect(await sendBehindTheLock()).toEqual({
+          outcome: "deferred",
+          endedBehindTheLock: true,
+          sent: 0,
+        });
+
+        expect(await deliveryRow()).toMatchObject({
+          status: "pending",
+          attempts: 0,
+          claimToken: null,
+          nextAttemptAt: new Date("2026-12-19T10:00:10.000Z"),
+        });
+        expect(enqueuedJobs()).toMatchObject([
+          {
+            name: "webhooks.deliver",
+            payload: { deliveryId: DELIVERY, attempt: 1 },
+            delayMs: 5000,
+            inTransaction: true,
+          },
+        ]);
+      });
+
+      it("takes the send lock for a fifth send", async () => {
+        await seedPendingDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 4);
+
+        expect(await sendBehindTheLock()).toEqual({
+          outcome: "succeeded",
+          endedBehindTheLock: false,
+          sent: 1,
+        });
+      });
+
+      it("cancels the delivery of a disabled endpoint while five leases are live", async () => {
+        await seedWebhookEndpoint({ enabled: false, disabledReason: "manual" });
+        await seedWebhookEvent();
+        await seedWebhookDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 5);
+
+        expect(await send()).toEqual({ outcome: "canceled", sent: 0 });
+
+        expect(await deliveryRow()).toMatchObject({
+          status: "canceled",
+          attempts: 0,
+          claimToken: null,
+        });
+        expect(enqueuedJobs()).toEqual([]);
+      });
+
+      it("fails a delivery above the payload limit while five leases are live", async () => {
+        await seedWebhookEndpoint();
+        await seedWebhookEvent({ data: undefined, dataBytes: 60_011 });
+        await seedWebhookDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 5);
+
+        expect(await send()).toEqual({ outcome: "failed", sent: 0 });
+
+        expect(await deliveryRow()).toMatchObject({
+          status: "failed",
+          attempts: 1,
+          lastError: "payload-too-large",
+        });
+        expect(enqueuedJobs()).toEqual([]);
+      });
+
+      it.each<[string, Parameters<typeof seedPendingDelivery>[0], JobOptions]>([
+        ["with a repeated attempt number", { attempts: 2 }, { attempt: 2 }],
+        ["with an attempt number ahead", { attempts: 1 }, { attempt: 3 }],
+        ["that was canceled", { status: "canceled" }, {}],
+        [
+          "that another job is sending",
+          {
+            claimToken: "claim-b",
+            claimedUntil: new Date("2026-12-19T10:00:30.000Z"),
+          },
+          {},
+        ],
+        ["of another organization", {}, { organizationId: ORG_B }],
+      ])(
+        "ends a delivery %s as stale while five leases are live",
+        async (_label, delivery, options) => {
+          await seedPendingDelivery(delivery);
+          await seedLeases(
+            "2026-12-19T10:00:30.000Z",
+            5,
+            options.organizationId ?? ORG_A,
+          );
+          const before = await deliveryRow();
+          const { fetch, calls } = fakeFetch(() => answer(204));
+
+          expect(await deliver(fetch, options)).toBe("stale");
+
+          expect(calls).toEqual([]);
+          expect(await deliveryRow()).toEqual(before);
+          expect(enqueuedJobs()).toEqual([]);
         },
       );
 

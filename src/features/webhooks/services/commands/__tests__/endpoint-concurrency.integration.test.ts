@@ -28,6 +28,8 @@ vi.mock("@/i18n/routing", () => ({
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
 import { resetDatabase } from "@/test/integration/database";
+import { untilBlocked } from "../../../__tests__/delivery-world-fixture";
+import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
 import {
   deliveredEvents,
   webhooksProbe,
@@ -129,6 +131,43 @@ describe("webhook endpoint commands started together", () => {
     ).toHaveLength(5);
     expect(deliveredEvents()).toHaveLength(5);
     expect(webhooksProbe.audits).toHaveLength(5);
+  });
+
+  it("two creates on an organization with 9 endpoints end with 10 and one refusal", async () => {
+    await seedEndpoints(world.orgA.id, 9);
+    await signInAs(world.alice, world.orgA);
+
+    const results = await Promise.all([
+      createWebhookEndpoint(INPUT),
+      createWebhookEndpoint(INPUT),
+    ]);
+
+    expect(await countEndpoints(world.orgA.id)).toBe(10);
+    expect(results.filter(({ success }) => success)).toHaveLength(1);
+    expect(results.filter(({ success }) => !success)).toMatchObject([
+      { code: "webhooks.limit-reached" },
+    ]);
+  });
+
+  it("a create does not wait for an API key creation of the same organization", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const { creating, endedDuring } = await prisma.$transaction(
+      async (tx) => {
+        // WHY: this is the lock that createApiKeyCommand holds until its commit.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${world.orgA.id}))`;
+        let hasEnded = false;
+        const creating = createWebhookEndpoint(INPUT).finally(() => {
+          hasEnded = true;
+        });
+        await untilBlocked(postgresHarness, creating);
+        return { creating, endedDuring: hasEnded };
+      },
+      { timeout: 15_000 },
+    );
+
+    expect(await creating).toMatchObject({ success: true });
+    expect(endedDuring).toBe(true);
   });
 
   it.each([1, 2, 3, 4, 5])(

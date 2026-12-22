@@ -214,6 +214,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 1,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls.map(({ envelope }) => envelope.organizationId)).toEqual([
       orgB.id,
@@ -240,6 +241,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 3,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(
       queue.calls.map(({ job, envelope, options }) => [
@@ -295,6 +297,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 1,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect((await readRow(row.id)).dispatchedAt).toBeInstanceOf(Date);
   }, 20_000);
@@ -380,6 +383,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(await readRow(row.id)).toMatchObject({
       dispatchAttempts: 0,
@@ -405,6 +409,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 1,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([known.id]);
   });
@@ -427,6 +432,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect((await readRow(row.id)).dispatchedAt).toBeNull();
   });
@@ -451,6 +457,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 2,
       failed: 1,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([
       first.id,
@@ -521,6 +528,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
   });
 
@@ -648,6 +656,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 1,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([row.id]);
   });
@@ -669,6 +678,7 @@ describe("outbox relay on a real database", () => {
       dispatched: 2,
       failed: 0,
       deferred: 0,
+      full: true,
     });
     expect(queue.calls.map(({ options }) => options.jobId)).toEqual([
       oldest.id,
@@ -692,11 +702,197 @@ describe("outbox relay on a real database", () => {
       dispatched: 2,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls.map(({ envelope }) => envelope.organizationId)).toEqual([
       orgA.id,
       orgB.id,
     ]);
+  });
+});
+
+describe("a batch shared between job names", () => {
+  const sweepJob: RegisteredJob = { ...renderJob, name: "jobs-test.sweep" };
+
+  async function createDueRows(
+    job: string,
+    count: number,
+    firstSecond = 0,
+  ): Promise<void> {
+    await withoutTenantScope("test: seed due outbox rows", () =>
+      prisma.jobOutbox.createMany({
+        data: Array.from({ length: count }, (_unused, index) => ({
+          organizationId: orgA.id,
+          job,
+          envelope: storedEnvelope(orgA.id, index),
+          createdAt: at(firstSecond + index),
+          availableAt: at(firstSecond + index),
+        })),
+      }),
+    );
+  }
+
+  function numbersOf(queue: { calls: AddCall[] }, name: string): unknown[] {
+    return queue.calls
+      .filter(({ job }) => job === name)
+      .map(({ envelope }) => envelope.payload.n);
+  }
+
+  it("holds one newer mail row behind 1000 older rows of another job", async () => {
+    await createDueRows(RENDER, 1000);
+    await createDueRows(MAIL, 1, 5000);
+    const queue = recordingQueue();
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob],
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 100,
+      dispatched: 100,
+      failed: 0,
+      deferred: 0,
+      full: true,
+    });
+    expect(numbersOf(queue, MAIL)).toEqual([0]);
+    expect(numbersOf(queue, RENDER)).toHaveLength(99);
+  });
+
+  it("holds the 50 oldest rows of each of two job names", async () => {
+    await createDueRows(RENDER, 1000);
+    await createDueRows(MAIL, 1000, 5000);
+    const queue = recordingQueue();
+
+    await createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob],
+    }).dispatchBatch();
+
+    const render = numbersOf(queue, RENDER);
+    const mail = numbersOf(queue, MAIL);
+    expect(queue.calls).toHaveLength(100);
+    expect([render.length, render[0], render[49]]).toEqual([50, 0, 49]);
+    expect([mail.length, mail[0], mail[49]]).toEqual([50, 0, 49]);
+  });
+
+  it.each([
+    ["older", 0, 5000],
+    ["newer", 5000, 0],
+  ])(
+    "gives the unused share of a job with 10 %s rows to the other job",
+    async (_label, mailFrom, renderFrom) => {
+      await createDueRows(MAIL, 10, mailFrom);
+      await createDueRows(RENDER, 1000, renderFrom);
+      const queue = recordingQueue();
+
+      const result = await createOutboxRelay({
+        queue,
+        jobs: [renderJob, mailJob],
+      }).dispatchBatch();
+
+      expect(result).toMatchObject({ claimed: 100, full: true });
+      expect(numbersOf(queue, MAIL)).toHaveLength(10);
+      const render = numbersOf(queue, RENDER);
+      expect([render.length, render[0], render[89]]).toEqual([90, 0, 89]);
+    },
+  );
+
+  it("keeps no share for a job name whose rows are not due or not known", async () => {
+    await createDueRows(RENDER, 200);
+    await createDueRows("other.unknown", 200);
+    await withoutTenantScope("test: seed later outbox rows", () =>
+      prisma.jobOutbox.createMany({
+        data: Array.from({ length: 200 }, (_unused, index) => ({
+          organizationId: orgA.id,
+          job: MAIL,
+          envelope: storedEnvelope(orgA.id, index),
+          createdAt: at(index),
+          availableAt: new Date(Date.now() + 60 * 60 * 1000),
+        })),
+      }),
+    );
+    const queue = recordingQueue();
+
+    await createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob],
+    }).dispatchBatch();
+
+    expect(numbersOf(queue, RENDER)).toHaveLength(100);
+    expect(queue.calls).toHaveLength(100);
+  });
+
+  it("smaller than the number of job names still moves every row in turn", async () => {
+    await createDueRows(RENDER, 2);
+    await createDueRows(MAIL, 2, 100);
+    await createDueRows("jobs-test.sweep", 2, 200);
+    const queue = recordingQueue();
+    const relay = createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob, sweepJob],
+      batchSize: 2,
+    });
+
+    for (const batch of [1, 2, 3]) {
+      expect(await relay.dispatchBatch(), `batch ${batch}`).toMatchObject({
+        claimed: 2,
+        dispatched: 2,
+        full: true,
+      });
+    }
+
+    expect(await relay.dispatchBatch()).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+      full: false,
+    });
+    expect(numbersOf(queue, RENDER)).toEqual([0, 1]);
+    expect(numbersOf(queue, MAIL)).toEqual([0, 1]);
+    expect(numbersOf(queue, "jobs-test.sweep")).toEqual([0, 1]);
+  });
+});
+
+describe("a full batch", () => {
+  it.each([
+    [1, false],
+    [2, true],
+    [3, true],
+  ])("of two rows is reported with %i due rows as %s", async (due, full) => {
+    for (let index = 0; index < due; index += 1) {
+      await createRow({ createdAt: at(index), n: index });
+    }
+
+    expect(
+      await createOutboxRelay({
+        queue: recordingQueue(),
+        jobs: [renderJob],
+        batchSize: 2,
+      }).dispatchBatch(),
+    ).toMatchObject({ full });
+  });
+
+  it("in which the queue refused every row is reported as full with nothing dispatched", async () => {
+    await createRow({ createdAt: at(1), n: 1 });
+    await createRow({ createdAt: at(2), n: 2 });
+
+    expect(
+      await createOutboxRelay({
+        queue: recordingQueue(async () => {
+          throw new Error("redis down");
+        }),
+        jobs: [renderJob],
+        batchSize: 2,
+      }).dispatchBatch(),
+    ).toEqual({
+      claimed: 2,
+      dispatched: 0,
+      failed: 2,
+      deferred: 0,
+      full: true,
+    });
   });
 });
 
@@ -819,6 +1015,7 @@ describe("poison rows", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls).toHaveLength(1);
   });
@@ -934,6 +1131,7 @@ describe("retry backoff of a failed add", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(retry.calls).toEqual([]);
   });
@@ -1028,7 +1226,13 @@ describe("retry backoff of a failed add", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(next).toEqual({ claimed: 0, dispatched: 0, failed: 0, deferred: 0 });
+    expect(next).toEqual({
+      claimed: 0,
+      dispatched: 0,
+      failed: 0,
+      deferred: 0,
+      full: false,
+    });
     expect(later.calls).toEqual([]);
   });
 
@@ -1051,6 +1255,7 @@ describe("retry backoff of a failed add", () => {
       dispatched: 0,
       failed: 0,
       deferred: 0,
+      full: false,
     });
     expect(queue.calls).toEqual([]);
     expect(await readRow(row.id)).toMatchObject({
@@ -1095,6 +1300,7 @@ describe("relay time budget", () => {
       dispatched: 2,
       failed: 0,
       deferred: 3,
+      full: false,
     });
     expect(clock.queue.calls.map(({ options }) => options.jobId)).toEqual([
       rows[0]?.id,
@@ -1118,7 +1324,13 @@ describe("relay time budget", () => {
       jobs: [renderJob],
     }).dispatchBatch();
 
-    expect(next).toEqual({ claimed: 3, dispatched: 3, failed: 0, deferred: 0 });
+    expect(next).toEqual({
+      claimed: 3,
+      dispatched: 3,
+      failed: 0,
+      deferred: 0,
+      full: false,
+    });
     expect(fast.calls.map(({ options }) => options.jobId)).toEqual([
       rows[2]?.id,
       rows[3]?.id,
@@ -1142,6 +1354,7 @@ describe("relay time budget", () => {
       dispatched: 2,
       failed: 0,
       deferred: 3,
+      full: false,
     });
   });
 
@@ -1161,6 +1374,7 @@ describe("relay time budget", () => {
       dispatched: 5,
       failed: 0,
       deferred: 0,
+      full: false,
     });
   });
 
@@ -1179,6 +1393,7 @@ describe("relay time budget", () => {
       dispatched: 5,
       failed: 0,
       deferred: 0,
+      full: false,
     });
   });
 
@@ -1197,6 +1412,7 @@ describe("relay time budget", () => {
       dispatched: 2,
       failed: 0,
       deferred: 3,
+      full: false,
     });
   });
 });
