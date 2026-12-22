@@ -9,6 +9,7 @@
     "scripts/gato/**",
     "e2e/gato/**",
     "mutation-gate.json",
+    "webhook-schemas.project.json",
     "ratchet-floor.json",
     ".agents/skills/gato-ratchet/**",
     "docs/**",
