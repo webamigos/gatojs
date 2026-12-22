@@ -240,4 +240,42 @@ describe("an endpoint that changes between the read and the write of a command",
     expect(deliveredEvents()).toEqual([]);
     expect(webhooksProbe.audits).toEqual([]);
   });
+
+  it("an impersonated update that repeats the old address keeps the address saved meanwhile", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA, {
+      impersonatedBy: world.superadmin.id,
+    });
+
+    const result = await whileAnotherTransactionHoldsTheRow(
+      (tx) =>
+        tx.webhookEndpoint.update({
+          where: { id, organizationId: world.orgA.id },
+          data: { url: "https://owner.example.com/new" },
+        }),
+      () =>
+        updateWebhookEndpoint({
+          id,
+          url: "https://seeded.example.com/in",
+          description: "ERP 2",
+        }),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      url: "https://owner.example.com/new",
+      description: "ERP 2",
+    });
+    expect(deliveredEvents()).toEqual([
+      {
+        name: "webhooks.endpoint-updated",
+        payload: { endpointId: id, changed: ["description"] },
+      },
+    ]);
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["description"],
+    });
+    expect(webhooksProbe.audits[0]?.oldData).toBeUndefined();
+  });
 });
