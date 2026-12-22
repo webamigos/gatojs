@@ -47,6 +47,7 @@ import { undoSignup } from "@/shared/lib/auth/signup-undo";
 import { prisma } from "@/shared/lib/prisma";
 import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 import {
+  createInvitation,
   createOrganization,
   createSession,
   createUser,
@@ -562,6 +563,31 @@ describe.skipIf(!jobsInstalled)(
   },
 );
 
+// WHY: both sides delete the member row of the user, so holding it keeps the first one in
+// the middle of its transaction until the second one waits for the first.
+async function interleave(
+  userId: string,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+): Promise<[unknown, unknown]> {
+  let running: [Promise<unknown>, Promise<unknown>] | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      const pid = await backendPid(tx);
+      await tx.$queryRaw`SELECT id FROM members WHERE user_id = ${userId}::uuid FOR UPDATE`;
+      const firstRun = first();
+      const firstPid = await firstPidBlockedBy(pid);
+      running = [firstRun, second()];
+      await firstPidBlockedBy(firstPid);
+    },
+    { timeout: 30_000, maxWait: 30_000 },
+  );
+  if (running === undefined) {
+    throw new Error("nothing was started");
+  }
+  return Promise.all(running);
+}
+
 describe("users.remove and the undo of a failed sign-up of the same user", () => {
   let signedUp: { id: string };
   let orgD: { id: string };
@@ -576,30 +602,6 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
       },
       applied: { organizationId: orgD.id, memberId: null },
     });
-  }
-
-  // WHY: both sides need the owner row of the new organization, so holding it keeps the first
-  // one in the middle of its transaction until the second one waits for the first.
-  async function interleave(
-    first: () => Promise<unknown>,
-    second: () => Promise<unknown>,
-  ): Promise<[unknown, unknown]> {
-    let running: [Promise<unknown>, Promise<unknown>] | undefined;
-    await prisma.$transaction(
-      async (tx) => {
-        const pid = await backendPid(tx);
-        await tx.$queryRaw`SELECT id FROM members WHERE user_id = ${signedUp.id}::uuid FOR UPDATE`;
-        const firstRun = first();
-        const firstPid = await firstPidBlockedBy(pid);
-        running = [firstRun, second()];
-        await firstPidBlockedBy(firstPid);
-      },
-      { timeout: 30_000, maxWait: 30_000 },
-    );
-    if (running === undefined) {
-      throw new Error("nothing was started");
-    }
-    return Promise.all(running);
   }
 
   async function expectBothGoneWithoutAnError(): Promise<void> {
@@ -620,7 +622,7 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
   });
 
   it("the undo starts first: it removes both, and the removal finds no user to delete", async () => {
-    const [, removal] = await interleave(undo, () =>
+    const [, removal] = await interleave(signedUp.id, undo, () =>
       removeUserCommand({ userId: signedUp.id }),
     );
 
@@ -633,6 +635,7 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
 
   it("the removal starts first: it is refused for the only owner, and the undo then removes both", async () => {
     const [removal] = await interleave(
+      signedUp.id,
       () => removeUserCommand({ userId: signedUp.id }),
       undo,
     );
@@ -641,3 +644,95 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
     expect(removal).toMatchObject({ success: false, code: "users.last-owner" });
   });
 });
+
+describe.skipIf(!jobsInstalled)(
+  "users.remove and the undo of a failed sign-up by invitation",
+  () => {
+    let invited: { id: string };
+    let invitation: { id: string };
+    let otherInvitation: { id: string };
+
+    function undo(): Promise<void> {
+      return undoSignup({
+        userId: invited.id,
+        membership: {
+          action: "join",
+          organizationId: world.orgA.id,
+          role: "member",
+          invitationId: invitation.id,
+        },
+        applied: { organizationId: world.orgA.id, memberId: null },
+      });
+    }
+
+    function remove() {
+      return removeUserCommand({ userId: invited.id });
+    }
+
+    async function statusOf(id: string): Promise<string> {
+      const { status } = await prisma.invitation.findUniqueOrThrow({
+        where: { id },
+        select: { status: true },
+      });
+      return status;
+    }
+
+    async function expectUndoneWithoutAnError(): Promise<void> {
+      expect(logs.records.filter(({ level }) => level === "error")).toEqual([]);
+      expect(await accountOf(invited.id)).toEqual(ACCOUNT_GONE);
+      expect(await statusOf(invitation.id)).toBe("pending");
+      expect(await statusOf(otherInvitation.id)).toBe("accepted");
+      expect(
+        await prisma.organization.count({ where: { id: world.orgA.id } }),
+      ).toBe(1);
+    }
+
+    beforeEach(async () => {
+      invited = await createUser({ email: "invited@a.example" });
+      await addMember(world.orgA.id, invited.id, "member");
+      const accepted = {
+        organizationId: world.orgA.id,
+        inviterId: world.admin.id,
+        status: "accepted" as const,
+        expiresAt: new Date("2999-01-01T00:00:00.000Z"),
+      };
+      invitation = await createInvitation({
+        ...accepted,
+        email: "invited@a.example",
+      });
+      otherInvitation = await createInvitation({
+        ...accepted,
+        email: "other@a.example",
+      });
+    });
+
+    it("an account removed before the undo starts still gets its invitation back to pending", async () => {
+      expect(await remove()).toEqual({
+        success: true,
+        data: { userId: invited.id },
+      });
+
+      await undo();
+
+      await expectUndoneWithoutAnError();
+    });
+
+    it("an undo that waits for the running removal still sets the invitation back to pending", async () => {
+      const [removal] = await interleave(invited.id, remove, undo);
+
+      await expectUndoneWithoutAnError();
+      expect(removal).toEqual({ success: true, data: { userId: invited.id } });
+    });
+
+    it("a removal that waits for the running undo finds no user to delete and emits nothing", async () => {
+      const [, removal] = await interleave(invited.id, undo, remove);
+
+      await expectUndoneWithoutAnError();
+      expect(removal).toMatchObject({
+        success: false,
+        code: "users.remove-failed",
+      });
+      await expectNoEventLeft();
+    });
+  },
+);
