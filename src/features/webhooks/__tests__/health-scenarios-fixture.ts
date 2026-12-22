@@ -9,9 +9,7 @@ import {
 } from "vitest";
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
-import { disableEndpoint } from "../services/endpoint-health";
 import {
-  asOrganizationJob,
   atTime,
   DELIVERY,
   deliveryRow,
@@ -21,7 +19,6 @@ import {
   enqueuedMails,
   ORG_A,
   ORG_B,
-  organizationContext,
   OTHER_DELIVERY,
   resetDeliveryWorld,
   seedWebhookDelivery,
@@ -29,6 +26,7 @@ import {
   seedWebhookEvent,
   type DeliveryHarness,
 } from "./delivery-world-fixture";
+import { disableAutomatically } from "./disable-endpoint-fixture";
 import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
 
 async function seedFailing(
@@ -53,17 +51,11 @@ async function enableAgain(): Promise<void> {
 }
 
 function disable(organizationId = ORG_A, endpointId = ENDPOINT_A) {
-  return asOrganizationJob(organizationId, () =>
-    disableEndpoint(
-      endpointId,
-      "failures",
-      organizationContext({ organizationId }),
-    ),
-  );
+  return disableAutomatically("failures", { organizationId, endpointId });
 }
 
 export function describeEndpointHealth(harness: DeliveryHarness): void {
-  describe(`disableEndpoint on ${harness.store}`, () => {
+  describe(`an automatic disable on ${harness.store}`, () => {
     let mail: MailCapture;
 
     beforeEach(async () => {

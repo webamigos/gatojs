@@ -38,6 +38,7 @@ describe("indexes of the webhook delivery log", () => {
     "(organization_id, status, next_attempt_at)",
     "(status, next_attempt_at)",
     "(endpoint_id, created_at)",
+    "(created_by_id)",
   ])("has one on %s", async (columns) => {
     const indexes = await prisma.$queryRaw<{ indexdef: string }[]>`
       SELECT indexdef FROM pg_indexes WHERE tablename = 'webhook_deliveries'`;

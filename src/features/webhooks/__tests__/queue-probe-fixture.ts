@@ -25,7 +25,10 @@ export const queueProbe = {
 
 interface DeliveryCounter {
   webhookDelivery: {
-    count(args: { where: { organizationId: string } }): Promise<number>;
+    count(args: {
+      where: { organizationId: string };
+      take: number;
+    }): Promise<number>;
   };
 }
 
@@ -35,6 +38,7 @@ async function assertUsableTransaction(
 ): Promise<void> {
   await (tx as DeliveryCounter).webhookDelivery.count({
     where: { organizationId },
+    take: 1,
   });
 }
 

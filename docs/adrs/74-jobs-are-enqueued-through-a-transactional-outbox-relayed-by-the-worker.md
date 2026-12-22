@@ -20,8 +20,10 @@ agent schedule dispatcher; Redis being down also made every enqueueing request f
   commit. Without `tx` the row is written on its own. Redis is never contacted, so enqueueing works while Redis is
   down: jobs wait in the outbox.
 - **The worker relays.** Every worker replica runs the relay: it `LISTEN`s on `gato_job_outbox` (a dedicated `pg`
-  connection, reconnecting with a backoff) and polls every 5 seconds. Per wake it claims up to 100 rows in one
-  transaction with `FOR UPDATE SKIP LOCKED` (raw SQL, in `(createdAt, id)` order), adds them to BullMQ with
+  connection, reconnecting with a backoff) and polls every 5 seconds. A batch is up to 100 rows, claimed in one
+  transaction with `FOR UPDATE SKIP LOCKED` (raw SQL). The job names take turns in it, each with its oldest rows first
+  (`(createdAt, id)` order), so a backlog of one job does not hold up the others. While at least 100 rows were due and
+  one was dispatched, the next batch follows at once. The relay adds the rows to BullMQ with
   `jobId = keyHash ?? outbox id` and marks them `dispatched_at`. A failed add is retried with a growing delay
   (5 s doubling to 300 s); the tenth failure makes the row terminal. An envelope that can never succeed (wrong version,
   an organization different from the row's, a scope mismatch) becomes terminal at once and does not block the rows

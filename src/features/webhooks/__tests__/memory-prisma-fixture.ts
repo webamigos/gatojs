@@ -133,6 +133,8 @@ const tables = new Map<string, Row[]>();
 const locks = new Map<string, Promise<void>>();
 const claimants = new Map<string, number>();
 
+let mostDeliveriesRead = 0;
+
 const DEFAULT_TRANSACTION_TIMEOUT_MS = 5_000;
 
 interface Transaction {
@@ -709,6 +711,18 @@ function rawQuery(operation: string, tx?: Transaction) {
     });
 }
 
+function noteDeliveriesRead(operation: string, result: unknown): void {
+  if (operation === "count") {
+    mostDeliveriesRead = Math.max(mostDeliveriesRead, Number(result));
+  }
+  if (operation === "findMany") {
+    mostDeliveriesRead = Math.max(
+      mostDeliveriesRead,
+      (result as unknown[]).length,
+    );
+  }
+}
+
 function delegate(name: string, tx?: Transaction) {
   return Object.fromEntries(
     Object.entries(OPERATIONS).map(([operation, run]) => [
@@ -716,7 +730,11 @@ function delegate(name: string, tx?: Transaction) {
       async (args: Args = {}) => {
         await tick();
         assertOpen(tx);
-        return run(name, args, tx);
+        const result = await run(name, args, tx);
+        if (name === "webhookDelivery") {
+          noteDeliveriesRead(operation, result);
+        }
+        return result;
       },
     ]),
   );
@@ -759,12 +777,14 @@ function resetMemoryPrisma(): void {
   tables.clear();
   locks.clear();
   claimants.clear();
+  mostDeliveriesRead = 0;
 }
 
 export const memoryHarness = {
   store: "memory",
   reset: async () => resetMemoryPrisma(),
   isBlocked: async () => [...claimants.values()].some((count) => count > 1),
+  mostDeliveriesRead: () => mostDeliveriesRead,
 };
 
 export const memoryPrisma = {

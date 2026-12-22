@@ -29,16 +29,16 @@ describe("webhooks jobs", () => {
     });
   });
 
-  it("makes one attempt per delivery job, for at most 30 seconds, ten at a time", () => {
+  it("makes one attempt per delivery job, for at most 30 seconds, twenty at a time", () => {
     expect(jobs["webhooks.deliver"]).toMatchObject({
       scope: "organization",
       attempts: 1,
       timeoutMs: 30_000,
-      concurrency: 10,
+      concurrency: 20,
     });
   });
 
-  it("counts two database connections for its ten delivery slots", () => {
+  it("counts two database connections for its twenty delivery slots", () => {
     expect(jobs["webhooks.deliver"]).toMatchObject({ dbConnections: 2 });
   });
 

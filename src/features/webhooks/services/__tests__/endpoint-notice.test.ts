@@ -36,22 +36,13 @@ vi.mock("@/shared/lib/mail", async (importOriginal) => {
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
-  asOrganizationJob,
-  ENDPOINT_A,
   endpointState,
   ORG_A,
-  organizationContext,
   resetDeliveryWorld,
   seedWebhookEndpoint,
 } from "../../__tests__/delivery-world-fixture";
+import { disableAutomatically } from "../../__tests__/disable-endpoint-fixture";
 import { memoryHarness } from "../../__tests__/memory-prisma-fixture";
-import { disableEndpoint } from "../endpoint-health";
-
-function disable() {
-  return asOrganizationJob(ORG_A, () =>
-    disableEndpoint(ENDPOINT_A, "gone", organizationContext()),
-  );
-}
 
 describe("the notice about a disabled endpoint", () => {
   let mail: MailCapture;
@@ -71,7 +62,7 @@ describe("the notice about a disabled endpoint", () => {
   });
 
   it("links to the endpoint once when APP_URL ends with a slash", async () => {
-    await disable();
+    await disableAutomatically("gone");
 
     expect(mail.sent.map(({ props }) => props)).toMatchObject([
       {
@@ -86,7 +77,7 @@ describe("the notice about a disabled endpoint", () => {
   it("that the mail system throws on is logged and leaves the endpoint disabled", async () => {
     mailSystem.failure = new Error("smtp down");
 
-    await disable();
+    await disableAutomatically("gone");
 
     expect(await endpointState()).toMatchObject({
       enabled: false,

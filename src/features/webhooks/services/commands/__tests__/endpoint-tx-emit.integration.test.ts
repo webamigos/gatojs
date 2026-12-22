@@ -243,10 +243,10 @@ describe("webhook endpoint commands: queued subscribers join the transaction of 
       name: "delete",
       seededEnabled: true,
       run: (id: string) => deleteWebhookEndpoint({ id }),
-      outside: SEEDED,
+      outside: SEEDED_DISABLED,
       inTransaction: null,
     },
-  ])("$name", ({ seededEnabled, run, outside, inTransaction }) => {
+  ])("$name", ({ name, seededEnabled, run, outside, inTransaction }) => {
     it("enqueues after its write and before its commit", async () => {
       const { id } = await seedEndpoint(world.orgA.id, {
         enabled: seededEnabled,
@@ -258,19 +258,43 @@ describe("webhook endpoint commands: queued subscribers join the transaction of 
       expect(deliveredEvents()).toHaveLength(1);
     });
 
-    it("changes nothing when the enqueue fails", async () => {
-      const { id } = await seedEndpoint(world.orgA.id, {
-        enabled: seededEnabled,
-      });
-      const before = await endpointRow(id, world.orgA.id);
-      enqueue.mockRejectedValue(new Error("insert failed"));
+    it.skipIf(name === "delete")(
+      "changes nothing when the enqueue fails",
+      async () => {
+        const { id } = await seedEndpoint(world.orgA.id, {
+          enabled: seededEnabled,
+        });
+        const before = await endpointRow(id, world.orgA.id);
+        enqueue.mockRejectedValue(new Error("insert failed"));
 
-      expect(await run(id)).toEqual(FAILED);
+        expect(await run(id)).toEqual(FAILED);
 
-      expect(enqueue).toHaveBeenCalledTimes(1);
-      expect(await endpointRow(id, world.orgA.id)).toEqual(before);
-      expect(deliveredEvents()).toEqual([]);
-      expect(webhooksProbe.audits).toEqual([]);
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(await endpointRow(id, world.orgA.id)).toEqual(before);
+        expect(deliveredEvents()).toEqual([]);
+        expect(webhooksProbe.audits).toEqual([]);
+      },
+    );
+  });
+
+  it("delete keeps the endpoint disabled when the enqueue fails, and a second delete removes it", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    enqueue.mockRejectedValueOnce(new Error("insert failed"));
+
+    expect(await deleteWebhookEndpoint({ id })).toEqual(FAILED);
+
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      enabled: false,
     });
+    expect(deliveredEvents()).toEqual([]);
+    expect(webhooksProbe.audits).toEqual([]);
+
+    expect(await deleteWebhookEndpoint({ id })).toEqual({ success: true });
+
+    expect(await countEndpoints(world.orgA.id)).toBe(0);
+    expect(deliveredEvents()).toEqual([
+      { name: "webhooks.endpoint-deleted", payload: { endpointId: id } },
+    ]);
   });
 });

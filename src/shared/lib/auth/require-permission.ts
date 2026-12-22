@@ -4,29 +4,22 @@ import type { PermissionKey } from "@/extension-points.generated";
 import { env } from "@/env";
 import type { OrgContext } from "./org-context";
 import {
-  decideModuleAccess,
-  decidePermissionKey,
-  permissionModule,
+  decidePermissionAccess,
   recordPermission,
   type ModuleDecision,
 } from "./permissions";
 import { resolveOrgContext } from "./require-module-access";
 
 function decide(context: OrgContext, key: PermissionKey): ModuleDecision {
-  const moduleDef = permissionModule(key);
-  if (moduleDef === null) {
-    return { allowed: false, reason: "module-unknown" };
-  }
-  const moduleDecision = decideModuleAccess(moduleDef, {
-    userRole: context.userRole,
-    orgRole: context.orgRole,
-    memberRole: context.memberRole,
-    multiOrg: env.MULTI_ORG,
-  });
-  if (!moduleDecision.allowed) {
-    return moduleDecision;
-  }
-  return decidePermissionKey(context, key);
+  return decidePermissionAccess(
+    {
+      userRole: context.userRole,
+      orgRole: context.orgRole,
+      memberRole: context.memberRole,
+      multiOrg: env.MULTI_ORG,
+    },
+    key,
+  );
 }
 
 export async function checkPermission(

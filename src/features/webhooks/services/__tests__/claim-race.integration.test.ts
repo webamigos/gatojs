@@ -21,6 +21,7 @@ vi.mock("@/shared/lib/jobs/enqueue-job", async () => {
 vi.mock("@/shared/lib/auth", () => ({ auth: { api: {} } }));
 
 import { prisma } from "@/shared/lib/prisma";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import {
   answer,
   asOrganizationJob,
@@ -29,8 +30,10 @@ import {
   atTime,
   DELIVERY,
   deliveryRow,
+  ENDPOINT_A,
   ENDPOINT_B,
   enqueuedJobs,
+  EVENT_ID,
   fakeFetch,
   ORG_A,
   organizationContext,
@@ -43,6 +46,7 @@ import {
   untilBlocked,
 } from "../../__tests__/delivery-world-fixture";
 import { postgresHarness } from "../../__tests__/postgres-harness-fixture";
+import { claimAttempt } from "../claim-attempt";
 import { deliverWebhook } from "../deliver";
 import { recoverStalledDeliveries } from "../recover";
 
@@ -165,6 +169,68 @@ describe("a change that another writer commits after the job read the delivery",
     });
     expect(await attemptsOf()).toEqual([]);
     expect(enqueuedJobs()).toEqual([]);
+  });
+});
+
+describe("twenty claims of one organization at the same moment", () => {
+  beforeEach(async () => {
+    await resetDeliveryWorld(postgresHarness);
+    atTime("2026-12-19T10:00:05.000Z");
+  });
+
+  it("that all saw a free slot before one of them had the lock end as 5 claimed and 15 deferred", async () => {
+    await seedWebhookEndpoint();
+    await seedWebhookEvent();
+    const deliveries = await prisma.webhookDelivery.createManyAndReturn({
+      data: Array.from({ length: 20 }, (_unused, sequence) => ({
+        organizationId: ORG_A,
+        endpointId: ENDPOINT_A,
+        eventId: EVENT_ID,
+        sequence,
+        status: "pending",
+        nextAttemptAt: new Date("2026-12-19T10:00:00.000Z"),
+      })),
+      select: { id: true },
+    });
+
+    const { running } = await prisma.$transaction(
+      async (tx) => {
+        await lockForOrganization(tx, ORG_A, "webhooks.send");
+        const running = Promise.all(
+          deliveries.map(({ id }) =>
+            asOrganizationJob(ORG_A, () =>
+              claimAttempt(
+                { deliveryId: id, attempt: 1 },
+                organizationContext(),
+                {
+                  now: () => new Date(),
+                  random: () => 0.5,
+                  newId: () => `claim-${id}`,
+                },
+              ),
+            ),
+          ),
+        );
+        // WHY: the waiting claims take the whole pool, so nothing here may ask for a connection.
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return { running };
+      },
+      { timeout: 15_000 },
+    );
+    const outcomes = await running;
+
+    expect(outcomes.filter((outcome) => outcome === "deferred")).toHaveLength(
+      15,
+    );
+    expect(
+      outcomes.filter((outcome) => typeof outcome === "object"),
+    ).toHaveLength(5);
+    expect(
+      await prisma.webhookDelivery.count({
+        where: { organizationId: ORG_A, claimToken: { not: null } },
+      }),
+    ).toBe(5);
+    expect(enqueuedJobs()).toHaveLength(15);
   });
 });
 

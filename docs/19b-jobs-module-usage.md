@@ -238,8 +238,8 @@ shutdown can run a handler twice. Write handlers so a second run is harmless:
    organizations. It deduplicates for as long as the outbox row exists (7 days after dispatch) and for BullMQ's retention
    after that.
 
-**There is no ordering guarantee between jobs.** Rows are relayed in creation order and each queue is FIFO, but
-concurrency, retries, several worker replicas and one queue per job all reorder them. If step B must follow step A,
+**There is no ordering guarantee between jobs.** Rows of one job are relayed in creation order and each queue is
+FIFO, but concurrency, retries, several worker replicas and one queue per job all reorder them. If step B must follow step A,
 enqueue B from A's handler (`ctx.enqueue`), or make B detect that A has not happened and retry.
 
 ### Coalescing

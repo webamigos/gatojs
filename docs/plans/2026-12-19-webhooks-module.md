@@ -906,6 +906,88 @@ How to verify yourself: add an endpoint for `organizations.member-removed`, remo
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
+## T9c. Fair delivery under load and the fixes of the final reviews
+
+**Branch:** `fix/webhooks-t9c-fair-delivery` · Depends on: T9b · Status: todo · Who: junior with senior review · Estimate: 1 day
+
+Why: the final security review showed that one organization with many failing deliveries delays every job of the app, including sign-in mail (a measured 50 s behind 1,000 rows), and can hold the delivery slots of the worker.
+
+Versions: none (integration branch); core, `jobs` and `webhooks` are bumped in T10.
+
+Seams:
+
+- `src/features/jobs/outbox/listen.ts`, `outbox/relay.ts`, `worker/main.ts`: the relay goes on while a batch was full, and a batch is shared between job names. An index change in `prisma/schema/jobs.prisma` only when a measurement asks for it.
+- `src/features/webhooks/services/claim-attempt.ts`: a check without the lock before the claim, a bounded backlog count.
+- `src/features/webhooks/jobs.ts`: 20 slots for `webhooks.deliver`; `dbConnections` stays 2.
+- `src/features/webhooks/services/commands/endpoint-commands.ts`: the delete disables the endpoint, removes the log in batches, then removes the endpoint. It shares the batch helper of `services/prune.ts`.
+- `src/features/webhooks/services/endpoint-disabled-mail.ts`: recipients from the role catalog, in code that also runs in the worker.
+- `docs/adrs/106-*.md`: corrections listed below.
+
+### Behaviors
+
+Relay:
+
+1. 250 due rows, one wake, no poll and no second notification -> 250 rows dispatched, 0 left.
+2. 1,000 due `webhooks.deliver` rows and then one newer `jobs.send-system-mail` row -> the mail row is in the first batch of 100, and one wake dispatches all 1,001.
+3. Two job names with 1,000 due rows each -> the first batch has 50 of each. Inside one job name the oldest `created_at` goes first.
+4. One job name has 10 due rows and another has 1,000 -> the first batch has 10 and 90: an unused share is not lost.
+5. A full batch in which nothing was dispatched (the queue is down) -> no immediate next batch; the next one starts on the next wake or poll.
+6. A batch that throws -> one logged error and no immediate next batch, as today; a wake that came during the batch still runs one.
+7. `close()` during a full batch -> no batch starts after it.
+8. Two relays at the same time on 1,000 due rows -> each row reaches the queue once and none is left.
+
+Claim:
+
+9. Five live leases in A and one more due delivery of A -> `deferred`, also while another transaction holds the `webhooks.send` lock of A: the claim does not wait for it.
+10. Four live leases -> the claim takes the lock and sends. Twenty claims of A at the same moment -> 5 claimed, 15 deferred: the check under the lock stays.
+11. An endless backlog (more than 300 waiting deliveries) -> the delay is 5 minutes before jitter, and the count reads at most 300 rows.
+12. A stale, canceled or too large delivery has the same outcome as before when five leases are live: a disabled endpoint gives `canceled`, a wrong attempt number `stale`, a payload above the limit `failed` with `payload-too-large`.
+13. `webhooks.deliver` has 20 slots. A with 20 due deliveries to receivers that hang and B with one -> B's receiver is called while the first five sends of A are open.
+
+Delete:
+
+14. An endpoint with 12,000 deliveries and `statement_timeout` too short for one cascade over all of them -> `{ success: true }`, 0 endpoints and 0 deliveries of that endpoint; the deliveries of another endpoint and of another organization stay.
+15. The endpoint is disabled before the first batch, so no new delivery is created for it during the delete. `webhooks.endpoint-deleted` is emitted once, in the transaction that removes the endpoint; no `webhooks.endpoint-disabled` or updated event and one audit row, `webhook.endpoint_deleted`.
+16. A batch fails -> `webhooks.failed`; the endpoint is still there and disabled, no event; a second delete finishes the work.
+17. An endpoint of another organization -> `webhooks.endpoint-not-found`; it stays enabled and keeps its log.
+18. Two deletes of one endpoint at the same time -> one `{ success: true }`, one `webhooks.endpoint-not-found`, one event.
+
+Notice:
+
+19. The mail about a disabled endpoint goes to every member who can open the webhooks page: `owner`, `admin` and a custom role based on `admin`. A `member` and a custom role based on `member` get none (the module's `roles` keep them out of the page, also with the permission granted). An unknown stored role gets none.
+20. Only members of the endpoint's organization get it.
+
+Added after the code review of the whole branch:
+
+21. `webhook_deliveries` has an index on `created_by_id`, so removing a user does not scan the log of all organizations.
+22. Two creates at the same moment in an organization with 9 endpoints -> 10 endpoints and one `webhooks.limit-reached`; the command takes `lockForOrganization` with a name of its own, so a running API key creation in the same organization does not hold it up.
+23. The startup warning of `allowPrivateNetworks` says "outbound requests can reach private network addresses" and does not name webhooks.
+24. `disableEndpoint` in `services/endpoint-health.ts` is used by the delete or removed: no production export serves only tests.
+
+Added after the review of T9c:
+
+25. Each batch of a delete takes the endpoint lock (`lockEndpoint`) in its own short transaction, and the delete goes on until no delivery of the endpoint is left: a short batch does not end it.
+26. Two deletes at the same time of one endpoint with 12,000 deliveries, where no statement may remove more than 5,000 -> one `{ success: true }`, one `webhooks.endpoint-not-found`, 0 deliveries left, one event.
+27. The daily prune removes old deliveries of the endpoint while it is deleted -> the delete succeeds, 0 deliveries left.
+28. A `410` answer to a running send is saved while the endpoint is deleted -> no deadlock; the delete succeeds and no error is logged.
+
+### Mutations to kill
+
+- The next batch without the "full" condition; the share per job name removed; the second check under the lock removed; the first check removed; the limit of the count; the `organizationId` filter of a batch delete; the order "disable, log, endpoint"; the recipients' role condition.
+
+### ADR-106 corrections
+
+- Access needs the permission and a base role from the module's `roles`; a custom role based on `member` gets a 404 with the permission too.
+- `allowPrivateNetworks` uses the resolver of the operating system; `content-type: application/json` is sent; at most 50 events and a description of 200 characters per endpoint.
+- Known limits: 20 slots per worker and 5 sends per organization, so four organizations with hanging receivers fill one worker: add worker replicas; a waiting delivery is looked at every five minutes, so a backlog of 30,000 writes about 100 job rows per second until it is sent; internal services on public addresses are reachable; event data also stays in `job_outbox` for 7 days and in a failed fan-out job for 14 days; an endpoint outlives the person who added it, who is named only in the audit log.
+- "A long delete can hold up sends" is replaced by what holds after this task.
+
+Done when: behaviors pass on Postgres and Redis, ADR-106 is up to date, `npm run verify` is green.
+
+How to verify yourself: insert 1,000 due `webhooks.deliver` rows in `job_outbox`, ask for a password reset and see the mail in mailpit at once.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
 ## T10. Versions, `gatoFormat`, release note, reviews, PR to `main`
 
 **Branch:** `chore/webhooks-t10-release` · Depends on: T0 to T9 · Status: todo · Who: junior with senior review · Estimate: 0.5 day

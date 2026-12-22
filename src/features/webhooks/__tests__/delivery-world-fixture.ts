@@ -45,6 +45,7 @@ export interface DeliveryHarness {
   store: string;
   reset(): Promise<void>;
   isBlocked(): Promise<boolean>;
+  mostDeliveriesRead(): number;
 }
 
 export async function untilBlocked(

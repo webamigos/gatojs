@@ -139,14 +139,18 @@ import {
   BODY_OF_EVENT,
   deliveriesOf,
   ENDPOINT_A,
+  ENDPOINT_C,
   EVENT_ID,
   ORG_A,
+  ORG_B,
   resetDeliveryWorld,
   seedWebhookEndpoint,
+  seedWebhookEvent,
 } from "../../__tests__/delivery-world-fixture";
 
 const FAN_OUT = "webhooks.fan-out";
 const DELIVER = "webhooks.deliver";
+const EVENT_OF_B = "0190a000-0000-7000-8000-000000000002";
 const LONG_AGO = new Date("2026-01-01T00:00:00.000Z");
 const WAIT = { timeout: 10_000, interval: 50 };
 const emitProbeEvent = emitEvent as unknown as (
@@ -190,6 +194,7 @@ describe.skipIf(!redisUrl)(
   () => {
     const received: Received[] = [];
     const failures: JobsFailedPayload[] = [];
+    const hanging: http.ServerResponse[] = [];
     let receiver: http.Server;
     let prefix: string;
     let producer: Redis;
@@ -233,7 +238,12 @@ describe.skipIf(!redisUrl)(
           REDIS_PASSWORD: undefined,
         }),
         prefix,
-        concurrency: { [FAN_OUT]: 5, [DELIVER]: 10 },
+        concurrency: Object.fromEntries(
+          jobs.map(({ name, definition }) => [
+            name,
+            definition.concurrency ?? 1,
+          ]),
+        ),
         reporter: createFailedReporter({
           emit: async (_origin, payload) => {
             failures.push(payload);
@@ -253,6 +263,10 @@ describe.skipIf(!redisUrl)(
             headers: request.headers as Received["headers"],
             body: Buffer.concat(chunks).toString("utf8"),
           });
+          if (request.url === "/hang") {
+            hanging.push(response);
+            return;
+          }
           response.writeHead(204).end();
         });
       });
@@ -267,6 +281,7 @@ describe.skipIf(!redisUrl)(
       await resetDeliveryWorld(postgresHarness);
       received.length = 0;
       failures.length = 0;
+      hanging.length = 0;
       sends.count = 0;
       broken.fanOut = false;
       stopped = false;
@@ -292,6 +307,71 @@ describe.skipIf(!redisUrl)(
       await new Promise((resolve) => receiver.close(resolve));
       await prisma.$executeRawUnsafe("DELETE FROM job_outbox");
       await prisma.$disconnect();
+    });
+
+    it("a receiver of B is called while five sends of A hang and fifteen more are due", async () => {
+      await seedWebhookEndpoint({
+        url: "https://hooks.example.com/hang",
+        createdAt: LONG_AGO,
+      });
+      await seedWebhookEndpoint({
+        id: ENDPOINT_C,
+        organizationId: ORG_B,
+        createdAt: LONG_AGO,
+      });
+      await seedWebhookEvent();
+      await seedWebhookEvent({ id: EVENT_OF_B, organizationId: ORG_B });
+      const due = await prisma.webhookDelivery.createManyAndReturn({
+        data: [
+          ...Array.from({ length: 20 }, (_unused, sequence) => ({
+            organizationId: ORG_A,
+            endpointId: ENDPOINT_A,
+            eventId: EVENT_ID,
+            sequence,
+            nextAttemptAt: LONG_AGO,
+          })),
+          {
+            organizationId: ORG_B,
+            endpointId: ENDPOINT_C,
+            eventId: EVENT_OF_B,
+            nextAttemptAt: LONG_AGO,
+          },
+        ],
+        select: { id: true, organizationId: true },
+      });
+      for (const { id, organizationId } of due) {
+        await enqueueJob(
+          { organizationId, actorUserId: null, serviceMode: false },
+          DELIVER,
+          { deliveryId: id, attempt: 1 },
+          { jobKey: `${id}:1` },
+        );
+      }
+
+      await startPipeline();
+
+      await vi.waitFor(async () => {
+        expect(await deliveriesOf(ORG_B)).toMatchObject([
+          { endpointId: ENDPOINT_C, status: "succeeded", attempts: 1 },
+        ]);
+        expect(hanging).toHaveLength(5);
+      }, WAIT);
+      expect((await deliveriesOf(ORG_A)).map(({ status }) => status)).toEqual(
+        Array.from({ length: 20 }, () => "pending"),
+      );
+      expect(
+        received.filter(
+          ({ body }) => JSON.parse(body).organizationId === ORG_B,
+        ),
+      ).toHaveLength(1);
+
+      hanging.forEach((response) => response.writeHead(204).end());
+      await vi.waitFor(async () => {
+        const succeeded = (await deliveriesOf(ORG_A)).filter(
+          ({ status }) => status === "succeeded",
+        );
+        expect(succeeded.length).toBeGreaterThanOrEqual(5);
+      }, WAIT);
     });
 
     it("an oversized event keeps the write and fails its delivery without a call", async () => {

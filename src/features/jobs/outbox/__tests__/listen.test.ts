@@ -160,6 +160,75 @@ function controlledRun() {
   };
 }
 
+interface BatchResult {
+  claimed: number;
+  dispatched: number;
+  failed: number;
+  deferred: number;
+  full: boolean;
+}
+
+const FULL: BatchResult = {
+  claimed: 100,
+  dispatched: 100,
+  failed: 0,
+  deferred: 0,
+  full: true,
+};
+const FULL_WITH_ONE_DISPATCHED: BatchResult = {
+  claimed: 100,
+  dispatched: 1,
+  failed: 99,
+  deferred: 0,
+  full: true,
+};
+const FULL_WITHOUT_DISPATCH: BatchResult = {
+  claimed: 100,
+  dispatched: 0,
+  failed: 100,
+  deferred: 0,
+  full: true,
+};
+const PARTIAL: BatchResult = {
+  claimed: 50,
+  dispatched: 50,
+  failed: 0,
+  deferred: 0,
+  full: false,
+};
+
+function controlledBatches() {
+  const pending: {
+    resolve: (result: BatchResult) => void;
+    reject: (error: Error) => void;
+  }[] = [];
+  let active = 0;
+  let maxActive = 0;
+  const run = vi.fn(async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    try {
+      return await new Promise<BatchResult>((resolve, reject) => {
+        pending.push({ resolve, reject });
+      });
+    } finally {
+      active -= 1;
+    }
+  });
+  return {
+    run,
+    maxActive: () => maxActive,
+    async end(index: number, result: BatchResult) {
+      pending[index]?.resolve(result);
+      await flush();
+    },
+    async fail(index: number, error: Error) {
+      pending[index]?.reject(error);
+      await flush();
+    },
+  };
+}
+
 async function flush(): Promise<void> {
   for (let tick = 0; tick < 20; tick += 1) {
     await Promise.resolve();
@@ -314,6 +383,136 @@ describe("coalesceWakes", () => {
 
     expect(calls).toBe(2);
     expect(loggerError.mock.calls[0]?.[0]).toBe("outbox relay batch failed");
+  });
+});
+
+describe("coalesceWakes after a full batch", () => {
+  it("goes on without a wake until a batch is not full", async () => {
+    const batches = controlledBatches();
+    const wake = coalesceWakes(batches.run);
+
+    wake();
+    await flush();
+    await batches.end(0, FULL);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+
+    await batches.end(1, FULL_WITH_ONE_DISPATCHED);
+    expect(batches.run).toHaveBeenCalledTimes(3);
+
+    await batches.end(2, PARTIAL);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(batches.run).toHaveBeenCalledTimes(3);
+    expect(batches.maxActive()).toBe(1);
+  });
+
+  it("waits for the next wake when the batch dispatched nothing", async () => {
+    const batches = controlledBatches();
+    const wake = coalesceWakes(batches.run);
+
+    wake();
+    await flush();
+    await batches.end(0, FULL_WITHOUT_DISPATCH);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(batches.run).toHaveBeenCalledTimes(1);
+
+    wake();
+    await flush();
+    expect(batches.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs once more for a wake during a full batch that dispatched nothing", async () => {
+    const batches = controlledBatches();
+    const wake = coalesceWakes(batches.run);
+
+    wake();
+    await flush();
+    wake();
+    await batches.end(0, FULL_WITHOUT_DISPATCH);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+
+    await batches.end(1, FULL_WITHOUT_DISPATCH);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not add a second follow-up for wakes during a full batch", async () => {
+    const batches = controlledBatches();
+    const wake = coalesceWakes(batches.run);
+
+    wake();
+    await flush();
+    wake();
+    wake();
+    await batches.end(0, FULL);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+
+    await batches.end(1, PARTIAL);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+    expect(batches.maxActive()).toBe(1);
+  });
+
+  it("stops at a batch that throws, logs it once and goes on at the next wake", async () => {
+    const batches = controlledBatches();
+    const wake = coalesceWakes(batches.run);
+
+    wake();
+    await flush();
+    await batches.end(0, FULL);
+    await batches.fail(1, new Error("database down"));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(batches.run).toHaveBeenCalledTimes(2);
+    expect(loggerError.mock.calls.map(([message]) => message)).toEqual([
+      "outbox relay batch failed",
+    ]);
+
+    wake();
+    await flush();
+    expect(batches.run).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("listenForOutbox closed during a batch", () => {
+  it.each([
+    ["with no other wake", 0],
+    ["with a wake that came during the batch", 1],
+  ])("starts no batch after a full one, %s", async (_label, wakes) => {
+    const factory = clientFactory();
+    const batches = controlledBatches();
+    const listener = await listenForOutbox({
+      createClient: factory.createClient,
+      onWake: batches.run,
+      pollIntervalMs: 5000,
+    });
+    client(factory, 0).notify("gato_job_outbox");
+    await flush();
+    await batches.end(0, FULL);
+    expect(batches.run).toHaveBeenCalledTimes(2);
+    for (let index = 0; index < wakes; index += 1) {
+      client(factory, 0).notify("gato_job_outbox");
+    }
+
+    const closing = listener.close();
+    await batches.end(1, FULL);
+    await closing;
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(batches.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a notification that arrives after it", async () => {
+    const factory = clientFactory();
+    const batches = controlledBatches();
+    const listener = await listenForOutbox({
+      createClient: factory.createClient,
+      onWake: batches.run,
+      pollIntervalMs: 5000,
+    });
+
+    await listener.close();
+    client(factory, 0).notify("gato_job_outbox");
+    await flush();
+
+    expect(batches.run).not.toHaveBeenCalled();
   });
 });
 

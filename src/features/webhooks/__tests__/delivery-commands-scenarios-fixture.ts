@@ -21,7 +21,6 @@ import {
   updateWebhookEndpoint,
 } from "../services/commands/endpoint-commands";
 import { deliverWebhook } from "../services/deliver";
-import { disableEndpoint } from "../services/endpoint-health";
 import {
   getWebhookDelivery,
   listWebhookDeliveries,
@@ -55,6 +54,7 @@ import {
   untilBlocked,
   type DeliveryHarness,
 } from "./delivery-world-fixture";
+import { disableAutomatically } from "./disable-endpoint-fixture";
 import { queueProbe } from "./queue-probe-fixture";
 import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
 import { signInAs, type World } from "./webhooks-world-fixture";
@@ -653,18 +653,14 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
       atTime("2026-12-19T10:00:00.000Z");
       await seedPendingDelivery();
       await signInAs(world.adam, world.orgA);
-      const disable = () =>
-        asOrganizationJob(ORG_A, () =>
-          disableEndpoint(ENDPOINT_A, "gone", organizationContext()),
-        );
       const mail = captureMail();
       try {
-        await disable();
+        await disableAutomatically("gone");
         vi.setSystemTime(new Date("2026-12-19T10:05:00.000Z"));
         expect(
           await setWebhookEndpointEnabled({ id: ENDPOINT_A, enabled: true }),
         ).toEqual({ success: true });
-        await disable();
+        await disableAutomatically("gone");
       } finally {
         mail.restore();
       }
@@ -711,12 +707,16 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
         { url: "https://new.example.com/in", enabled: true },
       ],
       [
-        "an automatic disable",
+        "a 410 that disables the endpoint",
         () =>
           asOrganizationJob(ORG_A, () =>
-            disableEndpoint(ENDPOINT_A, "gone", organizationContext()),
+            deliverWebhook(
+              { deliveryId: DELIVERY, attempt: 1 },
+              organizationContext(),
+              { fetch: fakeFetch(() => answer(410)).fetch },
+            ),
           ),
-        undefined,
+        "endpoint-disabled",
         { url: "https://hooks.example.com/in", enabled: false },
       ],
     ])(

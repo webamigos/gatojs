@@ -25,6 +25,8 @@ const LEASE_MS = 60_000;
 const DEFER_STEP_MS = 5_000;
 const MAX_DEFER_MS = 300_000;
 const BACKLOG_HORIZON_MS = 300_000;
+const MAX_COUNTED_BACKLOG =
+  (MAX_DEFER_MS / DEFER_STEP_MS) * MAX_CONCURRENT_SENDS_PER_ORGANIZATION;
 
 export interface ClaimedAttempt extends DeliverPayload {
   organizationId: string;
@@ -75,12 +77,13 @@ async function messageOf(
 }
 
 async function hasFreeSendSlot(
-  tx: WebhookTransaction,
+  tx: Pick<WebhookTransaction, "webhookDelivery">,
   organizationId: string,
   now: Date,
 ): Promise<boolean> {
   const liveLeases = await tx.webhookDelivery.count({
     where: { organizationId, claimedUntil: { gte: now } },
+    take: MAX_CONCURRENT_SENDS_PER_ORGANIZATION,
   });
   return liveLeases < MAX_CONCURRENT_SENDS_PER_ORGANIZATION;
 }
@@ -161,6 +164,7 @@ function countWaiting({
       organizationId,
       nextAttemptAt: { lte: horizon },
     },
+    take: MAX_COUNTED_BACKLOG,
   });
 }
 
@@ -193,12 +197,12 @@ async function defer(
   return "deferred";
 }
 
-async function claimOrRefuse(
+type SendableAttempt = Omit<ClaimedAttempt, "claimToken">;
+
+async function prepareAttempt(
   open: OpenAttempt,
-  ctx: OrganizationJobContext,
-  io: ClaimIo,
-): Promise<ClaimedAttempt | UnsentOutcome> {
-  const { tx, payload, organizationId, now } = open;
+): Promise<SendableAttempt | UnsentOutcome> {
+  const { tx, payload, organizationId } = open;
   const delivery = await findDelivery(open);
   if (delivery === null) {
     return "stale";
@@ -217,23 +221,41 @@ async function claimOrRefuse(
   if (message.data === null) {
     return failAsTooLarge(open);
   }
-  if (!(await hasFreeSendSlot(tx, organizationId, now))) {
-    return defer(open, ctx, io.random);
-  }
+  return { ...payload, organizationId, endpointId, url, secrets, message };
+}
+
+async function claim(
+  open: OpenAttempt,
+  attempt: SendableAttempt,
+  io: ClaimIo,
+): Promise<ClaimedAttempt | UnsentOutcome> {
   const claimToken = io.newId();
-  const claimedUntil = new Date(now.getTime() + LEASE_MS);
+  const claimedUntil = new Date(open.now.getTime() + LEASE_MS);
   const claimed = await changeIfClaimable(open, { claimToken, claimedUntil });
-  return claimed
-    ? {
-        ...payload,
-        organizationId,
-        endpointId,
-        claimToken,
-        url,
-        secrets,
-        message,
-      }
-    : "stale";
+  return claimed ? { ...attempt, claimToken } : "stale";
+}
+
+async function deferOrRefuse(
+  open: OpenAttempt,
+  ctx: OrganizationJobContext,
+  io: ClaimIo,
+): Promise<UnsentOutcome> {
+  const attempt = await prepareAttempt(open);
+  return typeof attempt === "string" ? attempt : defer(open, ctx, io.random);
+}
+
+async function claimOrRefuse(
+  open: OpenAttempt,
+  ctx: OrganizationJobContext,
+  io: ClaimIo,
+): Promise<ClaimedAttempt | UnsentOutcome> {
+  const attempt = await prepareAttempt(open);
+  if (typeof attempt === "string") {
+    return attempt;
+  }
+  return (await hasFreeSendSlot(open.tx, open.organizationId, open.now))
+    ? claim(open, attempt, io)
+    : defer(open, ctx, io.random);
 }
 
 export async function claimAttempt(
@@ -242,9 +264,19 @@ export async function claimAttempt(
   io: ClaimIo,
 ): Promise<ClaimedAttempt | UnsentOutcome> {
   const { organizationId } = ctx;
+  // WHY: without this look first, a backlog of one organization waits for its lock in the job
+  // slots that all organizations share. The look under the lock keeps the limit.
+  if (!(await hasFreeSendSlot(prisma, organizationId, io.now()))) {
+    return prisma.$transaction((tx) =>
+      deferOrRefuse({ tx, payload, organizationId, now: io.now() }, ctx, io),
+    );
+  }
   return prisma.$transaction(async (tx) => {
     await lockForOrganization(tx, organizationId, SEND_LOCK);
-    const open = { tx, payload, organizationId, now: io.now() };
-    return claimOrRefuse(open, ctx, io);
+    return claimOrRefuse(
+      { tx, payload, organizationId, now: io.now() },
+      ctx,
+      io,
+    );
   });
 }
