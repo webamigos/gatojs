@@ -317,6 +317,30 @@ describe("createWebhookEndpoint", () => {
       "webhooks.failed",
       "The webhook change could not be saved.",
     ],
+    [
+      "a blank description",
+      { ...INPUT, description: "   " },
+      "webhooks.failed",
+      "The webhook change could not be saved.",
+    ],
+    [
+      "a private address before an empty event list",
+      { ...INPUT, url: "https://10.0.0.5/in", events: [] },
+      "webhooks.invalid-url",
+      "Enter an https:// address of a public server.",
+    ],
+    [
+      "a private address before an unknown event",
+      { ...INPUT, url: "https://10.0.0.5/in", events: ["users.banned"] },
+      "webhooks.invalid-url",
+      "Enter an https:// address of a public server.",
+    ],
+    [
+      "an unknown event before a blank description",
+      { ...INPUT, description: "   ", events: ["users.banned"] },
+      "webhooks.unknown-event",
+      "Choose events from the list.",
+    ],
   ])("refuses %s", async (_label, input, code, error) => {
     await signInAs(world.alice, world.orgA);
 
@@ -394,6 +418,72 @@ describe("updateWebhookEndpoint", () => {
       entityType: "webhook_endpoint",
       entityId: id,
     });
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["description"],
+    });
+    expect(webhooksProbe.audits[0]?.oldData).toBeUndefined();
+  });
+
+  it("audits a changed address with the old and the new host only", async () => {
+    const { id } = await createdByOwner();
+
+    expect(
+      await updateWebhookEndpoint({
+        id,
+        url: "https://other.example.com/in?token=abc",
+      }),
+    ).toEqual({ success: true });
+
+    expect(webhooksProbe.audits).toHaveLength(1);
+    const audit = webhooksProbe.audits[0];
+    expect(audit).toMatchObject({
+      action: "webhook.endpoint_updated",
+      entityType: "webhook_endpoint",
+      entityId: id,
+    });
+    const withoutRandomIds = JSON.stringify({
+      ...audit,
+      entityId: null,
+      organizationId: null,
+      actorUserId: null,
+    });
+    expect(withoutRandomIds).not.toContain("/in");
+    expect(withoutRandomIds).not.toContain("abc");
+    expect(audit?.oldData).toEqual({ host: "hooks.example.com" });
+    expect(audit?.newData).toEqual({
+      changed: ["url"],
+      host: "other.example.com",
+    });
+  });
+
+  it.each([
+    ["the same address", { url: "https://seeded.example.com/in" }],
+    ["the same description", { description: "Seeded" }],
+    [
+      "the same events in another order",
+      { events: ["users.invited", "organizations.member-added"] },
+    ],
+    [
+      "every value the same",
+      {
+        url: "https://seeded.example.com/in",
+        description: "Seeded",
+        events: ["organizations.member-added", "users.invited"],
+      },
+    ],
+  ])("accepts %s without a trace", async (_label, change) => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      events: ["organizations.member-added", "users.invited"],
+    });
+    const before = await endpointRow(id, world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await updateWebhookEndpoint({ id, ...change })).toEqual({
+      success: true,
+    });
+
+    expect(await endpointRow(id, world.orgA.id)).toEqual(before);
+    expectNoTrace();
   });
 
   it("changes the address and the events without putting the URL in the event", async () => {
@@ -438,6 +528,12 @@ describe("updateWebhookEndpoint", () => {
     ],
     ["no events", { events: [] }, "webhooks.no-events"],
     ["an empty description", { description: "" }, "webhooks.failed"],
+    ["a blank description", { description: "   " }, "webhooks.failed"],
+    [
+      "a private address before an empty event list",
+      { url: "https://10.0.0.5/in", events: [] },
+      "webhooks.invalid-url",
+    ],
   ])("refuses %s and keeps the row", async (_label, change, code) => {
     const { id } = await createdByOwner();
     const before = await endpointRow(id, world.orgA.id);
@@ -510,6 +606,44 @@ describe("setWebhookEndpointEnabled", () => {
       action: "webhook.endpoint_enabled",
       entityId: id,
     });
+  });
+
+  it("disabling a disabled endpoint keeps its reason and leaves no trace", async () => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      enabled: false,
+      disabledReason: "failures",
+      disabledAt: new Date("2026-12-18T10:00:00.000Z"),
+      consecutiveFailures: 25,
+    });
+    const before = await endpointRow(id, world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await setWebhookEndpointEnabled({ id, enabled: false })).toEqual({
+      success: true,
+    });
+
+    const after = await endpointRow(id, world.orgA.id);
+    expect(after.disabledReason).toBe("failures");
+    expect(after).toEqual(before);
+    expectNoTrace();
+  });
+
+  it("enabling an enabled endpoint keeps its failure counter and leaves no trace", async () => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      consecutiveFailures: 3,
+      firstFailureAt: new Date("2026-12-18T10:00:00.000Z"),
+    });
+    const before = await endpointRow(id, world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await setWebhookEndpointEnabled({ id, enabled: true })).toEqual({
+      success: true,
+    });
+
+    const after = await endpointRow(id, world.orgA.id);
+    expect(after.consecutiveFailures).toBe(3);
+    expect(after).toEqual(before);
+    expectNoTrace();
   });
 
   it("disabling leaves a pending delivery and its claim as they are", async () => {
@@ -703,6 +837,10 @@ describe("deleteWebhookEndpoint", () => {
       action: "webhook.endpoint_deleted",
       entityType: "webhook_endpoint",
       entityId: id,
+    });
+    expect(webhooksProbe.audits[0]?.oldData).toEqual({
+      host: "hooks.example.com",
+      events: ["organizations.member-added"],
     });
   });
 

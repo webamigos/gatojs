@@ -186,6 +186,30 @@ describe("webhook endpoint queries", () => {
     ]);
   });
 
+  it("list returns the newest endpoint first", async () => {
+    await seedEndpoint(world.orgA.id, {
+      description: "Middle",
+      createdAt: new Date("2026-12-18T09:00:00.000Z"),
+    });
+    await seedEndpoint(world.orgA.id, {
+      description: "Newest",
+      createdAt: new Date("2026-12-19T09:00:00.000Z"),
+    });
+    await seedEndpoint(world.orgA.id, {
+      description: "Oldest",
+      createdAt: new Date("2026-12-17T09:00:00.000Z"),
+    });
+    await signInAs(world.alice, world.orgA);
+
+    const endpoints = await listWebhookEndpoints();
+
+    expect(endpoints.map(({ description }) => description)).toEqual([
+      "Newest",
+      "Middle",
+      "Oldest",
+    ]);
+  });
+
   it("get returns one endpoint of the active organization without ciphertext", async () => {
     const { id } = await seedNamed(world.orgA.id, "Endpoint A");
     await signInAs(world.adam, world.orgA);

@@ -1,11 +1,13 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { OutboundPolicy } from "@/shared/lib/outbound";
 import {
   createEndpointSchema,
   deliveryIdSchema,
   endpointIdSchema,
   endpointUrlSchema,
+  invalidEndpointCode,
   updateEndpointSchema,
 } from "../webhook.schemas";
 
@@ -182,4 +184,29 @@ describe("endpointIdSchema and deliveryIdSchema", () => {
       expect(accepts(deliveryIdSchema, input)).toBe(false);
     },
   );
+});
+
+describe("invalidEndpointCode", () => {
+  function errorWith(...messages: string[]): z.ZodError {
+    return new z.ZodError(
+      messages.map((message) => ({
+        code: "custom",
+        path: [],
+        message,
+        input: undefined,
+      })),
+    );
+  }
+
+  it.each([
+    [["webhooks.no-events", "webhooks.invalid-url"], "webhooks.invalid-url"],
+    [
+      ["webhooks.unknown-event", "webhooks.host-not-allowed"],
+      "webhooks.host-not-allowed",
+    ],
+    [["Too small", "webhooks.unknown-event"], "webhooks.unknown-event"],
+    [["Too small"], "webhooks.failed"],
+  ])("turns the problems %j into %s", (messages, code) => {
+    expect(invalidEndpointCode(errorWith(...messages))).toBe(code);
+  });
 });
