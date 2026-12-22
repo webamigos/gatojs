@@ -1,6 +1,6 @@
 # ADR-101: User-level facts are user-scoped events and account audit rows, and self-service writes are self commands
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-22
 **Decided by:** the owner (spec decisions D1 to D19 of 2026-12-17), drafted by an agent
 
