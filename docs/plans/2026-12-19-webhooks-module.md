@@ -218,15 +218,15 @@ Seams:
 
 - `src/shared/lib/events/define-events.ts`: `DomainEvent` gains `readonly id: string` and `readonly occurredAt: string` (ISO 8601 with milliseconds and `Z`).
 - `src/shared/lib/events/event-bus.ts`: `EventBusInput` gains `newId?: () => string` and `now?: () => Date` (defaults `newId` from `@/shared/lib/ids` and `() => new Date()`); `emit` sets both on the frozen envelope after the payload parse, for organization and user events; `defaultJobKey` is unchanged for organization events, and for user events it hashes `event.id` in place of the per-emit `randomUUID()` of user events decision 12 (same behavior: one job per emit). The transactional path of user events T1b (`emit(..., { tx })` and its `afterCommit`) reuses the same envelope, so the queued and the plain subscribers see the same `id`.
-- `src/shared/lib/devtools/kinds.ts`: `EventEntryData` gains `id: string | null` (`null` for rejected emits).
+- `src/shared/lib/devtools/kinds.ts`: `EventEntryData` gains `id: string | null` (`null` for emits rejected before an envelope exists; `depth-exceeded` keeps its id).
 - Tests that build envelopes by hand (`src/shared/lib/events/__tests__/`, audit subscriber tests) get the two fields; no behavior of an existing subscriber changes.
 
 ### Behaviors
 
-1. A bus built with `newId: () => "0190a000-0000-7000-8000-000000000001"` and `now: () => new Date("2026-12-19T10:00:00.000Z")`; `emit({ organizationId: "org-1", actorUserId: "u-1" }, "organizations.timezone-changed", { previous: null, timezone: "Europe/Warsaw" })` -> the subscriber receives `{ id: "0190a000-0000-7000-8000-000000000001", occurredAt: "2026-12-19T10:00:00.000Z", name: "organizations.timezone-changed", organizationId: "org-1", actorUserId: "u-1", serviceMode: false, impersonatedBy: null, payload: { previous: null, timezone: "Europe/Warsaw" } }`, frozen.
+1. A bus built with `newId: () => "0190a000-0000-7000-8000-000000000001"` and `now: () => new Date("2026-12-19T10:00:00.000Z")`; `emit({ organizationId: "org-1", actorUserId: "u-1" }, "organizations.timezone-changed", { previous: null, timezone: "Europe/Warsaw" })` -> the subscriber receives `{ id: "0190a000-0000-7000-8000-000000000001", occurredAt: "2026-12-19T10:00:00.000Z", name: "organizations.timezone-changed", scope: "organization", organizationId: "org-1", actorUserId: "u-1", serviceMode: false, impersonatedBy: null, payload: { previous: null, timezone: "Europe/Warsaw" } }`, frozen.
 2. Two emits with the same origin and payload on a bus with the real `newId` -> two different `id` values, both matching `/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/`.
 3. A queued subscriber without `jobKey` receives two emits with an identical payload -> `enqueueJob` called twice with the **same** `jobKey` (unchanged deduplication); a queued subscriber with `jobKey: (event) => event.id` -> two different keys. A user event emitted twice with the same payload -> two different default keys (user events decision 12 still holds).
-4. An emit with an invalid payload -> the dev console entry has `id: null` and `rejected: "invalid-payload"`; a successful emit -> `id` equals the envelope id.
+4. An emit rejected with `"unknown-event"`, `"scope-mismatch"` or `"invalid-payload"` -> the dev console entry has `id: null` and that `rejected` value; an emit over the depth limit (`rejected: "depth-exceeded"`) already has an envelope -> its entry keeps that envelope's `id`; a successful emit -> `id` equals the envelope id.
 5. A subscriber that tries `event.id = "x"` in strict mode -> throws `TypeError`; the next subscriber sees the original id.
 6. `emit(origin, "api-keys.created", payload, { tx: "tx-1" })` with one queued and one plain subscriber, then `afterCommit()` -> the queued payload function and the plain subscriber see the same `event.id`.
 
@@ -234,7 +234,7 @@ Seams:
 
 - `id` or `occurredAt` missing from the envelope -> behavior 1.
 - One id per bus instead of per emit -> behavior 2.
-- `defaultJobKey` switched to the event id -> behavior 3.
+- `defaultJobKey` of an organization event switched to the event id -> behavior 3 (a user event hashes `event.id` by design).
 - Envelope not frozen after adding fields -> behavior 5.
 - A second id minted in `afterCommit` -> behavior 6.
 

@@ -1,11 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
 import { jobOrigin } from "@/shared/lib/jobs/origin";
 import type { EventEntryData } from "@/shared/lib/devtools/kinds";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { snapshot, summarizeThrown } from "@/shared/lib/devtools/safe-copy";
+import { newId } from "@/shared/lib/ids";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleEntry } from "@/shared/lib/modules/gato-config";
 import {
@@ -28,6 +29,8 @@ export interface EventBusInput {
   events: readonly ModuleEntry<EventMap>[];
   subscribers: readonly ModuleEntry<LooseSubscriberMap>[];
   enqueueJob?: EnqueueJob;
+  newId?: () => string;
+  now?: () => Date;
 }
 
 export interface EmitOptions {
@@ -211,6 +214,7 @@ interface EventIdentity {
 }
 
 interface EmittedEvent {
+  id: string | null;
   identity: EventIdentity;
   name: string;
   payload: unknown;
@@ -220,7 +224,6 @@ interface EmittedEvent {
 interface Delivery {
   event: AnyDomainEvent;
   emitted: EmittedEvent;
-  emitId: string;
   tx: unknown;
   delivered: SubscriberRecord[];
 }
@@ -231,6 +234,7 @@ function recordEvent(
   subscribers: readonly SubscriberRecord[],
 ): void {
   devtoolsProbe.record("event", () => ({
+    id: emitted.id,
     name: emitted.name,
     organizationId: emitted.identity.organizationId,
     actorUserId: emitted.identity.actorUserId,
@@ -262,11 +266,10 @@ function defaultJobKey(
   event: AnyDomainEvent,
   subscriber: QueuedSubscriber,
   payload: unknown,
-  emitId: string,
 ): string {
   // WHY: a finished job keeps its id, so a second identical change of a person would be
   // dropped if the key of a user event were built from the payload.
-  const discriminator = event.scope === "user" ? emitId : canonical(payload);
+  const discriminator = event.scope === "user" ? event.id : canonical(payload);
   return createHash("sha256")
     .update(JSON.stringify([event.name, subscriber.id, discriminator]))
     .digest("hex");
@@ -275,7 +278,7 @@ function defaultJobKey(
 async function deliverQueued(
   enqueueJob: EnqueueJob | undefined,
   subscriber: QueuedSubscriber,
-  { event, emitId, tx }: Delivery,
+  { event, tx }: Delivery,
 ): Promise<void> {
   if (enqueueJob === undefined) {
     throw new EventError(
@@ -286,8 +289,7 @@ async function deliverQueued(
   const jobPayload = payload(event);
   await enqueueJob(jobOrigin(event), job, jobPayload, {
     ...(tx === undefined ? {} : { tx }),
-    jobKey:
-      jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload, emitId),
+    jobKey: jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload),
   });
 }
 
@@ -304,11 +306,14 @@ function scopeMismatch(name: string, scope: EventScope): EventError {
 }
 
 function envelope(
+  { id, occurredAt }: Pick<AnyDomainEvent, "id" | "occurredAt">,
   origin: EventOrigin,
   name: string,
   data: unknown,
 ): AnyDomainEvent {
   const common = {
+    id,
+    occurredAt,
     name,
     actorUserId: origin.actorUserId,
     impersonatedBy: origin.impersonatedBy ?? null,
@@ -342,13 +347,17 @@ function logSubject(
 function acceptedPayload(
   schemas: ReadonlyMap<string, EventSchema>,
   origin: EventOrigin,
-  { name, payload, depth }: Omit<EmittedEvent, "identity">,
+  { name, payload, depth }: Omit<EmittedEvent, "id" | "identity">,
 ): unknown {
   const reject = (
     reason: EventEntryData["rejected"],
     error: EventError,
   ): EventError => {
-    recordEvent({ identity: origin, name, payload, depth }, reason, []);
+    recordEvent(
+      { id: null, identity: origin, name, payload, depth },
+      reason,
+      [],
+    );
     return error;
   };
   const schema = schemas.get(name);
@@ -413,6 +422,8 @@ export function createEventBus(input: EventBusInput): EventBus {
   }
   const schemas = new Map(declared.map((event) => [event.name, event.schema]));
   const subscribers = subscribersByEvent(registered);
+  const createId = input.newId ?? newId;
+  const now = input.now ?? (() => new Date());
   const depthStorage = new AsyncLocalStorage<number>();
 
   async function deliver(
@@ -493,8 +504,19 @@ export function createEventBus(input: EventBusInput): EventBus {
     async emit(origin, name, payload, options) {
       const depth = depthStorage.getStore() ?? 0;
       const data = acceptedPayload(schemas, origin, { name, payload, depth });
-      const event = envelope(origin, name, data);
-      const emitted = { identity: event, name, payload: event.payload, depth };
+      const event = envelope(
+        { id: createId(), occurredAt: now().toISOString() },
+        origin,
+        name,
+        data,
+      );
+      const emitted = {
+        id: event.id,
+        identity: event,
+        name,
+        payload: event.payload,
+        depth,
+      };
       if (depth >= MAX_EVENT_DEPTH) {
         reportDepthExceeded(emitted, event);
         return NOTHING_AFTER_COMMIT;
@@ -503,7 +525,6 @@ export function createEventBus(input: EventBusInput): EventBus {
       const delivery: Delivery = {
         event,
         emitted,
-        emitId: randomUUID(),
         tx: options?.tx,
         delivered: [],
       };
