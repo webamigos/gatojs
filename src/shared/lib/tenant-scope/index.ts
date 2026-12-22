@@ -1,3 +1,4 @@
+export { lockForOrganization } from "./organization-lock";
 export {
   currentOrganizationScope,
   runInOrganizationScope,

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@/generated/prisma/client";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
+import { isOrganizationLock } from "./organization-lock";
 import { currentOrganizationScope } from "./organization-scope";
 import {
   type ScopeDataModel,
@@ -140,7 +141,11 @@ export async function guardRawQuery<T>(
   args: unknown,
   query: (args: unknown) => Promise<T>,
 ): Promise<T> {
-  if (currentOrganizationScope() !== undefined) {
+  const organizationId = currentOrganizationScope();
+  if (
+    organizationId !== undefined &&
+    !isOrganizationLock(operation, args, organizationId)
+  ) {
     throw refusal(RAW_QUERY_MODEL, operation, "raw-query-in-job");
   }
   return query(args);
