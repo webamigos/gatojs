@@ -364,7 +364,7 @@ describe("AuditLogView: kolumna daty", () => {
 
 describe("AuditLogView: pola dat od i do", () => {
   beforeAll(() => {
-    vi.stubEnv("TZ", "Europe/Warsaw");
+    vi.stubEnv("TZ", "America/Los_Angeles");
   });
 
   afterAll(() => {
@@ -377,8 +377,8 @@ describe("AuditLogView: pola dat od i do", () => {
     render(
       filterTree({
         ...FILTERS,
-        from: new Date(2026, 9, 29, 0, 0, 0, 0),
-        to: new Date(2026, 9, 30, 23, 59, 59, 999),
+        from: "2026-10-29",
+        to: "2026-10-30",
       }),
     );
 

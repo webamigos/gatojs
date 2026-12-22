@@ -6,7 +6,7 @@ const DEFAULTS = { page: 1, pageSize: 25, tab: "organization" };
 const SUBJECT_ID = "01a27925-0900-7000-8000-000000000000";
 
 beforeAll(() => {
-  vi.stubEnv("TZ", "Europe/Warsaw");
+  vi.stubEnv("TZ", "Pacific/Apia");
 });
 
 afterAll(() => {
@@ -38,9 +38,37 @@ describe("accountAuditLogFiltersSchema", () => {
       pageSize: 50,
       action: "user.role_changed",
       subjectUserId: SUBJECT_ID,
-      from: new Date("2026-10-28T23:00:00.000Z"),
-      to: new Date("2026-10-30T22:59:59.999Z"),
+      from: "2026-10-29",
+      to: "2026-10-30",
     });
+  });
+
+  it("keeps a day the server's own timezone skipped", () => {
+    expect(new Date(2011, 11, 30).getDate()).toBe(31);
+    expect(
+      accountAuditLogFiltersSchema.parse({
+        from: "2011-12-30",
+        to: "2011-12-30",
+      }),
+    ).toEqual({ ...DEFAULTS, from: "2011-12-30", to: "2011-12-30" });
+  });
+
+  it("keeps a start later than the end as given", () => {
+    expect(
+      accountAuditLogFiltersSchema.parse({
+        from: "2026-12-18",
+        to: "2026-12-17",
+      }),
+    ).toEqual({ ...DEFAULTS, from: "2026-12-18", to: "2026-12-17" });
+  });
+
+  it("keeps the valid day next to an invalid one", () => {
+    expect(
+      accountAuditLogFiltersSchema.parse({
+        from: "2026-02-30",
+        to: "2026-12-17",
+      }),
+    ).toEqual({ ...DEFAULTS, to: "2026-12-17" });
   });
 
   it.each([["members"], ["ACCOUNTS"], [""], [["accounts"]], [1], [null]])(
@@ -105,14 +133,20 @@ describe("accountAuditLogFiltersSchema", () => {
     },
   );
 
-  it.each([["abc"], ["2026-02-30"], ["2026-10-29T10:00:00Z"], [20261029]])(
-    "drops the malformed date %j",
-    (date) => {
-      expect(
-        accountAuditLogFiltersSchema.parse({ from: date, to: date }),
-      ).toEqual(DEFAULTS);
-    },
-  );
+  it.each([
+    ["abc"],
+    [""],
+    ["2026-02-30"],
+    ["2026-13-01"],
+    ["2026-10-29T10:00:00Z"],
+    [" 2026-10-29 "],
+    [["2026-10-29"]],
+    [20261029],
+  ])("drops the malformed date %j", (date) => {
+    expect(
+      accountAuditLogFiltersSchema.parse({ from: date, to: date }),
+    ).toEqual(DEFAULTS);
+  });
 
   it.each([
     ["10", 10],

@@ -1,0 +1,70 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { createAccountRow } = vi.hoisted(() => ({ createAccountRow: vi.fn() }));
+
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: { accountAuditLog: { create: createAccountRow } },
+}));
+
+import {
+  ACCOUNT_AUDIT_ACTIONS,
+  ACCOUNT_ONLY_AUDIT_ACTIONS,
+} from "../../contracts/account-audit-log.types";
+import { accountAuditSubscribers } from "../account-audit-subscribers";
+
+const EIGHT_ACTIONS = [
+  "account.password_changed",
+  "account.profile_updated",
+  "user.password_reset_sent",
+  "user.removed",
+  "user.role_changed",
+  "user.sessions_revoked",
+  "user.suspended",
+  "user.unsuspended",
+];
+
+interface RunnableSubscriber {
+  run: (event: unknown) => Promise<void>;
+}
+
+async function actionsWrittenBySubscribers(): Promise<string[]> {
+  for (const [name, subscriber] of Object.entries(accountAuditSubscribers)) {
+    await (subscriber as unknown as RunnableSubscriber).run({
+      name,
+      scope: "user",
+      organizationId: null,
+      serviceMode: false,
+      actorUserId: "a-1",
+      impersonatedBy: null,
+      payload: { userId: "u-1" },
+    });
+  }
+  return createAccountRow.mock.calls.map(([row]) => row.data.action);
+}
+
+beforeEach(() => {
+  createAccountRow.mockReset();
+  createAccountRow.mockResolvedValue(undefined);
+});
+
+describe("actions of the accounts tab", () => {
+  it("are exactly the eight account actions", () => {
+    expect(ACCOUNT_AUDIT_ACTIONS.toSorted()).toEqual(EIGHT_ACTIONS);
+  });
+
+  it("leave three that an organization's log never has", () => {
+    expect(ACCOUNT_ONLY_AUDIT_ACTIONS.toSorted()).toEqual([
+      "account.password_changed",
+      "account.profile_updated",
+      "user.role_changed",
+    ]);
+  });
+
+  it("include every action an account audit subscriber writes", async () => {
+    const written = await actionsWrittenBySubscribers();
+
+    expect(written.toSorted()).toEqual(EIGHT_ACTIONS);
+    expect(ACCOUNT_AUDIT_ACTIONS).toEqual(expect.arrayContaining(written));
+  });
+});

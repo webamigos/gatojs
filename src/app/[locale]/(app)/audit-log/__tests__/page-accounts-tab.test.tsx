@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
@@ -129,8 +129,9 @@ function signIn(input: {
   role: string;
   memberRole: string | null;
   organizationId?: string | null;
+  timezone?: string | null;
 }) {
-  const { role, memberRole, organizationId = ORG_ID } = input;
+  const { role, memberRole, organizationId = ORG_ID, timezone = null } = input;
   currentSession.value = {
     user: { id: VIEWER_ID, role },
     session: { id: "session-1", activeOrganizationId: organizationId },
@@ -138,7 +139,7 @@ function signIn(input: {
   mockPrisma.member.findFirst.mockResolvedValue(
     memberRole === null
       ? null
-      : { role: memberRole, organization: { timezone: null } },
+      : { role: memberRole, organization: { timezone } },
   );
 }
 
@@ -311,5 +312,72 @@ describe("/audit-log for everyone else", () => {
       "NEXT_REDIRECT /sign-in",
     );
     expectNoAccountRead();
+  });
+});
+
+describe("/audit-log day filters", () => {
+  const WARSAW_DAY = {
+    gte: new Date("2026-12-17T23:00:00.000Z"),
+    lt: new Date("2026-12-18T23:00:00.000Z"),
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("TZ", "UTC");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("the accounts tab reads the day of the active organization's timezone and shows it in the fields", async () => {
+    signIn({
+      role: "admin",
+      memberRole: "member",
+      timezone: "Europe/Warsaw",
+    });
+
+    await renderPage("tab=accounts&from=2026-12-18&to=2026-12-18");
+
+    const day = { where: { createdAt: WARSAW_DAY } };
+    expect(
+      mockPrisma.accountAuditLog.findMany.mock.lastCall?.[0],
+    ).toMatchObject(day);
+    expect(mockPrisma.accountAuditLog.count.mock.lastCall?.[0]).toMatchObject(
+      day,
+    );
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-18");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-18");
+  });
+
+  it("the accounts tab in service mode uses the timezone of the entered organization", async () => {
+    signIn({ role: "superadmin", memberRole: null });
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      timezone: "America/Los_Angeles",
+    });
+
+    await renderPage("tab=accounts&from=2026-12-18&to=2026-12-18");
+
+    expect(
+      mockPrisma.accountAuditLog.findMany.mock.lastCall?.[0],
+    ).toMatchObject({
+      where: {
+        createdAt: {
+          gte: new Date("2026-12-18T08:00:00.000Z"),
+          lt: new Date("2026-12-19T08:00:00.000Z"),
+        },
+      },
+    });
+  });
+
+  it("the organization tab reads the same day and shows it in the fields", async () => {
+    signIn({ role: "user", memberRole: "owner", timezone: "Europe/Warsaw" });
+
+    await renderPage("from=2026-12-18&to=2026-12-18");
+
+    const day = { where: { organizationId: ORG_ID, createdAt: WARSAW_DAY } };
+    expect(mockPrisma.auditLog.findMany.mock.lastCall?.[0]).toMatchObject(day);
+    expect(mockPrisma.auditLog.count.mock.lastCall?.[0]).toMatchObject(day);
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-18");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-18");
   });
 });

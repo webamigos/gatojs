@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
@@ -168,10 +174,49 @@ describe("AccountAuditLogView rows", () => {
     (locale, subjectHeader, actorHeader) => {
       renderView([makeRow({ actor: ROOT })], { locale });
 
-      expect(cellUnder(subjectHeader)).toHaveTextContent(/^Ann$/);
+      const subject = within(cellUnder(subjectHeader));
+      expect(subject.getByText("Ann")).toBeInTheDocument();
+      expect(subject.queryByText("Root Admin")).toBeNull();
       expect(cellUnder(actorHeader)).toHaveTextContent(/^Root Admin$/);
     },
   );
+
+  it("tells two people with one name apart by the id under the name", () => {
+    renderView([
+      makeRow(),
+      makeRow({
+        id: "row-2",
+        subject: { id: "01a27925-0900-7000-8000-000000000004", name: "Ann" },
+      }),
+    ]);
+
+    const first = within(bodyRow(0)).getByText(
+      "01a27925-0900-7000-8000-000000000001",
+    );
+    const second = within(bodyRow(1)).getByText(
+      "01a27925-0900-7000-8000-000000000004",
+    );
+    expect(first).toHaveClass("font-mono");
+    expect(second).toHaveClass("font-mono");
+    expect(within(cellUnder("User")).getByText(ANN.id)).toBe(first);
+  });
+
+  it.each([
+    ["API", "API"],
+    ["SYSTEM", "System"],
+  ] as const)("marks a row of the channel %s with %s", (channel, badge) => {
+    renderView([makeRow({ channel })]);
+
+    expect(within(cellUnder("Action")).getByText(badge)).toBeInTheDocument();
+  });
+
+  it("puts no channel badge on a row made in the browser", () => {
+    renderView([makeRow({ channel: "WEB" })]);
+
+    expect(within(bodyRow()).queryByText("API")).toBeNull();
+    expect(within(bodyRow()).queryByText("System")).toBeNull();
+    expect(within(bodyRow()).queryByText("WEB")).toBeNull();
+  });
 
   it("names the system when the row has no actor", () => {
     renderView([makeRow({ actor: null })]);
@@ -195,6 +240,20 @@ describe("AccountAuditLogView rows", () => {
       within(bodyRow()).getByText("as Root Admin, by Support Admin"),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["en", "as Ann, by 01a27925-0900-7000-8000-000000000009"],
+    ["pl", "jako Ann, przez 01a27925-0900-7000-8000-000000000009"],
+  ] as const)(
+    "attributes a change by a removed impersonator to the stored id in %s: %s",
+    (locale, text) => {
+      renderView([makeRow({ impersonator: { id: SUPPORT.id, name: null } })], {
+        locale,
+      });
+
+      expect(within(bodyRow()).getByText(text)).toBeInTheDocument();
+    },
+  );
 
   it("shows no attribution without an impersonator", () => {
     renderView([makeRow()]);
@@ -259,7 +318,30 @@ describe("AccountAuditLogView details", () => {
     ]);
 
     expect(bodyRow()).toHaveTextContent("User removed");
-    expect(cellUnder("User")).toHaveTextContent(REMOVED_ID);
+    expect(cellUnder("User")).toHaveTextContent(
+      /^01a27925-0900-7000-8000-000000000002$/,
+    );
+    expect(within(bodyRow()).getAllByText(REMOVED_ID)).toHaveLength(1);
+  });
+
+  it("an empty list of changed fields shows no summary", () => {
+    renderView([makeRow({ newData: { fields: [] } })]);
+
+    expect(bodyRow()).toHaveTextContent("Profile updated");
+    expect(bodyRow()).not.toHaveTextContent("Changed fields");
+  });
+
+  it("an empty removed id is shown as a missing subject", () => {
+    renderView([
+      makeRow({
+        action: "user.removed",
+        subject: null,
+        actor: ROOT,
+        newData: { userId: "" },
+      }),
+    ]);
+
+    expect(cellUnder("User")).toHaveTextContent(/^-$/);
   });
 
   it("opens the values before and after a role change", async () => {
@@ -302,7 +384,78 @@ describe("AccountAuditLogView details", () => {
   );
 });
 
+describe("AccountAuditLogView without rows to show", () => {
+  it.each([
+    [{ action: "user.removed" }],
+    [{ subjectUserId: ANN.id }],
+    [{ from: "2026-12-17" }],
+    [{ to: "2026-12-17" }],
+  ])("the filter %j without a match says No entries", (filters) => {
+    renderView([], { filters });
+
+    expect(screen.getByText("No entries")).toBeInTheDocument();
+    expect(screen.queryByText("No account changes yet")).toBeNull();
+  });
+
+  it("a page past the end does not claim there are no changes", () => {
+    currentSearch.value = "tab=accounts&page=9";
+    renderView([], { filters: { page: 9 }, totalItems: 2 });
+
+    expect(screen.getByText("No entries")).toBeInTheDocument();
+    expect(screen.queryByText("No account changes yet")).toBeNull();
+  });
+});
+
 describe("AccountAuditLogView filters", () => {
+  it.each([
+    ["en", "Action", "All", "User removed"],
+    ["pl", "Akcja", "Wszystkie", "Użytkownik usunięty"],
+  ] as const)(
+    "names the action filter in %s: %s, with and without a chosen action",
+    (locale, name, all, chosen) => {
+      renderView([], { locale });
+      expect(screen.getByRole("combobox", { name })).toHaveTextContent(all);
+      cleanup();
+
+      renderView([], { locale, filters: { action: "user.removed" } });
+      expect(screen.getByRole("combobox", { name })).toHaveTextContent(chosen);
+    },
+  );
+
+  it("shows the filtered days in the date fields", () => {
+    currentSearch.value = "tab=accounts&from=2026-10-29&to=2026-10-30";
+    renderView([], { filters: { from: "2026-10-29", to: "2026-10-30" } });
+
+    expect(screen.getByLabelText("From")).toHaveValue("2026-10-29");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-10-30");
+  });
+
+  it("leaves the date fields empty for a refused day in the address", () => {
+    currentSearch.value = "tab=accounts&from=2026-02-30&to=2026-02-30";
+    renderView([]);
+
+    expect(screen.getByLabelText("From")).toHaveValue("");
+    expect(screen.getByLabelText("To")).toHaveValue("");
+  });
+
+  it.each([
+    [{ action: "user.removed" }],
+    [{ from: "2026-12-17" }],
+    [{ to: "2026-12-17" }],
+  ])("offers to clear the only filter %j", (filters) => {
+    renderView([], { filters });
+
+    expect(
+      screen.getByRole("button", { name: "Clear filters" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers nothing to clear without a filter", () => {
+    renderView([makeRow()], { filters: { page: 2 } });
+
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it.each([
     [
       "en",
@@ -418,6 +571,28 @@ describe("AccountAuditLogView filters", () => {
       tab: "accounts",
       action: "account.profile_updated",
       page: "2",
+    });
+  });
+
+  it("changing the page size keeps the tab and the filters and drops the page", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&action=account.profile_updated&page=2";
+    renderView([makeRow()], {
+      filters: { action: "account.profile_updated", page: 2 },
+      totalItems: 60,
+    });
+
+    await user.click(
+      screen.getByRole("combobox", { name: "Entries per page" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "50" }));
+
+    const url = pushedUrl();
+    expect(url.pathname).toBe("/audit-log");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      tab: "accounts",
+      action: "account.profile_updated",
+      pageSize: "50",
     });
   });
 });

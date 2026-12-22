@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
@@ -29,8 +29,7 @@ vi.mock("@/modules.client.generated", async () => ({
 
 import { AuditLogView } from "../audit-log-view";
 
-async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
-  const user = userEvent.setup();
+function renderView(locale: "en" | "pl", action?: string) {
   render(
     <TestIntlProvider
       locale={locale}
@@ -53,17 +52,38 @@ async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
           pageSize: 25,
           sortBy: "createdAt",
           sortDir: "desc",
+          action,
         }}
         actors={[]}
       />
     </TestIntlProvider>,
   );
+}
+
+async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
+  const user = userEvent.setup();
+  renderView(locale);
   await user.click(screen.getByRole("combobox"));
   const options = await screen.findAllByRole("option");
   return options.map((option) => option.textContent ?? "");
 }
 
 describe("action filter of the organization tab", () => {
+  it.each([
+    ["en", "Action", "All", "Member invited"],
+    ["pl", "Akcja", "Wszystkie", "Zaproszenie członka"],
+  ] as const)(
+    "is named in %s: %s, with and without a chosen action",
+    (locale, name, all, chosen) => {
+      renderView(locale);
+      expect(screen.getByRole("combobox", { name })).toHaveTextContent(all);
+      cleanup();
+
+      renderView(locale, "member.invited");
+      expect(screen.getByRole("combobox", { name })).toHaveTextContent(chosen);
+    },
+  );
+
   it("offers only the actions an organization row can have, in English", async () => {
     const options = await openActionFilter("en");
 

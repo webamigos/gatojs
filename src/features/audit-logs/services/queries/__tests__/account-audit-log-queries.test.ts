@@ -50,16 +50,18 @@ describe("listAccountAuditLogsQuery access", () => {
     async (role) => {
       signIn(role);
 
-      await expect(listAccountAuditLogsQuery({})).resolves.toBeNull();
+      await expect(
+        listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+      ).resolves.toBeNull();
 
       expectNoDatabaseAccess();
     },
   );
 
   it("redirects to the sign-in page without a session, before any database access", async () => {
-    await expect(listAccountAuditLogsQuery({})).rejects.toThrow(
-      "NEXT_REDIRECT",
-    );
+    await expect(
+      listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+    ).rejects.toThrow("NEXT_REDIRECT");
 
     expect(mockRedirect).toHaveBeenCalledWith({
       href: "/sign-in",
@@ -73,7 +75,9 @@ describe("listAccountAuditLogsQuery access", () => {
     async (role) => {
       signIn(role);
 
-      await expect(listAccountAuditLogsQuery({})).resolves.toEqual({
+      await expect(
+        listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+      ).resolves.toEqual({
         items: [],
         totalItems: 0,
         totalPages: 0,
@@ -87,6 +91,19 @@ describe("listAccountAuditLogsQuery access", () => {
     signIn("admin");
     mockPrisma.accountAuditLog.findMany.mockRejectedValue(new Error("db down"));
 
-    await expect(listAccountAuditLogsQuery({})).rejects.toThrow("db down");
+    await expect(
+      listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+    ).rejects.toThrow("db down");
+  });
+
+  it("filters by days without an active organization", async () => {
+    signIn("admin");
+
+    await expect(
+      listAccountAuditLogsQuery(
+        { from: "2026-12-18", to: "2026-12-18" },
+        "Europe/Warsaw",
+      ),
+    ).resolves.toMatchObject({ items: [], currentPage: 1 });
   });
 });

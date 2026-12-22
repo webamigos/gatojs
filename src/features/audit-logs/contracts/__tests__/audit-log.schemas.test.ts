@@ -171,49 +171,48 @@ describe("auditLogFiltersSchema: górna granica page", () => {
   });
 });
 
-describe("auditLogFiltersSchema: daty w strefie czasowej procesu", () => {
+describe("auditLogFiltersSchema: days, whatever the server's timezone", () => {
   beforeAll(() => {
-    vi.stubEnv("TZ", "Europe/Warsaw");
+    vi.stubEnv("TZ", "Pacific/Apia");
   });
 
   afterAll(() => {
     vi.unstubAllEnvs();
   });
 
-  it("strefa czasowa testu różni się od UTC", () => {
-    expect(new Date(2026, 9, 29).toISOString()).toBe(
-      "2026-10-28T23:00:00.000Z",
-    );
+  it("keeps from and to as the given calendar days", () => {
+    expect(
+      auditLogFiltersSchema.parse({ from: "2026-10-29", to: "2026-10-30" }),
+    ).toEqual({
+      page: 1,
+      pageSize: 25,
+      sortBy: "createdAt",
+      sortDir: "desc",
+      from: "2026-10-29",
+      to: "2026-10-30",
+    });
   });
 
-  it("from to północ podanego dnia w lokalnej strefie, nie w UTC", () => {
-    const parsed = auditLogFiltersSchema.parse({ from: "2026-10-29" });
+  it("keeps a day the server's own timezone skipped", () => {
+    expect(new Date(2011, 11, 30).getDate()).toBe(31);
 
-    expect(parsed.from).toBeInstanceOf(Date);
-    expect(parsed.from?.getTime()).toBe(
-      new Date(2026, 9, 29, 0, 0, 0, 0).getTime(),
-    );
-    expect(parsed.from?.toISOString()).toBe("2026-10-28T23:00:00.000Z");
-  });
-
-  it("to to ostatnia milisekunda podanego dnia w lokalnej strefie, nie w UTC", () => {
-    const parsed = auditLogFiltersSchema.parse({ to: "2026-10-29" });
-
-    expect(parsed.to).toBeInstanceOf(Date);
-    expect(parsed.to?.getTime()).toBe(
-      new Date(2026, 9, 29, 23, 59, 59, 999).getTime(),
-    );
-    expect(parsed.to?.toISOString()).toBe("2026-10-29T22:59:59.999Z");
-  });
-
-  it("from i to dla dnia w czasie letnim przesuwają się o dwie godziny względem UTC", () => {
     const parsed = auditLogFiltersSchema.parse({
-      from: "2026-07-01",
-      to: "2026-07-01",
+      from: "2011-12-30",
+      to: "2011-12-30",
     });
 
-    expect(parsed.from?.toISOString()).toBe("2026-06-30T22:00:00.000Z");
-    expect(parsed.to?.toISOString()).toBe("2026-07-01T21:59:59.999Z");
+    expect(parsed.from).toBe("2011-12-30");
+    expect(parsed.to).toBe("2011-12-30");
+  });
+
+  it("keeps a start later than the end as given", () => {
+    const parsed = auditLogFiltersSchema.parse({
+      from: "2026-12-18",
+      to: "2026-12-17",
+    });
+
+    expect(parsed.from).toBe("2026-12-18");
+    expect(parsed.to).toBe("2026-12-17");
   });
 
   it.each([

@@ -108,8 +108,8 @@ async function seedSequence(count: number, sameTime = false) {
   });
 }
 
-async function list(input: unknown) {
-  const result = await listAccountAuditLogsQuery(input);
+async function list(input: unknown, timeZone = "Europe/Warsaw") {
+  const result = await listAccountAuditLogsQuery(input, timeZone);
   if (result === null) {
     throw new Error("expected a page of account rows, got null");
   }
@@ -117,7 +117,7 @@ async function list(input: unknown) {
 }
 
 beforeAll(() => {
-  vi.stubEnv("TZ", "Europe/Warsaw");
+  vi.stubEnv("TZ", "UTC");
 });
 
 beforeEach(async () => {
@@ -156,7 +156,9 @@ describe("listAccountAuditLogsQuery on a real database", () => {
     await seedTwoRows();
     await signInAs(admin, "admin", orgA);
 
-    await expect(listAccountAuditLogsQuery({})).resolves.toEqual({
+    await expect(
+      listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+    ).resolves.toEqual({
       items: [
         {
           id: ROLE_ROW_ID,
@@ -207,7 +209,9 @@ describe("listAccountAuditLogsQuery on a real database", () => {
     const findMany = vi.spyOn(prisma.accountAuditLog, "findMany");
     const count = vi.spyOn(prisma.accountAuditLog, "count");
 
-    await expect(listAccountAuditLogsQuery({})).resolves.toBeNull();
+    await expect(
+      listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+    ).resolves.toBeNull();
 
     expect(findMany).not.toHaveBeenCalled();
     expect(count).not.toHaveBeenCalled();
@@ -218,9 +222,9 @@ describe("listAccountAuditLogsQuery on a real database", () => {
   it("redirects to /sign-in without a session", async () => {
     await seedTwoRows();
 
-    await expect(listAccountAuditLogsQuery({})).rejects.toThrow(
-      "NEXT_REDIRECT /sign-in",
-    );
+    await expect(
+      listAccountAuditLogsQuery({}, "Europe/Warsaw"),
+    ).rejects.toThrow("NEXT_REDIRECT /sign-in");
   });
 
   it("keeps account rows and organization rows apart", async () => {
@@ -271,7 +275,7 @@ describe("listAccountAuditLogsQuery people", () => {
     });
   });
 
-  it("survives an impersonator whose account is gone", async () => {
+  it("keeps the stored id of an impersonator whose account is gone", async () => {
     await seed({
       subjectUserId: ann.id,
       actorUserId: ann.id,
@@ -284,7 +288,8 @@ describe("listAccountAuditLogsQuery people", () => {
 
     expect(result.items[0]).toMatchObject({
       action: "account.profile_updated",
-      impersonator: null,
+      actor: { id: ann.id, name: "ann" },
+      impersonator: { id: UNKNOWN_USER_ID, name: null },
     });
   });
 
@@ -403,6 +408,125 @@ describe("listAccountAuditLogsQuery filters", () => {
     const result = await list({ from: "2026-10-29", to: "2026-10-29" });
 
     expect(result.items.map((row) => row.action)).toEqual(["end", "start"]);
+    expect(result.totalItems).toBe(2);
+  });
+
+  it("finds a row under the day the organization's timezone shows, not the server's", async () => {
+    await seed({
+      action: "user.removed",
+      createdAt: new Date("2026-12-17T23:30:00.000Z"),
+    });
+    await signInAs(admin, "admin", orgA);
+
+    const shownDay = await list({ from: "2026-12-18", to: "2026-12-18" });
+    const dayBefore = await list({ from: "2026-12-17", to: "2026-12-17" });
+
+    expect(shownDay.items.map((row) => row.action)).toEqual(["user.removed"]);
+    expect(shownDay.totalItems).toBe(1);
+    expect(dayBefore.items).toEqual([]);
+    expect(dayBefore.totalItems).toBe(0);
+  });
+
+  it("takes the timezone from the argument, not from the active organization", async () => {
+    await prisma.organization.update({
+      where: { id: orgA.id },
+      data: { timezone: "Asia/Tokyo" },
+    });
+    await seed({
+      action: "user.removed",
+      createdAt: new Date("2026-12-17T16:00:00.000Z"),
+    });
+    await signInAs(admin, "admin", orgA);
+
+    const inWarsaw = await list({ from: "2026-12-17", to: "2026-12-17" });
+    const inTokyo = await list(
+      { from: "2026-12-17", to: "2026-12-17" },
+      "Asia/Tokyo",
+    );
+
+    expect(inWarsaw.totalItems).toBe(1);
+    expect(inTokyo.totalItems).toBe(0);
+  });
+
+  it.each([
+    [
+      "the 23-hour day",
+      "Europe/Warsaw",
+      "2026-03-29",
+      "2026-03-28T22:59:59.999Z",
+      "2026-03-28T23:00:00.000Z",
+      "2026-03-29T21:59:59.999Z",
+      "2026-03-29T22:00:00.000Z",
+    ],
+    [
+      "the 25-hour day",
+      "Europe/Warsaw",
+      "2026-10-25",
+      "2026-10-24T21:59:59.999Z",
+      "2026-10-24T22:00:00.000Z",
+      "2026-10-25T22:59:59.999Z",
+      "2026-10-25T23:00:00.000Z",
+    ],
+    [
+      "a day west of UTC",
+      "America/Los_Angeles",
+      "2026-12-17",
+      "2026-12-17T07:59:59.999Z",
+      "2026-12-17T08:00:00.000Z",
+      "2026-12-18T07:59:59.999Z",
+      "2026-12-18T08:00:00.000Z",
+    ],
+  ])(
+    "covers %s in %s (%s) and nothing around it",
+    async (_name, timeZone, day, before, start, end, after) => {
+      await seed({ action: "before", createdAt: new Date(before) });
+      await seed({ action: "start", createdAt: new Date(start) });
+      await seed({ action: "end", createdAt: new Date(end) });
+      await seed({ action: "after", createdAt: new Date(after) });
+      await signInAs(admin, "admin", orgA);
+
+      const result = await list({ from: day, to: day }, timeZone);
+
+      expect(result.items.map((row) => row.action)).toEqual(["end", "start"]);
+      expect(result.totalItems).toBe(2);
+    },
+  );
+
+  it.each([
+    [{ from: "2026-12-18" }, ["user.role_changed"]],
+    [{ to: "2026-12-17" }, ["account.profile_updated"]],
+  ])("%j alone leaves the other side open", async (input, expected) => {
+    await seed({
+      action: "account.profile_updated",
+      createdAt: new Date("2026-12-17T22:59:59.999Z"),
+    });
+    await seed({
+      action: "user.role_changed",
+      createdAt: new Date("2026-12-17T23:00:00.000Z"),
+    });
+    await signInAs(admin, "admin", orgA);
+
+    const result = await list(input);
+
+    expect(result.items.map((row) => row.action)).toEqual(expected);
+  });
+
+  it("gives an empty list when from is later than to", async () => {
+    await seedTwoRows();
+    await signInAs(admin, "admin", orgA);
+
+    const result = await list({ from: "2026-12-18", to: "2026-12-17" });
+
+    expect(result.items).toEqual([]);
+    expect(result.totalItems).toBe(0);
+  });
+
+  it("accepts the last day of the year 9999", async () => {
+    await seedTwoRows();
+    await signInAs(admin, "admin", orgA);
+
+    const result = await list({ to: "9999-12-31" }, "America/Los_Angeles");
+
     expect(result.totalItems).toBe(2);
   });
 });
