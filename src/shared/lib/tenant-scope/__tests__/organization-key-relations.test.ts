@@ -820,3 +820,55 @@ describe("a connect to the own organization in a request", () => {
     });
   });
 });
+
+describe("a key named organizationId that points at another model", () => {
+  const profile = { id: "p-1" };
+
+  describe.each(scopes)("read in a %s", (scope) => {
+    it.each([
+      ["OrgProfile", { include: { contacts: true } }],
+      ["OrgProfile", { select: { contacts: { select: { id: true } } } }],
+      ["OrgProfile", { select: { _count: { select: { contacts: true } } } }],
+      ["OrgProfile", { include: { badge: true } }],
+      [
+        "Contact",
+        { where: own, include: { profile: { include: { contacts: true } } } },
+      ],
+    ])("is refused without a filter: %s with %j", async (model, args) => {
+      await expectRefused(scope, model, "findMany", args);
+    });
+
+    it.each([
+      ["OrgProfile", { include: { contacts: { where: own } } }],
+      [
+        "Contact",
+        {
+          where: own,
+          include: { profile: { include: { contacts: { where: own } } } },
+        },
+      ],
+    ])("runs with a pinned filter: %s with %j", async (model, args) => {
+      await expectRuns(scope, model, "findMany", args);
+    });
+  });
+
+  it.each([
+    ["OrgProfile", { where: profile, data: { contacts: { set: [] } } }],
+    ["OrgProfile", { where: profile, data: { contacts: { set: [ownRow] } } }],
+    ["OrgProfile", { where: profile, data: { badge: { connect: ownRow } } }],
+    ["OrgProfile", { where: profile, data: { badge: { create: ownRow } } }],
+    ["Badge", { where: ownRow, data: { profile: { connect: profile } } }],
+  ])(
+    "refuses a write that detaches rows in a request: %s with %j",
+    async (model, args) => {
+      await expectRefused("request", model, "update", args);
+    },
+  );
+
+  it("keeps the job rule for a list that is not the organization's", async () => {
+    await expectRuns("job", "OrgProfile", "update", {
+      where: profile,
+      data: { contacts: { set: [] } },
+    });
+  });
+});

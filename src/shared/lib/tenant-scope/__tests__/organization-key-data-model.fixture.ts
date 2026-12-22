@@ -76,6 +76,25 @@ export const KEYS_DATA_MODEL: Record<string, { fields: RuntimeField[] }> = {
       relation("favoriteOf", "Organization", "favorite"),
     ],
   },
+  OrgProfile: {
+    fields: [
+      ...strings("id"),
+      relation("contacts", "Contact", "ContactToOrgProfile"),
+      relation("badge", "Badge", "BadgeToOrgProfile"),
+    ],
+  },
+  Contact: {
+    fields: [
+      ...strings("id", "organizationId"),
+      relation("profile", "OrgProfile", "ContactToOrgProfile"),
+    ],
+  },
+  Badge: {
+    fields: [
+      ...strings("id", "organizationId"),
+      relation("profile", "OrgProfile", "BadgeToOrgProfile"),
+    ],
+  },
   Memo: {
     fields: [
       ...strings("id", "keeperId"),
@@ -235,6 +254,21 @@ const MODEL_TEXTS: readonly string[] = [
   holder         Organization? @relation("holder", fields: [holderId], references: [id])
   mainOf         Organization? @relation("mainSlot")
   favoriteOf     Organization[] @relation("favorite")
+}`,
+  `model OrgProfile {
+  id       String    @id
+  contacts Contact[]
+  badge    Badge?
+}`,
+  `model Contact {
+  id             String     @id
+  organizationId String
+  profile        OrgProfile @relation(fields: [organizationId], references: [id])
+}`,
+  `model Badge {
+  id             String     @id
+  organizationId String     @unique
+  profile        OrgProfile @relation(fields: [organizationId], references: [id])
 }`,
   `model Memo {
   id       String       @id
