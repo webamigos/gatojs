@@ -32,7 +32,8 @@
     "src/shared/lib/outbound/",
     "src/shared/lib/signing/",
     "src/features/webhooks/services/",
-    "src/features/webhooks/contracts/webhook.schemas.ts"
+    "src/features/webhooks/contracts/webhook.schemas.ts",
+    "src/features/webhooks/contracts/same-events.ts"
   ],
   "allowed": [
     {
