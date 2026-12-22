@@ -111,12 +111,14 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |  |
 | `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |  |
 | `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |  |
+| `webhooks.delivery-resent` | webhooks | experimental | An event was sent again to an endpoint; carries the id of the new delivery |  |
 | `webhooks.endpoint-created` | webhooks | experimental | A webhook endpoint was added; carries its host and events, never the full URL or the secret |  |
 | `webhooks.endpoint-deleted` | webhooks | experimental | A webhook endpoint was deleted with its delivery log |  |
 | `webhooks.endpoint-disabled` | webhooks | experimental | A webhook endpoint was disabled, by hand or after failed deliveries |  |
 | `webhooks.endpoint-enabled` | webhooks | experimental | A disabled webhook endpoint was enabled again |  |
 | `webhooks.endpoint-updated` | webhooks | experimental | The address, description or events of a webhook endpoint changed; carries the names of the changed fields |  |
 | `webhooks.secret-rotated` | webhooks | experimental | A webhook endpoint got a new signing secret; carries no secret |  |
+| `webhooks.test-sent` | webhooks | experimental | A test message was sent to an endpoint; carries the id of its delivery |  |
 
 ## Commands
 
@@ -143,7 +145,9 @@ Add `before` hooks from `command-hooks.ts`.
 | `users.unban` | users | stable | Restore a suspended user account |
 | `webhooks.create-endpoint` | webhooks | experimental | Add a webhook endpoint and return its signing secret once |
 | `webhooks.delete-endpoint` | webhooks | experimental | Delete a webhook endpoint with its delivery log |
+| `webhooks.resend-delivery` | webhooks | experimental | Send the event of a delivery to its endpoint again, with the same webhook-id |
 | `webhooks.rotate-secret` | webhooks | experimental | Replace the signing secret and return the new one once |
+| `webhooks.send-test` | webhooks | experimental | Send a test message to a webhook endpoint |
 | `webhooks.set-endpoint-enabled` | webhooks | experimental | Enable or disable a webhook endpoint |
 | `webhooks.update-endpoint` | webhooks | experimental | Change the address, description or events of a webhook endpoint |
 
@@ -190,6 +194,10 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `jobs.send-system-mail` | jobs | stable | Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail |
 | `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
 | `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |
+| `webhooks.deliver` | webhooks | experimental | Sends one signed attempt of a delivery and schedules the next one after a failure |
+| `webhooks.fan-out` | webhooks | experimental | Stores an event and creates one delivery per subscribed endpoint; 5 attempts, a failed job is kept 14 days for a retry by a global admin |
+| `webhooks.prune` | webhooks | experimental | Deletes webhook events, deliveries and attempts older than the given days and clears expired previous secrets |
+| `webhooks.recover` | webhooks | experimental | Enqueues again the pending deliveries whose attempt was lost |
 
 ## Schedules
 
@@ -201,6 +209,8 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `jobs.organization-schedules-tick-minutely` | jobs | stable | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
 | `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
+| `webhooks.prune-daily` | webhooks | experimental | Runs webhooks.prune every day at 03:45 with 30 days, enabled by default |
+| `webhooks.recover-stalled` | webhooks | experimental | Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default |
 
 ## Mail
 
@@ -224,6 +234,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |
 | `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |
 | `users.welcome-sign-in` | users | experimental | Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page |
+| `webhooks.endpoint-disabled` | webhooks | experimental | Tells the owners and admins of the organization that an endpoint was disabled automatically |
 
 ## Messages
 

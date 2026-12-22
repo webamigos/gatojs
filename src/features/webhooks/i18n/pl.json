@@ -8,6 +8,8 @@
     "limit-reached": "Organizacja może mieć najwyżej 10 endpointów.",
     "endpoint-not-found": "Nie znaleziono endpointu.",
     "rotation-pending": "Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.",
+    "delivery-not-found": "Nie znaleziono dostawy.",
+    "endpoint-disabled": "Endpoint jest wyłączony.",
     "failed": "Nie udało się zapisać zmian webhooka."
   },
   "audit": {
@@ -23,5 +25,21 @@
   },
   "permissions": {
     "manage": "Zarządzanie webhookami"
+  },
+  "emails": {
+    "endpoint-disabled": {
+      "subject": "Webhook „{description}” został wyłączony",
+      "body": "Od {days} dni nie udało się dostarczyć zdarzeń do {host}. Ostatni błąd: {error}. Sprawdź endpoint i włącz go ponownie.",
+      "body-gone": "{host} odpowiedział 410 Gone, czyli nie przyjmuje już zdarzeń. Jeśli to pomyłka, sprawdź endpoint i włącz go ponownie.",
+      "cta": "Otwórz endpoint",
+      "error-http-status": "serwer odpowiedział kodem błędu",
+      "error-redirect": "serwer odpowiedział przekierowaniem",
+      "error-timeout": "serwer nie odpowiedział na czas",
+      "error-connect": "nie udało się połączyć",
+      "error-tls": "nie udało się nawiązać bezpiecznego połączenia (TLS)",
+      "error-response-too-large": "odpowiedź była za duża",
+      "error-unreachable-address": "adres jest nieosiągalny",
+      "error-unknown": "nieznany"
+    }
   }
 }

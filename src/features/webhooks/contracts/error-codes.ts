@@ -6,6 +6,8 @@ export const WEBHOOKS_ERROR_CODES = [
   "webhooks.limit-reached",
   "webhooks.endpoint-not-found",
   "webhooks.rotation-pending",
+  "webhooks.delivery-not-found",
+  "webhooks.endpoint-disabled",
   "webhooks.failed",
 ] as const;
 

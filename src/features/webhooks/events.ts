@@ -18,4 +18,13 @@ export const events = defineEvents({
   }),
   "webhooks.secret-rotated": z.object({ endpointId: z.string() }),
   "webhooks.endpoint-deleted": z.object({ endpointId: z.string() }),
+  "webhooks.delivery-resent": z.object({
+    endpointId: z.string(),
+    deliveryId: z.string(),
+    eventId: z.string(),
+  }),
+  "webhooks.test-sent": z.object({
+    endpointId: z.string(),
+    deliveryId: z.string(),
+  }),
 });
