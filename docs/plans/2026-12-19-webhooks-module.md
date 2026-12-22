@@ -864,6 +864,7 @@ Seams:
 10. In-process subscribers of these events run after the commit, never inside the transaction.
 11. The member events of a removal have `serviceMode: false`, also when a superadmin works in C in service mode: removing an account is a global action, not work inside A or B.
 12. The removal locks the user's row before it reads the memberships. A membership added by a transaction that commits first gets its event; one that starts later waits and then fails, because the user is gone. No membership disappears without an event.
+13. The undo of a failed sign-up (`src/shared/lib/auth/signup-undo.ts`) locks the user's row first, like a removal. An account removal that runs at the same time as the undo ends without a database deadlock: one of them does the work, the other finds nothing to do, and neither the user nor the organization is left behind.
 
 ### Mutations to kill
 
