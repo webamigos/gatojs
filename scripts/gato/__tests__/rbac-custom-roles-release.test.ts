@@ -51,7 +51,7 @@ describe("the versions of the custom organization roles release", () => {
 
   it("leaves the other modules on their versions", () => {
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
-    expect(json("gato/modules/jobs.json").version).toBe("0.14.0");
+    expect(json("gato/modules/jobs.json").version).toBe("0.14.1");
     expect(json("gato/modules/api-keys.json").version).toBe("0.9.1");
     expect(json("gato/modules/uploads.json").version).toBe("0.11.1");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.10.0");
