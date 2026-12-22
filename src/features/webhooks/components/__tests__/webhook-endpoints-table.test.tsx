@@ -19,9 +19,13 @@ vi.mock(
 import type { WebhookEndpointRow } from "../../contracts/webhook.types";
 import { WebhookEndpointsTable } from "../webhook-endpoints-table";
 import {
+  byButton,
+  byClickOutside,
+  byEscape,
   endpointCommands,
   endpointRow,
   EVENTS,
+  holdAnswer,
   IMPERSONATION_HINT,
   navigate,
   refresh,
@@ -252,7 +256,6 @@ describe("the dialog that adds an endpoint", () => {
       "https://hooks.example.com/in",
     );
     expect(document.body).not.toHaveTextContent(code);
-    expect(refresh).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("dialog", { name: "Signing secret" }),
     ).not.toBeInTheDocument();
@@ -281,6 +284,94 @@ describe("the dialog that adds an endpoint", () => {
     expect(
       screen.queryByRole("dialog", { name: "Signing secret" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("closing the dialog that adds an endpoint", () => {
+  const WAYS = [
+    ["the Escape key", byEscape],
+    ["a click outside", byClickOutside],
+    ["the close button", byButton("Close")],
+  ] as const;
+
+  it.each(WAYS)("works with %s before the form is sent", async (_, close) => {
+    const user = userEvent.setup();
+    renderTable();
+    await fillCreateDialog(user);
+
+    await close(user);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(createWebhookEndpoint).not.toHaveBeenCalled();
+  });
+
+  it.each(WAYS)(
+    "does not work with %s until the answer, and a late refusal is shown in it",
+    async (_, close) => {
+      const answer = holdAnswer(createWebhookEndpoint);
+      const user = userEvent.setup();
+      renderTable();
+      const form = await fillCreateDialog(user);
+      await user.click(form.getByRole("button", { name: "Add" }));
+
+      await close(user);
+      answer.resolve({
+        success: false,
+        code: "webhooks.invalid-url",
+        error: "Enter an https:// address of a public server.",
+      });
+
+      const refused = await screen.findByText(
+        "Enter an https:// address of a public server.",
+      );
+      const dialog = screen.getByRole("dialog", { name: "Add endpoint" });
+      expect(dialog).toContainElement(refused);
+      expect(within(dialog).getByLabelText("Description")).toHaveValue("ERP");
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    },
+  );
+});
+
+describe("adding an endpoint that fails", () => {
+  it("shows a connection error and lets the form be sent again", async () => {
+    createWebhookEndpoint.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(toastError.mock.calls).toEqual([
+        ["Connection error. Please try again."],
+      ]),
+    );
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Add" })).toBeEnabled(),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the list after a refusal", async () => {
+    createWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.limit-reached",
+      error: "An organization can have at most 10 endpoints.",
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 });
 

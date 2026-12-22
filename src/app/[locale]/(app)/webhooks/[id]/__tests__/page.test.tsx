@@ -240,3 +240,102 @@ describe("/webhooks/<id>", () => {
     expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
   });
 });
+
+describe("the reads of /webhooks/<id> called as endpoints", () => {
+  const NEWER = "0190a000-0000-7000-8000-00000000d001";
+  const OLDER = "0190a000-0000-7000-8000-00000000d002";
+  const OF_OTHER_ENDPOINT = "0190a000-0000-7000-8000-00000000d003";
+
+  async function readsOfEndpointA(): Promise<{
+    loadOlder: (cursor: unknown) => Promise<unknown>;
+    loadDelivery: (deliveryId: unknown) => Promise<unknown>;
+  }> {
+    await signInAs(world.alice, world.orgA);
+    const { props } = await page(ENDPOINT_A);
+    return { loadOlder: props.loadOlder, loadDelivery: props.loadDelivery };
+  }
+
+  beforeEach(async () => {
+    await seedDelivery({
+      id: OF_OTHER_ENDPOINT,
+      endpointId: OTHER_ENDPOINT_A,
+      lastStatusCode: 451,
+      createdAt: new Date("2026-12-19T12:00:00.000Z"),
+    });
+    await seedDelivery({
+      id: NEWER,
+      lastStatusCode: 503,
+      createdAt: new Date("2026-12-19T11:00:00.000Z"),
+    });
+    await seedDelivery({
+      id: OLDER,
+      lastStatusCode: 418,
+      createdAt: new Date("2026-12-19T10:00:00.000Z"),
+    });
+  });
+
+  it("answer the owner of the organization", async () => {
+    const { loadOlder, loadDelivery } = await readsOfEndpointA();
+
+    await expect(loadOlder(NEWER)).resolves.toMatchObject({
+      items: [{ id: OLDER, lastStatusCode: 418 }],
+      nextCursor: null,
+    });
+    await expect(loadDelivery(NEWER)).resolves.toMatchObject({
+      id: NEWER,
+      lastStatusCode: 503,
+    });
+  });
+
+  it("do not exist for a member", async () => {
+    const { loadOlder, loadDelivery } = await readsOfEndpointA();
+    await signInAs(world.carol, world.orgA);
+
+    await expect(loadOlder(NEWER)).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(loadDelivery(NEWER)).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("send a visitor without a session to the sign-in page", async () => {
+    const { loadOlder, loadDelivery } = await readsOfEndpointA();
+    currentSession.value = null;
+
+    await expect(loadOlder(NEWER)).rejects.toThrow("NEXT_REDIRECT /sign-in");
+    await expect(loadDelivery(NEWER)).rejects.toThrow("NEXT_REDIRECT /sign-in");
+  });
+
+  it("give the owner of another organization nothing", async () => {
+    const { loadOlder, loadDelivery } = await readsOfEndpointA();
+    await signInAs(world.bob, world.orgB);
+
+    await expect(loadOlder(NEWER)).resolves.toStrictEqual({
+      items: [],
+      nextCursor: null,
+    });
+    await expect(loadDelivery(NEWER)).resolves.toBeNull();
+  });
+
+  it("give no older rows for a cursor of another endpoint", async () => {
+    const { loadOlder } = await readsOfEndpointA();
+
+    await expect(loadOlder(OF_OTHER_ENDPOINT)).resolves.toStrictEqual({
+      items: [],
+      nextCursor: null,
+    });
+  });
+
+  it.each([
+    ["a value that is not a UUID", "x"],
+    ["a filter", { not: "" }],
+    ["a list", ["0190a000-0000-7000-8000-00000000d001"]],
+    ["null", null],
+    ["nothing", undefined],
+  ])("give nothing for %s", async (_name, input) => {
+    const { loadOlder, loadDelivery } = await readsOfEndpointA();
+
+    await expect(loadOlder(input)).resolves.toStrictEqual({
+      items: [],
+      nextCursor: null,
+    });
+    await expect(loadDelivery(input)).resolves.toBeNull();
+  });
+});

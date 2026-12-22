@@ -67,6 +67,13 @@ async function editDescription(user: UserEvent) {
   await user.click(dialog.getByRole("button", { name: "Save" }));
 }
 
+async function resendFromDetails(user: UserEvent) {
+  loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
+  await press("Details")(user);
+  const drawer = within(await screen.findByRole("dialog"));
+  await user.click(drawer.getByRole("button", { name: "Resend" }));
+}
+
 function renderList() {
   renderInWebhooksApp(
     <WebhookEndpointsTable
@@ -153,6 +160,13 @@ const WRITES = [
     write: "resending a delivery",
     open: () => renderDetail(true),
     act: press("Resend"),
+    command: deliveryCommands.resendWebhookDelivery,
+    input: { deliveryId: "0190a000-0000-7000-8000-00000000d001" },
+  },
+  {
+    write: "resending a delivery from its details",
+    open: () => renderDetail(true),
+    act: resendFromDetails,
     command: deliveryCommands.resendWebhookDelivery,
     input: { deliveryId: "0190a000-0000-7000-8000-00000000d001" },
   },

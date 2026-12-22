@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { expect, vi } from "vitest";
+import type { UserEvent } from "@testing-library/user-event";
+import { expect, vi, type Mock } from "vitest";
 import coreMessages from "@/app/messages/en.json";
 import usersMessages from "@/features/users/i18n/en.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
@@ -89,6 +90,17 @@ export function resetWebhooksUi(): void {
     .mockReset()
     .mockResolvedValue({ success: true, data: { deliveryId: "test" } });
 }
+
+export function holdAnswer(command: Mock) {
+  const answer = Promise.withResolvers<unknown>();
+  command.mockReturnValue(answer.promise);
+  return answer;
+}
+
+export const byEscape = (user: UserEvent) => user.keyboard("{Escape}");
+export const byClickOutside = (user: UserEvent) => user.click(document.body);
+export const byButton = (name: string) => (user: UserEvent) =>
+  user.click(screen.getByRole("button", { name }));
 
 export const EVENTS = [
   {

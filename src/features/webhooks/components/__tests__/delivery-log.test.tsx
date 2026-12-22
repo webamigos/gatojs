@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 vi.mock(
@@ -195,6 +195,46 @@ describe("resending a delivery", () => {
   });
 });
 
+describe("resending from the details of a delivery", () => {
+  it("resends the delivery that the drawer shows", async () => {
+    const first = deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" });
+    loadDelivery
+      .mockResolvedValueOnce({ ...first, attemptLog: [] })
+      .mockResolvedValueOnce({
+        ...deliveryRow(),
+        attemptLog: [attemptRow({ responseSnippet: "answer of the second" })],
+      });
+    const user = userEvent.setup();
+    renderLog(deliveryPage([first, deliveryRow()]));
+    await user.click(
+      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+    );
+    await screen.findByRole("dialog", { name: "Delivery details" });
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await user.click(
+      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+    );
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Delivery details" }),
+    );
+    await drawer.findByText("answer of the second");
+
+    await user.click(drawer.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "The event will be sent again shortly",
+      ),
+    );
+    expect(resendWebhookDelivery.mock.calls).toStrictEqual([
+      [{ deliveryId: "0190a000-0000-7000-8000-00000000d001" }],
+    ]);
+  });
+});
+
 describe("a test message in the log", () => {
   const TEST = deliveryRow({ id: OTHER_DELIVERY_ID, type: "webhooks.test" });
 
@@ -319,6 +359,23 @@ describe("older deliveries", () => {
       "api-keys.created",
       "users.invited",
     ]);
+  });
+
+  it("are dropped when a refresh brings a page without a shared row", async () => {
+    loadOlder.mockResolvedValueOnce(deliveryPage([SECOND], null));
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([FIRST], "cursor-1"));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await screen.findByText("uploads.deleted");
+
+    rerender(inWebhooksApp(detail(deliveryPage([THIRD], "cursor-3"))));
+
+    expect(shownTypes()).toEqual(["api-keys.created"]);
+    loadOlder.mockResolvedValueOnce(deliveryPage([FIRST], null));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await screen.findByText("users.invited");
+    expect(loadOlder.mock.calls).toEqual([["cursor-1"], ["cursor-3"]]);
+    expect(shownTypes()).toEqual(["api-keys.created", "users.invited"]);
   });
 
   it("are read in service mode without a confirmation", async () => {
@@ -487,6 +544,23 @@ describe("the details of a delivery", () => {
     expect(within(dialog).getByText("No attempts yet.")).toBeVisible();
   });
 
+  it("of a delivery that failed without an attempt explain why", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attempts: 0,
+      lastStatusCode: null,
+      lastError: "payload-too-large",
+      attemptLog: [],
+    });
+
+    expect(
+      within(dialog).getByText("The event was too large to send."),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByText("No attempts yet."),
+    ).not.toBeInTheDocument();
+  });
+
   it("of a delivery removed in the meantime say that it was not found", async () => {
     loadDelivery.mockResolvedValue(null);
     const user = userEvent.setup();
@@ -559,5 +633,38 @@ describe("the details of a delivery", () => {
 
     expect(screen.getByText("answer of the second")).toBeVisible();
     expect(screen.queryByText("answer of the first")).not.toBeInTheDocument();
+  });
+
+  it("stay open and silent when the request of a closed drawer fails late", async () => {
+    const late = Promise.withResolvers<WebhookDeliveryDetails | null>();
+    loadDelivery.mockReturnValueOnce(late.promise).mockResolvedValueOnce({
+      ...deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+      attemptLog: [attemptRow({ responseSnippet: "answer of the second" })],
+    });
+    const user = userEvent.setup();
+    renderLog(
+      deliveryPage([
+        deliveryRow(),
+        deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+      ]),
+    );
+    await user.click(
+      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await user.click(
+      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+    );
+    await screen.findByText("answer of the second");
+
+    await act(async () => late.reject(new Error("offline")));
+
+    expect(toastError).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Delivery details" }),
+    ).toHaveTextContent("answer of the second");
   });
 });

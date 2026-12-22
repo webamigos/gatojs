@@ -19,12 +19,16 @@ vi.mock(
 import type { WebhookEndpointRow } from "../../contracts/webhook.types";
 import { EndpointDetail } from "../endpoint-detail";
 import {
+  byButton,
+  byClickOutside,
+  byEscape,
   deliveryCommands,
   deliveryPage,
   deliveryRow,
   endpointCommands,
   endpointRow,
   EVENTS,
+  holdAnswer,
   IMPERSONATION_HINT,
   inWebhooksApp,
   loadDelivery,
@@ -320,6 +324,275 @@ describe("editing an endpoint", () => {
     expect(dialog.getByLabelText("Description")).toHaveValue("ERP 2");
     expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   });
+});
+
+describe("editing an endpoint while a refresh changes it", () => {
+  it("sends only the typed description after the address changed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderDetail();
+    const dialog = await openEditDialog(user);
+
+    rerender(
+      inWebhooksApp(detail({ url: "https://new.example.com/in" }, false)),
+    );
+    await user.type(dialog.getByLabelText("Description"), " 2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, description: "ERP 2" }],
+    ]);
+  });
+
+  it("sends only the typed address after the description and the events changed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderDetail();
+    const dialog = await openEditDialog(user);
+
+    rerender(
+      inWebhooksApp(
+        detail({ description: "CRM", events: ["users.invited"] }, false),
+      ),
+    );
+    await user.type(dialog.getByLabelText("URL"), "-2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, url: "https://hooks.example.com/in-2" }],
+    ]);
+  });
+
+  it("has nothing to save when nothing was typed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderDetail();
+    const dialog = await openEditDialog(user);
+
+    rerender(
+      inWebhooksApp(detail({ url: "https://new.example.com/in" }, false)),
+    );
+
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});
+
+describe("closing a dialog of the endpoint page", () => {
+  const FORM_WAYS = [
+    ["the Escape key", byEscape],
+    ["a click outside", byClickOutside],
+    ["the close button", byButton("Close")],
+  ] as const;
+
+  it.each(FORM_WAYS)(
+    "works for the edit form with %s before it is sent",
+    async (_, close) => {
+      const user = userEvent.setup();
+      renderDetail();
+      await openEditDialog(user);
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it.each(FORM_WAYS)(
+    "does not work for the edit form with %s until the answer, and a late refusal is shown in it",
+    async (_, close) => {
+      const answer = holdAnswer(updateWebhookEndpoint);
+      const user = userEvent.setup();
+      renderDetail();
+      const form = await openEditDialog(user);
+      await user.type(form.getByLabelText("URL"), "-2");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      await close(user);
+      answer.resolve({
+        success: false,
+        code: "webhooks.invalid-url",
+        error: "Enter an https:// address of a public server.",
+      });
+
+      const refused = await screen.findByText(
+        "Enter an https:// address of a public server.",
+      );
+      const dialog = screen.getByRole("dialog", { name: "Edit endpoint" });
+      expect(dialog).toContainElement(refused);
+      expect(within(dialog).getByLabelText("URL")).toHaveValue(
+        "https://hooks.example.com/in-2",
+      );
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  const CONFIRMATIONS = [
+    { name: "Rotate secret", command: rotateWebhookSecret },
+    { name: "Delete endpoint", command: deleteWebhookEndpoint },
+  ];
+  const HELD_CONFIRMATIONS = CONFIRMATIONS.flatMap((confirmation) => [
+    { ...confirmation, way: "the Escape key", close: byEscape },
+    { ...confirmation, way: "a click outside", close: byClickOutside },
+    { ...confirmation, way: "the Cancel button", close: byButton("Cancel") },
+  ]);
+
+  it.each(HELD_CONFIRMATIONS)(
+    "does not work for the confirmation of $name with $way until the answer",
+    async ({ name, command, close }) => {
+      const answer = holdAnswer(command);
+      const user = userEvent.setup();
+      renderDetail();
+      const confirmation = await openConfirmation(user, name);
+      await user.click(confirmation.getByRole("button", { name }));
+
+      await close(user);
+      answer.resolve({
+        success: false,
+        code: "webhooks.failed",
+        error: "The webhook change could not be saved.",
+      });
+
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          "The webhook change could not be saved.",
+        ),
+      );
+      const dialog = within(screen.getByRole("alertdialog"));
+      await waitFor(() =>
+        expect(dialog.getByRole("button", { name })).toBeEnabled(),
+      );
+
+      await byEscape(user);
+
+      await expectConfirmationClosed();
+    },
+  );
+
+  it.each(CONFIRMATIONS)(
+    "$name confirmed twice gives one call",
+    async ({ name, command }) => {
+      const answer = holdAnswer(command);
+      const user = userEvent.setup();
+      renderDetail();
+      const confirmation = await openConfirmation(user, name);
+
+      await user.click(confirmation.getByRole("button", { name }));
+      await user.click(confirmation.getByRole("button", { name }));
+      answer.resolve({ success: true, data: { secret: SECRET } });
+      await expectConfirmationClosed();
+
+      expect(command.mock.calls).toStrictEqual([[{ id: ID }]]);
+    },
+  );
+});
+
+describe("a write of the endpoint page that fails", () => {
+  const WRITES = [
+    {
+      name: "Send test message",
+      endpoint: {},
+      command: sendWebhookTest,
+      act: byButton("Send test message"),
+    },
+    {
+      name: "Resend",
+      endpoint: {},
+      command: resendWebhookDelivery,
+      act: byButton("Resend"),
+    },
+    {
+      name: "Disable",
+      endpoint: {},
+      command: setWebhookEndpointEnabled,
+      act: byButton("Disable"),
+    },
+    {
+      name: "Enable",
+      endpoint: { enabled: false, disabledReason: "manual" },
+      command: setWebhookEndpointEnabled,
+      act: byButton("Enable"),
+    },
+    {
+      name: "Save",
+      endpoint: {},
+      command: updateWebhookEndpoint,
+      act: async (user: UserEvent) => {
+        const dialog = await openEditDialog(user);
+        await user.type(dialog.getByLabelText("Description"), " 2");
+        await user.click(dialog.getByRole("button", { name: "Save" }));
+      },
+    },
+    {
+      name: "Rotate secret",
+      endpoint: {},
+      command: rotateWebhookSecret,
+      act: async (user: UserEvent) => {
+        const dialog = await openConfirmation(user, "Rotate secret");
+        await user.click(dialog.getByRole("button", { name: "Rotate secret" }));
+      },
+    },
+    {
+      name: "Delete endpoint",
+      endpoint: {},
+      command: deleteWebhookEndpoint,
+      act: async (user: UserEvent) => {
+        const dialog = await openConfirmation(user, "Delete endpoint");
+        await user.click(
+          dialog.getByRole("button", { name: "Delete endpoint" }),
+        );
+      },
+    },
+  ];
+
+  it.each(WRITES)(
+    "$name without a connection shows an error and can be used again",
+    async ({ name, endpoint, command, act }) => {
+      command.mockRejectedValue(new Error("offline"));
+      const user = userEvent.setup();
+      renderDetail(endpoint);
+
+      await act(user);
+
+      await waitFor(() =>
+        expect(toastError.mock.calls).toEqual([
+          ["Connection error. Please try again."],
+        ]),
+      );
+      await waitFor(() => expect(button(name)).toBeEnabled());
+      expect(toastSuccess).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(WRITES)(
+    "$name refused refreshes the page data",
+    async ({ endpoint, command, act }) => {
+      command.mockResolvedValue({
+        success: false,
+        code: "webhooks.endpoint-disabled",
+        error: "The endpoint is disabled. Enable the endpoint first.",
+      });
+      const user = userEvent.setup();
+      renderDetail(endpoint);
+
+      await act(user);
+
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          "The endpoint is disabled. Enable the endpoint first.",
+        ),
+      );
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(toastSuccess).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("editing an endpoint with an event that no longer exists", () => {
