@@ -5,7 +5,7 @@ export type SpawnPlan = {
 };
 
 const CMD_SHIMS = new Set(["npm", "npx"]);
-const CMD_METACHARACTER = /[()[\]%!^"`<>&|;,*? ]/g;
+const CMD_METACHARACTER = /[()[\]%!^"`<>&|;,*?: ]/g;
 
 function quoteForCRuntime(value: string): string {
   const escaped = value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1");
@@ -18,6 +18,8 @@ function escapeCmdMetacharacters(value: string): string {
 
 export function quoteForCmdShim(value: string): string {
   // WHY: cmd.exe parses the line once for `/c`, then the npm.cmd batch file parses `%*` again.
+  // `:` is escaped because a caret before `%` does not stop `%PATH:C=X%` substitution,
+  // while a caret before `:` leaves the variable name undefined so cmd keeps it literal.
   return escapeCmdMetacharacters(
     escapeCmdMetacharacters(quoteForCRuntime(value)),
   );
