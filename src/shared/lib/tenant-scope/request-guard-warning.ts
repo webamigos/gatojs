@@ -1,5 +1,4 @@
 import { logger } from "@/shared/lib/logger";
-import { isRecord, readField } from "./organization-scope-check";
 import type { TenantScopeViolation } from "./tenant-scope";
 
 const REPORTED_WARNINGS_KEY = Symbol.for("gatojs.request-guard-warnings");
@@ -14,6 +13,14 @@ interface RequestGuardWarning {
   operation: string;
   rule: TenantScopeViolation;
   callSite: string | null;
+}
+
+interface PrismaHookParams {
+  __internalParams: {
+    callsite: {
+      getLocation(): { fileName: string; lineNumber: number | null };
+    };
+  };
 }
 
 // WHY: the production server bundles this module into several chunks, so every copy must share
@@ -50,32 +57,19 @@ export function warnOutsideRequest({
   });
 }
 
-function readLocation(params: unknown): unknown {
-  const callSite = readField(readField(params, "__internalParams"), "callsite");
-  if (!isRecord(callSite) || typeof callSite.getLocation !== "function") {
-    return null;
-  }
-  return callSite.getLocation();
-}
-
-function formatLocation(location: unknown): string | null {
-  const fileName = readField(location, "fileName");
-  const lineNumber = readField(location, "lineNumber");
-  if (
-    typeof fileName !== "string" ||
-    typeof lineNumber !== "number" ||
-    fileName.startsWith(NODE_FILE_PREFIX)
-  ) {
-    return null;
-  }
-  return `${fileName}:${lineNumber}`;
-}
-
 // WHY: the call site is internal to Prisma and can change its shape in any release; a warning
 // without a location is better than a query that fails because of the warning.
 export function readCallSite(params: unknown): string | null {
   try {
-    return formatLocation(readLocation(params));
+    const { callsite } = (params as PrismaHookParams).__internalParams;
+    const { fileName, lineNumber } = callsite.getLocation();
+    if (
+      typeof lineNumber !== "number" ||
+      fileName.startsWith(NODE_FILE_PREFIX)
+    ) {
+      return null;
+    }
+    return `${fileName}:${lineNumber}`;
   } catch {
     return null;
   }

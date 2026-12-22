@@ -70,7 +70,7 @@ function refuseOrWarn(
   model: string,
   operation: string,
   rule: TenantScopeViolation,
-  hookParams: unknown,
+  hookParams?: unknown,
 ): void {
   if (requestTenantGuardOf(gatoConfig) === "error") {
     throw refusal(model, operation, rule);
@@ -180,7 +180,6 @@ export async function guardRawQuery<T>(
   args: unknown,
   query: (args: unknown) => Promise<T>,
   requestOrganization: RequestOrganizationLookup = currentRequestOrganization,
-  hookParams?: unknown,
 ): Promise<T> {
   const jobOrganizationId = currentOrganizationScope();
   const organizationId = jobOrganizationId ?? requestOrganization();
@@ -194,7 +193,7 @@ export async function guardRawQuery<T>(
   if (jobOrganizationId !== undefined) {
     throw refusal(RAW_QUERY_MODEL, operation, "raw-query-in-job");
   }
-  refuseOrWarn(RAW_QUERY_MODEL, operation, "raw-query-in-request", hookParams);
+  refuseOrWarn(RAW_QUERY_MODEL, operation, "raw-query-in-request");
   return query(args);
 }
 
@@ -223,16 +222,16 @@ function readInlineSchema(client: unknown): string {
 function defineTenantScopeExtension(
   requestOrganization: RequestOrganizationLookup,
 ) {
-  function guardRawQueryHook<A, R>(
-    params: RawQueryHookParams<A, R>,
-  ): Promise<R> {
-    const { operation, args, query } = params;
+  function guardRawQueryHook<A, R>({
+    operation,
+    args,
+    query,
+  }: RawQueryHookParams<A, R>): Promise<R> {
     return guardRawQuery(
       operation,
       args,
       (nextArgs) => query(nextArgs as A),
       requestOrganization,
-      params,
     );
   }
 
