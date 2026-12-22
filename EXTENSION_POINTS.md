@@ -95,7 +95,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.created` | organizations | stable | An organization was created with its owner |  |
 | `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |  |
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner | yes |
-| `organizations.member-removed` | organizations | stable | A member was removed from the organization, left it, or lost the membership because the account was removed | yes |
+| `organizations.member-removed` | organizations | stable | A member left, was removed, or had the account removed; then the user row is gone and actorUserId is null or a global admin, maybe not a member | yes |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
 | `uploads.created` | uploads | experimental | A file was stored for the organization |  |

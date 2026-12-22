@@ -11,14 +11,6 @@ export async function lockAdminSet(tx: TransactionClient): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_SET_LOCK_KEY})`;
 }
 
-// WHY: a new membership takes a key share lock on its user, which only FOR UPDATE blocks.
-export async function lockUser(
-  tx: TransactionClient,
-  userId: string,
-): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-}
-
 export async function remainingActiveAdmins(
   tx: TransactionClient,
   input: { excludeUserId: string; now: Date },

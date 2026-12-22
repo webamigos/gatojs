@@ -11,6 +11,7 @@ import type { UsersErrorCode } from "../../contracts/error-codes";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { setOrganizationRoleSchema } from "../../contracts/user-account.schemas";
 import { storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
+import { lockOrganizationAgainstDelete } from "./row-locks";
 import { globalAdminMayAssign } from "../../contracts/organization-role-rule";
 
 type SetOrganizationRoleResult = OperationResult<{
@@ -40,6 +41,9 @@ const setOrganizationRole = defineCommand({
   ): Promise<SetOrganizationRoleResult> => {
     const change = await prisma.$transaction(
       async (tx): Promise<RoleChange> => {
+        // WHY: the event locks the organization; after the member row that could deadlock
+        // with a delete of the organization, which locks them in the opposite order.
+        await lockOrganizationAgainstDelete(tx, context.organizationId);
         const membership = await tx.member.findFirst({
           where: { userId, organizationId: context.organizationId },
           select: { id: true, role: true },

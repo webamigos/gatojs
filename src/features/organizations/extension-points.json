@@ -35,7 +35,7 @@
     },
     "organizations.member-removed": {
       "stability": "stable",
-      "description": "A member was removed from the organization, left it, or lost the membership because the account was removed",
+      "description": "A member left, was removed, or had the account removed; then the user row is gone and actorUserId is null or a global admin, maybe not a member",
       "webhook": true
     },
     "organizations.member-role-changed": {
