@@ -448,6 +448,14 @@ Seams:
 - `src/features/webhooks/services/queries/endpoint-queries.ts`: `listWebhookEndpoints()`, `getWebhookEndpoint(id)`; return `{ id, url, description, events, enabled, disabledReason, lastSuccessAt, createdAt }`, never ciphertext.
 - `src/features/webhooks/i18n/{en,pl}.json`, `src/features/webhooks/contracts/error-codes.ts`.
 
+- Decided while writing the T6 tests (these win over the lines above and the behaviors below):
+  - Error codes are `webhooks.<name>` (`webhooks.invalid-url`), because `defineCommand` accepts two segments only; the messages stay under `errors.<name>` in the i18n files. Read every `webhooks.errors.<name>` in this plan that way.
+  - `extension-points.json` lists the five commands that exist after T6; T7 adds the other two with their `defineCommand`. `module.ts` lists all seven.
+  - `WebhookDelivery.claimToken` and `claimedUntil` are created in T6 (behavior 16 needs them), not in T7.
+  - `WebhookAttempt` is indexed on `(organizationId, startedAt)`; it has no `createdAt`.
+  - No migration is committed: `prisma/migrations` is git-ignored in this repository and projects create their own.
+  - `src/features/webhooks/services/` joins the `critical` list of `mutation-gate.json`, like the services of the other modules that hold secrets.
+
 ### Behaviors
 
 1. Owner of `org-1`, `createWebhookEndpoint({ url: "https://hooks.example.com/in", description: "ERP", events: ["uploads.deleted"] })` -> `{ success: true, data: { id: <uuid>, secret: <matches /^whsec_/> } }`; the row's `secretCiphertext` does not contain the secret; one audit row `webhook.endpoint_created` with `newData` `{ host: "hooks.example.com", events: ["uploads.deleted"] }` and no `secret` key.
