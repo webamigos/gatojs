@@ -12,8 +12,8 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the project locales release", () => {
-  it("has core at 0.79.3", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.79.3");
+  it("has core at 0.80.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.80.0");
   });
 
   it("has legal at 0.3.0 requiring core 0.76.0 or newer", () => {
@@ -22,21 +22,21 @@ describe("the versions of the project locales release", () => {
     expect(legal.requiresCore).toBe(">=0.76.0");
   });
 
-  it("has gato-cli at 0.39.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.39.0");
+  it("has gato-cli at 0.40.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.40.0");
   });
 
-  it("has create-gato-app at 0.6.12 pinning gato-cli 0.39.0", () => {
+  it("has create-gato-app at 0.6.13 pinning gato-cli 0.40.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.12");
+    expect(creator.version).toBe("0.6.13");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.39.0",
+      "0.40.0",
     );
   });
 
-  it("declares gatoFormat 23 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(23);
-    expect(json(".gato/state.json").gatoFormat).toBe(23);
+  it("declares gatoFormat 24 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(24);
+    expect(json(".gato/state.json").gatoFormat).toBe(24);
   });
 
   it("keeps the repository's own state on locales pl, en with pl as the default", () => {
@@ -45,12 +45,12 @@ describe("the versions of the project locales release", () => {
     expect(state.defaultLocale).toBe("pl");
   });
 
-  it("records core 0.79.3 and legal 0.3.0 in the repository's state", () => {
+  it("records core 0.80.0 and legal 0.3.0 in the repository's state", () => {
     const modules = json(".gato/state.json").modules as Record<
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.79.3");
+    expect(modules.core.version).toBe("0.80.0");
     expect(modules.legal.version).toBe("0.3.0");
   });
 });

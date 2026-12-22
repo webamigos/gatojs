@@ -3186,7 +3186,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     expect(h.tempDirs).toEqual([]);
   });
 
-  it.each([12, 24])(
+  it.each([12, 25])(
     "refuses gatoFormat %i, just outside the supported list",
     async (format) => {
       const h = await harness({
@@ -3199,7 +3199,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     },
   );
 
-  it.each([13, 23])(
+  it.each([13, 24])(
     "with gatoFormat %i proceeds to the download and creates the project",
     async (format) => {
       const h = await harness({
@@ -3397,11 +3397,11 @@ describe("run: the GatoJS format of a --source checkout", () => {
     expect(h.calls).toEqual([]);
   });
 
-  it("creates the project from a source with gatoFormat 23", async () => {
+  it("creates the project from a source with gatoFormat 24", async () => {
     const h = await harness();
     await writeSourceGatoJson(
       h,
-      JSON.stringify({ version: "0.128.0", gatoFormat: 23 }),
+      JSON.stringify({ version: "0.129.0", gatoFormat: 24 }),
     );
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),

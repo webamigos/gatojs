@@ -14,16 +14,16 @@ const unsupported = (format: number) =>
   `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
-  it("a project state and a target source may be format 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 or 23", () => {
+  it("a project state and a target source may be format 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 or 24", () => {
     expect(SUPPORTED_GATO_FORMATS).toEqual([
-      13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+      13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
     ]);
   });
 
-  it("a base source of update may be any format from 1 to 23", () => {
+  it("a base source of update may be any format from 1 to 24", () => {
     expect(SUPPORTED_BASE_FORMATS).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-      22, 23,
+      22, 23, 24,
     ]);
   });
 
@@ -50,16 +50,16 @@ const repositoryRoot = findRepositoryRoot(import.meta.dirname);
 const gatoJson = join(repositoryRoot ?? "", "gato/gato.json");
 
 describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
-  it("declares gatoFormat 23", () => {
-    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(23);
+  it("declares gatoFormat 24", () => {
+    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(24);
   });
 });
 
 const stateJson = join(repositoryRoot ?? "", ".gato/state.json");
 
 describe.skipIf(!existsSync(stateJson))(".gato/state.json", () => {
-  it("declares gatoFormat 23", () => {
-    expect(JSON.parse(readFileSync(stateJson, "utf8")).gatoFormat).toBe(23);
+  it("declares gatoFormat 24", () => {
+    expect(JSON.parse(readFileSync(stateJson, "utf8")).gatoFormat).toBe(24);
   });
 });
 
@@ -114,9 +114,9 @@ describe("assertSupportedGatoFormat", () => {
     expect(() => assertSupportedGatoFormat(23)).not.toThrow();
   });
 
-  it("rejects format 24, the first one after the supported range", () => {
-    expect(() => assertSupportedGatoFormat(24)).toThrow(
-      new Error(unsupported(24)),
+  it("rejects format 25, the first one after the supported range", () => {
+    expect(() => assertSupportedGatoFormat(25)).toThrow(
+      new Error(unsupported(25)),
     );
   });
 
@@ -151,10 +151,11 @@ describe("assertSupportedGatoFormat", () => {
           n !== 20 &&
           n !== 21 &&
           n !== 22 &&
-          n !== 23,
+          n !== 23 &&
+          n !== 24,
       ),
   ])(
-    "rejects every format other than 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 and 23 and names it",
+    "rejects every format other than 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 and 24 and names it",
     (format) => {
       expect(() => assertSupportedGatoFormat(format)).toThrow(
         new Error(unsupported(format)),

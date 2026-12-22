@@ -224,14 +224,14 @@ describe("update across the gatoFormat 23 bump", () => {
     expect(await read(dir, AUTH_SCHEMA)).not.toContain("AccountAuditLog");
   });
 
-  it("a target on gatoFormat 24 is refused with the update gato-cli message and changes nothing", async () => {
-    const kitDir = await makeFormat22Kit(24);
+  it("a target on gatoFormat 25 is refused with the update gato-cli message and changes nothing", async () => {
+    const kitDir = await makeFormat22Kit(25);
     const dir = await createProjectFromTag(kitDir, "app", ["audit-logs"]);
     const before = await snapshotDir(dir, IGNORE);
 
     await expect(updateTo020(kitDir, dir)).rejects.toThrow(
       new Error(
-        "This project uses GatoJS format 24; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 25; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
       ),
     );
 

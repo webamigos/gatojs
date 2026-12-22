@@ -1,8 +1,8 @@
 {
   "name": "uploads",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "Organization files on disk or in S3 storage",
-  "requiresCore": ">=0.79.0",
+  "requiresCore": ">=0.80.0",
   "requires": ["storage"],
   "files": [
     "prisma/schema/uploads.prisma",
