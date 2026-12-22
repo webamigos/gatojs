@@ -1,5 +1,5 @@
 import { fc, test } from "@fast-check/vitest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isBlockedAddress } from "../blocked-address";
 
 const octet = fc.integer({ min: 0, max: 255 });
@@ -29,6 +29,9 @@ describe("isBlockedAddress: IPv4 ranges", () => {
     ["protocol assignments 192.0.0.0/24", "192.0.0.255"],
     ["documentation 192.0.2.0/24", "192.0.2.0"],
     ["documentation 192.0.2.0/24", "192.0.2.255"],
+    ["6to4 relay 192.88.99.0/24", "192.88.99.0"],
+    ["6to4 relay 192.88.99.0/24", "192.88.99.1"],
+    ["6to4 relay 192.88.99.0/24", "192.88.99.255"],
     ["private 192.168.0.0/16", "192.168.0.0"],
     ["private 192.168.0.0/16", "192.168.0.1"],
     ["private 192.168.0.0/16", "192.168.255.255"],
@@ -64,6 +67,8 @@ describe("isBlockedAddress: IPv4 ranges", () => {
     ["after 192.0.0.0/24", "192.0.1.0"],
     ["before 192.0.2.0/24", "192.0.1.255"],
     ["after 192.0.2.0/24", "192.0.3.0"],
+    ["before 192.88.99.0/24", "192.88.98.255"],
+    ["after 192.88.99.0/24", "192.88.100.0"],
     ["before 192.168.0.0/16", "192.167.255.255"],
     ["after 192.168.0.0/16", "192.169.0.0"],
     ["before 198.18.0.0/15", "198.17.255.255"],
@@ -74,6 +79,7 @@ describe("isBlockedAddress: IPv4 ranges", () => {
     ["after 203.0.113.0/24", "203.0.114.0"],
     ["before 224.0.0.0/4", "223.255.255.255"],
     ["a public address", "93.184.215.14"],
+    ["another public address", "93.184.216.34"],
   ])("%s, %s is allowed", (_position, address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });
@@ -113,21 +119,17 @@ describe("isBlockedAddress: IPv6 ranges", () => {
   it.each([
     ["a public address", "2606:4700::1111"],
     ["a public address in uppercase", "2606:4700::ABCD"],
-    ["before fc00::/7", "fbff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
-    ["after fc00::/7", "fe00::"],
-    ["before fe80::/10", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["before 2001:db8::/32", "2001:db7:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after 2001:db8::/32", "2001:db9::"],
-    ["before 100::/64", "ff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
-    ["after 100::/64", "100:0:0:1::"],
     ["before 2001::/32", "2000:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after 2001::/32", "2001:1::"],
     ["before 2002::/16", "2001:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after 2002::/16", "2003::"],
-    ["before 64:ff9b:1::/48", "64:ff9b:0:ffff:ffff:ffff:ffff:ffff"],
-    ["after 64:ff9b:1::/48", "64:ff9b:2::"],
-    ["before ::ffff:0:0:0/96", "::fffe:ffff:ffff:ffff"],
-    ["after ::ffff:0:0:0/96", "::ffff:1:0:0"],
+    ["first of 2000::/3", "2000::"],
+    ["last of 2000::/3", "3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["before 3fff::/20", "3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 3fff::/20", "3fff:1000::"],
+    ["a public address", "2606:2800:220:1::1"],
   ])("%s, %s is allowed", (_position, address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });
@@ -135,6 +137,25 @@ describe("isBlockedAddress: IPv6 ranges", () => {
 
 describe("isBlockedAddress: always blocked", () => {
   it.each([
+    ["first of the AWS services fd00:ec2::/32", "fd00:ec2::"],
+    ["AWS pod identity", "fd00:ec2::23"],
+    ["AWS time service", "fd00:ec2::123"],
+    ["AWS DNS", "fd00:ec2::253"],
+    [
+      "last of the AWS services fd00:ec2::/32",
+      "fd00:ec2:ffff:ffff:ffff:ffff:ffff:ffff",
+    ],
+    ["Google Cloud metadata over IPv6", "fd20:ce::254"],
+    ["Google Cloud metadata over IPv6 in uppercase", "FD20:CE::254"],
+    ["6to4 relay", "192.88.99.1"],
+    ["mapped 6to4 relay", "::ffff:192.88.99.1"],
+    ["NAT64 6to4 relay", "64:ff9b::c058:6301"],
+    ["first of documentation 3fff::/20", "3fff::"],
+    ["documentation 3fff::/20", "3fff::1"],
+    [
+      "last of documentation 3fff::/20",
+      "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+    ],
     ["AWS metadata over IPv6", "fd00:ec2::254"],
     ["AWS metadata over IPv6 in uppercase", "FD00:EC2::254"],
     ["AWS metadata over IPv6 in full", "fd00:0ec2:0:0:0:0:0:0254"],
@@ -172,8 +193,11 @@ describe("isBlockedAddress: always blocked", () => {
   it.each([
     ["next to Alibaba metadata", "100.100.100.199"],
     ["next to Alibaba metadata", "100.100.100.201"],
-    ["next to AWS metadata over IPv6", "fd00:ec2::253"],
-    ["next to AWS metadata over IPv6", "fd00:ec2::255"],
+    ["before the AWS services", "fd00:ec1:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after the AWS services", "fd00:ec3::"],
+    ["outside the AWS services", "fd00:1::1"],
+    ["next to Google Cloud metadata", "fd20:ce::253"],
+    ["next to Google Cloud metadata", "fd20:ce::255"],
   ])("%s, %s stays a liftable private address", (_position, address) => {
     expect(isBlockedAddress(address)).toBe(true);
     expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
@@ -185,6 +209,38 @@ describe("isBlockedAddress: always blocked", () => {
     "%s, next to the Azure platform address, is allowed",
     (address) => {
       expect(isBlockedAddress(address)).toBe(false);
+    },
+  );
+});
+
+describe("isBlockedAddress: IPv6 outside 2000::/3 and 64:ff9b::/96", () => {
+  it.each([
+    ["before 2000::/3", "1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 2000::/3", "4000::"],
+    ["unassigned 4000::/3", "4000::1"],
+    ["segment routing 5f00::/16", "5f00::1"],
+    ["before fc00::/7", "fbff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after fc00::/7", "fe00::"],
+    ["before fe80::/10", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["before 100::/64", "ff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 100::/64", "100:0:0:1::"],
+    ["before 64:ff9b:1::/48", "64:ff9b:0:ffff:ffff:ffff:ffff:ffff"],
+    ["after 64:ff9b:1::/48", "64:ff9b:2::"],
+    ["before ::ffff:0:0:0/96", "::fffe:ffff:ffff:ffff"],
+    ["after ::ffff:0:0:0/96", "::ffff:1:0:0"],
+    [
+      "a public IPv4 before 64:ff9b::/96",
+      "64:ff9a:ffff:ffff:ffff:ffff:5db8:d822",
+    ],
+    ["a public IPv4 after 64:ff9b::/96", "64:ff9b::1:5db8:d822"],
+    ["compatible public", "::5db8:d70e"],
+  ])(
+    "%s, %s is blocked, with and without private networks",
+    (_position, address) => {
+      expect(isBlockedAddress(address)).toBe(true);
+      expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+        true,
+      );
     },
   );
 });
@@ -203,6 +259,7 @@ describe("isBlockedAddress: IPv4 embedded in IPv6", () => {
     ["NAT64 metadata, dotted", "64:ff9b::169.254.169.254"],
     ["NAT64 metadata in uppercase", "64:FF9B::A9FE:A9FE"],
     ["NAT64 private", "64:ff9b::a00:5"],
+    ["NAT64 private", "64:ff9b::a00:1"],
     ["compatible loopback", "::127.0.0.1"],
     ["compatible private in hex", "::a00:5"],
     ["compatible metadata", "::a9fe:a9fe"],
@@ -213,8 +270,11 @@ describe("isBlockedAddress: IPv4 embedded in IPv6", () => {
   it.each([
     ["mapped public", "::ffff:93.184.215.14"],
     ["mapped public in hex", "::ffff:5db8:d70e"],
+    ["mapped public, dotted", "::ffff:93.184.216.34"],
     ["NAT64 public", "64:ff9b::5db8:d70e"],
-    ["compatible public", "::5db8:d70e"],
+    ["NAT64 public", "64:ff9b::5db8:d822"],
+    ["first public NAT64", "64:ff9b::100:0"],
+    ["last public NAT64", "64:ff9b::dfff:ffff"],
   ])("%s, %s is allowed", (_form, address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });
@@ -305,6 +365,27 @@ describe("isBlockedAddress: unparsable input", () => {
   });
 });
 
+describe("isBlockedAddress: lists built when the module loads", () => {
+  it("cover the cloud ranges, the public ranges and the deny list", async () => {
+    vi.resetModules();
+    const { isBlockedAddress: isBlocked } = await import("../blocked-address");
+    const privateAllowed = { allowPrivateNetworks: true };
+
+    expect(isBlocked("fd00:ec2::23", privateAllowed)).toBe(true);
+    expect(isBlocked("fd20:ce::254", privateAllowed)).toBe(true);
+    expect(isBlocked("fd00:1::1", privateAllowed)).toBe(false);
+    expect(isBlocked("10.0.0.1", privateAllowed)).toBe(false);
+    expect(isBlocked("10.0.0.1")).toBe(true);
+    expect(isBlocked("192.88.99.1")).toBe(true);
+    expect(isBlocked("3fff::1")).toBe(true);
+    expect(isBlocked("4000::1")).toBe(true);
+    expect(isBlocked("2606:2800:220:1::1")).toBe(false);
+    expect(isBlocked("64:ff9b::5db8:d822")).toBe(false);
+    expect(isBlocked("64:ff9b::a00:1")).toBe(true);
+    expect(isBlocked("::ffff:93.184.216.34")).toBe(false);
+  });
+});
+
 describe("isBlockedAddress: properties", () => {
   test.prop([octet, octet, octet])(
     "every address of 10.0.0.0/8 and its IPv4-mapped IPv6 form are blocked",
@@ -332,6 +413,18 @@ describe("isBlockedAddress: properties", () => {
     (a, b, c) => {
       expect(isBlockedAddress(`fd00:${a}::${b}:${c}`)).toBe(true);
       expect(isBlockedAddress(`fe80:${a}::${b}:${c}`)).toBe(true);
+    },
+  );
+
+  test.prop([fc.integer({ min: 0x4000, max: 0xfbff }), hextet, hextet])(
+    "every sampled address between 2000::/3 and fc00::/7 is blocked",
+    (first, a, b) => {
+      const address = `${first.toString(16)}:${a}::${b}`;
+
+      expect(isBlockedAddress(address)).toBe(true);
+      expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+        true,
+      );
     },
   );
 });
