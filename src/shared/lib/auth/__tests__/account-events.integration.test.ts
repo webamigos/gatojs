@@ -308,25 +308,23 @@ describe("account.profile-updated on real better-auth", () => {
     expect(await nameOf(world.ann.id)).toBe("Ann");
   });
 
-  it("a name and an image over HTTP emit both field names sorted", async () => {
-    const response = await post(
-      "/update-user",
-      { name: "Ann", image: IMAGE, foo: "x" },
-      world.annHeaders,
-    );
+  it("a name and an image emit both field names sorted, without an unknown field", async () => {
+    const result = await auth.api.updateUser({
+      body: { name: "Ann", image: IMAGE, foo: "x" } as never,
+      headers: world.annHeaders,
+    });
 
-    expect(response.status).toBe(200);
+    expect(result).toEqual({ status: true });
     expect(received).toEqual([profileUpdated(world.ann.id, ["image", "name"])]);
   });
 
   it("a rename while impersonating names the administrator", async () => {
-    const response = await post(
-      "/update-user",
-      { name: "Anna" },
-      await headersFor(world.ann.id, world.superadmin.id),
-    );
+    const result = await auth.api.updateUser({
+      body: { name: "Anna" },
+      headers: await headersFor(world.ann.id, world.superadmin.id),
+    });
 
-    expect(response.status).toBe(200);
+    expect(result).toEqual({ status: true });
     expect(received).toEqual([
       profileUpdated(world.ann.id, ["name"], world.superadmin.id),
     ]);

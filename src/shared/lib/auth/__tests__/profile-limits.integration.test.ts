@@ -240,27 +240,30 @@ describe("auth.api.updateUser profile limits", () => {
     });
   });
 
-  it("refuses a 101-character name over HTTP with 400 INVALID_NAME", async () => {
+  it("refuses a 101-character name over HTTP with 403 ACCOUNT_PAGE_ONLY, before the limits", async () => {
     const headers = await ownHeaders(world.ann.id, world.orgA);
 
     const response = await post("/update-user", headers, { name: NAME_OF_101 });
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: "INVALID_NAME" });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "ACCOUNT_PAGE_ONLY" });
     expect(await profileOf(world.ann.id)).toEqual({ name: "Ann", image: null });
   });
 });
 
-describe("/update-user while impersonating", () => {
+describe("auth.api.updateUser while impersonating", () => {
   it("allows renaming to a valid name", async () => {
     const headers = await impersonatedHeaders(
       world.ann.id,
       world.superadmin.id,
     );
 
-    const response = await post("/update-user", headers, { name: "Anna" });
+    const result = await auth.api.updateUser({
+      body: { name: "Anna" },
+      headers,
+    });
 
-    expect(response.status).toBe(200);
+    expect(result).toEqual({ status: true });
     expect(await profileOf(world.ann.id)).toEqual({
       name: "Anna",
       image: null,
@@ -273,10 +276,14 @@ describe("/update-user while impersonating", () => {
       world.superadmin.id,
     );
 
-    const response = await post("/update-user", headers, { name: NAME_OF_101 });
+    const error = await rejection(
+      auth.api.updateUser({ body: { name: NAME_OF_101 }, headers }),
+    );
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: "INVALID_NAME" });
+    expect(error).toMatchObject({
+      statusCode: 400,
+      body: { code: "INVALID_NAME" },
+    });
     expect(await profileOf(world.ann.id)).toEqual({ name: "Ann", image: null });
   });
 
@@ -286,12 +293,14 @@ describe("/update-user while impersonating", () => {
       world.superadmin.id,
     );
 
-    const response = await post("/update-user", headers, {
-      image: "javascript:alert(1)",
-    });
+    const error = await rejection(
+      auth.api.updateUser({ body: { image: "javascript:alert(1)" }, headers }),
+    );
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: "INVALID_IMAGE" });
+    expect(error).toMatchObject({
+      statusCode: 400,
+      body: { code: "INVALID_IMAGE" },
+    });
     expect(await profileOf(world.ann.id)).toEqual({ name: "Ann", image: null });
   });
 });

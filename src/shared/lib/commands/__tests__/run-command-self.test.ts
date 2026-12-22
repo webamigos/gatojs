@@ -666,11 +666,12 @@ describe("runCommand: a hook whose scope does not match the command", () => {
     "an organization hook on a self command, %s, fails the command",
     async (_case, withSelfHook) => {
       const before = vi.fn<LooseBefore>();
+      const matching = vi.fn<LooseBefore>();
       if (withSelfHook) {
         register("account.x", "legal", {
           id: "legal.a-self",
           scope: "self",
-          before: () => undefined,
+          before: matching,
         });
       }
       register("account.x", "legal", { id: "legal.x", before });
@@ -685,6 +686,7 @@ describe("runCommand: a hook whose scope does not match the command", () => {
           "command hook legal.x is an organization hook; account.x is a self command",
         ],
       ]);
+      expect(matching).not.toHaveBeenCalled();
       expect(before).not.toHaveBeenCalled();
       expect(runSpy).not.toHaveBeenCalled();
     },

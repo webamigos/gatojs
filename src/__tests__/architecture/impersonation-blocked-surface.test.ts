@@ -108,6 +108,10 @@ const FLAGGED_COMMANDS = [
 
 const UNFLAGGED_COMMANDS = new Map([
   [
+    "account.update-name",
+    "fixing a misspelt name is a support task; the event and audit row name the administrator",
+  ],
+  [
     "organizations.update-timezone",
     "business data of the organization, not account or access control",
   ],

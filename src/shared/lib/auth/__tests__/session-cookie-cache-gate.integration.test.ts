@@ -88,6 +88,11 @@ const invite = () =>
     role: "member",
     organizationId,
   });
+const ACCOUNT_PAGE_ONLY_BODY = {
+  code: "ACCOUNT_PAGE_ONLY",
+  message: "This change is only available on the account page",
+};
+
 const rename = () => call("POST", "/update-user", { name: "Renamed" });
 const listAccounts = () => call("GET", "/list-accounts");
 const getSession = () => call("GET", "/get-session");
@@ -110,10 +115,16 @@ afterAll(async () => {
 });
 
 describe("a valid session with a warm cookie cache", () => {
-  it("is accepted by invite-member, update-user and list-accounts", async () => {
+  it("is accepted by invite-member and list-accounts", async () => {
     expect((await invite()).status).toBe(200);
-    expect((await rename()).status).toBe(200);
     expect((await listAccounts()).status).toBe(200);
+  });
+
+  it("is refused by POST /update-user with 403 ACCOUNT_PAGE_ONLY", async () => {
+    const response = await rename();
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual(ACCOUNT_PAGE_ONLY_BODY);
   });
 });
 
@@ -144,8 +155,11 @@ describe.each([
     expect(await prisma.invitation.count()).toBe(0);
   });
 
-  it("rejects POST /update-user with 401", async () => {
-    expect((await rename()).status).toBe(401);
+  it("rejects POST /update-user with 403 ACCOUNT_PAGE_ONLY and keeps the name", async () => {
+    const response = await rename();
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual(ACCOUNT_PAGE_ONLY_BODY);
     const row = await prisma.user.findUniqueOrThrow({
       where: { id: ownerId },
       select: { name: true },

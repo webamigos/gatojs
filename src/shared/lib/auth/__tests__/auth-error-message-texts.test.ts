@@ -128,6 +128,11 @@ const TEXTS: ReadonlyArray<readonly [string, string, string]> = [
     "Nie możesz nadać tej roli",
     "You cannot assign this role",
   ],
+  [
+    "core.auth-errors.account-page-only",
+    "Tę zmianę można wprowadzić tylko na stronie konta.",
+    "This change is only available on the account page.",
+  ],
   ["common.table.rows-per-page", "Wierszy na stronę", "Rows per page"],
   ["common.table.previous", "Poprzednia", "Previous"],
   ["common.table.next", "Następna", "Next"],

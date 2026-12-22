@@ -13,6 +13,12 @@
       "description": "Server sections on the account page, rendered with the signed-in user id"
     }
   },
+  "commands": {
+    "account.update-name": {
+      "stability": "stable",
+      "description": "Change your own name; self command, hooks get a SelfContext"
+    }
+  },
   "events": {
     "account.profile-updated": {
       "stability": "stable",

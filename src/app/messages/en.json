@@ -82,7 +82,8 @@
       "member-remove-forbidden": "You cannot remove this member",
       "last-owner": "You cannot leave the organization as its only owner",
       "invalid-role": "Invalid organization role",
-      "role-not-assignable": "You cannot assign this role"
+      "role-not-assignable": "You cannot assign this role",
+      "account-page-only": "This change is only available on the account page."
     }
   },
   "mail": {

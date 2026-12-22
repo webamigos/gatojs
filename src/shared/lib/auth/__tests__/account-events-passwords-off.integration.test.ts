@@ -124,9 +124,12 @@ describe("account events with passwords turned off", () => {
   });
 
   it("a rename still emits account.profile-updated", async () => {
-    const response = await post("/update-user", { name: "Anna" });
+    const result = await auth.api.updateUser({
+      body: { name: "Anna" },
+      headers: new Headers({ cookie }),
+    });
 
-    expect(response.status).toBe(200);
+    expect(result).toEqual({ status: true });
     expect(received).toEqual([
       {
         name: "account.profile-updated",
