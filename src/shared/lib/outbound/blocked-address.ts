@@ -3,7 +3,7 @@ import { BlockList, isIPv4, isIPv6 } from "node:net";
 type Subnet = readonly [network: string, prefixLength: number];
 
 const IPV4_MAPPED_PREFIX = "::ffff:";
-const IPV4_EMBEDDING_PREFIXES = [IPV4_MAPPED_PREFIX, "::", "64:ff9b::"];
+const IPV4_EMBEDDING_PREFIXES = [IPV4_MAPPED_PREFIX, "64:ff9b::"];
 const IPV4_OFFSET_IN_IPV6 = 96;
 
 const NEVER_ALLOWED_IPV4: readonly Subnet[] = [
@@ -14,6 +14,7 @@ const NEVER_ALLOWED_IPV4: readonly Subnet[] = [
   ["169.254.0.0", 16],
   ["192.0.0.0", 24],
   ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
   ["198.18.0.0", 15],
   ["198.51.100.0", 24],
   ["203.0.113.0", 24],
@@ -21,16 +22,17 @@ const NEVER_ALLOWED_IPV4: readonly Subnet[] = [
 ];
 
 const NEVER_ALLOWED_IPV6: readonly Subnet[] = [
-  ["::ffff:0:0:0", 96],
-  ["64:ff9b:1::", 48],
-  ["100::", 64],
   ["2001::", 32],
   ["2001:db8::", 32],
   ["2002::", 16],
-  ["fd00:ec2::254", 128],
-  ["fe80::", 9],
-  ["ff00::", 8],
+  ["3fff::", 20],
+  ["fd00:ec2::", 32],
+  ["fd20:ce::254", 128],
 ];
+
+const PUBLIC_IPV4: readonly Subnet[] = [["0.0.0.0", 0]];
+
+const PUBLIC_IPV6: readonly Subnet[] = [["2000::", 3]];
 
 const PRIVATE_IPV4: readonly Subnet[] = [
   ["10.0.0.0", 8],
@@ -48,20 +50,21 @@ function embeddedInIpv6([network, prefixLength]: Subnet): Subnet[] {
   ]);
 }
 
-function blockListOf(
+function addressListOf(
   ipv4Subnets: readonly Subnet[],
   ipv6Subnets: readonly Subnet[],
 ): BlockList {
-  const blockList = new BlockList();
+  const addressList = new BlockList();
   const subnets = [...ipv4Subnets.flatMap(embeddedInIpv6), ...ipv6Subnets];
   subnets.forEach(([network, prefixLength]) =>
-    blockList.addSubnet(network, prefixLength, "ipv6"),
+    addressList.addSubnet(network, prefixLength, "ipv6"),
   );
-  return blockList;
+  return addressList;
 }
 
-const neverAllowed = blockListOf(NEVER_ALLOWED_IPV4, NEVER_ALLOWED_IPV6);
-const privateNetworks = blockListOf(PRIVATE_IPV4, PRIVATE_IPV6);
+const neverAllowed = addressListOf(NEVER_ALLOWED_IPV4, NEVER_ALLOWED_IPV6);
+const publicNetworks = addressListOf(PUBLIC_IPV4, PUBLIC_IPV6);
+const privateNetworks = addressListOf(PRIVATE_IPV4, PRIVATE_IPV6);
 
 export function isBlockedAddress(
   address: string,
@@ -71,5 +74,8 @@ export function isBlockedAddress(
   if (!isIPv6(ipv6) || neverAllowed.check(ipv6, "ipv6")) {
     return true;
   }
-  return !options.allowPrivateNetworks && privateNetworks.check(ipv6, "ipv6");
+  if (privateNetworks.check(ipv6, "ipv6")) {
+    return !options.allowPrivateNetworks;
+  }
+  return !publicNetworks.check(ipv6, "ipv6");
 }
