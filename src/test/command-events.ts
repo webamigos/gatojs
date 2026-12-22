@@ -42,13 +42,17 @@ interface FunctionInUnit {
   unit: Unit;
 }
 
+interface Emits {
+  emitted: string[];
+  unreadableEmits: string[];
+}
+
 interface Command {
   key: string;
   path: string;
+  location: string;
   events: string[];
-  writes: string[];
-  emitted: string[];
-  unreadableEmits: string[];
+  run: (Emits & { writes: string[] }) | null;
 }
 
 const PROJECT_FILE = "command-events.project.json";
@@ -404,7 +408,7 @@ function writesOf(run: FunctionInUnit, sources: Sources): string[] {
 function emitsOf(
   { node: run, unit }: FunctionInUnit,
   events: readonly string[],
-): Pick<Command, "emitted" | "unreadableEmits"> {
+): Emits {
   const emitted: string[] = [];
   const unreadableEmits: string[] = [];
   const emit = run.parameters[EMIT_PARAMETER]?.name;
@@ -498,13 +502,15 @@ function commandOf(
   return {
     key: key.text,
     path: unit.path,
+    location: locationOf(call, unit),
     events,
-    writes: run ? writesOf(run, sources) : [],
-    ...(run ? emitsOf(run, events) : { emitted: [], unreadableEmits: [] }),
+    run: run
+      ? { writes: writesOf(run, sources), ...emitsOf(run, events) }
+      : null,
   };
 }
 
-function commandsIn(unit: Unit, sources: Sources): Command[] {
+function definerCallsIn(unit: Unit): ts.CallExpression[] {
   const isDefiner = (expression: ts.Expression): boolean => {
     const imported = ts.isIdentifier(expression)
       ? unit.imports.get(expression.text)
@@ -514,29 +520,26 @@ function commandsIn(unit: Unit, sources: Sources): Command[] {
       imported.name === COMMAND_DEFINER
     );
   };
-  const commands: Command[] = [];
+  const calls: ts.CallExpression[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && isDefiner(node.expression)) {
-      const command = commandOf(node, unit, sources);
-      if (command) {
-        commands.push(command);
-      }
+      calls.push(node);
     }
     ts.forEachChild(node, visit);
   };
   visit(unit.file);
-  return commands;
+  return calls;
 }
 
 function featureOf(key: string): string {
   return key.slice(0, key.indexOf("."));
 }
 
-function undeclaredProblem(
-  { key }: Command,
-  write: string,
-  mode: Mode,
-): string {
+function unreadableKeyProblem(location: string): string {
+  return `a defineCommand call has no key this test can read (${location}). Pass an object literal with key as a string literal, such as "invoices.archive".`;
+}
+
+function undeclaredProblem(key: string, write: string, mode: Mode): string {
   const feature = featureOf(key);
   const wayOut =
     mode === "repository"
@@ -546,15 +549,20 @@ function undeclaredProblem(
 }
 
 function commandProblems(command: Command, mode: Mode): string[] {
-  const { key, path, events, emitted } = command;
-  const [write] = command.writes;
+  const { key, path, location, events, run } = command;
+  if (run === null) {
+    return [
+      `command ${key} has a run this test cannot read (${location}). Write run as a function in this file or import one from the same feature.`,
+    ];
+  }
+  const [write] = run.writes;
   const [event] = events;
-  const [unreadableEmit] = command.unreadableEmits;
-  if (write === undefined || emitted.length > 0) {
+  const [unreadableEmit] = run.unreadableEmits;
+  if (write === undefined || run.emitted.length > 0) {
     return [];
   }
   if (event === undefined) {
-    return [undeclaredProblem(command, write, mode)];
+    return [undeclaredProblem(key, write, mode)];
   }
   if (unreadableEmit !== undefined) {
     return [
@@ -573,7 +581,7 @@ function staleProblems(
   return [...exceptions.keys()].flatMap((key) => {
     const stale = `${exceptionsLabel} entry ${key} is stale:`;
     const named = commands.filter((command) => command.key === key);
-    const emitted = new Set(named.flatMap((command) => command.emitted));
+    const emitted = new Set(named.flatMap(({ run }) => run?.emitted ?? []));
     if (emitted.size > 0) {
       return [
         `${stale} the command emits ${[...emitted].join(", ")} now. Remove the entry.`,
@@ -587,13 +595,24 @@ function staleProblems(
 
 export function findCommandEventProblems(input: CommandEventInput): string[] {
   const sources = new Sources(input.files);
-  const commands = input.files
-    .filter(({ source }) => source.includes(COMMAND_DEFINER))
-    .flatMap(({ path }) => {
-      const unit = sources.unit(path);
-      return unit ? commandsIn(unit, sources) : [];
-    });
+  const commands: Command[] = [];
+  const unreadableKeys: string[] = [];
+  for (const { path, source } of input.files) {
+    const unit = source.includes(COMMAND_DEFINER) && sources.unit(path);
+    if (!unit) {
+      continue;
+    }
+    for (const call of definerCallsIn(unit)) {
+      const command = commandOf(call, unit, sources);
+      if (command) {
+        commands.push(command);
+      } else {
+        unreadableKeys.push(unreadableKeyProblem(locationOf(call, unit)));
+      }
+    }
+  }
   return [
+    ...unreadableKeys,
     ...commands
       .filter(({ key }) => !input.exceptions.has(key))
       .flatMap((command) => commandProblems(command, input.mode)),

@@ -185,6 +185,14 @@ Fixture sources live in the test; line numbers below are the fixture's.
 17. Refusals: `--event billing.created` in `invoices` -> `Event "billing.created" must start with "invoices."`; `--event invoices.Created` -> `Event "invoices.Created" must be kebab case after "invoices."`; an event already in `events.ts` -> `Event invoices.created is already declared in src/features/invoices/events.ts; pass --event <name>`; an `events.ts` without a readable `defineEvents({` -> `Cannot edit events in src/features/invoices/events.ts; add invoices.created by hand`.
 18. Property (`test.prop`): for any kebab feature `f` and kebab model `m` with `m`, `m + "s"` and `m + "es"` all different from `f`, `commandEventName({ feature: f, kind: "create", model: <pascal of m>, event: undefined })` -> `f + "." + m + "-created"`; with `f` = `m + "s"` -> `f + ".created"`.
 19. The scaffold smoke test (fixture project of behavior 14, after `gato generate`) -> the command events test passes on it.
+20. A `defineCommand` call on line 4 of the behavior 1 file without a readable key (no argument, a definition that is not an object literal, no `key`, a `key` that is not a string literal) -> `["a defineCommand call has no key this test can read (src/features/invoices/services/commands/archive-command.ts:4). Pass an object literal with key as a string literal, such as \"invoices.archive\"."]`, also with an exception for `invoices.archive`; two such calls -> one problem each, with its own line.
+21. Key `invoices.archive` on a call on line 4 whose `run` is missing or cannot be resolved (wrapped in a call such as `withRetry(...)`, imported from outside the feature, a name the file does not define), with or without `events` -> `["command invoices.archive has a run this test cannot read (src/features/invoices/services/commands/archive-command.ts:4). Write run as a function in this file or import one from the same feature."]`; with an exception for `invoices.archive` -> `[]`.
+
+Known limits, pinned by the tests (a write reached only this way is not seen):
+
+- a helper in `@/shared/**` or another feature;
+- a helper that is a method of an object, a default export of a constant or arrow function, or a re-export through an `index.ts`;
+- a client used through bracket access (`prisma["invoice"]`), a cast (`(prisma as Db)`) or a destructured transaction parameter.
 
 ### Mutations to kill
 
