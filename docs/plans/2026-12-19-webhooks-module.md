@@ -454,6 +454,8 @@ Seams:
   - `WebhookDelivery.claimToken` and `claimedUntil` are created in T6 (behavior 16 needs them), not in T7.
   - `WebhookAttempt` is indexed on `(organizationId, startedAt)`; it has no `createdAt`.
   - No migration is committed: `prisma/migrations` is git-ignored in this repository and projects create their own.
+  - Owner decision (2026-12-22): while impersonating, `updateWebhookEndpoint` refuses a changed `url` with `core.impersonation-blocked` and writes nothing, also when other fields change in the same call; an update of the description or the events, or one that repeats the current `url`, stays allowed. This narrows behavior 7.
+  - Owner decision (2026-12-22): reading needs `webhooks.manage` too. The queries and the pages (T8) call `requirePermission("webhooks.manage")` instead of `requireModuleAccess("webhooks")`, and the nav item `webhooks.list` declares `permission: "webhooks.manage"`, because an endpoint URL often carries a token.
   - `src/features/webhooks/services/` joins the `critical` list of `mutation-gate.json`, like the services of the other modules that hold secrets.
 
 ### Behaviors
@@ -593,7 +595,7 @@ Versions: none (integration branch).
 
 Seams:
 
-- `src/app/[locale]/(app)/webhooks/page.tsx` and `src/app/[locale]/(app)/webhooks/[id]/page.tsx`: `await requireModuleAccess("webhooks")`, then the queries; no business logic.
+- `src/app/[locale]/(app)/webhooks/page.tsx` and `src/app/[locale]/(app)/webhooks/[id]/page.tsx`: `await requirePermission("webhooks.manage")`, then the queries; no business logic.
 - `src/features/webhooks/components/`: `webhook-endpoints-table.tsx`, `create-endpoint-dialog.tsx` (events grouped by module, each with its catalog description), `secret-dialog.tsx` (copy button, `webhooks.secret-once`), `endpoint-detail.tsx`, `deliveries-table.tsx`, `delivery-drawer.tsx`; every write through `useServiceModeAction().run`; times with `formatDateTime` in the organization's timezone.
 - Component tests in `src/features/webhooks/components/__tests__/`.
 
