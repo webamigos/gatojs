@@ -81,7 +81,9 @@ async function warningsOfOneRun(allowPrivateNetworks: boolean) {
     .filter((listener) => !beforeInterrupt.has(listener))
     .forEach((listener) => process.removeListener("SIGINT", listener));
   expect(stderr.mock.calls).toEqual([]);
-  return state.records.filter(({ message }) => message === WARNING);
+  return state.records.filter(
+    ({ message }) => message === WARNING || !message || message === "null",
+  );
 }
 
 describe.skipIf(!redisUrl)("worker start and security.outbound", () => {

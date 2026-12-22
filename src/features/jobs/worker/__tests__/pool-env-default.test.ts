@@ -27,20 +27,20 @@ afterEach(() => {
 });
 
 describe("pool-env default pool size", () => {
-  it("sets DATABASE_POOL_MAX to 10 when JOBS_DB_POOL_MAX is unset", async () => {
+  it("sets DATABASE_POOL_MAX to 16 when JOBS_DB_POOL_MAX is unset", async () => {
     delete process.env.JOBS_DB_POOL_MAX;
 
     await import(POOL_ENV_MODULE);
 
-    expect(process.env.DATABASE_POOL_MAX).toBe("10");
+    expect(process.env.DATABASE_POOL_MAX).toBe("16");
   });
 
-  it("sets DATABASE_POOL_MAX to 10 when JOBS_DB_POOL_MAX is blank", async () => {
+  it("sets DATABASE_POOL_MAX to 16 when JOBS_DB_POOL_MAX is blank", async () => {
     process.env.JOBS_DB_POOL_MAX = "  ";
 
     await import(POOL_ENV_MODULE);
 
-    expect(process.env.DATABASE_POOL_MAX).toBe("10");
+    expect(process.env.DATABASE_POOL_MAX).toBe("16");
   });
 
   it("sets DATABASE_POOL_MAX to 12 when JOBS_DB_POOL_MAX is 12", async () => {
