@@ -15,6 +15,7 @@ import {
   rotateWebhookSecret,
   setWebhookEndpointEnabled,
 } from "../services/commands/endpoint-commands";
+import { BusyButton } from "./busy-button";
 import { ConfirmActionDialog } from "./confirm-action-dialog";
 import { EditEndpointDialog } from "./edit-endpoint-dialog";
 import { SecretDialog } from "./secret-dialog";
@@ -70,15 +71,19 @@ export function EndpointActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={busy || !enabled} onClick={sendTest}>
+      <BusyButton
+        variant="outline"
+        disabled={busy || !enabled}
+        onClick={sendTest}
+      >
         {t("send-test")}
-      </Button>
+      </BusyButton>
       <Button variant="outline" onClick={() => setOpenDialog("edit")}>
         {tc("edit")}
       </Button>
-      <Button variant="outline" disabled={busy} onClick={toggleEnabled}>
+      <BusyButton variant="outline" disabled={busy} onClick={toggleEnabled}>
         {t(enabled ? "disable" : "enable")}
-      </Button>
+      </BusyButton>
       <Button
         ref={rotateButton}
         variant="outline"

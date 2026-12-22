@@ -2,11 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Plus, Webhook } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/shared/components/page-header";
-import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import type {
   WebhookEndpointRow,
   WebhookEventOption,
@@ -27,16 +26,10 @@ export function WebhookEndpointsTable({
   impersonating,
 }: WebhookEndpointsTableProps) {
   const t = useTranslations("webhooks");
-  const tu = useTranslations("users");
-  const locale = useLocale();
-  const timeZone = useTimezone();
   const addButton = useRef<HTMLButtonElement>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
-  const columns = useMemo(
-    () => buildEndpointColumns({ t, locale, timeZone }),
-    [t, locale, timeZone],
-  );
+  const columns = useMemo(() => buildEndpointColumns(t), [t]);
 
   return (
     <div className="space-y-6">
@@ -56,7 +49,7 @@ export function WebhookEndpointsTable({
       />
 
       {impersonating && (
-        <p className="text-sm text-muted-foreground">{tu("blocked-hint")}</p>
+        <p className="text-sm text-muted-foreground">{t("add-blocked")}</p>
       )}
 
       {endpoints.length === 0 ? (
@@ -65,7 +58,11 @@ export function WebhookEndpointsTable({
           {t("empty")}
         </div>
       ) : (
-        <DataTable columns={columns} data={endpoints} />
+        <DataTable
+          columns={columns}
+          data={endpoints}
+          getRowId={({ id }) => id}
+        />
       )}
 
       <CreateEndpointDialog

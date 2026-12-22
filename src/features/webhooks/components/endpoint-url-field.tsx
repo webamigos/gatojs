@@ -1,11 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 interface EndpointUrlFieldProps {
+  inputRef: RefObject<HTMLInputElement | null>;
   value: string;
   onChange: (value: string) => void;
   error: string | null;
@@ -13,6 +14,7 @@ interface EndpointUrlFieldProps {
 }
 
 export function EndpointUrlField({
+  inputRef,
   value,
   onChange,
   error,
@@ -31,6 +33,7 @@ export function EndpointUrlField({
     <div className="space-y-2">
       <Label htmlFor={id}>{t("field-url")}</Label>
       <Input
+        ref={inputRef}
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}

@@ -48,7 +48,12 @@ function Attempt({ attempt }: { attempt: WebhookAttemptRow }) {
         {responseSnippet && (
           <div className="col-span-2">
             <LabeledValue label={t("column-response")}>
-              <pre className="rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">
+              <pre
+                role="group"
+                aria-label={t("column-response")}
+                tabIndex={0}
+                className="max-h-48 overflow-y-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+              >
                 {responseSnippet}
               </pre>
             </LabeledValue>
@@ -75,7 +80,7 @@ export function DeliveryAttempts({
   }
   return (
     <ol className="space-y-3">
-      {attemptLog.map((attempt) => (
+      {[...attemptLog].reverse().map((attempt) => (
         <Attempt
           key={`${attempt.number}-${attempt.startedAt.getTime()}`}
           attempt={attempt}

@@ -1,42 +1,55 @@
 "use client";
 
-import { useId, useMemo } from "react";
-import { Loader2, Send } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Send } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DataTable } from "@/components/ui/data-table";
-import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import type { WebhookDeliveryPage } from "../contracts/webhook.types";
+import { BusyButton } from "./busy-button";
 import { buildDeliveryColumns } from "./delivery-columns";
 import { DeliveryDrawer } from "./delivery-drawer";
-import { DeliveryRowHandlersContext } from "./delivery-row-actions";
+import {
+  DeliveryRowHandlersContext,
+  eventButtonId,
+} from "./delivery-row-actions";
 import { useDeliveryDetails, type LoadDelivery } from "./use-delivery-details";
 import { useDeliveryPages, type LoadOlder } from "./use-delivery-pages";
 import { useResend } from "./use-resend";
 
 interface DeliveriesTableProps {
   deliveries: WebhookDeliveryPage;
+  endpointEnabled: boolean;
   loadOlder: LoadOlder;
   loadDelivery: LoadDelivery;
 }
 
 export function DeliveriesTable({
   deliveries,
+  endpointEnabled,
   loadOlder,
   loadDelivery,
 }: DeliveriesTableProps) {
   const t = useTranslations("webhooks");
-  const locale = useLocale();
-  const timeZone = useTimezone();
   const headingId = useId();
   const pages = useDeliveryPages(deliveries, loadOlder);
   const { nextCursor } = pages;
   const { show, close, ...opened } = useDeliveryDetails(loadDelivery);
   const { resend, busy, dialog } = useResend();
-  const columns = useMemo(
-    () => buildDeliveryColumns({ t, locale, timeZone }),
-    [t, locale, timeZone],
-  );
+  const columns = useMemo(() => buildDeliveryColumns(t), [t]);
+  const loadButton = useRef<HTMLButtonElement>(null);
+  const [rowToFocus, setRowToFocus] = useState<{ id: string } | null>(null);
+
+  useEffect(() => {
+    if (rowToFocus !== null) {
+      document.getElementById(eventButtonId(rowToFocus.id))?.focus();
+    }
+  }, [rowToFocus]);
+
+  function moveFocusFromLoadButton(id: string | undefined) {
+    if (id !== undefined && document.activeElement === loadButton.current) {
+      setRowToFocus({ id });
+    }
+  }
 
   return (
     <section aria-labelledby={headingId} className="space-y-3">
@@ -50,30 +63,37 @@ export function DeliveriesTable({
         </div>
       ) : (
         <DeliveryRowHandlersContext
-          value={{ busy, onResend: resend, onDetails: show }}
+          value={{
+            resendDisabled: busy || !endpointEnabled,
+            onResend: resend,
+            onDetails: show,
+          }}
         >
           <DataTable
             columns={columns}
             data={pages.items}
+            getRowId={({ id }) => id}
             enableSorting={false}
           />
         </DeliveryRowHandlersContext>
       )}
       {nextCursor !== null && (
         <div className="flex justify-center">
-          <Button
+          <BusyButton
+            ref={loadButton}
             variant="outline"
-            disabled={pages.loading}
-            onClick={() => pages.loadNext(nextCursor)}
+            busy={pages.loading}
+            onClick={() => pages.loadNext(nextCursor, moveFocusFromLoadButton)}
           >
-            {pages.loading && (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            )}
             {t("load-older")}
-          </Button>
+          </BusyButton>
         </div>
       )}
-      <DeliveryDrawer {...opened} onClose={close} />
+      <DeliveryDrawer
+        {...opened}
+        endpointEnabled={endpointEnabled}
+        onClose={close}
+      />
       {dialog}
     </section>
   );

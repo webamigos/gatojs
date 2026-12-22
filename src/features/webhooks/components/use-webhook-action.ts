@@ -25,8 +25,12 @@ export function useWebhookAction() {
   const { run, dialog } = useServiceModeAction();
   const [busy, setBusy] = useState(false);
 
-  function showRefusal({ error }: OperationResult) {
-    toast.error(error ?? te("generic"));
+  function refusalMessage({ error }: OperationResult): string {
+    return error ?? te("generic");
+  }
+
+  function showRefusal(result: OperationResult) {
+    toast.error(refusalMessage(result));
   }
 
   async function execute<TInput, TData>(
@@ -53,5 +57,5 @@ export function useWebhookAction() {
     }
   }
 
-  return { execute, showRefusal, busy, dialog };
+  return { execute, refusalMessage, showRefusal, busy, dialog };
 }

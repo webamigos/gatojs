@@ -1,9 +1,7 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +9,7 @@ import type { OperationResult } from "@/shared/types/common";
 import type { WebhooksErrorCode } from "../contracts/error-codes";
 import { DESCRIPTION_MAX_LENGTH } from "../contracts/limits";
 import type { WebhookEventOption } from "../contracts/webhook.types";
+import { BusyButton } from "./busy-button";
 import type { EndpointFormValues } from "./endpoint-form-values";
 import { EndpointUrlField } from "./endpoint-url-field";
 import { EventCheckboxes } from "./event-checkboxes";
@@ -49,6 +48,7 @@ export function EndpointForm<TInput, TData>({
 }: EndpointFormProps<TInput, TData>) {
   const t = useTranslations("webhooks");
   const descriptionId = useId();
+  const urlInput = useRef<HTMLInputElement>(null);
   const { execute, showRefusal, busy, dialog } = action;
   const [opened] = useState(initial);
   const [values, setValues] = useState(opened);
@@ -62,6 +62,7 @@ export function EndpointForm<TInput, TData>({
   function showUrlRefusal(result: OperationResult<TData>) {
     if (result.error !== undefined && URL_REFUSALS.includes(result.code)) {
       setUrlError(result.error);
+      urlInput.current?.focus();
       return;
     }
     showRefusal(result);
@@ -78,13 +79,10 @@ export function EndpointForm<TInput, TData>({
 
   return (
     <>
-      <form
-        noValidate
-        onSubmit={submit}
-        className="flex min-h-0 flex-col gap-4"
-      >
-        <div className="-mx-4 min-h-0 space-y-4 overflow-y-auto px-4 pb-1">
+      <form noValidate onSubmit={submit} className="flex min-h-0 flex-col">
+        <div className="-mx-4 min-h-0 space-y-4 overflow-y-auto px-4 pb-4">
           <EndpointUrlField
+            inputRef={urlInput}
             value={values.url}
             onChange={(url) => {
               setUrlError(null);
@@ -111,10 +109,14 @@ export function EndpointForm<TInput, TData>({
           />
         </div>
         <DialogFooter>
-          <Button type="submit" disabled={input === null || busy}>
-            {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+          <BusyButton
+            type="submit"
+            busy={busy}
+            disabled={input === null}
+            focusableWhenDisabled={busy}
+          >
             {submitLabel}
-          </Button>
+          </BusyButton>
         </DialogFooter>
       </form>
       {dialog}

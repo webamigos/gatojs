@@ -1,8 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +16,7 @@ import type {
   WebhookDeliveryDetails,
   WebhookDeliveryRow,
 } from "../contracts/webhook.types";
+import { BusyButton } from "./busy-button";
 import { DeliveryAttempts } from "./delivery-attempts";
 import { DIMMED_BY_NESTED_DIALOG } from "./nested-dialog";
 import { DeliveryStatusBadge } from "./status-badges";
@@ -36,16 +36,25 @@ function LoadingAttempts() {
   );
 }
 
-function ResendFooter({ deliveryId }: { deliveryId: string }) {
+function ResendFooter({
+  deliveryId,
+  endpointEnabled,
+}: {
+  deliveryId: string;
+  endpointEnabled: boolean;
+}) {
   const t = useTranslations("webhooks");
   const { resend, busy, dialog } = useResend();
   return (
     <>
       <DialogFooter className="rounded-none">
-        <Button disabled={busy} onClick={() => resend(deliveryId)}>
-          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+        <BusyButton
+          busy={busy}
+          disabled={!endpointEnabled}
+          onClick={() => resend(deliveryId)}
+        >
           {t("resend")}
-        </Button>
+        </BusyButton>
       </DialogFooter>
       {dialog}
     </>
@@ -56,6 +65,7 @@ interface DeliveryDrawerProps {
   open: boolean;
   delivery: WebhookDeliveryRow | null;
   details: WebhookDeliveryDetails | null;
+  endpointEnabled: boolean;
   onClose: () => void;
 }
 
@@ -63,14 +73,26 @@ export function DeliveryDrawer({
   open,
   delivery,
   details,
+  endpointEnabled,
   onClose,
 }: DeliveryDrawerProps) {
   const t = useTranslations("webhooks");
+  const popup = useRef<HTMLDivElement>(null);
   const shown = details ?? delivery;
+
+  function closeButton() {
+    return popup.current?.querySelector<HTMLElement>(
+      '[data-slot="dialog-close"]',
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={cn(DRAWER, DIMMED_BY_NESTED_DIALOG)}>
+      <DialogContent
+        ref={popup}
+        initialFocus={closeButton}
+        className={cn(DRAWER, DIMMED_BY_NESTED_DIALOG)}
+      >
         <DialogHeader className="pr-8">
           <DialogTitle>{t("delivery-title")}</DialogTitle>
           {shown !== null && (
@@ -80,7 +102,7 @@ export function DeliveryDrawer({
           )}
           {shown !== null && <DeliveryStatusBadge status={shown.status} />}
         </DialogHeader>
-        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1">
+        <div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {details === null ? (
             <LoadingAttempts />
           ) : (
@@ -88,7 +110,10 @@ export function DeliveryDrawer({
           )}
         </div>
         {shown !== null && canResend(shown) && (
-          <ResendFooter deliveryId={shown.id} />
+          <ResendFooter
+            deliveryId={shown.id}
+            endpointEnabled={endpointEnabled}
+          />
         )}
       </DialogContent>
     </Dialog>

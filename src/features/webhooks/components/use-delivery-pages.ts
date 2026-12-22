@@ -17,10 +17,16 @@ export function useDeliveryPages(
   const [loading, setLoading] = useState(false);
   const { items, nextCursor } = mergeDeliveries(newest, loaded);
 
-  async function loadNext(cursor: string) {
+  async function loadNext(
+    cursor: string,
+    onLastPage: (firstAddedId: string | undefined) => void,
+  ) {
     setLoading(true);
     try {
       const older = await loadOlder(cursor);
+      if (older.nextCursor === null) {
+        onLastPage((older.items[0] ?? items.at(-1))?.id);
+      }
       setLoaded({
         items: [...items, ...older.items],
         nextCursor: older.nextCursor,

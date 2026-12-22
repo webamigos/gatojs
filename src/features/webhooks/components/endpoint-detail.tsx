@@ -33,7 +33,6 @@ export function EndpointDetail({
   loadDelivery,
 }: EndpointDetailProps) {
   const t = useTranslations("webhooks");
-  const tu = useTranslations("users");
 
   return (
     <div className="space-y-6">
@@ -54,12 +53,13 @@ export function EndpointDetail({
           impersonating={impersonating}
         />
         {impersonating && (
-          <p className="text-sm text-muted-foreground">{tu("blocked-hint")}</p>
+          <p className="text-sm text-muted-foreground">{t("rotate-blocked")}</p>
         )}
       </div>
       <EndpointSummary endpoint={endpoint} />
       <DeliveriesTable
         deliveries={deliveries}
+        endpointEnabled={endpoint.enabled}
         loadOlder={loadOlder}
         loadDelivery={loadDelivery}
       />

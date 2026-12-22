@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/shared/lib/utils";
 import type { WebhookEventOption } from "../contracts/webhook.types";
 import { groupByModule } from "./endpoint-form-values";
 
@@ -26,7 +27,13 @@ function EventCheckbox({ name, description, ...state }: EventCheckboxProps) {
         className="mt-0.5"
         {...state}
       />
-      <label htmlFor={id} className="min-w-0 space-y-0.5 text-sm">
+      <label
+        htmlFor={id}
+        className={cn(
+          "min-w-0 space-y-0.5 text-sm",
+          state.disabled && "cursor-not-allowed text-muted-foreground",
+        )}
+      >
         <span className="block font-mono text-xs leading-5 wrap-anywhere">
           {name}
         </span>
@@ -45,9 +52,11 @@ function EventCheckbox({ name, description, ...state }: EventCheckboxProps) {
 
 function EventGroupFields({
   title,
+  note,
   children,
 }: {
   title: string;
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -55,6 +64,7 @@ function EventGroupFields({
       <legend className="mb-2 text-xs font-medium text-muted-foreground">
         {title}
       </legend>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
       {children}
     </fieldset>
   );
@@ -98,7 +108,10 @@ export function EventCheckboxes({
         </EventGroupFields>
       ))}
       {unavailable.length > 0 && (
-        <EventGroupFields title={t("events-unavailable")}>
+        <EventGroupFields
+          title={t("events-unavailable")}
+          note={t("events-unavailable-note")}
+        >
           {unavailable.map((name) => (
             <EventCheckbox key={name} name={name} checked disabled />
           ))}
