@@ -96,6 +96,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-removed` | organizations | stable | A member was removed from the organization or left it |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
+| `uploads.created` | uploads | experimental | A file was stored for the organization |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
 | `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin |
 | `users.impersonation-started` | users | stable | An admin or superadmin started impersonating a user, with the reason and the session expiry |
