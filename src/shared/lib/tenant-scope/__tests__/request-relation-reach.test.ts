@@ -244,15 +244,17 @@ describe("the lists of the scope's own organization as the root row", () => {
       "findMany",
       { where: own, include: { partner: { include: { members: true } } } },
     ],
-  ])(
-    "leave the job rules as they are for %s.%s",
-    async (model, operation, args) => {
-      const { outcome, query } = await ask(model, operation, args, inJob);
+  ])("are refused in a job too for %s.%s", async (model, operation, args) => {
+    const { outcome, query } = await ask(model, operation, args, inJob);
 
-      expect(outcome).toBe("rows");
-      expect(query).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(outcome).toMatchObject({
+      name: "TenantScopeError",
+      model,
+      operation,
+      message: expect.stringContaining(" outside job organization"),
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
 });
 
 describe("a one-to-one relation written from a row without an organization", () => {
@@ -339,7 +341,7 @@ describe("a one-to-one relation written from the row with the foreign key", () =
     "refuses profile.create and profile.update with the user %j",
     async (user) => {
       await expectRefused("Profile", "create", {
-        data: { id: "p-1", organization: { connect: { id: "org-a" } }, user },
+        data: { id: "p-1", organizationId: "org-a", user },
       });
       await expectRefused("Profile", "update", {
         where: { id: "p-1", organizationId: "org-a" },
@@ -349,6 +351,11 @@ describe("a one-to-one relation written from the row with the foreign key", () =
   );
 
   it.each([
+    [
+      "Profile",
+      "create",
+      { data: { id: "p-1", organizationId: "org-a", userId: "u-1" } },
+    ],
     [
       "Profile",
       "update",
