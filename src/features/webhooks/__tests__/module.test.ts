@@ -17,6 +17,9 @@ interface Catalog {
   commands: Record<string, CatalogEntry>;
   permissions: Record<string, CatalogEntry>;
   events: Record<string, CatalogEntry>;
+  jobs: Record<string, CatalogEntry>;
+  schedules: Record<string, CatalogEntry>;
+  emails: Record<string, CatalogEntry>;
 }
 
 function catalog(): Catalog {
@@ -131,14 +134,25 @@ describe("webhooks extension-points.json", () => {
     ["commands", "webhooks.set-endpoint-enabled"],
     ["commands", "webhooks.rotate-secret"],
     ["commands", "webhooks.delete-endpoint"],
+    ["commands", "webhooks.resend-delivery"],
+    ["commands", "webhooks.send-test"],
     ["events", "webhooks.endpoint-created"],
     ["events", "webhooks.endpoint-updated"],
     ["events", "webhooks.endpoint-enabled"],
     ["events", "webhooks.endpoint-disabled"],
     ["events", "webhooks.secret-rotated"],
     ["events", "webhooks.endpoint-deleted"],
+    ["events", "webhooks.delivery-resent"],
+    ["events", "webhooks.test-sent"],
+    ["jobs", "webhooks.fan-out"],
+    ["jobs", "webhooks.deliver"],
+    ["jobs", "webhooks.prune"],
+    ["jobs", "webhooks.recover"],
+    ["schedules", "webhooks.prune-daily"],
+    ["schedules", "webhooks.recover-stalled"],
+    ["emails", "webhooks.endpoint-disabled"],
   ] as const)("lists %s %s as experimental", (kind, key) => {
-    expect(catalog()[kind][key]?.stability).toBe("experimental");
+    expect(catalog()[kind]?.[key]?.stability).toBe("experimental");
   });
 
   it("says that webhooks.manage covers reading as well", () => {

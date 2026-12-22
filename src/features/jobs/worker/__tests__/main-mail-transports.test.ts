@@ -34,7 +34,7 @@ function stubValidEnv() {
   vi.stubEnv("RESEND_API_KEY", undefined);
 }
 
-async function runWorkerCheck() {
+async function runWorker(args: readonly string[]) {
   const exit = vi
     .spyOn(process, "exit")
     .mockImplementation(() => undefined as never);
@@ -42,13 +42,15 @@ async function runWorkerCheck() {
     .spyOn(process.stderr, "write")
     .mockImplementation(() => true);
   vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-  process.argv = [...originalArgv.slice(0, 2), "--check"];
+  process.argv = [...originalArgv.slice(0, 2), ...args];
   vi.resetModules();
   await import("@/features/jobs/worker/main");
   await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: 20_000 });
   const written = stderr.mock.calls.map(([chunk]) => String(chunk)).join("");
   return { exitCodes: exit.mock.calls.map(([code]) => code), written };
 }
+
+const runWorkerCheck = () => runWorker(["--check"]);
 
 describe("worker --check: MAIL_PROVIDER against the generated mail transport descriptors", () => {
   beforeAll(async () => {
@@ -83,6 +85,26 @@ describe("worker --check: MAIL_PROVIDER against the generated mail transport des
     expect(written).toContain(
       '- MAIL_PROVIDER: unknown mail provider "sess"; known: smtp, console, ses (did you mean "ses"?)',
     );
+    expect(exitCodes).toEqual([1]);
+  }, 60_000);
+});
+
+describe("worker start with an invalid environment", () => {
+  afterEach(() => {
+    process.argv = originalArgv;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("exits 1 and names the variable before it connects to anything", async () => {
+    stubValidEnv();
+    vi.stubEnv("REDIS_URL", "redis://127.0.0.1:1");
+    vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1:1/unused");
+    vi.stubEnv("MAIL_PROVIDER", "sess");
+
+    const { exitCodes, written } = await runWorker([]);
+
+    expect(written).toContain('- MAIL_PROVIDER: unknown mail provider "sess"');
     expect(exitCodes).toEqual([1]);
   }, 60_000);
 });

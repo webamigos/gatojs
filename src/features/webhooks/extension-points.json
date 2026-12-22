@@ -37,6 +37,14 @@
     "webhooks.endpoint-deleted": {
       "stability": "experimental",
       "description": "A webhook endpoint was deleted with its delivery log"
+    },
+    "webhooks.delivery-resent": {
+      "stability": "experimental",
+      "description": "An event was sent again to an endpoint; carries the id of the new delivery"
+    },
+    "webhooks.test-sent": {
+      "stability": "experimental",
+      "description": "A test message was sent to an endpoint; carries the id of its delivery"
     }
   },
   "commands": {
@@ -59,6 +67,48 @@
     "webhooks.delete-endpoint": {
       "stability": "experimental",
       "description": "Delete a webhook endpoint with its delivery log"
+    },
+    "webhooks.resend-delivery": {
+      "stability": "experimental",
+      "description": "Send the event of a delivery to its endpoint again, with the same webhook-id"
+    },
+    "webhooks.send-test": {
+      "stability": "experimental",
+      "description": "Send a test message to a webhook endpoint"
+    }
+  },
+  "jobs": {
+    "webhooks.fan-out": {
+      "stability": "experimental",
+      "description": "Stores an event and creates one delivery per subscribed endpoint; 5 attempts, a failed job is kept 14 days for a retry by a global admin"
+    },
+    "webhooks.deliver": {
+      "stability": "experimental",
+      "description": "Sends one signed attempt of a delivery and schedules the next one after a failure"
+    },
+    "webhooks.prune": {
+      "stability": "experimental",
+      "description": "Deletes webhook events, deliveries and attempts older than the given days and clears expired previous secrets"
+    },
+    "webhooks.recover": {
+      "stability": "experimental",
+      "description": "Enqueues again the pending deliveries whose attempt was lost"
+    }
+  },
+  "schedules": {
+    "webhooks.prune-daily": {
+      "stability": "experimental",
+      "description": "Runs webhooks.prune every day at 03:45 with 30 days, enabled by default"
+    },
+    "webhooks.recover-stalled": {
+      "stability": "experimental",
+      "description": "Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default"
+    }
+  },
+  "emails": {
+    "webhooks.endpoint-disabled": {
+      "stability": "experimental",
+      "description": "Tells the owners and admins of the organization that an endpoint was disabled automatically"
     }
   }
 }

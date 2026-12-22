@@ -423,7 +423,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "10",
+            "example": "20",
             "required": false
           },
           {
@@ -704,8 +704,7 @@
         ],
         "files": [
           "prisma/schema/webhooks.prisma",
-          "src/features/webhooks/**",
-          "src/app/[locale]/(app)/webhooks/**"
+          "src/features/webhooks/**"
         ],
         "dependencies": {},
         "devDependencies": {},

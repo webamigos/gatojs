@@ -94,11 +94,11 @@ describe("the Email templates section of EXTENSION_POINTS.md", () => {
     /^## Email templates\s*$/,
   );
 
-  it("has exactly seven table rows", () => {
+  it("has exactly eight table rows", () => {
     const rows = section
       .split(/\r?\n/)
       .filter((line) => /^\| `[a-z-]+\.[a-z-]+` \|/.test(line));
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
   });
 });
 

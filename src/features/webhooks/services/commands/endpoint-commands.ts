@@ -17,11 +17,14 @@ import {
   setEndpointEnabledSchema,
   updateEndpointSchema,
 } from "../../contracts/webhook.schemas";
+import { lockEndpoint } from "../endpoint-health";
 import { sealSecret } from "../endpoint-secret";
 
 const MODULE_KEY = "webhooks";
 const MANAGE = "webhooks.manage";
 const ENDPOINT_LIMIT = 10;
+// WHY: the delete cascades to the whole delivery log, which can take longer than the default 5 s.
+const DELETE_TIMEOUT_MS = 60_000;
 const PREVIOUS_SECRET_VALID_MS = 24 * 60 * 60 * 1000;
 const ENTITY_TYPE = "webhook_endpoint";
 const CONTENT_FIELDS = ["url", "description", "events"] as const;
@@ -181,6 +184,7 @@ const updateEndpoint = defineCommand({
       throw codedError("core.impersonation-blocked");
     }
     await prisma.$transaction(async (tx) => {
+      await lockEndpoint(tx, { endpointId: id, organizationId });
       const updated = await tx.webhookEndpoint.updateMany({
         where: { id, organizationId },
         // WHY: writing a repeated url could undo an address change saved since the read.
@@ -334,15 +338,19 @@ const deleteEndpoint = defineCommand({
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
     const endpoint = await findOrganizationEndpoint(id, organizationId);
-    await prisma.$transaction(async (tx) => {
-      const deleted = await tx.webhookEndpoint.deleteMany({
-        where: { id, organizationId },
-      });
-      if (deleted.count === 0) {
-        throw codedError("webhooks.endpoint-not-found");
-      }
-      await emit("webhooks.endpoint-deleted", { endpointId: id }, { tx });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        await lockEndpoint(tx, { endpointId: id, organizationId });
+        const deleted = await tx.webhookEndpoint.deleteMany({
+          where: { id, organizationId },
+        });
+        if (deleted.count === 0) {
+          throw codedError("webhooks.endpoint-not-found");
+        }
+        await emit("webhooks.endpoint-deleted", { endpointId: id }, { tx });
+      },
+      { timeout: DELETE_TIMEOUT_MS },
+    );
     await trackAudit({
       ...auditActor(context),
       action: "webhook.endpoint_deleted",

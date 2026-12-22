@@ -74,6 +74,11 @@ export const setEndpointEnabledSchema = endpointIdSchema.extend({
 
 export const deliveryIdSchema = z.object({ deliveryId: z.uuid() });
 
+export const deliveryListSchema = z.object({
+  endpointId: z.uuid(),
+  cursor: z.uuid().optional(),
+});
+
 export function invalidEndpointCode(error: z.ZodError): WebhooksErrorCode {
   const messages = error.issues.map(({ message }) => message);
   return WEBHOOKS_ERROR_CODES.find((code) => messages.includes(code)) ?? FAILED;

@@ -132,6 +132,14 @@ const UNFLAGGED_COMMANDS = new Map([
     "webhooks.delete-endpoint",
     "business data of the organization; reveals no signing secret",
   ],
+  [
+    "webhooks.resend-delivery",
+    "repeats an event to an address the organization chose; reveals no signing secret",
+  ],
+  [
+    "webhooks.send-test",
+    "sends a fixed text to an address the organization chose; reveals no signing secret",
+  ],
 ]);
 
 interface FoundCommand {

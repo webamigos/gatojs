@@ -94,12 +94,14 @@ export const extensionPoints = {
     { key: "users.role-changed", module: "users", stability: "stable", description: "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create)" },
     { key: "users.sessions-revoked", module: "users", stability: "stable", description: "An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.unbanned", module: "users", stability: "stable", description: "A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin" },
+    { key: "webhooks.delivery-resent", module: "webhooks", stability: "experimental", description: "An event was sent again to an endpoint; carries the id of the new delivery" },
     { key: "webhooks.endpoint-created", module: "webhooks", stability: "experimental", description: "A webhook endpoint was added; carries its host and events, never the full URL or the secret" },
     { key: "webhooks.endpoint-deleted", module: "webhooks", stability: "experimental", description: "A webhook endpoint was deleted with its delivery log" },
     { key: "webhooks.endpoint-disabled", module: "webhooks", stability: "experimental", description: "A webhook endpoint was disabled, by hand or after failed deliveries" },
     { key: "webhooks.endpoint-enabled", module: "webhooks", stability: "experimental", description: "A disabled webhook endpoint was enabled again" },
     { key: "webhooks.endpoint-updated", module: "webhooks", stability: "experimental", description: "The address, description or events of a webhook endpoint changed; carries the names of the changed fields" },
     { key: "webhooks.secret-rotated", module: "webhooks", stability: "experimental", description: "A webhook endpoint got a new signing secret; carries no secret" },
+    { key: "webhooks.test-sent", module: "webhooks", stability: "experimental", description: "A test message was sent to an endpoint; carries the id of its delivery" },
   ],
   commands: [
     { key: "account.update-name", module: "account", stability: "stable", description: "Change your own name; self command, hooks get a SelfContext" },
@@ -121,7 +123,9 @@ export const extensionPoints = {
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
     { key: "webhooks.create-endpoint", module: "webhooks", stability: "experimental", description: "Add a webhook endpoint and return its signing secret once" },
     { key: "webhooks.delete-endpoint", module: "webhooks", stability: "experimental", description: "Delete a webhook endpoint with its delivery log" },
+    { key: "webhooks.resend-delivery", module: "webhooks", stability: "experimental", description: "Send the event of a delivery to its endpoint again, with the same webhook-id" },
     { key: "webhooks.rotate-secret", module: "webhooks", stability: "experimental", description: "Replace the signing secret and return the new one once" },
+    { key: "webhooks.send-test", module: "webhooks", stability: "experimental", description: "Send a test message to a webhook endpoint" },
     { key: "webhooks.set-endpoint-enabled", module: "webhooks", stability: "experimental", description: "Enable or disable a webhook endpoint" },
     { key: "webhooks.update-endpoint", module: "webhooks", stability: "experimental", description: "Change the address, description or events of a webhook endpoint" },
   ],
@@ -153,12 +157,18 @@ export const extensionPoints = {
     { key: "jobs.send-system-mail", module: "jobs", stability: "stable", description: "Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail" },
     { key: "uploads.orphans", module: "uploads", stability: "stable", description: "Deletes an organization's orphaned files older than the grace period, up to a per-run limit" },
     { key: "uploads.orphans-dispatch", module: "uploads", stability: "stable", description: "Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files" },
+    { key: "webhooks.deliver", module: "webhooks", stability: "experimental", description: "Sends one signed attempt of a delivery and schedules the next one after a failure" },
+    { key: "webhooks.fan-out", module: "webhooks", stability: "experimental", description: "Stores an event and creates one delivery per subscribed endpoint; 5 attempts, a failed job is kept 14 days for a retry by a global admin" },
+    { key: "webhooks.prune", module: "webhooks", stability: "experimental", description: "Deletes webhook events, deliveries and attempts older than the given days and clears expired previous secrets" },
+    { key: "webhooks.recover", module: "webhooks", stability: "experimental", description: "Enqueues again the pending deliveries whose attempt was lost" },
   ],
   schedules: [
     { key: "audit-logs.prune-daily", module: "audit-logs", stability: "stable", description: "Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default" },
     { key: "jobs.organization-schedules-tick-minutely", module: "jobs", stability: "stable", description: "Runs jobs.organization-schedules-tick every minute in UTC, enabled by default" },
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "stable", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
     { key: "uploads.orphans-daily", module: "uploads", stability: "stable", description: "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default" },
+    { key: "webhooks.prune-daily", module: "webhooks", stability: "experimental", description: "Runs webhooks.prune every day at 03:45 with 30 days, enabled by default" },
+    { key: "webhooks.recover-stalled", module: "webhooks", stability: "experimental", description: "Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default" },
   ],
   mail: [
     { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },
@@ -172,6 +182,7 @@ export const extensionPoints = {
     { key: "users.impersonation-notice", module: "users", stability: "stable", description: "Notice sent to a user when an admin or superadmin starts impersonating them" },
     { key: "users.welcome", module: "users", stability: "stable", description: "Welcome email sent to a user created by an admin, with the set-password link" },
     { key: "users.welcome-sign-in", module: "users", stability: "experimental", description: "Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page" },
+    { key: "webhooks.endpoint-disabled", module: "webhooks", stability: "experimental", description: "Tells the owners and admins of the organization that an endpoint was disabled automatically" },
   ],
   devtoolsTabs: [
     { key: "devtools.mail", module: "devtools", stability: "experimental", description: "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden" },
@@ -183,10 +194,10 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
-export type EventName = "account.password-changed" | "account.profile-updated" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.created" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.unbanned" | "webhooks.endpoint-created" | "webhooks.endpoint-deleted" | "webhooks.endpoint-disabled" | "webhooks.endpoint-enabled" | "webhooks.endpoint-updated" | "webhooks.secret-rotated";
-export type CommandKey = "account.update-name" | "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban" | "webhooks.create-endpoint" | "webhooks.delete-endpoint" | "webhooks.rotate-secret" | "webhooks.set-endpoint-enabled" | "webhooks.update-endpoint";
+export type EventName = "account.password-changed" | "account.profile-updated" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.created" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.unbanned" | "webhooks.delivery-resent" | "webhooks.endpoint-created" | "webhooks.endpoint-deleted" | "webhooks.endpoint-disabled" | "webhooks.endpoint-enabled" | "webhooks.endpoint-updated" | "webhooks.secret-rotated" | "webhooks.test-sent";
+export type CommandKey = "account.update-name" | "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban" | "webhooks.create-endpoint" | "webhooks.delete-endpoint" | "webhooks.resend-delivery" | "webhooks.rotate-secret" | "webhooks.send-test" | "webhooks.set-endpoint-enabled" | "webhooks.update-endpoint";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others" | "webhooks.manage";
-export type JobName = "audit-logs.prune" | "audit-logs.prune-accounts" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
-export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
+export type JobName = "audit-logs.prune" | "audit-logs.prune-accounts" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch" | "webhooks.deliver" | "webhooks.fan-out" | "webhooks.prune" | "webhooks.recover";
+export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily" | "webhooks.prune-daily" | "webhooks.recover-stalled";
 export type MailPoint = "mail.send" | "mail.transport";
-export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome" | "users.welcome-sign-in";
+export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome" | "users.welcome-sign-in" | "webhooks.endpoint-disabled";

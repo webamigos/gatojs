@@ -231,6 +231,26 @@ describe("startWorker concurrency plan", () => {
     expect(workersInput[0]?.concurrency).toStrictEqual({ a: 5, b: 5, c: 1 });
   });
 
+  it("keeps the slots of a job that declares its database connections", async () => {
+    const deliver = job("webhooks.deliver", 10);
+    const { deps, workersInput } = harness({ poolMax: 10 }, [
+      {
+        ...deliver,
+        definition: { ...deliver.definition, dbConnections: 2 },
+      },
+      job("a", 5),
+      job("b"),
+    ]);
+
+    await startWorker(deps);
+
+    expect(workersInput[0]?.concurrency).toStrictEqual({
+      "webhooks.deliver": 10,
+      a: 3,
+      b: 3,
+    });
+  });
+
   it("uses JOBS_CONCURRENCY for a job without its own concurrency", async () => {
     const { deps, workersInput } = harness(
       { poolMax: 20, defaultConcurrency: 3 },

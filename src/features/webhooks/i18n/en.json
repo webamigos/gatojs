@@ -8,6 +8,9 @@
     "limit-reached": "An organization can have at most 10 endpoints.",
     "endpoint-not-found": "Endpoint not found.",
     "rotation-pending": "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
+    "delivery-not-found": "Delivery not found.",
+    "endpoint-disabled": "The endpoint is disabled. Enable the endpoint first.",
+    "too-many-manual-deliveries": "An organization can send at most 10 test messages and resends in 60 seconds. Try again in a minute.",
     "failed": "The webhook change could not be saved."
   },
   "audit": {
@@ -23,5 +26,21 @@
   },
   "permissions": {
     "manage": "Manage webhooks"
+  },
+  "emails": {
+    "endpoint-disabled": {
+      "subject": "Webhook \"{description}\" was disabled",
+      "body": "Events could not be delivered to {host} for {days} days. Last error: {error}. Check the endpoint and enable it again.",
+      "body-gone": "{host} answered 410 Gone, which means that it no longer accepts events. If this is a mistake, check the endpoint and enable it again.",
+      "cta": "Open the endpoint",
+      "error-http-status": "the server answered with an error status",
+      "error-redirect": "the server answered with a redirect",
+      "error-timeout": "the server did not answer in time",
+      "error-connect": "the connection failed",
+      "error-tls": "the secure connection (TLS) failed",
+      "error-response-too-large": "the answer was too large",
+      "error-unreachable-address": "the address could not be reached",
+      "error-unknown": "unknown"
+    }
   }
 }

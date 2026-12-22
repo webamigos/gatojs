@@ -54,7 +54,7 @@
       "required": false
     },
     { "name": "JOBS_WORKER_PORT", "example": "3100", "required": false },
-    { "name": "JOBS_DB_POOL_MAX", "example": "10", "required": false },
+    { "name": "JOBS_DB_POOL_MAX", "example": "20", "required": false },
     {
       "name": "JOBS_MAX_ENVELOPE_BYTES",
       "example": "65536",

@@ -53,14 +53,12 @@ export async function webhooksProbeRegistry(
     moduleSubscribers: [
       {
         module: "probe",
-        value: {
-          "webhooks.endpoint-created": { id: "probe.created", run: record },
-          "webhooks.endpoint-updated": { id: "probe.updated", run: record },
-          "webhooks.endpoint-enabled": { id: "probe.enabled", run: record },
-          "webhooks.endpoint-disabled": { id: "probe.disabled", run: record },
-          "webhooks.secret-rotated": { id: "probe.rotated", run: record },
-          "webhooks.endpoint-deleted": { id: "probe.deleted", run: record },
-        },
+        value: Object.fromEntries(
+          Object.keys(events).map((name) => [
+            name,
+            { id: `probe.${name.replace("webhooks.", "")}`, run: record },
+          ]),
+        ),
       },
     ],
   };

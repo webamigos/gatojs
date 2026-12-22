@@ -16,6 +16,11 @@ vi.mock("@/server-registry.generated", async () => {
     await import("@/features/webhooks/__tests__/webhooks-registry-fixture");
   return webhooksProbeRegistry({ gatoConfig: projectConfig });
 });
+vi.mock("@/shared/lib/jobs/enqueue-job", async () => {
+  const { recordEnqueue } =
+    await import("@/features/webhooks/__tests__/queue-probe-fixture");
+  return { enqueueJob: recordEnqueue };
+});
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -44,6 +49,15 @@ vi.mock("@/shared/lib/auth", async () => {
 import { prisma } from "@/shared/lib/prisma";
 import { resetDatabase } from "@/test/integration/database";
 import {
+  deliveriesOf,
+  DELIVERY,
+  ENDPOINT_A,
+  ORG_A,
+  seedDeliveryWorld,
+  seedPendingDelivery,
+} from "../../../__tests__/delivery-world-fixture";
+import { queueProbe } from "../../../__tests__/queue-probe-fixture";
+import {
   deliveredEvents,
   webhooksProbe,
 } from "../../../__tests__/webhooks-registry-fixture";
@@ -60,6 +74,7 @@ import {
   getWebhookEndpoint,
   listWebhookEndpoints,
 } from "../../queries/endpoint-queries";
+import { resendWebhookDelivery, sendWebhookTest } from "../delivery-commands";
 import {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
@@ -89,6 +104,7 @@ let world: World;
 beforeEach(async () => {
   await resetDatabase();
   webhooksProbe.reset();
+  queueProbe.reset();
   currentSession.value = null;
   world = await seedWorld();
 });
@@ -163,6 +179,39 @@ describe("webhooks.manage taken from admins in the project config", () => {
     await signInAs(world.alice, world.orgA);
 
     expect((await createWebhookEndpoint(ALLOWED)).success).toBe(true);
+  });
+});
+
+describe.each([
+  ["resend", () => resendWebhookDelivery({ deliveryId: DELIVERY })],
+  ["test", () => sendWebhookTest({ id: ENDPOINT_A })],
+])("webhooks.manage taken from admins: %s", (_name, command) => {
+  beforeEach(async () => {
+    await resetDatabase();
+    world = await seedDeliveryWorld();
+    await seedPendingDelivery();
+  });
+
+  it.each([
+    ["an admin", "adam"],
+    ["a member, by module role,", "carol"],
+  ] as const)("is denied to %s", async (_label, person) => {
+    await signInAs(world[person], world.orgA);
+
+    expect(await command()).toEqual(DENIED);
+
+    expect((await deliveriesOf(ORG_A)).map(({ id }) => id)).toEqual([DELIVERY]);
+    expect(queueProbe.enqueued).toEqual([]);
+    expect(deliveredEvents()).toEqual([]);
+    expect(webhooksProbe.audits).toEqual([]);
+  });
+
+  it("is open to an owner", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    expect(await command()).toMatchObject({ success: true });
+
+    expect(await deliveriesOf(ORG_A)).toHaveLength(2);
   });
 });
 

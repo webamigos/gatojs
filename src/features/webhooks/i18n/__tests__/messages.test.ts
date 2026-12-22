@@ -48,6 +48,22 @@ const MESSAGES: [string, string, string][] = [
     "Endpoint not found.",
   ],
   [
+    "errors.delivery-not-found",
+    "Nie znaleziono dostawy.",
+    "Delivery not found.",
+  ],
+  [
+    "emails.endpoint-disabled.subject",
+    "Webhook „{description}” został wyłączony",
+    'Webhook "{description}" was disabled',
+  ],
+  [
+    "emails.endpoint-disabled.body",
+    "Od {days} dni nie udało się dostarczyć zdarzeń do {host}. Ostatni błąd: {error}. Sprawdź endpoint i włącz go ponownie.",
+    "Events could not be delivered to {host} for {days} days. Last error: {error}. Check the endpoint and enable it again.",
+  ],
+  ["emails.endpoint-disabled.cta", "Otwórz endpoint", "Open the endpoint"],
+  [
     "errors.rotation-pending",
     "Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.",
     "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
@@ -112,6 +128,26 @@ describe("webhooks messages", () => {
   });
 });
 
+describe("webhooks messages of a refused manual delivery", () => {
+  it("tell the user to enable a disabled endpoint first", () => {
+    expect(message("en", "errors.endpoint-disabled")).toMatch(
+      /enable the endpoint first/i,
+    );
+    expect(message("pl", "errors.endpoint-disabled")).toMatch(
+      /najpierw włącz endpoint/i,
+    );
+  });
+
+  it("name the limit of manual deliveries in both languages", () => {
+    const pl = message("pl", "errors.too-many-manual-deliveries");
+    const en = message("en", "errors.too-many-manual-deliveries");
+
+    expect(pl).toEqual(expect.stringMatching(/\S \S/));
+    expect(en).toEqual(expect.stringMatching(/\S \S/));
+    expect(pl).not.toBe(en);
+  });
+});
+
 describe("webhooks error codes", () => {
   it.each([
     "webhooks.invalid-url",
@@ -121,6 +157,9 @@ describe("webhooks error codes", () => {
     "webhooks.limit-reached",
     "webhooks.endpoint-not-found",
     "webhooks.rotation-pending",
+    "webhooks.delivery-not-found",
+    "webhooks.endpoint-disabled",
+    "webhooks.too-many-manual-deliveries",
     "webhooks.failed",
   ])("contracts/error-codes.ts lists %s", (code) => {
     expect(WEBHOOKS_ERROR_CODES).toContain(code);

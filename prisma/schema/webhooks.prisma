@@ -11,6 +11,7 @@ model WebhookEndpoint {
   enabled                  Boolean   @default(true)
   disabledReason           String?   @map("disabled_reason")
   disabledAt               DateTime? @map("disabled_at") @db.Timestamptz
+  disabledNoticeAt         DateTime? @map("disabled_notice_at") @db.Timestamptz
   consecutiveFailures      Int       @default(0) @map("consecutive_failures")
   firstFailureAt           DateTime? @map("first_failure_at") @db.Timestamptz
   lastSuccessAt            DateTime? @map("last_success_at") @db.Timestamptz
@@ -66,6 +67,10 @@ model WebhookDelivery {
 
   @@unique([endpointId, eventId, sequence])
   @@index([organizationId, createdAt])
+  @@index([organizationId, claimedUntil])
+  @@index([organizationId, status, nextAttemptAt])
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
   @@index([eventId])
   @@map("webhook_deliveries")
 }
