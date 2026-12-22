@@ -29,7 +29,8 @@
     "src/shared/lib/mail/override.ts",
     "src/shared/lib/mail/queue.ts",
     "src/shared/lib/ids/",
-    "src/shared/lib/outbound/"
+    "src/shared/lib/outbound/",
+    "src/shared/lib/signing/"
   ],
   "allowed": [
     {
