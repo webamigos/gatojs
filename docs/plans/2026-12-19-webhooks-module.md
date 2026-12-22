@@ -759,7 +759,7 @@ Seams:
 4. `run` returning `null` (service-mode dialog canceled) -> no dialog closes, no toast.
 5. An endpoint with `disabledReason: "failures"` -> badge `Disabled after repeated failures` and an `Enable` button.
 6. The delivery log row of a failed delivery shows `Failed`, the attempts count and the last status code; `Resend` calls `run(resendWebhookDelivery, { deliveryId })`.
-7. A `member` opening `/webhooks` -> the module access redirect (as other module pages).
+7. A `member` opening `/webhooks` -> `notFound()`, as other pages behind `requirePermission`.
 8. Screenshots (light, dark, desktop, mobile, `/en`) of the list, the create dialog, the secret dialog and the endpoint page are attached to the PR with the `gato-ui-screenshots` skill.
 
 9. Endpoint page, `Edit`: only the description changed -> `run(updateWebhookEndpoint, { id, description: "ERP 2" })` without `url` and `events`; nothing changed -> the save button is disabled.
@@ -770,6 +770,42 @@ Seams:
 14. `/webhooks/<id>` of another organization's endpoint, an unknown id or a value that is not a UUID -> `notFound()`.
 15. Impersonating: `Add endpoint` and `Rotate secret` are disabled and the hint is shown; `Resend` and `Send test message` still work.
 16. A canceled, a pending and a delivered row show `Canceled`, `Pending` and `Delivered`. `disabledReason: "gone"` -> `Disabled: the receiver answered 410 Gone`; `"manual"` or `null` -> `Disabled`.
+
+Added after the code review (2026-12-22):
+
+17. `Edit` is open and a refresh brings `url: "https://new.example.com/in"`; the user types ` 2` after the description `ERP` and saves -> `run(updateWebhookEndpoint, { id, description: "ERP 2" })` without `url`: the form compares with the values it opened with.
+18. While a command runs, Escape, a click outside and the close button leave the form and confirmation dialogs open; a refusal that arrives later is shown in the same dialog. Two clicks on a confirmation give one call.
+19. `Resend` in the drawer calls `run(resendWebhookDelivery, { deliveryId })` with the delivery the drawer shows.
+20. A write whose request rejects -> the toast `Connection error. Please try again.` and an enabled button.
+21. Loaded older rows and a refreshed first page that shares no row with them: rows `d-1`, then `d-2` loaded, then a refresh to `[d-3]` with a cursor -> only `d-3` and `Load older`.
+22. A delivery without attempts and `lastError: "payload-too-large"` -> the drawer shows `The event was too large to send.`
+23. A late rejection for a delivery whose drawer was closed changes nothing in the drawer opened next, and shows no toast.
+24. The inline actions of the endpoint page called as endpoints. A member -> `notFound()`; no session -> the redirect to `/sign-in`. `loadOlder` for an owner of another organization, a malformed input or a cursor of another endpoint -> `{ items: [], nextCursor: null }`. `loadDelivery` for a delivery of another organization or a malformed id -> `null`.
+25. A refused write (for example `webhooks.endpoint-disabled`) refreshes the page data, so an outdated status does not stay on the screen.
+26. The status of the endpoint page has its own row, so the longest badge does not cover another value between 640 and 1280 px (checked on a 768 px screenshot).
+
+Added after the screenshots and a manual pass through the pages (2026-12-22):
+
+27. `Add` or `Save` refused with `webhooks.invalid-url` -> the focus moves to the URL field, which also scrolls the message into view.
+28. In the delivery log the event name is a button that opens the details, so they can be reached without scrolling the table sideways. `Details` stays.
+29. `Resend`, `Send test message` and `Load older` keep the focus while they run and after they finish. When `Load older` disappears after the last page, the focus moves to the event name of the first row it added. After a resend in the drawer, Escape returns the focus to the button that opened the drawer.
+30. The delivery drawer opens with the focus on `Close`, not on `Resend`.
+31. On a disabled endpoint `Resend` is disabled in the rows and in the drawer.
+32. Under `No longer available` the edit form says `These events no longer exist and are not sent.` / `Te zdarzenia już nie istnieją i nie są wysyłane.` A disabled checkbox looks disabled (`src/components/ui/checkbox.tsx` uses the `data-disabled:` variants; no test).
+33. The columns of the endpoint list are, in order: `Description`, `Status`, `Host`, `Events`, `Last delivered`.
+34. While impersonating, the hint names the blocked action. List: `You can't add an endpoint while you act as another user.` / `Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.` Endpoint page: `You can't rotate the secret while you act as another user.` / `Nie możesz wygenerować nowego sekretu, gdy działasz jako inny użytkownik.` The URL field of the edit form keeps the shared hint.
+35. The drawer lists the newest attempt first: attempts 1 and 2 -> `Attempt 2`, then `Attempt 1`.
+36. A refused rotation or deletion shows its message inside the confirmation (`role="alert"`), not in a toast; opening the confirmation again shows no old message.
+37. Layout, checked on screenshots: a long description takes at most two lines in the list, a response snippet scrolls inside its box, and there is no gap between the scrolled content and the footer of a dialog or the drawer.
+
+Added after the test review with mutations and the second manual pass (2026-12-22):
+
+38. The button of the running action shows the spinner (`Send test message`, `Enable`, `Disable`, a row's `Resend`); the other buttons are only disabled.
+39. A drawer opened while the details of another delivery are still loading shows nothing of that other delivery, and its `Resend` sends the delivery the drawer was opened for.
+40. Replacing one of two events with another enables `Save` and sends the new list. `src/features/webhooks/contracts/same-events.ts` is on the critical list of `mutation-gate.json`.
+41. A click outside doesn't close the secret dialog.
+42. The status in the drawer is the one of the last read answer, not of the row.
+43. Layout, no test: a long status badge wraps in the list, the host takes one line with an ellipsis and a `title`, and the description in the list has the thin underline of the log's event names.
 
 ### Mutations to kill
 

@@ -1,4 +1,5 @@
-export const TEST_MESSAGE_TYPE = "webhooks.test";
+export { TEST_MESSAGE_TYPE } from "../contracts/test-message";
+
 export const TEST_MESSAGE_DATA = { message: "Test message" };
 
 export interface WebhookMessage {
