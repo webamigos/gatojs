@@ -162,6 +162,7 @@ import {
   StorageScopeError,
 } from "@/features/storage/api";
 import { deleteUploadCommand } from "../upload-commands";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const MEMBER_CONTEXT = {
   userId: "user-1",
@@ -533,6 +534,8 @@ describe("deleteUploadCommand", () => {
     expect(mockTrackAudit).toHaveBeenCalledTimes(1);
     expect(emittedEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "uploads.deleted",
         scope: "organization",
         organizationId: "org-1",
@@ -709,6 +712,8 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
     expect(result).toEqual({ success: true });
     expect(emittedEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "uploads.deleted",
         scope: "organization",
         organizationId: "org-1",
@@ -854,6 +859,8 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
     expect(remainingIds()).toEqual([UPLOAD_ID, OTHER_ORG_ID]);
     expect(emittedEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "uploads.deleted",
         scope: "organization",
         organizationId: "org-1",

@@ -101,6 +101,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { updateAccountNameCommand } from "../update-account-name-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -152,6 +153,8 @@ async function nameOf(userId: string): Promise<string> {
 
 function profileUpdated(userId: string, impersonatedBy: string | null) {
   return {
+    id: EMITTED_EVENT_ID,
+    occurredAt: EMITTED_OCCURRED_AT,
     name: "account.profile-updated",
     scope: "user",
     organizationId: null,

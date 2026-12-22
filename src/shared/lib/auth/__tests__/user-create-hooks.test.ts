@@ -82,6 +82,7 @@ vi.mock("@/server-registry.generated", async () => ({
 import { auth } from "../index";
 import { withInviteSignup } from "../invite-signup-scope";
 import { rememberSignupMembership } from "../signup-membership-context";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const INVITATION = {
   id: testId("inv-1"),
@@ -212,6 +213,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-only",
@@ -231,6 +234,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-only",
@@ -266,6 +271,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(invitationAccepted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-accepted",
         scope: "organization",
         organizationId: "org-invited",
@@ -277,6 +284,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-invited",
@@ -305,6 +314,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-invited",
@@ -323,6 +334,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-new",
@@ -334,6 +347,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(created).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.created",
         scope: "organization",
         organizationId: "org-new",
@@ -423,6 +438,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-7",
@@ -434,6 +451,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-7",
@@ -468,6 +487,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(invitationAccepted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-accepted",
         scope: "organization",
         organizationId: "org-7",
@@ -479,6 +500,8 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     ]);
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-7",
@@ -681,6 +704,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-invited",
@@ -697,6 +722,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     ]);
     expect(invitationAccepted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-accepted",
         scope: "organization",
         organizationId: "org-invited",
@@ -734,6 +761,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-only",
@@ -745,6 +774,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     ]);
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-only",
@@ -775,6 +806,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-only",
@@ -803,6 +836,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-invited",
@@ -819,6 +854,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     ]);
     expect(invitationAccepted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invitation-accepted",
         scope: "organization",
         organizationId: "org-invited",
@@ -830,6 +867,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     ]);
     expect(memberAdded).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-invited",
@@ -859,6 +898,8 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     expect(signedUp).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-only",

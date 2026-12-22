@@ -155,6 +155,7 @@ import { JobPayloadError } from "@/shared/lib/jobs";
 import { codedError, failure } from "../command-errors";
 import { defineCommand } from "../define-command";
 import { runCommand } from "../run-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 type LooseEmit = (
   name: string,
@@ -267,6 +268,8 @@ const USER_CONTEXT = {
   impersonatedBy: null,
 };
 const PROFILE_EVENT = {
+  id: EMITTED_EVENT_ID,
+  occurredAt: EMITTED_OCCURRED_AT,
   name: "account.profile-updated",
   scope: "user",
   organizationId: null,

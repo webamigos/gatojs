@@ -169,6 +169,7 @@ import {
   SUPERADMIN_SERVICE_CONTEXT,
 } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORG = testId("org-1");
 const ADMIN = testId("a1");
@@ -363,6 +364,8 @@ describe.each(ALL)("$command: the user-scoped event", (testCase) => {
     expect(result.success).toBe(true);
     expect(emitted).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: testCase.event,
         scope: "user",
         organizationId: null,
@@ -383,6 +386,8 @@ describe.each(ALL)("$command: the user-scoped event", (testCase) => {
     expect(result.success).toBe(true);
     expect(emitted).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: testCase.event,
         scope: "user",
         organizationId: null,

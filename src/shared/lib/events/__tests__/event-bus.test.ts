@@ -15,6 +15,7 @@ import {
   type EventMap,
 } from "../define-events";
 import { createEventBus, type EventBus } from "../event-bus";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORIGIN = { organizationId: "org-a", actorUserId: "u1" };
 const INVITED_PAYLOAD = {
@@ -23,6 +24,8 @@ const INVITED_PAYLOAD = {
   role: "member",
 };
 const INVITED_EVENT = {
+  id: EMITTED_EVENT_ID,
+  occurredAt: EMITTED_OCCURRED_AT,
   name: "users.invited",
   scope: "organization",
   organizationId: "org-a",
@@ -151,6 +154,8 @@ describe("createEventBus: delivery", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "auth.signed-up",
         scope: "organization",
         organizationId: "org-z",
@@ -224,6 +229,8 @@ describe("createEventBus: delivery", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "invoices.issued",
         scope: "organization",
         organizationId: "org-a",
@@ -1277,6 +1284,8 @@ describe("createEventBus: event schemas must be strip-mode z.object()", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "m.x",
         scope: "organization",
         organizationId: "org-a",
@@ -1538,6 +1547,8 @@ describe("createEventBus: service mode comes only from the origin", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",

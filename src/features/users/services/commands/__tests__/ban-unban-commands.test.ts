@@ -107,6 +107,7 @@ import {
   translationCalls,
   translationState,
 } from "./users-translations-double";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const NOW = new Date("2026-12-04T10:00:00.000Z");
 
@@ -308,6 +309,8 @@ describe("users.ban: success", () => {
 
     expect(emitted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.banned",
         scope: "user",
         organizationId: null,
@@ -779,6 +782,8 @@ describe("users.unban: success", () => {
 
     expect(emitted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.unbanned",
         scope: "user",
         organizationId: null,

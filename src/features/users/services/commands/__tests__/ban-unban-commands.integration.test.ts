@@ -77,6 +77,7 @@ import { unbanUserCommand } from "../unban-user-command";
 import { FAILURES, MESSAGES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
 import { testId } from "@/test/ids";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 type Ids = { id: string };
 
@@ -261,6 +262,8 @@ describe("users.ban on real Postgres", () => {
     expect(await sessionCount(world.bystander.id)).toBe(bystanderSessions);
     expect(domainEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.banned",
         scope: "user",
         organizationId: null,
@@ -1136,6 +1139,8 @@ describe("users.unban on real Postgres", () => {
     expect(await sessionCount(world.target.id)).toBe(1);
     expect(domainEvents).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.unbanned",
         scope: "user",
         organizationId: null,

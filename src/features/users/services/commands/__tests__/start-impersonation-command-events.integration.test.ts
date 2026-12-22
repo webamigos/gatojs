@@ -77,6 +77,7 @@ import {
 import { startImpersonationCommand } from "../start-impersonation-command";
 import { translationState } from "./users-translations-double";
 import { testId } from "@/test/ids";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 type Ids = { id: string };
 
@@ -163,6 +164,8 @@ describe("users.start-impersonation events on the real auth", () => {
     });
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.impersonation-started",
         scope: "organization",
         organizationId: world.orgA.id,

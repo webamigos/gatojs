@@ -161,6 +161,7 @@ vi.mock("@/server-registry.generated", async () => {
 });
 
 import { adminCreate, type AdminCreateOptions } from "../admin-create";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 function storedAccount(role: string): void {
   state.users = [{ id: "u1", email: "anna@example.com", name: "Anna", role }];
@@ -223,6 +224,8 @@ describe("adminCreate raising the role of an existing account", () => {
       expect(storedRole()).toBe(role);
       expect(delivered).toEqual([
         {
+          id: EMITTED_EVENT_ID,
+          occurredAt: EMITTED_OCCURRED_AT,
           name: "users.role-changed",
           scope: "user",
           organizationId: null,

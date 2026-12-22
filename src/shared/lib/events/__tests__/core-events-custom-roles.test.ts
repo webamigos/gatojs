@@ -41,6 +41,7 @@ import {
 import { coreEvents } from "../core-events";
 import { EventError, type DomainEvent } from "../define-events";
 import { createEventBus, type EventBus } from "../event-bus";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const ORIGIN = { organizationId: "org-a", actorUserId: "u1" };
 
@@ -155,6 +156,8 @@ describe("core events under a config with custom organization roles", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-role-changed",
         scope: "organization",
         organizationId: "org-a",
@@ -309,6 +312,8 @@ describe("core events under a config with custom organization roles", () => {
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.invited",
         scope: "organization",
         organizationId: "org-a",
@@ -511,6 +516,8 @@ describe("organizations.member-removed describes the stored role being removed",
 
     expect(received).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-removed",
         scope: "organization",
         organizationId: "org-a",

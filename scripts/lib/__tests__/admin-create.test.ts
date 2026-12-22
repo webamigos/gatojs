@@ -212,6 +212,7 @@ import {
   slugifyOrgName,
   type AdminCreateOptions,
 } from "../admin-create";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 function adminCreate(
   options: Omit<AdminCreateOptions, "interactive"> & {
@@ -872,6 +873,8 @@ describe("adminCreate: organizations.created", () => {
     expect(r).toMatchObject({ userId: "user-1", organizationId: "org-2" });
     expect(emitted.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.created",
         scope: "organization",
         organizationId: "org-2",
@@ -901,6 +904,8 @@ describe("adminCreate: organizations.created", () => {
 
     expect(emitted.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.created",
         scope: "organization",
         organizationId: "org-2",
@@ -927,6 +932,8 @@ describe("adminCreate: organizations.created", () => {
     expect(setupHooks.seed).not.toHaveBeenCalled();
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-old",
@@ -1021,6 +1028,8 @@ describe("adminCreate: seed hooks", () => {
     expect(emitted).toEqual([]);
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-old",
@@ -1167,6 +1176,8 @@ describe("adminCreate: organizations.member-added", () => {
     });
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-old",
@@ -1203,6 +1214,8 @@ describe("adminCreate: organizations.member-added", () => {
 
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-old",
@@ -1225,6 +1238,8 @@ describe("adminCreate: organizations.member-added", () => {
     });
     expect(memberAdded.map(({ event }) => event)).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.member-added",
         scope: "organization",
         organizationId: "org-2",

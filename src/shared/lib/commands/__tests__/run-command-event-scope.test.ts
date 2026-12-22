@@ -86,6 +86,7 @@ vi.mock("@/modules.data.generated", async () => ({
 
 import { defineCommand } from "../define-command";
 import { runCommand } from "../run-command";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const recordCommand = defineCommand({
   key: "probe.record",
@@ -148,6 +149,8 @@ describe("runCommand: the event origin follows the scope of the event", () => {
     ]);
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.role-changed",
         scope: "user",
         organizationId: null,
@@ -177,6 +180,8 @@ describe("runCommand: the event origin follows the scope of the event", () => {
     ]);
     expect(received).toStrictEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "organizations.timezone-changed",
         scope: "organization",
         organizationId: "org-1",

@@ -16,6 +16,7 @@ import {
 import { coreEvents } from "../core-events";
 import { EventError } from "../define-events";
 import { createEventBus, type EventBus } from "../event-bus";
+import { EMITTED_EVENT_ID } from "@/test/event-envelope";
 
 const ORIGIN = { organizationId: "org-a", actorUserId: "u1" };
 
@@ -108,6 +109,7 @@ describe("event bus probe: delivery", () => {
       {
         kind: "event",
         data: {
+          id: EMITTED_EVENT_ID,
           name: "acme.renamed",
           organizationId: "org-a",
           actorUserId: "u1",
@@ -440,6 +442,7 @@ describe("event bus probe: rejected emits", () => {
     expect((failure as Error).message).toBe("unknown event: nope");
     expect(eventEntries()).toHaveLength(1);
     expect(eventEntries()[0].data).toMatchObject({
+      id: null,
       name: "nope",
       organizationId: "org-a",
       actorUserId: "u1",
@@ -467,6 +470,7 @@ describe("event bus probe: rejected emits", () => {
     expect(run).not.toHaveBeenCalled();
     expect(eventEntries()).toHaveLength(1);
     expect(eventEntries()[0].data).toMatchObject({
+      id: null,
       name: "acme.renamed",
       rejected: "invalid-payload",
       subscribers: [],

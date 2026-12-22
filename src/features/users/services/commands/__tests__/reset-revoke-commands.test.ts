@@ -127,6 +127,7 @@ import {
   translationCalls,
   translationState,
 } from "./users-translations-double";
+import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
 const RESET_URL =
   "http://localhost:3000/api/auth/reset-password/tok123?callbackURL=%2Freset-password";
@@ -211,6 +212,8 @@ describe("users.send-password-reset: success", () => {
     ]);
     expect(emitted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.password-reset-sent",
         scope: "user",
         organizationId: null,
@@ -423,6 +426,8 @@ describe("users.revoke-sessions: success", () => {
     ]);
     expect(emitted).toEqual([
       {
+        id: EMITTED_EVENT_ID,
+        occurredAt: EMITTED_OCCURRED_AT,
         name: "users.sessions-revoked",
         scope: "user",
         organizationId: null,
