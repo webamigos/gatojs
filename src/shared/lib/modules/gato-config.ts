@@ -449,6 +449,30 @@ function reservedKeyProblems(modules: readonly ModuleDef[]): string[] {
     );
 }
 
+function isDisabled(config: GatoConfig, key: string): boolean {
+  return config.modules?.[key]?.enabled === false;
+}
+
+function disabledRequirementProblems(
+  modules: readonly ModuleDef[],
+  config: GatoConfig,
+): string[] {
+  const disabledKeys = modules
+    .map((moduleDef) => moduleDef.key)
+    .filter((key) => isDisabled(config, key));
+  return modules.flatMap(({ key, requires }) => {
+    if (requires === undefined || disabledKeys.includes(key)) {
+      return [];
+    }
+    return requires
+      .filter((required) => disabledKeys.includes(required))
+      .map(
+        (required) =>
+          `modules.${required}: ${key} needs this module; enable ${required} or disable ${key}`,
+      );
+  });
+}
+
 export function gatoConfigProblems(
   modules: readonly ModuleDef[],
   config: GatoConfig,
@@ -468,6 +492,7 @@ export function gatoConfigProblems(
   return [
     ...reservedKeyProblems(modules),
     ...problems,
+    ...disabledRequirementProblems(modules, config),
     ...timezoneProblems(config),
     ...brandingProblems(config),
     ...loggingProblems(config),
@@ -477,10 +502,6 @@ export function gatoConfigProblems(
     ...organizationRolesProblems(config, modules, locales),
     ...permissionKeyProblems(modules),
   ];
-}
-
-function isDisabled(config: GatoConfig, key: string): boolean {
-  return config.modules?.[key]?.enabled === false;
 }
 
 function configuredNav(

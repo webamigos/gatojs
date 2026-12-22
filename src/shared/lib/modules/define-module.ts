@@ -35,6 +35,7 @@ export interface ModulePermission {
 
 export interface ModuleDef {
   key: string;
+  requires?: readonly string[];
   nav: ModuleNavItem[];
   routePrefixes: string[];
   roles?: OrgRole[];
