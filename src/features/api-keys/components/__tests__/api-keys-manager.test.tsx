@@ -812,3 +812,22 @@ describe("ApiKeysManager table layout", () => {
     expect(container.querySelector('[data-slot="card"]')).toBeNull();
   });
 });
+
+it("lists the translated column names in the Columns panel", async () => {
+  const user = userEvent.setup();
+  renderManager([makeKey()]);
+  await user.click(screen.getByRole("button", { name: "Kolumny" }));
+  await screen.findAllByRole("switch");
+  expect(
+    screen
+      .getAllByRole("switch")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual([
+    "Nazwa",
+    "Klucz",
+    "Zakresy",
+    "Ostatnie użycie",
+    "Status",
+    "Autor",
+  ]);
+});

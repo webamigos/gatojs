@@ -1277,3 +1277,15 @@ describe("the frame of the delivery log", () => {
     ).toBeNull();
   });
 });
+
+it("lists the translated column names in the Columns panel", async () => {
+  const user = userEvent.setup();
+  renderLog(deliveryPage([deliveryRow()]));
+  await user.click(screen.getByRole("button", { name: "Columns" }));
+  await screen.findAllByRole("switch");
+  expect(
+    screen
+      .getAllByRole("switch")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Event", "Status", "Attempts", "Status code", "Time"]);
+});

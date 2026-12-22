@@ -8,13 +8,13 @@ import organizationsEn from "../../i18n/en.json";
 import organizationsPl from "../../i18n/pl.json";
 import type { SwitchableOrganization } from "../../contracts/organization-switcher.types";
 
-const { mockEnterOrganization, mockRefresh, mockToastError } = vi.hoisted(
-  () => ({
+const { mockEnterOrganization, mockRefresh, mockToastError, mockCreate } =
+  vi.hoisted(() => ({
+    mockCreate: vi.fn(),
     mockEnterOrganization: vi.fn(),
     mockRefresh: vi.fn(),
     mockToastError: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock("@/i18n/routing", () => ({
   Link: () => null,
@@ -29,7 +29,7 @@ vi.mock("sonner", () => ({
   toast: { error: mockToastError, success: vi.fn() },
 }));
 vi.mock("@/shared/lib/auth/client", () => ({
-  authClient: { organization: { setActive: vi.fn(), create: vi.fn() } },
+  authClient: { organization: { setActive: vi.fn(), create: mockCreate } },
 }));
 
 import { SidebarProvider, useSidebar } from "@/shared/components/app-sidebar";
@@ -376,5 +376,81 @@ describe("OrgSwitcher", () => {
       ).toBeEnabled(),
     );
     expect(screen.getByText("drawer is open")).toBeInTheDocument();
+  });
+
+  async function openCreateDialog(user: UserEvent) {
+    const menu = await openMenu(user, "Organization: Acme");
+    await user.click(
+      menu.getByRole("menuitem", { name: "Create organization" }),
+    );
+    return screen.findByRole("dialog", { name: "Create organization" });
+  }
+
+  it("creating an organization closes the dialog and the mobile drawer", async () => {
+    mockCreate.mockResolvedValue({ data: { id: "org-3" }, error: null });
+    const user = userEvent.setup();
+    renderSwitcher({ canCreateOrganization: true });
+    await user.click(screen.getByRole("button", { name: "open drawer" }));
+    const dialog = await openCreateDialog(user);
+
+    await user.type(
+      within(dialog).getByLabelText("Organization name"),
+      "Initech{Enter}",
+    );
+
+    expect(await screen.findByText("drawer is closed")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("a refused creation leaves the dialog and the mobile drawer open", async () => {
+    mockCreate.mockResolvedValue({
+      data: null,
+      error: { code: "X", message: "x", status: 400 },
+    });
+    const user = userEvent.setup();
+    renderSwitcher({ canCreateOrganization: true });
+    await user.click(screen.getByRole("button", { name: "open drawer" }));
+    const dialog = await openCreateDialog(user);
+
+    await user.type(
+      within(dialog).getByLabelText("Organization name"),
+      "Initech{Enter}",
+    );
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("drawer is open")).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it("closing the dialog returns the focus to the switcher", async () => {
+    const user = userEvent.setup();
+    renderSwitcher({ canCreateOrganization: true });
+    await openCreateDialog(user);
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Organization: Acme" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("the menu closes after a choice", async () => {
+    const user = userEvent.setup();
+    renderSwitcher();
+    await chooseOrganization(user, "Globex");
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("an expanded sidebar gives the button no title", () => {
+    renderSwitcher();
+    expect(
+      screen.getByRole("button", { name: "Organization: Acme" }),
+    ).not.toHaveAttribute("title");
   });
 });

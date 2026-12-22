@@ -838,3 +838,15 @@ describe("the frame of the endpoint list", () => {
     expect(container.querySelector('[data-slot="card"]')).toBeNull();
   });
 });
+
+it("lists the translated column names in the Columns panel", async () => {
+  const user = userEvent.setup();
+  renderTable([endpointRow()]);
+  await user.click(screen.getByRole("button", { name: "Columns" }));
+  await screen.findAllByRole("switch");
+  expect(
+    screen
+      .getAllByRole("switch")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Description", "Status", "Host", "Events", "Last delivered"]);
+});

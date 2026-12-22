@@ -589,3 +589,25 @@ describe("OrganizationMembers remove button and accessible names under custom ro
     );
   });
 });
+
+it("a member without a name has a question mark instead of initials", () => {
+  renderMembers({
+    currentUserId: "owner-1",
+    currentRole: "owner",
+    inviteRoles: [],
+    members: [
+      OWNER_SELF,
+      row({
+        memberId: "m-9",
+        userId: "u-9",
+        role: "member",
+        email: "nameless@acme.test",
+        name: "",
+      }),
+    ],
+  });
+
+  expect(
+    within(rowOf("nameless@acme.test")).getByText("?"),
+  ).toBeInTheDocument();
+});
