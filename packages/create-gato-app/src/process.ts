@@ -29,10 +29,15 @@ export function stopChildren(): number {
 
 export const spawnProcess: Spawn = (command, args, options) =>
   new Promise<SpawnResult>((resolvePromise, reject) => {
-    const plan = spawnPlan(command, args, process.platform);
+    const plan = spawnPlan(
+      command,
+      args,
+      process.platform,
+      process.env.ComSpec,
+    );
     const child = spawn(plan.command, plan.args, {
       cwd: options.cwd,
-      shell: plan.shell,
+      windowsVerbatimArguments: plan.windowsVerbatimArguments,
       stdio:
         options.stdio === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
     });
