@@ -94,11 +94,25 @@ describe("the Email templates section of EXTENSION_POINTS.md", () => {
     /^## Email templates\s*$/,
   );
 
-  it("has exactly eight table rows", () => {
-    const rows = section
+  it("lists exactly the core templates, and the webhooks one only when that module is installed", () => {
+    const ids = section
       .split(/\r?\n/)
-      .filter((line) => /^\| `[a-z-]+\.[a-z-]+` \|/.test(line));
-    expect(rows).toHaveLength(8);
+      .flatMap((line) => /^\| `([a-z-]+\.[a-z-]+)` \|/.exec(line)?.[1] ?? []);
+    const webhooksEmails = fs.existsSync(
+      path.join(repoRoot, "src/features/webhooks"),
+    )
+      ? ["webhooks.endpoint-disabled"]
+      : [];
+    expect(ids).toEqual([
+      "auth.email-verification",
+      "auth.magic-link",
+      "auth.password-reset",
+      "organizations.invitation",
+      "users.impersonation-notice",
+      "users.welcome",
+      "users.welcome-sign-in",
+      ...webhooksEmails,
+    ]);
   });
 });
 

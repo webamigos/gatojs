@@ -22,6 +22,10 @@ describe("the webhooks manifest", () => {
     });
   });
 
+  it("requires core 0.80.0 or newer", () => {
+    expect(manifest().requiresCore).toBe(">=0.80.0");
+  });
+
   it("owns the schema, the feature and the pages", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/webhooks.prisma",
@@ -72,12 +76,16 @@ describe("webhooks in the repository", () => {
 
   it("is recorded in .gato/state.json with its 0.1.0 manifest", () => {
     const state = readJson(".gato/state.json") as {
-      modules: Record<string, { manifest: { name: string; version: string } }>;
+      modules: Record<
+        string,
+        { manifest: { name: string; version: string; requiresCore?: string } }
+      >;
     };
 
     expect(state.modules.webhooks?.manifest).toMatchObject({
       name: "webhooks",
       version: "0.1.0",
+      requiresCore: ">=0.80.0",
     });
   });
 });

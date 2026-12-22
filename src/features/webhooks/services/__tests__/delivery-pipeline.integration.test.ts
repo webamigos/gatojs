@@ -110,7 +110,6 @@ vi.mock("@/shared/lib/auth", async () => {
   return { auth: { api: { getSession: async () => currentSession.value } } };
 });
 
-import { createApiKeyCommand } from "@/features/api-keys/services/commands/api-key-commands";
 import { createOutboxRelay } from "@/features/jobs/outbox/relay";
 import { retryFailedJob } from "@/features/jobs/runtime/admin-queue";
 import { consumerConnection } from "@/features/jobs/runtime/connection";
@@ -133,7 +132,6 @@ import {
   type RegisteredJob,
 } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
-import { verifyWebhook } from "@/shared/lib/signing";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { postgresHarness } from "../../__tests__/postgres-harness-fixture";
 import {
@@ -141,16 +139,11 @@ import {
   BODY_OF_EVENT,
   deliveriesOf,
   ENDPOINT_A,
-  ENDPOINT_C,
   EVENT_ID,
   ORG_A,
-  ORG_B,
-  PREVIOUS_SECRET,
   resetDeliveryWorld,
-  SECRET,
   seedWebhookEndpoint,
 } from "../../__tests__/delivery-world-fixture";
-import { signInAs, type World } from "../../__tests__/webhooks-world-fixture";
 
 const FAN_OUT = "webhooks.fan-out";
 const DELIVER = "webhooks.deliver";
@@ -198,7 +191,6 @@ describe.skipIf(!redisUrl)(
     const received: Received[] = [];
     const failures: JobsFailedPayload[] = [];
     let receiver: http.Server;
-    let world: World;
     let prefix: string;
     let producer: Redis;
     let queues: Map<string, Queue>;
@@ -272,7 +264,7 @@ describe.skipIf(!redisUrl)(
 
     beforeEach(async () => {
       await prisma.$executeRawUnsafe("DELETE FROM job_outbox");
-      world = await resetDeliveryWorld(postgresHarness);
+      await resetDeliveryWorld(postgresHarness);
       received.length = 0;
       failures.length = 0;
       sends.count = 0;
@@ -300,60 +292,6 @@ describe.skipIf(!redisUrl)(
       await new Promise((resolve) => receiver.close(resolve));
       await prisma.$executeRawUnsafe("DELETE FROM job_outbox");
       await prisma.$disconnect();
-    });
-
-    it("a created API key reaches the endpoint of its organization only, signed", async () => {
-      await seedWebhookEndpoint({
-        events: ["api-keys.created"],
-        createdAt: LONG_AGO,
-      });
-      await seedWebhookEndpoint({
-        id: ENDPOINT_C,
-        organizationId: ORG_B,
-        secret: PREVIOUS_SECRET,
-        events: ["api-keys.created"],
-        createdAt: LONG_AGO,
-      });
-      await signInAs(world.alice, world.orgA);
-      await startPipeline();
-
-      const created = await createApiKeyCommand({
-        name: "ERP",
-        scopes: ["organization:read"],
-      });
-
-      expect(created.success).toBe(true);
-      await vi.waitFor(async () => {
-        expect(await deliveriesOf(ORG_A)).toMatchObject([
-          { endpointId: ENDPOINT_A, status: "succeeded", attempts: 1 },
-        ]);
-      }, WAIT);
-      expect(received).toHaveLength(1);
-      expect(JSON.parse(received[0]?.body ?? "{}")).toEqual({
-        id: received[0]?.headers["webhook-id"],
-        type: "api-keys.created",
-        timestamp: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
-        organizationId: ORG_A,
-        data: {
-          apiKeyId: created.data?.id,
-          name: "ERP",
-          scopes: ["organization:read"],
-        },
-      });
-      expect(
-        verifyWebhook({
-          secrets: [SECRET],
-          headers: received[0]?.headers ?? {},
-          body: received[0]?.body ?? "",
-        }),
-      ).toEqual({ ok: true });
-      expect(await deliveriesOf(ORG_B)).toEqual([]);
-      const jobs = [
-        ...(await outboxRows(FAN_OUT)),
-        ...(await outboxRows(DELIVER)),
-      ];
-      expect(jobs).toHaveLength(2);
-      expect(JSON.stringify(jobs)).not.toContain("whsec_");
     });
 
     it("an oversized event keeps the write and fails its delivery without a call", async () => {

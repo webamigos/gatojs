@@ -6,15 +6,11 @@ import {
 } from "@/shared/lib/events/define-events";
 import { subscribers } from "../subscribers";
 
-const WEBHOOK_EVENTS = [
-  "api-keys.created",
-  "api-keys.deleted",
-  "api-keys.revoked",
+const CORE_WEBHOOK_EVENTS = [
   "organizations.member-added",
   "organizations.member-removed",
   "organizations.member-role-changed",
   "organizations.timezone-changed",
-  "uploads.deleted",
   "users.invitation-accepted",
   "users.invitation-canceled",
   "users.invited",
@@ -22,11 +18,11 @@ const WEBHOOK_EVENTS = [
 
 const registered = subscribers as Record<string, AnySubscriber | undefined>;
 
-function deletedUpload(payload: unknown): DomainEvent {
+function changedTimezone(payload: unknown): DomainEvent {
   return {
     id: "0190a000-0000-7000-8000-000000000001",
     occurredAt: "2026-12-19T10:00:00.000Z",
-    name: "uploads.deleted",
+    name: "organizations.timezone-changed",
     scope: "organization",
     organizationId: "org-1",
     actorUserId: "user-1",
@@ -45,9 +41,9 @@ function queuedFor(name: string) {
 }
 
 describe("webhooks subscribers", () => {
-  it("cover every GatoJS webhook event and no event of another kind", () => {
+  it("cover every core webhook event and no event of another kind", () => {
     expect(Object.keys(registered).sort()).toEqual(
-      expect.arrayContaining(WEBHOOK_EVENTS),
+      expect.arrayContaining(CORE_WEBHOOK_EVENTS),
     );
     expect(
       Object.keys(registered).filter((name) => name.startsWith("webhooks.")),
@@ -56,7 +52,7 @@ describe("webhooks subscribers", () => {
     expect(registered["jobs.failed"]).toBeUndefined();
   });
 
-  it.each(WEBHOOK_EVENTS)("%s is queued as a fan-out", (name) => {
+  it.each(CORE_WEBHOOK_EVENTS)("%s is queued as a fan-out", (name) => {
     expect(queuedFor(name)).toMatchObject({
       id: `webhooks.fan-out.${name}`,
       queued: { job: "webhooks.fan-out" },
@@ -64,14 +60,17 @@ describe("webhooks subscribers", () => {
   });
 
   it("carry the event under a key made of its id", () => {
-    const { queued } = queuedFor("uploads.deleted");
-    const event = deletedUpload({ uploadId: "up-1" });
+    const { queued } = queuedFor("organizations.timezone-changed");
+    const event = changedTimezone({
+      previous: null,
+      timezone: "Europe/Warsaw",
+    });
 
     expect(queued.payload(event)).toEqual({
       eventId: "0190a000-0000-7000-8000-000000000001",
-      type: "uploads.deleted",
+      type: "organizations.timezone-changed",
       occurredAt: "2026-12-19T10:00:00.000Z",
-      data: { uploadId: "up-1" },
+      data: { previous: null, timezone: "Europe/Warsaw" },
     });
     expect(queued.jobKey?.(event)).toBe(
       "webhooks.fan-out:0190a000-0000-7000-8000-000000000001",
@@ -79,10 +78,10 @@ describe("webhooks subscribers", () => {
   });
 
   it("carry only the size of an oversized event", () => {
-    const { queued } = queuedFor("uploads.deleted");
+    const { queued } = queuedFor("organizations.timezone-changed");
 
     expect(
-      queued.payload(deletedUpload({ blob: "x".repeat(60_000) })),
+      queued.payload(changedTimezone({ blob: "x".repeat(60_000) })),
     ).toMatchObject({ data: null, dataBytes: 60_011 });
   });
 });

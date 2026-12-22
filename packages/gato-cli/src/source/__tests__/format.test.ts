@@ -114,6 +114,10 @@ describe("assertSupportedGatoFormat", () => {
     expect(() => assertSupportedGatoFormat(23)).not.toThrow();
   });
 
+  it("accepts format 24, the one that marks webhook events in the catalog", () => {
+    expect(() => assertSupportedGatoFormat(24)).not.toThrow();
+  });
+
   it("rejects format 25, the first one after the supported range", () => {
     expect(() => assertSupportedGatoFormat(25)).toThrow(
       new Error(unsupported(25)),
@@ -126,6 +130,19 @@ describe("assertSupportedGatoFormat", () => {
     ).toThrow(
       new Error(
         "This project uses GatoJS format 23; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      ),
+    );
+  });
+
+  it("gato-cli 0.39.0, which supports formats 13 to 23, refuses format 24 with the update gato-cli message", () => {
+    expect(() =>
+      assertSupportedGatoFormat(
+        24,
+        [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+      ),
+    ).toThrow(
+      new Error(
+        "This project uses GatoJS format 24; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
       ),
     );
   });
