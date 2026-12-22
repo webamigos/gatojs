@@ -676,6 +676,16 @@ Settled by the T7 code and security reviews (2026-12-22). These change the code 
 47. Auto-disable counts from the first failure of the series (owner's decision, 2026-12-22): `shouldAutoDisable` with 20 failures and `firstFailureAt` exactly 5 days ago -> `true`; one millisecond less -> `false`; `firstFailureAt: null` -> `false`; `lastSuccessAt` and `createdAt` do not matter. The email's `days` is the number of whole days since `firstFailureAt`. A success clears `firstFailureAt`, and the next failure starts a new series.
 48. Default worker pool: `JOBS_DB_POOL_MAX` defaults to `16` (budget 14) instead of `10`. The four built-in modules with jobs (`audit-logs`, `jobs`, `uploads`, `webhooks`) have 14 queues, and today's budget of 8 makes a fresh project log `JOBS_DB_POOL_MAX is too small` at `error`. `readJobsEnv` without the variable -> `16`; `pool-env.ts` with it unset or blank -> `DATABASE_POOL_MAX` `"16"`; the plan of the repository's own registry at the default -> `budgetBelowQueueCount: false`. `docs/19-jobs-module.md` names the new numbers.
 49. `stryker.integration.config.json` has `"checkers": []`: with a checker, `concurrency: 1` starts a second test process on the same database and mutants can fail because of each other (seven false kills in `magic-link-delivery.ts`). A test reads the file and expects `checkers` `[]` and `concurrency` `1`.
+50. Gaps from the test review with mutations (2026-12-22):
+    - A receiver that echoes the signature: the snippet `got v1,MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwAAAAAAAAAAA= end` is stored as `got v1,[removed] end`, also without the padding.
+    - With `webhooks.manage` configured as `["owner", "member"]`, an admin and a member without module access get `core.denied` from `resendWebhookDelivery` and `sendWebhookTest`, and nothing is written; the owner succeeds.
+    - Two endpoints of one organization: a result for A changes no counter of B, the address check reads A, and the log of A lists only deliveries of A.
+    - A late result of a job that lost its claim releases nothing: the `claimToken` of the newer job stays.
+    - Fan-out, resend, test and auto-disable enqueue and emit in their own transaction: when the enqueue throws, nothing is written.
+    - Two recovery sweeps at the same moment -> one job; a delivery claimed after the sweep listed it is not requeued.
+    - An aborted signal stops both sweeps before their first write.
+    - The recovery log line counts the organizations it visited: `stalled webhook deliveries requeued` `{ requeued: 1, organizations: 1 }` with one organization that has stalled deliveries and one that has none.
+51. The test suite does not depend on the installed modules: the API key command tests, the env schema count and the subscriber list of `users.invited` pass with and without the webhooks module.
 
 Accepted without a change: recovery may enqueue a second job for a delivery that waits longer than 10 minutes in a slow queue (the claim stops a second send); an echoed signature in another encoding stays in the snippet (only the organization's own webhook managers see it).
 
