@@ -36,3 +36,9 @@ export interface WebhookAttemptRow {
 export interface WebhookDeliveryDetails extends WebhookDeliveryRow {
   attemptLog: WebhookAttemptRow[];
 }
+
+export interface WebhookEventOption {
+  name: string;
+  module: string;
+  description: string;
+}

@@ -3,6 +3,7 @@ import { extensionPoints } from "@/extension-points.generated";
 import { webhookEventNames } from "@/shared/lib/events/webhook-events";
 import { checkOutboundUrl, type OutboundPolicy } from "@/shared/lib/outbound";
 import { WEBHOOKS_ERROR_CODES, type WebhooksErrorCode } from "./error-codes";
+import { DESCRIPTION_MAX_LENGTH } from "./limits";
 
 const INVALID_URL: WebhooksErrorCode = "webhooks.invalid-url";
 const HOST_NOT_ALLOWED: WebhooksErrorCode = "webhooks.host-not-allowed";
@@ -36,7 +37,7 @@ const descriptionSchema = z
   .string()
   .trim()
   .min(1)
-  .max(200)
+  .max(DESCRIPTION_MAX_LENGTH)
   .refine((text) => !HIDDEN_CHARACTERS.test(text));
 
 const eventsSchema = z
