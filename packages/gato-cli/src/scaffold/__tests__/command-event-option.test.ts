@@ -374,14 +374,23 @@ describe("gato new command: the length of an event description", () => {
   });
 
   it.each([
-    ["one word of 161 characters", `invoices.${"a".repeat(161)}`],
-    ["a word that ends at the limit", `invoices.${"a".repeat(159)}-sent`],
-    ["many words", `invoices.${"reminder-".repeat(30)}sent`],
-  ])("shortens a longer description: %s", async (_case, event) => {
-    const description = await describedAs(event);
-
-    expect(description.length).toBeLessThanOrEqual(160);
-    expect(description).toMatch(/^(Aaaa|Reminder reminder )/);
+    [
+      "one word of 161 characters",
+      `invoices.${"a".repeat(161)}`,
+      `A${"a".repeat(156)}...`,
+    ],
+    [
+      "a word that ends at the limit",
+      `invoices.${"a".repeat(159)}-sent`,
+      `A${"a".repeat(156)}...`,
+    ],
+    [
+      "many words, cut after a whole word",
+      `invoices.${"reminder-".repeat(30)}sent`,
+      `Reminder${" reminder".repeat(16)}...`,
+    ],
+  ])("shortens a longer description: %s", async (_case, event, expected) => {
+    expect(await describedAs(event)).toBe(expected);
   });
 });
 

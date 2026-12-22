@@ -1252,6 +1252,18 @@ export async function archiveRow(${parameters}) {
       "tx: Prisma.TransactionClient, id: string, emit: Emit",
       'await emit("invoices.archived", { invoiceId: id }, { tx });',
     ],
+    [
+      "the emitter is given with a type assertion",
+      "await archiveRow(id, emit as Emit);",
+      "id: string, emit: Emit",
+      'emit("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "only the second call gives the emitter to the parameter that is called",
+      "await archiveRow(emit, log); await archiveRow(log, emit);",
+      "a: Emit, b: Emit",
+      'b("invoices.archived", {});',
+    ],
   ])("passes when %s", (_case, call, parameters, statement) => {
     expect(checkHelper(call, parameters, statement)).toEqual([]);
   });
@@ -1333,6 +1345,18 @@ export async function archiveRow(${parameters}) {
     ],
   ])("reports a helper that %s", (_case, call, parameters, statement) => {
     expect(checkHelper(call, parameters, statement)).toEqual([NEVER_EMITTED]);
+  });
+
+  it("names the file and the line of a helper that emits a name that is not a literal", () => {
+    expect(
+      checkHelper(
+        "await archiveRow(id, emit);",
+        "id: string, emit: Emit",
+        "emit(NAME, {});",
+      ),
+    ).toEqual([
+      "command invoices.archive emits an event whose name is not a string literal (src/features/invoices/services/commands/archive-write.ts:4). Write the name as a string literal from events so this test can read it.",
+    ]);
   });
 
   it("reports a helper that emits when run never calls it", () => {
