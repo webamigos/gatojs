@@ -121,10 +121,11 @@ async function signedRequestOrNull(
   try {
     return await signedRequest(claimed, now, signal);
   } catch (error) {
+    const { name } = Object(error) as { name?: unknown };
     log.error("webhook secret could not be used", {
       deliveryId: claimed.deliveryId,
       endpointId: claimed.endpointId,
-      errorName: error instanceof Error ? error.name : "unknown",
+      errorName: name,
     });
     return null;
   }

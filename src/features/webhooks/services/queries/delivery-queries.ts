@@ -42,10 +42,6 @@ type StoredDelivery = Prisma.WebhookDeliveryGetPayload<{
   select: typeof DELIVERY_FIELDS;
 }>;
 
-function shownError(code: string | null): string | null {
-  return code === null ? null : publicDeliveryError(code);
-}
-
 function toRow({
   event,
   lastError,
@@ -54,7 +50,7 @@ function toRow({
   return {
     ...delivery,
     type: event?.type ?? TEST_MESSAGE_TYPE,
-    lastError: shownError(lastError),
+    lastError: publicDeliveryError(lastError),
   };
 }
 
@@ -71,21 +67,20 @@ function toAttemptRow({
   return {
     ...attempt,
     durationMs: isAddressError(error) ? null : durationMs,
-    error: shownError(error),
+    error: publicDeliveryError(error),
   };
 }
 
 // WHY: Prisma finds the cursor by its id alone, also a delivery outside this list.
-async function isInList(
+async function findInList(
   id: string,
   organizationId: string,
   endpointId: string,
-): Promise<boolean> {
-  const found = await prisma.webhookDelivery.findFirst({
+): Promise<{ id: string } | null> {
+  return prisma.webhookDelivery.findFirst({
     where: { id, organizationId, endpointId },
     select: { id: true },
   });
-  return found !== null;
 }
 
 export async function listWebhookDeliveries(input: {
@@ -98,22 +93,21 @@ export async function listWebhookDeliveries(input: {
     return EMPTY_PAGE;
   }
   const { endpointId, cursor } = parsed.data;
-  if (
-    cursor !== undefined &&
-    !(await isInList(cursor, organizationId, endpointId))
-  ) {
+  const lastSeen =
+    cursor && (await findInList(cursor, organizationId, endpointId));
+  if (lastSeen === null) {
     return EMPTY_PAGE;
   }
   const found = await prisma.webhookDelivery.findMany({
     where: { organizationId, endpointId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAGE_SIZE + 1,
-    ...(cursor !== undefined && { cursor: { id: cursor }, skip: 1 }),
+    ...(lastSeen && { cursor: lastSeen, skip: 1 }),
     select: DELIVERY_FIELDS,
   });
   const items = found.slice(0, PAGE_SIZE).map(toRow);
   const hasMore = found.length > PAGE_SIZE;
-  return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+  return { items, nextCursor: hasMore ? items[PAGE_SIZE - 1].id : null };
 }
 
 export async function getWebhookDelivery(

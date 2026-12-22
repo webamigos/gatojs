@@ -43,7 +43,7 @@ async function requeue(
       payload,
       {
         tx,
-        jobKey: `${attemptKey(payload)}:recovered:${nextAttemptAt?.getTime()}`,
+        jobKey: `${attemptKey(payload)}:recovered:${Number(nextAttemptAt)}`,
       },
     );
     return true;
@@ -78,7 +78,6 @@ export async function recoverStalledDeliveries(
   const dueBefore = new Date(now.getTime() - stalledForMs);
   const organizations = await prisma.organization.findMany({
     where: { webhookDeliveries: { some: stalledSince(dueBefore, now) } },
-    select: { id: true },
   });
   let requeued = 0;
   for (const { id } of organizations) {

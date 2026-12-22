@@ -16,7 +16,7 @@ export function fanOutPayload(event: AnyDomainEvent): FanOutPayload {
     type: event.name,
     occurredAt: event.occurredAt,
   };
-  const dataBytes = Buffer.byteLength(JSON.stringify(event.payload), "utf8");
+  const dataBytes = Buffer.byteLength(JSON.stringify(event.payload));
   return dataBytes > WEBHOOK_MAX_DATA_BYTES
     ? { ...envelope, data: null, dataBytes }
     : { ...envelope, data: event.payload as Record<string, unknown> };

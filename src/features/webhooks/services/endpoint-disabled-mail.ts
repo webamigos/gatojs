@@ -20,7 +20,7 @@ async function managerEmails(
 ): Promise<string[]> {
   const members = await tx.member.findMany({
     where: { organizationId, role: { in: ["owner", "admin"] } },
-    select: { user: { select: { email: true } } },
+    select: { user: true },
   });
   return members.map(({ user }) => user.email);
 }

@@ -20,14 +20,12 @@ export function parseRetryAfter(
   value: string | undefined,
   now: Date,
 ): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (WHOLE_SECONDS.test(value)) {
-    return Math.min(Number(value), Number.MAX_SAFE_INTEGER);
+  const text = String(value);
+  if (WHOLE_SECONDS.test(text)) {
+    return Math.min(Number(text), Number.MAX_SAFE_INTEGER);
   }
   // WHY: Date.parse also reads texts such as "1.5" and "-5" as dates.
-  return HTTP_DATE.test(value) ? secondsUntil(value, now) : undefined;
+  return HTTP_DATE.test(text) ? secondsUntil(text, now) : undefined;
 }
 
 export function withJitter(

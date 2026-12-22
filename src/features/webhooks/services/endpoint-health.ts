@@ -22,9 +22,9 @@ export type DisableReason = "failures" | "gone";
 
 interface EndpointHealth {
   consecutiveFailures: number;
-  lastSuccessAt: Date | null;
   firstFailureAt: Date | null;
-  createdAt: Date;
+  lastSuccessAt?: Date | null;
+  createdAt?: Date;
 }
 
 interface EndpointRef {
@@ -101,7 +101,7 @@ async function notifyManagers(
     description,
     host: new URL(url).host,
     days: reason === "gone" ? null : failingDays(firstFailureAt, now),
-    error: mailedErrorSchema.parse(publicDeliveryError(error ?? "unknown")),
+    error: mailedErrorSchema.parse(publicDeliveryError(error)),
     url: endpointPageUrl(id),
   });
   // WHY: sendEmail swallows a database error, which aborts the transaction; a write after it

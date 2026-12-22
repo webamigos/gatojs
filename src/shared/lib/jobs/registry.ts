@@ -93,6 +93,7 @@ const POSITIVE_INTEGER_FIELDS = [
   "attempts",
   "concurrency",
   "globalConcurrency",
+  "dbConnections",
 ] as const;
 const MIN_LOCK_DURATION_MS = 5000;
 const ORGANIZATION_TIMEZONE = "organization";
@@ -180,13 +181,7 @@ function dbConnectionsProblems(
   definition: JobDefinition,
   defaultConcurrency: number | undefined,
 ): string[] {
-  const { dbConnections } = definition;
-  if (dbConnections === undefined) {
-    return [];
-  }
-  if (!isPositiveInteger(dbConnections)) {
-    return ["dbConnections must be a positive integer"];
-  }
+  const { dbConnections = Number.NEGATIVE_INFINITY } = definition;
   const { limit, label } = dbConnectionsLimit(definition, defaultConcurrency);
   return dbConnections > limit
     ? [`dbConnections must be at most ${label}`]

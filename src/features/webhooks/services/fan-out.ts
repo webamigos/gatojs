@@ -8,7 +8,7 @@ import type { FanOutPayload } from "./fan-out-payload";
 import type { WebhookTransaction } from "./transaction";
 
 function storedData({ data }: FanOutPayload) {
-  return data === null ? Prisma.DbNull : (data as Prisma.InputJsonObject);
+  return (data as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
 }
 
 async function subscribedEndpoints(

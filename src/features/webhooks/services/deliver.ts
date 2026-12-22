@@ -151,24 +151,15 @@ async function countFailure({
     where: { id, organizationId, firstFailureAt: null },
     data: { firstFailureAt: result.finishedAt },
   });
-  const endpoints = await tx.webhookEndpoint.updateManyAndReturn({
+  const endpoint = await tx.webhookEndpoint.update({
     where: { id, organizationId },
     data: { consecutiveFailures: { increment: 1 } },
-    select: {
-      consecutiveFailures: true,
-      lastSuccessAt: true,
-      firstFailureAt: true,
-      createdAt: true,
-    },
+    select: { consecutiveFailures: true, firstFailureAt: true },
   });
   if (result.isGone) {
     return "gone";
   }
-  return endpoints.some((endpoint) =>
-    shouldAutoDisable(endpoint, result.finishedAt),
-  )
-    ? "failures"
-    : null;
+  return shouldAutoDisable(endpoint, result.finishedAt) ? "failures" : null;
 }
 
 async function settleFailure(

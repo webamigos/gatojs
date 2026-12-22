@@ -66,9 +66,7 @@ export async function pruneWebhookLog(
 ): Promise<void> {
   const now = new Date();
   const cutoff = new Date(now.getTime() - days * DAY_MS);
-  const organizations = await prisma.organization.findMany({
-    select: { id: true },
-  });
+  const organizations = await prisma.organization.findMany();
   let deliveries = 0;
   let events = 0;
   for (const { id } of organizations) {
