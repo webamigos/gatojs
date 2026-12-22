@@ -67,6 +67,15 @@ describe("magicLinkRateLimitRedirect: where the browser goes", () => {
     expect(redirect?.headers.get("location")).toBe(FALLBACK);
   });
 
+  it("treats a repeated error callback as absent", () => {
+    const redirect = redirectFor(
+      `${VERIFY}?token=${TOKEN}&errorCallbackURL=%2Fen%2Fsign-in&errorCallbackURL=%2Fpl%2Fsign-in`,
+    );
+
+    expect(redirect?.status).toBe(302);
+    expect(redirect?.headers.get("location")).toBe(FALLBACK);
+  });
+
   it.each([
     "https://evil.example/x",
     "//evil.example/x",
