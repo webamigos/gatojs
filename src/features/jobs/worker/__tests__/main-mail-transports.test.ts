@@ -35,9 +35,21 @@ function stubValidEnv() {
 }
 
 async function runWorker(args: readonly string[]) {
-  const exit = vi
-    .spyOn(process, "exit")
-    .mockImplementation(() => undefined as never);
+  const exitCodes: Parameters<typeof process.exit>[0][] = [];
+  let hasStopped = false;
+  // WHY: a real exit ends the process, so a clean one must not run on into the worker start;
+  // main() reports the thrown stop with a second exit, which a stopped process never reaches.
+  vi.spyOn(process, "exit").mockImplementation((code) => {
+    if (hasStopped) {
+      return undefined as never;
+    }
+    exitCodes.push(code);
+    if (code === 0) {
+      hasStopped = true;
+      throw new Error("the process has exited");
+    }
+    return undefined as never;
+  });
   const stderr = vi
     .spyOn(process.stderr, "write")
     .mockImplementation(() => true);
@@ -45,9 +57,11 @@ async function runWorker(args: readonly string[]) {
   process.argv = [...originalArgv.slice(0, 2), ...args];
   vi.resetModules();
   await import("@/features/jobs/worker/main");
-  await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: 20_000 });
+  await vi.waitFor(() => expect(exitCodes).not.toEqual([]), {
+    timeout: 20_000,
+  });
   const written = stderr.mock.calls.map(([chunk]) => String(chunk)).join("");
-  return { exitCodes: exit.mock.calls.map(([code]) => code), written };
+  return { exitCodes, written };
 }
 
 const runWorkerCheck = () => runWorker(["--check"]);
