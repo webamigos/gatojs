@@ -2,6 +2,7 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "webhooks",
+  requires: ["jobs", "encryption"],
   nav: [
     {
       id: "webhooks.list",
