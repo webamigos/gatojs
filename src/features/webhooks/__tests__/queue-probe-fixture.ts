@@ -16,10 +16,12 @@ export const queueProbe = {
   enqueued: [] as QueuedJob[],
   failure: null as Error | null,
   subscriberFailure: null as Error | null,
+  refusedRecipients: [] as string[],
   reset(): void {
     queueProbe.enqueued.length = 0;
     queueProbe.failure = null;
     queueProbe.subscriberFailure = null;
+    queueProbe.refusedRecipients.length = 0;
   },
 };
 
@@ -62,6 +64,10 @@ export const recordEnqueue: EnqueueJob = async (
     name === SUBSCRIBER_JOB ? queueProbe.subscriberFailure : queueProbe.failure;
   if (failure !== null) {
     throw failure;
+  }
+  const { to } = payload as { to?: string };
+  if (to !== undefined && queueProbe.refusedRecipients.includes(to)) {
+    throw new Error("mail refused");
   }
   const duplicate = queueProbe.enqueued.some(
     (job) => job.name === name && job.options.jobKey === options.jobKey,
