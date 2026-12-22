@@ -728,23 +728,42 @@ Seams:
 - `src/app/[locale]/(app)/webhooks/page.tsx` and `src/app/[locale]/(app)/webhooks/[id]/page.tsx`: `await requirePermission("webhooks.manage")`, then the queries; no business logic.
 - `src/features/webhooks/components/`: `webhook-endpoints-table.tsx`, `create-endpoint-dialog.tsx` (events grouped by module, each with its catalog description), `secret-dialog.tsx` (copy button, `webhooks.secret-once`), `endpoint-detail.tsx`, `deliveries-table.tsx`, `delivery-drawer.tsx`; every write through `useServiceModeAction().run`; times with `formatDateTime` in the organization's timezone.
 - Component tests in `src/features/webhooks/components/__tests__/`.
+- Pattern to follow: `src/app/[locale]/(app)/api-keys/page.tsx` and `src/features/api-keys/components/`.
+- Settled by T6 and T7 (2026-12-22):
+  - Error codes are `webhooks.<name>`; the message key is `errors.<name>`. A failed command shows `result.error`, which is already translated.
+  - Client components don't import `webhook.schemas.ts`: it pulls in node modules (the outbound policy). The form checks only that the fields are filled; the server decides about the address.
+  - The page passes the list of webhook events to the client as data (name, module, description from the event catalog), built on the server with `webhookEventNames`. A component doesn't import a server registry.
+  - `gato/modules/webhooks.json` gets the glob `src/app/[locale]/(app)/webhooks/**` back (T7 removed it until the pages exist), and `scripts/gato/__tests__/webhooks-module.test.ts` expects it.
+  - `lastError` and an attempt's `error` are codes: `http-status`, `redirect`, `timeout`, `connect`, `tls`, `response-too-large`, `unreachable-address`, `secret-unreadable`, `payload-too-large`. Each has a text under `delivery-error.<code>` in en and pl; an unknown code shows the text of `unknown`. `durationMs: null` shows `–`.
+  - The response snippet comes from a foreign server: it is rendered as plain text in a `<pre>`, never as HTML or a link.
+  - While impersonating, `Add endpoint` and `Rotate secret` are disabled and the URL field of the edit form is read-only, with the hint used on the API keys page.
 
 ### Behaviors
 
 1. With no endpoints, the page shows `No endpoints yet.` and the button `Add endpoint`.
 2. Submitting the dialog with `https://hooks.example.com/in`, `ERP`, `uploads.deleted` -> `run(createWebhookEndpoint, { url: "https://hooks.example.com/in", description: "ERP", events: ["uploads.deleted"] })`; on success the secret dialog shows the returned secret and `Copy the secret now. It will not be shown again.`; closing it removes the secret from the DOM.
-3. A `{ success: false, code: "webhooks.errors.invalid-url" }` result -> the field shows `Enter an https:// address of a public server.`
+3. A `{ success: false, code: "webhooks.invalid-url", error: "Enter an https:// address of a public server." }` result -> the field shows `Enter an https:// address of a public server.`
 4. `run` returning `null` (service-mode dialog canceled) -> no dialog closes, no toast.
 5. An endpoint with `disabledReason: "failures"` -> badge `Disabled after repeated failures` and an `Enable` button.
 6. The delivery log row of a failed delivery shows `Failed`, the attempts count and the last status code; `Resend` calls `run(resendWebhookDelivery, { deliveryId })`.
 7. A `member` opening `/webhooks` -> the module access redirect (as other module pages).
 8. Screenshots (light, dark, desktop, mobile, `/en`) of the list, the create dialog, the secret dialog and the endpoint page are attached to the PR with the `gato-ui-screenshots` skill.
 
+9. Endpoint page, `Edit`: only the description changed -> `run(updateWebhookEndpoint, { id, description: "ERP 2" })` without `url` and `events`; nothing changed -> the save button is disabled.
+10. `Rotate secret` -> a confirmation with `The previous secret keeps working for 24 hours.`, then `run(rotateWebhookSecret, { id })` and the secret dialog; canceling the confirmation calls nothing. `Delete endpoint` -> a confirmation `Delete the endpoint and its delivery log?`, then `run(deleteWebhookEndpoint, { id })` and a redirect to `/webhooks`.
+11. `Send test message` -> `run(sendWebhookTest, { id })`, a success toast and a refreshed log. On a disabled endpoint the button is disabled. `{ success: false, code: "webhooks.too-many-manual-deliveries" }` -> its message in an error toast.
+12. The delivery drawer shows every attempt (number, time in the organization's timezone, status code, duration in ms, error text). An attempt with `error: "unreachable-address"`, `durationMs: null` -> `The address could not be reached.` and `–`. A `responseSnippet` `<img src=x onerror=alert(1)>` -> visible as text, no `img` element in the DOM.
+13. Log paging: with `nextCursor` set, `Load older` shows the next page after the current rows; with `null` there is no button.
+14. `/webhooks/<id>` of another organization's endpoint, an unknown id or a value that is not a UUID -> `notFound()`.
+15. Impersonating: `Add endpoint` and `Rotate secret` are disabled and the hint is shown; `Resend` and `Send test message` still work.
+16. A canceled, a pending and a delivered row show `Canceled`, `Pending` and `Delivered`. `disabledReason: "gone"` -> `Disabled: the receiver answered 410 Gone`; `"manual"` or `null` -> `Disabled`.
+
 ### Mutations to kill
 
 - Write called without `useServiceModeAction` -> behavior 4.
 - Secret kept in state after closing -> behavior 2.
 - Error code not translated -> behavior 3.
+- Unchanged fields sent on edit -> behavior 9; a confirmation skipped -> behavior 10; the snippet rendered as HTML -> behavior 12; the page read without the organization -> behavior 14; the impersonation state ignored -> behavior 15.
 
 Done when: behaviors pass, screenshots reviewed, `npm run verify` is green.
 
