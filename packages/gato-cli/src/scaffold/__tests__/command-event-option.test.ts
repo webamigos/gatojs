@@ -349,6 +349,42 @@ describe("gato new command: the report and the catalogue of a custom command", (
   });
 });
 
+describe("gato new command: the length of an event description", () => {
+  async function describedAs(event: string): Promise<string> {
+    const outcome = await run("remind-client", [
+      "--kind",
+      "custom",
+      "--event",
+      event,
+    ]);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.exitCode).toBe(0);
+    const events = (await catalogEvents()) as Record<
+      string,
+      { description: string }
+    >;
+    expect(Object.keys(events)).toEqual([event]);
+    return events[event].description;
+  }
+
+  it("keeps a description of 160 characters", async () => {
+    expect(await describedAs(`invoices.${"a".repeat(160)}`)).toBe(
+      `A${"a".repeat(159)}`,
+    );
+  });
+
+  it.each([
+    ["one word of 161 characters", `invoices.${"a".repeat(161)}`],
+    ["a word that ends at the limit", `invoices.${"a".repeat(159)}-sent`],
+    ["many words", `invoices.${"reminder-".repeat(30)}sent`],
+  ])("shortens a longer description: %s", async (_case, event) => {
+    const description = await describedAs(event);
+
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(description).toMatch(/^(Aaaa|Reminder reminder )/);
+  });
+});
+
 describe("gato new command: refused events", () => {
   it.each([
     ["billing.created", 'must start with "invoices."'],

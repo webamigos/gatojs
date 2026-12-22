@@ -1190,6 +1190,211 @@ describe("a command that writes and declares an event", () => {
   });
 });
 
+describe("how far an emit is followed", () => {
+  const HELPER_IMPORT = 'import { archiveRow } from "./archive-write";';
+
+  const callingHelper = (call: string, helper = HELPER_IMPORT) =>
+    `import { defineCommand } from "@/shared/lib/commands/define-command";
+${helper}
+
+const archive = defineCommand({
+  key: "invoices.archive",
+  module: "invoices",
+  events: ["invoices.archived"],
+  run: async ({ id }, context, emit) => {
+    ${call}
+    return { success: true };
+  },
+});
+`;
+
+  const writingInRun = (source: string) =>
+    source
+      .replace(
+        HELPER_IMPORT,
+        `${HELPER_IMPORT}\nimport { prisma } from "@/shared/lib/prisma";`,
+      )
+      .replace(
+        "    return { success: true };",
+        "    await prisma.invoice.updateMany({ where: { id } });\n    return { success: true };",
+      );
+
+  const helperFile = (parameters: string, statement: string) =>
+    `import { prisma } from "@/shared/lib/prisma";
+export async function archiveRow(${parameters}) {
+  await prisma.invoice.updateMany({ where: { id } });
+  ${statement}
+}
+`;
+
+  const checkHelper = (call: string, parameters: string, statement: string) =>
+    check([
+      { path: COMMAND_FILE, source: callingHelper(call) },
+      { path: WRITE_FILE, source: helperFile(parameters, statement) },
+    ]);
+
+  it.each([
+    [
+      "an imported helper writes and emits",
+      "await archiveRow(id, emit);",
+      "id: string, emit: Emit",
+      'emit("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "the helper has another name for the emitter",
+      "await archiveRow(emit, id);",
+      "announce: Emit, id: string",
+      'announce("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "the helper is called and emits inside a transaction",
+      "await inTransaction((tx) => archiveRow(tx, id, emit));",
+      "tx: Prisma.TransactionClient, id: string, emit: Emit",
+      'await emit("invoices.archived", { invoiceId: id }, { tx });',
+    ],
+  ])("passes when %s", (_case, call, parameters, statement) => {
+    expect(checkHelper(call, parameters, statement)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a function",
+      `async function archiveRow(id: string, emit: Emit) {
+  await prisma.invoice.updateMany({ where: { id } });
+  emit("invoices.archived", { invoiceId: id });
+}`,
+    ],
+    [
+      "an arrow function",
+      `const archiveRow = async (id: string, emit: Emit) => {
+  await prisma.invoice.updateMany({ where: { id } });
+  emit("invoices.archived", { invoiceId: id });
+};`,
+    ],
+  ])("passes when %s of the same file writes and emits", (_case, helper) => {
+    expect(
+      checkCommand(
+        callingHelper(
+          "await archiveRow(id, emit);",
+          `import { prisma } from "@/shared/lib/prisma";\n${helper}`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("passes when the helper gives its emitter to another helper that emits", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingHelper("await archiveRow(id, emit);"),
+        },
+        {
+          path: WRITE_FILE,
+          source: `${helperFile("id: string, emit: Emit", "announceRow(emit, id);")}function announceRow(announce: Emit, id: string) {
+  announce("invoices.archived", { invoiceId: id });
+}
+`,
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      "gets the emitter and does not call it",
+      "await archiveRow(id, emit);",
+      "id: string, emit: Emit",
+      "",
+    ],
+    [
+      "calls a parameter that is not the emitter",
+      "await archiveRow(id, emit, log);",
+      "id: string, emit: Emit, log: Log",
+      'log("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "calls an emit of its own that run does not give it",
+      "await archiveRow(id);",
+      "id: string",
+      'emit("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "has a parameter named emit and gets another function for it",
+      "await archiveRow(id, log);",
+      "id: string, emit: Emit",
+      'emit("invoices.archived", { invoiceId: id });',
+    ],
+    [
+      "emits a name the command does not declare",
+      "await archiveRow(id, emit);",
+      "id: string, emit: Emit",
+      'emit("invoices.deleted", { invoiceId: id });',
+    ],
+  ])("reports a helper that %s", (_case, call, parameters, statement) => {
+    expect(checkHelper(call, parameters, statement)).toEqual([NEVER_EMITTED]);
+  });
+
+  it("reports a helper that emits when run never calls it", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: writingInRun(callingHelper("await notify(id, emit);")),
+        },
+        {
+          path: WRITE_FILE,
+          source: helperFile(
+            "id: string, emit: Emit",
+            'emit("invoices.archived", { invoiceId: id });',
+          ),
+        },
+      ]),
+    ).toEqual([NEVER_EMITTED]);
+  });
+
+  it("ends on helpers that give the emitter to each other and never emit", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingHelper("await archiveRow(id, emit);"),
+        },
+        {
+          path: WRITE_FILE,
+          source: `${helperFile("id: string, emit: Emit", "await again(id, emit);")}async function again(id: string, emit: Emit) {
+  await archiveRow(id, emit);
+}
+`,
+        },
+      ]),
+    ).toEqual([NEVER_EMITTED]);
+  });
+
+  it("does not follow the emitter into another feature", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: writingInRun(
+            callingHelper(
+              "await archiveRow(id, emit);",
+              'import { prisma } from "@/shared/lib/prisma";\nimport { archiveRow } from "@/features/billing/services/archive-write";',
+            ),
+          ),
+        },
+        {
+          path: "src/features/billing/services/archive-write.ts",
+          source: helperFile(
+            "id: string, emit: Emit",
+            'emit("invoices.archived", { invoiceId: id });',
+          ),
+        },
+      ]),
+    ).toEqual([NEVER_EMITTED]);
+  });
+});
+
 describe("stale exceptions", () => {
   const START_IMPERSONATION = {
     path: "src/features/users/services/commands/start-command.ts",

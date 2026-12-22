@@ -124,6 +124,97 @@ export const events = defineEvents({
     });
   });
 
+  it.each([
+    [
+      "z alone",
+      `import {
+  z,
+} from "zod";`,
+    ],
+    [
+      "z after a type",
+      `import {
+  type ZodType,
+  z,
+} from "zod";`,
+    ],
+    [
+      "z before a type, without a trailing comma",
+      `import {
+  z,
+  type ZodType
+} from "zod";`,
+    ],
+  ])("keeps one import of z when a multiline import has %s", (_case, zod) => {
+    expect(
+      add(
+        `${zod}
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.paid": z.object({}),
+});
+`,
+        "invoices.created",
+      ),
+    ).toEqual({
+      next: `${zod}
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.paid": z.object({}),
+  "invoices.created": z.object({ invoiceId: z.string() }),
+});
+`,
+    });
+  });
+
+  it.each([
+    [
+      "from zod has no z",
+      `import {
+  type ZodType,
+  ZodError,
+} from "zod";`,
+    ],
+    [
+      "from zod has z under another name",
+      `import {
+  z as zod,
+} from "zod";`,
+    ],
+    [
+      "of another module follows an import of zod types",
+      `import type { ZodType } from "zod";
+import {
+  a,
+} from "./schemas";`,
+    ],
+  ])("imports z when a multiline import %s", (_case, imports) => {
+    expect(
+      add(
+        `import { defineEvents } from "@/shared/lib/events/define-events";
+${imports}
+
+export const events = defineEvents({
+  "invoices.paid": paidSchema,
+});
+`,
+        "invoices.created",
+      ),
+    ).toEqual({
+      next: `import { defineEvents } from "@/shared/lib/events/define-events";
+${imports}
+import { z } from "zod";
+
+export const events = defineEvents({
+  "invoices.paid": paidSchema,
+  "invoices.created": z.object({ invoiceId: z.string() }),
+});
+`,
+    });
+  });
+
   it("adds an event whose name is a key of another object in the file", () => {
     const previous = `import { z } from "zod";
 import { defineEvents } from "@/shared/lib/events/define-events";
