@@ -12,6 +12,7 @@ import { JobPayloadError } from "@/shared/lib/jobs/runtime";
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { verifyWebhook } from "@/shared/lib/signing";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import { deliverWebhook } from "../services/deliver";
 import { disableEndpoint } from "../services/endpoint-health";
@@ -31,6 +32,7 @@ import {
   endpointState,
   enqueuedJobs,
   enqueuedMails,
+  enqueuedSubscribers,
   EVENT_ID,
   fakeFetch,
   middle,
@@ -47,6 +49,7 @@ import {
   seedWebhookEvent,
   stalledFetch,
   systemContext,
+  untilBlocked,
   type DeliveryHarness,
   type FetchCall,
 } from "./delivery-world-fixture";
@@ -56,6 +59,8 @@ import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
 const NUL = "\u0000";
 const LONE_SURROGATE = "\ud83d";
 const REPLACEMENT = "\ufffd";
+const CLAIM_LOST = "webhook result discarded: claim lost";
+const NOTICE_NOT_SENT = "webhook endpoint notice was not sent";
 const DEAD_ADDRESS = "10.0.0.5";
 const LEASES = [
   "0190a000-0000-7000-8000-00000000c001",
@@ -196,6 +201,11 @@ export function describeDeliver(harness: DeliveryHarness): void {
       logs = captureLogs();
     });
 
+    const logged = (wanted: string) =>
+      logs.records
+        .filter(({ message }) => message === wanted)
+        .map(({ level, attributes }) => ({ level, attributes }));
+
     afterEach(() => {
       logs.restore();
       mail.restore();
@@ -224,6 +234,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
         expect(await deliveryRow()).toMatchObject({
           status: "succeeded",
           attempts: 1,
+          nextAttemptAt: null,
           lastStatusCode: 204,
           lastError: null,
           claimToken: null,
@@ -404,6 +415,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
         expect(await deliveryRow()).toMatchObject({
           status: "failed",
           attempts: 10,
+          nextAttemptAt: null,
           lastStatusCode: 500,
           lastError: "http-status",
         });
@@ -411,8 +423,12 @@ export function describeDeliver(harness: DeliveryHarness): void {
       });
 
       it.each([
+        ["199", 199, "http-status"],
+        ["300", 300, "redirect"],
         ["301", 301, "redirect"],
         ["302", 302, "redirect"],
+        ["399", 399, "redirect"],
+        ["400", 400, "http-status"],
         ["404", 404, "http-status"],
         ["429", 429, "http-status"],
       ])("%s is retried", async (_label, status, error) => {
@@ -611,9 +627,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
           props: {
             description: "ERP",
             host: "hooks.example.com",
-            url: expect.stringContaining(
-              "/webhooks/0190a000-0000-7000-8000-00000000e001",
-            ),
+            url: "http://localhost:3000/webhooks/0190a000-0000-7000-8000-00000000e001",
           },
         });
         expect(deliveredEvents()).toEqual([
@@ -622,6 +636,56 @@ export function describeDeliver(harness: DeliveryHarness): void {
             payload: { endpointId: ENDPOINT_A, reason: "gone" },
           },
         ]);
+        expect(webhooksProbe.delivered).toMatchObject([
+          { organizationId: ORG_A, actorUserId: null },
+        ]);
+        expect(autoDisableAudits()).toMatchObject([
+          {
+            organizationId: ORG_A,
+            actorUserId: null,
+            newData: { reason: "gone" },
+          },
+        ]);
+        expect(logged(NOTICE_NOT_SENT)).toEqual([]);
+      });
+
+      it("queues the subscribers of the event in the transaction of the result", async () => {
+        await seedPendingDelivery();
+
+        await deliver(fakeFetch(() => answer(410)).fetch);
+
+        expect(enqueuedSubscribers()).toEqual([
+          {
+            organizationId: ORG_A,
+            payload: {
+              event: "webhooks.endpoint-disabled",
+              data: { endpointId: ENDPOINT_A, reason: "gone" },
+            },
+            inTransaction: true,
+          },
+        ]);
+      });
+
+      it("leaves the endpoint enabled when a subscriber of the event can't be enqueued", async () => {
+        await seedPendingDelivery();
+        queueProbe.subscriberFailure = new Error("queue down");
+
+        await expect(
+          deliver(fakeFetch(() => answer(410)).fetch),
+        ).rejects.toThrow("queue down");
+
+        expect(await endpointState()).toMatchObject({
+          enabled: true,
+          disabledReason: null,
+          consecutiveFailures: 0,
+        });
+        expect(await deliveryRow()).toMatchObject({
+          status: "pending",
+          attempts: 0,
+        });
+        expect(await attemptsOf()).toEqual([]);
+        expect(deliveredEvents()).toEqual([]);
+        expect(autoDisableAudits()).toEqual([]);
       });
 
       it("is mailed as an answer of the receiver, without a number of days", async () => {
@@ -647,6 +711,16 @@ export function describeDeliver(harness: DeliveryHarness): void {
         expect(mail.sent.map(({ error }) => error)).toEqual([
           "mail.too-large",
           "mail.too-large",
+        ]);
+        expect(logged(NOTICE_NOT_SENT)).toEqual([
+          {
+            level: "error",
+            attributes: { organizationId: ORG_A, code: "mail.too-large" },
+          },
+          {
+            level: "error",
+            attributes: { organizationId: ORG_A, code: "mail.too-large" },
+          },
         ]);
       });
     });
@@ -716,6 +790,29 @@ export function describeDeliver(harness: DeliveryHarness): void {
           expect(JSON.stringify(mail.sent)).not.toContain("blocked-address");
         },
       );
+
+      it.each([
+        ["redirect", () => answer(302)],
+        ...(["timeout", "connect", "tls", "response-too-large"] as const).map(
+          (code): [string, () => SafeFetchResult] => [
+            code,
+            () => {
+              throw new SafeFetchError(code);
+            },
+          ],
+        ),
+      ])("for %s are mailed under this code", async (code, respond) => {
+        await seedFailingEndpoint();
+
+        expect(await deliver(fakeFetch(respond).fetch)).toBe(
+          "endpoint-disabled",
+        );
+
+        expect(mail.sent.map(({ props }) => props)).toMatchObject([
+          { error: code },
+          { error: code },
+        ]);
+      });
 
       it.each([
         [
@@ -798,11 +895,16 @@ export function describeDeliver(harness: DeliveryHarness): void {
       };
 
       it.each([
-        ["to decrypt", removeDataKey, "has no data key"],
-        ["to sign with", storeMalformedSecret, "followed by base64"],
+        [
+          "to decrypt",
+          removeDataKey,
+          "has no data key",
+          "OrganizationDataKeyMissingError",
+        ],
+        ["to sign with", storeMalformedSecret, "followed by base64", "Error"],
       ])(
         "%s is a recorded attempt that is retried and not held against the endpoint",
-        async (_label, breakSecret, thrownText) => {
+        async (_label, breakSecret, thrownText, errorName) => {
           await seedFailingEndpoint();
           await breakSecret();
           const before = await endpointState();
@@ -841,6 +943,16 @@ export function describeDeliver(harness: DeliveryHarness): void {
           ]);
           expect(await endpointState()).toEqual(before);
           expect(mail.sent).toEqual([]);
+          expect(logged("webhook secret could not be used")).toEqual([
+            {
+              level: "error",
+              attributes: {
+                deliveryId: DELIVERY,
+                endpointId: ENDPOINT_A,
+                errorName,
+              },
+            },
+          ]);
           const kept = JSON.stringify([
             logs.records,
             await deliveryRow(),
@@ -875,6 +987,52 @@ export function describeDeliver(harness: DeliveryHarness): void {
         });
         expect(enqueuedJobs()).toEqual([]);
       });
+    });
+
+    describe("next to another endpoint of the organization", () => {
+      const OTHER_URL = "https://other.example.com/in";
+
+      beforeEach(async () => {
+        await seedWebhookEndpoint({
+          id: ENDPOINT_B,
+          url: OTHER_URL,
+          consecutiveFailures: 7,
+        });
+        await seedPendingDelivery();
+      });
+
+      it.each([
+        [
+          500,
+          {
+            consecutiveFailures: 1,
+            firstFailureAt: new Date("2026-12-19T10:00:05.000Z"),
+            lastSuccessAt: null,
+          },
+        ],
+        [
+          204,
+          {
+            consecutiveFailures: 0,
+            firstFailureAt: null,
+            lastSuccessAt: new Date("2026-12-19T10:00:05.000Z"),
+          },
+        ],
+      ])(
+        "a %i counts only for the endpoint of the delivery",
+        async (status, health) => {
+          await deliver(fakeFetch(() => answer(status)).fetch);
+
+          expect(await endpointState(ENDPOINT_A)).toMatchObject(health);
+          expect(await endpointState(ENDPOINT_B)).toMatchObject({
+            url: OTHER_URL,
+            enabled: true,
+            consecutiveFailures: 7,
+            firstFailureAt: null,
+            lastSuccessAt: null,
+          });
+        },
+      );
     });
 
     describe("an endpoint that changes during the call", () => {
@@ -1074,12 +1232,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
         async (outcome, attempt, run) => {
           expect(await run()).toBe(outcome);
 
-          const finished = logs.records.filter(
-            ({ message }) => message === "webhook delivery finished",
-          );
-          expect(
-            finished.map(({ level, attributes }) => ({ level, attributes })),
-          ).toEqual([
+          expect(logged("webhook delivery finished")).toEqual([
             {
               level: "info",
               attributes: {
@@ -1089,6 +1242,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
               },
             },
           ]);
+          expect(logged(CLAIM_LOST)).toEqual([]);
           expect(JSON.stringify(logs.records)).not.toContain(
             "hooks.example.com",
           );
@@ -1277,12 +1431,9 @@ export function describeDeliver(harness: DeliveryHarness): void {
         expect(enqueuedJobs().map(({ payload }) => payload)).toEqual([
           { deliveryId: DELIVERY, attempt: 1 },
         ]);
-        expect(logs.records).toContainEqual(
-          expect.objectContaining({
-            level: "warn",
-            message: "webhook result discarded: claim lost",
-          }),
-        );
+        expect(logged(CLAIM_LOST)).toEqual([
+          { level: "warn", attributes: { deliveryId: DELIVERY, attempt: 1 } },
+        ]);
       });
 
       it("held by a newer job that is still sending survives the late result", async () => {
@@ -1312,6 +1463,58 @@ export function describeDeliver(harness: DeliveryHarness): void {
         second.respond(answer(204));
         expect(await jobB).toBe("succeeded");
         expect(await attemptsOf()).toHaveLength(1);
+      });
+
+      it("held by a newer job survives the late result also after a cancel", async () => {
+        await seedPendingDelivery();
+        vi.setSystemTime(new Date("2026-12-19T10:00:00.000Z"));
+        const first = stalledFetch();
+        const second = stalledFetch();
+        const jobA = deliver(first.fetch, { claimToken: "claim-a" });
+        await first.hasStarted;
+        vi.setSystemTime(new Date("2026-12-19T10:01:01.000Z"));
+        const jobB = deliver(second.fetch, { claimToken: "claim-b" });
+        await second.hasStarted;
+        vi.setSystemTime(new Date("2026-12-19T10:01:02.000Z"));
+        await disableAsGone();
+
+        first.respond(answer(500));
+        expect(await jobA).toBe("stale");
+
+        expect(await attemptsOf()).toEqual([]);
+        expect(await deliveryRow()).toMatchObject({
+          status: "canceled",
+          claimToken: "claim-b",
+        });
+
+        second.respond(answer(204));
+        expect(await jobB).toBe("canceled");
+        expect(await attemptsOf()).toMatchObject([
+          { number: 1, statusCode: 204 },
+        ]);
+        expect(await deliveryRow()).toMatchObject({
+          status: "canceled",
+          claimToken: null,
+        });
+      });
+
+      it("waits for the send lock of the organization", async () => {
+        await seedPendingDelivery();
+        const { fetch, calls } = fakeFetch(() => answer(204));
+
+        const { running } = await prisma.$transaction(
+          async (tx) => {
+            await lockForOrganization(tx, ORG_A, "webhooks.send");
+            const running = deliver(fetch);
+            await untilBlocked(harness, running);
+            expect(calls).toEqual([]);
+            return { running };
+          },
+          { timeout: 15_000 },
+        );
+
+        expect(await running).toBe("succeeded");
+        expect(calls).toHaveLength(1);
       });
 
       it("is left alone when the job was aborted before the answer", async () => {
@@ -1627,6 +1830,22 @@ export function describeDeliver(harness: DeliveryHarness): void {
         await deliver(fakeFetch(() => answer(500, { bodySnippet })).fetch);
 
         expect(await attemptsOf()).toMatchObject([{ responseSnippet }]);
+      });
+
+      it.each([
+        [
+          "with padding",
+          "got v1,MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwAAAAAAAAAAA= end",
+        ],
+        ["without padding", "got v1,MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw end"],
+      ])("no signature that is echoed %s", async (_label, bodySnippet) => {
+        await seedPendingDelivery();
+
+        await deliver(fakeFetch(() => answer(500, { bodySnippet })).fetch);
+
+        expect(
+          (await attemptsOf()).map(({ responseSnippet }) => responseSnippet),
+        ).toEqual(["got v1,[removed] end"]);
       });
 
       it.each([

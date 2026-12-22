@@ -19,6 +19,7 @@ import { sealSecret } from "../services/endpoint-secret";
 import {
   queueProbe,
   recordEnqueue,
+  SUBSCRIBER_JOB,
   type QueuedJob,
 } from "./queue-probe-fixture";
 import { webhooksProbe } from "./webhooks-registry-fixture";
@@ -43,6 +44,21 @@ export const BODY_OF_EVENT = `{"id":"0190a000-0000-7000-8000-000000000001","type
 export interface DeliveryHarness {
   store: string;
   reset(): Promise<void>;
+  isBlocked(): Promise<boolean>;
+}
+
+export async function untilBlocked(
+  harness: DeliveryHarness,
+  running: Promise<unknown>,
+): Promise<void> {
+  let hasEnded = false;
+  const end = () => {
+    hasEnded = true;
+  };
+  running.then(end, end);
+  while (!hasEnded && !(await harness.isBlocked())) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 export function atTime(now: string): void {
@@ -192,13 +208,27 @@ function isInTransaction({ options }: QueuedJob): boolean {
 
 export function enqueuedJobs() {
   return queueProbe.enqueued
-    .filter(({ name }) => name !== MAIL_JOB)
+    .filter(({ name }) => name !== MAIL_JOB && name !== SUBSCRIBER_JOB)
     .map((job) => ({
       organizationId: job.organizationId,
       name: job.name,
       payload: job.payload,
       jobKey: job.options.jobKey,
       delayMs: job.options.delayMs ?? 0,
+      inTransaction: isInTransaction(job),
+    }));
+}
+
+export function enqueuedOrigins() {
+  return queueProbe.enqueued.map(({ name, origin }) => ({ name, origin }));
+}
+
+export function enqueuedSubscribers() {
+  return queueProbe.enqueued
+    .filter(({ name }) => name === SUBSCRIBER_JOB)
+    .map((job) => ({
+      organizationId: job.organizationId,
+      payload: job.payload,
       inTransaction: isInTransaction(job),
     }));
 }
@@ -229,15 +259,19 @@ export function organizationContext(
   };
 }
 
-export function systemContext(): SystemJobContext {
+export function systemContext(
+  options: { signal?: AbortSignal } = {},
+): SystemJobContext {
+  const context = createTestJobContext();
   const origin = {
     organizationId: null,
     actorUserId: null,
     serviceMode: false,
   };
   return {
-    ...createTestJobContext(),
+    ...context,
     organizationId: undefined,
+    signal: options.signal ?? context.signal,
     enqueue: (name, payload, enqueueOptions) =>
       recordEnqueue(origin, name, payload, enqueueOptions),
   };

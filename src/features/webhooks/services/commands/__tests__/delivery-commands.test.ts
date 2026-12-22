@@ -52,19 +52,14 @@ import {
 } from "../../../__tests__/delivery-world-fixture";
 import { signInAs } from "../../../__tests__/webhooks-world-fixture";
 import { deleteWebhookEndpoint } from "../endpoint-commands";
-import { resetMemoryPrisma } from "../../../__tests__/memory-prisma-fixture";
+import { memoryHarness } from "../../../__tests__/memory-prisma-fixture";
 import { describeDeliveryCommands } from "../../../__tests__/delivery-commands-scenarios-fixture";
 
-const harness = {
-  store: "memory",
-  reset: async () => resetMemoryPrisma(),
-};
-
-describeDeliveryCommands(harness);
+describeDeliveryCommands(memoryHarness);
 
 describe("deleteWebhookEndpoint of an endpoint with a long log", () => {
   beforeEach(async () => {
-    const world = await resetDeliveryWorld(harness);
+    const world = await resetDeliveryWorld(memoryHarness);
     await seedPendingDelivery();
     await signInAs(world.adam, world.orgA);
     atTime("2026-12-19T10:00:00.000Z");

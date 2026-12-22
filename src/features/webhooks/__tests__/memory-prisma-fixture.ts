@@ -131,6 +131,7 @@ const CASCADES: Record<string, readonly (readonly [string, string])[]> = {
 
 const tables = new Map<string, Row[]>();
 const locks = new Map<string, Promise<void>>();
+const claimants = new Map<string, number>();
 
 const DEFAULT_TRANSACTION_TIMEOUT_MS = 5_000;
 
@@ -673,7 +674,11 @@ async function lock(key: string, tx?: Transaction): Promise<void> {
     key,
     previous.then(() => held),
   );
-  tx.release.push(release);
+  claimants.set(key, (claimants.get(key) ?? 0) + 1);
+  tx.release.push(() => {
+    claimants.set(key, (claimants.get(key) ?? 1) - 1);
+    release();
+  });
   await previous;
 }
 
@@ -750,10 +755,17 @@ async function transaction(
   }
 }
 
-export function resetMemoryPrisma(): void {
+function resetMemoryPrisma(): void {
   tables.clear();
   locks.clear();
+  claimants.clear();
 }
+
+export const memoryHarness = {
+  store: "memory",
+  reset: async () => resetMemoryPrisma(),
+  isBlocked: async () => [...claimants.values()].some((count) => count > 1),
+};
 
 export const memoryPrisma = {
   ...clientFor(),

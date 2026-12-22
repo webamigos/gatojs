@@ -210,7 +210,7 @@ export function describeEndpointHealth(harness: DeliveryHarness): void {
       await seedFailing();
       const before = await endpointState();
 
-      await disable(ORG_B).catch(() => undefined);
+      await expect(disable(ORG_B)).resolves.toBeUndefined();
 
       expect(await endpointState()).toEqual(before);
       expect(await deliveryRow()).toMatchObject({ status: "pending" });

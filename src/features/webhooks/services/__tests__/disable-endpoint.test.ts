@@ -17,12 +17,7 @@ vi.mock("@/shared/lib/jobs/enqueue-job", async () => {
   return { enqueueJob: recordEnqueue };
 });
 
-import { resetMemoryPrisma } from "../../__tests__/memory-prisma-fixture";
+import { memoryHarness } from "../../__tests__/memory-prisma-fixture";
 import { describeEndpointHealth } from "../../__tests__/health-scenarios-fixture";
 
-const harness = {
-  store: "memory",
-  reset: async () => resetMemoryPrisma(),
-};
-
-describeEndpointHealth(harness);
+describeEndpointHealth(memoryHarness);

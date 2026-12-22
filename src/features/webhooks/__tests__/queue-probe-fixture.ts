@@ -1,8 +1,11 @@
 import type { JobEnqueueOptions } from "@/shared/lib/jobs/define-jobs";
 import type { EnqueueJob } from "@/shared/lib/jobs/enqueue";
-import { JobPayloadError } from "@/shared/lib/jobs/runtime";
+import { JobPayloadError, type JobOrigin } from "@/shared/lib/jobs/runtime";
+
+export const SUBSCRIBER_JOB = "queue.record";
 
 export interface QueuedJob {
+  origin: JobOrigin;
   organizationId: string | null;
   name: string;
   payload: unknown;
@@ -12,9 +15,11 @@ export interface QueuedJob {
 export const queueProbe = {
   enqueued: [] as QueuedJob[],
   failure: null as Error | null,
+  subscriberFailure: null as Error | null,
   reset(): void {
     queueProbe.enqueued.length = 0;
     queueProbe.failure = null;
+    queueProbe.subscriberFailure = null;
   },
 };
 
@@ -34,11 +39,12 @@ async function assertUsableTransaction(
 }
 
 export const recordEnqueue: EnqueueJob = async (
-  { organizationId },
+  origin,
   name,
   payload,
   options = {},
 ) => {
+  const { organizationId } = origin;
   if (organizationId === null) {
     throw new JobPayloadError(
       `${name} is an organization job and needs an organization origin`,
@@ -48,12 +54,14 @@ export const recordEnqueue: EnqueueJob = async (
   if (options.tx !== undefined) {
     await assertUsableTransaction(options.tx, organizationId);
   }
-  if (queueProbe.failure !== null) {
-    throw queueProbe.failure;
+  const failure =
+    name === SUBSCRIBER_JOB ? queueProbe.subscriberFailure : queueProbe.failure;
+  if (failure !== null) {
+    throw failure;
   }
   const duplicate = queueProbe.enqueued.some(
     (job) => job.name === name && job.options.jobKey === options.jobKey,
   );
-  queueProbe.enqueued.push({ organizationId, name, payload, options });
+  queueProbe.enqueued.push({ origin, organizationId, name, payload, options });
   return { outboxId: `outbox-${queueProbe.enqueued.length}`, duplicate };
 };

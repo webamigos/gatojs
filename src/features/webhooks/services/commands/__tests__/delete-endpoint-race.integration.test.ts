@@ -36,7 +36,7 @@ vi.mock("@/shared/lib/auth", async () => {
 import { newId } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
-import { resetDatabase } from "@/test/integration/database";
+import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
 import {
   answer,
   asOrganizationJob,
@@ -54,15 +54,13 @@ import { signInAs } from "../../../__tests__/webhooks-world-fixture";
 import { deliverWebhook } from "../../deliver";
 import { deleteWebhookEndpoint } from "../endpoint-commands";
 
-const HARNESS = { store: "Postgres", reset: resetDatabase };
-
 function endpointsLeft(): Promise<number> {
   return prisma.webhookEndpoint.count({ where: { organizationId: ORG_A } });
 }
 
 describe("deleteWebhookEndpoint on Postgres", () => {
   beforeEach(async () => {
-    const world = await resetDeliveryWorld(HARNESS);
+    const world = await resetDeliveryWorld(postgresHarness);
     await signInAs(world.adam, world.orgA);
   });
 

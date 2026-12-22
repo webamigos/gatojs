@@ -35,9 +35,7 @@ vi.mock("@/shared/lib/auth", async () => {
   return { auth: { api: { getSession: async () => currentSession.value } } };
 });
 
-import { resetDatabase } from "@/test/integration/database";
+import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
 import { describeDeliveryCommands } from "../../../__tests__/delivery-commands-scenarios-fixture";
 
-const harness = { store: "Postgres", reset: resetDatabase };
-
-describeDeliveryCommands(harness);
+describeDeliveryCommands(postgresHarness);

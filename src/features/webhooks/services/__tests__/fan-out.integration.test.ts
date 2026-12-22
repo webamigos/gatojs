@@ -12,9 +12,7 @@ vi.mock("@/shared/lib/jobs/enqueue-job", async () => {
 });
 vi.mock("@/shared/lib/auth", () => ({ auth: { api: {} } }));
 
-import { resetDatabase } from "@/test/integration/database";
+import { postgresHarness } from "../../__tests__/postgres-harness-fixture";
 import { describeFanOut } from "../../__tests__/fan-out-scenarios-fixture";
 
-const harness = { store: "Postgres", reset: resetDatabase };
-
-describeFanOut(harness);
+describeFanOut(postgresHarness);

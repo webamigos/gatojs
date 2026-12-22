@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
+import { captureLogs, type LogCapture } from "@/test/logs";
 import { jobs } from "../jobs";
 import { recoverStalledDeliveries } from "../services/recover";
 import {
@@ -21,6 +22,7 @@ import {
   ENDPOINT_D,
   endpointState,
   enqueuedJobs,
+  enqueuedOrigins,
   ORG_A,
   ORG_B,
   OTHER_DELIVERY,
@@ -46,20 +48,29 @@ const FRESH_DELIVERY = "0190a000-0000-7000-8000-00000000d014";
 const FOREIGN_DELIVERY = "0190a000-0000-7000-8000-00000000d015";
 const OLD_TEST_DELIVERY = "0190a000-0000-7000-8000-00000000d016";
 
-function recover(stalledForMs = 600_000) {
+function recover(
+  options: { stalledForMs?: number; signal?: AbortSignal } = {},
+) {
+  const { stalledForMs = 600_000, signal } = options;
   return asSystemJob(() =>
-    recoverStalledDeliveries({ stalledForMs }, systemContext()),
+    recoverStalledDeliveries({ stalledForMs }, systemContext({ signal })),
   );
 }
 
-async function prune(): Promise<void> {
+export async function prune(signal?: AbortSignal): Promise<void> {
   const job = jobs["webhooks.prune"];
   await asSystemJob(async () =>
     job.run(job.payload.parse({ days: 30 }), {
-      ...systemContext(),
+      ...systemContext({ signal }),
       enqueuedAt: new Date(),
     }),
   );
+}
+
+export function loggedBy(logs: LogCapture, wanted: string) {
+  return logs.records
+    .filter(({ message }) => message === wanted)
+    .map(({ level, attributes }) => ({ level, attributes }));
 }
 
 async function seedAttempt(
@@ -95,12 +106,16 @@ async function logOf(organizationId: string) {
 
 export function describeRecover(harness: DeliveryHarness): void {
   describe(`recoverStalledDeliveries on ${harness.store}`, () => {
+    let logs: LogCapture;
+
     beforeEach(async () => {
       await resetDeliveryWorld(harness);
       atTime("2026-12-19T10:11:00.000Z");
+      logs = captureLogs();
     });
 
     afterEach(() => {
+      logs.restore();
       vi.useRealTimers();
     });
 
@@ -132,6 +147,93 @@ export function describeRecover(harness: DeliveryHarness): void {
       expect(await recover()).toEqual({ requeued: 0 });
       expect(enqueuedJobs()).toHaveLength(1);
     });
+
+    it("enqueues in the name of nobody and outside service mode", async () => {
+      await seedPendingDelivery();
+
+      await recover();
+
+      expect(enqueuedOrigins()).toEqual([
+        {
+          name: "webhooks.deliver",
+          origin: {
+            organizationId: ORG_A,
+            actorUserId: null,
+            serviceMode: false,
+          },
+        },
+      ]);
+    });
+
+    it("runs as the job webhooks.recover", async () => {
+      await seedPendingDelivery();
+      const job = jobs["webhooks.recover"];
+
+      const result = await asSystemJob(async () =>
+        job.run(job.payload.parse({ stalledForMs: 600_000 }), {
+          ...systemContext(),
+          enqueuedAt: new Date(),
+        }),
+      );
+
+      expect(result).toEqual({ requeued: 1 });
+    });
+
+    it("logs how many deliveries it requeued and how many organizations it visited", async () => {
+      await seedPendingDelivery();
+      await seedWebhookEndpoint({ id: ENDPOINT_C, organizationId: ORG_B });
+      await seedWebhookDelivery({
+        id: OTHER_DELIVERY,
+        organizationId: ORG_B,
+        endpointId: ENDPOINT_C,
+        eventId: null,
+        status: "succeeded",
+      });
+
+      await recover();
+
+      expect(loggedBy(logs, "stalled webhook deliveries requeued")).toEqual([
+        { level: "info", attributes: { requeued: 1, organizations: 1 } },
+      ]);
+    });
+
+    it("changes nothing once its signal is aborted", async () => {
+      await seedPendingDelivery();
+      const signal = AbortSignal.abort(new Error("worker stops"));
+
+      await expect(recover({ signal })).rejects.toThrow("worker stops");
+
+      expect(await deliveryRow()).toMatchObject({
+        nextAttemptAt: new Date("2026-12-19T10:00:00.000Z"),
+      });
+      expect(enqueuedJobs()).toEqual([]);
+    });
+
+    it("takes the 500 longest waiting deliveries of an organization in one run", async () => {
+      await seedWebhookEndpoint();
+      await prisma.webhookDelivery.createMany({
+        data: Array.from({ length: 500 }, () => ({
+          organizationId: ORG_A,
+          endpointId: ENDPOINT_A,
+          eventId: null,
+          status: "pending",
+          nextAttemptAt: new Date("2026-12-19T10:00:00.000Z"),
+        })),
+      });
+      await seedWebhookDelivery({
+        eventId: null,
+        nextAttemptAt: new Date("2026-12-19T09:00:00.000Z"),
+      });
+
+      expect(await recover()).toEqual({ requeued: 500 });
+
+      expect(enqueuedJobs()).toHaveLength(500);
+      expect(enqueuedJobs()).toContainEqual(
+        expect.objectContaining({
+          payload: { deliveryId: DELIVERY, attempt: 1 },
+        }),
+      );
+    }, 60_000);
 
     it("requeues the deliveries of every organization, each in its own", async () => {
       await seedPendingDelivery();
@@ -184,7 +286,7 @@ export function describeRecover(harness: DeliveryHarness): void {
         nextAttemptAt: new Date("2026-12-19T10:06:00.000Z"),
       });
 
-      expect(await recover(60_000)).toEqual({ requeued: 1 });
+      expect(await recover({ stalledForMs: 60_000 })).toEqual({ requeued: 1 });
     });
 
     it("leaves a delivery whose lease is live", async () => {
@@ -202,7 +304,7 @@ export function describeRecover(harness: DeliveryHarness): void {
       await seedPendingDelivery();
       queueProbe.failure = new Error("queue down");
 
-      await recover().catch(() => undefined);
+      await expect(recover()).rejects.toThrow("queue down");
 
       expect(await deliveryRow()).toMatchObject({
         nextAttemptAt: new Date("2026-12-19T10:00:00.000Z"),
@@ -214,9 +316,10 @@ export function describeRecover(harness: DeliveryHarness): void {
     it("of two simultaneous sweeps enqueues one job", async () => {
       await seedPendingDelivery();
 
-      await Promise.all([recover(), recover()]);
+      const results = await Promise.all([recover(), recover()]);
 
-      expect([...new Set(enqueuedJobs().map(({ jobKey }) => jobKey))]).toEqual([
+      expect(results.map(({ requeued }) => requeued).sort()).toEqual([0, 1]);
+      expect(enqueuedJobs().map(({ jobKey }) => jobKey)).toEqual([
         "0190a000-0000-7000-8000-00000000d001:1:recovered:1797674400000",
       ]);
     });
@@ -225,12 +328,16 @@ export function describeRecover(harness: DeliveryHarness): void {
 
 export function describePrune(harness: DeliveryHarness): void {
   describe(`webhooks.prune on ${harness.store}`, () => {
+    let logs: LogCapture;
+
     beforeEach(async () => {
       await resetDeliveryWorld(harness);
       atTime("2027-01-20T00:00:00.000Z");
+      logs = captureLogs();
     });
 
     afterEach(() => {
+      logs.restore();
       vi.useRealTimers();
     });
 
@@ -287,6 +394,51 @@ export function describePrune(harness: DeliveryHarness): void {
         events: [],
         deliveries: [],
         attempts: [],
+      });
+      expect(loggedBy(logs, "webhook log pruned")).toEqual([
+        { level: "info", attributes: { deliveries: 2, events: 2 } },
+      ]);
+    });
+
+    it("keeps a recent event that has no delivery", async () => {
+      await seedWebhookEvent({
+        id: FRESH_EVENT,
+        createdAt: new Date("2027-01-10T10:00:00.000Z"),
+      });
+
+      await prune();
+
+      expect((await logOf(ORG_A)).events).toEqual([FRESH_EVENT]);
+    });
+
+    it("deletes nothing once its signal is aborted", async () => {
+      await seedWebhookEndpoint();
+      await seedLogged(OLD_EVENT, OLD_DELIVERY, "2026-12-01T10:00:00.000Z");
+
+      await expect(
+        prune(AbortSignal.abort(new Error("worker stops"))),
+      ).rejects.toThrow("worker stops");
+
+      expect(await logOf(ORG_A)).toEqual({
+        events: [OLD_EVENT],
+        deliveries: [OLD_DELIVERY],
+        attempts: [OLD_DELIVERY],
+      });
+    });
+
+    it("clears no previous secret once its signal is aborted", async () => {
+      await seedWebhookEndpoint({
+        previousSecretCiphertext: "expired-ciphertext",
+        previousSecretExpiresAt: new Date("2027-01-19T10:00:00.000Z"),
+      });
+
+      await expect(
+        prune(AbortSignal.abort(new Error("worker stops"))),
+      ).rejects.toThrow("worker stops");
+
+      expect(await endpointState()).toMatchObject({
+        previousSecretCiphertext: "expired-ciphertext",
+        previousSecretExpiresAt: new Date("2027-01-19T10:00:00.000Z"),
       });
     });
 

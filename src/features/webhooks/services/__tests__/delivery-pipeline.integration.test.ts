@@ -135,7 +135,7 @@ import {
 import { prisma } from "@/shared/lib/prisma";
 import { verifyWebhook } from "@/shared/lib/signing";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
-import { resetDatabase } from "@/test/integration/database";
+import { postgresHarness } from "../../__tests__/postgres-harness-fixture";
 import {
   attemptsOf,
   BODY_OF_EVENT,
@@ -156,7 +156,6 @@ const FAN_OUT = "webhooks.fan-out";
 const DELIVER = "webhooks.deliver";
 const LONG_AGO = new Date("2026-01-01T00:00:00.000Z");
 const WAIT = { timeout: 10_000, interval: 50 };
-const HARNESS = { store: "Postgres", reset: resetDatabase };
 const emitProbeEvent = emitEvent as unknown as (
   origin: { organizationId: string; actorUserId: null },
   key: string,
@@ -273,7 +272,7 @@ describe.skipIf(!redisUrl)(
 
     beforeEach(async () => {
       await prisma.$executeRawUnsafe("DELETE FROM job_outbox");
-      world = await resetDeliveryWorld(HARNESS);
+      world = await resetDeliveryWorld(postgresHarness);
       received.length = 0;
       failures.length = 0;
       sends.count = 0;

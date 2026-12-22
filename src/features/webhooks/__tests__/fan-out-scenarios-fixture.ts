@@ -115,6 +115,7 @@ export function describeFanOut(harness: DeliveryHarness): void {
           payload: { deliveryId: deliveries[0]?.id, attempt: 1 },
           jobKey: `${deliveries[0]?.id}:1`,
           delayMs: 0,
+          inTransaction: true,
         },
       ]);
     });
@@ -217,6 +218,15 @@ export function describeFanOut(harness: DeliveryHarness): void {
       expect(enqueuedJobs()).toEqual([]);
     });
 
+    it("stores no event that no endpoint subscribes to", async () => {
+      await seedWebhookEndpoint({ events: ["api-keys.created"] });
+
+      expect(await fanOut()).toEqual({ deliveries: 0 });
+
+      expect(await eventsOf(ORG_A)).toEqual([]);
+      expect(await deliveriesOf(ORG_A)).toEqual([]);
+    });
+
     it.each([
       [
         "a key the current event no longer declares",
@@ -262,6 +272,7 @@ export function describeFanOut(harness: DeliveryHarness): void {
         status: "failed",
         lastError: "payload-too-large",
         attempts: 1,
+        nextAttemptAt: null,
         claimToken: null,
         claimedUntil: null,
       });

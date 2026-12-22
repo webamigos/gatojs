@@ -34,15 +34,10 @@ import {
   seedWebhookEvent,
 } from "../../__tests__/delivery-world-fixture";
 import { deliverWebhook } from "../deliver";
-import { resetMemoryPrisma } from "../../__tests__/memory-prisma-fixture";
+import { memoryHarness } from "../../__tests__/memory-prisma-fixture";
 import { describeDeliver } from "../../__tests__/deliver-scenarios-fixture";
 
-const harness = {
-  store: "memory",
-  reset: async () => resetMemoryPrisma(),
-};
-
-describeDeliver(harness);
+describeDeliver(memoryHarness);
 
 describe("an endpoint deleted between the job's start and its claim", () => {
   afterEach(() => {
@@ -52,7 +47,7 @@ describe("an endpoint deleted between the job's start and its claim", () => {
   // WHY: Postgres removes the delivery together with the endpoint, so the state that the second
   // read of the claim sees can be stored only here, where nothing enforces the relation.
   it("ends the job as stale without a call", async () => {
-    await resetDeliveryWorld(harness);
+    await resetDeliveryWorld(memoryHarness);
     atTime("2026-12-19T10:00:05.000Z");
     await seedWebhookEvent();
     await seedWebhookDelivery();

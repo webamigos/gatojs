@@ -1,3 +1,6 @@
+import type { CoreEnv } from "@gatojs/env";
+import type { AnyDomainEvent } from "@/shared/lib/events/define-events";
+import { SUBSCRIBER_JOB } from "./queue-probe-fixture";
 import { webhooksProbeRegistry } from "./webhooks-registry-fixture";
 
 const UNIT_ENV = {
@@ -12,13 +15,39 @@ export function setUnitEnv(): void {
   Object.assign(process.env, UNIT_ENV);
 }
 
-export async function deliveryRegistry() {
+function queuedSubscriber(event: string) {
   return {
-    ...(await webhooksProbeRegistry({
-      gatoConfig: {
-        security: { outbound: { allowedHosts: ["*.example.com"] } },
+    id: `queue.${event}`,
+    queued: {
+      job: SUBSCRIBER_JOB,
+      payload: ({ name, payload }: AnyDomainEvent) => ({
+        event: name,
+        data: payload,
+      }),
+    },
+  };
+}
+
+export async function deliveryRegistry(env: Partial<CoreEnv> = {}) {
+  const registry = await webhooksProbeRegistry({
+    env,
+    gatoConfig: {
+      security: { outbound: { allowedHosts: ["*.example.com"] } },
+    },
+  });
+  return {
+    ...registry,
+    moduleSubscribers: [
+      ...registry.moduleSubscribers,
+      {
+        module: "queue",
+        value: {
+          "webhooks.delivery-resent": queuedSubscriber("delivery-resent"),
+          "webhooks.test-sent": queuedSubscriber("test-sent"),
+          "webhooks.endpoint-disabled": queuedSubscriber("endpoint-disabled"),
+        },
       },
-    })),
+    ],
     jobRuntimes: [{}],
     moduleSetups: [],
     moduleMailAttachmentSources: [],
