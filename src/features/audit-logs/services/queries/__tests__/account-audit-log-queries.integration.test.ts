@@ -581,6 +581,52 @@ describe("listAccountAuditLogsQuery pagination", () => {
     expect(new Set(ids).size).toBe(12);
   });
 
+  it("orders rows that share one time by id ascending across two pages", async () => {
+    const insertedIds = [
+      "01a27925-0900-7000-8000-000000000007",
+      "01a27925-0900-7000-8000-000000000002",
+      "01a27925-0900-7000-8000-00000000000c",
+      "01a27925-0900-7000-8000-000000000005",
+      "01a27925-0900-7000-8000-00000000000a",
+      "01a27925-0900-7000-8000-000000000001",
+      "01a27925-0900-7000-8000-000000000009",
+      "01a27925-0900-7000-8000-000000000004",
+      "01a27925-0900-7000-8000-00000000000b",
+      "01a27925-0900-7000-8000-000000000003",
+      "01a27925-0900-7000-8000-000000000008",
+      "01a27925-0900-7000-8000-000000000006",
+    ];
+    for (const id of insertedIds) {
+      await seed({
+        id,
+        subjectUserId: ann.id,
+        action: "account.profile_updated",
+        createdAt: new Date("2026-12-17T10:00:00.000Z"),
+      });
+    }
+    await signInAs(admin, "admin", orgA);
+
+    const first = await list({ pageSize: "10" });
+    const second = await list({ pageSize: "10", page: "2" });
+
+    expect(first.items.map((row) => row.id)).toEqual([
+      "01a27925-0900-7000-8000-000000000001",
+      "01a27925-0900-7000-8000-000000000002",
+      "01a27925-0900-7000-8000-000000000003",
+      "01a27925-0900-7000-8000-000000000004",
+      "01a27925-0900-7000-8000-000000000005",
+      "01a27925-0900-7000-8000-000000000006",
+      "01a27925-0900-7000-8000-000000000007",
+      "01a27925-0900-7000-8000-000000000008",
+      "01a27925-0900-7000-8000-000000000009",
+      "01a27925-0900-7000-8000-00000000000a",
+    ]);
+    expect(second.items.map((row) => row.id)).toEqual([
+      "01a27925-0900-7000-8000-00000000000b",
+      "01a27925-0900-7000-8000-00000000000c",
+    ]);
+  });
+
   it("gives an empty page past the end", async () => {
     await seedTwoRows();
     await signInAs(admin, "admin", orgA);
