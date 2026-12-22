@@ -606,5 +606,5 @@ One bump, in T8. Numbers are from `2fc468a2`; take the next free ones after webh
 For the owner. None blocks T1 or T2.
 
 1. [open] Webhooks first, then T3 to T6? Recommendation: yes, see "Overlap with feat/webhooks".
-2. [open] May the two architecture tests fail `npm test` in an updated project that is still in `"warn"`? Recommendation: yes. It stops a build, not a customer's page, and the project can add a reason in `tenant-guard.project.json`. The command events test of webhooks works the same way.
-3. [open] When does T10 ship? The spec says "a later release". Recommendation: at least one minor release and four weeks after T8, once the projects of Web Amigos run in `"error"`.
+2. [answered 2026-12-22: yes] May the two architecture tests fail `npm test` in an updated project that is still in `"warn"`? Recommendation: yes. It stops a build, not a customer's page, and the project can add a reason in `tenant-guard.project.json`. The command events test of webhooks works the same way.
+3. [answered 2026-12-22: at least one minor release and four weeks after T8] When does T10 ship? The spec says "a later release". Recommendation: at least one minor release and four weeks after T8, once the projects of Web Amigos run in `"error"`.
