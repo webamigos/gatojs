@@ -2,51 +2,43 @@
 
 import { headers } from "next/headers";
 import { auth } from "@/shared/lib/auth";
-import { requireModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
-import {
-  failure,
-  translateActionResult,
-} from "@/shared/lib/commands/command-errors";
-import type { OperationResult } from "@/shared/types/common";
-import { handleCommandError } from "@/shared/utils/error-handling";
-import { accountNameSchema } from "../../contracts/account.schemas";
 import { forwardAuthCookies } from "@/shared/lib/auth/forward-auth-cookies";
+import { defineCommand } from "@/shared/lib/commands/define-command";
+import { runCommand } from "@/shared/lib/commands/run-command";
+import { prisma } from "@/shared/lib/prisma";
+import type { OperationResult } from "@/shared/types/common";
+import { accountNameSchema } from "../../contracts/account.schemas";
 
 type UpdateAccountNameResult = OperationResult<{ name: string }>;
+
+const updateAccountName = defineCommand({
+  key: "account.update-name",
+  module: "account",
+  access: "self",
+  blockedWhenImpersonating: false,
+  input: accountNameSchema,
+  failureCode: "account.name-save-failed",
+  invalidInputCode: () => "account.name-invalid",
+  run: async ({ name }, context): Promise<UpdateAccountNameResult> => {
+    const stored = await prisma.user.findUnique({
+      where: { id: context.userId },
+      select: { name: true },
+    });
+    if (stored?.name === name) {
+      return { success: true, data: { name } };
+    }
+    const response = await auth.api.updateUser({
+      body: { name },
+      headers: await headers(),
+      returnHeaders: true,
+    });
+    await forwardAuthCookies(response.headers);
+    return { success: true, data: { name } };
+  },
+});
 
 export async function updateAccountNameCommand(
   input: unknown,
 ): Promise<UpdateAccountNameResult> {
-  return translateActionResult(await updateAccountName(input));
-}
-
-async function updateAccountName(
-  input: unknown,
-): Promise<UpdateAccountNameResult> {
-  try {
-    requireModuleEnabled("account");
-
-    const parsed = accountNameSchema.safeParse(input);
-    if (!parsed.success) {
-      return failure("account.name-invalid");
-    }
-
-    const requestHeaders = await headers();
-    const session = await auth.api.getSession({ headers: requestHeaders });
-    if (!session) {
-      return failure("core.session-expired");
-    }
-
-    const { name } = parsed.data;
-    const response = await auth.api.updateUser({
-      body: { name },
-      headers: requestHeaders,
-      returnHeaders: true,
-    });
-    await forwardAuthCookies(response.headers);
-
-    return { success: true, data: { name } };
-  } catch (error) {
-    return handleCommandError(error, { code: "account.name-save-failed" });
-  }
+  return runCommand(updateAccountName, input, undefined);
 }

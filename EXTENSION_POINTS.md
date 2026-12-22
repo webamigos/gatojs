@@ -115,6 +115,7 @@ Add `before` hooks from `command-hooks.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `account.update-name` | account | stable | Change your own name; self command, hooks get a SelfContext |
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |

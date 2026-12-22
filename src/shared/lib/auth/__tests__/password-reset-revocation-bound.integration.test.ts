@@ -186,10 +186,13 @@ describe("the same cookie after the password was reset through the reset flow", 
     ).toBe(1);
   });
 
-  it("is refused by POST /update-user with 401 or 403 and leaves the name unchanged", async () => {
+  it("is refused by POST /update-user with 403 ACCOUNT_PAGE_ONLY and leaves the name unchanged", async () => {
     const response = await post("/update-user", { name: "Renamed" }, cookieA);
 
-    expect([401, 403]).toContain(response.status);
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { code?: string }).code).toBe(
+      "ACCOUNT_PAGE_ONLY",
+    );
     const row = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { name: true },

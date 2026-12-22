@@ -61,6 +61,7 @@ const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["PASSWORD_SIGN_IN_DISABLED", "auth.error-password-sign-in-disabled"],
   ["INVALID_NAME", "core.auth-errors.invalid-name"],
   ["INVALID_IMAGE", "core.auth-errors.invalid-image"],
+  ["ACCOUNT_PAGE_ONLY", "core.auth-errors.account-page-only"],
   [
     "ORGANIZATION_ALREADY_EXISTS",
     "core.auth-errors.organization-already-exists",
