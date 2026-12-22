@@ -138,7 +138,39 @@ describe("trackAudit with an account event", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it("logs a failing removal row with a null subject", async () => {
+  it("logs a failing removal row with the removed id as the subject", async () => {
+    const failure = new Error("db down");
+
+    await trackAudit(
+      {
+        organizationId: null,
+        subjectUserId: null,
+        removedUserId: "u-2",
+        actorUserId: "a-1",
+        action: "user.removed",
+        newData: { userId: "u-2" },
+      },
+      [
+        async () => {
+          throw failure;
+        },
+      ],
+    );
+
+    expect(mockLoggerError.mock.calls).toStrictEqual([
+      [
+        "trackAudit failed",
+        {
+          action: "user.removed",
+          organizationId: null,
+          subjectUserId: "u-2",
+          error: failure,
+        },
+      ],
+    ]);
+  });
+
+  it("logs a null subject when the event names neither a subject nor a removed user", async () => {
     const failure = new Error("db down");
 
     await trackAudit(
@@ -226,6 +258,9 @@ describe("types of audit events", () => {
   it("isAccountAuditEvent narrows to the account shape", () => {
     expectTypeOf(isAccountAuditEvent).guards.toEqualTypeOf<AccountAuditEvent>();
     expectTypeOf<AccountAuditEvent["organizationId"]>().toEqualTypeOf<null>();
+    expectTypeOf<AccountAuditEvent["removedUserId"]>().toEqualTypeOf<
+      string | undefined
+    >();
     expectTypeOf<
       OrganizationAuditEvent["organizationId"]
     >().toEqualTypeOf<string>();

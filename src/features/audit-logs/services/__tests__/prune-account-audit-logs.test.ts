@@ -131,11 +131,25 @@ describe("pruneAccountAuditLogs", () => {
     );
 
     expect(log.info).toHaveBeenCalledExactlyOnceWith(
-      expect.any(String),
-      expect.objectContaining({ deleted: 12_001 }),
+      "Pruned account audit rows",
+      { deleted: 12_001 },
     );
     expect(accountCreate).not.toHaveBeenCalled();
     expect(organizationTable.create).not.toHaveBeenCalled();
+  });
+
+  it("reads only the ids of the rows, in every batch", async () => {
+    seedMany(5001);
+
+    await pruneAccountAuditLogs(
+      365,
+      createTestJobContext({ enqueuedAt: ENQUEUED_AT }),
+    );
+
+    expect(findMany.mock.calls.map(([args]) => args.select)).toStrictEqual([
+      { id: true },
+      { id: true },
+    ]);
   });
 
   it("never reads or deletes organization audit rows", async () => {
@@ -150,16 +164,39 @@ describe("pruneAccountAuditLogs", () => {
     expect(organizationTable.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("deletes nothing when the job is already aborted", async () => {
+  it("rejects and deletes nothing when the job is already aborted", async () => {
     seedMany(3);
     const ctx = {
       ...createTestJobContext({ enqueuedAt: ENQUEUED_AT }),
-      signal: AbortSignal.abort(),
+      signal: AbortSignal.abort(new Error("worker stopping")),
     };
 
-    await Promise.allSettled([pruneAccountAuditLogs(365, ctx)]);
+    await expect(pruneAccountAuditLogs(365, ctx)).rejects.toThrow(
+      "worker stopping",
+    );
 
     expect(store.rows).toHaveLength(3);
+    expect(log.info).not.toHaveBeenCalled();
+  });
+
+  it("rejects between batches when the job is aborted during a delete", async () => {
+    seedMany(5001);
+    const controller = new AbortController();
+    deleteMany.mockImplementationOnce(async (args: { where?: Where }) => {
+      store.rows = store.rows.filter((row) => !matches(row, args.where));
+      controller.abort(new Error("worker stopping"));
+      return { count: 5000 };
+    });
+
+    await expect(
+      pruneAccountAuditLogs(365, {
+        ...createTestJobContext({ enqueuedAt: ENQUEUED_AT }),
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow("worker stopping");
+
+    expect(remainingIds()).toEqual(["row-5000"]);
+    expect(log.info).not.toHaveBeenCalled();
   });
 
   it("rejects when the delete fails, so the job is retried", async () => {

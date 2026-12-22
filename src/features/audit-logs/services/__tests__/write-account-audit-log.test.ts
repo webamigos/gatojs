@@ -103,6 +103,28 @@ describe("writeAuditLog with an account event", () => {
     });
   });
 
+  it("stores a removal without a subject and without a column for the removed id", async () => {
+    await writeAuditLog({
+      organizationId: null,
+      subjectUserId: null,
+      removedUserId: "u-2",
+      actorUserId: "a-1",
+      action: "user.removed",
+      newData: { userId: "u-2" },
+    });
+
+    expect(createAccountRow).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        subjectUserId: null,
+        actorUserId: "a-1",
+        impersonatedBy: null,
+        action: "user.removed",
+        newData: { userId: "u-2" },
+        channel: "WEB",
+      },
+    });
+  });
+
   it("redacts secrets in both the old and the new data", async () => {
     await writeAuditLog({
       organizationId: null,

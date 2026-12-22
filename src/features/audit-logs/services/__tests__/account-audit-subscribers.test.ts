@@ -291,4 +291,23 @@ describe("account rows and the organization audit", () => {
       ],
     ]);
   });
+
+  it("a failing row of a removal is logged once with the removed user as the subject", async () => {
+    const failure = new Error("db down");
+    createAccountRow.mockRejectedValueOnce(failure);
+
+    await deliver("users.removed", { userId: "u-2" }, BY_ADMIN);
+
+    expect(logError.mock.calls).toStrictEqual([
+      [
+        "trackAudit failed",
+        {
+          action: "user.removed",
+          organizationId: null,
+          subjectUserId: "u-2",
+          error: failure,
+        },
+      ],
+    ]);
+  });
 });

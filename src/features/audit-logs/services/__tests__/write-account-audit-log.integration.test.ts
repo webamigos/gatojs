@@ -150,6 +150,21 @@ describe("account audit rows on a real database", () => {
     ]);
   });
 
+  it("has a full index that starts with the actor, so erasing a user finds the rows they made", async () => {
+    const leadingColumns = await prisma.$queryRaw<{ column: string }[]>`
+      SELECT attribute.attname::text AS "column"
+      FROM pg_index AS index
+      JOIN pg_attribute AS attribute
+        ON attribute.attrelid = index.indrelid
+        AND attribute.attnum = index.indkey[0]
+      WHERE index.indrelid = 'account_audit_logs'::regclass
+        AND index.indisvalid
+        AND index.indpred IS NULL
+    `;
+
+    expect(leadingColumns).toContainEqual({ column: "actor_user_id" });
+  });
+
   it("the impersonator id stays after that administrator is deleted", async () => {
     await writeAuditLog({
       organizationId: null,
