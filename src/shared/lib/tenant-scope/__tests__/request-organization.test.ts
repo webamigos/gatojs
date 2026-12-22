@@ -479,6 +479,68 @@ describe("a job scope next to a request scope", () => {
   });
 });
 
+describe("a job of another organization inside a request scope", () => {
+  it("follows the job rules of its organization", async () => {
+    const refusedQuery = vi.fn(async () => "rows");
+
+    await runInRequestOrganization(ORG_A, () =>
+      runInOrganizationScope("org-b", async () => {
+        expect(currentOrganizationScope()).toBe("org-b");
+        await expect(invoicesOf("org-b")).resolves.toBe("rows");
+        await expect(invoicesOf("org-a", refusedQuery)).rejects.toMatchObject({
+          name: "TenantScopeError",
+          message: "invoice.findMany outside job organization",
+        });
+        await expect(updateUser()).rejects.toMatchObject({
+          name: "TenantScopeError",
+          message: "user.update outside job organization",
+        });
+        await expect(
+          guardRawQuery("$queryRaw", ["SELECT 1"], refusedQuery),
+        ).rejects.toMatchObject({
+          name: "TenantScopeError",
+          message: "$queryRaw is not allowed in an organization job",
+        });
+        await expect(
+          withoutTenantScope("compare", async () => "x"),
+        ).rejects.toThrow(
+          new Error("withoutTenantScope is not allowed in an organization job"),
+        );
+      }),
+    );
+
+    expect(refusedQuery).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ends", async () => "done"],
+    [
+      "throws",
+      async () => {
+        throw new Error("boom");
+      },
+    ],
+  ])("gives the request scope back after it %s", async (_label, job) => {
+    const refusedQuery = vi.fn(async () => "rows");
+
+    await runInRequestOrganization(ORG_A, async () => {
+      await runInOrganizationScope<string>("org-b", job).catch(() => undefined);
+
+      expect(currentOrganizationScope()).toBeUndefined();
+      expect(currentRequestOrganization()).toBe("org-a");
+      await expect(invoicesOf("org-a")).resolves.toBe("rows");
+      await expect(invoicesOf("org-b", refusedQuery)).rejects.toMatchObject({
+        name: "TenantScopeError",
+        message:
+          "invoice.findMany is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).",
+      });
+      await expect(updateUser()).resolves.toBe("rows");
+    });
+
+    expect(refusedQuery).not.toHaveBeenCalled();
+  });
+});
+
 describe("authTenantScopeExtension", () => {
   function askAuth(model: string, operation: string, args: unknown) {
     return askThrough(authTenantScopeExtension, model, operation, args);

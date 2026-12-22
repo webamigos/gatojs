@@ -557,68 +557,143 @@ describe("relation filters next to the scope's organization", () => {
     },
   );
 
-  const foreignCustomer = {
-    organizationId: "org-a",
-    customer: { organizationId: "org-b" },
-  };
+  describe.each([
+    ["another organization", { organizationId: "org-b" }],
+    ["a negated own organization", { NOT: { organizationId: "org-a" } }],
+    ["isNot the own organization", { isNot: { organizationId: "org-a" } }],
+  ])("that name %s", (_label, customer) => {
+    const filter = { organizationId: "org-a", customer };
 
-  it.each([
-    ["include", { include: { invoices: { where: foreignCustomer } } }],
-    ["select", { select: { invoices: { where: foreignCustomer } } }],
-    [
-      "_count",
-      {
-        select: {
-          _count: { select: { invoices: { where: foreignCustomer } } },
+    it.each([
+      ["include", { include: { invoices: { where: filter } } }],
+      ["select", { select: { invoices: { where: filter } } }],
+      [
+        "_count",
+        {
+          select: {
+            _count: { select: { invoices: { where: filter } } },
+          },
         },
+      ],
+    ])(
+      "refuses a relation filter inside a nested %s",
+      async (_label, projection) => {
+        await expectRefused("Customer", "findMany", {
+          where: { organizationId: "org-a" },
+          ...projection,
+        });
       },
-    ],
-  ])(
-    "refuses a relation filter inside a nested %s",
-    async (_label, projection) => {
-      await expectRefused("Customer", "findMany", {
-        where: { organizationId: "org-a" },
-        ...projection,
+    );
+
+    it.each([
+      ["updateMany", { updateMany: { where: filter, data: {} } }],
+      ["update", { update: { where: filter, data: {} } }],
+      ["deleteMany", { deleteMany: filter }],
+      ["delete", { delete: filter }],
+      ["connect", { connect: filter }],
+      ["disconnect", { disconnect: filter }],
+      ["set", { set: [filter] }],
+      [
+        "upsert",
+        {
+          upsert: {
+            where: filter,
+            create: { organizationId: "org-a" },
+            update: {},
+          },
+        },
+      ],
+      [
+        "connectOrCreate",
+        {
+          connectOrCreate: {
+            where: filter,
+            create: { organizationId: "org-a" },
+          },
+        },
+      ],
+    ])(
+      "refuses a relation filter inside a nested %s",
+      async (_operation, invoices) => {
+        await expectRefused("Customer", "update", {
+          where: { id: "c-1", organizationId: "org-a" },
+          data: { invoices },
+        });
+      },
+    );
+  });
+});
+
+describe("a negated relation filter on the scope's own organization", () => {
+  it.each([
+    { customer: { NOT: { organizationId: "org-a" } } },
+    { customer: { NOT: [{ organizationId: "org-a" }] } },
+    { customer: { isNot: { organizationId: "org-a" } } },
+    { customer: { is: { NOT: { organizationId: "org-a" } } } },
+    { customer: { NOT: { organizationId: { in: ["org-a"] } } } },
+    { NOT: { customer: { organizationId: "org-a" } } },
+    { NOT: [{ customer: { organizationId: "org-a" } }] },
+    { NOT: { OR: [{ customer: { is: { organizationId: "org-a" } } }] } },
+    {
+      OR: [{ number: "1" }, { NOT: { customer: { organizationId: "org-a" } } }],
+    },
+    { NOT: { organization: { id: "org-a" } } },
+    { organization: { isNot: { id: "org-a" } } },
+    { organization: { NOT: { id: "org-a" } } },
+  ])("refuses invoice.findMany with %j", async (filter) => {
+    await expectRefused("Invoice", "findMany", {
+      where: { organizationId: "org-a", ...filter },
+    });
+  });
+
+  it.each(["findMany", "deleteMany"])(
+    "refuses invoiceLine.%s of every other organization",
+    async (operation) => {
+      await expectRefused("InvoiceLine", operation, {
+        where: { NOT: { invoice: { organizationId: "org-a" } } },
       });
     },
   );
 
   it.each([
-    ["updateMany", { updateMany: { where: foreignCustomer, data: {} } }],
-    ["update", { update: { where: foreignCustomer, data: {} } }],
-    ["deleteMany", { deleteMany: foreignCustomer }],
-    ["delete", { delete: foreignCustomer }],
-    ["connect", { connect: foreignCustomer }],
-    ["disconnect", { disconnect: foreignCustomer }],
-    ["set", { set: [foreignCustomer] }],
-    [
-      "upsert",
-      {
-        upsert: {
-          where: foreignCustomer,
-          create: { organizationId: "org-a" },
-          update: {},
-        },
+    { NOT: { customer: { name: "Acme" } } },
+    { customer: { isNot: { name: "Acme" } } },
+    { customer: { organizationId: "org-a", NOT: { name: "Acme" } } },
+    { customer: { organizationId: "org-a" }, NOT: { number: "1" } },
+  ])("runs invoice.findMany with %j", async (filter) => {
+    await expectRuns("Invoice", "findMany", {
+      where: { organizationId: "org-a", ...filter },
+    });
+  });
+
+  it("runs customer.findMany without own invoices", async () => {
+    await expectRuns("Customer", "findMany", {
+      where: {
+        organizationId: "org-a",
+        invoices: { none: { organizationId: "org-a" } },
       },
-    ],
-    [
-      "connectOrCreate",
-      {
-        connectOrCreate: {
-          where: foreignCustomer,
-          create: { organizationId: "org-a" },
-        },
+    });
+  });
+});
+
+describe("a relation filter with an alternative that names no organization", () => {
+  it("runs with the scope's own organization", async () => {
+    await expectRuns("Invoice", "findMany", {
+      where: {
+        organizationId: "org-a",
+        customer: { OR: [{ organizationId: "org-a" }, { name: "x" }] },
       },
-    ],
-  ])(
-    "refuses a relation filter inside a nested %s",
-    async (_operation, invoices) => {
-      await expectRefused("Customer", "update", {
-        where: { id: "c-1", organizationId: "org-a" },
-        data: { invoices },
-      });
-    },
-  );
+    });
+  });
+
+  it.each([
+    { OR: [{ organizationId: "org-b" }, { name: "x" }] },
+    { OR: [{ name: "x" }, { organizationId: "org-b" }] },
+  ])("refuses another organization in %j", async (customer) => {
+    await expectRefused("Invoice", "findMany", {
+      where: { organizationId: "org-a", customer },
+    });
+  });
 });
 
 describe("the rules argument of isModelQueryWithinOrganization", () => {
@@ -773,6 +848,59 @@ describe("no query that names another organization runs in a scope", () => {
 
       expect(outcome).toBeInstanceOf(TenantScopeError);
       expect(query).not.toHaveBeenCalled();
+    },
+  );
+
+  const plainLogicSteps = fc.array(fc.constantFrom(...plainLogic), {
+    maxLength: 3,
+  });
+  const negatedCustomer = fc
+    .tuple(
+      plainLogicSteps,
+      fc.constantFrom<Wrap[]>(
+        [(where) => ({ NOT: where }), (where) => ({ customer: where })],
+        [(where) => ({ NOT: [where] }), (where) => ({ customer: where })],
+        [(where) => ({ NOT: where }), (where) => ({ customer: { is: where } })],
+        [(where) => ({ customer: { isNot: where } })],
+        [(where) => ({ customer: where }), (where) => ({ NOT: where })],
+        [
+          (where) => ({ customer: { is: where } }),
+          (where) => ({ NOT: [where] }),
+        ],
+      ),
+      plainLogicSteps,
+    )
+    .map(([inner, negation, outer]) => [...inner, ...negation, ...outer]);
+
+  test.prop([
+    negatedCustomer,
+    fc.constantFrom<unknown>("org-a", { equals: "org-a" }, { in: ["org-a"] }),
+  ])(
+    "with the scope's own id in a negated relation filter",
+    async (path, organizationId) => {
+      const filter = buried(path, organizationId);
+      const read = await ask("Invoice", "findMany", {
+        where: { organizationId: "org-a", AND: [filter] },
+      });
+      const nestedRead = await ask("Customer", "findMany", {
+        where: { organizationId: "org-a" },
+        include: {
+          invoices: { where: { organizationId: "org-a", AND: [filter] } },
+        },
+      });
+      const nestedWrite = await ask("Customer", "update", {
+        where: { organizationId: "org-a" },
+        data: {
+          invoices: { deleteMany: { organizationId: "org-a", AND: [filter] } },
+        },
+      });
+
+      expect(read.outcome).toBeInstanceOf(TenantScopeError);
+      expect(nestedRead.outcome).toBeInstanceOf(TenantScopeError);
+      expect(nestedWrite.outcome).toBeInstanceOf(TenantScopeError);
+      expect(read.query).not.toHaveBeenCalled();
+      expect(nestedRead.query).not.toHaveBeenCalled();
+      expect(nestedWrite.query).not.toHaveBeenCalled();
     },
   );
 
