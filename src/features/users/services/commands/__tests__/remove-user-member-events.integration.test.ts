@@ -61,6 +61,13 @@ import {
   signInTo,
   type MemberWorld,
 } from "../../../__tests__/member-events-fixture";
+import {
+  backendPid,
+  firstPidBlockedBy,
+  interleave,
+  pidsBlockedBy,
+  type Tx,
+} from "../../../__tests__/lock-interleave-fixture";
 import { removeUserCommand } from "../remove-user-command";
 
 const ADMIN_SET_LOCK_KEY = 8_204_117_302;
@@ -75,36 +82,6 @@ async function expectNoEventLeft(): Promise<void> {
   expect(queuedProbe.inserted).toBe(0);
   expect(queuedProbe.delivered).toEqual([]);
   expect(memberProbe.removedUsers).toEqual([]);
-}
-
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-
-async function backendPid(tx: Tx): Promise<number> {
-  const [row] = await tx.$queryRaw<{ pid: number }[]>`
-    SELECT pg_backend_pid() AS pid`;
-  return row?.pid ?? 0;
-}
-
-async function pidsBlockedBy(pid: number): Promise<number[]> {
-  const rows = await prisma.$queryRaw<{ pid: number }[]>`
-    SELECT pid
-      FROM pg_stat_activity
-     WHERE datname = current_database()
-       AND ${pid}::int = ANY(pg_blocking_pids(pid))`;
-  return rows.map((row) => row.pid);
-}
-
-async function firstPidBlockedBy(pid: number): Promise<number> {
-  return vi.waitFor(
-    async () => {
-      const [blocked] = await pidsBlockedBy(pid);
-      if (blocked === undefined) {
-        throw new Error(`nothing waits for backend ${pid}`);
-      }
-      return blocked;
-    },
-    { timeout: 10_000, interval: 20 },
-  );
 }
 
 async function removeUWhileOpen(work: (tx: Tx) => Promise<void>) {
@@ -563,31 +540,6 @@ describe.skipIf(!jobsInstalled)(
   },
 );
 
-// WHY: both sides delete the member row of the user, so holding it keeps the first one in
-// the middle of its transaction until the second one waits for the first.
-async function interleave(
-  userId: string,
-  first: () => Promise<unknown>,
-  second: () => Promise<unknown>,
-): Promise<[unknown, unknown]> {
-  let running: [Promise<unknown>, Promise<unknown>] | undefined;
-  await prisma.$transaction(
-    async (tx) => {
-      const pid = await backendPid(tx);
-      await tx.$queryRaw`SELECT id FROM members WHERE user_id = ${userId}::uuid FOR UPDATE`;
-      const firstRun = first();
-      const firstPid = await firstPidBlockedBy(pid);
-      running = [firstRun, second()];
-      await firstPidBlockedBy(firstPid);
-    },
-    { timeout: 30_000, maxWait: 30_000 },
-  );
-  if (running === undefined) {
-    throw new Error("nothing was started");
-  }
-  return Promise.all(running);
-}
-
 describe("users.remove and the undo of a failed sign-up of the same user", () => {
   let signedUp: { id: string };
   let orgD: { id: string };
@@ -622,8 +574,10 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
   });
 
   it("the undo starts first: it removes both, and the removal finds no user to delete", async () => {
-    const [, removal] = await interleave(signedUp.id, undo, () =>
-      removeUserCommand({ userId: signedUp.id }),
+    const [, removal] = await interleave(
+      { userId: signedUp.id, organizationId: orgD.id },
+      undo,
+      () => removeUserCommand({ userId: signedUp.id }),
     );
 
     await expectBothGoneWithoutAnError();
@@ -635,7 +589,7 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
 
   it("the removal starts first: it is refused for the only owner, and the undo then removes both", async () => {
     const [removal] = await interleave(
-      signedUp.id,
+      { userId: signedUp.id, organizationId: orgD.id },
       () => removeUserCommand({ userId: signedUp.id }),
       undo,
     );
@@ -718,14 +672,22 @@ describe.skipIf(!jobsInstalled)(
     });
 
     it("an undo that waits for the running removal still sets the invitation back to pending", async () => {
-      const [removal] = await interleave(invited.id, remove, undo);
+      const [removal] = await interleave(
+        { userId: invited.id, organizationId: world.orgA.id },
+        remove,
+        undo,
+      );
 
       await expectUndoneWithoutAnError();
       expect(removal).toEqual({ success: true, data: { userId: invited.id } });
     });
 
     it("a removal that waits for the running undo finds no user to delete and emits nothing", async () => {
-      const [, removal] = await interleave(invited.id, undo, remove);
+      const [, removal] = await interleave(
+        { userId: invited.id, organizationId: world.orgA.id },
+        undo,
+        remove,
+      );
 
       await expectUndoneWithoutAnError();
       expect(removal).toMatchObject({

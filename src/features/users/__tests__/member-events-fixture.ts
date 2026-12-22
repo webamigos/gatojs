@@ -25,12 +25,14 @@ interface VisibleMember {
 
 export const memberProbe = {
   failAtInsert: 0,
+  beforeFirstInsert: null as null | (() => Promise<void>),
   removedUsers: [] as unknown[],
   whileEnqueued: [] as VisibleMember[],
   whileDelivered: [] as VisibleMember[],
   reset(): void {
     queuedProbe.reset();
     memberProbe.failAtInsert = 0;
+    memberProbe.beforeFirstInsert = null;
     memberProbe.removedUsers.length = 0;
     memberProbe.whileEnqueued.length = 0;
     memberProbe.whileDelivered.length = 0;
@@ -63,6 +65,9 @@ function observingRuntime(runtime: JobRuntime): JobRuntime {
       memberProbe.whileEnqueued.push(
         await committedMember(entry.organizationId ?? "none", subject),
       );
+      if (queuedProbe.inserted === 0) {
+        await memberProbe.beforeFirstInsert?.();
+      }
       const result = await runtime.enqueue(entry, options);
       if (queuedProbe.inserted === memberProbe.failAtInsert) {
         throw new Error("the enqueue failed");

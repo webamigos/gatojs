@@ -132,6 +132,15 @@ describe("applyRemove: success", () => {
     expect(mockPrisma.user.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("gives the transaction 60 seconds", async () => {
+    await applyRemove(ADMIN_REMOVES_PLAIN_USER);
+
+    expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 60_000 }),
+    );
+  });
+
   it("deletes by id and the role that was read, and excludes superadmin rows for an admin actor", async () => {
     await applyRemove(ADMIN_REMOVES_PLAIN_USER);
 
