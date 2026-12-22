@@ -238,6 +238,9 @@ function defineTenantScopeExtension(
         $executeRaw: guardRawQueryHook,
         $queryRawUnsafe: guardRawQueryHook,
         $executeRawUnsafe: guardRawQueryHook,
+        // WHY: Prisma types this key as never without the typedSql preview feature, although the
+        // client has the method and calls the hook.
+        $queryRawTyped: guardRawQueryHook as never,
       },
     });
   });
