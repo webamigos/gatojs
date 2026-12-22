@@ -1,4 +1,4 @@
-import { trackAudit, type AuditEvent } from "@/shared/lib/audit";
+import { trackAudit, type OrganizationAuditEvent } from "@/shared/lib/audit";
 import {
   defineSubscribers,
   type DomainEvent,
@@ -7,7 +7,7 @@ import {
 function auditOrigin(
   event: DomainEvent,
 ): Pick<
-  AuditEvent,
+  OrganizationAuditEvent,
   "organizationId" | "actorUserId" | "serviceMode" | "impersonatedBy"
 > {
   return {

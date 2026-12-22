@@ -14,7 +14,15 @@
   "env": [],
   "schemaRelations": [
     { "model": "User", "field": "auditLogs AuditLog[]" },
-    { "model": "Organization", "field": "auditLogs AuditLog[]" }
+    { "model": "Organization", "field": "auditLogs AuditLog[]" },
+    {
+      "model": "User",
+      "field": "accountAuditSubjectLogs AccountAuditLog[] @relation(\"AccountAuditSubject\")"
+    },
+    {
+      "model": "User",
+      "field": "accountAuditActorLogs AccountAuditLog[] @relation(\"AccountAuditActor\")"
+    }
   ],
   "compose": null,
   "workspaces": []

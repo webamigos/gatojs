@@ -28,3 +28,23 @@ model AuditLog {
   @@index([organizationId, impersonatedBy])
   @@map("audit_logs")
 }
+
+model AccountAuditLog {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  subjectUserId  String?      @map("subject_user_id") @db.Uuid
+  actorUserId    String?      @map("actor_user_id") @db.Uuid
+  impersonatedBy String?      @map("impersonated_by") @db.Uuid
+  action         String
+  oldData        Json?        @map("old_data")
+  newData        Json?        @map("new_data")
+  channel        AuditChannel @default(WEB)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  subject User? @relation("AccountAuditSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+  actor   User? @relation("AccountAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([subjectUserId, createdAt])
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@map("account_audit_logs")
+}

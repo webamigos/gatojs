@@ -36,6 +36,15 @@ export default defineModule({
       labelKey: "action-user-password-reset-sent",
     },
     { action: "user.removed", labelKey: "action-user-removed" },
+    { action: "user.role_changed", labelKey: "action-user-role-changed" },
+    {
+      action: "account.profile_updated",
+      labelKey: "action-account-profile-updated",
+    },
+    {
+      action: "account.password_changed",
+      labelKey: "action-account-password-changed",
+    },
     {
       action: "impersonation.started",
       labelKey: "action-impersonation-started",

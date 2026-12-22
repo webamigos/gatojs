@@ -18,4 +18,9 @@ export async function dispatchAuditLogPruning(
       { olderThanDays: payload.olderThanDays },
     );
   }
+  await enqueueJob(
+    { organizationId: null, actorUserId: null, serviceMode: false },
+    "audit-logs.prune-accounts",
+    { olderThanDays: payload.olderThanDays },
+  );
 }
