@@ -38,6 +38,7 @@ interface Send {
   policy?: OutboundPolicy;
   signal?: AbortSignal;
   body?: string;
+  headers?: Record<string, string>;
 }
 
 function send({
@@ -47,12 +48,18 @@ function send({
   policy = {},
   signal,
   body,
+  headers = {},
 }: Send = {}) {
+  const init = post(body);
   const fake = fakeHttps(server);
   const outcome = track(
     safeFetch(
       url,
-      { ...post(body), ...(signal === undefined ? {} : { signal }) },
+      {
+        ...init,
+        headers: { ...init.headers, ...headers },
+        ...(signal === undefined ? {} : { signal }),
+      },
       policy,
       { lookup, request: fake.request },
     ),
@@ -72,6 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -120,6 +128,15 @@ describe("safeFetch: a delivered request", () => {
       "hooks.example.com",
     );
     expect(options.rejectUnauthorized).not.toBe(false);
+  });
+
+  it("requires a valid certificate even when the process turns the check off", async () => {
+    vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+    const { requests } = send();
+    await flush();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toHaveProperty("rejectUnauthorized", true);
   });
 
   it("sends the Host header and TLS server name without a trailing dot", async () => {
@@ -525,6 +542,42 @@ describe("safeFetch: connection errors", () => {
   });
 });
 
+describe("safeFetch: protocol switch", () => {
+  it.each<[string, Record<string, string>]>([
+    ["with upgrade headers", { Connection: "Upgrade", Upgrade: "websocket" }],
+    ["without upgrade headers", {}],
+  ])("a 101 answer %s fails at once", async (_case, headers) => {
+    const { outcome, sockets } = send({
+      server: { status: 101, headers, neverEnds: true },
+    });
+    await flush();
+
+    expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "connect");
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0].destroyed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("safeFetch: a request that cannot be built", () => {
+  it("a line break in a header value has the code connect and sends nothing", async () => {
+    const { outcome, sockets, connectedAddresses } = send({
+      headers: { "x-note": "a\nb" },
+    });
+    await flush();
+
+    expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "connect");
+    const { cause } = outcome.error as SafeFetchError;
+    expect(cause).toBeInstanceOf(TypeError);
+    expect(cause).toHaveProperty("code", "ERR_INVALID_CHAR");
+    expect(sockets).toHaveLength(0);
+    expect(connectedAddresses).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("safeFetch: connection lost in the body", () => {
   it.each<[string, FakeServer]>([
     [
@@ -757,6 +810,36 @@ describe("safeFetch: body snippet", () => {
 });
 
 describe("safeFetch: signal", () => {
+  function hangingLookup() {
+    const lookup = lookupReturning();
+    lookup.mockImplementation(() => new Promise(() => undefined));
+    const signalOfLookup = () =>
+      (lookup.mock.calls[0][1] as { signal?: AbortSignal }).signal;
+    return { lookup, signalOfLookup };
+  }
+
+  it("the lookup is told to stop at the total timeout", async () => {
+    const { lookup, signalOfLookup } = hangingLookup();
+    send({ lookup });
+    await advance(14_999);
+    expect(signalOfLookup()?.aborted).toBe(false);
+    await advance(1);
+
+    expect(signalOfLookup()?.aborted).toBe(true);
+  });
+
+  it("the lookup is told to stop when the caller aborts", async () => {
+    const { lookup, signalOfLookup } = hangingLookup();
+    const controller = new AbortController();
+    send({ lookup, signal: controller.signal });
+    await flush();
+    expect(signalOfLookup()?.aborted).toBe(false);
+    controller.abort(new Error("worker shutdown"));
+    await flush();
+
+    expect(signalOfLookup()?.aborted).toBe(true);
+  });
+
   it("an abort while waiting rejects and closes the connection", async () => {
     const controller = new AbortController();
     const { outcome, sockets } = send({

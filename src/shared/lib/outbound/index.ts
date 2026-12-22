@@ -12,9 +12,9 @@ export {
 export {
   safeFetch,
   SafeFetchError,
-  type LookupAll,
   type SafeFetchErrorCode,
   type SafeFetchInit,
   type SafeFetchIo,
   type SafeFetchResult,
 } from "./safe-fetch";
+export { type LookupAll } from "./resolve-host";

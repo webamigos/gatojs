@@ -89,21 +89,22 @@ User-visible messages are i18n keys in `src/features/webhooks/i18n/{en,pl}.json`
 
 ## Task table
 
-| Task | Title                                                       | Branch                                  | Depends on     | Who                        | Model  | Estimate |
-| ---- | ----------------------------------------------------------- | --------------------------------------- | -------------- | -------------------------- | ------ | -------- |
-| T0   | Every data-changing command declares and emits an event     | `feat/webhooks-t0-command-events`       | none           | senior                     | opus   | 2 days   |
-| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`             | none           | senior                     | opus   | 0.5 day  |
-| T2   | Outbound guard and `security.outbound`                      | `feat/webhooks-t2-outbound`             | none           | senior                     | opus   | 2 days   |
-| T3   | Signing and retry helpers                                   | `feat/webhooks-t3-signing`              | none           | senior with junior pairing | opus   | 1 day    |
-| T4   | `webhook` flag in the extension point catalog               | `feat/webhooks-t4-catalog`              | T0             | senior                     | opus   | 1 day    |
-| T5   | Payload contract snapshot and comparator                    | `feat/webhooks-t5-schemas`              | T4             | senior                     | opus   | 1.5 days |
-| T6   | Module, data model, endpoint commands and queries           | `feat/webhooks-t6-module`               | T0, T2, T3, T4 | senior                     | opus   | 2.5 days |
-| T6c  | A module that needs a disabled module stops the start       | `feat/webhooks-t6c-module-requirements` | none           | mid                        | opus   | 0.5 day  |
-| T7   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t7-delivery`             | T1, T2, T3, T6 | senior                     | opus   | 4 days   |
-| T8   | Webhooks pages                                              | `feat/webhooks-t8-ui`                   | T6, T7         | junior with senior review  | sonnet | 2 days   |
-| T9   | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t9-adr`                  | T7             | junior                     | sonnet | 1 day    |
-| T10  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t10-release`            | T0 to T9       | junior with senior review  | sonnet | 0.5 day  |
-| T11  | gatojs-docs and gatojs-website                              | (other repositories)                    | T10 merged     | junior                     | sonnet | 1 day    |
+| Task | Title                                                       | Branch                                  | Depends on           | Who                        | Model  | Estimate |
+| ---- | ----------------------------------------------------------- | --------------------------------------- | -------------------- | -------------------------- | ------ | -------- |
+| T0   | Every data-changing command declares and emits an event     | `feat/webhooks-t0-command-events`       | none                 | senior                     | opus   | 2 days   |
+| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`             | none                 | senior                     | opus   | 0.5 day  |
+| T2   | Outbound guard and `security.outbound`                      | `feat/webhooks-t2-outbound`             | none                 | senior                     | opus   | 2 days   |
+| T3   | Signing and retry helpers                                   | `feat/webhooks-t3-signing`              | none                 | senior with junior pairing | opus   | 1 day    |
+| T4   | `webhook` flag in the extension point catalog               | `feat/webhooks-t4-catalog`              | T0                   | senior                     | opus   | 1 day    |
+| T5   | Payload contract snapshot and comparator                    | `feat/webhooks-t5-schemas`              | T4                   | senior                     | opus   | 1.5 days |
+| T6   | Module, data model, endpoint commands and queries           | `feat/webhooks-t6-module`               | T0, T2, T3, T4       | senior                     | opus   | 2.5 days |
+| T6b  | Outbound and signing hardening                              | `feat/webhooks-t6b-outbound-hardening`  | T2, T3               | senior                     | opus   | 0.5 day  |
+| T6c  | A module that needs a disabled module stops the start       | `feat/webhooks-t6c-module-requirements` | none                 | mid                        | opus   | 0.5 day  |
+| T7   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t7-delivery`             | T1, T2, T6, T6b, T6c | senior                     | opus   | 4 days   |
+| T8   | Webhooks pages                                              | `feat/webhooks-t8-ui`                   | T6, T7               | junior with senior review  | sonnet | 2 days   |
+| T9   | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t9-adr`                  | T7                   | junior                     | sonnet | 1 day    |
+| T10  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t10-release`            | T0 to T9             | junior with senior review  | sonnet | 0.5 day  |
+| T11  | gatojs-docs and gatojs-website                              | (other repositories)                    | T10 merged           | junior                     | sonnet | 1 day    |
 
 Total: about 19 working days for one developer with review (the transactional emit, 1.5 days, moved to the user events plan; T7 grew by half a day for the stalled-delivery recovery, the atomic claim and the fan-out recovery; T0, 2 days, added on 2026-12-19); with two lanes about 13. Critical path: T0, T4, T6, T7, T8, T10 (about 12 days).
 
@@ -496,6 +497,42 @@ Done when: behaviors pass (8, 4 and 14 as integration tests, 8 on two organizati
 How to verify yourself: `npm run test:integration -- webhooks`; `npm run gato -- generate`; in `npm run dev`, call the create command from a test page or the T8 UI once it lands.
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T6b. Outbound and signing hardening
+
+**Branch:** `feat/webhooks-t6b-outbound-hardening` · Depends on: T2, T3 · Status: in progress · Who: senior · Estimate: 0.5 day
+
+Why: the security review of T2 and T3 (2026-12-22) found no way past the guard, but `dns.lookup` runs on Node's shared thread pool: two host names whose DNS server never answers occupy every lookup slot, and the sends of all other organizations time out. T7 must not ship on top of that.
+
+Seams:
+
+- `src/shared/lib/outbound/resolve-host.ts`: `export function hostResolver(policy: OutboundPolicy, createResolver?: () => Pick<Resolver, "resolve4" | "resolve6" | "cancel">): LookupAll`, the default `lookup` of `safeFetch`. An IP literal answers itself without DNS, whatever the policy. With `allowPrivateNetworks` it is `dns.lookup` (an intranet name may live in `/etc/hosts`). Otherwise it is a new `dns.promises.Resolver({ timeout: 2_000, tries: 2 })` per call, asking A and AAAA together: one failed family is ignored when the other has answers, IPv4 answers come first, no answer at all rejects.
+- `LookupAll` options gain `signal?: AbortSignal`; an abort calls `resolver.cancel()`. `safeFetch` passes its own signal.
+- `safeFetch`: an answer with status 101 fails at once with `connect` and destroys the socket, both as an `upgrade` event and as a plain `response` (Node emits the latter when the `Upgrade` headers are missing); an exception thrown while building the request rejects as `SafeFetchError("connect")` with the exception as `cause`; TLS requests pass `rejectUnauthorized: true`, so `NODE_TLS_REJECT_UNAUTHORIZED=0` changes nothing here.
+- `blocked-address.ts`: `fd00:ec2::/32` and `fd20:ce::254/128` are never allowed (cloud metadata, DNS and time services); for public IPv6 only `2000::/3` and `64:ff9b::/96` can pass, minus the deny list, which gains `3fff::/20` and, for IPv4, `192.88.99.0/24`. IPv4-mapped input keeps working.
+- `webhook-signature.ts`: a secret must hold 24 to 64 bytes (Standard Webhooks); `signWebhook` throws the existing error, `verifyWebhook` ignores such a secret. `verifyWebhook` refuses an id containing `.` with `signature` and a timestamp that is not only digits with `timestamp`; `signWebhook` throws on an id containing `.`.
+
+### Behaviors
+
+1. Policy without `allowPrivateNetworks`, fake resolver with `resolve4 -> ["93.184.216.34"]`, `resolve6 -> ["2606:2800:220:1::1"]` -> `[{ address: "93.184.216.34", family: 4 }, { address: "2606:2800:220:1::1", family: 6 }]`.
+2. `resolve6` rejects with `ENODATA` -> the IPv4 answer only; `resolve4` rejects -> the IPv6 answer only; both reject -> rejects, and `safeFetch` reports `dns`.
+3. One answer public, one private (`resolve4 -> ["93.184.216.34"]`, `resolve6 -> ["fc00::1"]`) -> `safeFetch` rejects with `blocked-address`, nothing is sent.
+4. Host `93.184.216.34` or `[2606:2800:220:1::1]` -> that address; the resolver is never created.
+5. `allowPrivateNetworks: true` -> `dns.lookup` is used, the resolver is never created.
+6. The signal aborts while both queries hang -> `cancel` is called once; `safeFetch` rejects with `timeout` after 15 s, or with the caller's reason.
+7. A server that answers `101 Switching Protocols` -> `SafeFetchError` `connect` well before 15 s; a header value `"a\nb"` -> `SafeFetchError` `connect`, nothing sent.
+8. The request options of an https send contain `rejectUnauthorized: true`.
+9. `isBlockedAddress` with `{ allowPrivateNetworks: true }`: `fd00:ec2::23`, `fd00:ec2::253`, `fd20:ce::254` -> `true`; `fd00:1::1` -> `false`. Without options: `192.88.99.1`, `3fff::1`, `5f00::1`, `4000::1` -> `true` (also with `allowPrivateNetworks`, which lifts private ranges only); `2606:2800:220:1::1`, `64:ff9b::5db8:d822` (`93.184.216.34`), `93.184.216.34`, `::ffff:93.184.216.34` -> `false`; `64:ff9b::a00:1` (`10.0.0.1`) -> `true`.
+10. Secrets of 23 and 65 bytes -> `signWebhook` throws, `verifyWebhook` -> `signature`; 24 and 64 bytes sign and verify.
+11. `verifyWebhook` with id `msg_1.1766397600` and a signature valid for the joined text -> `signature`; timestamps `"1e9"`, `" 1766397600"`, `"1766397600.0"`, `"0x69491a60"` (each with a clock set to its numeric value) -> `timestamp`; `signWebhook` with id `a.b` throws.
+
+### Mutations to kill
+
+- `cancel` not called on abort -> 6. The IP literal shortcut removed -> 4. Only the first family checked against the block list -> 3. `allowPrivateNetworks` lifting the cloud ranges -> 9. Either size bound off by one -> 10. The id or timestamp check removed -> 11.
+
+Notes for T7 from the same review: never store or show `SafeFetchError.cause` (it can hold a resolved address); treat a rejection without a `code` as `connect`; show an organization one text for `dns` and `blocked-address`, so an endpoint can't probe internal names; cap concurrent sends per organization.
+
+Gates: as T2 (`npm run verify`, mutations of the touched files, critical-file gate).
 
 ## T6c. A module that needs a disabled module stops the start
 

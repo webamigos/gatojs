@@ -1,11 +1,11 @@
 import type { LookupAddress } from "node:dns";
-import dns from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
 import { isBlockedAddress } from "./blocked-address";
 import { checkOutboundUrl, withoutIpv6Brackets } from "./check-url";
 import type { OutboundPolicy } from "./policy";
+import { hostResolver, type LookupAll } from "./resolve-host";
 
 export interface SafeFetchInit {
   method: "POST";
@@ -29,11 +29,6 @@ export type SafeFetchErrorCode =
   | "tls"
   | "response-too-large";
 
-export type LookupAll = (
-  hostname: string,
-  options: { all: true },
-) => Promise<LookupAddress[]>;
-
 export interface SafeFetchIo {
   lookup?: LookupAll;
   request?: typeof https.request;
@@ -45,6 +40,7 @@ const CONNECT_TIMEOUT_MS = 5_000;
 const TOTAL_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 65_536;
 const BODY_SNIPPET_CHARACTERS = 1_024;
+const SWITCHING_PROTOCOLS = 101;
 const TLS_ERROR_CODE = /CERT|TLS|SSL|EPROTO|UNABLE_TO|INVALID_CA/;
 
 export class SafeFetchError extends Error {
@@ -66,9 +62,11 @@ async function resolveCheckedAddress(
   url: URL,
   policy: OutboundPolicy,
   lookup: LookupAll,
+  signal: AbortSignal,
 ): Promise<LookupAddress> {
   const addresses = await lookup(withoutIpv6Brackets(url.hostname), {
     all: true,
+    signal,
   }).catch((cause: unknown) => {
     throw new SafeFetchError("dns", cause);
   });
@@ -105,25 +103,41 @@ function answerOf(response: http.IncomingMessage, body: Buffer): Answer {
   };
 }
 
-function sendTo(
+function openRequest(
   address: LookupAddress,
   url: URL,
-  { method, headers, body }: SafeFetchInit,
+  { method, headers }: SafeFetchInit,
   signal: AbortSignal,
   injectedRequest: SafeFetchIo["request"],
-): Promise<Answer> {
+): http.ClientRequest {
   const transport = url.protocol === "http:" ? http : https;
   const request = injectedRequest ?? transport.request;
 
-  return new Promise((resolve, reject) => {
-    const outgoing = request(url, {
+  try {
+    return request(url, {
       method,
       headers,
       signal,
       lookup: lookupPinnedTo(address),
       // WHY: a pooled socket of the global agent would skip the pinned address.
       agent: new transport.Agent(),
+      // WHY: NODE_TLS_REJECT_UNAUTHORIZED=0 set for another integration must not reach these requests.
+      rejectUnauthorized: true,
     });
+  } catch (cause) {
+    throw new SafeFetchError("connect", cause);
+  }
+}
+
+function sendTo(
+  address: LookupAddress,
+  url: URL,
+  init: SafeFetchInit,
+  signal: AbortSignal,
+  injectedRequest: SafeFetchIo["request"],
+): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const outgoing = openRequest(address, url, init, signal, injectedRequest);
 
     const fail = (code: SafeFetchErrorCode, cause?: unknown) => {
       clearTimeout(connectTimer);
@@ -138,7 +152,12 @@ function sendTo(
       socket.on("connect", () => clearTimeout(connectTimer));
     });
     outgoing.on("error", failConnection);
+    outgoing.on("upgrade", () => fail("connect"));
     outgoing.on("response", (response) => {
+      if (response.statusCode === SWITCHING_PROTOCOLS) {
+        fail("connect");
+        return;
+      }
       const chunks: Buffer[] = [];
       let receivedBytes = 0;
       response.on("data", (chunk: Buffer) => {
@@ -153,7 +172,7 @@ function sendTo(
         resolve(answerOf(response, Buffer.concat(chunks))),
       );
     });
-    outgoing.end(body);
+    outgoing.end(init.body);
   });
 }
 
@@ -185,7 +204,8 @@ export async function safeFetch(
     const address = await resolveCheckedAddress(
       checked.url,
       policy,
-      io.lookup ?? dns.lookup,
+      io.lookup ?? hostResolver(policy),
+      signal,
     );
     signal.throwIfAborted();
     return sendTo(address, checked.url, init, signal, io.request);

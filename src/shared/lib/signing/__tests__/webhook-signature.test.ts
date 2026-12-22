@@ -31,6 +31,30 @@ const BAD_SECRETS = [
   ],
   ["one base64 character too many", "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwA"],
 ];
+const TOO_SHORT_OR_LONG = [
+  [
+    "23 bytes",
+    "whsec_AgICAgICAgICAgICAgICAgICAgICAgI=",
+    "v1,RuZobcmBVbWosMXbtlVSZU7mzhv4DePa+/ej8uleItc=",
+  ],
+  [
+    "65 bytes",
+    "whsec_AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "v1,1odU5djuEQM9kawNsvM/Z9CbgLQ3AEcWBp3Hgyw6a4Y=",
+  ],
+];
+const LIMIT_SIZES = [
+  [
+    "24 bytes",
+    "whsec_AgICAgICAgICAgICAgICAgICAgICAgIC",
+    "v1,KNE6BQI3xrswsWZhO3mGPP5Qiy1KBoe/jWsMj552RF0=",
+  ],
+  [
+    "64 bytes",
+    "whsec_AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg==",
+    "v1,niUlBsaWCDM9hlkkQhwdgrI4flImYOi2Blf/EmAqsvY=",
+  ],
+];
 
 function verifyReference(
   overrides: Partial<Parameters<typeof verifyWebhook>[0]> = {},
@@ -120,6 +144,45 @@ describe("signWebhook", () => {
           body: BODY,
         }),
       ).toThrow(/^Webhook secret must be whsec_ followed by base64$/);
+    },
+  );
+
+  it.each(TOO_SHORT_OR_LONG)("refuses a secret of %s", (_size, secret) => {
+    const message = { id: ID, timestamp: TIMESTAMP, body: BODY };
+
+    expect(() => signWebhook({ secrets: [secret], ...message })).toThrow(
+      /^Webhook secret must be whsec_ followed by base64$/,
+    );
+    expect(() =>
+      signWebhook({ secrets: [SECRET, secret], ...message }),
+    ).toThrow(/^Webhook secret must be whsec_ followed by base64$/);
+  });
+
+  it.each(LIMIT_SIZES)(
+    "signs with a secret of %s",
+    (_size, secret, expected) => {
+      expect(
+        signWebhook({
+          secrets: [secret],
+          id: ID,
+          timestamp: TIMESTAMP,
+          body: BODY,
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it.each(["a.b", ".msg_1", "msg_1.", "."])(
+    "refuses the id %j, which would move the border of the timestamp",
+    (id) => {
+      expect(() =>
+        signWebhook({
+          secrets: [SECRET],
+          id,
+          timestamp: TIMESTAMP,
+          body: BODY,
+        }),
+      ).toThrow(/^Webhook id must not contain a dot$/);
     },
   );
 
@@ -282,6 +345,67 @@ describe("verifyWebhook", () => {
     );
   });
 
+  describe("secret size", () => {
+    it.each(TOO_SHORT_OR_LONG)(
+      "ignores a secret of %s, even with a signature made with it",
+      (_size, secret, signature) => {
+        const headers = { ...HEADERS, "webhook-signature": signature };
+
+        expect(verifyReference({ secrets: [secret], headers })).toEqual({
+          ok: false,
+          problem: "signature",
+        });
+        expect(verifyReference({ secrets: [secret, SECRET] })).toEqual({
+          ok: true,
+        });
+      },
+    );
+
+    it.each(LIMIT_SIZES)(
+      "accepts a message signed with a secret of %s",
+      (_size, secret, signature) => {
+        expect(
+          verifyReference({
+            secrets: [secret],
+            headers: { ...HEADERS, "webhook-signature": signature },
+          }),
+        ).toEqual({ ok: true });
+      },
+    );
+
+    it("keeps both limits in a freshly loaded module", async () => {
+      vi.resetModules();
+      const fresh = await import("@/shared/lib/signing/webhook-signature");
+      const resultFor = ([, secret, signature]: string[]) =>
+        fresh.verifyWebhook({
+          secrets: [secret],
+          headers: { ...HEADERS, "webhook-signature": signature },
+          body: BODY,
+          now: () => 1614265330,
+        }).ok;
+
+      expect(TOO_SHORT_OR_LONG.map(resultFor)).toEqual([false, false]);
+      expect(LIMIT_SIZES.map(resultFor)).toEqual([true, true]);
+    });
+  });
+
+  describe("message id", () => {
+    it("rejects a replay that moves the old timestamp into the id", () => {
+      expect(
+        verifyReference({
+          headers: {
+            "webhook-id": "msg_1.1766397600",
+            "webhook-timestamp": "1766400000",
+            "webhook-signature":
+              "v1,HB8QrurK+HGB9/HS2aF4ltQpwhzHmYGvHI9xXmtK3LE=",
+          },
+          body: "{}",
+          now: () => 1766400000,
+        }),
+      ).toEqual({ ok: false, problem: "signature" });
+    });
+  });
+
   describe("missing headers", () => {
     it.each(["webhook-id", "webhook-timestamp", "webhook-signature"])(
       "reports missing-header when %s is empty",
@@ -381,6 +505,55 @@ describe("verifyWebhook", () => {
         }),
       ).toEqual({ ok: false, problem: "timestamp" });
     });
+
+    it.each([
+      ["1e9", 1000000000, "v1,NdUxyb9peH0W4RuNsefThDYqkNMKl8g6Gar+f7aXsXU="],
+      [
+        " 1766397600",
+        1766397600,
+        "v1,6YqQrS/yFxK3tpiYUJP7cDxSHwEGH7XTruC9pz+PCwk=",
+      ],
+      [
+        "1766397600 ",
+        1766397600,
+        "v1,cb8DyEi5rYZn9XqPW+NMjz83iQz/2ZgXP5OArCid6OQ=",
+      ],
+      [
+        "1766397600\n",
+        1766397600,
+        "v1,kKVWcJymrTeN5XC6XkGq3HSaXjPojCce9BuqeXTl+o4=",
+      ],
+      [
+        "1766397600.0",
+        1766397600,
+        "v1,k8LfdWmrFeGixebZl1Pwm6RQE/XC/NYjnfZabaZc824=",
+      ],
+      [
+        "0x69491a60",
+        1766398560,
+        "v1,DtCdyGKMdWh0gBr56LdocpceoCfj4Q04fQ19NhK14CA=",
+      ],
+      [
+        "+1766397600",
+        1766397600,
+        "v1,jnhpss4gpiLYLxLasco3n8d892LWyCDn+RKEK5gpC+E=",
+      ],
+    ])(
+      "rejects the fresh, correctly signed timestamp %j, which is not only digits",
+      (timestamp, now, signature) => {
+        expect(
+          verifyReference({
+            headers: {
+              "webhook-id": "msg_1",
+              "webhook-timestamp": timestamp,
+              "webhook-signature": signature,
+            },
+            body: "{}",
+            now: () => now,
+          }),
+        ).toEqual({ ok: false, problem: "timestamp" });
+      },
+    );
 
     it("rejects a timestamp with text after the number", () => {
       expect(
