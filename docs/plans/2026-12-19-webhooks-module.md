@@ -746,7 +746,7 @@ Seams:
 4. `run` returning `null` (service-mode dialog canceled) -> no dialog closes, no toast.
 5. An endpoint with `disabledReason: "failures"` -> badge `Disabled after repeated failures` and an `Enable` button.
 6. The delivery log row of a failed delivery shows `Failed`, the attempts count and the last status code; `Resend` calls `run(resendWebhookDelivery, { deliveryId })`.
-7. A `member` opening `/webhooks` -> the module access redirect (as other module pages).
+7. A `member` opening `/webhooks` -> `notFound()`, as other pages behind `requirePermission`.
 8. Screenshots (light, dark, desktop, mobile, `/en`) of the list, the create dialog, the secret dialog and the endpoint page are attached to the PR with the `gato-ui-screenshots` skill.
 
 9. Endpoint page, `Edit`: only the description changed -> `run(updateWebhookEndpoint, { id, description: "ERP 2" })` without `url` and `events`; nothing changed -> the save button is disabled.
@@ -780,10 +780,19 @@ Added after the screenshots and a manual pass through the pages (2026-12-22):
 31. On a disabled endpoint `Resend` is disabled in the rows and in the drawer.
 32. Under `No longer available` the edit form says `These events no longer exist and are not sent.` / `Te zdarzenia już nie istnieją i nie są wysyłane.` A disabled checkbox looks disabled (`src/components/ui/checkbox.tsx` uses the `data-disabled:` variants; no test).
 33. The columns of the endpoint list are, in order: `Description`, `Status`, `Host`, `Events`, `Last delivered`.
-34. While impersonating, the hint names the blocked action. List: `You can't add an endpoint while you act as another user.` / `Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.` Endpoint page: `You can't rotate the secret while you act as another user.` / `Nie możesz zmienić sekretu, gdy działasz jako inny użytkownik.` The URL field of the edit form keeps the shared hint.
+34. While impersonating, the hint names the blocked action. List: `You can't add an endpoint while you act as another user.` / `Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.` Endpoint page: `You can't rotate the secret while you act as another user.` / `Nie możesz wygenerować nowego sekretu, gdy działasz jako inny użytkownik.` The URL field of the edit form keeps the shared hint.
 35. The drawer lists the newest attempt first: attempts 1 and 2 -> `Attempt 2`, then `Attempt 1`.
 36. A refused rotation or deletion shows its message inside the confirmation (`role="alert"`), not in a toast; opening the confirmation again shows no old message.
 37. Layout, checked on screenshots: a long description takes at most two lines in the list, a response snippet scrolls inside its box, and there is no gap between the scrolled content and the footer of a dialog or the drawer.
+
+Added after the test review with mutations and the second manual pass (2026-12-22):
+
+38. The button of the running action shows the spinner (`Send test message`, `Enable`, `Disable`, a row's `Resend`); the other buttons are only disabled.
+39. A drawer opened while the details of another delivery are still loading shows nothing of that other delivery, and its `Resend` sends the delivery the drawer was opened for.
+40. Replacing one of two events with another enables `Save` and sends the new list. `src/features/webhooks/contracts/same-events.ts` is on the critical list of `mutation-gate.json`.
+41. A click outside doesn't close the secret dialog.
+42. The status in the drawer is the one of the last read answer, not of the row.
+43. Layout, no test: a long status badge wraps in the list, the host takes one line with an ellipsis and a `title`, and the description in the list has the thin underline of the log's event names.
 
 ### Mutations to kill
 
