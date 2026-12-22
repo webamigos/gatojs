@@ -184,6 +184,13 @@ Fixture: `SCOPE_DATA_MODEL` plus `Customer` (`organizationId`, `invoices` list),
 22. `authTenantScopeExtension` in the scope: `member.findMany({ where: { userId: "u-1" } })` -> runs; `invoice.findMany({})` -> refused with the text of behavior 2; in a job scope -> refused by the job rules.
 23. Two copies of the module (`vi.resetModules()` between imports, as in `tenant-scope-shared-store.test.ts`): a scope set through one copy is seen by the guard of the other.
 
+Added after the test review (2026-12-22):
+
+24. A negated relation filter on an organization is refused, also with the scope's own id, because it means "every other organization": `customer: { NOT: { organizationId: "org-a" } }`, `customer: { isNot: { organizationId: "org-a" } }`, `NOT: { customer: { organizationId: "org-a" } }` next to `organizationId: "org-a"` -> each refused. `NOT: { customer: { name: "Acme" } }` -> runs. `invoices: { none: { organizationId: "org-a" } }` on a `customer` of `org-a` -> runs.
+25. `customer: { OR: [{ organizationId: "org-a" }, { name: "x" }] }` next to `organizationId: "org-a"` -> runs: a relation filter without an organization passes too. With `"org-b"` in it -> refused.
+26. A job scope of `org-b` entered inside a request scope of `org-a` follows the job rules for `org-b`; after it the request scope of `org-a` holds again.
+27. `lockForOrganization(tx, "org-a", name)` in the request scope of `org-a` runs without an exit; for `"org-b"` it is refused. The ADR (T7) names it as the second exception for raw SQL, and T3 adds no exit where the code already uses it.
+
 ### Mutations to kill
 
 - Request scope read before the job scope -> behavior 19.

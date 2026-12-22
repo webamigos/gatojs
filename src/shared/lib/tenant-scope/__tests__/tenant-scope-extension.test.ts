@@ -20,6 +20,7 @@ import {
 } from "@/shared/lib/tenant-scope";
 import { TenantScopeError as DirectTenantScopeError } from "../tenant-scope";
 import {
+  authTenantScopeExtension,
   guardTenantQuery,
   tenantScopeExtension,
   withoutTenantScope as directWithoutTenantScope,
@@ -75,6 +76,7 @@ function registeredExtension(
   let captured: unknown;
   const fakeClient = {
     _runtimeDataModel: runtimeDataModel,
+    _engineConfig: { inlineSchema: "" },
     $extends: (extension: unknown) => {
       captured = extension;
       return extension;
@@ -230,6 +232,32 @@ describe("tenantScopeExtension", () => {
 
     await expect(result).rejects.toThrow();
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe("a Prisma client without a schema text", () => {
+  describe.each([
+    ["tenantScopeExtension", tenantScopeExtension],
+    ["authTenantScopeExtension", authTenantScopeExtension],
+  ])("with %s", (_name, extension) => {
+    it.each([
+      ["no engine config", {}],
+      ["an engine config without the text", { _engineConfig: {} }],
+      ["a text that is null", { _engineConfig: { inlineSchema: null } }],
+      ["a text that is not a string", { _engineConfig: { inlineSchema: 1 } }],
+    ])("fails at startup for %s", (_label, engine) => {
+      const $extends = vi.fn();
+      const client = {
+        _runtimeDataModel: { models: SCOPE_DATA_MODEL },
+        ...engine,
+        $extends,
+      };
+
+      expect(() =>
+        (extension as unknown as (client: unknown) => unknown)(client),
+      ).toThrow("schema text");
+      expect($extends).not.toHaveBeenCalled();
+    });
   });
 });
 

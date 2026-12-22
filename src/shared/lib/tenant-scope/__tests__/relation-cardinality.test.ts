@@ -1,0 +1,219 @@
+// @vitest-environment node
+import { PrismaPg } from "@prisma/adapter-pg";
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { withRelationCardinality } from "../relation-cardinality";
+import type { ScopeDataModel, ScopeField } from "../tenant-scope";
+import { readScopeDataModel } from "../tenant-scope-extension";
+
+const DATA_MODEL: ScopeDataModel = {
+  Invoice: {
+    fields: [
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "tags", kind: "scalar", type: "String" },
+      { name: "customer", kind: "object", type: "Customer" },
+      { name: "lines", kind: "object", type: "InvoiceLine" },
+    ],
+  },
+  InvoiceLine: {
+    fields: [{ name: "invoice", kind: "object", type: "Invoice" }],
+  },
+};
+
+const PLAN_SCHEMA =
+  "model Invoice {\n  customer Customer? @relation(fields: [customerId], references: [id])\n  lines InvoiceLine[]\n}";
+
+function fieldOf(
+  dataModel: ScopeDataModel,
+  model: string,
+  name: string,
+): ScopeField | undefined {
+  return dataModel[model]?.fields.find((field) => field.name === name);
+}
+
+function invoiceCardinality(inlineSchema: string) {
+  const dataModel = withRelationCardinality(DATA_MODEL, inlineSchema);
+  return {
+    customer: fieldOf(dataModel, "Invoice", "customer")?.isList,
+    lines: fieldOf(dataModel, "Invoice", "lines")?.isList,
+  };
+}
+
+describe("withRelationCardinality", () => {
+  it("tells a to-one relation from a list", () => {
+    expect(invoiceCardinality(PLAN_SCHEMA)).toEqual({
+      customer: false,
+      lines: true,
+    });
+  });
+
+  it.each([
+    [
+      "a required relation",
+      "model Invoice {\n  customer Customer @relation(fields: [customerId], references: [id])\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "aligned columns",
+      "model Invoice {\n  customer   Customer?     @relation(fields: [customerId], references: [id])\n  lines      InvoiceLine[]\n}",
+    ],
+    [
+      "a commented line before the field",
+      "model Invoice {\n  // customer Customer[]\n  customer Customer?\n  // lines InvoiceLine?\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "a doc comment before the field",
+      "model Invoice {\n  /// customer Customer[]\n  customer Customer?\n  lines InvoiceLine[]\n}",
+    ],
+    [
+      "brackets in a comment after the field",
+      "model Invoice {\n  customer Customer? // was Customer[]\n  lines InvoiceLine[] // was InvoiceLine?\n}",
+    ],
+    [
+      "a brace in a default value before the relations",
+      'model Invoice {\n  data Json @default("{}")\n  customer Customer?\n  lines InvoiceLine[]\n}',
+    ],
+    [
+      "the same field names in other models",
+      "model InvoiceDraft {\n  customer Customer[]\n  lines InvoiceLine?\n}\n\nmodel Invoice {\n  customer Customer?\n  lines InvoiceLine[]\n}\n\nmodel Archive {\n  customer Customer[]\n  lines InvoiceLine?\n}",
+    ],
+  ])("reads the schema text with %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: false,
+      lines: true,
+    });
+  });
+
+  it.each([
+    ["the text is empty", ""],
+    ["the model is missing", "model Customer {\n  id String @id\n}"],
+    ["the field is missing", "model Invoice {\n  id String @id\n}"],
+    [
+      "the field is only in a comment",
+      "model Invoice {\n  id String @id\n  // customer Customer?\n  // lines InvoiceLine[]\n}",
+    ],
+    [
+      "only another model has the field",
+      "model Archive {\n  customer Customer?\n  lines InvoiceLine[]\n}",
+    ],
+  ])("sets no isList when %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: undefined,
+      lines: undefined,
+    });
+  });
+
+  it.each([
+    [
+      "a list in a block comment before the fields",
+      "model Invoice {\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n  customer Customer?\n  lines InvoiceLine?\n}",
+    ],
+    [
+      "a list in a block comment after the fields",
+      "model Invoice {\n  customer Customer?\n  lines InvoiceLine?\n  /*\n  customer Customer[]\n  lines InvoiceLine[]\n  */\n}",
+    ],
+    [
+      "a to-one relation in block comments around the fields",
+      "model Invoice {\n  /*\n  customer Customer?\n  lines InvoiceLine?\n  */\n  customer Customer[]\n  lines InvoiceLine[]\n  /*\n  customer Customer\n  lines InvoiceLine\n  */\n}",
+    ],
+  ])("counts a field as a list with %s", (_label, inlineSchema) => {
+    expect(invoiceCardinality(inlineSchema)).toEqual({
+      customer: true,
+      lines: true,
+    });
+  });
+
+  it("keeps a to-one relation that a block comment repeats as to-one", () => {
+    expect(
+      invoiceCardinality(
+        "model Invoice {\n  /*\n  customer Customer\n  */\n  customer Customer?\n  lines InvoiceLine[]\n}",
+      ),
+    ).toEqual({ customer: false, lines: true });
+  });
+
+  it("does not describe a scalar list as a relation", () => {
+    const dataModel = withRelationCardinality(
+      DATA_MODEL,
+      "model Invoice {\n  tags String[]\n  customer Customer?\n}",
+    );
+
+    expect(fieldOf(dataModel, "Invoice", "tags")).toEqual({
+      name: "tags",
+      kind: "scalar",
+      type: "String",
+    });
+  });
+
+  it("does not change the data model of the client", () => {
+    withRelationCardinality(DATA_MODEL, PLAN_SCHEMA);
+
+    expect(DATA_MODEL.Invoice?.fields).toEqual([
+      { name: "id", kind: "scalar", type: "String" },
+      { name: "tags", kind: "scalar", type: "String" },
+      { name: "customer", kind: "object", type: "Customer" },
+      { name: "lines", kind: "object", type: "InvoiceLine" },
+    ]);
+  });
+
+  test.prop([fc.stringMatching(/^[ -~]*$/)])(
+    "ignores any text of a comment line",
+    (comment) => {
+      expect(
+        invoiceCardinality(
+          `model Invoice {\n  // ${comment}\n  customer Customer?\n  lines InvoiceLine[]\n}`,
+        ),
+      ).toEqual({ customer: false, lines: true });
+    },
+  );
+});
+
+describe("the cardinality of the generated client", () => {
+  function clientSeenByAnExtension(): unknown {
+    let seen: unknown;
+    new PrismaClient({
+      adapter: new PrismaPg({ host: "localhost" }),
+    }).$extends(
+      Prisma.defineExtension((client) => {
+        seen = client;
+        return client.$extends({});
+      }),
+    );
+    return seen;
+  }
+
+  function generatedModel(): ScopeDataModel {
+    const client = clientSeenByAnExtension();
+    const { inlineSchema } = (
+      client as { _engineConfig: { inlineSchema: string } }
+    )._engineConfig;
+    return withRelationCardinality(readScopeDataModel(client), inlineSchema);
+  }
+
+  it("is known for every relation", () => {
+    const relations = Object.entries(generatedModel()).flatMap(
+      ([model, { fields }]) =>
+        fields
+          .filter((field) => field.kind === "object")
+          .map((field) => ({
+            relation: `${model}.${field.name}`,
+            isList: field.isList,
+          })),
+    );
+
+    expect(relations.length).toBeGreaterThan(8);
+    expect(
+      relations.filter(({ isList }) => typeof isList !== "boolean"),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["Organization", "members", true],
+    ["Organization", "invitations", true],
+    ["User", "members", true],
+    ["Member", "organization", false],
+    ["Member", "user", false],
+    ["OrganizationModuleSetup", "organization", false],
+  ])("of %s.%s is isList %s", (model, field, isList) => {
+    expect(fieldOf(generatedModel(), model, field)?.isList).toBe(isList);
+  });
+});
