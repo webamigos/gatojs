@@ -771,6 +771,20 @@ Added after the code review (2026-12-22):
 25. A refused write (for example `webhooks.endpoint-disabled`) refreshes the page data, so an outdated status does not stay on the screen.
 26. The status of the endpoint page has its own row, so the longest badge does not cover another value between 640 and 1280 px (checked on a 768 px screenshot).
 
+Added after the screenshots and a manual pass through the pages (2026-12-22):
+
+27. `Add` or `Save` refused with `webhooks.invalid-url` -> the focus moves to the URL field, which also scrolls the message into view.
+28. In the delivery log the event name is a button that opens the details, so they can be reached without scrolling the table sideways. `Details` stays.
+29. `Resend`, `Send test message` and `Load older` keep the focus while they run and after they finish. When `Load older` disappears after the last page, the focus moves to the event name of the first row it added. After a resend in the drawer, Escape returns the focus to the button that opened the drawer.
+30. The delivery drawer opens with the focus on `Close`, not on `Resend`.
+31. On a disabled endpoint `Resend` is disabled in the rows and in the drawer.
+32. Under `No longer available` the edit form says `These events no longer exist and are not sent.` / `Te zdarzenia już nie istnieją i nie są wysyłane.` A disabled checkbox looks disabled (`src/components/ui/checkbox.tsx` uses the `data-disabled:` variants; no test).
+33. The columns of the endpoint list are, in order: `Description`, `Status`, `Host`, `Events`, `Last delivered`.
+34. While impersonating, the hint names the blocked action. List: `You can't add an endpoint while you act as another user.` / `Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.` Endpoint page: `You can't rotate the secret while you act as another user.` / `Nie możesz zmienić sekretu, gdy działasz jako inny użytkownik.` The URL field of the edit form keeps the shared hint.
+35. The drawer lists the newest attempt first: attempts 1 and 2 -> `Attempt 2`, then `Attempt 1`.
+36. A refused rotation or deletion shows its message inside the confirmation (`role="alert"`), not in a toast; opening the confirmation again shows no old message.
+37. Layout, checked on screenshots: a long description takes at most two lines in the list, a response snippet scrolls inside its box, and there is no gap between the scrolled content and the footer of a dialog or the drawer.
+
 ### Mutations to kill
 
 - Write called without `useServiceModeAction` -> behavior 4.
