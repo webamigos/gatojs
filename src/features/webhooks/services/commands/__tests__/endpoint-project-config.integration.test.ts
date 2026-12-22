@@ -57,6 +57,10 @@ import {
   type World,
 } from "../../../__tests__/webhooks-world-fixture";
 import {
+  getWebhookEndpoint,
+  listWebhookEndpoints,
+} from "../../queries/endpoint-queries";
+import {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
   rotateWebhookSecret,
@@ -129,6 +133,30 @@ describe("webhooks.manage taken from admins in the project config", () => {
     expect(await createWebhookEndpoint(ALLOWED)).toEqual(DENIED);
 
     expect(await countEndpoints(world.orgA.id)).toBe(0);
+  });
+
+  it.each([
+    ["an admin", "adam"],
+    ["a member, by module role,", "carol"],
+  ] as const)("hides the endpoints from %s", async (_label, person) => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world[person], world.orgA);
+
+    await expect(listWebhookEndpoints()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(getWebhookEndpoint(id)).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("keeps the endpoints readable for an owner", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await listWebhookEndpoints()).toEqual([
+      expect.objectContaining({ id, url: "https://seeded.example.com/in" }),
+    ]);
+    expect(await getWebhookEndpoint(id)).toMatchObject({
+      id,
+      url: "https://seeded.example.com/in",
+    });
   });
 
   it("keeps create open to an owner", async () => {

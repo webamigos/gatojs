@@ -43,6 +43,7 @@ describe("webhooks module", () => {
         labelKey: "nav",
         icon: "webhook",
         order: 86,
+        permission: "webhooks.manage",
       }),
     ]);
   });

@@ -456,6 +456,26 @@ describe("updateWebhookEndpoint", () => {
     });
   });
 
+  it("audits a changed path with the same host twice and no path", async () => {
+    const { id } = await createdByOwner();
+
+    expect(
+      await updateWebhookEndpoint({
+        id,
+        url: "https://hooks.example.com/hidden-path",
+      }),
+    ).toEqual({ success: true });
+
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.oldData).toEqual({
+      host: "hooks.example.com",
+    });
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["url"],
+      host: "hooks.example.com",
+    });
+  });
+
   it.each([
     ["the same address", { url: "https://seeded.example.com/in" }],
     ["the same description", { description: "Seeded" }],
@@ -979,6 +999,71 @@ describe("while impersonating", () => {
     expect(await rotateWebhookSecret({ id })).toEqual(IMPERSONATED);
     expect(await endpointRow(id, world.orgA.id)).toEqual(before);
     expectNoTrace();
+  });
+
+  it.each([
+    ["another host", { url: "https://other.example.com/in" }],
+    ["another path only", { url: "https://seeded.example.com/other" }],
+    [
+      "another host together with a new description",
+      { url: "https://other.example.com/in", description: "ERP 2" },
+    ],
+    [
+      "another host together with new events",
+      { url: "https://other.example.com/in", events: ["users.invited"] },
+    ],
+  ])("an update to %s is blocked and keeps the row", async (_label, change) => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    const before = await endpointRow(id, world.orgA.id);
+    await signInAs(world.alice, world.orgA, {
+      impersonatedBy: world.superadmin.id,
+    });
+
+    expect(await updateWebhookEndpoint({ id, ...change })).toEqual(
+      IMPERSONATED,
+    );
+    expect(await endpointRow(id, world.orgA.id)).toEqual(before);
+    expectNoTrace();
+  });
+
+  it.each([
+    [
+      "the description",
+      { description: "ERP 2" },
+      { description: "ERP 2", events: ["organizations.member-added"] },
+      ["description"],
+    ],
+    [
+      "the events",
+      { events: ["users.invited"] },
+      { description: "Seeded", events: ["users.invited"] },
+      ["events"],
+    ],
+    [
+      "the description with the current address repeated",
+      { url: "https://seeded.example.com/in", description: "ERP 2" },
+      { description: "ERP 2", events: ["organizations.member-added"] },
+      ["description"],
+    ],
+  ])("an update of %s is saved", async (_label, change, saved, changed) => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA, {
+      impersonatedBy: world.superadmin.id,
+    });
+
+    expect(await updateWebhookEndpoint({ id, ...change })).toEqual({
+      success: true,
+    });
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      url: "https://seeded.example.com/in",
+      ...saved,
+    });
+    expect(deliveredEvents()).toEqual([
+      {
+        name: "webhooks.endpoint-updated",
+        payload: { endpointId: id, changed },
+      },
+    ]);
   });
 
   it.each(COMMANDS_ON_AN_ENDPOINT.filter(([name]) => name !== "rotate"))(
