@@ -14,6 +14,7 @@ interface EndpointFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  locked: boolean;
   children: ReactNode;
 }
 
@@ -21,10 +22,11 @@ export function EndpointFormDialog({
   open,
   onOpenChange,
   title,
+  locked,
   children,
 }: EndpointFormDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !locked && onOpenChange(next)}>
       <DialogContent
         className={cn(
           "flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg",

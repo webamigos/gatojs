@@ -117,14 +117,15 @@ export async function listWebhookDeliveries(input: {
 }
 
 export async function getWebhookDelivery(
-  id: string,
+  deliveryId: unknown,
 ): Promise<WebhookDeliveryDetails | null> {
   const { organizationId } = await requirePermission("webhooks.manage");
-  if (!deliveryIdSchema.safeParse({ deliveryId: id }).success) {
+  const parsed = deliveryIdSchema.safeParse({ deliveryId });
+  if (!parsed.success) {
     return null;
   }
   const found = await prisma.webhookDelivery.findFirst({
-    where: { id, organizationId },
+    where: { id: parsed.data.deliveryId, organizationId },
     select: {
       ...DELIVERY_FIELDS,
       attemptLog: {

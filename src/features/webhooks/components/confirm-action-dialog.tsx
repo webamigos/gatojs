@@ -49,7 +49,10 @@ export function ConfirmActionDialog<TInput, TData>({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+    >
       <AlertDialogContent className={DIMMED_BY_NESTED_DIALOG}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

@@ -14,6 +14,7 @@ import {
   endpointChanges,
   removedEvents,
 } from "./endpoint-form-values";
+import { useWebhookAction } from "./use-webhook-action";
 
 interface EditEndpointDialogProps {
   open: boolean;
@@ -32,22 +33,26 @@ export function EditEndpointDialog({
 }: EditEndpointDialogProps) {
   const t = useTranslations("webhooks");
   const tc = useTranslations("common");
-  const saved = editableValues(endpoint, events);
+  const action = useWebhookAction();
 
   return (
     <EndpointFormDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("edit-title")}
+      locked={action.busy}
     >
       <EndpointForm
-        initial={saved}
+        initial={editableValues(endpoint, events)}
         events={events}
         unavailableEvents={removedEvents(endpoint, events)}
         urlLocked={impersonating}
         submitLabel={tc("save")}
+        action={action}
         command={updateWebhookEndpoint}
-        toInput={(values) => endpointChanges(endpoint.id, saved, values)}
+        toInput={(values, opened) =>
+          endpointChanges(endpoint.id, values, opened)
+        }
         onSuccess={() => {
           onOpenChange(false);
           toast.success(t("saved"));

@@ -47,8 +47,7 @@ export default async function WebhookEndpointPage({
     deliveryId: unknown,
   ): Promise<WebhookDeliveryDetails | null> {
     "use server";
-    const parsed = deliveryIdSchema.safeParse({ deliveryId });
-    return parsed.success ? getWebhookDelivery(parsed.data.deliveryId) : null;
+    return getWebhookDelivery(deliveryId);
   }
 
   return (

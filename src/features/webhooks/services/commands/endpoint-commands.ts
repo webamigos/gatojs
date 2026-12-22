@@ -10,6 +10,7 @@ import { outboundPolicy } from "@/shared/lib/outbound";
 import { prisma } from "@/shared/lib/prisma";
 import { createWebhookSecret } from "@/shared/lib/signing";
 import type { OperationResult } from "@/shared/types/common";
+import { hasSameEvents } from "../../contracts/same-events";
 import {
   createEndpointSchema,
   endpointIdSchema,
@@ -59,12 +60,6 @@ function hostOf(url: string): string {
 
 function hostAndEvents({ url, events }: { url: string; events: string[] }) {
   return { host: hostOf(url), events };
-}
-
-function hasSameEvents(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length && left.every((name) => right.includes(name))
-  );
 }
 
 function changesTo(

@@ -6,6 +6,7 @@ import { createWebhookEndpoint } from "../services/commands/endpoint-commands";
 import { EndpointForm } from "./endpoint-form";
 import { EndpointFormDialog } from "./endpoint-form-dialog";
 import { EMPTY_ENDPOINT, newEndpointInput } from "./endpoint-form-values";
+import { useWebhookAction } from "./use-webhook-action";
 
 interface CreateEndpointDialogProps {
   open: boolean;
@@ -22,17 +23,20 @@ export function CreateEndpointDialog({
 }: CreateEndpointDialogProps) {
   const t = useTranslations("webhooks");
   const tc = useTranslations("common");
+  const action = useWebhookAction();
 
   return (
     <EndpointFormDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("add")}
+      locked={action.busy}
     >
       <EndpointForm
         initial={EMPTY_ENDPOINT}
         events={events}
         submitLabel={tc("add")}
+        action={action}
         command={createWebhookEndpoint}
         toInput={newEndpointInput}
         onSuccess={(data) => {

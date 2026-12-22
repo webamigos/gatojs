@@ -14,7 +14,7 @@ import type { WebhookEventOption } from "../contracts/webhook.types";
 import type { EndpointFormValues } from "./endpoint-form-values";
 import { EndpointUrlField } from "./endpoint-url-field";
 import { EventCheckboxes } from "./event-checkboxes";
-import { useWebhookAction, type WebhookCommand } from "./use-webhook-action";
+import type { WebhookAction, WebhookCommand } from "./use-webhook-action";
 
 const URL_REFUSALS: readonly (string | undefined)[] = [
   "webhooks.invalid-url",
@@ -27,8 +27,12 @@ interface EndpointFormProps<TInput, TData> {
   unavailableEvents?: string[];
   urlLocked?: boolean;
   submitLabel: string;
+  action: WebhookAction;
   command: WebhookCommand<TInput, TData>;
-  toInput: (values: EndpointFormValues) => TInput | null;
+  toInput: (
+    values: EndpointFormValues,
+    opened: EndpointFormValues,
+  ) => TInput | null;
   onSuccess: (data: TData | undefined) => void;
 }
 
@@ -38,16 +42,18 @@ export function EndpointForm<TInput, TData>({
   unavailableEvents = [],
   urlLocked = false,
   submitLabel,
+  action,
   command,
   toInput,
   onSuccess,
 }: EndpointFormProps<TInput, TData>) {
   const t = useTranslations("webhooks");
   const descriptionId = useId();
-  const { execute, showRefusal, busy, dialog } = useWebhookAction();
-  const [values, setValues] = useState(initial);
+  const { execute, showRefusal, busy, dialog } = action;
+  const [opened] = useState(initial);
+  const [values, setValues] = useState(opened);
   const [urlError, setUrlError] = useState<string | null>(null);
-  const input = toInput(values);
+  const input = toInput(values, opened);
 
   function change(changes: Partial<EndpointFormValues>) {
     setValues((current) => ({ ...current, ...changes }));

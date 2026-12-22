@@ -1,3 +1,4 @@
+import { hasSameEvents } from "../contracts/same-events";
 import type {
   WebhookEndpointRow,
   WebhookEventOption,
@@ -30,12 +31,6 @@ function trimmed(values: EndpointFormValues): EndpointFormValues {
     description: values.description.trim(),
     events: values.events,
   };
-}
-
-function hasSameEvents(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length && left.every((name) => right.includes(name))
-  );
 }
 
 export function groupByModule(events: WebhookEventOption[]): EventGroup[] {
@@ -77,8 +72,8 @@ export function newEndpointInput(
 
 export function endpointChanges(
   id: string,
-  saved: EndpointFormValues,
   values: EndpointFormValues,
+  saved: EndpointFormValues,
 ): EndpointChanges | null {
   const { url, description, events } = trimmed(values);
   const eventsChanged = !hasSameEvents(events, saved.events);

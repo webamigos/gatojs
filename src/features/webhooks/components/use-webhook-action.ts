@@ -17,6 +17,8 @@ interface Outcome<TData> {
   onRefused?: (result: OperationResult<TData>) => void;
 }
 
+export type WebhookAction = ReturnType<typeof useWebhookAction>;
+
 export function useWebhookAction() {
   const router = useRouter();
   const te = useTranslations("errors");
@@ -38,11 +40,11 @@ export function useWebhookAction() {
       if (result === null) {
         return;
       }
-      if (!result.success) {
+      if (result.success) {
+        onSuccess(result.data);
+      } else {
         onRefused(result);
-        return;
       }
-      onSuccess(result.data);
       router.refresh();
     } catch {
       toast.error(te("connection"));
