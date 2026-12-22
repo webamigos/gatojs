@@ -10,7 +10,10 @@ function codeOf(returned: unknown): string | null {
   return typeof code === "string" && code !== "" ? code : null;
 }
 
-function sameOriginUrl(candidate: string | undefined, appUrl: string): URL {
+export function sameOriginErrorUrl(
+  candidate: string | undefined,
+  appUrl: string,
+): URL {
   const fallback = new URL(FALLBACK_ERROR_PATH, appUrl);
   if (candidate === undefined || !URL.canParse(candidate, appUrl)) {
     return fallback;
@@ -28,7 +31,7 @@ export function magicLinkVerifyErrorLocation(input: {
   if (code === null) {
     return null;
   }
-  const location = sameOriginUrl(input.errorCallbackURL, input.appUrl);
+  const location = sameOriginErrorUrl(input.errorCallbackURL, input.appUrl);
   location.searchParams.set("error", code);
   return location.toString();
 }
