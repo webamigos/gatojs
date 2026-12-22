@@ -182,7 +182,7 @@ describe("signWebhook", () => {
           timestamp: TIMESTAMP,
           body: BODY,
         }),
-      ).toThrow();
+      ).toThrow(/^Webhook id must not contain a dot$/);
     },
   );
 
