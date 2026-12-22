@@ -137,8 +137,11 @@ describe("checkOutboundUrl: credentials and fragment", () => {
     expect(checkOutboundUrl(url, {}).ok).toBe(false);
   });
 
-  it("a fragment is an invalid URL", () => {
-    expect(checkOutboundUrl("https://hooks.example.com/in#part", {})).toEqual({
+  it.each([
+    ["https://hooks.example.com/in#part"],
+    ["https://hooks.example.com/in#"],
+  ])("%s has a fragment and is an invalid URL", (url) => {
+    expect(checkOutboundUrl(url, {})).toEqual({
       ok: false,
       problem: "invalid-url",
     });

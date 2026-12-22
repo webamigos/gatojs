@@ -149,6 +149,14 @@ describe("safeFetch: a delivered request", () => {
     expect(outcome.value?.status).toBe(204);
   });
 
+  it("measures the duration from its own start, not from the clock's", async () => {
+    await advance(1_000);
+    const { outcome } = send({ server: { answerAfterMs: 120 } });
+    await advance(120);
+
+    expect(outcome.value?.durationMs).toBe(120);
+  });
+
   it("leaves no timer behind", async () => {
     const { outcome } = send({ server: { status: 204 } });
     await flush();
@@ -186,6 +194,35 @@ describe("safeFetch: the URL check comes first", () => {
     expect(lookup).not.toHaveBeenCalled();
     expect(requests).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("SafeFetchError: cause", () => {
+  it.each([
+    ["port", "https://hooks.example.com:22/in"],
+    ["scheme", "http://hooks.example.com/in"],
+    ["host", "https://localhost/in"],
+    ["invalid-url", "not a url"],
+  ])("carries the problem %s of a refused URL", async (problem, url) => {
+    const { outcome } = send({ url });
+    await flush();
+
+    expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "blocked-address");
+    expect(outcome.error).toHaveProperty("cause", problem);
+  });
+
+  it("carries the original Node error of a failed connection", async () => {
+    const { outcome, sockets } = send({
+      server: { failure: { phase: "connect", code: "ECONNREFUSED" } },
+    });
+    await flush();
+
+    expectFailure(outcome);
+    const { cause } = outcome.error as SafeFetchError;
+    expect(cause).toBeInstanceOf(Error);
+    expect(cause).toHaveProperty("code", "ECONNREFUSED");
+    expect(cause).toBe(sockets[0].errored);
   });
 });
 
@@ -749,6 +786,23 @@ describe("safeFetch: signal", () => {
     expect(outcome.settled).toBe(true);
     expect(outcome.error).toBe(reason);
     expect(connectedAddresses).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a signal aborted beforehand rejects at once and makes no lookup", async () => {
+    const reason = new Error("worker shutdown");
+    const lookup = lookupReturning();
+    lookup.mockImplementation(() => new Promise(() => undefined));
+    const { outcome, requests } = send({
+      lookup,
+      signal: AbortSignal.abort(reason),
+    });
+    await flush();
+
+    expect(outcome.settled).toBe(true);
+    expect(outcome.error).toBe(reason);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
   });
 
