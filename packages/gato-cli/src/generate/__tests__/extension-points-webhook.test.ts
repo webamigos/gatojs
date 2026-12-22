@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   makeTempDir,
   removeTempDirs,
@@ -118,6 +118,38 @@ describe("webhook events: reading extension-points.json", () => {
         description: "Added",
         webhook: true,
         webhookDeprecated: "",
+      },
+    ]);
+  });
+
+  it("reads the webhook flags with catalog schemas built during the test", async () => {
+    // WHY: the catalog schemas are built at import; Stryker credits their
+    // mutants only to a test that evaluates the module while it runs.
+    vi.resetModules();
+    const fresh = await import("../extension-points.js");
+    expect(
+      fresh.parseExtensionPointsFile(
+        DEMO_FILE,
+        JSON.stringify({
+          events: {
+            "demo.renamed": {
+              stability: "stable",
+              description: "Renamed",
+              webhook: true,
+              webhookDeprecated: "demo.updated",
+            },
+          },
+        }),
+        "demo",
+      ).events,
+    ).toEqual([
+      {
+        key: "demo.renamed",
+        module: "demo",
+        stability: "stable",
+        description: "Renamed",
+        webhook: true,
+        webhookDeprecated: "demo.updated",
       },
     ]);
   });
