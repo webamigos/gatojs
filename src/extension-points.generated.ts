@@ -126,7 +126,8 @@ export const extensionPoints = {
   ],
   jobs: [
     { key: "audit-logs.prune", module: "audit-logs", stability: "stable", description: "Deletes an organization's audit log entries older than the configured number of days" },
-    { key: "audit-logs.prune-dispatch", module: "audit-logs", stability: "stable", description: "Enqueues audit-logs.prune for each organization with the configured retention" },
+    { key: "audit-logs.prune-accounts", module: "audit-logs", stability: "stable", description: "Deletes account audit rows older than the configured number of days" },
+    { key: "audit-logs.prune-dispatch", module: "audit-logs", stability: "stable", description: "Enqueues audit-logs.prune for each organization and audit-logs.prune-accounts once, with the configured retention" },
     { key: "jobs.organization-schedules-tick", module: "jobs", stability: "stable", description: "Every minute, enqueues the organization schedules that are due; runs one at a time" },
     { key: "jobs.outbox-prune", module: "jobs", stability: "stable", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
     { key: "jobs.purge-organization", module: "jobs", stability: "stable", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
@@ -167,7 +168,7 @@ export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password
 export type EventName = "account.password-changed" | "account.profile-updated" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-organization-role" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
-export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
+export type JobName = "audit-logs.prune" | "audit-logs.prune-accounts" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send" | "mail.transport";
 export type EmailTemplateId = "auth.email-verification" | "auth.magic-link" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome" | "users.welcome-sign-in";

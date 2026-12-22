@@ -38,6 +38,9 @@
   "action-user-sessions-revoked": "Sesje unieważnione",
   "action-user-password-reset-sent": "Wysłano link do resetu hasła",
   "action-user-removed": "Użytkownik usunięty",
+  "action-user-role-changed": "Zmieniono rolę globalną",
+  "action-account-profile-updated": "Zaktualizowano profil",
+  "action-account-password-changed": "Zmieniono hasło",
   "action-impersonation-started": "Rozpoczęto podszywanie się",
   "action-impersonation-stopped": "Zakończono podszywanie się",
   "impersonated-by": "jako {target}, przez {actor}"

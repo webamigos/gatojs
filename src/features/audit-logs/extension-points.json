@@ -12,9 +12,13 @@
       "stability": "stable",
       "description": "Deletes an organization's audit log entries older than the configured number of days"
     },
+    "audit-logs.prune-accounts": {
+      "stability": "stable",
+      "description": "Deletes account audit rows older than the configured number of days"
+    },
     "audit-logs.prune-dispatch": {
       "stability": "stable",
-      "description": "Enqueues audit-logs.prune for each organization with the configured retention"
+      "description": "Enqueues audit-logs.prune for each organization and audit-logs.prune-accounts once, with the configured retention"
     }
   },
   "schedules": {

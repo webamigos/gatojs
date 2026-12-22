@@ -165,7 +165,8 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.prune` | audit-logs | stable | Deletes an organization's audit log entries older than the configured number of days |
-| `audit-logs.prune-dispatch` | audit-logs | stable | Enqueues audit-logs.prune for each organization with the configured retention |
+| `audit-logs.prune-accounts` | audit-logs | stable | Deletes account audit rows older than the configured number of days |
+| `audit-logs.prune-dispatch` | audit-logs | stable | Enqueues audit-logs.prune for each organization and audit-logs.prune-accounts once, with the configured retention |
 | `jobs.organization-schedules-tick` | jobs | stable | Every minute, enqueues the organization schedules that are due; runs one at a time |
 | `jobs.outbox-prune` | jobs | stable | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 | `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |

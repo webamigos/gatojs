@@ -329,7 +329,8 @@ describe.skipIf(!hasAuditLogs)(
         select: { id: true },
       });
       const invited = recordedEvents.filter(
-        (event) => event.action === "member.invited",
+        (event): event is Extract<AuditEvent, { organizationId: string }> =>
+          event.action === "member.invited",
       );
       expect(invited).toHaveLength(2);
       expect(invited.map((event) => event.entityId)).toEqual([
