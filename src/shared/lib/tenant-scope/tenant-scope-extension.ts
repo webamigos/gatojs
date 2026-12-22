@@ -1,6 +1,8 @@
+import gatoConfig from "@/gato.config";
 import { Prisma } from "@/generated/prisma/client";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
+import { requestTenantGuardOf } from "@/shared/lib/modules/gato-config-security";
 import { organizationLockIn } from "./organization-lock";
 import { currentOrganizationScope } from "./organization-scope";
 import {
@@ -10,6 +12,7 @@ import {
   readField,
 } from "./organization-scope-check";
 import { withRelationCardinality } from "./relation-cardinality";
+import { readCallSite, warnOutsideRequest } from "./request-guard-warning";
 import { currentRequestOrganization } from "./request-organization";
 import {
   currentTenantScopeBypass,
@@ -42,7 +45,7 @@ export async function withoutTenantScope<T>(
 function recordTenantScope(
   model: string,
   operation: string,
-  outcome: "refused" | "bypass",
+  outcome: "refused" | "bypass" | "warned",
   reason: string | null,
 ): void {
   devtoolsProbe.record("tenant-scope", () => ({
@@ -63,11 +66,30 @@ function refusal(
   return error;
 }
 
+function refuseOrWarn(
+  model: string,
+  operation: string,
+  rule: TenantScopeViolation,
+  hookParams: unknown,
+): void {
+  if (requestTenantGuardOf(gatoConfig) === "error") {
+    throw refusal(model, operation, rule);
+  }
+  recordTenantScope(model, operation, "warned", rule);
+  warnOutsideRequest({
+    model,
+    operation,
+    rule,
+    callSite: readCallSite(hookParams),
+  });
+}
+
 interface TenantQueryParams<T> {
   model: string;
   operation: string;
   args: unknown;
   query: (args: unknown) => Promise<T>;
+  hookParams?: unknown;
 }
 
 function guardOrganizationJobQuery<T>(
@@ -130,7 +152,12 @@ export async function guardTenantQuery<T>(
     requested !== undefined &&
     !isWithinRequestOrganization(params, requested, dataModel)
   ) {
-    throw refusal(model, operation, "outside-request-organization");
+    refuseOrWarn(
+      model,
+      operation,
+      "outside-request-organization",
+      params.hookParams,
+    );
   }
   if (isFiltered) {
     return query(args);
@@ -153,6 +180,7 @@ export async function guardRawQuery<T>(
   args: unknown,
   query: (args: unknown) => Promise<T>,
   requestOrganization: RequestOrganizationLookup = currentRequestOrganization,
+  hookParams?: unknown,
 ): Promise<T> {
   const jobOrganizationId = currentOrganizationScope();
   const organizationId = jobOrganizationId ?? requestOrganization();
@@ -160,16 +188,14 @@ export async function guardRawQuery<T>(
     return query(args);
   }
   const lock = organizationLockIn(operation, args, organizationId);
-  if (lock === null) {
-    throw refusal(
-      RAW_QUERY_MODEL,
-      operation,
-      jobOrganizationId === undefined
-        ? "raw-query-in-request"
-        : "raw-query-in-job",
-    );
+  if (lock !== null) {
+    return query(lock);
   }
-  return query(lock);
+  if (jobOrganizationId !== undefined) {
+    throw refusal(RAW_QUERY_MODEL, operation, "raw-query-in-job");
+  }
+  refuseOrWarn(RAW_QUERY_MODEL, operation, "raw-query-in-request", hookParams);
+  return query(args);
 }
 
 interface RawQueryHookParams<A, R> {
@@ -197,16 +223,16 @@ function readInlineSchema(client: unknown): string {
 function defineTenantScopeExtension(
   requestOrganization: RequestOrganizationLookup,
 ) {
-  function guardRawQueryHook<A, R>({
-    operation,
-    args,
-    query,
-  }: RawQueryHookParams<A, R>): Promise<R> {
+  function guardRawQueryHook<A, R>(
+    params: RawQueryHookParams<A, R>,
+  ): Promise<R> {
+    const { operation, args, query } = params;
     return guardRawQuery(
       operation,
       args,
       (nextArgs) => query(nextArgs as A),
       requestOrganization,
+      params,
     );
   }
 
@@ -219,13 +245,15 @@ function defineTenantScopeExtension(
       name: "tenant-scope",
       query: {
         $allModels: {
-          $allOperations({ model, operation, args, query }) {
+          $allOperations(params) {
+            const { model, operation, args, query } = params;
             return guardTenantQuery(
               {
                 model,
                 operation,
                 args,
                 query: (nextArgs) => query(nextArgs as typeof args),
+                hookParams: params,
               },
               isTenantScoped,
               undefined,
