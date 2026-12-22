@@ -27,6 +27,11 @@ It reads `collapsed` and the mobile state from `useSidebar()`.
 | Users                | the row of the `All` / `Suspended` filters, right (`toolbar`) |
 | Audit log, both tabs | the filter row, right, aligned to the bottom of the fields    |
 
+**One frame for every table.** Today Users puts the filters and the table in a padded card, the audit log puts the table in a
+card without padding, and Webhooks and API keys have no card. Every `DataTable` page uses the audit log's form: the table
+alone in `<Card className="py-0"><CardContent className="p-0">`, with the header, filters and pagination outside it. `DataTable`
+itself draws no frame, because project tables may already sit in a card. Empty states stay outside the card.
+
 New message `organizations.switcher-current`: en `Organization: {name}`, pl `Organizacja: {name}`.
 
 ## Behaviors
@@ -47,6 +52,7 @@ New message `organizations.switcher-current`: en `Organization: {name}`, pl `Org
 14. Users: `Columns` shares the row with the `All` and `Suspended` buttons, once.
 15. Audit log, both tabs: `Columns` is in the filter card, once; the choice is still stored under `data-table:columns:audit-log` and `data-table:columns:audit-log-accounts`. No results: no `Columns`.
 16. E2E (`e2e/multi-org.spec.ts`, `e2e/impersonation.spec.ts`): the same scenarios through the new menu; on a phone the switcher is in the drawer.
+17. Webhooks, API keys, the deliveries of an endpoint and Users: the table is inside a card (`data-slot="card"`), and the card holds neither the page header, the `Columns` button nor the `All` / `Suspended` filters. An empty list renders no card.
 
 ## Mutations to kill
 
