@@ -68,6 +68,8 @@ interface RecordedEvent {
   deliver: () => Promise<unknown>;
 }
 
+type OriginResolver = (name: EventName, payload: unknown) => EventOrigin;
+
 function deniedError(command: AnyCommand): DomainError {
   if (command.deniedCode !== undefined) {
     return codedError(command.deniedCode);
@@ -277,6 +279,7 @@ function organizationCommandOrigin(
 function selfCommandOrigin(
   command: SelfCommand,
   name: EventName,
+  payload: unknown,
   context: SelfContext,
 ): EventOrigin {
   if (eventScope(name) !== "user") {
@@ -284,11 +287,17 @@ function selfCommandOrigin(
       `self command ${command.key} may emit only user events: ${name}`,
     );
   }
+  if ((payload as { userId?: unknown }).userId !== context.userId) {
+    throw new CommandError(
+      `self command ${command.key} cannot emit ${name} about another user`,
+    );
+  }
   return userEventOrigin(context);
 }
 
 function assertEventDeclared(command: AnyCommand, name: EventName): void {
-  if (command.events?.includes(name) !== true) {
+  const events: readonly EventName[] | undefined = command.events;
+  if (events?.includes(name) !== true) {
     throw new CommandError(
       `command ${command.key} does not declare event ${name}`,
     );
@@ -297,7 +306,7 @@ function assertEventDeclared(command: AnyCommand, name: EventName): void {
 
 function eventRecorder(
   command: AnyCommand,
-  originOf: (name: EventName) => EventOrigin,
+  originOf: OriginResolver,
   recorded: RecordedEvent[],
 ) {
   return (
@@ -306,7 +315,7 @@ function eventRecorder(
     options?: CommandEmitOptions,
   ): void | Promise<void> => {
     assertEventDeclared(command, name);
-    const origin = originOf(name);
+    const origin = originOf(name, payload);
     const emit = () => emitEvent(origin, name, payload as never, options);
     if (options?.tx === undefined) {
       recorded.push({ name, deliver: emit });
@@ -320,7 +329,7 @@ function eventRecorder(
 
 async function runAndDeliver(
   command: AnyCommand,
-  originOf: (name: EventName) => EventOrigin,
+  originOf: OriginResolver,
   run: (emit: never) => Promise<OperationResult<unknown>>,
   trace: CommandTrace,
 ): Promise<OperationResult<unknown>> {
@@ -357,7 +366,7 @@ async function executeSelf(
   );
   return runAndDeliver(
     command,
-    (name) => selfCommandOrigin(command, name, context),
+    (name, payload) => selfCommandOrigin(command, name, payload, context),
     (emit) => command.run(accepted, context, emit),
     trace,
   );

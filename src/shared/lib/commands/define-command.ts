@@ -4,6 +4,8 @@ import type { SelfContext } from "@/shared/lib/auth/self-context";
 import type {
   EventName,
   EventPayload,
+  OriginOf,
+  UserEventOrigin,
 } from "@/shared/lib/events/define-events";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import {
@@ -26,6 +28,10 @@ export type CommandSchema = z.ZodObject<
 export type CommandInput = Record<string, unknown>;
 
 export type CommandContext = Readonly<OrgContext>;
+
+export type UserEventName = {
+  [N in EventName]: OriginOf<N> extends UserEventOrigin ? N : never;
+}[EventName];
 
 export interface CommandEmitOptions {
   tx: unknown;
@@ -79,6 +85,7 @@ export interface SelfCommandDefinition<
   access: "self";
   permission?: undefined;
   blockedWhenImpersonating: boolean;
+  events?: readonly (E & UserEventName)[];
   run(
     input: z.output<S>,
     context: SelfContext,
@@ -192,10 +199,15 @@ function assertSelfDefinition({
   if (permission !== undefined) {
     throw new CommandError(`self command ${key} must not declare a permission`);
   }
-  const [field] = organizationScopedKeys(input);
-  if (field === ORGANIZATION_ID) {
+  if (takesOrganizationId(input)) {
     throw new CommandError(`self command ${key} must not take organizationId`);
   }
+  if (letsUnknownKeysThrough(input)) {
+    throw new CommandError(
+      `self command ${key} must not let unknown input keys through`,
+    );
+  }
+  const [field] = organizationScopedKeys(input);
   if (field !== undefined) {
     throw new CommandError(
       `self command ${key} must not take an organization-scoped field: ${field}`,
@@ -355,21 +367,35 @@ function isMark(schema: Schema): boolean {
   return globalRegistry.get(schema)?.organizationScoped === true;
 }
 
-function marksIn(root: Schema, followedOnly: boolean): Set<Schema> {
-  const marks = new Set<Schema>();
+function reachableSchemas(root: Schema, followedOnly: boolean): Schema[] {
   const visited = new Set<Schema>();
   const visit = (schema: Schema): void => {
     if (visited.has(schema)) {
       return;
     }
     visited.add(schema);
-    if (isMark(schema)) {
-      marks.add(schema);
-    }
     partsOf(schema, followedOnly).forEach(visit);
   };
   visit(root);
-  return marks;
+  return [...visited];
+}
+
+function marksIn(root: Schema, followedOnly: boolean): Set<Schema> {
+  return new Set(reachableSchemas(root, followedOnly).filter(isMark));
+}
+
+function hasOrganizationIdKey(schema: Schema): boolean {
+  const { shape } = schema._zod.def as { shape?: z.core.$ZodShape };
+  return shape !== undefined && ORGANIZATION_ID in shape;
+}
+
+function takesOrganizationId(input: CommandSchema): boolean {
+  return reachableSchemas(input, false).some(hasOrganizationIdKey);
+}
+
+function letsUnknownKeysThrough(input: CommandSchema): boolean {
+  const { catchall } = input._zod.def;
+  return catchall !== undefined && catchall._zod.def.type !== "never";
 }
 
 function isMarked(field: Schema): boolean {
