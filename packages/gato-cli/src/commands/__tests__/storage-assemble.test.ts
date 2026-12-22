@@ -88,7 +88,7 @@ describe.runIf(existsSync(join(repoRoot, "gato/gato.json")))(
       ) as { dependencies: Record<string, string> };
       const envExample = readFileSync(join(target, ".env.example"), "utf8");
 
-      expect(packageJson.dependencies["@aws-sdk/client-s3"]).toBe("^3.1189.0");
+      expect(packageJson.dependencies["@aws-sdk/client-s3"]).toBe("^3.1194.0");
       expect(packageJson.dependencies).not.toHaveProperty("sharp");
       expect(packageJson.dependencies).not.toHaveProperty("file-type");
       expect(envExample).toContain("# storage\nSTORAGE_PROVIDER=local\n");

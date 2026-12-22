@@ -36,7 +36,7 @@ describe("the mail-resend manifest", () => {
 
   it("names the module and describes it", () => {
     expect(manifest.name).toBe("mail-resend");
-    expect(manifest.version).toBe("0.1.0");
+    expect(manifest.version).toBe("0.1.1");
     expect(manifest.description).toBe(
       "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
     );
@@ -46,8 +46,8 @@ describe("the mail-resend manifest", () => {
     expect(manifest.files).toEqual(["src/features/mail-resend/**"]);
   });
 
-  it("claims the resend dependency at ^6.44.0 and nothing else", () => {
-    expect(manifest.dependencies).toEqual({ resend: "^6.44.0" });
+  it("claims the resend dependency at ^6.50.0 and nothing else", () => {
+    expect(manifest.dependencies).toEqual({ resend: "^6.50.0" });
   });
 
   it("declares RESEND_API_KEY as an optional variable with an empty example", () => {
@@ -65,13 +65,13 @@ describe("the mail-resend manifest", () => {
 });
 
 describe("the root package.json", () => {
-  it("depends on resend ^6.44.0 again, claimed by the mail-resend module", () => {
+  it("depends on resend ^6.50.0 again, claimed by the mail-resend module", () => {
     const dependencies = readJson("package.json").dependencies as Record<
       string,
       string
     >;
 
-    expect(dependencies.resend).toBe("^6.44.0");
+    expect(dependencies.resend).toBe("^6.50.0");
   });
 });
 
@@ -80,7 +80,7 @@ describe("the module registration in .gato/state.json", () => {
     const state = readJson(".gato/state.json");
     const modules = state.modules as Record<string, { version?: string }>;
 
-    expect(modules["mail-resend"]?.version).toBe("0.1.0");
+    expect(modules["mail-resend"]?.version).toBe("0.1.1");
   });
 });
 
