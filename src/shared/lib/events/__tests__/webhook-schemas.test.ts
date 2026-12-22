@@ -454,6 +454,15 @@ describe("breakingChanges", () => {
       ).toEqual([{ event: "a.b", path: "actor", change: "type-changed" }]);
     });
 
+    it("leaves out the removed properties of an object that gains another variant", () => {
+      expect(
+        changes(
+          value(object({ a: text })),
+          value(anyOf(object({ b: text }), object({ c: text }))),
+        ),
+      ).toEqual([{ event: "a.b", path: "x", change: "type-changed" }]);
+    });
+
     it("compares an object variant with the closest current one", () => {
       expect(
         changes(
