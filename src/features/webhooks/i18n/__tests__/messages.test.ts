@@ -295,7 +295,7 @@ describe("webhooks page messages added after the manual pass", () => {
     ],
     [
       "You can't rotate the secret while you act as another user.",
-      "Nie możesz zmienić sekretu, gdy działasz jako inny użytkownik.",
+      "Nie możesz wygenerować nowego sekretu, gdy działasz jako inny użytkownik.",
     ],
   ])("%s reads %s in pl", (en, pl) => {
     expect(plTextNextTo(en)).toBe(pl);
