@@ -12,4 +12,5 @@ export default defineModule({
     },
   ],
   routePrefixes: ["/account"],
+  commands: ["account.update-name"],
 });

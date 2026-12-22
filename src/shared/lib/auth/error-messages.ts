@@ -32,6 +32,7 @@ export const AUTH_ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
     "core.auth-errors.last-owner",
   INVALID_ORGANIZATION_ROLE: "core.auth-errors.invalid-role",
   ROLE_NOT_ASSIGNABLE: "core.auth-errors.role-not-assignable",
+  ACCOUNT_PAGE_ONLY: "core.auth-errors.account-page-only",
   SESSION_EXPIRED: "core.errors.session-expired",
   IMPERSONATION_BLOCKED: "core.errors.impersonation-blocked",
   BANNED_USER: "auth.error-suspended",

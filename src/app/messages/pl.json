@@ -82,7 +82,8 @@
       "member-remove-forbidden": "Nie możesz usunąć tego członka",
       "last-owner": "Nie możesz opuścić organizacji jako jedyny właściciel",
       "invalid-role": "Nieprawidłowa rola w organizacji",
-      "role-not-assignable": "Nie możesz nadać tej roli"
+      "role-not-assignable": "Nie możesz nadać tej roli",
+      "account-page-only": "Tę zmianę można wprowadzić tylko na stronie konta."
     }
   },
   "mail": {

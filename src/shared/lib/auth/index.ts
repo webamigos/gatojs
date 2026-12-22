@@ -53,6 +53,7 @@ import { joinUndeclaredInvitationRoleAsMember } from "./invitation-role";
 import { betterAuthOrganizationRoles } from "./organization-access";
 import { roleCatalog } from "./project-roles";
 import { profileRulesPlugin } from "./profile-rules-plugin";
+import { assertProfileUpdateNotFromHttp } from "./profile-update-path";
 import { readImpersonationStart } from "./impersonation-start-scope";
 import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
 import { configuredSocialProviders } from "./social-provider-credentials";
@@ -270,6 +271,7 @@ export const auth = betterAuth({
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
+      assertProfileUpdateNotFromHttp(ctx.path, ctx.request);
       assertPasswordPathAllowed({
         path: ctx.path,
         request: ctx.request,
