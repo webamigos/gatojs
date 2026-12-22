@@ -44,6 +44,7 @@ model AccountAuditLog {
   actor   User? @relation("AccountAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([subjectUserId, createdAt])
+  @@index([actorUserId, createdAt])
   @@index([createdAt])
   @@index([action, createdAt])
   @@map("account_audit_logs")

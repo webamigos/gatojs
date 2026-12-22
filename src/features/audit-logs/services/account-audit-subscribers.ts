@@ -89,6 +89,7 @@ export const accountAuditSubscribers = defineSubscribers({
       await trackAudit({
         ...accountAuditOrigin(event),
         subjectUserId: null,
+        removedUserId: event.payload.userId,
         action: "user.removed",
         newData: { userId: event.payload.userId },
       });

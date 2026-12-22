@@ -23,6 +23,7 @@ export interface OrganizationAuditEvent {
 export interface AccountAuditEvent {
   organizationId: null;
   subjectUserId: string | null;
+  removedUserId?: string;
   actorUserId: string | null;
   impersonatedBy?: string | null;
   action: string;
@@ -70,7 +71,10 @@ export function accountAuditOrigin(
 
 function auditedOwner(event: AuditEvent) {
   return isAccountAuditEvent(event)
-    ? { organizationId: null, subjectUserId: event.subjectUserId }
+    ? {
+        organizationId: null,
+        subjectUserId: event.subjectUserId ?? event.removedUserId ?? null,
+      }
     : { organizationId: event.organizationId };
 }
 
