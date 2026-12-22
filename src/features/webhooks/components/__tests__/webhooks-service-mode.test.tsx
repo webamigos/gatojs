@@ -241,4 +241,36 @@ describe("webhook changes in service mode", () => {
     );
     expect(dialog.getByLabelText("Description")).toHaveValue("ERP 2");
   });
+
+  it.each([
+    {
+      name: "Rotate secret",
+      question: "The previous secret keeps working for 24 hours.",
+      command: endpointCommands.rotateWebhookSecret,
+    },
+    {
+      name: "Delete endpoint",
+      question: "Delete the endpoint and its delivery log?",
+      command: endpointCommands.deleteWebhookEndpoint,
+    },
+  ])(
+    "Cancel leaves the confirmation of $name open",
+    async ({ name, question, command }) => {
+      const user = userEvent.setup();
+      renderDetail(true);
+      await confirm(name)(user);
+      const serviceMode = await findServiceModeDialog();
+      await user.click(serviceMode.getByRole("button", { name: "Cancel" }));
+      await expectServiceModeDialogClosed();
+
+      const confirmation = within(await screen.findByRole("alertdialog"));
+      expect(confirmation.getByText(question)).toBeVisible();
+      await waitFor(() =>
+        expect(confirmation.getByRole("button", { name })).toBeEnabled(),
+      );
+      expect(command).not.toHaveBeenCalled();
+      expect(toastSuccess).not.toHaveBeenCalled();
+      expect(toastError).not.toHaveBeenCalled();
+    },
+  );
 });

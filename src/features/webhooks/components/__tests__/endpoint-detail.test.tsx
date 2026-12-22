@@ -322,6 +322,97 @@ describe("editing an endpoint", () => {
   });
 });
 
+describe("editing an endpoint with an event that no longer exists", () => {
+  const CATALOG = [
+    {
+      name: "api-keys.created",
+      module: "api-keys",
+      description: "An API key was created in the organization",
+    },
+    ...EVENTS,
+  ];
+
+  async function openForm(user: UserEvent) {
+    renderInWebhooksApp(
+      <EndpointDetail
+        endpoint={endpointRow({ events: ["uploads.deleted", "old.event"] })}
+        deliveries={deliveryPage()}
+        events={CATALOG}
+        impersonating={false}
+        loadOlder={loadOlder}
+        loadDelivery={loadDelivery}
+      />,
+    );
+    return openEditDialog(user);
+  }
+
+  it("shows the event in its own group, checked and locked", async () => {
+    const dialog = await openForm(userEvent.setup());
+    const group = within(
+      dialog.getByRole("group", { name: "No longer available" }),
+    );
+
+    expect(group.getAllByRole("checkbox")).toHaveLength(1);
+    const removed = group.getByRole("checkbox", { name: /^old\.event/ });
+    expect(removed).toBeChecked();
+    expect(removed).toHaveAttribute("aria-disabled", "true");
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("sends no events when only the description changed", async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+
+    await user.type(dialog.getByLabelText("Description"), " 2");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, description: "ERP 2" }],
+    ]);
+  });
+
+  it("leaves the event out when the events changed", async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^api-keys\.created/ }),
+    );
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(updateWebhookEndpoint).toHaveBeenCalled());
+    expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+      [{ id: ID, events: expect.any(Array) }],
+    ]);
+    const [{ events }] = updateWebhookEndpoint.mock.calls[0] as [
+      { events: string[] },
+    ];
+    expect(events.toSorted()).toEqual(["api-keys.created", "uploads.deleted"]);
+  });
+
+  it("cannot be saved with the event as the only one left", async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    );
+
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("has no such group when every event exists", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    expect(
+      dialog.queryByRole("group", { name: "No longer available" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("rotating the secret", () => {
   it("asks first and calls nothing before the answer", async () => {
     const user = userEvent.setup();

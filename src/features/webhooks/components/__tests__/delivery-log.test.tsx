@@ -195,6 +195,38 @@ describe("resending a delivery", () => {
   });
 });
 
+describe("a test message in the log", () => {
+  const TEST = deliveryRow({ id: OTHER_DELIVERY_ID, type: "webhooks.test" });
+
+  it("has no Resend button, unlike an event next to it", () => {
+    renderLog(deliveryPage([TEST, deliveryRow()]));
+
+    expect(
+      within(rowOf("webhooks.test")).queryByRole("button", { name: "Resend" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(rowOf("webhooks.test")).getByRole("button", { name: "Details" }),
+    ).toBeEnabled();
+    expect(
+      within(rowOf("uploads.deleted")).getByRole("button", { name: "Resend" }),
+    ).toBeEnabled();
+  });
+
+  it("has no Resend button in its details", async () => {
+    loadDelivery.mockResolvedValue({ ...TEST, attemptLog: [attemptRow()] });
+    const user = userEvent.setup();
+    renderLog(deliveryPage([TEST]));
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(await dialog.findByText("123 ms")).toBeVisible();
+    expect(
+      dialog.queryByRole("button", { name: "Resend" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("older deliveries", () => {
   const FIRST = deliveryRow({ id: "d-1", type: "users.invited" });
   const SECOND = deliveryRow({ id: "d-2", type: "uploads.deleted" });

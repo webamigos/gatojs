@@ -175,6 +175,7 @@ const PLANNED_PAGE_MESSAGES: [string, string, string][] = [
 
 const PAGE_MESSAGES: [string, string, string][] = [
   ["edit-title", "Edytuj endpoint", "Edit endpoint"],
+  ["events-unavailable", "Już niedostępne", "No longer available"],
   ["secret-copy", "Kopiuj sekret", "Copy secret"],
   ["secret-copied", "Skopiowano sekret", "Secret copied"],
   [
