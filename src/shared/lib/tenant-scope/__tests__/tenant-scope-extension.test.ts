@@ -75,6 +75,7 @@ function registeredExtension(
   let captured: unknown;
   const fakeClient = {
     _runtimeDataModel: runtimeDataModel,
+    _engineConfig: { inlineSchema: "" },
     $extends: (extension: unknown) => {
       captured = extension;
       return extension;
