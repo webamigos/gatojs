@@ -1,6 +1,6 @@
 # ADR-61: Domain events carry the organization of their origin and run subscribers one at a time after the operation succeeded
 
-**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit)
+**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit; amended 2026-12-22: user-scoped events)
 **Date:** 2026-11-26
 **Decided by:** Patryk Omiotek (extensibility decision 7A), implemented by an agent
 
@@ -101,6 +101,14 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - **Depth limit:** an emit at depth 8 behaves the same with `tx`: it is logged and dropped. Its queued subscribers insert nothing, its `afterCommit` does nothing, `emit` does not reject and the transaction commits.
 - **Dev console:** an event emitted with `tx` is recorded once, after `afterCommit` or when an insert fails. An event whose transaction rolled back later leaves no event entry.
 - **Converted commands:** `api-keys.create`, `api-keys.revoke`, `api-keys.delete`, `uploads.delete` and `organizations.update-timezone`. `uploads.delete` now deletes the storage object after the commit: the worst case is an orphaned object, logged with its key, never a row pointing to a deleted object.
-- **Limitation, the better-auth edge:** events emitted from `after` hooks or callbacks (`src/shared/lib/auth/events-plugin.ts`, `user-create-hooks.ts`, `impersonation-emit.ts`, and the planned `account.profile-updated` and `account.password-changed`) follow a write better-auth has already committed, so there is no `tx` to pass. A crash between that commit and the outbox insert still loses the queued job. `users.invite` has the same limitation: its events follow `auth.api.signUpEmail`. Closing it needs better-auth transaction hooks.
+- **Limitation, the better-auth edge:** events emitted from `after` hooks or callbacks (`src/shared/lib/auth/events-plugin.ts`, `user-create-hooks.ts`, `impersonation-emit.ts`, and `account.profile-updated` and `account.password-changed`) follow a write better-auth has already committed, so there is no `tx` to pass. A crash between that commit and the outbox insert still loses the queued job. `users.invite` has the same limitation: its events follow `auth.api.signUpEmail`. Closing it needs better-auth transaction hooks.
 - **Not converted by choice:** `createOrganizationWithOwnerCommand`, the `admin:create` script and `jobs.failed` keep the same gap until a queued subscriber needs them. Since task T3 of the plan, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions`, `users.set-role` and the `admin:remove` script enqueue in their write's transaction. `users.send-password-reset` has no write of its own to join, so it keeps the gap.
 - This is not the rejected `in-transaction` mode: only the outbox insert joins the transaction, no subscriber code decides whether the operation succeeds, and only an emitter that owns its transaction can pass `tx`.
+
+## Amendment: user-scoped events
+
+2026-12-22, [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md).
+
+- An event whose schema is wrapped in `userEvent(...)` is about a person, not an organization. Its subscriber gets `scope: "user"`, `organizationId: null` and `serviceMode: false`, and the person is `event.payload.userId`. Every other event has `scope: "organization"` and works as described above.
+- `users.banned`, `users.unbanned`, `users.removed`, `users.password-reset-sent` and `users.sessions-revoked` moved to user scope.
+- A queued subscriber of a user event must name a `system` job; an `organization` job is refused. Its default `jobKey` hashes the event name, the subscriber id and an id made per emit instead of the payload.

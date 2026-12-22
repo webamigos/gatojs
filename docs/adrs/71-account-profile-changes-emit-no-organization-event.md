@@ -1,6 +1,6 @@
 # ADR-71: A change to the user's own profile is a user-level action that emits no domain event and writes no audit row
 
-**Status:** Proposed
+**Status:** Superseded by [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md)
 **Date:** 2026-11-28
 **Decided by:** an agent with Patryk Omiotek (finding from a browser test of a fresh project with all modules)
 

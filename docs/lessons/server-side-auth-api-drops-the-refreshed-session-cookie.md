@@ -4,7 +4,7 @@ areas: [architecture]
 topics: [better-auth, cookies, session, server-actions]
 ---
 
-**In short**: the kit's better-auth has no `nextCookies` plugin, so `auth.api.updateUser` (or any endpoint that refreshes the session) called from a server action writes the database but never sets the refreshed `session_data` cookie. `session.cookieCache` (5 minutes) then serves the old user to `getSession`, and the layout shows stale data even after `router.refresh()` or a reload. Call the endpoint with `returnHeaders: true` and pass the headers to `forwardAuthCookies` (`src/features/account/services/forward-auth-cookies.ts`).
+**In short**: the kit's better-auth has no `nextCookies` plugin, so `auth.api.updateUser` (or any endpoint that refreshes the session) called from a server action writes the database but never sets the refreshed `session_data` cookie. `session.cookieCache` (5 minutes) then serves the old user to `getSession`, and the layout shows stale data even after `router.refresh()` or a reload. Call the endpoint with `returnHeaders: true` and pass the headers to `forwardAuthCookies` (`src/shared/lib/auth/forward-auth-cookies.ts`).
 
 ## Context
 
