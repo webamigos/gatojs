@@ -1,9 +1,25 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { passwordChangedPayload, writtenUserFields } from "../account-events";
+import {
+  acceptedUserInputFields,
+  passwordChangedPayload,
+  writtenUserFields,
+} from "../account-events";
 
 const NO_EXTRA_FIELDS: ReadonlySet<string> = new Set();
 const WITH_NICKNAME: ReadonlySet<string> = new Set(["nickname"]);
+
+describe("acceptedUserInputFields", () => {
+  it("accepts no fields for options without a user or plugins", () => {
+    expect(acceptedUserInputFields({})).toEqual(new Set());
+  });
+
+  it("accepts no fields for a plugin whose schema has no user table", () => {
+    expect(acceptedUserInputFields({ plugins: [{ schema: {} }] })).toEqual(
+      new Set(),
+    );
+  });
+});
 
 describe("writtenUserFields", () => {
   it("lists name for a body with a name", () => {
