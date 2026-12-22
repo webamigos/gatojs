@@ -27,6 +27,7 @@ vi.mock("@/i18n/routing", () => ({
 
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { resetDatabase } from "@/test/integration/database";
 import { untilBlocked } from "../../../__tests__/delivery-world-fixture";
 import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
@@ -147,6 +148,31 @@ describe("webhook endpoint commands started together", () => {
     expect(results.filter(({ success }) => !success)).toMatchObject([
       { code: "webhooks.limit-reached" },
     ]);
+  });
+
+  it("a create waits for another create of the same organization", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const { creating, endedDuring } = await prisma.$transaction(
+      async (tx) => {
+        await lockForOrganization(
+          tx,
+          world.orgA.id,
+          "webhooks.create-endpoint",
+        );
+        let hasEnded = false;
+        const creating = createWebhookEndpoint(INPUT).finally(() => {
+          hasEnded = true;
+        });
+        await untilBlocked(postgresHarness, creating);
+        return { creating, endedDuring: hasEnded };
+      },
+      { timeout: 15_000 },
+    );
+
+    expect(endedDuring).toBe(false);
+    expect(await creating).toMatchObject({ success: true });
+    expect(await countEndpoints(world.orgA.id)).toBe(1);
   });
 
   it("a create does not wait for an API key creation of the same organization", async () => {
