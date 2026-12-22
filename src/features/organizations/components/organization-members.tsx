@@ -9,6 +9,7 @@ import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
+import { initials } from "@/shared/lib/initials";
 import { useRoleLabel } from "./use-role-label";
 import { defaultInviteRole } from "./role-label";
 import { Badge } from "@/components/ui/badge";
@@ -47,17 +48,6 @@ interface OrganizationMembersProps {
 type InvitationRole = Parameters<
   typeof authClient.organization.inviteMember
 >[0]["role"];
-
-function initials(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .map((part) => part[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() || "?"
-  );
-}
 
 export function OrganizationMembers({
   organizationName,
@@ -183,7 +173,7 @@ export function OrganizationMembers({
                   className="flex items-center gap-3 py-3"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
-                    {initials(member.name)}
+                    {initials(member.name) || "?"}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">

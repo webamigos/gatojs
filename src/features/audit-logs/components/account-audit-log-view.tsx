@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
+import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
+import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
   changedFieldsDataSchema,
@@ -100,6 +102,9 @@ export function AccountAuditLogView({
     "/audit-log?tab=accounts",
   );
 
+  const [columnVisibility, setColumnVisibility] =
+    useColumnVisibility("audit-log-accounts");
+
   const columns = useMemo(
     (): ColumnDef<AccountAuditLogRow>[] => [
       {
@@ -143,7 +148,7 @@ export function AccountAuditLogView({
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="p-4">
+        <CardContent>
           <div className="flex flex-wrap items-end gap-3">
             <ActionFilterField
               value={filters.action}
@@ -161,6 +166,16 @@ export function AccountAuditLogView({
                 {tc("clear-filters")}
               </Button>
             )}
+            {result.items.length > 0 && (
+              <div className="ml-auto">
+                <DataTableColumnVisibility
+                  columns={columns}
+                  visibility={columnVisibility}
+                  onVisibilityChange={setColumnVisibility}
+                  size="default"
+                />
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -177,7 +192,8 @@ export function AccountAuditLogView({
                 columns={columns}
                 data={result.items}
                 enableSorting={false}
-                storageKey="audit-log-accounts"
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
                 renderSubRow={renderChangeDetails}
               />
             </CardContent>

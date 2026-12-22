@@ -208,7 +208,7 @@ src/app/[locale]/(auth|app)
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
 - A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
-  organization, and `OrgSwitcher` is visible.
+  organization, and `OrgSwitcher` is visible in the sidebar.
 - First admin: `npm run admin:create -- --email <email>` (without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
   `--role superadmin` creates a service account (default `admin`); the script never lowers an existing account's role.
 

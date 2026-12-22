@@ -34,21 +34,34 @@ export function buildDeliveryColumns(
   t: (key: string) => string,
 ): ColumnDef<WebhookDeliveryRow>[] {
   return [
-    { accessorKey: "type", header: t("column-event"), cell: CELLS.type },
-    { accessorKey: "status", header: t("column-status"), cell: CELLS.status },
+    {
+      accessorKey: "type",
+      header: t("column-event"),
+      meta: { label: t("column-event") },
+      cell: CELLS.type,
+    },
+    {
+      accessorKey: "status",
+      header: t("column-status"),
+      meta: { label: t("column-status") },
+      cell: CELLS.status,
+    },
     {
       accessorKey: "attempts",
       header: t("column-attempts"),
+      meta: { label: t("column-attempts") },
       cell: CELLS.attempts,
     },
     {
       accessorKey: "lastStatusCode",
       header: t("column-status-code"),
+      meta: { label: t("column-status-code") },
       cell: CELLS.lastStatusCode,
     },
     {
       accessorKey: "createdAt",
       header: t("column-time"),
+      meta: { label: t("column-time") },
       cell: CELLS.createdAt,
     },
     { id: "actions", header: "", enableHiding: false, cell: CELLS.actions },

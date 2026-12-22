@@ -12,6 +12,7 @@ const {
   bannerProps,
   switcherProps,
   slotProps,
+  headerActions,
   mockGetSwitchableOrganizations,
 } = vi.hoisted(() => ({
   mockGetOrgContext: vi.fn(),
@@ -24,6 +25,7 @@ const {
   bannerProps: vi.fn(),
   switcherProps: vi.fn(),
   slotProps: vi.fn(),
+  headerActions: { contributed: true },
   mockGetSwitchableOrganizations: vi.fn(),
 }));
 
@@ -39,9 +41,14 @@ vi.mock("@/shared/lib/auth/org-context", async () => {
 vi.mock("@/shared/components/app-sidebar", () => ({
   SidebarProvider: ({ children }: { children: React.ReactNode }) => children,
   MobileHeader: () => null,
-  AppSidebar: (props: unknown) => {
+  AppSidebar: (props: { organizationSwitcher?: React.ReactNode }) => {
     sidebarProps(props);
-    return <nav>sidebar</nav>;
+    return (
+      <aside>
+        <nav>sidebar</nav>
+        {props.organizationSwitcher}
+      </aside>
+    );
   },
 }));
 vi.mock("@/features/users/components/impersonation-banner", () => ({
@@ -59,7 +66,7 @@ vi.mock("@/features/organizations/components/org-switcher", () => ({
 vi.mock("@/shared/components/slot", () => ({
   Slot: (props: unknown) => {
     slotProps(props);
-    return <div>header actions</div>;
+    return headerActions.contributed ? <div>header actions</div> : null;
   },
 }));
 vi.mock(
@@ -103,6 +110,7 @@ const SWITCHABLE_ORGANIZATIONS = [
 describe("(app) layout", () => {
   beforeEach(() => {
     mockEnv.MULTI_ORG = false;
+    headerActions.contributed = true;
     mockGetOrgContext.mockResolvedValue(MEMBER_CONTEXT);
     mockGetSwitchableOrganizations.mockResolvedValue(SWITCHABLE_ORGANIZATIONS);
     mockGetCurrentUserWithImpersonation.mockResolvedValue({
@@ -170,6 +178,7 @@ describe("(app) layout", () => {
       userName: "Jan",
       userEmail: "jan@firma.pl",
       footer: expect.anything(),
+      organizationSwitcher: expect.anything(),
     });
     expect(screen.getByText("switcher")).toBeInTheDocument();
   });
@@ -192,6 +201,7 @@ describe("(app) layout", () => {
       userName: "Jan",
       userEmail: "jan@firma.pl",
       footer: expect.anything(),
+      organizationSwitcher: expect.anything(),
     });
   });
 
@@ -480,26 +490,36 @@ describe("(app) layout", () => {
       });
     });
 
-    it("the slot sits in one row with the org switcher at the top of main, before the page", async () => {
+    it("a contribution sits in its own row at the top of main, before the page", async () => {
       renderLayout(await AppLayout({ children: <p>treść</p>, params }));
 
       const main = screen.getByRole("main");
-      const slot = screen.getByText("header actions");
-      const switcher = screen.getByText("switcher");
-      const row = slot.parentElement?.parentElement;
-      expect(row?.parentElement).toBe(main);
-      expect(row).toBe(switcher.parentElement);
+      const action = screen.getByText("header actions");
+      const row = action.closest('[data-slot="app-header-actions"]');
       expect(main.firstElementChild).toBe(row);
-      expect(main.contains(screen.getByText("treść"))).toBe(true);
-      expect(row?.contains(screen.getByText("treść"))).toBe(false);
+      expect(row).not.toContainElement(screen.getByText("treść"));
+      expect(action).toAppearBefore(screen.getByText("treść"));
+      expect(row).toHaveTextContent(/^header actions$/);
     });
 
-    it("the slot is wrapped in its own container pushed to the end of the row", async () => {
-      renderLayout(await AppLayout({ children: null, params }));
+    it("without a contribution main has nothing but the page", async () => {
+      headerActions.contributed = false;
 
-      const wrapper = screen.getByText("header actions").parentElement;
-      expect(wrapper).toHaveClass("ml-auto");
-      expect(wrapper?.parentElement).toHaveClass("flex");
+      renderLayout(await AppLayout({ children: <p>treść</p>, params }));
+
+      const content = screen.getByText("treść");
+      const filled = Array.from(screen.getByRole("main").children).filter(
+        (child) => child.childNodes.length > 0,
+      );
+      expect(filled).toEqual([content]);
     });
+  });
+
+  it("the organization switcher is rendered once, in the sidebar and not in main", async () => {
+    renderLayout(await AppLayout({ children: <p>treść</p>, params }));
+
+    const switcher = screen.getByText("switcher");
+    expect(screen.getByRole("complementary")).toContainElement(switcher);
+    expect(screen.getByRole("main")).not.toContainElement(switcher);
   });
 });

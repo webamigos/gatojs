@@ -8,6 +8,7 @@ import type {
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import type { ButtonVariantsProps } from "@/components/ui/button-variants";
 import { Switch } from "@/components/ui/switch";
 import {
   Popover,
@@ -19,6 +20,7 @@ interface DataTableColumnVisibilityProps<TData> {
   columns: ColumnDef<TData>[];
   visibility: VisibilityState;
   onVisibilityChange: (updater: Updater<VisibilityState>) => void;
+  size?: ButtonVariantsProps["size"];
 }
 
 function getColumnId<TData>(column: ColumnDef<TData>): string | undefined {
@@ -39,6 +41,7 @@ export function DataTableColumnVisibility<TData>({
   columns,
   visibility,
   onVisibilityChange,
+  size = "sm",
 }: DataTableColumnVisibilityProps<TData>) {
   const t = useTranslations("common");
   const hideableColumns = getHideableColumnDefs(columns);
@@ -49,7 +52,7 @@ export function DataTableColumnVisibility<TData>({
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+      <PopoverTrigger render={<Button variant="outline" size={size} />}>
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         {t("columns")}
       </PopoverTrigger>

@@ -22,13 +22,32 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
     await signUp(page, AMY);
     await signIn(page, AMY.email, AMY.password);
 
-    const orgSwitcher = page.getByRole("group", {
-      name: LABELS.orgSwitcher,
+    const organizationName = t("organizations.default-organization-name", {
+      name: AMY.name,
     });
-    await expect(orgSwitcher).toBeVisible();
+    const switcher = page
+      .getByRole("complementary")
+      .getByRole("group", { name: LABELS.orgSwitcher })
+      .getByRole("button", {
+        name: t("organizations.switcher-current", { name: organizationName }),
+        exact: true,
+      });
+    await expect(switcher).toBeVisible();
     await expect(
-      orgSwitcher.getByRole("button", { name: LABELS.createOrganization }),
+      page.getByRole("main").getByRole("group", { name: LABELS.orgSwitcher }),
+    ).toHaveCount(0);
+    await expect(page.locator('[data-slot="app-header-actions"]')).toBeHidden();
+    await switcher.click();
+    await expect(
+      page.getByRole("menuitemradio", { name: organizationName }),
+    ).toBeChecked();
+    await page
+      .getByRole("menuitem", { name: LABELS.createOrganization })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: LABELS.createOrganization }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await page.goto("/users");
     await expect(
@@ -37,6 +56,25 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
       }),
     ).toBeVisible();
     await expect(page.getByText(AMY.email)).toBeVisible();
+  });
+
+  test("on a phone Amy finds the switcher in the drawer", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, AMY.email, AMY.password);
+
+    const switcher = page.getByRole("group", { name: LABELS.orgSwitcher });
+    await expect(switcher).toBeHidden();
+    await page.getByRole("button", { name: t("sidebar.open-menu") }).click();
+    await expect(switcher).toBeVisible();
+    await switcher.getByRole("button").click();
+    await expect(
+      page.getByRole("menuitemradio", {
+        name: t("organizations.default-organization-name", { name: AMY.name }),
+      }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("menuitem", { name: LABELS.createOrganization }),
+    ).toBeVisible();
   });
 
   test("Ben's sign-up creates a separate organization without Amy", async ({

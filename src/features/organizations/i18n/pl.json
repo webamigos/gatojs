@@ -1,5 +1,6 @@
 {
   "switcher-label": "Organizacja",
+  "switcher-current": "Organizacja: {name}",
   "create-organization": "Utwórz organizację",
   "create-organization-description": "Zostaniesz właścicielem nowej organizacji.",
   "organization-name": "Nazwa organizacji",

@@ -596,3 +596,66 @@ describe("AccountAuditLogView filters", () => {
     });
   });
 });
+
+describe("AccountAuditLogView column choice", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("has one Columns button, in the filter card and not in the card of the table", () => {
+    renderView([makeRow()]);
+
+    const columns = screen.getByRole("button", { name: "Columns" });
+    const filters = screen
+      .getByLabelText("Action")
+      .closest('[data-slot="card"]');
+    expect(filters).toContainElement(columns);
+    expect(screen.getByLabelText("Action")).toAppearBefore(columns);
+    expect(filters).not.toContainElement(screen.getByRole("table"));
+    expect(
+      screen.getByRole("table").closest('[data-slot="card"]'),
+    ).toBeInTheDocument();
+  });
+
+  it("hides a column and stores the choice under audit-log-accounts", async () => {
+    const user = userEvent.setup();
+    renderView([makeRow()]);
+    expect(
+      screen.getByRole("columnheader", { name: "Actor" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("switch", { name: "Actor" }));
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Actor" }),
+    ).not.toBeInTheDocument();
+    expect(
+      window.localStorage.getItem("data-table:columns:audit-log-accounts"),
+    ).toBe('{"actor":false}');
+  });
+
+  it("starts with the stored choice", () => {
+    window.localStorage.setItem(
+      "data-table:columns:audit-log-accounts",
+      '{"actor":false}',
+    );
+
+    renderView([makeRow()]);
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Actor" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "User" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has no Columns button without results", () => {
+    renderView([]);
+
+    expect(
+      screen.queryByRole("button", { name: "Columns" }),
+    ).not.toBeInTheDocument();
+  });
+});

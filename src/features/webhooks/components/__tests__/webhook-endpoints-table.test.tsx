@@ -770,3 +770,83 @@ describe("the list in Polish while impersonating", () => {
     ).toBeVisible();
   });
 });
+
+describe("the Columns button of the endpoint list", () => {
+  function pageHeader(): HTMLElement {
+    const header = screen
+      .getByRole("heading", { level: 1, name: "Webhooks" })
+      .closest<HTMLElement>('[data-slot="page-header"]');
+    if (header === null) {
+      throw new Error("the title is outside the page header");
+    }
+    return header;
+  }
+
+  it("is once on the page, in the page header before Add endpoint", () => {
+    renderTable([endpointRow()]);
+
+    const columns = screen.getByRole("button", { name: "Columns" });
+    expect(pageHeader()).toContainElement(columns);
+    expect(columns).toAppearBefore(
+      within(pageHeader()).getByRole("button", { name: "Add endpoint" }),
+    );
+  });
+
+  it("hides a column of the table and shows it again", async () => {
+    const user = userEvent.setup();
+    renderTable([endpointRow()]);
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("switch", { name: /^host$/i }));
+
+    expect(
+      screen.getAllByRole("columnheader").map((header) => header.textContent),
+    ).toEqual(["Description", "Status", "Events", "Last delivered"]);
+    expect(screen.queryByText("hooks.example.com")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("switch", { name: /^host$/i }));
+
+    expect(screen.getByText("hooks.example.com")).toBeInTheDocument();
+  });
+
+  it("is absent without endpoints", () => {
+    renderTable();
+
+    expect(
+      screen.queryByRole("button", { name: "Columns" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the frame of the endpoint list", () => {
+  it("is a card that holds the table alone", () => {
+    renderTable([endpointRow()]);
+
+    const card = screen.getByRole("table").closest('[data-slot="card"]');
+    expect(card).toBeInTheDocument();
+    expect(card).not.toContainElement(
+      screen.getByRole("heading", { level: 1 }),
+    );
+    expect(card).not.toContainElement(
+      screen.getByRole("button", { name: "Columns" }),
+    );
+  });
+
+  it("is absent without endpoints", () => {
+    const { container } = renderTable();
+
+    expect(container.querySelector('[data-slot="card"]')).toBeNull();
+  });
+});
+
+it("lists the translated column names in the Columns panel", async () => {
+  const user = userEvent.setup();
+  renderTable([endpointRow()]);
+  await user.click(screen.getByRole("button", { name: "Columns" }));
+  await screen.findAllByRole("switch");
+  expect(
+    screen
+      .getAllByRole("switch")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Description", "Status", "Host", "Events", "Last delivered"]);
+});

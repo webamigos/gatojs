@@ -47,6 +47,7 @@ export function buildApiKeyColumns({
     {
       accessorKey: "name",
       header: t("column-name"),
+      meta: { label: t("column-name") },
       cell: ({ row }) => (
         <span className="font-medium">{row.original.name}</span>
       ),
@@ -54,6 +55,7 @@ export function buildApiKeyColumns({
     {
       accessorKey: "displayPrefix",
       header: t("column-key"),
+      meta: { label: t("column-key") },
       cell: ({ row }) => (
         <span className="font-mono text-xs text-muted-foreground">
           {row.original.displayPrefix}…
@@ -64,6 +66,7 @@ export function buildApiKeyColumns({
       id: "scopes",
       enableSorting: false,
       header: t("column-scopes"),
+      meta: { label: t("column-scopes") },
       cell: ({ row }) => (
         <div className="flex flex-wrap gap-1">
           {row.original.scopes.map((scope) => (
@@ -77,6 +80,7 @@ export function buildApiKeyColumns({
     {
       accessorKey: "lastUsedAt",
       header: t("column-last-used"),
+      meta: { label: t("column-last-used") },
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
           {row.original.lastUsedAt
@@ -88,6 +92,7 @@ export function buildApiKeyColumns({
     {
       id: "status",
       header: t("column-status"),
+      meta: { label: t("column-status") },
       accessorFn: (key) => resolveApiKeyStatus(key, now),
       cell: ({ row }) => {
         const status = resolveApiKeyStatus(row.original, now);
@@ -101,6 +106,7 @@ export function buildApiKeyColumns({
     {
       id: "author",
       header: t("column-author"),
+      meta: { label: t("column-author") },
       accessorFn: (key) => key.createdBy?.name ?? "",
       cell: ({ row }) => (
         <span className="text-sm">{row.original.createdBy?.name ?? "-"}</span>
@@ -109,6 +115,7 @@ export function buildApiKeyColumns({
     {
       id: "actions",
       enableSorting: false,
+      enableHiding: false,
       header: "",
       cell: ({ row }) => (
         <div className="flex justify-end gap-1">

@@ -5,6 +5,8 @@ import { Plus, Users as UsersIcon } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
+import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { Card, CardContent } from "@/components/ui/card";
 import { clientModuleSlots } from "@/modules.client.generated";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
@@ -49,6 +51,7 @@ export function UsersManager({
   const [impersonationTarget, setImpersonationTarget] =
     useState<UserAccountListItem | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "suspended">("all");
+  const [columnVisibility, setColumnVisibility] = useColumnVisibility();
   const visibleUsers = useMemo(
     () =>
       statusFilter === "suspended"
@@ -123,7 +126,7 @@ export function UsersManager({
         actions={
           impersonating ? (
             <Button disabled>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus aria-hidden="true" />
               {t("invite-user")}
             </Button>
           ) : (
@@ -138,34 +141,49 @@ export function UsersManager({
       {impersonating && (
         <p className="text-sm text-muted-foreground">{t("blocked-hint")}</p>
       )}
-      <Card>
-        <CardContent className="space-y-4">
-          {users.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              <UsersIcon className="mx-auto mb-2 h-8 w-8" />
-              {t("no-users")}
+      {users.length === 0 ? (
+        <div className="py-12 text-center text-muted-foreground">
+          <UsersIcon className="mx-auto mb-2 h-8 w-8" />
+          {t("no-users")}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div
+            data-slot="users-toolbar"
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex gap-2">
+              {(["all", "suspended"] as const).map((status) => (
+                <Button
+                  key={status}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === status ? "secondary" : "outline"}
+                  aria-pressed={statusFilter === status}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {t(`filter-status-${status}`)}
+                </Button>
+              ))}
             </div>
-          ) : (
-            <>
-              <div className="flex gap-2">
-                {(["all", "suspended"] as const).map((status) => (
-                  <Button
-                    key={status}
-                    type="button"
-                    size="sm"
-                    variant={statusFilter === status ? "secondary" : "outline"}
-                    aria-pressed={statusFilter === status}
-                    onClick={() => setStatusFilter(status)}
-                  >
-                    {t(`filter-status-${status}`)}
-                  </Button>
-                ))}
-              </div>
-              <DataTable columns={columns} data={visibleUsers} />
-            </>
-          )}
-        </CardContent>
-      </Card>
+            <DataTableColumnVisibility
+              columns={columns}
+              visibility={columnVisibility}
+              onVisibilityChange={setColumnVisibility}
+            />
+          </div>
+          <Card className="py-0">
+            <CardContent className="p-0">
+              <DataTable
+                columns={columns}
+                data={visibleUsers}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      )}
       {impersonationTarget && (
         <ImpersonateUserDialog
           user={impersonationTarget}
