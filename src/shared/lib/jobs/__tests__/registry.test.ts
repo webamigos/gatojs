@@ -380,6 +380,37 @@ describe("createJobRegistry: liczby w definicji joba", () => {
     ).toEqual([`- audit-logs.prune: ${field} must be a positive integer`]);
   });
 
+  it.each([0, -1, 1.5, 11])(
+    "refuses dbConnections %s next to concurrency 10",
+    (dbConnections) => {
+      const problems = jobProblems({
+        "audit-logs.prune": systemJob({ concurrency: 10, dbConnections }),
+      });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/^- audit-logs\.prune: .*dbConnections/);
+    },
+  );
+
+  it.each([1, 2, 10])(
+    "accepts dbConnections %i next to concurrency 10",
+    (dbConnections) => {
+      expect(() =>
+        createJobRegistry({
+          jobs: [
+            jobs("audit-logs", {
+              "audit-logs.prune": systemJob({
+                concurrency: 10,
+                dbConnections,
+              }),
+            }),
+          ],
+          schedules: [],
+        }),
+      ).not.toThrow();
+    },
+  );
+
   it("lockDurationMs 4999 jest za krótkie", () => {
     expect(
       jobProblems({ "audit-logs.prune": systemJob({ lockDurationMs: 4999 }) }),

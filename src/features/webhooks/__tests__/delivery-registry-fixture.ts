@@ -19,6 +19,7 @@ export async function deliveryRegistry() {
         security: { outbound: { allowedHosts: ["*.example.com"] } },
       },
     })),
+    jobRuntimes: [{}],
     moduleSetups: [],
     moduleMailAttachmentSources: [],
     projectMessageOverrides: null,

@@ -38,6 +38,10 @@ describe("webhooks jobs", () => {
     });
   });
 
+  it("counts two database connections for its ten delivery slots", () => {
+    expect(jobs["webhooks.deliver"]).toMatchObject({ dbConnections: 2 });
+  });
+
   it.each(["webhooks.prune", "webhooks.recover"] as const)(
     "%s is a system job",
     (name) => {

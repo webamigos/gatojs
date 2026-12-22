@@ -1,11 +1,26 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { captureMail } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { captureLogs } from "@/test/logs";
 import {
   resendWebhookDelivery,
   sendWebhookTest,
 } from "../services/commands/delivery-commands";
+import {
+  deleteWebhookEndpoint,
+  setWebhookEndpointEnabled,
+} from "../services/commands/endpoint-commands";
 import { deliverWebhook } from "../services/deliver";
+import { disableEndpoint } from "../services/endpoint-health";
 import {
   getWebhookDelivery,
   listWebhookDeliveries,
@@ -13,10 +28,13 @@ import {
 import {
   answer,
   asOrganizationJob,
+  atTime,
+  attemptsOf,
   deliveriesOf,
   DELIVERY,
   deliveryRow,
   ENDPOINT_A,
+  ENDPOINT_B,
   ENDPOINT_C,
   enqueuedJobs,
   EVENT_ID,
@@ -25,6 +43,7 @@ import {
   ORG_A,
   ORG_B,
   organizationContext,
+  OTHER_DELIVERY,
   resetDeliveryWorld,
   seedPendingDelivery,
   seedWebhookDelivery,
@@ -64,7 +83,12 @@ const ENDPOINT_NOT_FOUND = {
 const ENDPOINT_DISABLED = {
   success: false,
   code: "webhooks.endpoint-disabled",
-  error: "The endpoint is disabled.",
+  error: expect.stringMatching(/enable the endpoint first/i),
+};
+const TOO_MANY = {
+  success: false,
+  code: "webhooks.too-many-manual-deliveries",
+  error: expect.stringMatching(/\S \S/),
 };
 const CONFIRMED_ORG_A = { serviceModeConfirmed: true, organizationId: ORG_A };
 const CONFIRMED_ORG_B = { serviceModeConfirmed: true, organizationId: ORG_B };
@@ -431,6 +455,195 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
     });
   });
 
+  describe(`the limit of manual deliveries on ${harness.store}`, () => {
+    beforeEach(async () => {
+      await seedPendingDelivery({
+        createdAt: new Date("2026-12-19T08:00:00.000Z"),
+      });
+      await seedWebhookEndpoint({ id: ENDPOINT_B });
+      await seedWebhookEndpoint({ id: ENDPOINT_C, organizationId: ORG_B });
+      atTime("2026-12-19T10:00:00.000Z");
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function seedManual(
+      howMany: number,
+      overrides: Parameters<typeof seedWebhookDelivery>[0] = {},
+    ): Promise<void> {
+      await prisma.webhookDelivery.createMany({
+        data: Array.from({ length: howMany }, () => ({
+          organizationId: ORG_A,
+          endpointId: ENDPOINT_B,
+          createdById: world.alice.id,
+          status: "succeeded",
+          createdAt: new Date("2026-12-19T09:59:30.000Z"),
+          ...overrides,
+          eventId: null,
+        })),
+      });
+    }
+
+    it.each(COMMANDS)(
+      "refuses the 11th in 60 seconds: %s",
+      async (_name, command) => {
+        await seedManual(10);
+        await signInAs(world.adam, world.orgA);
+
+        expect(await command()).toEqual(TOO_MANY);
+
+        expect(await addedDeliveries()).toHaveLength(10);
+        expect(enqueuedJobs()).toEqual([]);
+        expect(deliveredEvents()).toEqual([]);
+        expect(webhooksProbe.audits).toEqual([]);
+      },
+    );
+
+    it.each(COMMANDS)("allows the 10th: %s", async (_name, command) => {
+      await seedManual(9);
+      await signInAs(world.adam, world.orgA);
+
+      expect(await command()).toMatchObject({ success: true });
+      expect(await command()).toEqual(TOO_MANY);
+
+      expect(await addedDeliveries()).toHaveLength(10);
+    });
+
+    it("counts tests and resends together", async () => {
+      await signInAs(world.adam, world.orgA);
+      for (let pair = 0; pair < 5; pair += 1) {
+        await sendWebhookTest({ id: ENDPOINT_A });
+        await resendWebhookDelivery({ deliveryId: DELIVERY });
+      }
+      expect(await addedDeliveries()).toHaveLength(10);
+
+      expect(await sendWebhookTest({ id: ENDPOINT_A })).toEqual(TOO_MANY);
+      expect(await resendWebhookDelivery({ deliveryId: DELIVERY })).toEqual(
+        TOO_MANY,
+      );
+
+      expect(await addedDeliveries()).toHaveLength(10);
+    });
+
+    it.each(COMMANDS)(
+      "frees a place 60 seconds after the first: %s",
+      async (_name, command) => {
+        await seedManual(9);
+        await seedManual(1, {
+          createdAt: new Date("2026-12-19T09:59:00.001Z"),
+        });
+        await signInAs(world.adam, world.orgA);
+
+        expect(await command()).toEqual(TOO_MANY);
+        vi.setSystemTime(new Date("2026-12-19T10:00:00.001Z"));
+        expect(await command()).toMatchObject({ success: true });
+      },
+    );
+
+    it.each<[string, Parameters<typeof seedManual>[1]]>([
+      ["automatic deliveries", { createdById: null }],
+      [
+        "deliveries of another organization",
+        { organizationId: ORG_B, endpointId: ENDPOINT_C },
+      ],
+    ])("does not count %s", async (_label, overrides) => {
+      await seedManual(10, overrides);
+      await signInAs(world.adam, world.orgA);
+
+      expect(await sendWebhookTest({ id: ENDPOINT_A })).toMatchObject({
+        success: true,
+      });
+      expect(
+        await resendWebhookDelivery({ deliveryId: DELIVERY }),
+      ).toMatchObject({ success: true });
+    });
+
+    it("a test and a resend wait for one lock, and only one of them gets the last place", async () => {
+      await seedManual(9);
+      await signInAs(world.adam, world.orgA);
+
+      const { running } = await prisma.$transaction(
+        async (tx) => {
+          await lockForOrganization(tx, ORG_A, "webhooks.resend");
+          const running: Promise<{ success: boolean; code?: string }>[] = [];
+          for (const command of [
+            () => sendWebhookTest({ id: ENDPOINT_A }),
+            () => resendWebhookDelivery({ deliveryId: DELIVERY }),
+          ]) {
+            running.push(command());
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+          expect(await addedDeliveries()).toHaveLength(9);
+          return { running };
+        },
+        { timeout: 15_000 },
+      );
+      const results = await Promise.all(running);
+
+      expect(results.filter(({ success }) => success)).toHaveLength(1);
+      expect(results.filter(({ success }) => !success)).toEqual([TOO_MANY]);
+      expect(await addedDeliveries()).toHaveLength(10);
+    });
+  });
+
+  describe(`endpoint commands next to the delivery on ${harness.store}`, () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("an endpoint that an admin enables again is not mailed about twice in a day", async () => {
+      atTime("2026-12-19T10:00:00.000Z");
+      await seedPendingDelivery();
+      await signInAs(world.adam, world.orgA);
+      const disable = () =>
+        asOrganizationJob(ORG_A, () =>
+          disableEndpoint(ENDPOINT_A, "gone", organizationContext()),
+        );
+      const mail = captureMail();
+      try {
+        await disable();
+        vi.setSystemTime(new Date("2026-12-19T10:05:00.000Z"));
+        expect(
+          await setWebhookEndpointEnabled({ id: ENDPOINT_A, enabled: true }),
+        ).toEqual({ success: true });
+        await disable();
+      } finally {
+        mail.restore();
+      }
+
+      expect(mail.sent).toHaveLength(2);
+      expect(deliveredEvents()).toHaveLength(3);
+    });
+
+    it("delete waits for the lock of the endpoint", async () => {
+      await seedPendingDelivery();
+      await signInAs(world.adam, world.orgA);
+      const endpoints = () =>
+        prisma.webhookEndpoint.count({ where: { organizationId: ORG_A } });
+
+      const { deleting } = await prisma.$transaction(
+        async (tx) => {
+          await lockForOrganization(
+            tx,
+            ORG_A,
+            "webhooks.endpoint:0190a000-0000-7000-8000-00000000e001",
+          );
+          const deleting = deleteWebhookEndpoint({ id: ENDPOINT_A });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          expect(await endpoints()).toBe(1);
+          expect(deliveredEvents()).toEqual([]);
+          return { deleting };
+        },
+        { timeout: 15_000 },
+      );
+
+      expect(await deleting).toEqual({ success: true });
+      expect(await endpoints()).toBe(0);
+    });
+  });
+
   describe(`delivery queries on ${harness.store}`, () => {
     async function seedAttempts(): Promise<void> {
       await prisma.webhookAttempt.createMany({
@@ -549,6 +762,92 @@ export function describeDeliveryCommands(harness: DeliveryHarness): void {
           attemptLog: [{ number: 1, error: "unreachable-address" }],
         });
         expect(JSON.stringify([list, delivery])).not.toContain(`"${code}"`);
+      },
+    );
+
+    it("get hides how long the lookup of an unreachable address took", async () => {
+      await seedPendingDelivery({ attempts: 3, lastError: "timeout" });
+      const attempt = { organizationId: ORG_A, deliveryId: DELIVERY };
+      await prisma.webhookAttempt.createMany({
+        data: [
+          {
+            ...attempt,
+            number: 1,
+            startedAt: new Date("2026-12-19T10:00:05.000Z"),
+            durationMs: 3,
+            error: "blocked-address",
+          },
+          {
+            ...attempt,
+            number: 2,
+            startedAt: new Date("2026-12-19T10:00:10.000Z"),
+            durationMs: 4100,
+            error: "dns",
+          },
+          {
+            ...attempt,
+            number: 3,
+            startedAt: new Date("2026-12-19T10:05:10.000Z"),
+            durationMs: 15_000,
+            error: "timeout",
+          },
+        ],
+      });
+      await signInAs(world.adam, world.orgA);
+
+      const delivery = await getWebhookDelivery(DELIVERY);
+
+      expect(
+        delivery?.attemptLog.map(({ error, durationMs }) => [
+          error,
+          durationMs,
+        ]),
+      ).toEqual([
+        ["unreachable-address", null],
+        ["unreachable-address", null],
+        ["timeout", 15_000],
+      ]);
+      expect((await attemptsOf()).map(({ durationMs }) => durationMs)).toEqual([
+        3, 4100, 15_000,
+      ]);
+    });
+
+    it.each([
+      ["another organization", ORG_B, ENDPOINT_C],
+      ["another endpoint of the organization", ORG_A, ENDPOINT_B],
+    ])(
+      "list gives an empty page for a cursor of %s",
+      async (_label, organizationId, endpointId) => {
+        await seedPendingDelivery();
+        await seedWebhookDelivery({
+          id: "0190a000-0000-7000-8000-00000000d003",
+          sequence: 1,
+          createdAt: new Date("2026-12-19T09:00:00.000Z"),
+        });
+        await seedWebhookEndpoint({ id: endpointId, organizationId });
+        await seedWebhookDelivery({
+          id: OTHER_DELIVERY,
+          organizationId,
+          endpointId,
+          eventId: null,
+          createdAt: new Date("2026-12-19T11:00:00.000Z"),
+        });
+        await signInAs(world.adam, world.orgA);
+
+        expect(
+          await listWebhookDeliveries({
+            endpointId: ENDPOINT_A,
+            cursor: OTHER_DELIVERY,
+          }),
+        ).toEqual({ items: [], nextCursor: null });
+        expect(
+          (
+            await listWebhookDeliveries({
+              endpointId: ENDPOINT_A,
+              cursor: DELIVERY,
+            })
+          ).items.map(({ id }) => id),
+        ).toEqual(["0190a000-0000-7000-8000-00000000d003"]);
       },
     );
 

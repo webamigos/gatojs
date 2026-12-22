@@ -455,6 +455,26 @@ describe("shipped module manifests", () => {
           { model: "Organization", field: "uploads Upload[]" },
         ],
       ],
+      [
+        "webhooks",
+        [
+          { model: "User", field: "createdWebhookEndpoints WebhookEndpoint[]" },
+          {
+            model: "User",
+            field: "createdWebhookDeliveries WebhookDelivery[]",
+          },
+          {
+            model: "Organization",
+            field: "webhookEndpoints WebhookEndpoint[]",
+          },
+          { model: "Organization", field: "webhookEvents WebhookEvent[]" },
+          {
+            model: "Organization",
+            field: "webhookDeliveries WebhookDelivery[]",
+          },
+          { model: "Organization", field: "webhookAttempts WebhookAttempt[]" },
+        ],
+      ],
     ]);
   });
 });

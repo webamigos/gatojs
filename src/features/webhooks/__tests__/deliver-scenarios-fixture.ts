@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import { SafeFetchError, type SafeFetchResult } from "@/shared/lib/outbound";
+import { JobPayloadError } from "@/shared/lib/jobs/runtime";
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { verifyWebhook } from "@/shared/lib/signing";
@@ -26,8 +27,10 @@ import {
   deliveryRow,
   ENDPOINT_A,
   ENDPOINT_B,
+  ENDPOINT_C,
   endpointState,
   enqueuedJobs,
+  enqueuedMails,
   EVENT_ID,
   fakeFetch,
   middle,
@@ -70,6 +73,7 @@ interface JobOptions {
   organizationId?: string;
   signal?: AbortSignal;
   claimToken?: string;
+  random?: () => number;
 }
 
 function deliver(fetch: Io["fetch"], options: JobOptions = {}) {
@@ -79,6 +83,7 @@ function deliver(fetch: Io["fetch"], options: JobOptions = {}) {
     organizationId = ORG_A,
     signal,
     claimToken = "claim-a",
+    random = middle,
   } = options;
   return asOrganizationJob(organizationId, () =>
     deliverWebhook(
@@ -87,7 +92,7 @@ function deliver(fetch: Io["fetch"], options: JobOptions = {}) {
       {
         fetch,
         now: () => new Date(),
-        random: middle,
+        random,
         newId: () => claimToken,
       },
     ),
@@ -139,6 +144,44 @@ async function seedLeases(
       claimedUntil: new Date(claimedUntil),
     });
   }
+}
+
+async function seedFailingEndpoint(
+  overrides: Parameters<typeof seedWebhookEndpoint>[0] = {},
+): Promise<void> {
+  await seedWebhookEndpoint({
+    consecutiveFailures: 19,
+    firstFailureAt: new Date("2026-12-13T09:00:00.000Z"),
+    lastSuccessAt: new Date("2026-12-10T10:00:00.000Z"),
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    ...overrides,
+  });
+  await seedWebhookEvent();
+  await seedWebhookDelivery();
+}
+
+async function seedWaiting(
+  howMany: number,
+  overrides: Parameters<typeof seedWebhookDelivery>[0] = {},
+): Promise<void> {
+  const { organizationId = ORG_A, endpointId = ENDPOINT_B } = overrides;
+  await prisma.webhookDelivery.createMany({
+    data: Array.from({ length: howMany }, () => ({
+      eventId: null,
+      status: "pending",
+      nextAttemptAt: new Date("2026-12-19T10:00:00.000Z"),
+      ...overrides,
+      organizationId,
+      endpointId,
+    })),
+  });
+}
+
+function changeEndpoint(data: { url?: string; description?: string }) {
+  return prisma.webhookEndpoint.updateMany({
+    where: { id: ENDPOINT_A, organizationId: ORG_A },
+    data,
+  });
 }
 
 export function describeDeliver(harness: DeliveryHarness): void {
@@ -549,6 +592,18 @@ export function describeDeliver(harness: DeliveryHarness): void {
           "adam@a.example",
           "alice@a.example",
         ]);
+        expect(enqueuedMails()).toEqual([
+          {
+            organizationId: ORG_A,
+            to: "adam@a.example",
+            inTransaction: true,
+          },
+          {
+            organizationId: ORG_A,
+            to: "alice@a.example",
+            inTransaction: true,
+          },
+        ]);
         expect(mail.sent[0]).toMatchObject({
           templateId: "webhooks.endpoint-disabled",
           subject: "Webhook „ERP” został wyłączony",
@@ -580,28 +635,25 @@ export function describeDeliver(harness: DeliveryHarness): void {
         expect(mail.sent[0]?.text).not.toContain("null");
       });
 
-      it("disables the endpoint also when the mail fails", async () => {
-        mail.restore();
-        mail = captureMail({ fail: "mail.provider-failed" });
+      it("disables the endpoint also when the queue refuses the mail", async () => {
         await seedPendingDelivery();
+        queueProbe.failure = new JobPayloadError("too large", "too-large");
 
         expect(await deliver(fakeFetch(() => answer(410)).fetch)).toBe(
           "endpoint-disabled",
         );
 
         expect(await endpointState()).toMatchObject({ enabled: false });
+        expect(mail.sent.map(({ error }) => error)).toEqual([
+          "mail.too-large",
+          "mail.too-large",
+        ]);
       });
     });
 
     describe("repeated failures", () => {
-      it("disable the endpoint after 20 failures without a success for 5 days", async () => {
-        await seedWebhookEndpoint({
-          consecutiveFailures: 19,
-          lastSuccessAt: new Date("2026-12-13T09:00:00.000Z"),
-          createdAt: new Date("2026-12-01T00:00:00.000Z"),
-        });
-        await seedWebhookEvent();
-        await seedWebhookDelivery();
+      it("disable the endpoint after 20 failures that began 6 days ago", async () => {
+        await seedFailingEndpoint();
         await seedWebhookDelivery({ id: OTHER_DELIVERY, sequence: 1 });
         vi.setSystemTime(new Date("2026-12-19T10:00:00.000Z"));
 
@@ -649,13 +701,7 @@ export function describeDeliver(harness: DeliveryHarness): void {
       it.each(["blocked-address", "dns"] as const)(
         "for %s are mailed as an unreachable address",
         async (code) => {
-          await seedWebhookEndpoint({
-            consecutiveFailures: 19,
-            lastSuccessAt: new Date("2026-12-13T09:00:00.000Z"),
-            createdAt: new Date("2026-12-01T00:00:00.000Z"),
-          });
-          await seedWebhookEvent();
-          await seedWebhookDelivery();
+          await seedFailingEndpoint();
           const { fetch } = fakeFetch(() => {
             throw new SafeFetchError(code);
           });
@@ -671,29 +717,383 @@ export function describeDeliver(harness: DeliveryHarness): void {
         },
       );
 
-      it("keep the endpoint enabled when a delivery succeeded 4 days ago", async () => {
-        await seedWebhookEndpoint({
-          consecutiveFailures: 19,
-          lastSuccessAt: new Date("2026-12-15T10:00:00.000Z"),
-          createdAt: new Date("2026-12-01T00:00:00.000Z"),
-        });
-        await seedWebhookEvent();
-        await seedWebhookDelivery();
-        vi.setSystemTime(new Date("2026-12-19T10:00:00.000Z"));
+      it.each([
+        [
+          "4 days ago, 18 days after the last success",
+          "2026-12-15T10:00:00.000Z",
+          "2026-12-01T10:00:00.000Z",
+        ],
+        [
+          "a minute ago, 10 days after the last success",
+          "2026-12-19T09:59:00.000Z",
+          "2026-12-09T10:00:00.000Z",
+        ],
+        ["4 days ago, without any success", "2026-12-15T10:00:00.000Z", null],
+      ])(
+        "keep the endpoint enabled when they began %s",
+        async (_label, firstFailureAt, lastSuccessAt) => {
+          await seedFailingEndpoint({
+            firstFailureAt: new Date(firstFailureAt),
+            lastSuccessAt:
+              lastSuccessAt === null ? null : new Date(lastSuccessAt),
+            createdAt: new Date("2026-11-01T00:00:00.000Z"),
+          });
+          vi.setSystemTime(new Date("2026-12-19T10:00:00.000Z"));
 
-        expect(await deliver(fakeFetch(() => answer(500)).fetch)).toBe(
+          expect(await deliver(fakeFetch(() => answer(500)).fetch)).toBe(
+            "retry-scheduled",
+          );
+
+          expect(await endpointState()).toMatchObject({
+            enabled: true,
+            disabledReason: null,
+            consecutiveFailures: 20,
+            firstFailureAt: new Date(firstFailureAt),
+          });
+          expect(deliveredEvents()).toEqual([]);
+          expect(autoDisableAudits()).toEqual([]);
+          expect(mail.sent).toEqual([]);
+        },
+      );
+
+      it("start a new series after a success", async () => {
+        await seedFailingEndpoint();
+        await seedWebhookDelivery({ id: OTHER_DELIVERY, sequence: 1 });
+
+        expect(await deliver(fakeFetch(() => answer(204)).fetch)).toBe(
+          "succeeded",
+        );
+        expect(await endpointState()).toMatchObject({
+          consecutiveFailures: 0,
+          firstFailureAt: null,
+        });
+
+        vi.setSystemTime(new Date("2026-12-19T10:00:30.000Z"));
+        expect(
+          await deliver(fakeFetch(() => answer(500)).fetch, {
+            deliveryId: OTHER_DELIVERY,
+          }),
+        ).toBe("retry-scheduled");
+        expect(await endpointState()).toMatchObject({
+          enabled: true,
+          consecutiveFailures: 1,
+          firstFailureAt: new Date("2026-12-19T10:00:30.000Z"),
+        });
+      });
+    });
+
+    describe("a secret that can't be used", () => {
+      const removeDataKey = async () => {
+        await prisma.organizationDataKey.deleteMany({
+          where: { organizationId: ORG_A },
+        });
+      };
+      const storeMalformedSecret = async () => {
+        await seedWebhookEndpoint({ id: ENDPOINT_B, secret: "no-prefix" });
+        const { secretCiphertext } = await endpointState(ENDPOINT_B);
+        await prisma.webhookEndpoint.updateMany({
+          where: { id: ENDPOINT_A, organizationId: ORG_A },
+          data: { secretCiphertext },
+        });
+      };
+
+      it.each([
+        ["to decrypt", removeDataKey, "has no data key"],
+        ["to sign with", storeMalformedSecret, "followed by base64"],
+      ])(
+        "%s is a recorded attempt that is retried and not held against the endpoint",
+        async (_label, breakSecret, thrownText) => {
+          await seedFailingEndpoint();
+          await breakSecret();
+          const before = await endpointState();
+          const { fetch, calls } = fakeFetch(() => answer(204));
+
+          expect(await deliver(fetch)).toBe("retry-scheduled");
+
+          expect(calls).toEqual([]);
+          expect(await attemptsOf()).toMatchObject([
+            {
+              number: 1,
+              startedAt: new Date("2026-12-19T10:00:05.000Z"),
+              statusCode: null,
+              error: "secret-unreadable",
+              responseSnippet: null,
+            },
+          ]);
+          expect(await deliveryRow()).toMatchObject({
+            status: "pending",
+            attempts: 1,
+            nextAttemptAt: new Date("2026-12-19T10:00:10.000Z"),
+            lastStatusCode: null,
+            lastError: "secret-unreadable",
+            claimToken: null,
+            claimedUntil: null,
+          });
+          expect(enqueuedJobs()).toEqual([
+            {
+              organizationId: ORG_A,
+              name: "webhooks.deliver",
+              payload: { deliveryId: DELIVERY, attempt: 2 },
+              jobKey: "0190a000-0000-7000-8000-00000000d001:2",
+              delayMs: 5000,
+              inTransaction: true,
+            },
+          ]);
+          expect(await endpointState()).toEqual(before);
+          expect(mail.sent).toEqual([]);
+          const kept = JSON.stringify([
+            logs.records,
+            await deliveryRow(),
+            await attemptsOf(),
+            enqueuedJobs(),
+          ]);
+          expect(kept).not.toContain(thrownText);
+        },
+      );
+
+      it("ends the delivery as failed on attempt 10", async () => {
+        await seedPendingDelivery({ attempts: 9 });
+        await removeDataKey();
+        const { fetch, calls } = fakeFetch(() => answer(204));
+
+        expect(await deliver(fetch, { attempt: 10 })).toBe("failed");
+
+        expect(calls).toEqual([]);
+        expect(await deliveryRow()).toMatchObject({
+          status: "failed",
+          attempts: 10,
+          nextAttemptAt: null,
+          lastError: "secret-unreadable",
+        });
+        expect(await attemptsOf()).toMatchObject([
+          { number: 10, error: "secret-unreadable" },
+        ]);
+        expect(await endpointState()).toMatchObject({
+          enabled: true,
+          consecutiveFailures: 0,
+          firstFailureAt: null,
+        });
+        expect(enqueuedJobs()).toEqual([]);
+      });
+    });
+
+    describe("an endpoint that changes during the call", () => {
+      const sendWhileChanged = async (
+        status: number,
+        change: Parameters<typeof changeEndpoint>[0],
+        attempt = 1,
+      ) => {
+        const slow = stalledFetch();
+        const running = deliver(slow.fetch, { attempt });
+        await slow.hasStarted;
+        await changeEndpoint(change);
+        slow.respond(answer(status));
+        return running;
+      };
+      const NEW_ADDRESS = { url: "https://new.example.com/in" };
+
+      it.each([
+        [
+          500,
           "retry-scheduled",
+          { status: "pending", attempts: 1, lastError: "http-status" },
+        ],
+        [
+          410,
+          "retry-scheduled",
+          { status: "pending", attempts: 1, lastError: "http-status" },
+        ],
+        [
+          204,
+          "succeeded",
+          { status: "succeeded", attempts: 1, lastError: null },
+        ],
+      ])(
+        "to a new address keeps the %i of the old one away from its health",
+        async (status, outcome, delivery) => {
+          await seedFailingEndpoint();
+          await seedWebhookDelivery({ id: OTHER_DELIVERY, sequence: 1 });
+
+          expect(await sendWhileChanged(status, NEW_ADDRESS)).toBe(outcome);
+
+          expect(await deliveryRow()).toMatchObject({
+            ...delivery,
+            lastStatusCode: status,
+            claimToken: null,
+          });
+          expect(await attemptsOf()).toMatchObject([
+            { number: 1, statusCode: status },
+          ]);
+          expect(await endpointState()).toMatchObject({
+            url: "https://new.example.com/in",
+            enabled: true,
+            disabledReason: null,
+            consecutiveFailures: 19,
+            firstFailureAt: new Date("2026-12-13T09:00:00.000Z"),
+            lastSuccessAt: new Date("2026-12-10T10:00:00.000Z"),
+          });
+          expect(await deliveryRow(OTHER_DELIVERY)).toMatchObject({
+            status: "pending",
+          });
+          expect(deliveredEvents()).toEqual([]);
+          expect(mail.sent).toEqual([]);
+        },
+      );
+
+      it("to a new address retries a 410 of the old one at the new one", async () => {
+        await seedPendingDelivery();
+        await sendWhileChanged(410, NEW_ADDRESS);
+
+        expect(enqueuedJobs()).toMatchObject([
+          {
+            payload: { deliveryId: DELIVERY, attempt: 2 },
+            jobKey: "0190a000-0000-7000-8000-00000000d001:2",
+            delayMs: 5000,
+            inTransaction: true,
+          },
+        ]);
+        expect(await deliveryRow()).toMatchObject({
+          nextAttemptAt: new Date("2026-12-19T10:00:10.000Z"),
+        });
+        const { fetch, calls } = fakeFetch(() => answer(204));
+        expect(await deliver(fetch, { attempt: 2 })).toBe("succeeded");
+        expect(calls.map(({ url }) => url)).toEqual([
+          "https://new.example.com/in",
+        ]);
+      });
+
+      it("to a new address ends the delivery as failed after a 410 on attempt 10", async () => {
+        await seedPendingDelivery({ attempts: 9 });
+
+        expect(await sendWhileChanged(410, NEW_ADDRESS, 10)).toBe("failed");
+
+        expect(await deliveryRow()).toMatchObject({
+          status: "failed",
+          attempts: 10,
+        });
+        expect(await endpointState()).toMatchObject({ enabled: true });
+        expect(enqueuedJobs()).toEqual([]);
+      });
+
+      it("only in its description still counts the answer", async () => {
+        await seedPendingDelivery();
+
+        expect(await sendWhileChanged(410, { description: "ERP 2" })).toBe(
+          "endpoint-disabled",
         );
 
         expect(await endpointState()).toMatchObject({
-          enabled: true,
-          disabledReason: null,
-          consecutiveFailures: 20,
+          enabled: false,
+          disabledReason: "gone",
+          consecutiveFailures: 1,
         });
-        expect(deliveredEvents()).toEqual([]);
-        expect(autoDisableAudits()).toEqual([]);
-        expect(mail.sent).toEqual([]);
       });
+    });
+
+    describe("the log of a finished job", () => {
+      const refusal = () => deliver(fakeFetch(() => answer(500)).fetch);
+
+      it.each<[string, number, () => Promise<unknown>]>([
+        [
+          "succeeded",
+          1,
+          async () => {
+            await seedPendingDelivery();
+            return deliver(fakeFetch(() => answer(204)).fetch);
+          },
+        ],
+        [
+          "retry-scheduled",
+          1,
+          async () => {
+            await seedPendingDelivery();
+            return refusal();
+          },
+        ],
+        [
+          "failed",
+          10,
+          async () => {
+            await seedPendingDelivery({ attempts: 9 });
+            return deliver(fakeFetch(() => answer(500)).fetch, {
+              attempt: 10,
+            });
+          },
+        ],
+        [
+          "endpoint-disabled",
+          1,
+          async () => {
+            await seedPendingDelivery();
+            return deliver(fakeFetch(() => answer(410)).fetch);
+          },
+        ],
+        [
+          "canceled",
+          1,
+          async () => {
+            await seedWebhookEndpoint({ enabled: false });
+            await seedWebhookEvent();
+            await seedWebhookDelivery();
+            return refusal();
+          },
+        ],
+        [
+          "deferred",
+          1,
+          async () => {
+            await seedPendingDelivery();
+            await seedLeases("2026-12-19T10:00:30.000Z", 5);
+            return refusal();
+          },
+        ],
+        [
+          "stale",
+          1,
+          async () => {
+            await seedPendingDelivery({ status: "succeeded" });
+            return refusal();
+          },
+        ],
+        [
+          "stale",
+          1,
+          async () => {
+            await seedPendingDelivery();
+            const controller = new AbortController();
+            const slow = stalledFetch();
+            const running = deliver(slow.fetch, { signal: controller.signal });
+            await slow.hasStarted;
+            controller.abort(new Error("webhooks.deliver timed out"));
+            slow.respond(answer(204));
+            return running;
+          },
+        ],
+      ])(
+        "names the outcome %s of attempt %i once, without the address",
+        async (outcome, attempt, run) => {
+          expect(await run()).toBe(outcome);
+
+          const finished = logs.records.filter(
+            ({ message }) => message === "webhook delivery finished",
+          );
+          expect(
+            finished.map(({ level, attributes }) => ({ level, attributes })),
+          ).toEqual([
+            {
+              level: "info",
+              attributes: {
+                deliveryId: "0190a000-0000-7000-8000-00000000d001",
+                attempt,
+                outcome,
+              },
+            },
+          ]);
+          expect(JSON.stringify(logs.records)).not.toContain(
+            "hooks.example.com",
+          );
+        },
+      );
     });
 
     describe("a job that must not send", () => {
@@ -1040,6 +1440,108 @@ export function describeDeliver(harness: DeliveryHarness): void {
 
         expect(await deliveryRow()).toEqual(before);
       });
+
+      it.each([
+        [1, 5000],
+        [5, 5000],
+        [6, 10_000],
+        [40, 40_000],
+        [1000, 300_000],
+      ])(
+        "with %i waiting deliveries defers for %i ms",
+        async (waiting, delayMs) => {
+          await seedPendingDelivery();
+          await seedLeases("2026-12-19T10:00:30.000Z", 5);
+          await seedWaiting(waiting - 1);
+
+          expect(await send()).toEqual({ outcome: "deferred", sent: 0 });
+
+          expect(enqueuedJobs()).toMatchObject([{ delayMs }]);
+        },
+      );
+
+      it("moves the next attempt and names the job by the grown delay", async () => {
+        await seedPendingDelivery();
+        await seedLeases("2026-12-19T10:00:30.000Z", 5);
+        await seedWaiting(5);
+
+        await send();
+
+        expect(await deliveryRow()).toMatchObject({
+          nextAttemptAt: new Date("2026-12-19T10:00:15.000Z"),
+        });
+        expect(enqueuedJobs()).toMatchObject([
+          {
+            jobKey:
+              "0190a000-0000-7000-8000-00000000d001:1:deferred:1797674415000",
+            delayMs: 10_000,
+          },
+        ]);
+      });
+
+      it.each([
+        ["shortest", 1, 0, 4500],
+        ["longest", 1, 1, 5500],
+        ["longest possible", 1000, 1, 330_000],
+      ])(
+        "spreads the deferral by 10 percent: the %s",
+        async (_label, waiting, drawn, delayMs) => {
+          await seedPendingDelivery();
+          await seedLeases("2026-12-19T10:00:30.000Z", 5);
+          await seedWaiting(waiting - 1);
+          const { fetch } = fakeFetch(() => answer(204));
+
+          expect(await deliver(fetch, { random: () => drawn })).toBe(
+            "deferred",
+          );
+
+          expect(enqueuedJobs()).toMatchObject([{ delayMs }]);
+        },
+      );
+
+      it.each<[string, number, Parameters<typeof seedWaiting>[1]]>([
+        [
+          "due in exactly 5 minutes",
+          10_000,
+          { nextAttemptAt: new Date("2026-12-19T10:05:05.000Z") },
+        ],
+        [
+          "due later than in 5 minutes",
+          5000,
+          { nextAttemptAt: new Date("2026-12-19T10:05:05.001Z") },
+        ],
+        [
+          "with an expired lease",
+          10_000,
+          { claimedUntil: new Date("2026-12-19T10:00:04.999Z") },
+        ],
+        [
+          "with a lease that ends now",
+          5000,
+          { claimedUntil: new Date("2026-12-19T10:00:05.000Z") },
+        ],
+        ["that is canceled", 5000, { status: "canceled" }],
+        ["that failed", 5000, { status: "failed" }],
+        ["that succeeded", 5000, { status: "succeeded" }],
+        [
+          "of another organization",
+          5000,
+          { organizationId: ORG_B, endpointId: ENDPOINT_C },
+        ],
+      ])(
+        "next to five waiting deliveries a sixth %s gives %i ms",
+        async (_label, delayMs, sixth) => {
+          await seedPendingDelivery();
+          await seedWebhookEndpoint({ id: ENDPOINT_C, organizationId: ORG_B });
+          await seedLeases("2026-12-19T10:00:30.000Z", 5);
+          await seedWaiting(4);
+          await seedWaiting(1, sixth);
+
+          expect(await send()).toEqual({ outcome: "deferred", sent: 0 });
+
+          expect(enqueuedJobs()).toMatchObject([{ delayMs }]);
+        },
+      );
 
       it("lets a fifth send through", async () => {
         await seedPendingDelivery();

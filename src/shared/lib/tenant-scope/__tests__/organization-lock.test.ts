@@ -166,6 +166,84 @@ describe("lockForOrganization", () => {
   });
 });
 
+describe("the statement that the raw SQL guard passes on", () => {
+  const LOCK_TEXT = "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))";
+
+  function lockOf(organizationId: string): Prisma.Sql {
+    return Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${"webhooks.send"}), hashtext(${organizationId}))`;
+  }
+
+  async function passedOn(args: unknown): Promise<unknown[]> {
+    const received: unknown[] = [];
+    await runInOrganizationScope("org-a", () =>
+      guardRawQuery("$executeRaw", args, async (statement) => {
+        received.push(statement);
+        return 1;
+      }),
+    );
+    return received;
+  }
+
+  function impostor(): unknown {
+    const { strings, values } = lockOf("org-a");
+    return { strings, values, text: "SELECT 1", sql: "SELECT 1" };
+  }
+
+  function redefinedText(): unknown {
+    return Object.defineProperty(lockOf("org-a"), "text", {
+      value: "SELECT 1",
+    });
+  }
+
+  it.each([
+    ["a plain object with its own text", impostor],
+    ["a statement whose text was redefined", redefinedText],
+    ["the exact statement", () => lockOf("org-a")],
+  ])("is the lock built by the guard for %s", async (_label, build) => {
+    const args = build();
+
+    const received = await passedOn(args);
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).not.toBe(args);
+    expect(received[0]).toBeInstanceOf(Prisma.Sql);
+    const statement = received[0] as Prisma.Sql;
+    expect(statement.text).toBe(LOCK_TEXT);
+    expect(statement.sql).toBe(
+      "SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))",
+    );
+    expect(statement.values).toEqual(["webhooks.send", "org-a"]);
+  });
+
+  it("does not follow a caller that changes its values after the check", async () => {
+    const args = lockOf("org-a");
+    const received: unknown[][] = [];
+
+    await runInOrganizationScope("org-a", () =>
+      guardRawQuery("$executeRaw", args, async (statement) => {
+        args.values[1] = "org-b";
+        received.push([...(statement as Prisma.Sql).values]);
+        return 1;
+      }),
+    );
+
+    expect(received).toEqual([["webhooks.send", "org-a"]]);
+  });
+
+  it("is the caller's own outside a job", async () => {
+    const statement = Prisma.sql`SELECT 1`;
+    const received: unknown[] = [];
+
+    await guardRawQuery("$executeRaw", statement, async (args) => {
+      received.push(args);
+      return 1;
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toBe(statement);
+  });
+});
+
 describe("raw SQL guard on near misses of the lock statement", () => {
   type FakeTransaction = ReturnType<typeof fakeTransaction>["tx"];
 

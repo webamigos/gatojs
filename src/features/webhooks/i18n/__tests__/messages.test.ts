@@ -53,11 +53,6 @@ const MESSAGES: [string, string, string][] = [
     "Delivery not found.",
   ],
   [
-    "errors.endpoint-disabled",
-    "Endpoint jest wyłączony.",
-    "The endpoint is disabled.",
-  ],
-  [
     "emails.endpoint-disabled.subject",
     "Webhook „{description}” został wyłączony",
     'Webhook "{description}" was disabled',
@@ -133,6 +128,26 @@ describe("webhooks messages", () => {
   });
 });
 
+describe("webhooks messages of a refused manual delivery", () => {
+  it("tell the user to enable a disabled endpoint first", () => {
+    expect(message("en", "errors.endpoint-disabled")).toMatch(
+      /enable the endpoint first/i,
+    );
+    expect(message("pl", "errors.endpoint-disabled")).toMatch(
+      /najpierw włącz endpoint/i,
+    );
+  });
+
+  it("name the limit of manual deliveries in both languages", () => {
+    const pl = message("pl", "errors.too-many-manual-deliveries");
+    const en = message("en", "errors.too-many-manual-deliveries");
+
+    expect(pl).toEqual(expect.stringMatching(/\S \S/));
+    expect(en).toEqual(expect.stringMatching(/\S \S/));
+    expect(pl).not.toBe(en);
+  });
+});
+
 describe("webhooks error codes", () => {
   it.each([
     "webhooks.invalid-url",
@@ -144,6 +159,7 @@ describe("webhooks error codes", () => {
     "webhooks.rotation-pending",
     "webhooks.delivery-not-found",
     "webhooks.endpoint-disabled",
+    "webhooks.too-many-manual-deliveries",
     "webhooks.failed",
   ])("contracts/error-codes.ts lists %s", (code) => {
     expect(WEBHOOKS_ERROR_CODES).toContain(code);

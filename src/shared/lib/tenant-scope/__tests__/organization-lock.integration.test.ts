@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import {
   lockForOrganization,
@@ -155,6 +156,25 @@ describe("lockForOrganization on Postgres", () => {
         );
       }),
     );
+  });
+
+  it("runs the lock itself for an object that carries other SQL", async () => {
+    const lock = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${NAME}), hashtext(${ORG_A}))`;
+    const impostor = {
+      strings: lock.strings,
+      values: lock.values,
+      sql: "SELECT ?::text, ?::text",
+      text: "SELECT $1::text, $2::text",
+    } as unknown as Prisma.Sql;
+
+    const locks = await prisma.$transaction(async (tx) => {
+      await inJob(ORG_A, async () => {
+        await tx.$executeRaw(impostor);
+      });
+      return advisoryLocks(true);
+    });
+
+    expect(locks).toBe(1);
   });
 
   it("locks nothing for another organization inside a job", async () => {

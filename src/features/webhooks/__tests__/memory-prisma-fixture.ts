@@ -132,8 +132,11 @@ const CASCADES: Record<string, readonly (readonly [string, string])[]> = {
 const tables = new Map<string, Row[]>();
 const locks = new Map<string, Promise<void>>();
 
+const DEFAULT_TRANSACTION_TIMEOUT_MS = 5_000;
+
 interface Transaction {
   open: boolean;
+  deadline: number;
   undo: (() => void)[];
   release: (() => void)[];
   held: Set<string>;
@@ -392,11 +395,11 @@ function projected(name: string, row: Row, args: Args): Row {
   return structuredClone(result);
 }
 
-function orderedBy(rows: Row[], orderBy: unknown): Row[] {
+function comparedBy(orderBy: unknown): (left: Row, right: Row) => number {
   const orders = asList(orderBy ?? []).flatMap((order) =>
     Object.entries(order as Row),
   );
-  return [...rows].sort((left, right) => {
+  return (left, right) => {
     for (const [field, direction] of orders) {
       const sort = isPlain(direction) ? direction.sort : direction;
       if (!isDeepStrictEqual(left[field], right[field])) {
@@ -409,7 +412,24 @@ function orderedBy(rows: Row[], orderBy: unknown): Row[] {
       }
     }
     return 0;
-  });
+  };
+}
+
+// WHY: Prisma looks the cursor up by its key alone, so a cursor outside the filter still
+// moves the start of the page; a fixture that ignored it would hide a missing check.
+function fromCursor(
+  name: string,
+  rows: Row[],
+  cursor: Row | undefined,
+  compare: (left: Row, right: Row) => number,
+): Row[] {
+  if (cursor === undefined) {
+    return rows;
+  }
+  const anchor = rowsOf(name).find((row) => matches(name, row, cursor));
+  return anchor === undefined
+    ? []
+    : rows.filter((row) => compare(row, anchor) >= 0);
 }
 
 function selected(name: string, rows: Row[], args: Args): Row[] {
@@ -420,23 +440,24 @@ function selected(name: string, rows: Row[], args: Args): Row[] {
   } = args as { skip?: number; take?: number } & {
     cursor?: Row;
   };
-  const found = orderedBy(
-    rows.filter((row) => matches(name, row, args.where)),
-    args.orderBy,
-  );
-  const start =
-    cursor === undefined
-      ? 0
-      : found.findIndex((row) => matches(name, row, cursor));
-  const from = start === -1 ? found.length : start;
-  return found.slice(
-    from + skip,
-    take === undefined ? undefined : from + skip + take,
+  const compare = comparedBy(args.orderBy);
+  const found = rows
+    .filter((row) => matches(name, row, args.where))
+    .sort(compare);
+  return fromCursor(name, found, cursor, compare).slice(
+    skip,
+    take === undefined ? undefined : skip + take,
   );
 }
 
-function openTransaction(): Transaction {
-  return { open: true, undo: [], release: [], held: new Set() };
+function openTransaction(timeout: number): Transaction {
+  return {
+    open: true,
+    deadline: Date.now() + timeout,
+    undo: [],
+    release: [],
+    held: new Set(),
+  };
 }
 
 function insert(name: string, data: unknown, tx?: Transaction): Row {
@@ -633,6 +654,9 @@ function assertOpen(tx?: Transaction): void {
   if (tx !== undefined && !tx.open) {
     throw new Error("memory prisma: the transaction is already closed");
   }
+  if (tx !== undefined && Date.now() > tx.deadline) {
+    throw knownError("Transaction already closed: it timed out", "P2028");
+  }
 }
 
 async function lock(key: string, tx?: Transaction): Promise<void> {
@@ -707,13 +731,16 @@ function clientFor(tx?: Transaction): Record<string, unknown> {
 
 async function transaction(
   work: ((client: unknown) => Promise<unknown>) | Promise<unknown>[],
+  { timeout = DEFAULT_TRANSACTION_TIMEOUT_MS }: { timeout?: number } = {},
 ): Promise<unknown> {
   if (Array.isArray(work)) {
     return Promise.all(work);
   }
-  const tx = openTransaction();
+  const tx = openTransaction(timeout);
   try {
-    return await work(clientFor(tx));
+    const result = await work(clientFor(tx));
+    assertOpen(tx);
+    return result;
   } catch (error) {
     tx.undo.reverse().forEach((undo) => undo());
     throw error;

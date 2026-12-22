@@ -16,7 +16,11 @@ import { prisma } from "@/shared/lib/prisma";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { createUser } from "@/test/integration/database";
 import { sealSecret } from "../services/endpoint-secret";
-import { queueProbe, recordEnqueue } from "./queue-probe-fixture";
+import {
+  queueProbe,
+  recordEnqueue,
+  type QueuedJob,
+} from "./queue-probe-fixture";
 import { webhooksProbe } from "./webhooks-registry-fixture";
 import { currentSession, type World } from "./webhooks-world-fixture";
 
@@ -180,17 +184,34 @@ export async function deliveriesOf(organizationId: string) {
   return prisma.webhookDelivery.findMany({ where: { organizationId } });
 }
 
+const MAIL_JOB = "jobs.send-mail";
+
+function isInTransaction({ options }: QueuedJob): boolean {
+  return options.tx !== undefined && options.tx !== prisma;
+}
+
 export function enqueuedJobs() {
-  return queueProbe.enqueued.map(
-    ({ organizationId, name, payload, options }) => ({
-      organizationId,
-      name,
-      payload,
-      jobKey: options.jobKey,
-      delayMs: options.delayMs ?? 0,
-      inTransaction: options.tx !== undefined && options.tx !== prisma,
-    }),
-  );
+  return queueProbe.enqueued
+    .filter(({ name }) => name !== MAIL_JOB)
+    .map((job) => ({
+      organizationId: job.organizationId,
+      name: job.name,
+      payload: job.payload,
+      jobKey: job.options.jobKey,
+      delayMs: job.options.delayMs ?? 0,
+      inTransaction: isInTransaction(job),
+    }));
+}
+
+export function enqueuedMails() {
+  return queueProbe.enqueued
+    .filter(({ name }) => name === MAIL_JOB)
+    .map((job) => ({
+      organizationId: job.organizationId,
+      to: (job.payload as { to: string }).to,
+      inTransaction: isInTransaction(job),
+    }))
+    .sort((left, right) => left.to.localeCompare(right.to));
 }
 
 export function organizationContext(

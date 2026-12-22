@@ -275,6 +275,130 @@ describe("logConcurrencyPlan", () => {
   });
 });
 
+describe("planWorkerConcurrency with declared database connections", () => {
+  const DELIVER = "webhooks.deliver";
+  const idle = { concurrency: 10, dbConnections: 2 };
+
+  it("keeps the slots of a job that holds few connections and shares the rest", () => {
+    const { budget, jobs } = planWorkerConcurrency({
+      poolMax: 10,
+      jobs: { [DELIVER]: idle, a: 5, b: 5 },
+    });
+
+    expect(budget).toBe(8);
+    expect(jobs).toStrictEqual({
+      "webhooks.deliver": { requested: 10, effective: 10 },
+      a: { requested: 5, effective: 3 },
+      b: { requested: 5, effective: 3 },
+    });
+  });
+
+  it("clamps the same job without the declaration", () => {
+    expect(
+      planWorkerConcurrency({
+        poolMax: 10,
+        jobs: { [DELIVER]: 10, a: 5, b: 5 },
+      }).jobs,
+    ).toStrictEqual({
+      "webhooks.deliver": { requested: 10, effective: 4 },
+      a: { requested: 5, effective: 2 },
+      b: { requested: 5, effective: 2 },
+    });
+  });
+
+  it("clamps nobody when the counted connections fit the pool", () => {
+    const { clamped, jobs } = planWorkerConcurrency({
+      poolMax: 14,
+      jobs: { [DELIVER]: idle, a: 5, b: 5 },
+    });
+
+    expect(clamped).toBe(false);
+    expect(jobs).toStrictEqual({
+      "webhooks.deliver": { requested: 10, effective: 10 },
+      a: { requested: 5, effective: 5 },
+      b: { requested: 5, effective: 5 },
+    });
+  });
+
+  it("clamps the others when one counted connection is missing", () => {
+    const { clamped, jobs } = planWorkerConcurrency({
+      poolMax: 13,
+      jobs: { [DELIVER]: idle, a: 5, b: 5 },
+    });
+
+    expect(clamped).toBe(true);
+    expect(jobs).toStrictEqual({
+      "webhooks.deliver": { requested: 10, effective: 10 },
+      a: { requested: 5, effective: 4 },
+      b: { requested: 5, effective: 4 },
+    });
+  });
+
+  it("counts the connections of every declaring job", () => {
+    expect(
+      planWorkerConcurrency({
+        poolMax: 10,
+        jobs: {
+          a: 5,
+          x: idle,
+          b: 5,
+          y: { concurrency: 4, dbConnections: 1 },
+        },
+      }).jobs,
+    ).toStrictEqual({
+      a: { requested: 5, effective: 2 },
+      x: { requested: 10, effective: 10 },
+      b: { requested: 5, effective: 2 },
+      y: { requested: 4, effective: 4 },
+    });
+  });
+
+  it("leaves the others one slot when the declared connections take the pool", () => {
+    expect(
+      planWorkerConcurrency({ poolMax: 3, jobs: { [DELIVER]: idle, a: 5 } })
+        .jobs,
+    ).toStrictEqual({
+      "webhooks.deliver": { requested: 10, effective: 10 },
+      a: { requested: 5, effective: 1 },
+    });
+  });
+
+  it("plans a job that is alone in the worker", () => {
+    expect(
+      planWorkerConcurrency({ poolMax: 3, jobs: { [DELIVER]: idle } }).jobs,
+    ).toStrictEqual({ "webhooks.deliver": { requested: 10, effective: 10 } });
+  });
+
+  test.prop([
+    fc.integer({ min: 3, max: 100 }),
+    fc.integer({ min: 1, max: 20 }),
+    fc.array(fc.integer({ min: 1, max: 20 }), { minLength: 1, maxLength: 12 }),
+  ])(
+    "never takes a slot from a declaring job or the last slot from another one",
+    (poolMax, concurrency, others) => {
+      const { jobs } = planWorkerConcurrency({
+        poolMax,
+        jobs: {
+          [DELIVER]: { concurrency, dbConnections: 1 },
+          ...Object.fromEntries(
+            others.map((requested, index) => [`job-${index}`, requested]),
+          ),
+        },
+      });
+
+      expect(jobs[DELIVER]?.effective).toBe(concurrency);
+      expect(
+        Object.values(jobs).every(
+          ({ requested, effective }) =>
+            Number.isInteger(effective) &&
+            effective >= 1 &&
+            effective <= requested,
+        ),
+      ).toBe(true);
+    },
+  );
+});
+
 describe("planWorkerConcurrency for the seven queues of the built-in jobs modules", () => {
   const sevenJobs = {
     a: 5,
