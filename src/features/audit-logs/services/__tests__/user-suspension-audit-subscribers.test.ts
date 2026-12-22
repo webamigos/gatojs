@@ -24,9 +24,11 @@ describe("registered subscribers of the user-scoped admin events", () => {
   });
 
   it("the generated registry keeps the audit-logs subscriber of an organization event", () => {
-    expect(subscriberIds("users.invited")).toEqual([
-      "audit-logs.member-invited",
-    ]);
+    expect(
+      subscriberIds("users.invited").filter((id) =>
+        id.startsWith("audit-logs."),
+      ),
+    ).toEqual(["audit-logs.member-invited"]);
   });
 });
 

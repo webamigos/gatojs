@@ -13,6 +13,10 @@ vi.mock("@/gato.config", () => ({
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../../..");
 const hasGatoModules = fs.existsSync(path.join(repoRoot, "gato/modules"));
+function isInstalled(key: string): boolean {
+  return fs.existsSync(path.join(repoRoot, "src/features", key, "module.ts"));
+}
+
 const hasOptionalModules = [
   "api-keys",
   "audit-logs",
@@ -20,10 +24,8 @@ const hasOptionalModules = [
   "jobs",
   "legal",
   "uploads",
-  "webhooks",
-].every((key) =>
-  fs.existsSync(path.join(repoRoot, "src/features", key, "module.ts")),
-);
+].every(isInstalled);
+const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 
 describe.skipIf(!hasGatoModules || !hasOptionalModules)(
   "generated registries with api-keys and audit-logs disabled in the config",
@@ -44,7 +46,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "mail-ses",
         "storage",
         "uploads",
-        "webhooks",
+        ...webhooksWhenInstalled,
       ]);
     });
 
@@ -64,7 +66,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "mail-ses",
         "storage",
         "uploads",
-        "webhooks",
+        ...webhooksWhenInstalled,
       ]);
     });
 
@@ -80,7 +82,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "jobs",
         "legal",
         "uploads",
-        "webhooks",
+        ...webhooksWhenInstalled,
       ];
       expect(moduleMessages.pl.map((loader) => loader.key)).toEqual(expected);
       expect(moduleMessages.en.map((loader) => loader.key)).toEqual(expected);
@@ -92,33 +94,26 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
       expect(auditSinks).toEqual([]);
     });
 
-    it("moduleEnvSchemas holds only the devtools, encryption, jobs, mail-resend, mail-ses and storage schemas", async () => {
+    it("moduleEnvSchemas holds the schemas of the enabled modules in order and not the one of api-keys", async () => {
       const { moduleEnvSchemas } = await import("@/modules.generated");
-      const { envSchema: devtoolsEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/devtools/env");
-      const { envSchema: encryptionEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/encryption/env");
-      const { envSchema: jobsEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/jobs/env");
-      const { envSchema: mailResendEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/mail-resend/env");
-      const { envSchema: mailSesEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/mail-ses/env");
-      const { envSchema: storageEnvSchema } = await vi.importActual<{
-        envSchema: unknown;
-      }>("@/features/storage/env");
-      expect(moduleEnvSchemas).toHaveLength(6);
-      expect(moduleEnvSchemas[0]).toBe(devtoolsEnvSchema);
-      expect(moduleEnvSchemas[1]).toBe(encryptionEnvSchema);
-      expect(moduleEnvSchemas[2]).toBe(jobsEnvSchema);
-      expect(moduleEnvSchemas[3]).toBe(mailResendEnvSchema);
-      expect(moduleEnvSchemas[4]).toBe(mailSesEnvSchema);
-      expect(moduleEnvSchemas[5]).toBe(storageEnvSchema);
+      const schemaOf = async (key: string): Promise<unknown> =>
+        (await vi.importActual<{ envSchema: unknown }>(`@/features/${key}/env`))
+          .envSchema;
+      const enabled = [
+        await schemaOf("devtools"),
+        await schemaOf("encryption"),
+        await schemaOf("jobs"),
+        await schemaOf("mail-resend"),
+        await schemaOf("mail-ses"),
+        await schemaOf("storage"),
+      ];
+      const registered: readonly unknown[] = moduleEnvSchemas;
+
+      expect(enabled.map((schema) => registered.indexOf(schema))).toEqual([
+        0, 1, 2, 3, 4, 5,
+      ]);
+      expect(registered).not.toContain(await schemaOf("api-keys"));
+      expect(registered).toHaveLength(6 + webhooksWhenInstalled.length);
     });
 
     it("moduleSubscribers has no entry of a disabled module", async () => {
