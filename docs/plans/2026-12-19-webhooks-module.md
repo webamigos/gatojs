@@ -89,20 +89,21 @@ User-visible messages are i18n keys in `src/features/webhooks/i18n/{en,pl}.json`
 
 ## Task table
 
-| Task | Title                                                       | Branch                            | Depends on     | Who                        | Model  | Estimate |
-| ---- | ----------------------------------------------------------- | --------------------------------- | -------------- | -------------------------- | ------ | -------- |
-| T0   | Every data-changing command declares and emits an event     | `feat/webhooks-t0-command-events` | none           | senior                     | opus   | 2 days   |
-| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`       | none           | senior                     | opus   | 0.5 day  |
-| T2   | Outbound guard and `security.outbound`                      | `feat/webhooks-t2-outbound`       | none           | senior                     | opus   | 2 days   |
-| T3   | Signing and retry helpers                                   | `feat/webhooks-t3-signing`        | none           | senior with junior pairing | opus   | 1 day    |
-| T4   | `webhook` flag in the extension point catalog               | `feat/webhooks-t4-catalog`        | T0             | senior                     | opus   | 1 day    |
-| T5   | Payload contract snapshot and comparator                    | `feat/webhooks-t5-schemas`        | T4             | senior                     | opus   | 1.5 days |
-| T6   | Module, data model, endpoint commands and queries           | `feat/webhooks-t6-module`         | T0, T2, T3, T4 | senior                     | opus   | 2.5 days |
-| T7   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t7-delivery`       | T1, T2, T3, T6 | senior                     | opus   | 4 days   |
-| T8   | Webhooks pages                                              | `feat/webhooks-t8-ui`             | T6, T7         | junior with senior review  | sonnet | 2 days   |
-| T9   | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t9-adr`            | T7             | junior                     | sonnet | 1 day    |
-| T10  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t10-release`      | T0 to T9       | junior with senior review  | sonnet | 0.5 day  |
-| T11  | gatojs-docs and gatojs-website                              | (other repositories)              | T10 merged     | junior                     | sonnet | 1 day    |
+| Task | Title                                                       | Branch                                  | Depends on     | Who                        | Model  | Estimate |
+| ---- | ----------------------------------------------------------- | --------------------------------------- | -------------- | -------------------------- | ------ | -------- |
+| T0   | Every data-changing command declares and emits an event     | `feat/webhooks-t0-command-events`       | none           | senior                     | opus   | 2 days   |
+| T1   | Event id and `occurredAt` on every event                    | `feat/webhooks-t1-event-id`             | none           | senior                     | opus   | 0.5 day  |
+| T2   | Outbound guard and `security.outbound`                      | `feat/webhooks-t2-outbound`             | none           | senior                     | opus   | 2 days   |
+| T3   | Signing and retry helpers                                   | `feat/webhooks-t3-signing`              | none           | senior with junior pairing | opus   | 1 day    |
+| T4   | `webhook` flag in the extension point catalog               | `feat/webhooks-t4-catalog`              | T0             | senior                     | opus   | 1 day    |
+| T5   | Payload contract snapshot and comparator                    | `feat/webhooks-t5-schemas`              | T4             | senior                     | opus   | 1.5 days |
+| T6   | Module, data model, endpoint commands and queries           | `feat/webhooks-t6-module`               | T0, T2, T3, T4 | senior                     | opus   | 2.5 days |
+| T6c  | A module that needs a disabled module stops the start       | `feat/webhooks-t6c-module-requirements` | none           | mid                        | opus   | 0.5 day  |
+| T7   | Delivery pipeline, auto-disable, resend and test            | `feat/webhooks-t7-delivery`             | T1, T2, T3, T6 | senior                     | opus   | 4 days   |
+| T8   | Webhooks pages                                              | `feat/webhooks-t8-ui`                   | T6, T7         | junior with senior review  | sonnet | 2 days   |
+| T9   | ADR-106, amendments, AGENTS.md, skills                      | `docs/webhooks-t9-adr`                  | T7             | junior                     | sonnet | 1 day    |
+| T10  | Versions, `gatoFormat`, release note, reviews, PR to `main` | `chore/webhooks-t10-release`            | T0 to T9       | junior with senior review  | sonnet | 0.5 day  |
+| T11  | gatojs-docs and gatojs-website                              | (other repositories)                    | T10 merged     | junior                     | sonnet | 1 day    |
 
 Total: about 19 working days for one developer with review (the transactional emit, 1.5 days, moved to the user events plan; T7 grew by half a day for the stalled-delivery recovery, the atomic claim and the fan-out recovery; T0, 2 days, added on 2026-12-19); with two lanes about 13. Critical path: T0, T4, T6, T7, T8, T10 (about 12 days).
 
@@ -495,6 +496,37 @@ Done when: behaviors pass (8, 4 and 14 as integration tests, 8 on two organizati
 How to verify yourself: `npm run test:integration -- webhooks`; `npm run gato -- generate`; in `npm run dev`, call the create command from a test page or the T8 UI once it lands.
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
+
+## T6c. A module that needs a disabled module stops the start
+
+**Branch:** `feat/webhooks-t6c-module-requirements` · Depends on: none (used by T7) · Status: todo · Who: mid · Estimate: 0.5 day
+
+Why: `src/gato.config.ts` can disable a module that another one needs. With `encryption` off, `webhooks.create-endpoint` fails with a general error; with `jobs` off, endpoints are saved and nothing is ever delivered. The manifest's `requires` is checked only when a module is installed. The same gap exists today between `uploads` and `storage`.
+
+Seams:
+
+- `src/shared/lib/modules/define-module.ts`: `ModuleDef.requires?: readonly string[]` (module keys).
+- `src/shared/lib/modules/gato-config.ts`: `gatoConfigProblems` reports every enabled module whose requirement is disabled. A requirement that is not installed at all stays the CLI's job.
+- `src/features/uploads/module.ts`: `requires: ["storage"]`; `src/features/webhooks/module.ts`: `requires: ["jobs", "encryption"]` (added when T6 is merged into the integration branch).
+- An architecture test: `requires` in each `module.ts` equals `requires` in `gato/modules/<name>.json`, in both directions, so the two lists can't drift. It reads `gato/`, so it lives in `scripts/gato/__tests__/`.
+
+### Behaviors
+
+1. Modules `a` (`requires: ["b"]`) and `b`, config `{ modules: { b: { enabled: false } } }` -> `["modules.b: a needs this module; enable b or disable a"]`.
+2. Both disabled -> `[]`. Only `a` disabled -> `[]`. Nothing disabled -> `[]`. `b: { enabled: true }` -> `[]`.
+3. `a` and `c` both require disabled `b` -> two problems, in registry order (`a`, then `c`). `a` requires disabled `b` and disabled `d` -> two problems, in the order of `requires`.
+4. A chain `a` -> `b` -> `c` with only `c` disabled -> one problem, for `b`.
+5. `a` requires `x`, which is not in the registry -> `[]`.
+6. The app start (`applyGatoConfig`) with the config of behavior 1 throws with that text, like every other config problem.
+7. The shipped registry with `{ modules: { storage: { enabled: false } } }` -> `["modules.storage: uploads needs this module; enable storage or disable uploads"]` (a test in `scripts/gato/__tests__/`, since `uploads` is optional).
+
+### Mutations to kill
+
+- The check for the requiring module being enabled removed -> 2. Only the first requirement or the first module reported -> 3. The architecture comparison made one-directional -> its own fixture test.
+
+The release note (T10) says that a project with `uploads` on and `storage` off no longer starts, and how to fix the config.
+
+Gates: `npm run verify`, mutations of the touched files.
 
 ## T7. Delivery pipeline, auto-disable, resend and test
 
