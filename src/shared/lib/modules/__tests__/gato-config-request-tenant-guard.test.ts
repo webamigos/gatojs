@@ -12,7 +12,7 @@ import {
   securityProblems,
 } from "../gato-config-security";
 
-function forcedMode(mode: string): GatoConfig {
+function forcedMode(mode: string | null): GatoConfig {
   return { security: { requestTenantGuard: mode } } as unknown as GatoConfig;
 }
 
@@ -48,6 +48,10 @@ describe("requestTenantGuardOf", () => {
     },
   );
 
+  it("is error for null", () => {
+    expect(requestTenantGuardOf(forcedMode(null))).toBe("error");
+  });
+
   test.prop([fc.string().filter((mode) => mode !== "warn")])(
     "is never warn for another string",
     (mode) => {
@@ -60,6 +64,12 @@ describe("securityProblems: requestTenantGuard", () => {
   it("reports a wrong value", () => {
     expect(securityProblems(forcedMode("strict"))).toEqual([
       'security.requestTenantGuard: must be "warn" or "error": strict',
+    ]);
+  });
+
+  it("reports null", () => {
+    expect(securityProblems(forcedMode(null))).toEqual([
+      'security.requestTenantGuard: must be "warn" or "error": null',
     ]);
   });
 

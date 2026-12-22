@@ -28,6 +28,9 @@ function clientWithoutDatabase(errorFormat: "colorless" | "minimal") {
             return [];
           },
         },
+        async $queryRaw() {
+          return [];
+        },
       },
     });
 }
@@ -60,6 +63,30 @@ describe("the call site in the warning of a real Prisma client", () => {
           callSite: expect.stringMatching(
             /\/request-guard-call-site\.test\.ts:\d+$/,
           ),
+        },
+      ],
+    ]);
+  });
+
+  it("is null for raw SQL, whose recorded location is inside Node", async () => {
+    const client = clientWithoutDatabase("colorless");
+
+    await expect(
+      runInRequestOrganization(
+        { organizationId: "org-a" },
+        () => client.$queryRaw`SELECT 1`,
+      ),
+    ).resolves.toEqual([]);
+
+    expect(mockLogger.warn.mock.calls).toEqual([
+      [
+        "[TENANT] Query outside the organization of the request",
+        {
+          code: "TENANT_GUARD_WARNING",
+          model: "$raw",
+          operation: "$queryRaw",
+          rule: "raw-query-in-request",
+          callSite: null,
         },
       ],
     ]);

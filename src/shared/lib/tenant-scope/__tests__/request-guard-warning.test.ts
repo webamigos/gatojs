@@ -193,6 +193,14 @@ describe("readCallSite", () => {
       paramsWith(() => ({ fileName: "/app/src/x.ts", lineNumber: null })),
     ],
     [
+      "a location inside Node",
+      paramsWith(() => ({
+        fileName: "node:internal/process/task_queues",
+        lineNumber: 103,
+        columnNumber: 5,
+      })),
+    ],
+    [
       "getLocation that throws",
       paramsWith(() => {
         throw new Error("no stack");
