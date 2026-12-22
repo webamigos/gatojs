@@ -20,12 +20,12 @@ const releaseNote = (): string =>
   fs.readFileSync(path.join(repoRoot, releaseNotePath), "utf8");
 
 describe("the versions of the custom organization roles release", () => {
-  it("has core at 0.79.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.79.1");
+  it("has core at 0.79.2", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.79.2");
   });
 
-  it("records core 0.79.1 in the repository's state", () => {
-    expect(moduleVersions().core.version).toBe("0.79.1");
+  it("records core 0.79.2 in the repository's state", () => {
+    expect(moduleVersions().core.version).toBe("0.79.2");
   });
 
   it("has gato-cli at 0.39.0", () => {
@@ -51,11 +51,11 @@ describe("the versions of the custom organization roles release", () => {
 
   it("leaves the other modules on their versions", () => {
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
-    expect(json("gato/modules/jobs.json").version).toBe("0.14.1");
+    expect(json("gato/modules/jobs.json").version).toBe("0.14.2");
     expect(json("gato/modules/api-keys.json").version).toBe("0.9.1");
-    expect(json("gato/modules/uploads.json").version).toBe("0.11.1");
+    expect(json("gato/modules/uploads.json").version).toBe("0.11.2");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.10.0");
-    expect(json("gato/modules/mail-ses.json").version).toBe("0.1.0");
+    expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
   });
 });
 

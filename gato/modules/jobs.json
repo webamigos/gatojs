@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requiresCore": ">=0.79.0",
   "requires": [],
@@ -16,10 +16,10 @@
   "dependencies": {
     "@bull-board/api": "9.14.0",
     "@bull-board/express": "9.14.0",
-    "bullmq": "6.7.14",
+    "bullmq": "6.7.16",
     "cron-parser": "5.10.7",
     "express": "5.3.0",
-    "ioredis": "6.1.1"
+    "ioredis": "6.2.0"
   },
   "scripts": {
     "worker:dev": "tsx src/features/jobs/worker/build.ts --dev",

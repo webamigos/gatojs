@@ -1,6 +1,6 @@
 {
   "name": "uploads",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Organization files on disk or in S3 storage",
   "requiresCore": ">=0.79.0",
   "requires": ["storage"],
@@ -10,7 +10,7 @@
     "src/app/api/uploads/**"
   ],
   "dependencies": {
-    "file-type": "^22.3.0",
+    "file-type": "^22.4.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {},
