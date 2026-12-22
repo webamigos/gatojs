@@ -63,7 +63,7 @@ vi.mock(
 );
 
 import { prisma } from "@/shared/lib/prisma";
-import { resetMemoryPrisma } from "@/features/webhooks/__tests__/memory-prisma-fixture";
+import { memoryHarness } from "@/features/webhooks/__tests__/memory-prisma-fixture";
 import {
   currentSession,
   seedWorld,
@@ -112,7 +112,7 @@ async function seedDelivery(fields: {
 
 beforeEach(async () => {
   resetWebhooksUi();
-  resetMemoryPrisma();
+  await memoryHarness.reset();
   currentSession.value = null;
   world = await seedWorld();
   await seedPageEndpoint(world.orgA.id, ENDPOINT_A, "ERP of A");

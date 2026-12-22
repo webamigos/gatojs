@@ -62,7 +62,7 @@ vi.mock(
     ).deliveryCommands,
 );
 
-import { resetMemoryPrisma } from "@/features/webhooks/__tests__/memory-prisma-fixture";
+import { memoryHarness } from "@/features/webhooks/__tests__/memory-prisma-fixture";
 import {
   currentSession,
   seedWorld,
@@ -90,7 +90,7 @@ async function openPage() {
 
 beforeEach(async () => {
   resetWebhooksUi();
-  resetMemoryPrisma();
+  await memoryHarness.reset();
   currentSession.value = null;
   world = await seedWorld();
 });

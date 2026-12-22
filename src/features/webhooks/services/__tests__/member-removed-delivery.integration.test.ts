@@ -49,11 +49,7 @@ vi.mock("@/shared/lib/auth", async () => {
 
 import { removeUserCommand } from "@/features/users/services/commands/remove-user-command";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  createOrganization,
-  createUser,
-  resetDatabase,
-} from "@/test/integration/database";
+import { createOrganization, createUser } from "@/test/integration/database";
 import {
   answer,
   asOrganizationJob,
@@ -68,6 +64,7 @@ import {
   resetDeliveryWorld,
   seedWebhookEndpoint,
 } from "../../__tests__/delivery-world-fixture";
+import { postgresHarness } from "../../__tests__/postgres-harness-fixture";
 import { signInAs } from "../../__tests__/webhooks-world-fixture";
 import { deliverWebhook } from "../deliver";
 import { fanOutWebhookEvent } from "../fan-out";
@@ -112,7 +109,7 @@ async function runDeliveries() {
 }
 
 beforeEach(async () => {
-  await resetDeliveryWorld({ store: "Postgres", reset: resetDatabase });
+  await resetDeliveryWorld(postgresHarness);
   const admin = await createUser({ email: "admin@c.example", role: "admin" });
   u = await createUser({ email: "u@both.example" });
   orgC = await createOrganization({
