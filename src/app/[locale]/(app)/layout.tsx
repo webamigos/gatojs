@@ -76,6 +76,13 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
               accessContext={accessContext}
               userName={user.name}
               userEmail={user.email}
+              organizationSwitcher={
+                <OrgSwitcher
+                  organizations={switchableOrganizations}
+                  activeOrganizationId={orgContext.organizationId}
+                  canCreateOrganization={multiOrg}
+                />
+              }
               footer={
                 <Slot
                   id="app.sidebar.footer"
@@ -87,19 +94,15 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
             <div className="flex min-w-0 flex-1 flex-col">
               <MobileHeader />
               <main className="flex-1 space-y-4 p-4 md:p-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <OrgSwitcher
-                    organizations={switchableOrganizations}
-                    activeOrganizationId={orgContext.organizationId}
-                    canCreateOrganization={multiOrg}
+                <div
+                  data-slot="app-header-actions"
+                  className="flex flex-wrap items-center justify-end gap-2 empty:hidden"
+                >
+                  <Slot
+                    id="app.header.actions"
+                    context={{ organizationId: orgContext.organizationId }}
+                    viewer={accessContext}
                   />
-                  <div className="ml-auto flex items-center gap-2">
-                    <Slot
-                      id="app.header.actions"
-                      context={{ organizationId: orgContext.organizationId }}
-                      viewer={accessContext}
-                    />
-                  </div>
                 </div>
                 {children}
               </main>

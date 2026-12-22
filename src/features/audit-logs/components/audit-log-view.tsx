@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
+import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,6 +16,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
+import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { clientModules } from "@/modules.client.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -133,6 +135,9 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
       params.delete("page");
     });
   }
+
+  const [columnVisibility, setColumnVisibility] =
+    useColumnVisibility("audit-log");
 
   const columns = useMemo(
     (): ColumnDef<AuditLogRow>[] => [
@@ -259,6 +264,16 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
                 {tc("clear-filters")}
               </Button>
             )}
+            {result.items.length > 0 && (
+              <div className="ml-auto">
+                <DataTableColumnVisibility
+                  columns={columns}
+                  visibility={columnVisibility}
+                  onVisibilityChange={setColumnVisibility}
+                  size="default"
+                />
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -278,7 +293,8 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
                 onSortingChange={handleSortingChange}
                 enableMultiSort={false}
                 emptyMessage={t("no-results")}
-                storageKey="audit-log"
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
                 renderSubRow={renderChangeDetails}
               />
             </CardContent>

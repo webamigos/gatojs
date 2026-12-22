@@ -4,7 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { Plus, Webhook } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
+import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { PageHeader } from "@/shared/components/page-header";
 import type {
   WebhookEndpointRow,
@@ -29,6 +32,7 @@ export function WebhookEndpointsTable({
   const addButton = useRef<HTMLButtonElement>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
+  const [columnVisibility, setColumnVisibility] = useColumnVisibility();
   const columns = useMemo(() => buildEndpointColumns(t), [t]);
 
   return (
@@ -37,14 +41,24 @@ export function WebhookEndpointsTable({
         title={t("title")}
         description={t("description")}
         actions={
-          <Button
-            ref={addButton}
-            onClick={() => setFormOpen(true)}
-            disabled={impersonating}
-          >
-            <Plus aria-hidden="true" />
-            {t("add")}
-          </Button>
+          <>
+            {endpoints.length > 0 && (
+              <DataTableColumnVisibility
+                columns={columns}
+                visibility={columnVisibility}
+                onVisibilityChange={setColumnVisibility}
+                size="default"
+              />
+            )}
+            <Button
+              ref={addButton}
+              onClick={() => setFormOpen(true)}
+              disabled={impersonating}
+            >
+              <Plus aria-hidden="true" />
+              {t("add")}
+            </Button>
+          </>
         }
       />
 
@@ -58,11 +72,17 @@ export function WebhookEndpointsTable({
           {t("empty")}
         </div>
       ) : (
-        <DataTable
-          columns={columns}
-          data={endpoints}
-          getRowId={({ id }) => id}
-        />
+        <Card className="py-0">
+          <CardContent className="p-0">
+            <DataTable
+              columns={columns}
+              data={endpoints}
+              getRowId={({ id }) => id}
+              columnVisibility={columnVisibility}
+              onColumnVisibilityChange={setColumnVisibility}
+            />
+          </CardContent>
+        </Card>
       )}
 
       <CreateEndpointDialog

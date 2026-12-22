@@ -31,6 +31,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { initials } from "@/shared/lib/initials";
 import { cn } from "@/shared/lib/utils";
 
 interface SidebarContextType {
@@ -93,15 +94,7 @@ interface AppSidebarProps {
   userName: string;
   userEmail: string;
   footer?: ReactNode;
-}
-
-function userInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
+  organizationSwitcher?: ReactNode;
 }
 
 export function AppSidebar({
@@ -109,6 +102,7 @@ export function AppSidebar({
   userName,
   userEmail,
   footer,
+  organizationSwitcher,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -185,6 +179,10 @@ export function AppSidebar({
         </Button>
       </div>
 
+      {organizationSwitcher !== undefined && (
+        <div className="mb-4 empty:hidden">{organizationSwitcher}</div>
+      )}
+
       <nav className="flex-1 space-y-1">
         {entries.map((entry) => {
           const label = t(entry.labelPath);
@@ -225,7 +223,7 @@ export function AppSidebar({
           title={collapsed ? displayName : undefined}
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground">
-            {userInitials(displayName)}
+            {initials(displayName)}
           </span>
           {!collapsed && (
             <>

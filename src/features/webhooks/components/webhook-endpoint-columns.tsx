@@ -52,28 +52,33 @@ export function buildEndpointColumns(
     {
       accessorKey: "description",
       header: t("field-description"),
+      meta: { label: t("field-description") },
       cell: DescriptionCell,
     },
     {
       id: "status",
       header: t("column-status"),
+      meta: { label: t("column-status") },
       accessorFn: (endpoint) => t(endpointStatusLabel(endpoint).labelKey),
       cell: StatusCell,
     },
     {
       id: "host",
       header: t("column-host"),
+      meta: { label: t("column-host") },
       accessorFn: hostOf,
       cell: HostCell,
     },
     {
       id: "events",
       header: t("field-events"),
+      meta: { label: t("field-events") },
       accessorFn: ({ events }) => events.length,
     },
     {
       accessorKey: "lastSuccessAt",
       header: t("column-last-delivered"),
+      meta: { label: t("column-last-delivered") },
       cell: ({ row: { original } }) =>
         original.lastSuccessAt ? (
           <OrganizationTime date={original.lastSuccessAt} />

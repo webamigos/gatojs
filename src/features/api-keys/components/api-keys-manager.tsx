@@ -5,8 +5,10 @@ import { Copy, KeyRound, Loader2, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DataTable } from "@/components/ui/data-table";
+import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { useRouter } from "@/i18n/routing";
 import { clientModules } from "@/modules.client.generated";
 import { PageHeader } from "@/shared/components/page-header";
@@ -79,6 +82,7 @@ export function ApiKeysManager({
   const timeZone = useTimezone();
   const { run, dialog } = useServiceModeAction();
   const [formOpen, setFormOpen] = useState(false);
+  const [columnVisibility, setColumnVisibility] = useColumnVisibility();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [expiresInDays, setExpiresInDays] =
@@ -180,10 +184,20 @@ export function ApiKeysManager({
         title={t("title")}
         description={t("description")}
         actions={
-          <Button onClick={() => setFormOpen(true)} disabled={impersonating}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("create")}
-          </Button>
+          <>
+            {keys.length > 0 && (
+              <DataTableColumnVisibility
+                columns={columns}
+                visibility={columnVisibility}
+                onVisibilityChange={setColumnVisibility}
+                size="default"
+              />
+            )}
+            <Button onClick={() => setFormOpen(true)} disabled={impersonating}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("create")}
+            </Button>
+          </>
         }
       />
 
@@ -197,7 +211,16 @@ export function ApiKeysManager({
           {t("empty")}
         </div>
       ) : (
-        <DataTable columns={columns} data={keys} />
+        <Card className="py-0">
+          <CardContent className="p-0">
+            <DataTable
+              columns={columns}
+              data={keys}
+              columnVisibility={columnVisibility}
+              onColumnVisibilityChange={setColumnVisibility}
+            />
+          </CardContent>
+        </Card>
       )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
