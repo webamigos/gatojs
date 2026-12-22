@@ -1,6 +1,6 @@
 import "server-only";
 
-import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import { requirePermission } from "@/shared/lib/auth/require-permission";
 import { prisma } from "@/shared/lib/prisma";
 import { endpointIdSchema } from "../../contracts/webhook.schemas";
 import type { WebhookEndpointRow } from "../../contracts/webhook.types";
@@ -17,7 +17,7 @@ const ENDPOINT_FIELDS = {
 } as const;
 
 export async function listWebhookEndpoints(): Promise<WebhookEndpointRow[]> {
-  const { organizationId } = await requireModuleAccess("webhooks");
+  const { organizationId } = await requirePermission("webhooks.manage");
   return prisma.webhookEndpoint.findMany({
     where: { organizationId },
     orderBy: { createdAt: "desc" },
@@ -28,7 +28,7 @@ export async function listWebhookEndpoints(): Promise<WebhookEndpointRow[]> {
 export async function getWebhookEndpoint(
   id: string,
 ): Promise<WebhookEndpointRow | null> {
-  const { organizationId } = await requireModuleAccess("webhooks");
+  const { organizationId } = await requirePermission("webhooks.manage");
   if (!endpointIdSchema.safeParse({ id }).success) {
     return null;
   }

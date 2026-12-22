@@ -24,6 +24,7 @@ const MANAGE = "webhooks.manage";
 const ENDPOINT_LIMIT = 10;
 const PREVIOUS_SECRET_VALID_MS = 24 * 60 * 60 * 1000;
 const ENTITY_TYPE = "webhook_endpoint";
+const CONTENT_FIELDS = ["url", "description", "events"] as const;
 
 const policy = outboundPolicy(gatoConfig, env.TARGET_ENV);
 
@@ -63,34 +64,31 @@ function hasSameEvents(left: string[], right: string[]): boolean {
   );
 }
 
-function changedFields(
+function changesTo(
   current: EndpointContent,
   next: Partial<EndpointContent>,
-): (keyof EndpointContent)[] {
-  const isChanged = {
-    url: next.url !== undefined && next.url !== current.url,
+): Partial<EndpointContent> {
+  const repeatsEvents =
+    next.events !== undefined && hasSameEvents(next.events, current.events);
+  return {
+    url: next.url === current.url ? undefined : next.url,
     description:
-      next.description !== undefined &&
-      next.description !== current.description,
-    events:
-      next.events !== undefined && !hasSameEvents(next.events, current.events),
+      next.description === current.description ? undefined : next.description,
+    events: repeatsEvents ? undefined : next.events,
   };
-  return (["url", "description", "events"] as const).filter(
-    (field) => isChanged[field],
-  );
 }
 
 function updateAuditData(
   current: EndpointContent,
-  next: Partial<EndpointContent>,
+  changes: Partial<EndpointContent>,
   changed: (keyof EndpointContent)[],
 ) {
-  if (next.url === undefined || next.url === current.url) {
+  if (changes.url === undefined) {
     return { newData: { changed } };
   }
   return {
     oldData: { host: hostOf(current.url) },
-    newData: { changed, host: hostOf(next.url) },
+    newData: { changed, host: hostOf(changes.url) },
   };
 }
 
@@ -164,14 +162,21 @@ const updateEndpoint = defineCommand({
   run: async ({ id, ...content }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
     const current = await findOrganizationEndpoint(id, organizationId);
-    const changed = changedFields(current, content);
+    const changes = changesTo(current, content);
+    const changed = CONTENT_FIELDS.filter(
+      (field) => changes[field] !== undefined,
+    );
     if (changed.length === 0) {
       return { success: true };
+    }
+    if (changes.url !== undefined && context.impersonatedBy !== null) {
+      throw codedError("core.impersonation-blocked");
     }
     await prisma.$transaction(async (tx) => {
       const updated = await tx.webhookEndpoint.updateMany({
         where: { id, organizationId },
-        data: content,
+        // WHY: writing a repeated url could undo an address change saved since the read.
+        data: changes,
       });
       if (updated.count === 0) {
         throw codedError("webhooks.endpoint-not-found");
@@ -187,7 +192,7 @@ const updateEndpoint = defineCommand({
       action: "webhook.endpoint_updated",
       entityType: ENTITY_TYPE,
       entityId: id,
-      ...updateAuditData(current, content, changed),
+      ...updateAuditData(current, changes, changed),
     });
     return { success: true };
   },
@@ -205,7 +210,6 @@ const setEndpointEnabled = defineCommand({
   events: ["webhooks.endpoint-enabled", "webhooks.endpoint-disabled"],
   run: async ({ id, enabled }, context, emit): Promise<OperationResult> => {
     const { organizationId } = context;
-    await findOrganizationEndpoint(id, organizationId);
     const count = await prisma.$transaction(async (tx) => {
       const switched = await tx.webhookEndpoint.updateMany({
         where: { id, organizationId, enabled: !enabled },
@@ -235,16 +239,18 @@ const setEndpointEnabled = defineCommand({
       }
       return switched.count;
     });
-    if (count > 0) {
-      await trackAudit({
-        ...auditActor(context),
-        action: enabled
-          ? "webhook.endpoint_enabled"
-          : "webhook.endpoint_disabled",
-        entityType: ENTITY_TYPE,
-        entityId: id,
-      });
+    if (count === 0) {
+      await findOrganizationEndpoint(id, organizationId);
+      return { success: true };
     }
+    await trackAudit({
+      ...auditActor(context),
+      action: enabled
+        ? "webhook.endpoint_enabled"
+        : "webhook.endpoint_disabled",
+      entityType: ENTITY_TYPE,
+      entityId: id,
+    });
     return { success: true };
   },
 });

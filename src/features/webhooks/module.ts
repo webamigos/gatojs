@@ -9,6 +9,7 @@ export default defineModule({
       labelKey: "nav",
       icon: "webhook",
       order: 86,
+      permission: "webhooks.manage",
     },
   ],
   routePrefixes: ["/webhooks"],
