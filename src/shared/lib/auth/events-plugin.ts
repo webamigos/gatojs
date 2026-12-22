@@ -16,6 +16,7 @@ import {
 } from "./account-events";
 import {
   ORGANIZATION_EVENT_PATHS,
+  field,
   organizationEvents,
   readMember,
   type DeletedOrganization,
@@ -28,12 +29,9 @@ const UPDATE_USER_PATH = "/update-user";
 const CHANGE_PASSWORD_PATH = "/change-password";
 const RESET_PASSWORD_PATH = "/reset-password";
 
-function readBodyString(body: unknown, key: string): string | null {
-  if (typeof body !== "object" || body === null) {
-    return null;
-  }
-  const value = (body as Record<string, unknown>)[key];
-  return typeof value === "string" ? value : null;
+function stringField(value: unknown, key: string): string | null {
+  const found = field(value, key);
+  return typeof found === "string" ? found : null;
 }
 
 async function emitLogged<N extends EventName>(
@@ -65,35 +63,6 @@ export async function emitPasswordReset(userId: string): Promise<void> {
   });
 }
 
-function returnedUserId(returned: unknown): string | null {
-  if (typeof returned !== "object" || returned === null) {
-    return null;
-  }
-  const user = (returned as { user?: unknown }).user;
-  if (typeof user !== "object" || user === null) {
-    return null;
-  }
-  const id = (user as { id?: unknown }).id;
-  return typeof id === "string" ? id : null;
-}
-
-function isUpdateSuccess(returned: unknown): boolean {
-  return (
-    typeof returned === "object" &&
-    returned !== null &&
-    (returned as { status?: unknown }).status === true
-  );
-}
-
-function readImpersonatedBy(session: unknown): string | null {
-  if (typeof session !== "object" || session === null) {
-    return null;
-  }
-  const impersonatedBy = (session as { impersonatedBy?: unknown })
-    .impersonatedBy;
-  return typeof impersonatedBy === "string" ? impersonatedBy : null;
-}
-
 function logSkippedRoleChange(path: string, returned: unknown): void {
   const member = readMember(returned);
   if (path === UPDATE_MEMBER_ROLE_PATH && member) {
@@ -112,7 +81,7 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === UPDATE_MEMBER_ROLE_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          const memberId = readBodyString(ctx.body, "memberId");
+          const memberId = stringField(ctx.body, "memberId");
           if (memberId === null) {
             return;
           }
@@ -133,7 +102,7 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === DELETE_ORGANIZATION_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          const organizationId = readBodyString(ctx.body, "organizationId");
+          const organizationId = stringField(ctx.body, "organizationId");
           if (organizationId === null) {
             return;
           }
@@ -157,9 +126,7 @@ export const eventsPlugin = {
     ],
     after: [
       {
-        matcher: (context) =>
-          context.path !== undefined &&
-          ORGANIZATION_EVENT_PATHS.has(context.path),
+        matcher: (context) => ORGANIZATION_EVENT_PATHS.has(context.path),
         handler: createAuthMiddleware(async (ctx) => {
           const session = await getSessionFromCtx(ctx);
           const returned = ctx.context.returned;
@@ -185,7 +152,7 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === UPDATE_USER_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          if (!isUpdateSuccess(ctx.context.returned)) {
+          if (field(ctx.context.returned, "status") !== true) {
             return;
           }
           const session = await getSessionFromCtx(ctx);
@@ -202,7 +169,7 @@ export const eventsPlugin = {
           const userId = session.user.id;
           const self = userEventOrigin({
             userId,
-            impersonatedBy: readImpersonatedBy(session.session),
+            impersonatedBy: stringField(session.session, "impersonatedBy"),
           });
           await emitLogged(ctx.path, {
             origin: self,
@@ -214,14 +181,14 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === CHANGE_PASSWORD_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          const userId = returnedUserId(ctx.context.returned);
+          const userId = stringField(field(ctx.context.returned, "user"), "id");
           if (userId === null) {
             return;
           }
           const session = await getSessionFromCtx(ctx);
           const self = userEventOrigin({
             userId,
-            impersonatedBy: readImpersonatedBy(session?.session),
+            impersonatedBy: stringField(session?.session, "impersonatedBy"),
           });
           await emitLogged(ctx.path, {
             origin: self,
