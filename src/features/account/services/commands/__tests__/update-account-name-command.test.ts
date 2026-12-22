@@ -51,6 +51,16 @@ vi.mock("@/server-registry.generated", () => ({
   moduleEvents: [],
   moduleSubscribers: [],
 }));
+vi.mock("@/modules.data.generated", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/modules.data.generated")>();
+  return {
+    modules: [
+      ...original.modules,
+      { key: "fixture", nav: [], routePrefixes: [] },
+    ],
+  };
+});
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     user: {
@@ -565,16 +575,16 @@ describe("updateAccountNameCommand: a self command", () => {
 
   it("a self hook refuses a reserved name with its own code before the write", async () => {
     const reservedNames: SelfCommandHook = {
-      id: "legal.reserved-names",
+      id: "fixture.reserved-names",
       scope: "self",
       before: (input) => {
         if (input.name === "admin") {
-          throw codedError("legal.name-reserved");
+          throw codedError("fixture.name-reserved");
         }
       },
     };
     hookEntries.push({
-      module: "legal",
+      module: "fixture",
       command: "account.update-name",
       hook: reservedNames,
     });
@@ -584,7 +594,7 @@ describe("updateAccountNameCommand: a self command", () => {
 
     expect(refused).toMatchObject({
       success: false,
-      code: "legal.name-reserved",
+      code: "fixture.name-reserved",
     });
     expect(accepted).toEqual({ success: true, data: { name: "Anna" } });
     expect(updateUserArgument().body).toEqual({ name: "Anna" });
@@ -592,12 +602,12 @@ describe("updateAccountNameCommand: a self command", () => {
 
   it("the name a self hook returns is the one compared, written and reported", async () => {
     const capitalize: SelfCommandHook = {
-      id: "legal.capitalize",
+      id: "fixture.capitalize",
       scope: "self",
       before: (input) => ({ name: input.name === "ann" ? "Ann" : "Anna" }),
     };
     hookEntries.push({
-      module: "legal",
+      module: "fixture",
       command: "account.update-name",
       hook: capitalize,
     });
