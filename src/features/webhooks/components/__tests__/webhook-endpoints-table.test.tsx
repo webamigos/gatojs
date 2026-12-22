@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 vi.mock(
@@ -26,9 +26,12 @@ import {
   endpointCommands,
   endpointRow,
   EVENTS,
+  expectBusyWithFocus,
+  expectNoNavigation,
+  expectUsable,
   holdAnswer,
   IMPERSONATION_HINT,
-  navigate,
+  inWebhooksApp,
   refresh,
   renderInWebhooksApp,
   resetWebhooksUi,
@@ -431,7 +434,7 @@ describe("the secret of a new endpoint", () => {
       ).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(navigate).not.toHaveBeenCalled();
+    expectNoNavigation();
   });
 
   it("can be copied", async () => {
@@ -523,5 +526,247 @@ describe("the list while impersonating", () => {
     expect(screen.getByRole("button", { name: "Add endpoint" })).toBeEnabled();
     expect(screen.queryByText(ADD_BLOCKED_HINT)).not.toBeInTheDocument();
     expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
+  });
+});
+
+describe("the rows of the endpoint list", () => {
+  const ERP = endpointRow();
+  const CRM = endpointRow({
+    id: "0190a000-0000-7000-8000-00000000e002",
+    url: "https://a.example.com/in",
+    description: "CRM",
+    enabled: false,
+    disabledReason: "manual",
+  });
+  const shownOrder = () =>
+    screen.getAllByRole("link").map((link) => link.textContent);
+
+  it.each(["Host", "Status"])("can be sorted by %s", async (column) => {
+    const user = userEvent.setup();
+    renderTable([ERP, CRM]);
+    expect(shownOrder()).toEqual(["ERP", "CRM"]);
+
+    await user.click(screen.getByRole("button", { name: column }));
+
+    expect(shownOrder()).toEqual(["CRM", "ERP"]);
+  });
+
+  it("show the port of an address and the full description as a title", () => {
+    renderTable([endpointRow({ url: "https://hooks.example.com:8443/in" })]);
+
+    expect(
+      within(rowOf("ERP")).getByText("hooks.example.com:8443"),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "ERP" })).toHaveAttribute(
+      "title",
+      "ERP",
+    );
+  });
+
+  it("keep the focus on the same endpoint when a refresh adds one above", async () => {
+    const user = userEvent.setup();
+    const list = (endpoints: WebhookEndpointRow[]) => (
+      <WebhookEndpointsTable
+        endpoints={endpoints}
+        events={EVENTS}
+        impersonating={false}
+      />
+    );
+    const { rerender } = renderInWebhooksApp(list([ERP]));
+    while (document.activeElement !== screen.getByRole("link")) {
+      await user.tab();
+    }
+
+    rerender(inWebhooksApp(list([CRM, ERP])));
+
+    expect(shownOrder()).toEqual(["CRM", "ERP"]);
+    expect(screen.getByRole("link", { name: "ERP" })).toHaveFocus();
+  });
+});
+
+describe("the fields of the form that adds an endpoint", () => {
+  const REFUSED_ADDRESS = {
+    success: false,
+    code: "webhooks.invalid-url",
+    error: "Enter an https:// address of a public server.",
+  };
+
+  it("drop the message of a refused address when it is changed", async () => {
+    createWebhookEndpoint.mockResolvedValue(REFUSED_ADDRESS);
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+    await dialog.findByRole("alert");
+
+    await user.type(dialog.getByLabelText("URL"), "2");
+
+    expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+    expect(dialog.getByLabelText("URL")).not.toBeInvalid();
+  });
+
+  it("drop the message of a refused address when the next refusal is another one", async () => {
+    createWebhookEndpoint
+      .mockResolvedValueOnce(REFUSED_ADDRESS)
+      .mockResolvedValueOnce({
+        success: false,
+        code: "webhooks.limit-reached",
+        error: "An organization can have at most 10 endpoints.",
+      });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    const add = dialog.getByRole("button", { name: "Add" });
+    await user.click(add);
+    await dialog.findByRole("alert");
+    await waitFor(() => expectUsable(add));
+
+    await user.click(add);
+
+    await waitFor(() =>
+      expect(toastError.mock.calls).toEqual([
+        ["An organization can have at most 10 endpoints."],
+      ]),
+    );
+    expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+    expect(dialog.getByLabelText("URL")).not.toBeInvalid();
+  });
+
+  it("show no empty message for a refused address without a text", async () => {
+    createWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.invalid-url",
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(toastError.mock.calls).toEqual([
+        ["Something went wrong. Please try again."],
+      ]),
+    );
+    expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("take at most 200 characters of a description", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await openCreateDialog(user);
+
+    await user.click(dialog.getByLabelText("Description"));
+    await user.paste("x".repeat(201));
+
+    expect(dialog.getByLabelText("Description")).toHaveValue("x".repeat(200));
+  });
+
+  it("tie the description of an event to its checkbox", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await openCreateDialog(user);
+    const canceled = dialog.getByRole("checkbox", {
+      name: "users.invitation-canceled",
+    });
+    expect(canceled).toHaveAccessibleDescription(
+      "An invitation was canceled before it was accepted",
+    );
+
+    await user.click(
+      dialog.getByText("An invitation was canceled before it was accepted"),
+    );
+
+    expect(canceled).toBeChecked();
+  });
+
+  it("keep the focus on Add while the form is sent and after a refusal", async () => {
+    const answer = holdAnswer(createWebhookEndpoint);
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    const add = dialog.getByRole("button", { name: "Add" });
+
+    await user.click(add);
+    expectBusyWithFocus(add);
+    answer.resolve({
+      success: false,
+      code: "webhooks.limit-reached",
+      error: "An organization can have at most 10 endpoints.",
+    });
+
+    await waitFor(() => expectUsable(add));
+    expect(add).toHaveFocus();
+  });
+});
+
+describe("closing the secret of a new endpoint", () => {
+  async function addEndpointFromUnfocusedButton(user: UserEvent) {
+    // WHY: Safari gives no focus to a clicked button, and fireEvent.click does the same.
+    fireEvent.click(screen.getByRole("button", { name: "Add endpoint" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Add endpoint" }),
+    );
+    await user.type(
+      dialog.getByLabelText("URL"),
+      "https://hooks.example.com/in",
+    );
+    await user.type(dialog.getByLabelText("Description"), "ERP");
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    );
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+    await screen.findByRole("dialog", { name: "Signing secret" });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Add endpoint" }),
+      ).not.toBeInTheDocument(),
+    );
+  }
+
+  it("does not work with a click outside", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    await addEndpointFromUnfocusedButton(user);
+
+    await byClickOutside(user);
+    await user.click(screen.getByRole("button", { name: "Copy secret" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Secret copied"),
+    );
+    expect(screen.getByText(SECRET)).toBeVisible();
+  });
+
+  it("returns the focus to Add endpoint, also when the click gave it none", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    await addEndpointFromUnfocusedButton(user);
+
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Add endpoint" }),
+      ).toHaveFocus(),
+    );
+  });
+});
+
+describe("the list in Polish while impersonating", () => {
+  it("says that an endpoint cannot be added", () => {
+    renderInWebhooksApp(
+      <WebhookEndpointsTable endpoints={[]} events={EVENTS} impersonating />,
+      { locale: "pl" },
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Dodaj endpoint" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.",
+      ),
+    ).toBeVisible();
   });
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 vi.mock(
@@ -28,7 +28,9 @@ import {
   endpointCommands,
   endpointRow,
   EVENTS,
+  buttonsWithSpinner,
   expectBusyWithFocus,
+  expectNoNavigation,
   expectUnavailable,
   expectUsable,
   holdAnswer,
@@ -36,14 +38,16 @@ import {
   inWebhooksApp,
   loadDelivery,
   loadOlder,
-  navigate,
+  push,
   refresh,
   renderInWebhooksApp,
+  replace,
   resetWebhooksUi,
   ROTATE_BLOCKED_HINT,
   SECRET,
   toastError,
   toastSuccess,
+  valueOf,
 } from "./webhooks-ui-fixture";
 
 const ID = "0190a000-0000-7000-8000-00000000e001";
@@ -612,7 +616,7 @@ describe("a write of the endpoint page that fails", () => {
       );
       await waitFor(() => expectUsable(button(name)));
       expect(toastSuccess).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
+      expectNoNavigation();
     },
   );
 
@@ -636,7 +640,7 @@ describe("a write of the endpoint page that fails", () => {
       await waitFor(() => expect(refresh).toHaveBeenCalled());
       expect(toastError).not.toHaveBeenCalled();
       expect(toastSuccess).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
+      expectNoNavigation();
     },
   );
 
@@ -660,7 +664,7 @@ describe("a write of the endpoint page that fails", () => {
       );
       await waitFor(() => expect(refresh).toHaveBeenCalled());
       expect(toastSuccess).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
+      expectNoNavigation();
     },
   );
 });
@@ -851,7 +855,7 @@ describe("deleting an endpoint", () => {
 
     await expectConfirmationClosed();
     expect(deleteWebhookEndpoint).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expectNoNavigation();
   });
 
   it("confirmed deletes it and opens the list", async () => {
@@ -864,8 +868,8 @@ describe("deleting an endpoint", () => {
       confirmation.getByRole("button", { name: "Delete endpoint" }),
     );
 
-    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
-    expect(navigate.mock.calls[0]?.[0]).toBe("/webhooks");
+    await waitFor(() => expect(replace.mock.calls).toEqual([["/webhooks"]]));
+    expect(push).not.toHaveBeenCalled();
     expect(deleteWebhookEndpoint.mock.calls).toStrictEqual([[{ id: ID }]]);
     expect(toastSuccess).toHaveBeenCalledWith("Endpoint deleted");
   });
@@ -888,7 +892,7 @@ describe("deleting an endpoint", () => {
       "The webhook change could not be saved.",
     );
     expect(toastError).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expectNoNavigation();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 });
@@ -1017,5 +1021,232 @@ describe("the endpoint page while impersonating", () => {
     expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
     const dialog = await openEditDialog(user);
     expect(dialog.getByLabelText("URL")).not.toHaveAttribute("readonly");
+  });
+});
+
+describe("the summary of an endpoint", () => {
+  it("shows the whole address, the number of events and Never", () => {
+    renderDetail();
+
+    expect(valueOf(document.body, "URL")).toBe("https://hooks.example.com/in");
+    expect(valueOf(document.body, "Events")).toBe("2");
+    expect(valueOf(document.body, "Last delivered")).toBe("Never");
+  });
+
+  it("has a link back to the list", () => {
+    renderDetail();
+
+    expect(screen.getByRole("link", { name: "Webhooks" })).toHaveAttribute(
+      "href",
+      "/webhooks",
+    );
+  });
+});
+
+describe("the fields of the edit form", () => {
+  it("replacing one of two events sends the new list", async () => {
+    const user = userEvent.setup();
+    renderDetail({ events: ["uploads.deleted", "users.invited"] });
+    const dialog = await openEditDialog(user);
+
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^uploads\.deleted/ }),
+    );
+    await user.click(
+      dialog.getByRole("checkbox", { name: /^users\.invitation-canceled/ }),
+    );
+    expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateWebhookEndpoint.mock.calls).toStrictEqual([
+        [{ id: ID, events: ["users.invited", "users.invitation-canceled"] }],
+      ]),
+    );
+  });
+
+  it("have nothing to save after spaces are typed behind the address", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+
+    await user.type(dialog.getByLabelText("URL"), "  ");
+
+    expect(dialog.getByLabelText("URL")).toHaveValue(
+      "https://hooks.example.com/in  ",
+    );
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("explain a read-only address to a screen reader while impersonating", async () => {
+    const user = userEvent.setup();
+    renderDetail({}, true);
+    const dialog = await openEditDialog(user);
+
+    expect(dialog.getByLabelText("URL")).toHaveAccessibleDescription(
+      "Not available while you act as another user",
+    );
+  });
+});
+
+describe("a confirmation of the endpoint page", () => {
+  it("shows no message of a refusal that a later success followed", async () => {
+    rotateWebhookSecret.mockResolvedValueOnce({
+      success: false,
+      code: "webhooks.failed",
+      error: "The webhook change could not be saved.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+    const refused = await openConfirmation(user, "Rotate secret");
+    await user.click(refused.getByRole("button", { name: "Rotate secret" }));
+    await refused.findByRole("alert");
+    await waitFor(() =>
+      expectUsable(refused.getByRole("button", { name: "Rotate secret" })),
+    );
+    await user.click(refused.getByRole("button", { name: "Rotate secret" }));
+    await user.click(await screen.findByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    const again = await openConfirmation(user, "Rotate secret");
+
+    expect(again.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cannot be canceled while its command runs", async () => {
+    const answer = holdAnswer(rotateWebhookSecret);
+    const user = userEvent.setup();
+    renderDetail();
+    const confirmation = await openConfirmation(user, "Rotate secret");
+
+    await user.click(
+      confirmation.getByRole("button", { name: "Rotate secret" }),
+    );
+
+    expect(confirmation.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    answer.resolve({ success: true, data: { secret: SECRET } });
+    await expectConfirmationClosed();
+  });
+});
+
+describe("the new secret after a rotation", () => {
+  async function rotate(user: UserEvent) {
+    // WHY: Safari gives no focus to a clicked button, and fireEvent.click does the same.
+    fireEvent.click(button("Rotate secret"));
+    const confirmation = within(await screen.findByRole("alertdialog"));
+    await user.click(
+      confirmation.getByRole("button", { name: "Rotate secret" }),
+    );
+    await screen.findByRole("dialog", { name: "Signing secret" });
+    await expectConfirmationClosed();
+  }
+
+  it("stays on the screen after a click outside", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await rotate(user);
+
+    await byClickOutside(user);
+    await user.click(button("Copy secret"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Secret copied"),
+    );
+    expect(screen.getByText(SECRET)).toBeVisible();
+  });
+
+  it("returns the focus to Rotate secret, also when the click gave it none", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await rotate(user);
+
+    await user.click(button("Done"));
+
+    await waitFor(() => expect(button("Rotate secret")).toHaveFocus());
+  });
+});
+
+describe("enabling and disabling an endpoint", () => {
+  it("does not send a second change on a second click", async () => {
+    const answer = holdAnswer(setWebhookEndpointEnabled);
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Disable"));
+    await user.click(button("Disable"));
+    answer.resolve({ success: true });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+
+    expect(setWebhookEndpointEnabled.mock.calls).toStrictEqual([
+      [{ id: ID, enabled: false }],
+    ]);
+  });
+
+  it("refused without a message shows a general one", async () => {
+    setWebhookEndpointEnabled.mockResolvedValue({ success: false });
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Disable"));
+
+    await waitFor(() =>
+      expect(toastError.mock.calls).toEqual([
+        ["Something went wrong. Please try again."],
+      ]),
+    );
+  });
+});
+
+describe("the spinner of the endpoint page", () => {
+  it.each([
+    {
+      name: "Send test message",
+      other: "Disable",
+      endpoint: {},
+      command: sendWebhookTest,
+    },
+    {
+      name: "Disable",
+      other: "Send test message",
+      endpoint: {},
+      command: setWebhookEndpointEnabled,
+    },
+    {
+      name: "Enable",
+      other: "Send test message",
+      endpoint: { enabled: false, disabledReason: "manual" },
+      command: setWebhookEndpointEnabled,
+    },
+  ])(
+    "is only on $name while it runs, and $other is off",
+    async ({ name, other, endpoint, command }) => {
+      const answer = holdAnswer(command);
+      const user = userEvent.setup();
+      renderDetail(endpoint);
+      expect(buttonsWithSpinner()).toEqual([]);
+
+      await user.click(button(name));
+
+      expect(buttonsWithSpinner()).toEqual([name]);
+      expectUnavailable(button(name));
+      expectUnavailable(button(other));
+      answer.resolve({ success: true, data: { deliveryId: "test" } });
+      await waitFor(() => expect(buttonsWithSpinner()).toEqual([]));
+    },
+  );
+});
+
+describe("the endpoint page in Polish while impersonating", () => {
+  it("says that a new secret cannot be generated", () => {
+    renderInWebhooksApp(detail({}, true), { locale: "pl" });
+
+    expect(button("Wygeneruj nowy sekret")).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Nie możesz wygenerować nowego sekretu, gdy działasz jako inny użytkownik.",
+      ),
+    ).toBeVisible();
   });
 });

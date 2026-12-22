@@ -24,6 +24,7 @@ import type {
 import { EndpointDetail } from "../endpoint-detail";
 import {
   attemptRow,
+  buttonsWithSpinner,
   DELIVERY_ID,
   deliveryCommands,
   deliveryPage,
@@ -44,6 +45,7 @@ import {
   rowOf,
   toastError,
   toastSuccess,
+  valueOf,
 } from "./webhooks-ui-fixture";
 
 const { resendWebhookDelivery } = deliveryCommands;
@@ -917,5 +919,286 @@ describe("the details of a delivery", () => {
     expect(
       screen.getByRole("dialog", { name: "Delivery details" }),
     ).toHaveTextContent("answer of the second");
+  });
+});
+
+describe("the table of deliveries", () => {
+  it("has a title, named columns and no sorting of the loaded part", () => {
+    renderLog(deliveryPage([deliveryRow()]));
+    const headers = screen.getAllByRole("columnheader");
+
+    expect(screen.getByRole("region", { name: "Delivery log" })).toBeVisible();
+    expect(headers.map((header) => header.textContent)).toEqual([
+      "Event",
+      "Status",
+      "Attempts",
+      "Status code",
+      "Time",
+      "",
+    ]);
+    expect(
+      headers.flatMap((header) => within(header).queryAllByRole("button")),
+    ).toEqual([]);
+  });
+
+  it("shows a status of a later version as Pending", () => {
+    renderLog(deliveryPage([deliveryRow({ status: "paused" })]));
+
+    expect(within(rowOf("uploads.deleted")).getByText("Pending")).toBeVisible();
+  });
+
+  it("writes the times of the log and of the attempts in Polish", async () => {
+    loadDelivery.mockResolvedValue({
+      ...deliveryRow(),
+      attemptLog: [attemptRow()],
+    });
+    const user = userEvent.setup();
+    renderInWebhooksApp(detail(deliveryPage([deliveryRow()])), {
+      locale: "pl",
+    });
+    expect(
+      within(rowOf("uploads.deleted")).getByText("19.12.2026, 10:00"),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Szczegóły" }));
+
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Szczegóły dostawy" }),
+    );
+    expect(
+      await drawer.findByText(/^19\.12\.2026, 10:00(:05)?$/),
+    ).toBeVisible();
+  });
+});
+
+describe("the drawer of the next delivery", () => {
+  const FIRST = deliveryRow();
+  const SECOND = deliveryRow({
+    id: OTHER_DELIVERY_ID,
+    type: "users.invited",
+    status: "pending",
+  });
+  const FIRST_DETAILS = {
+    ...FIRST,
+    attemptLog: [attemptRow({ responseSnippet: "answer of the first" })],
+  };
+
+  async function openDrawerOf(user: UserEvent, type: string) {
+    await user.click(
+      within(rowOf(type)).getByRole("button", { name: "Details" }),
+    );
+    return screen.findByRole("dialog", { name: "Delivery details" });
+  }
+
+  async function closeDrawer(user: UserEvent) {
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  }
+
+  async function expectSecondWhileLoading(
+    user: UserEvent,
+    drawer: HTMLElement,
+  ) {
+    expect(within(drawer).getByText("users.invited")).toBeVisible();
+    expect(within(drawer).getByText("Pending")).toBeVisible();
+    expect(within(drawer).getByRole("status")).toHaveTextContent("Loading...");
+    expect(drawer).not.toHaveTextContent("answer of the first");
+    expect(drawer).not.toHaveTextContent("uploads.deleted");
+
+    await user.click(within(drawer).getByRole("button", { name: "Resend" }));
+
+    await waitFor(() =>
+      expect(resendWebhookDelivery.mock.calls).toStrictEqual([
+        [{ deliveryId: "0190a000-0000-7000-8000-00000000d002" }],
+      ]),
+    );
+  }
+
+  it("shows and resends nothing of the delivery that was read before", async () => {
+    loadDelivery
+      .mockResolvedValueOnce(FIRST_DETAILS)
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST, SECOND]));
+    const first = await openDrawerOf(user, "uploads.deleted");
+    await within(first).findByText("answer of the first");
+    await closeDrawer(user);
+
+    const second = await openDrawerOf(user, "users.invited");
+
+    await expectSecondWhileLoading(user, second);
+  });
+
+  it("shows and resends nothing of the delivery that is still loading", async () => {
+    const late = Promise.withResolvers<WebhookDeliveryDetails | null>();
+    loadDelivery
+      .mockReturnValueOnce(late.promise)
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST, SECOND]));
+    await openDrawerOf(user, "uploads.deleted");
+    await closeDrawer(user);
+    const second = await openDrawerOf(user, "users.invited");
+
+    await act(async () => late.resolve(FIRST_DETAILS));
+
+    await expectSecondWhileLoading(user, second);
+  });
+});
+
+describe("the state in the drawer", () => {
+  it("is the one that was read, not the one of the row", async () => {
+    loadDelivery.mockResolvedValue({
+      ...deliveryRow({ status: "succeeded" }),
+      attemptLog: [attemptRow()],
+    });
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow({ status: "pending" })]));
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Delivery details" }),
+    );
+    expect(await drawer.findByText("Delivered")).toBeVisible();
+    expect(drawer.queryByText("Pending")).not.toBeInTheDocument();
+  });
+});
+
+describe("an attempt in the drawer", () => {
+  it("names each of its values and shows no empty server response", async () => {
+    const drawer = await openDelivery(userEvent.setup(), {
+      attemptLog: [attemptRow({ statusCode: null, error: "timeout" })],
+    });
+    await within(drawer).findByText("123 ms");
+
+    expect(valueOf(drawer, "Time")).toMatch(/^12\/19\/26, 10:00(:05)? AM$/);
+    expect(valueOf(drawer, "Status code")).toBe("–");
+    expect(valueOf(drawer, "Duration")).toBe("123 ms");
+    expect(valueOf(drawer, "Error")).toBe("The server did not answer in time.");
+    expect(
+      within(drawer).queryByText("Server response"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("has a server response that the keyboard can scroll", async () => {
+    const drawer = await openDelivery(userEvent.setup(), {
+      attemptLog: [attemptRow({ responseSnippet: "down" })],
+    });
+
+    const response = await within(drawer).findByRole("group", {
+      name: "Server response",
+    });
+    expect(response).toHaveTextContent("down");
+    expect(response).toHaveAttribute("tabindex", "0");
+  });
+});
+
+describe("the log after Load older", () => {
+  const NEWEST = deliveryRow();
+  const OLDER = deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" });
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  it("drops the older rows when a refresh brings the complete log", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([OLDER], null));
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([NEWEST], "cursor-1"));
+    await user.click(button("Load older"));
+    await screen.findByText("users.invited");
+
+    rerender(inWebhooksApp(detail(deliveryPage([NEWEST], null))));
+
+    expect(screen.getByText("uploads.deleted")).toBeVisible();
+    expect(screen.queryByText("users.invited")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load older" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not take the focus that moved elsewhere before the last page came", async () => {
+    const answer = holdAnswer(loadOlder);
+    const user = userEvent.setup();
+    renderLog(deliveryPage([NEWEST], "cursor-1"));
+    await user.click(button("Load older"));
+    act(() => button("Edit").focus());
+
+    await act(async () => answer.resolve(deliveryPage([OLDER], null)));
+
+    expect(screen.getByText("users.invited")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Load older" }),
+    ).not.toBeInTheDocument();
+    expect(button("Edit")).toHaveFocus();
+  });
+
+  it("does not move the focus again when it is refreshed", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([OLDER], null));
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([NEWEST], "cursor-1"));
+    await user.click(button("Load older"));
+    await waitFor(() => expect(button("users.invited")).toHaveFocus());
+    act(() => button("Edit").focus());
+
+    rerender(inWebhooksApp(detail(deliveryPage([NEWEST], "cursor-1"))));
+
+    expect(button("Edit")).toHaveFocus();
+  });
+
+  it("puts the focus on the last event name when the last page is empty", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([], null));
+    const user = userEvent.setup();
+    renderLog(
+      deliveryPage(
+        [deliveryRow({ id: "d-1", type: "users.removed" }), OLDER, NEWEST],
+        "cursor-1",
+      ),
+    );
+
+    await user.click(button("Load older"));
+
+    await waitFor(() => expect(button("uploads.deleted")).toHaveFocus());
+  });
+});
+
+describe("the spinner of a resend", () => {
+  const ROWS = deliveryPage([
+    deliveryRow(),
+    deliveryRow({ id: OTHER_DELIVERY_ID, type: "users.invited" }),
+  ]);
+
+  it("is only in the row that is resent, and the other row is off", async () => {
+    const answer = holdAnswer(resendWebhookDelivery);
+    const user = userEvent.setup();
+    renderLog(ROWS);
+    const other = within(rowOf("uploads.deleted")).getByRole("button", {
+      name: "Resend",
+    });
+
+    await user.click(
+      within(rowOf("users.invited")).getByRole("button", { name: "Resend" }),
+    );
+
+    expect(buttonsWithSpinner(rowOf("users.invited"))).toEqual(["Resend"]);
+    expect(buttonsWithSpinner()).toEqual(["Resend"]);
+    expectUnavailable(other);
+    answer.resolve({ success: true, data: { deliveryId: "again" } });
+    await waitFor(() => expect(buttonsWithSpinner()).toEqual([]));
+    expectUsable(other);
+  });
+
+  it("is on Resend in the drawer while it runs", async () => {
+    const answer = holdAnswer(resendWebhookDelivery);
+    const user = userEvent.setup();
+    const drawer = await openDelivery(user, { attemptLog: [attemptRow()] });
+    await within(drawer).findByText("123 ms");
+    expect(buttonsWithSpinner(drawer)).toEqual([]);
+
+    await user.click(within(drawer).getByRole("button", { name: "Resend" }));
+
+    expect(buttonsWithSpinner(drawer)).toEqual(["Resend"]);
+    answer.resolve({ success: true, data: { deliveryId: "again" } });
+    await waitFor(() => expect(buttonsWithSpinner(drawer)).toEqual([]));
   });
 });

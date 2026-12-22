@@ -25,11 +25,11 @@ import {
   endpointCommands,
   endpointRow,
   EVENTS,
+  expectNoNavigation,
   expectServiceModeDialogClosed,
   findServiceModeDialog,
   loadDelivery,
   loadOlder,
-  navigate,
   refresh,
   renderInWebhooksApp,
   resetWebhooksUi,
@@ -214,7 +214,7 @@ describe("webhook changes in service mode", () => {
       expect(toastSuccess).not.toHaveBeenCalled();
       expect(toastError).not.toHaveBeenCalled();
       expect(refresh).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
+      expectNoNavigation();
       expect(document.body).not.toHaveTextContent(SECRET);
     },
   );

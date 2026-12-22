@@ -3,7 +3,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, vi, type Mock } from "vitest";
 import coreMessages from "@/app/messages/en.json";
+import polishCoreMessages from "@/app/messages/pl.json";
 import usersMessages from "@/features/users/i18n/en.json";
+import polishUsersMessages from "@/features/users/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { TestIntlProvider } from "@/test/intl";
@@ -15,6 +17,22 @@ import type {
   WebhookEndpointRow,
 } from "../../contracts/webhook.types";
 import webhooksMessages from "../../i18n/en.json";
+import polishWebhooksMessages from "../../i18n/pl.json";
+
+const MESSAGES = {
+  en: { ...coreMessages, users: usersMessages, webhooks: webhooksMessages },
+  pl: {
+    ...polishCoreMessages,
+    users: polishUsersMessages,
+    webhooks: polishWebhooksMessages,
+  },
+};
+
+interface WebhooksAppOptions {
+  serviceMode?: boolean;
+  timezone?: string;
+  locale?: keyof typeof MESSAGES;
+}
 
 export const ENDPOINT_ID = "0190a000-0000-7000-8000-00000000e001";
 export const DELIVERY_ID = "0190a000-0000-7000-8000-00000000d001";
@@ -28,7 +46,8 @@ export const ROTATE_BLOCKED_HINT =
   "You can't rotate the secret while you act as another user.";
 
 export const refresh = vi.fn();
-export const navigate = vi.fn();
+export const push = vi.fn();
+export const replace = vi.fn();
 export const toastSuccess = vi.fn();
 export const toastError = vi.fn();
 export const loadOlder =
@@ -50,7 +69,7 @@ export const deliveryCommands = {
 };
 
 export const routing = {
-  useRouter: () => ({ refresh, push: navigate, replace: navigate }),
+  useRouter: () => ({ refresh, push, replace }),
   usePathname: () => "/webhooks",
   Link: ({ href, children, ...props }: ComponentProps<"a">) => (
     <a href={href} {...props}>
@@ -64,7 +83,8 @@ export const sonner = { toast: { success: toastSuccess, error: toastError } };
 export function resetWebhooksUi(): void {
   for (const mock of [
     refresh,
-    navigate,
+    push,
+    replace,
     toastSuccess,
     toastError,
     loadOlder,
@@ -178,17 +198,11 @@ export function deliveryPage(
 
 export function inWebhooksApp(
   children: ReactNode,
-  options: { serviceMode?: boolean; timezone?: string } = {},
+  options: WebhooksAppOptions = {},
 ) {
+  const locale = options.locale ?? "en";
   return (
-    <TestIntlProvider
-      locale="en"
-      messages={{
-        ...coreMessages,
-        users: usersMessages,
-        webhooks: webhooksMessages,
-      }}
-    >
+    <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
       <TimezoneProvider timezone={options.timezone ?? "UTC"}>
         <ServiceModeProvider
           active={options.serviceMode ?? false}
@@ -204,7 +218,7 @@ export function inWebhooksApp(
 
 export function renderInWebhooksApp(
   children: ReactNode,
-  options?: { serviceMode?: boolean; timezone?: string },
+  options?: WebhooksAppOptions,
 ) {
   return render(inWebhooksApp(children, options));
 }
@@ -223,6 +237,29 @@ export function expectBusyWithFocus(button: HTMLElement): void {
   expect(button).toHaveAttribute("aria-disabled", "true");
   expect(button).not.toHaveAttribute("disabled");
   expect(button).toHaveFocus();
+}
+
+export function expectNoNavigation(): void {
+  expect(push).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+}
+
+// WHY: the spinner is hidden from assistive technology, so no accessible query finds it.
+export function buttonsWithSpinner(scope: HTMLElement = document.body) {
+  return within(scope)
+    .getAllByRole("button")
+    .filter((button) => button.querySelector(".animate-spin") !== null)
+    .map((button) => button.textContent);
+}
+
+export function valueOf(scope: HTMLElement, label: string): string | null {
+  const term = within(scope)
+    .getAllByRole("term")
+    .find((candidate) => candidate.textContent === label);
+  if (!(term?.nextElementSibling instanceof HTMLElement)) {
+    throw new Error(`no value labeled ${label}`);
+  }
+  return term.nextElementSibling.textContent;
 }
 
 export function rowOf(text: string): HTMLElement {

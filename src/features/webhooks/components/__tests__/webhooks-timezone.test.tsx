@@ -33,6 +33,7 @@ import {
   renderInWebhooksApp,
   resetWebhooksUi,
   rowOf,
+  valueOf,
 } from "./webhooks-ui-fixture";
 
 const EARLY_MORNING_UTC = new Date("2026-12-19T02:30:00.000Z");
@@ -53,6 +54,22 @@ describe("webhook times in the timezone of the organization", () => {
     );
 
     expect(within(rowOf("ERP")).getByText(EVENING_BEFORE)).toBeVisible();
+  });
+
+  it("the endpoint page shows the last delivered event", () => {
+    renderInWebhooksApp(
+      <EndpointDetail
+        endpoint={endpointRow({ lastSuccessAt: EARLY_MORNING_UTC })}
+        deliveries={deliveryPage()}
+        events={EVENTS}
+        impersonating={false}
+        loadOlder={loadOlder}
+        loadDelivery={loadDelivery}
+      />,
+      NEW_YORK,
+    );
+
+    expect(valueOf(document.body, "Last delivered")).toMatch(EVENING_BEFORE);
   });
 
   it("the log and the details show the delivery and its attempts", async () => {
