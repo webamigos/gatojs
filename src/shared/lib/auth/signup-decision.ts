@@ -13,6 +13,7 @@ import {
 } from "@/features/organizations/services/signup-membership";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { MAGIC_LINK_VERIFY_PATH } from "./magic-link-paths";
 
 export const EMAIL_SIGNUP_PATH = "/sign-up/email";
@@ -54,14 +55,16 @@ function invitationHint(input: SignupAdmissionInput): string | null {
 }
 
 function pendingInvitations(email: string): Promise<PendingInvitation[]> {
-  return prisma.invitation.findMany({
-    where: {
-      email: { equals: email, mode: "insensitive" },
-      status: "pending",
-      expiresAt: { gt: new Date() },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+  return withoutTenantScope("sign-up: pending invitations of an email", () =>
+    prisma.invitation.findMany({
+      where: {
+        email: { equals: email, mode: "insensitive" },
+        status: "pending",
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  );
 }
 
 function localPart(email: string): string {

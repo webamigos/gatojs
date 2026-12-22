@@ -17,7 +17,7 @@ import { trackServiceModeEntry } from "@/features/organizations/services/service
 import { env } from "@/env";
 import { homePath } from "@/shared/lib/app/home-path";
 import { logger } from "@/shared/lib/logger";
-import { prisma } from "@/shared/lib/prisma";
+import { authPrisma, prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
 import { assertWellFormedIdsInRequestLocale } from "./malformed-id-guard";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
@@ -190,7 +190,7 @@ function queryString(
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.APP_URL,
-  database: prismaAdapter(prisma, {
+  database: prismaAdapter(authPrisma, {
     provider: "postgresql",
   }),
   advanced: {

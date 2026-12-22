@@ -5,6 +5,7 @@ import { codedError } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { endOfDayInTimeZone } from "@/shared/lib/timezone";
 import type { OperationResult } from "@/shared/types/common";
 import {
@@ -15,6 +16,7 @@ import { apiKeyPepper } from "../api-key-pepper";
 import { generateApiKey, hashApiKey } from "../api-key-secret";
 
 const MODULE_KEY = "api-keys";
+const CREATE_LOCK = "api-keys";
 const ACTIVE_KEY_LIMIT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -61,7 +63,7 @@ const createApiKey = defineCommand({
     const expiresAt = resolveExpiresAt(parsed, context.timezone, now);
     const { plaintext, displayPrefix } = generateApiKey();
     const created = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${context.organizationId}))`;
+      await lockForOrganization(tx, context.organizationId, CREATE_LOCK);
       const activeKeys = await tx.apiKey.count({
         where: {
           organizationId: context.organizationId,

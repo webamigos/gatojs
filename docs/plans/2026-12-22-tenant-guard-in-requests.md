@@ -63,12 +63,12 @@ Compared with `feat/webhooks` at `9f091f6c`, `feat/webhooks-t6-module` at `202f7
 | `src/shared/lib/modules/gato-config-security.ts`                   | adds `outbound` to `GatoSecurity` and to `securityProblems` | T2 adds `requestTenantGuard` to the same two places                                                    | small, by hand: keep both                                         |
 | `src/shared/lib/devtools/kinds.ts`                                 | `EventEntryData.id`                                         | T2, `TenantScopeEntryData`                                                                             | different lines                                                   |
 | `src/features/uploads/services/commands/create-upload.ts`          | the write moved into a transaction that also emits          | T6 wraps the same function                                                                             | **real conflict**                                                 |
-| `src/features/webhooks/services/commands/endpoint-commands.ts:116` | raw advisory lock inside a command                          | refused by T4, listed by T6                                                                            | **breaks without an exit**                                        |
+| `src/features/webhooks/services/commands/endpoint-commands.ts:116` | raw advisory lock inside a command                          | `lockForOrganization` (T1), no exit needed                                                             | none                                                              |
 | `mutation-gate.json`                                               | two new critical folders                                    | no new folder: tenant-scope, auth and commands are already critical. A human may add `allowed` entries | small                                                             |
 | `AGENTS.md`, skills, `docs/adrs/README.md`                         | webhooks T9                                                 | T7                                                                                                     | small, text. `AGENTS.md` has 30 089 of 31 744 allowed bytes today |
 | Versions                                                           | webhooks T10                                                | T8                                                                                                     | take the next free numbers                                        |
 
-Recommended order: webhooks merges first, then `main` is merged into `feat/tenant-guard` before T3. T3 then adds the exit for the webhooks lock, and T4's full run covers webhooks code. T1 and T2 do not have to wait.
+Recommended order: webhooks merges first, then `main` is merged into `feat/tenant-guard` before T3. The webhooks lock needs no exit, it goes through `lockForOrganization` (T1), and T4's full run covers webhooks code. T1 and T2 do not have to wait.
 
 The other order also works, at a price: `feat/webhooks` would have to add its own exit, repeat its integration run with the scope on, and resolve `create-upload.ts`.
 
@@ -300,7 +300,7 @@ Exits, `withoutTenantScope(reason, …)`:
 
 | Place                                                                                          | Reason text                                                                       |
 | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `src/features/api-keys/services/commands/api-key-commands.ts:64`                               | `api-keys: lock while counting active keys`                                       |
+| `src/features/api-keys/services/commands/api-key-commands.ts:64`                               | no exit: `lockForOrganization(tx, organizationId, "api-keys")`, like webhooks     |
 | `src/features/users/services/commands/last-admin-guard.ts:11`                                  | `users: lock on the set of global admins`                                         |
 | `last-admin-guard.ts:35-48`, the body of `soleOwnerOrganizationCount`                          | `users: organizations where the user is the only owner`                           |
 | `src/features/users/services/commands/account-write.ts:239`                                    | `users: memberships of a removed user`                                            |

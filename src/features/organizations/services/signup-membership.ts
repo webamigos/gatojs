@@ -3,6 +3,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { defaultLocale } from "@/i18n/config";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
 import { isDeclaredRole } from "@/shared/lib/auth/role-catalog";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
@@ -71,15 +72,19 @@ async function resolveInvitation(
   if (!email || !parsedId.success) {
     throw invalidInvitation();
   }
-  const invitation = await prisma.invitation.findFirst({
-    where: {
-      id: parsedId.data,
-      email: { equals: email, mode: "insensitive" },
-      status: "pending",
-      expiresAt: { gt: new Date() },
-    },
-    select: { id: true, organizationId: true, role: true },
-  });
+  const invitation = await withoutTenantScope(
+    "sign-up: invitation lookup before the organization is known",
+    () =>
+      prisma.invitation.findFirst({
+        where: {
+          id: parsedId.data,
+          email: { equals: email, mode: "insensitive" },
+          status: "pending",
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true, organizationId: true, role: true },
+      }),
+  );
   if (!invitation) {
     throw invalidInvitation();
   }
