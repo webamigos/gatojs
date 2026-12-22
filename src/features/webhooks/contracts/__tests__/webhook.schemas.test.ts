@@ -141,6 +141,50 @@ describe("createEndpointSchema", () => {
   });
 });
 
+describe("error codes of a refused endpoint", () => {
+  const REFUSED: [string, OutboundPolicy, object, string][] = [
+    ["no events", PRODUCTION, { events: [] }, "webhooks.no-events"],
+    [
+      "an event that is not a webhook event",
+      PRODUCTION,
+      { events: ["users.banned"] },
+      "webhooks.unknown-event",
+    ],
+    [
+      "a private address",
+      PRODUCTION,
+      { url: "https://10.0.0.5/in" },
+      "webhooks.invalid-url",
+    ],
+    [
+      "a host outside the policy",
+      PARTNER_ONLY,
+      { url: "https://hooks.example.com" },
+      "webhooks.host-not-allowed",
+    ],
+  ];
+
+  it.each(REFUSED)("create reports %s", (_label, policy, change, code) => {
+    const result = createEndpointSchema(policy).safeParse({
+      url: "https://erp.partner.example/in",
+      description: "ERP",
+      events: ["organizations.member-added"],
+      ...change,
+    });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([code]);
+  });
+
+  it.each(REFUSED)("update reports %s", (_label, policy, change, code) => {
+    const result = updateEndpointSchema(policy).safeParse({
+      id: ID,
+      ...change,
+    });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([code]);
+  });
+});
+
 describe("updateEndpointSchema", () => {
   const schema = updateEndpointSchema(PRODUCTION);
 

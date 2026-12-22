@@ -45,7 +45,10 @@ import {
 import { openSecrets } from "../../endpoint-secret";
 import {
   createWebhookEndpoint,
+  deleteWebhookEndpoint,
   rotateWebhookSecret,
+  setWebhookEndpointEnabled,
+  updateWebhookEndpoint,
 } from "../endpoint-commands";
 
 const INPUT = {
@@ -54,7 +57,46 @@ const INPUT = {
   events: ["organizations.member-added"],
 };
 
+const NOT_FOUND = {
+  success: false,
+  code: "webhooks.endpoint-not-found",
+  error: "Endpoint not found.",
+};
+
+type Transaction = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
 let world: World;
+
+async function untilBlockedBy(processId: number): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      const [activity] = await prisma.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE ${processId}::int = ANY(pg_blocking_pids(pid))`;
+      expect(activity?.waiting, "the command waits for the row").toBe(1);
+    },
+    { timeout: 10_000, interval: 25 },
+  );
+}
+
+async function whileAnotherTransactionHoldsTheRow<T>(
+  change: (tx: Transaction) => Promise<unknown>,
+  command: () => Promise<T>,
+): Promise<T> {
+  const { running } = await prisma.$transaction(
+    async (tx) => {
+      const [backend] = await tx.$queryRaw<
+        { id: number }[]
+      >`SELECT pg_backend_pid() AS id`;
+      await change(tx);
+      const running = command();
+      await untilBlockedBy(backend?.id ?? 0);
+      return { running };
+    },
+    { timeout: 20_000 },
+  );
+  return running;
+}
 
 beforeEach(async () => {
   // WHY: with vi.mock, commands started together can load the real auth instead of the mock.
@@ -134,5 +176,68 @@ describe("webhook endpoint commands started together", () => {
     ]);
 
     expect(results.map(({ success }) => success)).toEqual([true, true]);
+  });
+});
+
+describe("an endpoint that changes between the read and the write of a command", () => {
+  it.each([
+    [
+      "update",
+      true,
+      (id: string) => updateWebhookEndpoint({ id, description: "ERP 2" }),
+    ],
+    [
+      "disable",
+      true,
+      (id: string) => setWebhookEndpointEnabled({ id, enabled: false }),
+    ],
+    [
+      "enable",
+      false,
+      (id: string) => setWebhookEndpointEnabled({ id, enabled: true }),
+    ],
+    ["rotate", true, (id: string) => rotateWebhookSecret({ id })],
+    ["delete", true, (id: string) => deleteWebhookEndpoint({ id })],
+  ] as const)(
+    "%s finds no endpoint once it is deleted and leaves no trace",
+    async (_name, enabled, command) => {
+      const { id } = await seedEndpoint(world.orgA.id, { enabled });
+      await signInAs(world.alice, world.orgA);
+
+      const result = await whileAnotherTransactionHoldsTheRow(
+        (tx) =>
+          tx.webhookEndpoint.delete({
+            where: { id, organizationId: world.orgA.id },
+          }),
+        () => command(id),
+      );
+
+      expect(result).toEqual(NOT_FOUND);
+      expect(await countEndpoints(world.orgA.id)).toBe(0);
+      expect(deliveredEvents()).toEqual([]);
+      expect(webhooksProbe.audits).toEqual([]);
+    },
+  );
+
+  it("disable succeeds without a trace when the endpoint was disabled meanwhile", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    const result = await whileAnotherTransactionHoldsTheRow(
+      (tx) =>
+        tx.webhookEndpoint.update({
+          where: { id, organizationId: world.orgA.id },
+          data: { enabled: false, disabledReason: "failures" },
+        }),
+      () => setWebhookEndpointEnabled({ id, enabled: false }),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+      enabled: false,
+      disabledReason: "failures",
+    });
+    expect(deliveredEvents()).toEqual([]);
+    expect(webhooksProbe.audits).toEqual([]);
   });
 });

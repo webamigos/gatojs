@@ -258,6 +258,30 @@ describe("createWebhookEndpoint", () => {
     });
   });
 
+  it("names the host with its port in the event and the audit row", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const result = await createWebhookEndpoint({
+      ...INPUT,
+      url: "https://hooks.example.com:8443/in",
+    });
+
+    expect(deliveredEvents()).toEqual([
+      {
+        name: "webhooks.endpoint-created",
+        payload: {
+          endpointId: result.data?.id,
+          host: "hooks.example.com:8443",
+          events: ["organizations.member-added"],
+        },
+      },
+    ]);
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      host: "hooks.example.com:8443",
+      events: ["organizations.member-added"],
+    });
+  });
+
   it("gives two endpoints two different secrets", async () => {
     await signInAs(world.alice, world.orgA);
 
@@ -474,6 +498,58 @@ describe("updateWebhookEndpoint", () => {
       changed: ["url"],
       host: "hooks.example.com",
     });
+  });
+
+  it.each([
+    ["removed", ["organizations.member-added"]],
+    [
+      "replaced",
+      ["organizations.member-added", "organizations.member-removed"],
+    ],
+  ])("saves an event list with one event %s", async (_label, events) => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      events: ["organizations.member-added", "users.invited"],
+    });
+    await signInAs(world.alice, world.orgA);
+
+    expect(await updateWebhookEndpoint({ id, events })).toEqual({
+      success: true,
+    });
+
+    expect((await endpointRow(id, world.orgA.id)).events).toEqual(events);
+    expect(deliveredEvents()).toEqual([
+      {
+        name: "webhooks.endpoint-updated",
+        payload: { endpointId: id, changed: ["events"] },
+      },
+    ]);
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.newData).toEqual({ changed: ["events"] });
+  });
+
+  it("does not report a repeated address next to a new description", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(
+      await updateWebhookEndpoint({
+        id,
+        url: "https://seeded.example.com/in",
+        description: "ERP 2",
+      }),
+    ).toEqual({ success: true });
+
+    expect(deliveredEvents()).toEqual([
+      {
+        name: "webhooks.endpoint-updated",
+        payload: { endpointId: id, changed: ["description"] },
+      },
+    ]);
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["description"],
+    });
+    expect(webhooksProbe.audits[0]?.oldData).toBeUndefined();
   });
 
   it.each([
@@ -701,9 +777,9 @@ describe("setWebhookEndpointEnabled", () => {
   it("refuses an enabled value that is not a boolean", async () => {
     const { id } = await createdByOwner();
 
-    expect(
-      await setWebhookEndpointEnabled({ id, enabled: "false" }),
-    ).toMatchObject({ success: false });
+    expect(await setWebhookEndpointEnabled({ id, enabled: "false" })).toEqual(
+      FAILED,
+    );
     expect((await endpointRow(id, world.orgA.id)).enabled).toBe(true);
     expectNoTrace();
   });
@@ -889,10 +965,7 @@ describe.each(COMMANDS_ON_AN_ENDPOINT)(
     it("refuses an id that is not a UUID", async () => {
       await signInAs(world.alice, world.orgA);
 
-      expect(await runCommandOn("e-1")).toMatchObject({
-        success: false,
-        code: expect.stringMatching(/^webhooks\./),
-      });
+      expect(await runCommandOn("e-1")).toEqual(FAILED);
       expectNoTrace();
     });
 

@@ -107,6 +107,17 @@ describe("openSecrets", () => {
     );
   });
 
+  it("returns only the current secret when an expiry has no previous secret", async () => {
+    const endpoint = {
+      ...(await rotatedEndpoint()),
+      previousSecretCiphertext: null,
+    };
+
+    expect(
+      await openSecrets(endpoint, new Date("2026-12-19T12:00:00.000Z")),
+    ).toEqual([NEW_SECRET]);
+  });
+
   it("does not need a readable previous secret after it expired", async () => {
     const endpoint = {
       ...(await rotatedEndpoint()),
