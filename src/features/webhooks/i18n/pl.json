@@ -22,7 +22,7 @@
   "send-test": "Wyślij wiadomość testową",
   "rotate-secret": "Wygeneruj nowy sekret",
   "rotate-note": "Poprzedni sekret działa jeszcze przez 24 godziny.",
-  "rotate-blocked": "Nie możesz zmienić sekretu, gdy działasz jako inny użytkownik.",
+  "rotate-blocked": "Nie możesz wygenerować nowego sekretu, gdy działasz jako inny użytkownik.",
   "enable": "Włącz",
   "disable": "Wyłącz",
   "delete": "Usuń endpoint",

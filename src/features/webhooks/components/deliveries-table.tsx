@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { DataTable } from "@/components/ui/data-table";
@@ -34,8 +34,7 @@ export function DeliveriesTable({
   const pages = useDeliveryPages(deliveries, loadOlder);
   const { nextCursor } = pages;
   const { show, close, ...opened } = useDeliveryDetails(loadDelivery);
-  const { resend, busy, dialog } = useResend();
-  const columns = useMemo(() => buildDeliveryColumns(t), [t]);
+  const { resend, resendingId, dialog } = useResend();
   const loadButton = useRef<HTMLButtonElement>(null);
   const [rowToFocus, setRowToFocus] = useState<{ id: string } | null>(null);
 
@@ -64,13 +63,14 @@ export function DeliveriesTable({
       ) : (
         <DeliveryRowHandlersContext
           value={{
-            resendDisabled: busy || !endpointEnabled,
+            endpointEnabled,
+            resendingId,
             onResend: resend,
             onDetails: show,
           }}
         >
           <DataTable
-            columns={columns}
+            columns={buildDeliveryColumns(t)}
             data={pages.items}
             getRowId={({ id }) => id}
             enableSorting={false}

@@ -5,8 +5,6 @@ import { OrganizationTime } from "./organization-time";
 import { EndpointStatusBadge } from "./status-badges";
 import { endpointStatusLabel } from "./webhook-labels";
 
-const WRAPPED_TEXT = "max-w-72 min-w-32 whitespace-normal wrap-anywhere";
-
 interface CellProps {
   row: Row<WebhookEndpointRow>;
 }
@@ -16,7 +14,7 @@ function DescriptionCell({ row: { original } }: CellProps) {
     <Link
       href={`/webhooks/${original.id}`}
       title={original.description}
-      className={`${WRAPPED_TEXT} line-clamp-2 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50`}
+      className="line-clamp-2 max-w-72 min-w-32 rounded-sm font-medium whitespace-normal wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {original.description}
     </Link>
@@ -24,7 +22,11 @@ function DescriptionCell({ row: { original } }: CellProps) {
 }
 
 function StatusCell({ row }: CellProps) {
-  return <EndpointStatusBadge endpoint={row.original} />;
+  return (
+    <div className="max-w-56 min-w-32">
+      <EndpointStatusBadge endpoint={row.original} />
+    </div>
+  );
 }
 
 function hostOf({ url }: WebhookEndpointRow): string {
@@ -32,9 +34,13 @@ function hostOf({ url }: WebhookEndpointRow): string {
 }
 
 function HostCell({ row }: CellProps) {
+  const host = hostOf(row.original);
   return (
-    <span className={`${WRAPPED_TEXT} block text-sm text-muted-foreground`}>
-      {hostOf(row.original)}
+    <span
+      title={host}
+      className="block max-w-48 truncate text-sm text-muted-foreground"
+    >
+      {host}
     </span>
   );
 }

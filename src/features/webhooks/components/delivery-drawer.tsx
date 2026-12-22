@@ -44,12 +44,12 @@ function ResendFooter({
   endpointEnabled: boolean;
 }) {
   const t = useTranslations("webhooks");
-  const { resend, busy, dialog } = useResend();
+  const { resend, resendingId, dialog } = useResend();
   return (
     <>
       <DialogFooter className="rounded-none">
         <BusyButton
-          busy={busy}
+          busy={resendingId !== null}
           disabled={!endpointEnabled}
           onClick={() => resend(deliveryId)}
         >

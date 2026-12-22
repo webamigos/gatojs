@@ -38,7 +38,8 @@ export function EndpointActions({
   const t = useTranslations("webhooks");
   const tc = useTranslations("common");
   const router = useRouter();
-  const { execute, busy, dialog } = useWebhookAction();
+  const test = useWebhookAction();
+  const toggle = useWebhookAction();
   const rotateButton = useRef<HTMLButtonElement>(null);
   const [openDialog, setOpenDialog] = useState<OpenDialog | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function EndpointActions({
   });
 
   function sendTest() {
-    return execute(
+    return test.execute(
       sendWebhookTest,
       { id },
       { onSuccess: () => toast.success(t("test-queued")) },
@@ -57,7 +58,7 @@ export function EndpointActions({
   }
 
   function toggleEnabled() {
-    return execute(
+    return toggle.execute(
       setWebhookEndpointEnabled,
       { id, enabled: !enabled },
       { onSuccess: () => toast.success(t(enabled ? "disabled" : "enabled")) },
@@ -73,7 +74,8 @@ export function EndpointActions({
     <div className="flex flex-wrap gap-2">
       <BusyButton
         variant="outline"
-        disabled={busy || !enabled}
+        busy={test.busy}
+        disabled={toggle.busy || !enabled}
         onClick={sendTest}
       >
         {t("send-test")}
@@ -81,7 +83,12 @@ export function EndpointActions({
       <Button variant="outline" onClick={() => setOpenDialog("edit")}>
         {tc("edit")}
       </Button>
-      <BusyButton variant="outline" disabled={busy} onClick={toggleEnabled}>
+      <BusyButton
+        variant="outline"
+        busy={toggle.busy}
+        disabled={test.busy}
+        onClick={toggleEnabled}
+      >
         {t(enabled ? "disable" : "enable")}
       </BusyButton>
       <Button
@@ -124,7 +131,8 @@ export function EndpointActions({
         onClose={() => setSecret(null)}
         returnFocusTo={rotateButton}
       />
-      {dialog}
+      {test.dialog}
+      {toggle.dialog}
     </div>
   );
 }

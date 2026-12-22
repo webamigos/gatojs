@@ -8,15 +8,17 @@ import { BusyButton } from "./busy-button";
 import { canResend } from "./use-resend";
 
 interface DeliveryRowHandlers {
-  resendDisabled: boolean;
+  endpointEnabled: boolean;
+  resendingId: string | null;
   onResend: (deliveryId: string) => void;
   onDetails: (delivery: WebhookDeliveryRow) => void;
 }
 
-// WHY: handlers inside the column definitions would rebuild the columns on every render, which
-// remounts the buttons and loses the focus a closed dialog returns to them.
+// WHY: the table cells are fixed functions, so that a render never remounts the buttons and
+// loses their focus; the handlers reach them through a context.
 export const DeliveryRowHandlersContext = createContext<DeliveryRowHandlers>({
-  resendDisabled: true,
+  endpointEnabled: false,
+  resendingId: null,
   onResend: () => undefined,
   onDetails: () => undefined,
 });
@@ -47,7 +49,7 @@ export function DeliveryEventButton({ delivery }: DeliveryRowProps) {
 
 export function DeliveryRowActions({ delivery }: DeliveryRowProps) {
   const t = useTranslations("webhooks");
-  const { resendDisabled, onResend, onDetails } = use(
+  const { endpointEnabled, resendingId, onResend, onDetails } = use(
     DeliveryRowHandlersContext,
   );
 
@@ -57,7 +59,8 @@ export function DeliveryRowActions({ delivery }: DeliveryRowProps) {
         <BusyButton
           variant="outline"
           size="sm"
-          disabled={resendDisabled}
+          busy={resendingId === delivery.id}
+          disabled={resendingId !== null || !endpointEnabled}
           onClick={() => onResend(delivery.id)}
         >
           {t("resend")}

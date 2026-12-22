@@ -70,7 +70,7 @@ export function EndpointForm<TInput, TData>({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (input === null || busy) {
+    if (input === null) {
       return;
     }
     setUrlError(null);
