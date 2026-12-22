@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readCallSite, warnOutsideRequest } from "../request-guard-warning";
 import { clearSharedStores } from "./shared-stores.fixture";
 
 const { mockLogger } = vi.hoisted(() => ({
@@ -11,12 +12,6 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 
 const TEXT = "[TENANT] Query outside the organization of the request";
 
-function loadWarning() {
-  return vi.importActual<typeof import("../request-guard-warning")>(
-    "../request-guard-warning",
-  );
-}
-
 beforeEach(() => {
   clearSharedStores();
   mockLogger.warn.mockReset();
@@ -25,9 +20,7 @@ beforeEach(() => {
 afterEach(clearSharedStores);
 
 describe("warnOutsideRequest", () => {
-  it("logs the code, the query, the rule and the call site", async () => {
-    const { warnOutsideRequest } = await loadWarning();
-
+  it("logs the code, the query, the rule and the call site", () => {
     warnOutsideRequest({
       model: "Member",
       operation: "findMany",
@@ -49,8 +42,7 @@ describe("warnOutsideRequest", () => {
     ]);
   });
 
-  it("logs one model, operation and rule once, also from another call site", async () => {
-    const { warnOutsideRequest } = await loadWarning();
+  it("logs one model, operation and rule once, also from another call site", () => {
     const query = {
       model: "Member",
       operation: "findMany",
@@ -89,9 +81,7 @@ describe("warnOutsideRequest", () => {
         rule: "raw-query-in-request",
       },
     ],
-  ] as const)("logs again for another %s", async (_label, other) => {
-    const { warnOutsideRequest } = await loadWarning();
-
+  ] as const)("logs again for another %s", (_label, other) => {
     warnOutsideRequest({
       model: "Member",
       operation: "findMany",
@@ -108,8 +98,7 @@ describe("warnOutsideRequest", () => {
     });
   });
 
-  it("does not mix up two queries whose joined names are equal", async () => {
-    const { warnOutsideRequest } = await loadWarning();
+  it("does not mix up two queries whose joined names are equal", () => {
     const rule = "outside-request-organization";
 
     warnOutsideRequest({
@@ -134,9 +123,7 @@ describe("readCallSite", () => {
     __internalParams: { callsite: { getLocation } },
   });
 
-  it("gives the file and the line", async () => {
-    const { readCallSite } = await loadWarning();
-
+  it("gives the file and the line", () => {
     expect(
       readCallSite(
         paramsWith(() => ({
@@ -148,8 +135,7 @@ describe("readCallSite", () => {
     ).toBe("/app/src/x.ts:7");
   });
 
-  it("calls getLocation as a method of the call site", async () => {
-    const { readCallSite } = await loadWarning();
+  it("calls getLocation as a method of the call site", () => {
     class CallSite {
       private readonly line = 12;
       getLocation() {
@@ -214,17 +200,13 @@ describe("readCallSite", () => {
         },
       },
     ],
-  ])("is null for %s", async (_label, params) => {
-    const { readCallSite } = await loadWarning();
-
+  ])("is null for %s", (_label, params) => {
     expect(readCallSite(params)).toBeNull();
   });
 
   test.prop([fc.anything()])(
     "never throws and is null for any other shape",
-    async (value) => {
-      const { readCallSite } = await loadWarning();
-
+    (value) => {
       expect(readCallSite(value)).toBeNull();
       expect(readCallSite({ __internalParams: value })).toBeNull();
       expect(
