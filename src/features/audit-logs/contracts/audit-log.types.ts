@@ -17,8 +17,8 @@ export interface AuditLogFilters {
   action?: string;
   entityType?: string;
   entityId?: string;
-  from?: Date;
-  to?: Date;
+  from?: string;
+  to?: string;
 }
 
 export interface AuditLogActor {

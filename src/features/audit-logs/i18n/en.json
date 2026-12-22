@@ -43,5 +43,13 @@
   "action-account-password-changed": "Password changed",
   "action-impersonation-started": "Impersonation started",
   "action-impersonation-stopped": "Impersonation ended",
-  "impersonated-by": "as {target}, by {actor}"
+  "impersonated-by": "as {target}, by {actor}",
+  "tab-organization": "Organization",
+  "tab-accounts": "Accounts",
+  "accounts-description": "Changes to user accounts across the app. Visible to global administrators.",
+  "accounts-empty": "No account changes yet",
+  "col-subject": "User",
+  "detail-fields": "Changed fields",
+  "password-method-change": "Password change",
+  "password-method-reset": "Reset link"
 }
