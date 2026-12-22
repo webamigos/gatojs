@@ -34,7 +34,7 @@ export function readField(value: unknown, key: string): unknown {
 }
 
 export function entriesOf(value: unknown): [string, unknown][] {
-  return isRecord(value) ? Object.entries(value) : [];
+  return Object.entries(isRecord(value) ? value : {});
 }
 
 export function listOf(value: unknown): unknown[] {

@@ -148,29 +148,23 @@ export function isOrganizationRelationWithin(
 // WHY: the target model can have a relation named like an operator. On a list the key is always
 // the operator; elsewhere the text alone does not tell which one is meant, so both are checked.
 function operatorConditions(
-  check: ScopeCheck,
   relation: ScopeField,
   key: string,
   value: unknown,
 ): unknown[] {
   const asOperator =
     key === NEGATED_RELATION_OPERATOR ? { [NEGATION_KEY]: value } : value;
-  const isAmbiguous =
-    relation.isList !== true &&
-    relationFieldOf(check, relation.type, key) !== undefined;
-  return isAmbiguous ? [asOperator, { [key]: value }] : [asOperator];
+  return relation.isList === true
+    ? [asOperator]
+    : [asOperator, { [key]: value }];
 }
 
-function relationConditions(
-  check: ScopeCheck,
-  relation: ScopeField,
-  filter: unknown,
-): unknown[] {
+function relationConditions(relation: ScopeField, filter: unknown): unknown[] {
   return listOf(filter)
     .flatMap(entriesOf)
     .flatMap(([key, value]) =>
       RELATION_OPERATORS.includes(key)
-        ? operatorConditions(check, relation, key, value)
+        ? operatorConditions(relation, key, value)
         : [{ [key]: value }],
     );
 }
@@ -200,7 +194,7 @@ function isFilterConditionWithin(
     isFilterWithin(
       check,
       field.type,
-      relationConditions(check, field, value),
+      relationConditions(field, value),
       isNegated,
     )
   );
