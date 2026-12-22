@@ -5,7 +5,9 @@ import {
   declaredPermissions,
 } from "../module-file.js";
 import {
+  commandEventName,
   displayName,
+  eventNameProblem,
   existingFeatureNameProblem,
   kebabNameProblem,
 } from "../names.js";
@@ -15,8 +17,10 @@ import {
   commandExportName,
   commandSchemaName,
   commandTemplate,
+  eventIdField,
 } from "../templates/command.js";
 import { addInputSchema } from "../templates/contracts.js";
+import { addEventSchema } from "../templates/events.js";
 import { addCatalogEntries } from "../templates/extension-points.js";
 import { addMessages } from "../templates/i18n.js";
 import { modelKebab } from "../templates/prisma-model.js";
@@ -46,6 +50,14 @@ type CommandRequest = {
   kind: CommandKindName;
   model: string | undefined;
   permission: string | undefined;
+  event: string | undefined;
+};
+
+type EventPlan = {
+  name: string;
+  description: string;
+  path: string;
+  change: FileChanges;
 };
 
 function errorMessages(
@@ -113,12 +125,56 @@ async function resolveModel(
       };
 }
 
+function eventDescription(
+  feature: string,
+  model: string | null,
+  name: string,
+): string {
+  const subject = name.slice(feature.length + 1);
+  return displayName(
+    model === null || subject.includes("-")
+      ? subject
+      : `${modelKebab(model)}-${subject}`,
+  );
+}
+
+async function planEvent(
+  facts: ProjectFacts,
+  request: CommandRequest,
+  model: string | null,
+): Promise<EventPlan | null | { problem: string }> {
+  const { feature, kind } = request;
+  const name = commandEventName({ feature, kind, model, event: request.event });
+  if (name === null) {
+    return null;
+  }
+  const nameProblem = eventNameProblem(feature, name);
+  if (nameProblem !== null) {
+    return { problem: nameProblem };
+  }
+  const path = `src/features/${feature}/events.ts`;
+  const previous = await readOptional(facts.projectDir, path);
+  const schema = addEventSchema(previous, {
+    path,
+    name,
+    fields: model === null ? {} : { [eventIdField(model)]: "z.string()" },
+  });
+  return "problem" in schema
+    ? schema
+    : {
+        name,
+        description: eventDescription(feature, model, name),
+        path,
+        change: fileChange(path, previous, schema.next),
+      };
+}
+
 function commandsRefusal(modulePath: string, problem: string): string {
   return `Cannot edit commands in ${modulePath}; ${problem}`;
 }
 
-function problemOf(result: object): string | null {
-  return "problem" in result ? String(result.problem) : null;
+function problemOf(result: object | null): string | null {
+  return result !== null && "problem" in result ? String(result.problem) : null;
 }
 
 async function localeChanges(
@@ -150,12 +206,13 @@ async function localeChanges(
 export const commandKind: ScaffoldKind = {
   name: "command",
   usage:
-    "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]",
+    "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
   positionals: ["feature", "name"],
   options: {
     kind: { type: "string", default: "create" },
     model: { type: "string" },
     permission: { type: "string" },
+    event: { type: "string" },
   },
   async plan({ facts, positionals, values, distribution }) {
     const [feature, name] = positionals;
@@ -174,6 +231,7 @@ export const commandKind: ScaffoldKind = {
       kind: kind as CommandKindName,
       model: values.model as string | undefined,
       permission: values.permission as string | undefined,
+      event: values.event as string | undefined,
     };
     const key = `${feature}.${name}`;
     const featureDir = `src/features/${feature}`;
@@ -185,11 +243,16 @@ export const commandKind: ScaffoldKind = {
       };
     }
     const resolved = await resolveModel(facts, request, distribution);
+    const event =
+      "problem" in resolved
+        ? null
+        : await planEvent(facts, request, resolved.model);
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem(request, moduleSource, modulePath);
     if (
       "problem" in resolved ||
       "problem" in moduleEdit ||
+      (event !== null && "problem" in event) ||
       permission !== null
     ) {
       const moduleProblem = problemOf(moduleEdit);
@@ -200,6 +263,7 @@ export const commandKind: ScaffoldKind = {
           moduleProblem === null
             ? null
             : commandsRefusal(modulePath, moduleProblem),
+          problemOf(event),
         ].filter((problem) => problem !== null),
       };
     }
@@ -227,6 +291,7 @@ export const commandKind: ScaffoldKind = {
           kind: request.kind,
           model,
           permission: request.permission ?? null,
+          event: event?.name ?? null,
         }),
       ),
       fileChange(
@@ -237,12 +302,16 @@ export const commandKind: ScaffoldKind = {
           withId: request.kind === "update" || request.kind === "delete",
         }),
       ),
+      ...(event === null ? [] : [event.change]),
       fileChange(modulePath, moduleSource, moduleEdit.next),
       fileChange(
         catalogPath,
         previousCatalog,
         addCatalogEntries(previousCatalog, {
           feature,
+          ...(event === null
+            ? {}
+            : { events: { [event.name]: event.description } }),
           commands: { [key]: displayName(name) },
         }),
       ),
@@ -254,7 +323,14 @@ export const commandKind: ScaffoldKind = {
       problems: [],
       skipped: locales.skipped,
       toTranslate: locales.toTranslate,
-      nextSteps: ["npm run verify"],
+      nextSteps: [
+        ...(event === null
+          ? []
+          : [
+              `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
+            ]),
+        "npm run verify",
+      ],
       tests: [
         isolationTestHint(feature, exportName),
         {

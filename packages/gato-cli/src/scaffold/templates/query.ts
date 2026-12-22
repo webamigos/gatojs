@@ -1,5 +1,6 @@
 import { camelCase } from "../names.js";
 import { callStatement, firstFitting } from "./print-width.js";
+import { modelCamel } from "./prisma-model.js";
 
 type QueryInput = {
   feature: string;
@@ -13,7 +14,7 @@ export function queryExportName(name: string): string {
 }
 
 export function prismaDelegate(model: string): string {
-  return `prisma.${model.charAt(0).toLowerCase()}${model.slice(1)}`;
+  return `prisma.${modelCamel(model)}`;
 }
 
 function listSignature(exportName: string, row: string): string {

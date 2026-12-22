@@ -42,7 +42,7 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} new model <feature> <Name> [--table <name>]`,
     `  ${name} new page <feature> <path> [--query <name>]`,
     `  ${name} new query <feature> <name> [--kind list|get] [--model <Name>]`,
-    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]`,
+    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,

@@ -1,10 +1,12 @@
 import { camelCase, pascalCase } from "../names.js";
 import {
+  arrayProperty,
   callStatement,
   firstFitting,
   indented,
   stringProperty,
 } from "./print-width.js";
+import { modelCamel } from "./prisma-model.js";
 import { prismaDelegate } from "./query.js";
 
 export type CommandKindName = "create" | "update" | "delete" | "custom";
@@ -15,9 +17,15 @@ type CommandInput = {
   kind: CommandKindName;
   model: string | null;
   permission: string | null;
+  event: string | null;
 };
 
-type Names = { key: string; command: string; resultType: string };
+type Names = {
+  key: string;
+  command: string;
+  resultType: string;
+  event: string | null;
+};
 
 export function commandExportName(name: string): string {
   return `${camelCase(name)}Command`;
@@ -75,7 +83,39 @@ ${callStatement("      ", "return failure", [`"${key}-not-found"`])}
     }`;
 }
 
-function customRun(resultType: string): string {
+export function eventIdField(model: string): string {
+  return `${modelCamel(model)}Id`;
+}
+
+function emitParameter(event: string | null): string[] {
+  return event === null ? [] : ["emit"];
+}
+
+function emitLine(event: string | null, property: string | null): string {
+  if (event === null) {
+    return "";
+  }
+  const name = JSON.stringify(event);
+  if (property === null) {
+    return `${callStatement("    ", "emit", [name, "{}"])}\n`;
+  }
+  const inline = `{ ${property} }`;
+  const call = firstFitting(
+    [
+      `    emit(${name}, ${inline});`,
+      `    emit(${name}, {\n      ${property},\n    });`,
+    ],
+    callStatement("    ", "emit", [name, inline]),
+  );
+  return `${call}\n`;
+}
+
+function customRun({ resultType, event }: Names): string {
+  if (event !== null) {
+    return `${runHead(["_input", "_context", "emit"], resultType)}
+${emitLine(event, null)}    return { success: true, data: null };
+  },`;
+  }
   return firstFitting(
     [
       `  run: async (): Promise<${resultType}> => ({ success: true, data: null }),`,
@@ -87,34 +127,37 @@ function customRun(resultType: string): string {
   );
 }
 
-function createRun(model: string, resultType: string): string {
-  return `${runHead(["_input", "context"], resultType)}
+function createRun(model: string, { resultType, event }: Names): string {
+  const parameters = ["_input", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const created", `${prismaDelegate(model)}.create`, [
   "data: { organizationId: context.organizationId },",
   "select: { id: true },",
 ])}
-    return { success: true, data: created };
+${emitLine(event, `${eventIdField(model)}: created.id`)}    return { success: true, data: created };
   },`;
 }
 
-function updateRun(model: string, names: Names): string {
-  return `${runHead(["{ id }", "context"], names.resultType)}
+function updateRun(model: string, { key, resultType, event }: Names): string {
+  const parameters = ["{ id }", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const { count }", `${prismaDelegate(model)}.updateMany`, [
   "where: { id, organizationId: context.organizationId },",
   "data: { updatedAt: new Date() },",
 ])}
-${notFound(names.key)}
-    return { success: true, data: { id } };
+${notFound(key)}
+${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: { id } };
   },`;
 }
 
-function deleteRun(model: string, names: Names): string {
-  return `${runHead(["{ id }", "context"], names.resultType)}
+function deleteRun(model: string, { key, resultType, event }: Names): string {
+  const parameters = ["{ id }", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const { count }", `${prismaDelegate(model)}.deleteMany`, [
   "where: { id, organizationId: context.organizationId },",
 ])}
-${notFound(names.key)}
-    return { success: true, data: null };
+${notFound(key)}
+${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: null };
   },`;
 }
 
@@ -124,10 +167,10 @@ function runProperty(
   names: Names,
 ): string {
   if (model === null) {
-    return customRun(names.resultType);
+    return customRun(names);
   }
   if (kind === "create") {
-    return createRun(model, names.resultType);
+    return createRun(model, names);
   }
   return kind === "update" ? updateRun(model, names) : deleteRun(model, names);
 }
@@ -137,6 +180,7 @@ export function commandTemplate(input: CommandInput): string {
     key: `${input.feature}.${input.name}`,
     command: camelCase(input.name),
     resultType: `${pascalCase(input.name)}Result`,
+    event: input.event,
   };
   const { key, command, resultType } = names;
   const schema = commandSchemaName(input.name);
@@ -152,6 +196,10 @@ export function commandTemplate(input: CommandInput): string {
     input.permission === null
       ? ""
       : `${stringProperty("permission", `"${input.permission}"`)}\n`;
+  const events =
+    input.event === null
+      ? ""
+      : `${arrayProperty("events", [JSON.stringify(input.event)])}\n`;
   return `"use server";
 
 ${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
@@ -172,7 +220,7 @@ ${firstFitting(
   [`  invalidInputCode: () => "${key}-invalid",`],
   `  invalidInputCode: () =>\n    "${key}-invalid",`,
 )}
-${runProperty(input.kind, model, names)}
+${events}${runProperty(input.kind, model, names)}
 });
 
 export async function ${commandExportName(input.name)}(
