@@ -112,8 +112,7 @@ function TextFilterField({
 export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
-  const { searchParams, update, setFilter, clear } =
-    useAuditLogUrlParams("/audit-log");
+  const { update, setFilter, clear } = useAuditLogUrlParams("/audit-log");
 
   const actionLabel = useAuditActionLabel();
 
@@ -253,7 +252,6 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
             <DateRangeFilterFields
               from={filters.from}
               to={filters.to}
-              searchParams={searchParams}
               onChange={setFilter}
             />
             {isFiltered && (

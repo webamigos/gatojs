@@ -5,6 +5,7 @@ export {
   formatDateTime,
   isIanaTimeZone,
   resolveTimezone,
+  startOfDayInTimeZone,
   type DateTimeStyle,
   type FormatDateTimeOptions,
 } from "./timezone";

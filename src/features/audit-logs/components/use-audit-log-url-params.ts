@@ -30,7 +30,6 @@ export function useAuditLogUrlParams(clearedHref: string) {
   }
 
   return {
-    searchParams,
     update,
     setFilter,
     clear: () => router.push(clearedHref),

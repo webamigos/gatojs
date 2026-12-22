@@ -1,6 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
-import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { PageHeader } from "@/shared/components/page-header";
 import { AccountAuditLogView } from "@/features/audit-logs/components/account-audit-log-view";
@@ -29,13 +28,12 @@ export default async function AuditLogPage({
 
   const rawFilters = await searchParams;
   const t = await getTranslations("audit-logs");
-  const canReadAccounts =
-    isGlobalAdmin(context.userRole) && (await getAdminUserOrNull()) !== null;
+  const canReadAccounts = isGlobalAdmin(context.userRole);
 
   const accountFilters = accountAuditLogFiltersSchema.parse(rawFilters);
   const accountResult =
     canReadAccounts && accountFilters.tab === "accounts"
-      ? await listAccountAuditLogsQuery(rawFilters)
+      ? await listAccountAuditLogsQuery(rawFilters, context.timezone)
       : null;
 
   if (accountResult !== null) {

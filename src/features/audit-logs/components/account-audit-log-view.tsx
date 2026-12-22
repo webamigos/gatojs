@@ -37,7 +37,14 @@ interface AccountAuditLogViewProps {
 
 function SubjectCell({ row }: { row: AccountAuditLogRow }) {
   if (row.subject) {
-    return <span className="text-sm">{row.subject.name}</span>;
+    return (
+      <div>
+        <div className="text-sm">{row.subject.name}</div>
+        <div className="font-mono text-[11px] text-muted-foreground">
+          {row.subject.id}
+        </div>
+      </div>
+    );
   }
   const removed = removedUserDataSchema.safeParse(row.newData);
   return removed.success ? (
@@ -89,7 +96,7 @@ export function AccountAuditLogView({
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
   const actionLabel = useAuditActionLabel();
-  const { searchParams, update, setFilter, clear } = useAuditLogUrlParams(
+  const { update, setFilter, clear } = useAuditLogUrlParams(
     "/audit-log?tab=accounts",
   );
 
@@ -147,7 +154,6 @@ export function AccountAuditLogView({
             <DateRangeFilterFields
               from={filters.from}
               to={filters.to}
-              searchParams={searchParams}
               onChange={setFilter}
             />
             {isFiltered && (

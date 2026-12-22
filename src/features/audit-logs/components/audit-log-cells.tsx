@@ -54,7 +54,7 @@ export function ChannelBadge({ channel }: { channel: AuditLogRow["channel"] }) {
 
 interface ActorCellProps {
   actor: { name: string } | null;
-  impersonator: { name: string } | null;
+  impersonator: { id: string; name: string | null } | null;
 }
 
 export function ActorCell({ actor, impersonator }: ActorCellProps) {
@@ -67,7 +67,7 @@ export function ActorCell({ actor, impersonator }: ActorCellProps) {
         <div className="text-xs text-muted-foreground">
           {t("impersonated-by", {
             target: actorName,
-            actor: impersonator.name,
+            actor: impersonator.name ?? impersonator.id,
           })}
         </div>
       )}

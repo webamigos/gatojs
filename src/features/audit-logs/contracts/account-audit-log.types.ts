@@ -25,13 +25,18 @@ export interface AccountAuditLogFilters {
   pageSize: AuditLogPageSize;
   action?: string;
   subjectUserId?: string;
-  from?: Date;
-  to?: Date;
+  from?: string;
+  to?: string;
 }
 
 export interface AccountAuditLogPerson {
   id: string;
   name: string;
+}
+
+export interface AccountAuditLogImpersonator {
+  id: string;
+  name: string | null;
 }
 
 export interface AccountAuditLogRow {
@@ -40,7 +45,7 @@ export interface AccountAuditLogRow {
   action: string;
   subject: AccountAuditLogPerson | null;
   actor: AccountAuditLogPerson | null;
-  impersonator: AccountAuditLogPerson | null;
+  impersonator: AccountAuditLogImpersonator | null;
   oldData: unknown;
   newData: unknown;
   channel: "WEB" | "API" | "SYSTEM";

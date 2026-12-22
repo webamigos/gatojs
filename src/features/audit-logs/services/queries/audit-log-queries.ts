@@ -9,6 +9,7 @@ import {
   loadImpersonators,
   toAuditLogRow,
 } from "../audit-log-mapper";
+import { createdAtRange } from "../created-at-range";
 import { auditLogFiltersSchema } from "../../contracts/audit-log.schemas";
 import type {
   AuditLogActorOption,
@@ -21,6 +22,7 @@ const MODULE_KEY = "audit-logs";
 function buildWhere(
   organizationId: string,
   filters: AuditLogFilters,
+  timeZone: string,
 ): Prisma.AuditLogWhereInput {
   return {
     organizationId,
@@ -28,16 +30,17 @@ function buildWhere(
     action: filters.action,
     entityType: filters.entityType,
     entityId: filters.entityId,
-    createdAt: { gte: filters.from, lte: filters.to },
+    createdAt: createdAtRange(filters, timeZone),
   };
 }
 
 export async function listAuditLogsQuery(
   input: unknown,
 ): Promise<PaginatedResult<AuditLogRow>> {
-  const { organizationId, userId } = await requireModuleAccess(MODULE_KEY);
+  const { organizationId, userId, timezone } =
+    await requireModuleAccess(MODULE_KEY);
   const filters = auditLogFiltersSchema.parse(input);
-  const where = buildWhere(organizationId, filters);
+  const where = buildWhere(organizationId, filters, timezone);
 
   const [rows, totalItems] = await Promise.all([
     prisma.auditLog.findMany({

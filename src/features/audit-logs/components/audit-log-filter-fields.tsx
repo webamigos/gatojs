@@ -12,12 +12,6 @@ import {
 
 export const FILTER_ALL = "all";
 
-function dateInputValue(date: Date | undefined, raw: string | null): string {
-  // WHY: the filter date is local midnight in the server zone; the browser
-  // zone may differ, so the input shows the validated day from the URL.
-  return date && raw ? raw : "";
-}
-
 interface ActionFilterFieldProps {
   value: string | undefined;
   actions: readonly string[];
@@ -34,9 +28,11 @@ export function ActionFilterField({
   const t = useTranslations("audit-logs");
   return (
     <div className="w-full space-y-1 sm:w-auto">
-      <Label className="text-xs">{t("filter-action")}</Label>
+      <Label className="text-xs" htmlFor="audit-log-action">
+        {t("filter-action")}
+      </Label>
       <Select value={value ?? FILTER_ALL} onValueChange={onChange}>
-        <SelectTrigger className="w-full sm:w-[240px]">
+        <SelectTrigger id="audit-log-action" className="w-full sm:w-[240px]">
           <span>{value ? actionLabel(value) : t("all")}</span>
         </SelectTrigger>
         <SelectContent>
@@ -53,16 +49,14 @@ export function ActionFilterField({
 }
 
 interface DateRangeFilterFieldsProps {
-  from: Date | undefined;
-  to: Date | undefined;
-  searchParams: { get: (key: string) => string | null };
+  from: string | undefined;
+  to: string | undefined;
   onChange: (key: "from" | "to", value: string) => void;
 }
 
 export function DateRangeFilterFields({
   from,
   to,
-  searchParams,
   onChange,
 }: DateRangeFilterFieldsProps) {
   const t = useTranslations("audit-logs");
@@ -75,7 +69,7 @@ export function DateRangeFilterFields({
         <Input
           id="audit-log-from"
           type="date"
-          value={dateInputValue(from, searchParams.get("from"))}
+          value={from ?? ""}
           onChange={(event) => onChange("from", event.target.value)}
         />
       </div>
@@ -86,7 +80,7 @@ export function DateRangeFilterFields({
         <Input
           id="audit-log-to"
           type="date"
-          value={dateInputValue(to, searchParams.get("to"))}
+          value={to ?? ""}
           onChange={(event) => onChange("to", event.target.value)}
         />
       </div>

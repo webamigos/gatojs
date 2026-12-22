@@ -7,31 +7,42 @@ import type { PaginatedResult } from "@/shared/types/common";
 import { accountAuditLogFiltersSchema } from "../../contracts/account-audit-log.schemas";
 import type {
   AccountAuditLogFilters,
+  AccountAuditLogImpersonator,
   AccountAuditLogRow,
 } from "../../contracts/account-audit-log.types";
-import { loadImpersonators } from "../audit-log-mapper";
+import { loadImpersonators, type ImpersonatorsById } from "../audit-log-mapper";
+import { createdAtRange } from "../created-at-range";
 
 const PERSON_SELECT = { id: true, name: true } as const;
 
 function buildWhere(
   filters: AccountAuditLogFilters,
+  timeZone: string,
 ): Prisma.AccountAuditLogWhereInput {
   return {
     action: filters.action,
     subjectUserId: filters.subjectUserId,
-    createdAt: { gte: filters.from, lte: filters.to },
+    createdAt: createdAtRange(filters, timeZone),
   };
+}
+
+function impersonatorOf(
+  id: string | null,
+  impersonators: ImpersonatorsById,
+): AccountAuditLogImpersonator | null {
+  return id === null ? null : (impersonators.get(id) ?? { id, name: null });
 }
 
 export async function listAccountAuditLogsQuery(
   input: unknown,
+  timeZone: string,
 ): Promise<PaginatedResult<AccountAuditLogRow> | null> {
   const admin = await getAdminUserOrNull();
   if (admin === null) {
     return null;
   }
   const filters = accountAuditLogFiltersSchema.parse(input);
-  const where = buildWhere(filters);
+  const where = buildWhere(filters, timeZone);
 
   const [records, totalItems] = await Promise.all([
     prisma.accountAuditLog.findMany({
@@ -56,7 +67,7 @@ export async function listAccountAuditLogsQuery(
       action: record.action,
       subject: record.subject,
       actor: record.actor,
-      impersonator: impersonators.get(record.impersonatedBy ?? "") ?? null,
+      impersonator: impersonatorOf(record.impersonatedBy, impersonators),
       oldData: record.oldData,
       newData: record.newData,
       channel: record.channel,
