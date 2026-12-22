@@ -658,6 +658,24 @@ Seams:
 32. `lockForOrganization` (integration, real Postgres): inside `runInOrganizationScope("<org A>")` it resolves, and a second transaction asking for the same name and organization waits until the first one ends; another name or organization does not wait. Right after it, in the same scope, `tx.$queryRaw` is still refused with `raw-query-in-job`. For org B inside the scope of org A -> throws `lockForOrganization cannot lock another organization inside an organization job`, no SQL runs. Outside a scope it resolves.
 33. `sendWebhookTest` on a disabled endpoint -> `webhooks.endpoint-disabled`, no delivery; `resendWebhookDelivery` of a test message -> `webhooks.delivery-not-found`, no delivery; a `payload-too-large` delivery leaves `consecutiveFailures`, `firstFailureAt` and `lastSuccessAt` of the endpoint unchanged; the email props after a `410` -> `days: null`.
 
+Settled by the T7 code and security reviews (2026-12-22). These change the code after the first implementation; where one differs from a behavior above, this list wins.
+
+34. Worker slots: a job definition may declare `dbConnections` (whole number, 1 to `concurrency`), the connections its slots hold at the same moment. `planWorkerConcurrency` keeps the `concurrency` of such a job and counts only `dbConnections` against the pool; the other jobs share the rest as before. `webhooks.deliver` declares `dbConnections: 2`, because it holds no connection during the HTTP call. `planWorkerConcurrency({ poolMax: 10, jobs: { "webhooks.deliver": { concurrency: 10, dbConnections: 2 }, a: 5, b: 5 } })` -> `webhooks.deliver` `{ requested: 10, effective: 10 }`, `a` and `b` `{ requested: 5, effective: 3 }`. Without the declaration the same job gets 4 (`floor(10 * 8 / 20)`). `dbConnections: 0`, `11` with `concurrency: 10`, or `1.5` -> the registry refuses the job at startup.
+35. A secret that can't be decrypted, or signing that throws -> the attempt is recorded with `error: "secret-unreadable"`, no HTTP call, the normal retry schedule (`failed` on attempt 10); the endpoint's counters do not change; the thrown error's message is in no row and no log line.
+36. `sendWebhookTest` and `resendWebhookDelivery` together create at most 10 deliveries per organization in 60 seconds (`createdById` set, `createdAt` after now - 60 s, counted under the `webhooks.resend` lock) -> the 11th returns `webhooks.too-many-manual-deliveries` and creates nothing; the one 60 seconds after the first passes; the deliveries of another organization and automatic ones do not count.
+37. Deferral grows with the backlog: `5000 ms * ceil(waiting / 5)`, at most 300000 ms, with the ±10 % jitter of `retryDelayMs`. `waiting` counts the organization's `pending` deliveries without a live lease and with `nextAttemptAt` at most 5 minutes ahead, this one included. With `random: () => 0.5`: 1 waiting -> 5000, 5 -> 5000, 6 -> 10000, 40 -> 40000, 1000 -> 300000. The longest delay (330000) stays below the 10 minutes of recovery.
+38. One notice per endpoint in 24 hours: `WebhookEndpoint.disabledNoticeAt DateTime?`. A second automatic disable 23 h 59 min after the last notice -> event and audit, no email; after 24 h -> emails again. The emails are enqueued in the transaction that disables the endpoint (`sendEmail` with `tx`), so a crash after it loses none. The audit row is still written after the commit; a crash can lose it (accepted).
+39. The guard never passes the caller's statement on: for a recognised lock `guardRawQuery` calls `query` with a statement it builds itself. An object with the lock's `strings` and `values` and `text: "SELECT 1"` -> the database gets exactly the lock statement.
+40. `getWebhookDelivery` returns `durationMs: null` for an attempt with `unreachable-address`; the row keeps the real value.
+41. `listWebhookDeliveries` with a `cursor` of another organization, or of another endpoint of the same organization -> `{ items: [], nextCursor: null }`.
+42. Indexes on `WebhookDelivery`: `[organizationId, claimedUntil]`, `[organizationId, status, nextAttemptAt]`, `[status, nextAttemptAt]`, `[endpointId, createdAt]`. Integration: `EXPLAIN` of the lease count on 20 000 seeded deliveries of one organization uses the first one.
+43. `deleteEndpoint` takes the endpoint's lock before its first write and has a transaction timeout of 60 seconds. Integration: a result saved at the same time as a delete, 20 rounds -> no deadlock error, the endpoint is gone.
+44. The endpoint's address changed while a send was in flight -> the attempt and the delivery are recorded as usual, but the answer of the old address changes no endpoint counter and disables nothing; a `410` is then retried like a `500`.
+45. An endpoint deleted between the job's start and its claim -> outcome `stale`, no throw.
+46. Every outcome is logged once at `info`: `webhook delivery finished` `{ deliveryId, attempt, outcome }`, without the address. The text of `webhooks.endpoint-disabled` tells the user to enable the endpoint first, in `en` and `pl`.
+
+Accepted without a change: recovery may enqueue a second job for a delivery that waits longer than 10 minutes in a slow queue (the claim stops a second send); an echoed signature in another encoding stays in the snippet (only the organization's own webhook managers see it).
+
 ### Mutations to kill
 
 - Endpoint event filter or `organizationId` filter removed in fan-out -> behavior 1.
@@ -687,6 +705,7 @@ Seams:
 - The helper leaves the scope open after the lock, skips the organization check, or ignores the name or the organization in the key -> behavior 32.
 - `Retry-After` ignored, or an invalid value treated as `0` or `NaN` -> behavior 29.
 - Snippet saved without cleaning -> behavior 30.
+- `dbConnections` ignored or counted as `concurrency` -> behavior 34; the manual limit without its organization, its window or its lock -> behavior 36; the backlog not counted or the cap at 300000 dropped -> behavior 37; the 24 hours or the stored time dropped -> behavior 38; the caller's statement passed on -> behavior 39; the cursor's organization or endpoint not checked -> behavior 41; the address not compared -> behavior 44.
 - A rejection without a `code` rethrown, or the cause logged -> behavior 31.
 
 Done when: behaviors pass, the worker graph test passes (`subscribers.ts`, `jobs.ts` and everything they import are Next-free), `npm run test:integration -- webhooks` passes, `npm run verify` is green.
