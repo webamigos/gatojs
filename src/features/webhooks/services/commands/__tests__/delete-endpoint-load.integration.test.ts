@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -30,8 +31,12 @@ vi.mock("@/i18n/routing", () => ({ redirect: vi.fn() }));
 
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
+import { lockForOrganization } from "@/shared/lib/tenant-scope";
+import { captureLogs } from "@/test/logs";
 import {
+  answer,
   asOrganizationJob,
+  asSystemJob,
   ENDPOINT_A,
   ENDPOINT_B,
   ENDPOINT_C,
@@ -41,9 +46,23 @@ import {
   ORG_B,
   organizationContext,
   resetDeliveryWorld,
+  seedWebhookDelivery,
   seedWebhookEndpoint,
+  seedWebhookEvent,
+  stalledFetch,
+  systemContext,
   untilBlocked,
 } from "../../../__tests__/delivery-world-fixture";
+import {
+  failDeleteStatement,
+  forgetDeletes,
+  openGates,
+  removedByStatement,
+  stopWatchingDeletes,
+  watchDeletes,
+  watched,
+  type Gates,
+} from "../../../__tests__/delete-gates-fixture";
 import { postgresHarness } from "../../../__tests__/postgres-harness-fixture";
 import {
   deliveredEvents,
@@ -54,7 +73,9 @@ import {
   signInAs,
   type World,
 } from "../../../__tests__/webhooks-world-fixture";
+import { deliverWebhook } from "../../deliver";
 import { fanOutWebhookEvent } from "../../fan-out";
+import { pruneWebhookLog } from "../../prune";
 import { deleteWebhookEndpoint } from "../endpoint-commands";
 
 const FAILED = {
@@ -68,66 +89,18 @@ const NOT_FOUND = {
   error: "Endpoint not found.",
 };
 
-// WHY: the pool sets its own statement_timeout, and a real one depends on the speed of the machine.
-// The trigger cancels a statement as Postgres does once it removes more than 5000 deliveries,
-// also when the statement is the cascade of another delete.
-const WATCH_DELETES = [
-  "CREATE TABLE test_delivery_deletes (id serial PRIMARY KEY, removed int, enabled boolean)",
-  "CREATE TABLE test_delivery_delete_failure (at_statement int)",
-  "CREATE SEQUENCE test_delivery_delete_statements",
-  `CREATE FUNCTION test_watch_delivery_deletes() RETURNS trigger LANGUAGE plpgsql AS $$
-  DECLARE
-    removed_rows int;
-    is_enabled boolean;
-  BEGIN
-    SELECT count(*) INTO removed_rows FROM removed;
-    IF removed_rows = 0 THEN
-      RETURN NULL;
-    END IF;
-    IF removed_rows > 5000 THEN
-      RAISE EXCEPTION 'canceling statement due to statement timeout' USING ERRCODE = '57014';
-    END IF;
-    IF nextval('test_delivery_delete_statements') = (SELECT at_statement FROM test_delivery_delete_failure) THEN
-      RAISE EXCEPTION 'the batch failed';
-    END IF;
-    SELECT bool_or(enabled) INTO is_enabled FROM webhook_endpoints
-      WHERE id IN (SELECT endpoint_id FROM removed);
-    INSERT INTO test_delivery_deletes (removed, enabled) VALUES (removed_rows, is_enabled);
-    RETURN NULL;
-  END $$`,
-  `CREATE TRIGGER test_watch_delivery_deletes AFTER DELETE ON webhook_deliveries
-    REFERENCING OLD TABLE AS removed
-    FOR EACH STATEMENT EXECUTE FUNCTION test_watch_delivery_deletes()`,
-];
-const STOP_WATCHING = [
-  "DROP TRIGGER IF EXISTS test_watch_delivery_deletes ON webhook_deliveries",
-  "DROP FUNCTION IF EXISTS test_watch_delivery_deletes()",
-  "DROP TABLE IF EXISTS test_delivery_deletes, test_delivery_delete_failure",
-  "DROP SEQUENCE IF EXISTS test_delivery_delete_statements",
-];
-
-async function runStatements(statements: readonly string[]): Promise<void> {
-  for (const statement of statements) {
-    await prisma.$executeRawUnsafe(statement);
-  }
-}
-
-function batches(): Promise<{ removed: number; enabled: boolean | null }[]> {
-  return prisma.$queryRawUnsafe(
-    "SELECT removed, enabled FROM test_delivery_deletes ORDER BY id",
-  );
-}
-
 async function seedLog(
   organizationId: string,
   endpointId: string,
   howMany: number,
+  { status = "failed", ageInDays = 0 } = {},
 ): Promise<void> {
   await prisma.$executeRawUnsafe(
     `WITH delivery AS (
       INSERT INTO webhook_deliveries
-        (id, organization_id, endpoint_id, sequence, status, attempts, updated_at)
-      SELECT gen_random_uuid(), $1::uuid, $2::uuid, number, 'failed', 1, now()
+        (id, organization_id, endpoint_id, sequence, status, attempts, created_at, updated_at)
+      SELECT gen_random_uuid(), $1::uuid, $2::uuid, number, $4, 1,
+        now() - make_interval(days => $5::int) + make_interval(secs => number / 1000.0), now()
       FROM generate_series(1, $3::int) AS number
       RETURNING id, organization_id
     )
@@ -137,6 +110,8 @@ async function seedLog(
     organizationId,
     endpointId,
     howMany,
+    status,
+    ageInDays,
   );
 }
 
@@ -186,12 +161,11 @@ async function whileTheLogIsLocked(
 let world: World;
 
 beforeAll(async () => {
-  await runStatements(STOP_WATCHING);
-  await runStatements(WATCH_DELETES);
+  await watchDeletes();
 });
 
 afterAll(async () => {
-  await runStatements(STOP_WATCHING);
+  await stopWatchingDeletes();
   await prisma.$disconnect();
 });
 
@@ -201,10 +175,7 @@ beforeEach(async () => {
     (async () => currentSession.value) as never,
   );
   world = await resetDeliveryWorld(postgresHarness);
-  await runStatements([
-    "TRUNCATE test_delivery_deletes, test_delivery_delete_failure",
-    "ALTER SEQUENCE test_delivery_delete_statements RESTART",
-  ]);
+  await forgetDeletes();
   await seedWebhookEndpoint();
   await seedWebhookEndpoint({ id: ENDPOINT_B });
   await seedWebhookEndpoint({ id: ENDPOINT_C, organizationId: ORG_B });
@@ -235,7 +206,7 @@ describe("deleting an endpoint with 12000 deliveries", () => {
   it("disables the endpoint before the first batch and reports only the delete", async () => {
     await deleteWebhookEndpoint({ id: ENDPOINT_A });
 
-    const removed = await batches();
+    const removed = await removedByStatement();
     expect(removed.length).toBeGreaterThanOrEqual(3);
     expect(removed.map(({ enabled }) => enabled)).not.toContain(true);
     expect(removed.map(({ enabled }) => enabled)).not.toContain(null);
@@ -252,9 +223,7 @@ describe("deleting an endpoint with 12000 deliveries", () => {
   }, 60_000);
 
   it("that stops at a failed batch keeps the endpoint disabled, and a second delete finishes it", async () => {
-    await prisma.$executeRawUnsafe(
-      "INSERT INTO test_delivery_delete_failure VALUES (2)",
-    );
+    await failDeleteStatement(2);
 
     expect(await deleteWebhookEndpoint({ id: ENDPOINT_A })).toEqual(FAILED);
 
@@ -352,8 +321,179 @@ describe("deleting an endpoint next to other work", () => {
     expect(await endpointState(ENDPOINT_A)).toMatchObject({ enabled: true });
     expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(3);
     expect(await attemptsLeft(ORG_A)).toBe(3);
-    expect(await batches()).toEqual([]);
+    expect(await removedByStatement()).toEqual([]);
     expect(deliveredEvents()).toEqual([]);
     expect(webhooksProbe.audits).toEqual([]);
   });
+});
+
+describe("deleting an endpoint in a race that is played step by step", () => {
+  const DELETED_ONCE = [
+    {
+      name: "webhooks.endpoint-deleted",
+      payload: { endpointId: ENDPOINT_A },
+    },
+  ];
+  let gates: Gates;
+
+  beforeEach(async () => {
+    gates = await openGates();
+  });
+
+  afterEach(async () => {
+    await gates.close();
+  });
+
+  it("with a second delete that picked the same first batch succeeds once and finds nothing once", async () => {
+    await seedLog(ORG_A, ENDPOINT_A, 12_000);
+    await gates.holdStatementsFrom(1);
+    const deletes = [
+      watched(deleteWebhookEndpoint({ id: ENDPOINT_A })),
+      watched(deleteWebhookEndpoint({ id: ENDPOINT_A })),
+    ];
+
+    await gates.stepThrough(deletes, 1);
+    const results = await Promise.all(deletes.map(({ result }) => result));
+
+    expect(results).toEqual(
+      expect.arrayContaining([
+        { status: "fulfilled", value: { success: true } },
+        { status: "fulfilled", value: NOT_FOUND },
+      ]),
+    );
+    expect(await endpointsLeft(ORG_A)).toEqual([{ id: ENDPOINT_B }]);
+    expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(0);
+    expect(deliveredEvents()).toEqual(DELETED_ONCE);
+    expect(webhooksProbe.audits.map(({ action }) => action)).toEqual([
+      "webhook.endpoint_deleted",
+    ]);
+  }, 60_000);
+
+  it("goes on after a batch that the daily prune left short", async () => {
+    await seedLog(ORG_A, ENDPOINT_A, 12_000, { ageInDays: 40 });
+    await seedLog(ORG_A, ENDPOINT_B, 3);
+    await gates.hold("afterStatement", 1);
+    await gates.holdStatementsFrom(3);
+    const pruning = watched(
+      asSystemJob(() => pruneWebhookLog({ days: 30 }, systemContext())),
+    );
+    await gates.untilAllWait([pruning]);
+    const deleting = watched(deleteWebhookEndpoint({ id: ENDPOINT_A }));
+    await gates.untilAllWait([pruning, deleting]);
+
+    await gates.release("afterStatement", 1);
+    await gates.stepThrough([pruning, deleting], 3);
+
+    expect(await deleting.result).toEqual({
+      status: "fulfilled",
+      value: { success: true },
+    });
+    expect(await pruning.result).toMatchObject({ status: "fulfilled" });
+    expect(await endpointsLeft(ORG_A)).toEqual([{ id: ENDPOINT_B }]);
+    expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(0);
+    expect(await deliveriesLeft(ORG_A, ENDPOINT_B)).toBe(3);
+    expect(deliveredEvents()).toEqual(DELETED_ONCE);
+  }, 60_000);
+
+  it("does not deadlock with a 410 that is saved during a batch", async () => {
+    const sending = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+    await seedLog(ORG_A, ENDPOINT_A, 3, { status: "pending" });
+    await seedWebhookEvent();
+    await seedWebhookDelivery({ id: sending, createdAt: new Date() });
+    const { fetch, hasStarted, respond } = stalledFetch();
+    const saving = watched(
+      asOrganizationJob(ORG_A, () =>
+        deliverWebhook(
+          { deliveryId: sending, attempt: 1 },
+          organizationContext(),
+          { fetch },
+        ),
+      ),
+    );
+    await hasStarted;
+    const logs = captureLogs();
+
+    try {
+      await gates.hold("row");
+      const deleting = watched(deleteWebhookEndpoint({ id: ENDPOINT_A }));
+      await gates.untilAllWait([deleting]);
+      respond(answer(410));
+      await gates.untilAllWait([deleting, saving]);
+      await gates.release("row");
+
+      expect(await deleting.result).toEqual({
+        status: "fulfilled",
+        value: { success: true },
+      });
+      expect(await saving.result).toEqual({
+        status: "fulfilled",
+        value: "stale",
+      });
+    } finally {
+      logs.restore();
+    }
+
+    expect(logs.records.filter(({ level }) => level === "error")).toEqual([]);
+    expect(await endpointsLeft(ORG_A)).toEqual([{ id: ENDPOINT_B }]);
+    expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(0);
+    expect(deliveredEvents()).toEqual(DELETED_ONCE);
+  }, 60_000);
+
+  it("holds the lock of the endpoint during each batch and lets it go between two", async () => {
+    await seedLog(ORG_A, ENDPOINT_A, 12_000);
+    await gates.hold("beforeStatement", 2, 3);
+    const deleting = watched(deleteWebhookEndpoint({ id: ENDPOINT_A }));
+    await gates.untilAllWait([deleting]);
+
+    let lockedBy: number | undefined;
+    let leave = () => {};
+    const left = new Promise<void>((resolve) => {
+      leave = resolve;
+    });
+    const locking = watched(
+      prisma.$transaction(
+        async (tx) => {
+          const [backend] = await tx.$queryRaw<
+            { id: number }[]
+          >`SELECT pg_backend_pid() AS id`;
+          await lockForOrganization(
+            tx,
+            ORG_A,
+            "webhooks.endpoint:0190a000-0000-7000-8000-00000000e001",
+          );
+          lockedBy = backend?.id;
+          await left;
+        },
+        { timeout: 40_000 },
+      ),
+    );
+
+    try {
+      await gates.untilAllWait(
+        [deleting, locking],
+        () => lockedBy !== undefined,
+      );
+      expect(lockedBy, "the lock during the second batch").toBeUndefined();
+
+      await gates.release("beforeStatement", 2);
+      await vi.waitFor(() => expect(lockedBy).toBeDefined(), {
+        timeout: 10_000,
+        interval: 10,
+      });
+      await gates.untilAllWait([deleting]);
+
+      expect(await gates.sessionsBlockedBy(lockedBy ?? 0)).toBe(1);
+      expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(2000);
+    } finally {
+      leave();
+      await gates.close();
+      await Promise.all([locking.result, deleting.result]);
+    }
+
+    expect(await deleting.result).toEqual({
+      status: "fulfilled",
+      value: { success: true },
+    });
+    expect(await deliveriesLeft(ORG_A, ENDPOINT_A)).toBe(0);
+  }, 60_000);
 });
