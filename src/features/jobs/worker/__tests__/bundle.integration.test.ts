@@ -116,6 +116,10 @@ function heartbeatKeyOf(worker: WorkerHandle): string {
   return `${prefix}:workers:${os.hostname()}-${worker.child.pid}`;
 }
 
+async function waitForHeartbeatKey(worker: WorkerHandle): Promise<void> {
+  await expect.poll(() => redis.exists(heartbeatKeyOf(worker)), WAIT).toBe(1);
+}
+
 async function insertStaleDispatchedRow(): Promise<string> {
   const id = randomUUID();
   await prisma.$executeRaw`
@@ -233,6 +237,7 @@ describe.skipIf(!redisUrl)("worker bundle as a child process", () => {
 
   it("answers /health 200 while running and writes a heartbeat key with a TTL of 1 to 30 s", async () => {
     const worker = await startBundle();
+    await waitForHeartbeatKey(worker);
 
     const status = await healthStatus(worker.port);
     const ttl = await redis.ttl(heartbeatKeyOf(worker));
@@ -246,6 +251,7 @@ describe.skipIf(!redisUrl)("worker bundle as a child process", () => {
 
   it("exits 0 on SIGTERM when idle and removes its heartbeat key", async () => {
     const worker = await startBundle();
+    await waitForHeartbeatKey(worker);
 
     worker.child.kill("SIGTERM");
     const code = await worker.exited;
