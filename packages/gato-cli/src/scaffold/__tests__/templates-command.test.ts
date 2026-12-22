@@ -173,6 +173,26 @@ describe("commandTemplate: event", () => {
     expect(source).not.toContain("emit");
   });
 
+  it("a create command without an event writes the row, declares none and emits nothing", () => {
+    const source = commandTemplate({
+      feature: "notes",
+      name: "create-note",
+      kind: "create",
+      model: "Note",
+      permission: null,
+      event: null,
+    });
+
+    expect(source).toContain(
+      "  run: async (_input, context): Promise<CreateNoteResult> => {\n",
+    );
+    expect(source).toContain(
+      "      select: { id: true },\n    });\n    return { success: true, data: created };\n",
+    );
+    expect(source).not.toContain("events");
+    expect(source).not.toContain("emit");
+  });
+
   it("emits after the write of a create command", () => {
     expect(render("create", "create-note")).toContain(
       '      select: { id: true },\n    });\n    emit("notes.created", { noteId: created.id });\n    return { success: true, data: created };\n',

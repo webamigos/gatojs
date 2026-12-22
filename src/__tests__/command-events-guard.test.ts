@@ -54,6 +54,19 @@ const archive = defineCommand({
 });
 `;
 
+const COMMANDS_DIR = "src/features/invoices/services/commands";
+
+function expectOneWrite(
+  problems: string[],
+  write: string,
+  location: string,
+): void {
+  expect(problems).toHaveLength(1);
+  expect(problems[0]).toContain(
+    `command invoices.archive writes with ${write} (${location}) but declares no event.`,
+  );
+}
+
 const NO_EVENT_ON_LINE_9 =
   'command invoices.archive writes with prisma.invoice.updateMany (src/features/invoices/services/commands/archive-command.ts:9) but declares no event. Declare one in src/features/invoices/events.ts named invoices.<subject>-<past tense>, such as organizations.member-added, add it to the events section of src/features/invoices/extension-points.json and to the command\'s events, then call emit("<name>", payload) after the write. If the write is not a domain change, add "invoices.archive" with a reason to command-events.project.json.';
 
@@ -207,6 +220,80 @@ const restore = defineCommand({
     ).toEqual([]);
   });
 
+  it("is not a command when another export of the definer module is named defineCommand", () => {
+    expect(
+      checkCommand(
+        WRITES_ON_LINE_9.replace(
+          "{ defineCommand }",
+          "{ describeCommand as defineCommand }",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("is found when the definition spreads shared options", () => {
+    expect(
+      checkCommand(
+        WRITES_ON_LINE_9.replace(
+          '  key: "invoices.archive",',
+          '  ...shared, key: "invoices.archive",',
+        ),
+      ),
+    ).toEqual([NO_EVENT_ON_LINE_9]);
+  });
+
+  it("is reported when its events hold no string literal", () => {
+    expect(
+      checkCommand(
+        WRITES_ON_LINE_9.replace(
+          '  access: "module",',
+          "  events: [ARCHIVED],",
+        ),
+      ),
+    ).toEqual([NO_EVENT_ON_LINE_9]);
+  });
+
+  it.each([
+    ["the shorthand run", "run", "run"],
+    ["a function of the file passed by name", "archiveRow", "run: archiveRow"],
+  ])("is found when run is %s", (_form, name, property) => {
+    expectOneWrite(
+      checkCommand(`import { defineCommand } from "@/shared/lib/commands/define-command";
+import { prisma } from "@/shared/lib/prisma";
+async function ${name}({ id }) {
+  await prisma.invoice.updateMany({ where: { id } });
+}
+const archive = defineCommand({ key: "invoices.archive", ${property} });
+`),
+      "prisma.invoice.updateMany",
+      `${COMMANDS_DIR}/archive-command.ts:4`,
+    );
+  });
+
+  it("is found when run is a function imported from the same feature", () => {
+    expectOneWrite(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: `import { defineCommand } from "@/shared/lib/commands/define-command";
+import { archiveRow } from "./archive-write";
+const archive = defineCommand({ key: "invoices.archive", run: archiveRow });
+`,
+        },
+        {
+          path: WRITE_FILE,
+          source: `import { prisma } from "@/shared/lib/prisma";
+export async function archiveRow({ id }) {
+  await prisma.invoice.updateMany({ where: { id } });
+}
+`,
+        },
+      ]),
+      "prisma.invoice.updateMany",
+      `${COMMANDS_DIR}/archive-write.ts:3`,
+    );
+  });
+
   it.each([
     ["a method", "async run({ id }, context) {"],
     ["a function expression", "run: async function ({ id }, context) {"],
@@ -288,6 +375,47 @@ describe("what counts as a write", () => {
     );
   });
 
+  it.each([
+    [
+      "a constant of run bound to prisma",
+      "const db = prisma; await db.invoice.update({ where: { id } });",
+    ],
+    [
+      "a parameter typed TransactionClient",
+      "await withStore(async (db: TransactionClient) => { await db.invoice.update({ where: { id } }); });",
+    ],
+    [
+      "a parameter typed TransactionClient of another namespace",
+      "await withStore(async (db: Billing.TransactionClient) => { await db.invoice.update({ where: { id } }); });",
+    ],
+  ])("a write through %s is reported", (_case, statement) => {
+    expectOneWrite(
+      checkCommand(runWith(statement)),
+      "db.invoice.update",
+      `${COMMANDS_DIR}/archive-command.ts:9`,
+    );
+  });
+
+  it("a write in a named transaction callback is reported", () => {
+    expectOneWrite(
+      checkCommand(`import { defineCommand } from "@/shared/lib/commands/define-command";
+import { prisma } from "@/shared/lib/prisma";
+async function archiveRows(tx: Prisma.TransactionClient) {
+  await tx.invoice.updateMany({});
+}
+const archive = defineCommand({
+  key: "invoices.archive",
+  run: async () => {
+    await prisma.$transaction(archiveRows);
+    return { success: true };
+  },
+});
+`),
+      "tx.invoice.updateMany",
+      `${COMMANDS_DIR}/archive-command.ts:4`,
+    );
+  });
+
   it("reads are not writes", () => {
     expect(
       checkCommand(
@@ -306,8 +434,40 @@ describe("what counts as a write", () => {
     'createHash("sha256").update(id);',
     "drafts.delete(id);",
     "await runner.$transaction(async (tx) => { await tx.invoice.update({ id }); });",
+    "await withStore(async (prisma) => { await prisma.invoice.update({ id }); });",
+    "await withStore(async (cache: InvoiceCache) => { await cache.invoice.update({ id }); });",
+    'prisma.$on("query", (cache) => { cache.invoice.update({ id }); });',
+    "await prisma.$transaction(async (tx, cache) => { await cache.invoice.update({ id }); });",
+    "report({ db: prisma }); await db.invoice.update({ id });",
   ])("%s is not a Prisma write", (statement) => {
     expect(checkCommand(runWith(statement))).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another export of the Prisma module",
+      'import { replica } from "@/shared/lib/prisma";',
+      "replica",
+    ],
+    [
+      "a prisma of another module",
+      'import { prisma } from "./fake-prisma";',
+      "prisma",
+    ],
+    [
+      "a constant bound to something else",
+      'import { prisma } from "@/shared/lib/prisma"; const db = cache;',
+      "db",
+    ],
+  ])("%s is not the Prisma client", (_case, line, client) => {
+    expect(
+      checkCommand(
+        WRITES_ON_LINE_9.replace(
+          'import { prisma } from "@/shared/lib/prisma";',
+          line,
+        ).replace("await prisma.", `await ${client}.`),
+      ),
+    ).toEqual([]);
   });
 
   it.each([
@@ -430,6 +590,141 @@ const archive = defineCommand({
       expect(problems[0]).toContain(WRITE_IN_ARCHIVE_WRITE);
     },
   );
+
+  const PRIVATE_STORE = ARCHIVE_WRITE.replace(
+    "export async function archiveRow",
+    "async function store",
+  );
+
+  it.each([
+    [
+      "a named default export",
+      `${ARCHIVE_WRITE.replace("export async", "export default async")}export async function readRow(id: string) {
+  return id;
+}
+`,
+    ],
+    [
+      "an anonymous default export",
+      ARCHIVE_WRITE.replace(
+        "export async function archiveRow(",
+        "export default async function (",
+      ),
+    ],
+    [
+      "a function listed as the default export",
+      `${PRIVATE_STORE}export { store as default };
+`,
+    ],
+  ])("into %s", (_case, source) => {
+    expectOneWrite(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingArchiveRow(
+            'import archiveRow from "./archive-write";',
+          ),
+        },
+        { path: WRITE_FILE, source },
+      ]),
+      "prisma.invoice.updateMany",
+      `${COMMANDS_DIR}/archive-write.ts:3`,
+    );
+  });
+
+  it.each([
+    [
+      "a function called through a namespace import",
+      callingArchiveRow(
+        'import * as store from "./archive-write";',
+        "store.archiveRow",
+      ),
+      ARCHIVE_WRITE,
+    ],
+    [
+      "a function exported under another name in an export list",
+      callingArchiveRow('import { archiveRow } from "./archive-write";'),
+      `${PRIVATE_STORE}export { store as archiveRow };
+`,
+    ],
+    [
+      "its own feature imported by alias",
+      callingArchiveRow(
+        'import { archiveRow } from "@/features/invoices/services/commands/archive-write";',
+      ),
+      ARCHIVE_WRITE,
+    ],
+    [
+      "an imported function past a side-effect import and an unset variable",
+      callingArchiveRow(
+        'import "server-only";\nimport { archiveRow } from "./archive-write";\nlet cached: string;',
+      ),
+      ARCHIVE_WRITE,
+    ],
+  ])("into %s", (_case, command, helper) => {
+    expectOneWrite(
+      check([
+        { path: COMMAND_FILE, source: command },
+        { path: WRITE_FILE, source: helper },
+      ]),
+      "prisma.invoice.updateMany",
+      `${COMMANDS_DIR}/archive-write.ts:3`,
+    );
+  });
+
+  it.each([
+    "archive-write.tsx",
+    "archive-write/index.ts",
+    "archive-write/index.tsx",
+  ])("into %s", (file) => {
+    expectOneWrite(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingArchiveRow(
+            'import { archiveRow } from "./archive-write";',
+          ),
+        },
+        { path: `${COMMANDS_DIR}/${file}`, source: ARCHIVE_WRITE },
+      ]),
+      "prisma.invoice.updateMany",
+      `${COMMANDS_DIR}/${file}:3`,
+    );
+  });
+
+  it("not into a private function that shares its name with a re-export of another file", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingArchiveRow(
+            'import { archiveRow } from "./archive-write";',
+          ),
+        },
+        {
+          path: WRITE_FILE,
+          source: `${PRIVATE_STORE}export { store as archiveRow } from "../../lib/noop";
+export * from "../../lib/other";
+`,
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("not into an imported constant passed as an argument", () => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: callingArchiveRow(
+            'import { LIMIT } from "./archive-write";',
+            "log",
+          ).replace("log(id)", "log(LIMIT)"),
+        },
+        { path: WRITE_FILE, source: "export const LIMIT = 5;\n" },
+      ]),
+    ).toEqual([]);
+  });
 
   it("into an exported arrow function in a parent folder of the feature", () => {
     const problems = check([
@@ -572,10 +867,236 @@ export async function store(id: string): Promise<void> {
   });
 });
 
+describe("known limits: writes this test does not see", () => {
+  const PRISMA_IMPORT = 'import { prisma } from "@/shared/lib/prisma";';
+  const PRIVATE_STORE = `${PRISMA_IMPORT}
+async function store(id: string) {
+  await prisma.invoice.updateMany({ where: { id } });
+}
+`;
+
+  it.each([
+    [
+      "a constant exported as default",
+      `${PRIVATE_STORE}export default store;\n`,
+    ],
+    [
+      "an arrow function exported as default",
+      `${PRISMA_IMPORT}
+export default async (id: string) => {
+  await prisma.invoice.updateMany({ where: { id } });
+};
+`,
+    ],
+  ])("%s", (_limit, source) => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: runWith("await archiveRow(id);").replace(
+            PRISMA_IMPORT,
+            'import archiveRow from "./archive-write";',
+          ),
+        },
+        { path: WRITE_FILE, source },
+      ]),
+    ).toEqual([]);
+  });
+
+  it.each([
+    'export { archiveRow } from "../archive-write";\n',
+    'export * from "../archive-write";\n',
+  ])("a helper re-exported by an index.ts with %s", (source) => {
+    expect(
+      check([
+        {
+          path: COMMAND_FILE,
+          source: runWith("await archiveRow(id);").replace(
+            PRISMA_IMPORT,
+            'import { archiveRow } from "./store";',
+          ),
+        },
+        { path: `${COMMANDS_DIR}/store/index.ts`, source },
+        {
+          path: WRITE_FILE,
+          source: PRIVATE_STORE.replace(
+            "async function store",
+            "export async function archiveRow",
+          ),
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      "bracket access",
+      'await prisma["invoice"].updateMany({ where: { id } });',
+    ],
+    [
+      "a cast client",
+      "await (prisma as Db).invoice.updateMany({ where: { id } });",
+    ],
+    [
+      "a destructured transaction parameter",
+      "await prisma.$transaction(async ({ invoice }) => { await invoice.updateMany({ where: { id } }); });",
+    ],
+  ])("%s", (_limit, statement) => {
+    expect(checkCommand(runWith(statement))).toEqual([]);
+  });
+
+  it("a helper that is a method of an object", () => {
+    expect(
+      checkCommand(
+        runWith("await store.save(id);").replace(
+          PRISMA_IMPORT,
+          `${PRISMA_IMPORT}
+const store = {
+  async save(id: string) {
+    await prisma.invoice.updateMany({ where: { id } });
+  },
+};`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("a command this test cannot read", () => {
+  const IMPORTS = `import { defineCommand } from "@/shared/lib/commands/define-command";
+import { prisma } from "@/shared/lib/prisma";
+`;
+  const WRITE = "await prisma.invoice.updateMany({ where: { id } });";
+
+  const UNREADABLE_KEY_ON_LINE_4 =
+    'a defineCommand call has no key this test can read (src/features/invoices/services/commands/archive-command.ts:4). Pass an object literal with key as a string literal, such as "invoices.archive".';
+  const UNREADABLE_RUN_ON_LINE_4 =
+    "command invoices.archive has a run this test cannot read (src/features/invoices/services/commands/archive-command.ts:4). Write run as a function in this file or import one from the same feature.";
+
+  const EXCEPTION = new Map([["invoices.archive", "writes only a cache row"]]);
+
+  const UNREADABLE_KEYS = [
+    ["no argument", "defineCommand();"],
+    ["a definition passed by name", "defineCommand(definition);"],
+    ["a definition built by a call", "defineCommand(buildDefinition());"],
+    [
+      "no key",
+      `defineCommand({\n  module: "invoices",\n  run: async ({ id }) => { ${WRITE} },\n});`,
+    ],
+    [
+      "a key held by a constant",
+      `defineCommand({\n  key: KEY,\n  run: async ({ id }) => { ${WRITE} },\n});`,
+    ],
+    [
+      "a shorthand key",
+      `defineCommand({\n  key,\n  run: async ({ id }) => { ${WRITE} },\n});`,
+    ],
+    [
+      "a key built from a variable",
+      "defineCommand({\n  key: `${FEATURE}.archive`,\n  run: async ({ id }) => { " +
+        WRITE +
+        " },\n});",
+    ],
+  ] as const;
+
+  it.each(UNREADABLE_KEYS)("is reported for %s", (_case, call) => {
+    expect(checkCommand(`${IMPORTS}\nconst archive = ${call}\n`)).toEqual([
+      UNREADABLE_KEY_ON_LINE_4,
+    ]);
+  });
+
+  it("is reported at the line of each call", () => {
+    expect(
+      checkCommand(`${IMPORTS}
+defineCommand();
+defineCommand(definition);
+`),
+    ).toEqual([
+      UNREADABLE_KEY_ON_LINE_4,
+      'a defineCommand call has no key this test can read (src/features/invoices/services/commands/archive-command.ts:5). Pass an object literal with key as a string literal, such as "invoices.archive".',
+    ]);
+  });
+
+  it("is reported for an unreadable key when an exception names the command", () => {
+    expect(
+      check(
+        [
+          {
+            path: COMMAND_FILE,
+            source: `${IMPORTS}
+const archive = defineCommand({ key: KEY, run: async ({ id }) => { ${WRITE} } });
+`,
+          },
+          {
+            path: `${COMMANDS_DIR}/silent-command.ts`,
+            source: WRITES_ON_LINE_9,
+          },
+        ],
+        { exceptions: EXCEPTION },
+      ),
+    ).toEqual([UNREADABLE_KEY_ON_LINE_4]);
+  });
+
+  const UNREADABLE_RUNS = [
+    [
+      "is missing",
+      '\nconst archive = defineCommand({ key: "invoices.archive" });',
+    ],
+    [
+      "is wrapped in a call",
+      `\nconst archive = defineCommand({\n  key: "invoices.archive",\n  run: withRetry(async ({ id }) => { ${WRITE} }),\n});`,
+    ],
+    [
+      "is imported from outside the feature",
+      'import { archiveRow } from "@/shared/lib/archive-row";\nconst archive = defineCommand({ key: "invoices.archive", run: archiveRow });',
+    ],
+    [
+      "is imported from another feature",
+      'import { archiveRow } from "@/features/billing/services/archive-row";\nconst archive = defineCommand({ key: "invoices.archive", run: archiveRow });',
+    ],
+    [
+      "names nothing in the file",
+      '\nconst archive = defineCommand({ key: "invoices.archive", run: archiveRow });',
+    ],
+    [
+      "is unreadable and an event is declared",
+      `\nconst archive = defineCommand({\n  key: "invoices.archive",\n  events: ["invoices.archived"],\n  run: withRetry(async ({ id }) => { ${WRITE} }),\n});`,
+    ],
+  ] as const;
+
+  it.each(UNREADABLE_RUNS)("is reported when run %s", (_case, source) => {
+    expect(checkCommand(`${IMPORTS}${source}\n`)).toEqual([
+      UNREADABLE_RUN_ON_LINE_4,
+    ]);
+  });
+
+  it.each(UNREADABLE_RUNS)(
+    "passes with an exception of its key when run %s",
+    (_case, source) => {
+      expect(
+        checkCommand(`${IMPORTS}${source}\n`, { exceptions: EXCEPTION }),
+      ).toEqual([]);
+    },
+  );
+});
+
 describe("a command that writes and declares an event", () => {
   it("is reported when run never emits it", () => {
     expect(checkCommand(declaring("{ id }, context", ""))).toEqual([
       NEVER_EMITTED,
+    ]);
+  });
+
+  it("is reported with every declared event and the first one to emit", () => {
+    expect(
+      checkCommand(
+        declaring("{ id }, context, emit", "").replace(
+          'events: ["invoices.archived"],',
+          'events: ["invoices.closed", "invoices.archived"],',
+        ),
+      ),
+    ).toEqual([
+      'command invoices.archive declares events invoices.closed, invoices.archived but run never emits one. Call emit("invoices.closed", payload) after the write in src/features/invoices/services/commands/archive-command.ts; a declared event that is never emitted reaches no subscriber.',
     ]);
   });
 
@@ -702,6 +1223,41 @@ const start = defineCommand({
     ).toEqual([
       "COMMANDS_WITHOUT_EVENTS entry users.start-impersonation is stale: the command emits users.impersonation-started now. Remove the entry.",
     ]);
+  });
+
+  it("an entry of a command that emits several events names them all", () => {
+    expect(
+      checkCommand(
+        declaring(
+          "{ id }, context, emit",
+          'emit("invoices.closed", {}); emit("invoices.archived", {});',
+        ).replace(
+          'events: ["invoices.archived"],',
+          'events: ["invoices.closed", "invoices.archived"],',
+        ),
+        { exceptions: new Map([["invoices.archive", "a reason"]]) },
+      ),
+    ).toEqual([
+      "command-events.project.json entry invoices.archive is stale: the command emits invoices.closed, invoices.archived now. Remove the entry.",
+    ]);
+  });
+
+  it("an entry of a silent command is not stale because another command emits", () => {
+    expect(
+      check(
+        [
+          { path: COMMAND_FILE, source: WRITES_ON_LINE_9 },
+          {
+            path: `${COMMANDS_DIR}/restore-command.ts`,
+            source: declaring(
+              "{ id }, context, emit",
+              'emit("invoices.archived", { invoiceId: id });',
+            ).replace('key: "invoices.archive"', 'key: "invoices.restore"'),
+          },
+        ],
+        { exceptions: new Map([["invoices.archive", "a reason"]]) },
+      ),
+    ).toEqual([]);
   });
 
   it("an entry of an installed feature without such a command is stale", () => {

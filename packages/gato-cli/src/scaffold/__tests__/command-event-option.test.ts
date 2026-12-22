@@ -323,6 +323,32 @@ describe("gato new command: the event of a custom command", () => {
   });
 });
 
+describe("gato new command: the report and the catalogue of a custom command", () => {
+  it("describes a one-word event with that word", async () => {
+    const outcome = await run("archive-invoices", [
+      "--kind",
+      "custom",
+      "--event",
+      "invoices.archived",
+    ]);
+
+    expect(outcome.exitCode).toBe(0);
+    expect(await catalogEvents()).toEqual({
+      "invoices.archived": {
+        stability: "experimental",
+        description: "Archived",
+      },
+    });
+  });
+
+  it("without an event lists only the verify step", async () => {
+    const outcome = await run("remind-client", ["--kind", "custom", "--json"]);
+
+    expect(outcome.exitCode).toBe(0);
+    expect(JSON.parse(outcome.stdout).nextSteps).toEqual(["npm run verify"]);
+  });
+});
+
 describe("gato new command: refused events", () => {
   it.each([
     ["billing.created", 'must start with "invoices."'],

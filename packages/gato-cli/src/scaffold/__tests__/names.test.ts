@@ -318,16 +318,23 @@ describe("commandEventName", () => {
     );
   });
 
-  it("gives a custom command no event by default", () => {
-    expect(
-      commandEventName({
-        feature: "invoices",
-        kind: "custom",
-        model: null,
-        event: undefined,
-      }),
-    ).toBeNull();
-  });
+  it.each([
+    ["custom", null],
+    ["custom", "Invoice"],
+    ["create", null],
+  ] as const)(
+    "gives %s with the model %s no event by default",
+    (kind, model) => {
+      expect(
+        commandEventName({
+          feature: "invoices",
+          kind,
+          model,
+          event: undefined,
+        }),
+      ).toBeNull();
+    },
+  );
 
   it.each([
     ["custom", null],

@@ -102,6 +102,117 @@ export const limits = Object.freeze({
     });
   });
 
+  it("imports zod after the last import when the file does not import it", () => {
+    const previous = `import { defineEvents } from "@/shared/lib/events/define-events";
+import { paidSchema } from "./schemas";
+
+export const events = defineEvents({
+  "invoices.paid": paidSchema,
+});
+`;
+
+    expect(add(previous, "invoices.created")).toEqual({
+      next: `import { defineEvents } from "@/shared/lib/events/define-events";
+import { paidSchema } from "./schemas";
+import { z } from "zod";
+
+export const events = defineEvents({
+  "invoices.paid": paidSchema,
+  "invoices.created": z.object({ invoiceId: z.string() }),
+});
+`,
+    });
+  });
+
+  it("adds an event whose name is a key of another object in the file", () => {
+    const previous = `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+const labels = {
+  "invoices.created": "Created",
+};
+
+export const events = defineEvents({
+  "invoices.paid": z.object({ invoiceId: z.string() }),
+});
+`;
+
+    expect(add(previous, "invoices.created")).toEqual({
+      next: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+const labels = {
+  "invoices.created": "Created",
+};
+
+export const events = defineEvents({
+  "invoices.paid": z.object({ invoiceId: z.string() }),
+  "invoices.created": z.object({ invoiceId: z.string() }),
+});
+`,
+    });
+  });
+
+  it("separates several payload fields with commas", () => {
+    expect(
+      add(null, "invoices.created", {
+        invoiceId: "z.string()",
+        total: "z.number()",
+      }),
+    ).toEqual({
+      next: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.created": z.object({ invoiceId: z.string(), total: z.number() }),
+});
+`,
+    });
+  });
+
+  it("puts the schema on its own line after a 66-character name", () => {
+    expect(
+      add(
+        null,
+        "invoices.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ),
+    ).toEqual({
+      next: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":
+    z.object({ invoiceId: z.string() }),
+});
+`,
+    });
+  });
+
+  it("breaks the schema open when a 65-character name has a 60-character field", () => {
+    expect(
+      add(
+        null,
+        "invoices.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        {
+          ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:
+            "z.string()",
+        },
+      ),
+    ).toEqual({
+      next: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": z.object(
+    {
+      ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: z.string(),
+    },
+  ),
+});
+`,
+    });
+  });
+
   it("refuses an event that is already declared", () => {
     expect(add(ONE_EVENT, "invoices.created")).toEqual({
       problem:
@@ -133,6 +244,19 @@ export const events = defineEvents({
     [
       "a map passed by name",
       'import { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents(map);\n',
+    ],
+    ["an empty map", "export const events = defineEvents({\n});\n"],
+    [
+      "a map without a trailing comma",
+      'export const events = defineEvents({\n  "invoices.paid": z.object({})\n});\n',
+    ],
+    [
+      "a map closed with a cast",
+      'export const events = defineEvents({\n  "invoices.paid": paid,\n} as const);\n',
+    ],
+    [
+      "a map of another builder in a file without a final newline",
+      'export const events = buildEvents({\n  "invoices.paid": paid,\n});',
     ],
   ])("refuses to edit %s", (_case, previous) => {
     expect(add(previous, "invoices.created")).toEqual({
