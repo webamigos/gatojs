@@ -13,8 +13,8 @@ const RFC_850_DATE =
 const ASCTIME_DATE =
   /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/;
 
-function secondsUntil(httpDate: string, now: Date): number | undefined {
-  const milliseconds = Date.parse(httpDate) - now.getTime();
+function secondsUntil(time: number, now: Date): number | undefined {
+  const milliseconds = time - now.getTime();
   return Number.isNaN(milliseconds)
     ? undefined
     : Math.max(0, Math.ceil(milliseconds / 1000));
@@ -22,11 +22,13 @@ function secondsUntil(httpDate: string, now: Date): number | undefined {
 
 // WHY: Date.parse also reads texts such as "1.5" and "-5" as dates, and an asctime date, which
 // names no zone but is in UTC, in the timezone of the server.
-function httpDateIn(text: string): string | undefined {
+function parseHttpDate(text: string): number {
   if (ASCTIME_DATE.test(text)) {
-    return `${text} GMT`;
+    return Date.parse(`${text} GMT`);
   }
-  return IMF_FIXDATE.test(text) || RFC_850_DATE.test(text) ? text : undefined;
+  return IMF_FIXDATE.test(text) || RFC_850_DATE.test(text)
+    ? Date.parse(text)
+    : Number.NaN;
 }
 
 export function parseRetryAfter(
@@ -37,8 +39,7 @@ export function parseRetryAfter(
   if (WHOLE_SECONDS.test(text)) {
     return Math.min(Number(text), Number.MAX_SAFE_INTEGER);
   }
-  const httpDate = httpDateIn(text);
-  return httpDate === undefined ? undefined : secondsUntil(httpDate, now);
+  return secondsUntil(parseHttpDate(text), now);
 }
 
 export function withJitter(
