@@ -8,14 +8,16 @@ import {
   deliveryListSchema,
 } from "../../contracts/webhook.schemas";
 import type {
+  WebhookAttemptRow,
   WebhookDeliveryDetails,
   WebhookDeliveryPage,
   WebhookDeliveryRow,
 } from "../../contracts/webhook.types";
-import { publicDeliveryError } from "../delivery-error";
+import { isAddressError, publicDeliveryError } from "../delivery-error";
 import { TEST_MESSAGE_TYPE } from "../message";
 
 const PAGE_SIZE = 50;
+const EMPTY_PAGE: WebhookDeliveryPage = { items: [], nextCursor: null };
 
 const DELIVERY_FIELDS = {
   id: true,
@@ -56,6 +58,36 @@ function toRow({
   };
 }
 
+type StoredAttempt = Prisma.WebhookAttemptGetPayload<{
+  select: typeof ATTEMPT_FIELDS;
+}>;
+
+// WHY: a lookup takes different times for an internal name and for a missing one.
+function toAttemptRow({
+  error,
+  durationMs,
+  ...attempt
+}: StoredAttempt): WebhookAttemptRow {
+  return {
+    ...attempt,
+    durationMs: isAddressError(error) ? null : durationMs,
+    error: shownError(error),
+  };
+}
+
+// WHY: Prisma finds the cursor by its id alone, also a delivery outside this list.
+async function isInList(
+  id: string,
+  organizationId: string,
+  endpointId: string,
+): Promise<boolean> {
+  const found = await prisma.webhookDelivery.findFirst({
+    where: { id, organizationId, endpointId },
+    select: { id: true },
+  });
+  return found !== null;
+}
+
 export async function listWebhookDeliveries(input: {
   endpointId: string;
   cursor?: string;
@@ -63,9 +95,15 @@ export async function listWebhookDeliveries(input: {
   const { organizationId } = await requirePermission("webhooks.manage");
   const parsed = deliveryListSchema.safeParse(input);
   if (!parsed.success) {
-    return { items: [], nextCursor: null };
+    return EMPTY_PAGE;
   }
   const { endpointId, cursor } = parsed.data;
+  if (
+    cursor !== undefined &&
+    !(await isInList(cursor, organizationId, endpointId))
+  ) {
+    return EMPTY_PAGE;
+  }
   const found = await prisma.webhookDelivery.findMany({
     where: { organizationId, endpointId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -101,9 +139,6 @@ export async function getWebhookDelivery(
   const { attemptLog, ...delivery } = found;
   return {
     ...toRow(delivery),
-    attemptLog: attemptLog.map(({ error, ...attempt }) => ({
-      ...attempt,
-      error: shownError(error),
-    })),
+    attemptLog: attemptLog.map(toAttemptRow),
   };
 }

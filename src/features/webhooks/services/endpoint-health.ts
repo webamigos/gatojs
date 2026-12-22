@@ -5,10 +5,7 @@ import { emitEvent } from "@/shared/lib/events";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
-import {
-  mailedErrorSchema,
-  type EndpointDisabledProps,
-} from "../contracts/disabled-email.schemas";
+import { mailedErrorSchema } from "../contracts/disabled-email.schemas";
 import { publicDeliveryError } from "./delivery-error";
 import {
   endpointPageUrl,
@@ -19,6 +16,7 @@ import type { WebhookTransaction } from "./transaction";
 const FAILURES_TO_DISABLE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FAILING_MS_TO_DISABLE = 5 * DAY_MS;
+const NOTICE_INTERVAL_MS = DAY_MS;
 
 export type DisableReason = "failures" | "gone";
 
@@ -34,20 +32,16 @@ interface EndpointRef {
   organizationId: string;
 }
 
+interface Disabling {
+  reason: DisableReason;
+  error: string | null;
+  now: Date;
+}
+
 type ReportDisabled = () => Promise<void>;
 
-function failingMs(
-  {
-    lastSuccessAt,
-    createdAt,
-  }: Pick<EndpointHealth, "lastSuccessAt" | "createdAt">,
-  now: Date,
-): number {
-  const failingSince = Math.max(
-    lastSuccessAt?.getTime() ?? 0,
-    createdAt.getTime(),
-  );
-  return now.getTime() - failingSince;
+function failingMs(firstFailureAt: Date | null, now: Date): number {
+  return firstFailureAt === null ? 0 : now.getTime() - firstFailureAt.getTime();
 }
 
 export function shouldAutoDisable(
@@ -56,12 +50,13 @@ export function shouldAutoDisable(
 ): boolean {
   return (
     endpoint.consecutiveFailures >= FAILURES_TO_DISABLE &&
-    failingMs(endpoint, now) >= FAILING_MS_TO_DISABLE
+    failingMs(endpoint.firstFailureAt, now) >= FAILING_MS_TO_DISABLE
   );
 }
 
-// WHY: a result writes its delivery before the endpoint, and a disable writes them the other
-// way round; without one lock per endpoint the two could deadlock.
+// WHY: a result writes its delivery before the endpoint, and a disable or a delete the other way
+// round, so they could deadlock without this lock. It also keeps the url still while a result is
+// saved.
 export async function lockEndpoint(
   tx: WebhookTransaction,
   { endpointId, organizationId }: EndpointRef,
@@ -73,42 +68,48 @@ export async function lockEndpoint(
   );
 }
 
-async function lastAttemptError(
-  tx: WebhookTransaction,
-  { endpointId, organizationId }: EndpointRef,
-): Promise<string> {
-  const attempt = await tx.webhookAttempt.findFirst({
-    where: { organizationId, delivery: { endpointId }, error: { not: null } },
-    orderBy: { startedAt: "desc" },
-    select: { error: true },
-  });
-  return publicDeliveryError(attempt?.error ?? "unknown");
+function isNoticeDue(lastNoticeAt: Date | null, now: Date): boolean {
+  return (
+    lastNoticeAt === null ||
+    now.getTime() - lastNoticeAt.getTime() >= NOTICE_INTERVAL_MS
+  );
 }
 
-async function noticeProps(
+function failingDays(firstFailureAt: Date | null, now: Date): number {
+  return Math.floor(failingMs(firstFailureAt, now) / DAY_MS);
+}
+
+async function notifyManagers(
   tx: WebhookTransaction,
-  ref: EndpointRef,
-  reason: DisableReason,
-  now: Date,
-): Promise<EndpointDisabledProps> {
-  const { endpointId: id, organizationId } = ref;
-  const endpoint = await tx.webhookEndpoint.findFirstOrThrow({
-    where: { id, organizationId },
-    select: {
-      url: true,
-      description: true,
-      lastSuccessAt: true,
-      createdAt: true,
-    },
-  });
-  return {
-    description: endpoint.description,
-    host: new URL(endpoint.url).host,
-    days:
-      reason === "gone" ? null : Math.floor(failingMs(endpoint, now) / DAY_MS),
-    error: mailedErrorSchema.parse(await lastAttemptError(tx, ref)),
+  { endpointId: id, organizationId }: EndpointRef,
+  { reason, error, now }: Disabling,
+): Promise<void> {
+  const { url, description, firstFailureAt, disabledNoticeAt } =
+    await tx.webhookEndpoint.findFirstOrThrow({
+      where: { id, organizationId },
+      select: {
+        url: true,
+        description: true,
+        firstFailureAt: true,
+        disabledNoticeAt: true,
+      },
+    });
+  if (!isNoticeDue(disabledNoticeAt, now)) {
+    return;
+  }
+  await mailEndpointDisabled(tx, organizationId, {
+    description,
+    host: new URL(url).host,
+    days: reason === "gone" ? null : failingDays(firstFailureAt, now),
+    error: mailedErrorSchema.parse(publicDeliveryError(error ?? "unknown")),
     url: endpointPageUrl(id),
-  };
+  });
+  // WHY: sendEmail swallows a database error, which aborts the transaction; a write after it
+  // throws then, while a commit would silently roll everything back.
+  await tx.webhookEndpoint.updateMany({
+    where: { id, organizationId },
+    data: { disabledNoticeAt: now },
+  });
 }
 
 // WHY: the canceled deliveries keep their claims, so a send in flight still recognizes its own.
@@ -125,10 +126,10 @@ async function cancelWaitingDeliveries(
 export async function disableLockedEndpoint(
   tx: WebhookTransaction,
   ref: EndpointRef,
-  reason: DisableReason,
-  now: Date,
+  disabling: Disabling,
 ): Promise<ReportDisabled | null> {
   const { endpointId, organizationId } = ref;
+  const { reason, now } = disabling;
   const disabled = await tx.webhookEndpoint.updateMany({
     where: { id: endpointId, organizationId, enabled: true },
     data: { enabled: false, disabledReason: reason, disabledAt: now },
@@ -137,7 +138,7 @@ export async function disableLockedEndpoint(
   if (disabled.count === 0) {
     return null;
   }
-  const notice = await noticeProps(tx, ref, reason, now);
+  await notifyManagers(tx, ref, disabling);
   const emitted = await emitEvent(
     { organizationId, actorUserId: null },
     "webhooks.endpoint-disabled",
@@ -154,7 +155,6 @@ export async function disableLockedEndpoint(
       entityId: endpointId,
       newData: { reason },
     });
-    await mailEndpointDisabled(organizationId, notice);
   };
 }
 
@@ -166,7 +166,11 @@ export async function disableEndpoint(
   const ref = { endpointId, organizationId };
   const report = await prisma.$transaction(async (tx) => {
     await lockEndpoint(tx, ref);
-    return disableLockedEndpoint(tx, ref, reason, new Date());
+    return disableLockedEndpoint(tx, ref, {
+      reason,
+      error: null,
+      now: new Date(),
+    });
   });
   await report?.();
 }

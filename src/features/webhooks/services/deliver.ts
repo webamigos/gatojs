@@ -8,6 +8,7 @@ import { prisma } from "@/shared/lib/prisma";
 import {
   claimAttempt,
   type ClaimedAttempt,
+  type ClaimIo,
   type UnsentOutcome,
 } from "./claim-attempt";
 import { enqueueAttempt, type DeliverPayload } from "./delivery-job";
@@ -23,11 +24,8 @@ import type { WebhookTransaction } from "./transaction";
 export type DeliveryOutcome =
   UnsentOutcome | "succeeded" | "retry-scheduled" | "endpoint-disabled";
 
-export interface DeliverIo {
+export interface DeliverIo extends Partial<ClaimIo> {
   fetch?: typeof safeFetch;
-  now?: () => Date;
-  random?: () => number;
-  newId?: () => string;
 }
 
 interface Settled {
@@ -40,9 +38,31 @@ interface Settlement {
   claimed: ClaimedAttempt;
   result: AttemptResult;
   delayMs: number | null;
+  countsForEndpoint: boolean;
 }
 
 const RELEASED = { claimToken: null, claimedUntil: null };
+
+async function isStillAddressed(
+  tx: WebhookTransaction,
+  { endpointId: id, organizationId, url }: ClaimedAttempt,
+): Promise<boolean> {
+  const endpoint = await tx.webhookEndpoint.findFirst({
+    where: { id, organizationId },
+    select: { url: true },
+  });
+  return endpoint?.url === url;
+}
+
+// WHY: an unreadable secret is not the receiver's fault, and the answer of an address that was
+// replaced during the call says nothing about the new one.
+async function countsForEndpoint(
+  tx: WebhookTransaction,
+  claimed: ClaimedAttempt,
+  { error }: AttemptResult,
+): Promise<boolean> {
+  return error !== "secret-unreadable" && isStillAddressed(tx, claimed);
+}
 
 function deliveryStatus({ result, delayMs }: Settlement): string {
   if (result.error === null) {
@@ -156,14 +176,15 @@ async function settleFailure(
   ctx: OrganizationJobContext,
 ): Promise<Settled> {
   const { tx, claimed, result, delayMs } = settlement;
-  const reason = await countFailure(settlement);
+  const reason = settlement.countsForEndpoint
+    ? await countFailure(settlement)
+    : null;
   if (reason !== null) {
-    const report = await disableLockedEndpoint(
-      tx,
-      claimed,
+    const report = await disableLockedEndpoint(tx, claimed, {
       reason,
-      result.finishedAt,
-    );
+      error: result.error,
+      now: result.finishedAt,
+    });
     return { outcome: "endpoint-disabled", report: report ?? undefined };
   }
   if (delayMs === null) {
@@ -192,18 +213,63 @@ async function settle(
   if (settlement.result.error !== null) {
     return settleFailure(settlement, ctx);
   }
-  await countSuccess(settlement);
+  if (settlement.countsForEndpoint) {
+    await countSuccess(settlement);
+  }
   return { outcome: "succeeded" };
 }
 
 function delayAfter(
   { attempt }: ClaimedAttempt,
   { error, isGone, retryAfterSeconds }: AttemptResult,
+  countsForEndpoint: boolean,
   random: () => number,
 ): number | null {
-  return error === null || isGone
-    ? null
-    : retryDelayMs({ attempt, retryAfterSeconds, random });
+  const endsNow = error === null || (isGone && countsForEndpoint);
+  return endsNow ? null : retryDelayMs({ attempt, retryAfterSeconds, random });
+}
+
+async function saveAttempt(
+  claimed: ClaimedAttempt,
+  result: AttemptResult,
+  ctx: OrganizationJobContext,
+  random: () => number,
+): Promise<Settled> {
+  return prisma.$transaction(async (tx) => {
+    await lockEndpoint(tx, claimed);
+    const counts = await countsForEndpoint(tx, claimed, result);
+    const delayMs = delayAfter(claimed, result, counts, random);
+    return settle(
+      { tx, claimed, result, delayMs, countsForEndpoint: counts },
+      ctx,
+    );
+  });
+}
+
+async function runDelivery(
+  payload: DeliverPayload,
+  ctx: OrganizationJobContext,
+  io: Required<DeliverIo>,
+): Promise<DeliveryOutcome> {
+  const claimed = await claimAttempt(payload, ctx, io);
+  if (typeof claimed === "string") {
+    return claimed;
+  }
+  const result = await sendAttempt(claimed, ctx, io);
+  if (ctx.signal.aborted) {
+    return "stale";
+  }
+  const { outcome, report } = await saveAttempt(
+    claimed,
+    result,
+    ctx,
+    io.random,
+  );
+  if (outcome === "stale") {
+    ctx.log.warn("webhook result discarded: claim lost", { ...payload });
+  }
+  await report?.();
+  return outcome;
 }
 
 export async function deliverWebhook(
@@ -211,29 +277,13 @@ export async function deliverWebhook(
   ctx: OrganizationJobContext,
   io: DeliverIo = {},
 ): Promise<DeliveryOutcome> {
-  const now = io.now ?? (() => new Date());
-  const claimed = await claimAttempt(payload, ctx, {
-    now,
+  const outcome = await runDelivery(payload, ctx, {
+    fetch: io.fetch ?? safeFetch,
+    now: io.now ?? (() => new Date()),
+    random: io.random ?? Math.random,
     newId: io.newId ?? newId,
   });
-  if (typeof claimed === "string") {
-    return claimed;
-  }
-  const result = await sendAttempt(claimed, ctx.signal, {
-    now,
-    fetch: io.fetch ?? safeFetch,
-  });
-  if (ctx.signal.aborted) {
-    return "stale";
-  }
-  const delayMs = delayAfter(claimed, result, io.random ?? Math.random);
-  const { outcome, report } = await prisma.$transaction(async (tx) => {
-    await lockEndpoint(tx, claimed);
-    return settle({ tx, claimed, result, delayMs }, ctx);
-  });
-  if (outcome === "stale") {
-    ctx.log.warn("webhook result discarded: claim lost", { ...payload });
-  }
-  await report?.();
+  const { deliveryId, attempt } = payload;
+  ctx.log.info("webhook delivery finished", { deliveryId, attempt, outcome });
   return outcome;
 }

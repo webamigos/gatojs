@@ -6,5 +6,6 @@ export type WebhookTransaction = Pick<
   | "webhookEvent"
   | "webhookDelivery"
   | "webhookAttempt"
+  | "member"
   | "$executeRaw"
 >;

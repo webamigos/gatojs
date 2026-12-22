@@ -9,7 +9,8 @@
     "endpoint-not-found": "Nie znaleziono endpointu.",
     "rotation-pending": "Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.",
     "delivery-not-found": "Nie znaleziono dostawy.",
-    "endpoint-disabled": "Endpoint jest wyłączony.",
+    "endpoint-disabled": "Endpoint jest wyłączony. Najpierw włącz endpoint.",
+    "too-many-manual-deliveries": "Organizacja może wysłać najwyżej 10 wiadomości testowych i ponowień w ciągu 60 sekund. Spróbuj ponownie za minutę.",
     "failed": "Nie udało się zapisać zmian webhooka."
   },
   "audit": {

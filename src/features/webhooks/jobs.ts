@@ -38,6 +38,8 @@ export const jobs = defineJobs({
     attempts: 1,
     timeoutMs: 30_000,
     concurrency: 10,
+    // WHY: a delivery holds no connection during its HTTP call, only in two short transactions.
+    dbConnections: 2,
     run: async (payload, ctx) => {
       const { deliverWebhook } = await import("./services/deliver");
       return deliverWebhook(payload, ctx);

@@ -23,7 +23,9 @@ import type { WebhookTransaction } from "../transaction";
 const MODULE_KEY = "webhooks";
 const MANAGE = "webhooks.manage";
 const ENTITY_TYPE = "webhook_endpoint";
-const RESEND_LOCK = "webhooks.resend";
+const MANUAL_LOCK = "webhooks.resend";
+const MANUAL_LIMIT = 10;
+const MANUAL_WINDOW_MS = 60_000;
 
 interface NewDelivery {
   endpointId: string;
@@ -75,11 +77,29 @@ async function nextSequence(
   return (_max.sequence ?? 0) + 1;
 }
 
+async function assertBelowManualLimit(
+  tx: WebhookTransaction,
+  organizationId: string,
+): Promise<void> {
+  const windowStart = new Date(Date.now() - MANUAL_WINDOW_MS);
+  const recent = await tx.webhookDelivery.count({
+    where: {
+      organizationId,
+      createdById: { not: null },
+      createdAt: { gt: windowStart },
+    },
+  });
+  if (recent >= MANUAL_LIMIT) {
+    throw codedError("webhooks.too-many-manual-deliveries");
+  }
+}
+
 async function addDelivery(
   tx: WebhookTransaction,
   context: CommandContext,
   delivery: NewDelivery,
 ): Promise<string> {
+  await assertBelowManualLimit(tx, context.organizationId);
   const { id } = await tx.webhookDelivery.create({
     data: {
       ...delivery,
@@ -116,7 +136,7 @@ const resendDelivery = defineCommand({
     const { organizationId } = context;
     const resent = await prisma.$transaction(async (tx) => {
       // WHY: two resends at once would take the same sequence number.
-      await lockForOrganization(tx, organizationId, RESEND_LOCK);
+      await lockForOrganization(tx, organizationId, MANUAL_LOCK);
       const original = await findRepeatableDelivery(
         tx,
         originalId,
@@ -160,6 +180,8 @@ const sendTest = defineCommand({
     emit,
   ): Promise<OperationResult<{ deliveryId: string }>> => {
     const deliveryId = await prisma.$transaction(async (tx) => {
+      // WHY: tests and resends share one limit, so they are counted under one lock.
+      await lockForOrganization(tx, context.organizationId, MANUAL_LOCK);
       await assertEndpointEnabled(tx, endpointId, context.organizationId);
       const id = await addDelivery(tx, context, { endpointId, eventId: null });
       await emit("webhooks.test-sent", { endpointId, deliveryId: id }, { tx });

@@ -2,6 +2,7 @@ import "server-only";
 
 import { env } from "@/env";
 import { gatoConfig } from "@/server-registry.generated";
+import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import {
   outboundPolicy,
   SafeFetchError,
@@ -68,16 +69,20 @@ function answered(
   };
 }
 
-// WHY: the message and the cause of the error can hold a resolved address, so only its code is kept.
-function unanswered(error: unknown, times: AttemptTimes): AttemptResult {
+function unanswered(error: AttemptError, times: AttemptTimes): AttemptResult {
   return {
     ...times,
     durationMs: times.finishedAt.getTime() - times.startedAt.getTime(),
     statusCode: null,
-    error: error instanceof SafeFetchError ? error.code : "connect",
+    error,
     responseSnippet: null,
     isGone: false,
   };
+}
+
+// WHY: the message and the cause of the error can hold a resolved address, so only its code is kept.
+function fetchErrorCode(error: unknown): AttemptError {
+  return error instanceof SafeFetchError ? error.code : "connect";
 }
 
 async function signedRequest(
@@ -107,18 +112,42 @@ async function signedRequest(
   };
 }
 
+// WHY: the message of the error can describe the secret, so operators get only its name.
+async function signedRequestOrNull(
+  claimed: ClaimedAttempt,
+  now: Date,
+  { signal, log }: OrganizationJobContext,
+) {
+  try {
+    return await signedRequest(claimed, now, signal);
+  } catch (error) {
+    log.error("webhook secret could not be used", {
+      deliveryId: claimed.deliveryId,
+      endpointId: claimed.endpointId,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    return null;
+  }
+}
+
 export async function sendAttempt(
   claimed: ClaimedAttempt,
-  signal: AbortSignal,
+  ctx: OrganizationJobContext,
   io: { fetch: typeof safeFetch; now: () => Date },
 ): Promise<AttemptResult> {
   const startedAt = io.now();
-  const request = await signedRequest(claimed, startedAt, signal);
+  const request = await signedRequestOrNull(claimed, startedAt, ctx);
+  if (request === null) {
+    return unanswered("secret-unreadable", { startedAt, finishedAt: io.now() });
+  }
   const policy = outboundPolicy(gatoConfig, env.TARGET_ENV);
   try {
     const answer = await io.fetch(claimed.url, request, policy);
     return answered(answer, { startedAt, finishedAt: io.now() });
   } catch (error) {
-    return unanswered(error, { startedAt, finishedAt: io.now() });
+    return unanswered(fetchErrorCode(error), {
+      startedAt,
+      finishedAt: io.now(),
+    });
   }
 }

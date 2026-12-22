@@ -30,25 +30,28 @@ export function parseRetryAfter(
   return HTTP_DATE.test(value) ? secondsUntil(value, now) : undefined;
 }
 
+export function withJitter(
+  delayMs: number,
+  random: () => number = Math.random,
+): number {
+  const jitter = (random() * 2 - 1) * JITTER_RATIO;
+  return Math.round(delayMs * (1 + jitter));
+}
+
 export function retryDelayMs(input: {
   attempt: number;
   schedule?: readonly number[];
   retryAfterSeconds?: number;
   random?: () => number;
 }): number | null {
-  const {
-    attempt,
-    schedule = STANDARD_RETRY_SCHEDULE_MS,
-    random = Math.random,
-  } = input;
+  const { attempt, schedule = STANDARD_RETRY_SCHEDULE_MS, random } = input;
   const scheduledMs = schedule[attempt - 1];
 
   if (scheduledMs === undefined) {
     return null;
   }
 
-  const jitter = (random() * 2 - 1) * JITTER_RATIO;
-  const delayMs = Math.round(scheduledMs * (1 + jitter));
+  const delayMs = withJitter(scheduledMs, random);
   // WHY: a Retry-After that did not parse is NaN, and Math.max would return NaN for it.
   const retryAfterSeconds = input.retryAfterSeconds || 0;
   const retryAfterMs =

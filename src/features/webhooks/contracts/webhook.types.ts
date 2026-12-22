@@ -27,7 +27,7 @@ export interface WebhookDeliveryPage {
 export interface WebhookAttemptRow {
   number: number;
   startedAt: Date;
-  durationMs: number;
+  durationMs: number | null;
   statusCode: number | null;
   error: string | null;
   responseSnippet: string | null;

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
+import { withJitter } from "@/shared/lib/outbound/retry";
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import {
@@ -21,7 +22,9 @@ import type { WebhookTransaction } from "./transaction";
 const MAX_CONCURRENT_SENDS_PER_ORGANIZATION = 5;
 const SEND_LOCK = "webhooks.send";
 const LEASE_MS = 60_000;
-const DEFER_MS = 5_000;
+const DEFER_STEP_MS = 5_000;
+const MAX_DEFER_MS = 300_000;
+const BACKLOG_HORIZON_MS = 300_000;
 
 export interface ClaimedAttempt extends DeliverPayload {
   organizationId: string;
@@ -30,6 +33,12 @@ export interface ClaimedAttempt extends DeliverPayload {
   url: string;
   secrets: SealedEndpointSecrets;
   message: WebhookMessage;
+}
+
+export interface ClaimIo {
+  now: () => Date;
+  random: () => number;
+  newId: () => string;
 }
 
 export type UnsentOutcome = "stale" | "canceled" | "failed" | "deferred";
@@ -112,7 +121,7 @@ function findDelivery(open: OpenAttempt) {
 }
 
 function findEndpoint({ tx, organizationId }: OpenAttempt, endpointId: string) {
-  return tx.webhookEndpoint.findFirstOrThrow({
+  return tx.webhookEndpoint.findFirst({
     where: { id: endpointId, organizationId },
     select: {
       enabled: true,
@@ -140,17 +149,45 @@ async function failAsTooLarge(open: OpenAttempt): Promise<UnsentOutcome> {
   return failed ? "failed" : "stale";
 }
 
+function countWaiting({
+  tx,
+  organizationId,
+  now,
+}: OpenAttempt): Promise<number> {
+  const horizon = new Date(now.getTime() + BACKLOG_HORIZON_MS);
+  return tx.webhookDelivery.count({
+    where: {
+      ...claimableAt(now),
+      organizationId,
+      nextAttemptAt: { lte: horizon },
+    },
+  });
+}
+
+// WHY: a fixed delay would make every waiting delivery of a long backlog write a job every 5 s.
+async function deferDelayMs(
+  open: OpenAttempt,
+  random: () => number,
+): Promise<number> {
+  const turns = Math.ceil(
+    (await countWaiting(open)) / MAX_CONCURRENT_SENDS_PER_ORGANIZATION,
+  );
+  return withJitter(Math.min(DEFER_STEP_MS * turns, MAX_DEFER_MS), random);
+}
+
 async function defer(
   open: OpenAttempt,
   ctx: OrganizationJobContext,
+  random: () => number,
 ): Promise<UnsentOutcome> {
-  const nextAttemptAt = new Date(open.now.getTime() + DEFER_MS);
+  const delayMs = await deferDelayMs(open, random);
+  const nextAttemptAt = new Date(open.now.getTime() + delayMs);
   if (!(await changeIfClaimable(open, { nextAttemptAt }))) {
     return "stale";
   }
   await enqueueAttempt(ctx.enqueue, open.payload, {
     tx: open.tx,
-    delayMs: DEFER_MS,
+    delayMs,
     jobKey: `${attemptKey(open.payload)}:deferred:${nextAttemptAt.getTime()}`,
   });
   return "deferred";
@@ -159,7 +196,7 @@ async function defer(
 async function claimOrRefuse(
   open: OpenAttempt,
   ctx: OrganizationJobContext,
-  createToken: () => string,
+  io: ClaimIo,
 ): Promise<ClaimedAttempt | UnsentOutcome> {
   const { tx, payload, organizationId, now } = open;
   const delivery = await findDelivery(open);
@@ -167,7 +204,11 @@ async function claimOrRefuse(
     return "stale";
   }
   const { endpointId } = delivery;
-  const { enabled, url, ...secrets } = await findEndpoint(open, endpointId);
+  const endpoint = await findEndpoint(open, endpointId);
+  if (endpoint === null) {
+    return "stale";
+  }
+  const { enabled, url, ...secrets } = endpoint;
   if (!enabled) {
     return cancel(open);
   }
@@ -177,9 +218,9 @@ async function claimOrRefuse(
     return failAsTooLarge(open);
   }
   if (!(await hasFreeSendSlot(tx, organizationId, now))) {
-    return defer(open, ctx);
+    return defer(open, ctx, io.random);
   }
-  const claimToken = createToken();
+  const claimToken = io.newId();
   const claimedUntil = new Date(now.getTime() + LEASE_MS);
   const claimed = await changeIfClaimable(open, { claimToken, claimedUntil });
   return claimed
@@ -198,15 +239,12 @@ async function claimOrRefuse(
 export async function claimAttempt(
   payload: DeliverPayload,
   ctx: OrganizationJobContext,
-  io: { now: () => Date; newId: () => string },
+  io: ClaimIo,
 ): Promise<ClaimedAttempt | UnsentOutcome> {
   const { organizationId } = ctx;
   return prisma.$transaction(async (tx) => {
     await lockForOrganization(tx, organizationId, SEND_LOCK);
-    return claimOrRefuse(
-      { tx, payload, organizationId, now: io.now() },
-      ctx,
-      io.newId,
-    );
+    const open = { tx, payload, organizationId, now: io.now() };
+    return claimOrRefuse(open, ctx, io);
   });
 }

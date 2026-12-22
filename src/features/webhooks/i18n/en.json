@@ -9,7 +9,8 @@
     "endpoint-not-found": "Endpoint not found.",
     "rotation-pending": "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
     "delivery-not-found": "Delivery not found.",
-    "endpoint-disabled": "The endpoint is disabled.",
+    "endpoint-disabled": "The endpoint is disabled. Enable the endpoint first.",
+    "too-many-manual-deliveries": "An organization can send at most 10 test messages and resends in 60 seconds. Try again in a minute.",
     "failed": "The webhook change could not be saved."
   },
   "audit": {
