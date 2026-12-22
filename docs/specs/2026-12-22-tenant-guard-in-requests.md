@@ -1,6 +1,6 @@
 # Tenant guard in requests: spec
 
-Date: 2026-12-22 · Status: draft for the owner
+Date: 2026-12-22 · Status: accepted by the owner on 2026-12-22; every open question is answered as recommended
 
 Base: `f6233bc5` (GatoJS 0.127.1, `gatoFormat` 23, Next.js 16.5.1, React 19.3.1, Prisma 7.10.1, better-auth 1.7.30, Node 22.23.2). Task mode: strict (the GatoJS repository has `gato/gato.json`).
 
@@ -376,8 +376,8 @@ One new ADR amends ADR-51 and ADR-75:
 
 ## Open questions
 
-1. [open] Reuse the job check now and leave RLS for later (D1)? Recommendation: yes. It needs no database change and covers project tables without extra work.
-2. [open] Warn first in existing projects, and make it an error in a later release (D10)? Recommendation: yes. New projects and GatoJS itself start with an error.
-3. [open] Allow a to-one relation such as `include: { customer: true }` in requests, although a bad foreign key could show a row of another organization (D4)? Recommendation: yes. Otherwise most project pages would need an exit, and exits would stop meaning anything.
-4. [open] Refuse raw SQL in a request scope, with `withoutTenantScope` as the exit, plus an architecture test (D5)? Recommendation: yes. Four places in GatoJS change.
-5. [open] Accept that hand-written handlers and actions need one wrapper, found by an architecture test (D2)? Recommendation: yes. Next.js offers no documented way to do it for them.
+1. [accepted 2026-12-22] Reuse the job check now and leave RLS for later (D1)? Recommendation: yes. It needs no database change and covers project tables without extra work.
+2. [accepted 2026-12-22] Warn first in existing projects, and make it an error in a later release (D10)? Recommendation: yes. New projects and GatoJS itself start with an error.
+3. [accepted 2026-12-22] Allow a to-one relation such as `include: { customer: true }` in requests, although a bad foreign key could show a row of another organization (D4)? Recommendation: yes. Otherwise most project pages would need an exit, and exits would stop meaning anything.
+4. [accepted 2026-12-22] Refuse raw SQL in a request scope, with `withoutTenantScope` as the exit, plus an architecture test (D5)? Recommendation: yes. Four places in GatoJS change.
+5. [accepted 2026-12-22] Accept that hand-written handlers and actions need one wrapper, found by an architecture test (D2)? Recommendation: yes. Next.js offers no documented way to do it for them.
