@@ -957,6 +957,13 @@ Notice:
 19. The mail about a disabled endpoint goes to every member who can open the webhooks page: `owner`, `admin` and a custom role based on `admin`. A `member` and a custom role based on `member` get none (the module's `roles` keep them out of the page, also with the permission granted). An unknown stored role gets none.
 20. Only members of the endpoint's organization get it.
 
+Added after the code review of the whole branch:
+
+21. `webhook_deliveries` has an index on `created_by_id`, so removing a user does not scan the log of all organizations.
+22. Two creates at the same moment in an organization with 9 endpoints -> 10 endpoints and one `webhooks.limit-reached`; the command takes `lockForOrganization` with a name of its own, so a running API key creation in the same organization does not hold it up.
+23. The startup warning of `allowPrivateNetworks` says "outbound requests can reach private network addresses" and does not name webhooks.
+24. `disableEndpoint` in `services/endpoint-health.ts` is used by the delete or removed: no production export serves only tests.
+
 ### Mutations to kill
 
 - The next batch without the "full" condition; the share per job name removed; the second check under the lock removed; the first check removed; the limit of the count; the `organizationId` filter of a batch delete; the order "disable, log, endpoint"; the recipients' role condition.
