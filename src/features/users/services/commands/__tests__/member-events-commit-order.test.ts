@@ -10,6 +10,7 @@ const { mockTx, mockPrisma, mockLogger, session, soleOwnerOrganizationCount } =
       member: { findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
       session: { deleteMany: vi.fn() },
       $executeRaw: vi.fn(),
+      $queryRaw: vi.fn(async () => [{ id: "locked-user" }]),
     },
     mockPrisma: { user: { findUnique: vi.fn() }, $transaction: vi.fn() },
     mockLogger: {

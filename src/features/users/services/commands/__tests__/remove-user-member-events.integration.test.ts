@@ -45,7 +45,11 @@ import {
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
 import { prisma } from "@/shared/lib/prisma";
 import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
-import { createSession, createUser } from "@/test/integration/database";
+import {
+  createOrganization,
+  createSession,
+  createUser,
+} from "@/test/integration/database";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
   accountOf,
@@ -69,6 +73,50 @@ async function expectNoEventLeft(): Promise<void> {
   expect(queuedProbe.inserted).toBe(0);
   expect(queuedProbe.delivered).toEqual([]);
   expect(memberProbe.removedUsers).toEqual([]);
+}
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+async function backendPid(tx: Tx): Promise<number> {
+  const [row] = await tx.$queryRaw<{ pid: number }[]>`
+    SELECT pg_backend_pid() AS pid`;
+  return row?.pid ?? 0;
+}
+
+async function pidsBlockedBy(pid: number): Promise<number[]> {
+  const rows = await prisma.$queryRaw<{ pid: number }[]>`
+    SELECT pid
+      FROM pg_stat_activity
+     WHERE datname = current_database()
+       AND ${pid}::int = ANY(pg_blocking_pids(pid))`;
+  return rows.map((row) => row.pid);
+}
+
+async function firstPidBlockedBy(pid: number): Promise<number> {
+  return vi.waitFor(
+    async () => {
+      const [blocked] = await pidsBlockedBy(pid);
+      if (blocked === undefined) {
+        throw new Error(`nothing waits for backend ${pid}`);
+      }
+      return blocked;
+    },
+    { timeout: 10_000, interval: 20 },
+  );
+}
+
+async function removeUWhileOpen(work: (tx: Tx) => Promise<void>) {
+  let removal: ReturnType<typeof removeUserCommand> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      const pid = await backendPid(tx);
+      await work(tx);
+      removal = removeUserCommand({ userId: world.u.id });
+      await firstPidBlockedBy(pid);
+    },
+    { timeout: 30_000, maxWait: 30_000 },
+  );
+  return removal;
 }
 
 async function blockedAdvisoryLocks(): Promise<number> {
@@ -102,7 +150,7 @@ describe.skipIf(!jobsInstalled)(
   "users.remove: the member events of the removed account",
   () => {
     it.each(["admin", "superadmin"] as const)(
-      "%s working in C removes U: A and B each get their own membership, C gets nothing",
+      "%s working in C removes U: A and B each get their own membership, C gets nothing, without service mode",
       async (role) => {
         const actor = world[role];
         await signInTo(actor, role, world.orgC);
@@ -126,6 +174,7 @@ describe.skipIf(!jobsInstalled)(
               scope: "organization",
               organizationId: world.orgA.id,
               actorUserId: actor.id,
+              serviceMode: false,
               impersonatedBy: null,
               payload: {
                 memberId: world.memberInA,
@@ -140,6 +189,7 @@ describe.skipIf(!jobsInstalled)(
               scope: "organization",
               organizationId: world.orgB.id,
               actorUserId: actor.id,
+              serviceMode: false,
               impersonatedBy: null,
               payload: {
                 memberId: world.memberInB,
@@ -394,3 +444,119 @@ describe.skipIf(!jobsInstalled)("users.remove: the other members", () => {
     expect(JSON.stringify(queuedProbe.delivered)).not.toContain(membership);
   });
 });
+
+describe.skipIf(!jobsInstalled)(
+  "users.remove: a membership added during the removal",
+  () => {
+    it("by a transaction that was open first and commits gets its own event", async () => {
+      await prisma.member.delete({ where: { id: world.memberInB } });
+      let joinedB = "";
+
+      const result = await removeUWhileOpen(async (tx) => {
+        const { id } = await tx.member.create({
+          data: {
+            organizationId: world.orgB.id,
+            userId: world.u.id,
+            role: "admin",
+          },
+          select: { id: true },
+        });
+        joinedB = id;
+      });
+
+      expect(result).toEqual({ success: true, data: { userId: world.u.id } });
+      expect(await accountOf(world.u.id)).toEqual(ACCOUNT_GONE);
+      expect(queuedProbe.delivered).toHaveLength(2);
+      expect(queuedProbe.delivered).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            organizationId: world.orgA.id,
+            payload: {
+              memberId: world.memberInA,
+              userId: world.u.id,
+              role: "member",
+            },
+          }),
+          expect.objectContaining({
+            organizationId: world.orgB.id,
+            payload: { memberId: joinedB, userId: world.u.id, role: "admin" },
+          }),
+        ]),
+      );
+    });
+
+    it("that makes the user the only owner of an organization refuses the removal as last-owner", async () => {
+      const orgD = await createOrganization({
+        name: "Org D",
+        createdAt: new Date("2026-04-01T00:00:00.000Z"),
+        members: [],
+      });
+
+      const result = await removeUWhileOpen(async (tx) => {
+        await tx.member.create({
+          data: {
+            organizationId: orgD.id,
+            userId: world.u.id,
+            role: "owner",
+          },
+        });
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        code: "users.last-owner",
+      });
+      expect(await accountOf(world.u.id)).toEqual({
+        users: 1,
+        memberships: 3,
+        sessions: 1,
+      });
+      await expectNoEventLeft();
+    });
+
+    it("after the removal took the user waits, then fails, and leaves no member row and no event", async () => {
+      let removal: ReturnType<typeof removeUserCommand> | undefined;
+      let insertion: Promise<string> | undefined;
+      let settled: string | undefined;
+      let seenDuringRemoval = "";
+      // WHY: the removal purges the sessions after it read the memberships, so a locked session
+      // row stops it exactly between that read and the delete of the user.
+      await prisma.$transaction(
+        async (tx) => {
+          const pid = await backendPid(tx);
+          await tx.$queryRaw`SELECT id FROM sessions WHERE user_id = ${world.u.id}::uuid FOR UPDATE`;
+          removal = removeUserCommand({ userId: world.u.id });
+          const removalPid = await firstPidBlockedBy(pid);
+          insertion = addMember(world.orgC.id, world.u.id, "member").then(
+            () => (settled = "inserted"),
+            (error: { code: string }) => (settled = error.code),
+          );
+          seenDuringRemoval = await vi.waitFor(
+            async () => {
+              const waiting = (await pidsBlockedBy(removalPid)).length === 1;
+              if (settled === undefined && !waiting) {
+                throw new Error("the insert has not reached the database");
+              }
+              return settled ?? "waiting";
+            },
+            { timeout: 10_000, interval: 20 },
+          );
+        },
+        { timeout: 30_000, maxWait: 30_000 },
+      );
+      const result = await removal;
+
+      expect(seenDuringRemoval).toBe("waiting");
+      expect(await insertion).toBe("P2003");
+      expect(result).toEqual({ success: true, data: { userId: world.u.id } });
+      expect(await accountOf(world.u.id)).toEqual(ACCOUNT_GONE);
+      expect(
+        await prisma.member.count({ where: { organizationId: world.orgC.id } }),
+      ).toBe(1);
+      expect(queuedProbe.delivered).toHaveLength(2);
+      expect(JSON.stringify(queuedProbe.delivered)).not.toContain(
+        world.orgC.id,
+      );
+    });
+  },
+);

@@ -21,6 +21,7 @@ const {
     member: { findMany: vi.fn() },
     session: { deleteMany: vi.fn() },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(async () => [{ id: "locked-user" }]),
   },
   mockPrisma: {
     user: { findUnique: vi.fn(), deleteMany: vi.fn(), delete: vi.fn() },

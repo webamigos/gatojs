@@ -7,6 +7,7 @@ const { mockPrisma, mockTx, soleOwnerOrganizationCount, timeline } = vi.hoisted(
       member: { findMany: vi.fn() },
       session: { deleteMany: vi.fn() },
       $executeRaw: vi.fn(),
+      $queryRaw: vi.fn(async () => [{ id: "locked-user" }]),
     };
     return {
       mockTx: tx,
