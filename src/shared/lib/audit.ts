@@ -1,11 +1,12 @@
 import { auditSinks } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type { UserDomainEvent } from "@/shared/lib/events/define-events";
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import { logger } from "@/shared/lib/logger";
 
 export type AuditChannel = "WEB" | "API" | "SYSTEM";
 
-export interface AuditEvent {
+export interface OrganizationAuditEvent {
   organizationId: string;
   actorUserId: string | null;
   action: string;
@@ -19,12 +20,31 @@ export interface AuditEvent {
   impersonatedBy?: string | null;
 }
 
+export interface AccountAuditEvent {
+  organizationId: null;
+  subjectUserId: string | null;
+  actorUserId: string | null;
+  impersonatedBy?: string | null;
+  action: string;
+  oldData?: unknown;
+  newData?: unknown;
+  channel?: AuditChannel;
+}
+
+export type AuditEvent = OrganizationAuditEvent | AccountAuditEvent;
+
 export type AuditSink = (event: AuditEvent) => Promise<void>;
+
+export function isAccountAuditEvent(
+  event: AuditEvent,
+): event is AccountAuditEvent {
+  return event.organizationId === null;
+}
 
 export function auditActor(
   context: OrgContext,
 ): Pick<
-  AuditEvent,
+  OrganizationAuditEvent,
   "organizationId" | "actorUserId" | "serviceMode" | "impersonatedBy"
 > {
   return {
@@ -33,6 +53,25 @@ export function auditActor(
     serviceMode: context.serviceMode,
     impersonatedBy: context.impersonatedBy,
   };
+}
+
+export function accountAuditOrigin(
+  event: UserDomainEvent,
+): Pick<
+  AccountAuditEvent,
+  "organizationId" | "actorUserId" | "impersonatedBy"
+> {
+  return {
+    organizationId: null,
+    actorUserId: event.actorUserId,
+    impersonatedBy: event.impersonatedBy,
+  };
+}
+
+function auditedOwner(event: AuditEvent) {
+  return isAccountAuditEvent(event)
+    ? { organizationId: null, subjectUserId: event.subjectUserId }
+    : { organizationId: event.organizationId };
 }
 
 export async function trackAudit(
@@ -47,7 +86,7 @@ export async function trackAudit(
     } catch (error) {
       logger.error("trackAudit failed", {
         action: event.action,
-        organizationId: event.organizationId,
+        ...auditedOwner(event),
         error,
       });
     }

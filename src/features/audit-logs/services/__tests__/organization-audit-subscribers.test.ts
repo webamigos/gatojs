@@ -81,9 +81,28 @@ describe("organizationAuditSubscribers: subscriptions", () => {
     expect(subscribersOf(name)).toEqual([]);
   });
 
-  it("the module's subscribers.ts exports the same map", async () => {
+  it("the module's subscribers.ts keeps every organization subscriber and adds the user events", async () => {
     const { subscribers } = await import("@/features/audit-logs/subscribers");
-    expect(subscribers).toBe(organizationAuditSubscribers);
+
+    expect(subscribers).toMatchObject(organizationAuditSubscribers);
+    expect(Object.keys(subscribers).sort()).toEqual([
+      "account.password-changed",
+      "account.profile-updated",
+      "organizations.member-removed",
+      "organizations.member-role-changed",
+      "organizations.timezone-changed",
+      "users.banned",
+      "users.impersonation-started",
+      "users.impersonation-stopped",
+      "users.invitation-accepted",
+      "users.invitation-canceled",
+      "users.invited",
+      "users.password-reset-sent",
+      "users.removed",
+      "users.role-changed",
+      "users.sessions-revoked",
+      "users.unbanned",
+    ]);
   });
 });
 
@@ -354,17 +373,14 @@ describe("generated registry with audit-logs", () => {
 
   it("audit-logs subscribes through moduleSubscribers when the module is enabled", async () => {
     const { modules, moduleSubscribers } = await import("@/modules.generated");
+    const { subscribers } = await import("@/features/audit-logs/subscribers");
     const enabled = modules.some((moduleDef) => moduleDef.key === "audit-logs");
 
     expect(
       moduleSubscribers.filter(
         (entry: { module: string }) => entry.module === "audit-logs",
       ),
-    ).toEqual(
-      enabled
-        ? [{ module: "audit-logs", value: organizationAuditSubscribers }]
-        : [],
-    );
+    ).toEqual(enabled ? [{ module: "audit-logs", value: subscribers }] : []);
   });
 });
 

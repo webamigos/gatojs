@@ -131,6 +131,18 @@ describe("id columns without a Prisma relation are native uuids", () => {
     ]);
   });
 
+  it("reports AccountAuditLog.impersonatedBy declared as plain text in a minimal schema", () => {
+    expect(
+      findIdViolations(
+        file(
+          "model AccountAuditLog {\n  id String @id @default(uuid(7)) @db.Uuid\n  impersonatedBy String?\n}",
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: AccountAuditLog.impersonatedBy must be @db.Uuid",
+    ]);
+  });
+
   it("accepts Session.impersonatedBy with @db.Uuid in a minimal schema", () => {
     expect(
       findIdViolations(

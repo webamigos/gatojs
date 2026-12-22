@@ -230,7 +230,11 @@ describe("jobs and schedules of the repo", () => {
       ],
     },
     "audit-logs": {
-      jobs: ["audit-logs.prune", "audit-logs.prune-dispatch"],
+      jobs: [
+        "audit-logs.prune",
+        "audit-logs.prune-accounts",
+        "audit-logs.prune-dispatch",
+      ],
       schedules: ["audit-logs.prune-daily"],
     },
     uploads: {

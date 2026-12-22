@@ -1,18 +1,9 @@
 import type { JobContext, JobScope } from "@/shared/lib/jobs";
 import { trackAudit } from "@/shared/lib/audit";
 import { prisma } from "@/shared/lib/prisma";
+import { retentionCutoff } from "./retention-cutoff";
 
 const BATCH_SIZE = 5000;
-
-function cutoffFor(enqueuedAt: Date, olderThanDays: number): Date {
-  return new Date(
-    Date.UTC(
-      enqueuedAt.getUTCFullYear(),
-      enqueuedAt.getUTCMonth(),
-      enqueuedAt.getUTCDate() - olderThanDays,
-    ),
-  );
-}
 
 async function deleteBatch(
   organizationId: string,
@@ -41,7 +32,7 @@ export async function pruneAuditLogs(
   if (organizationId === undefined) {
     throw new Error("audit-logs.prune needs an organization job context");
   }
-  const cutoff = cutoffFor(ctx.enqueuedAt, olderThanDays);
+  const cutoff = retentionCutoff(ctx.enqueuedAt, olderThanDays);
   let deleted = 0;
   let selected = BATCH_SIZE;
   while (selected === BATCH_SIZE && !ctx.signal.aborted) {
