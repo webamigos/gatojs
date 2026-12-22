@@ -2,9 +2,14 @@
   "stability": "stable",
   "description": "Organization files on disk or in S3 storage",
   "events": {
+    "uploads.created": {
+      "stability": "experimental",
+      "description": "A file was stored for the organization"
+    },
     "uploads.deleted": {
       "stability": "stable",
-      "description": "A file was deleted from the organization and its storage"
+      "description": "A file was deleted from the organization and its storage",
+      "webhook": true
     }
   },
   "commands": {

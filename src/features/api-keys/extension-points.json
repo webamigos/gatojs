@@ -10,15 +10,18 @@
   "events": {
     "api-keys.created": {
       "stability": "stable",
-      "description": "An API key was created in the organization"
+      "description": "An API key was created in the organization",
+      "webhook": true
     },
     "api-keys.revoked": {
       "stability": "stable",
-      "description": "An API key was revoked and no longer authenticates"
+      "description": "An API key was revoked and no longer authenticates",
+      "webhook": true
     },
     "api-keys.deleted": {
       "stability": "stable",
-      "description": "An API key was deleted from the organization"
+      "description": "An API key was deleted from the organization",
+      "webhook": true
     }
   },
   "commands": {

@@ -3,6 +3,7 @@ import type { RegisteredJob } from "@/shared/lib/jobs";
 import {
   logConcurrencyPlan,
   planWorkerConcurrency,
+  type JobSlots,
 } from "../runtime/concurrency-plan";
 
 export interface StartedWorker {
@@ -37,11 +38,14 @@ export interface StartWorkerDeps extends CheckWorkerDeps {
 function requestedConcurrency(
   jobs: readonly RegisteredJob[],
   defaultConcurrency: number,
-): Record<string, number> {
+): Record<string, JobSlots> {
   return Object.fromEntries(
-    jobs.map((job) => [
-      job.name,
-      job.definition.concurrency ?? defaultConcurrency,
+    jobs.map(({ name, definition }) => [
+      name,
+      {
+        concurrency: definition.concurrency ?? defaultConcurrency,
+        dbConnections: definition.dbConnections,
+      },
     ]),
   );
 }

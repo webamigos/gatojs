@@ -30,19 +30,23 @@
     },
     "organizations.member-added": {
       "stability": "stable",
-      "description": "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner"
+      "description": "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner",
+      "webhook": true
     },
     "organizations.member-removed": {
       "stability": "stable",
-      "description": "A member was removed from the organization or left it"
+      "description": "A member left, was removed, or had the account removed; then the user row is gone and actorUserId is null or a global admin, maybe not a member",
+      "webhook": true
     },
     "organizations.member-role-changed": {
       "stability": "stable",
-      "description": "The organization role of a member changed"
+      "description": "The organization role of a member changed",
+      "webhook": true
     },
     "organizations.timezone-changed": {
       "stability": "stable",
-      "description": "The organization timezone changed; previous and timezone are the stored values, null meaning the app default"
+      "description": "The organization timezone changed; previous and timezone are the stored values, null meaning the app default",
+      "webhook": true
     }
   },
   "permissions": {

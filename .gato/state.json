@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.128.2",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 23,
+  "gatoFormat": 24,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -13,13 +13,13 @@
   "defaultLocale": "pl",
   "modules": {
     "api-keys": {
-      "version": "0.9.1",
+      "version": "0.9.2",
       "manifest": {
         "name": "api-keys",
-        "version": "0.9.1",
+        "version": "0.9.2",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
-        "requiresCore": ">=0.79.0",
+        "requiresCore": ">=0.80.0",
         "files": [
           "prisma/schema/api-keys.prisma",
           "src/features/api-keys/**",
@@ -57,13 +57,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.10.0",
+      "version": "0.10.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.10.0",
+        "version": "0.10.1",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.79.0",
+        "requiresCore": ">=0.80.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -102,10 +102,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.79.3",
+      "version": "0.80.0",
       "manifest": {
         "name": "core",
-        "version": "0.79.3",
+        "version": "0.80.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -168,6 +168,7 @@
           "vitest.config.ts",
           "vitest.integration.config.ts",
           "vitest.setup.ts",
+          "webhook-schemas.gato.json",
           "src/__tests__/architecture/**",
           "src/__tests__/docker-publish-worker.test.ts",
           "src/__tests__/env-example.test.ts",
@@ -188,6 +189,7 @@
           "src/__tests__/proxy-entry.test.ts",
           "src/__tests__/proxy-matcher.test.ts",
           "src/__tests__/server-entrypoints-guard.test.ts",
+          "src/__tests__/command-events-guard.test.ts",
           "src/__tests__/theme-css.test.ts",
           "src/__tests__/vitest-setup.test.ts",
           "src/app/*",
@@ -358,13 +360,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.14.2",
+      "version": "0.15.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.14.2",
+        "version": "0.15.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.79.0",
+        "requiresCore": ">=0.80.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -421,7 +423,7 @@
           },
           {
             "name": "JOBS_DB_POOL_MAX",
-            "example": "10",
+            "example": "20",
             "required": false
           },
           {
@@ -651,15 +653,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.11.2",
+      "version": "0.12.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.11.2",
+        "version": "0.12.0",
         "description": "Organization files on disk or in S3 storage",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.79.0",
+        "requiresCore": ">=0.80.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
@@ -679,6 +681,60 @@
           {
             "model": "Organization",
             "field": "uploads Upload[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "webhooks": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "webhooks",
+        "version": "0.1.0",
+        "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
+        "requires": [
+          "jobs",
+          "encryption"
+        ],
+        "requiresCore": ">=0.80.0",
+        "files": [
+          "prisma/schema/webhooks.prisma",
+          "src/features/webhooks/**",
+          "src/app/[locale]/(app)/webhooks/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "createdWebhookEndpoints WebhookEndpoint[]"
+          },
+          {
+            "model": "User",
+            "field": "createdWebhookDeliveries WebhookDelivery[]"
+          },
+          {
+            "model": "Organization",
+            "field": "webhookEndpoints WebhookEndpoint[]"
+          },
+          {
+            "model": "Organization",
+            "field": "webhookEvents WebhookEvent[]"
+          },
+          {
+            "model": "Organization",
+            "field": "webhookDeliveries WebhookDelivery[]"
+          },
+          {
+            "model": "Organization",
+            "field": "webhookAttempts WebhookAttempt[]"
           }
         ],
         "compose": null,

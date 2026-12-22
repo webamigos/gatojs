@@ -3,6 +3,7 @@ import type {
   SignupMembership,
 } from "@/features/organizations/services/signup-membership";
 import { deleteUserOfFailedSignup } from "@/features/users/services/commands/account-write";
+import { lockUser } from "@/features/users/services/commands/row-locks";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 
@@ -18,6 +19,7 @@ export async function undoSignup(input: {
   const { userId, membership, applied } = input;
   try {
     await prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
       if (membership.action === "join" && membership.invitationId) {
         await tx.invitation.updateMany({
           where: {

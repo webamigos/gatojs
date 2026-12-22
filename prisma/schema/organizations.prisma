@@ -19,6 +19,10 @@ model Organization {
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
   uploads Upload[]
+  webhookEndpoints WebhookEndpoint[]
+  webhookEvents WebhookEvent[]
+  webhookDeliveries WebhookDelivery[]
+  webhookAttempts WebhookAttempt[]
   // gato:relations:end
 
   @@map("organizations")

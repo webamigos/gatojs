@@ -74,6 +74,7 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
   let deliverAfterCommit: () => Promise<void> = async () => undefined;
   const { outcome, organizationIds } = await applyRemove({
     userId: user.id,
+    actorUserId: null,
     readRole: user.role,
     now: new Date(),
     actorIsSuperadmin: true,

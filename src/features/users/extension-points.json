@@ -26,15 +26,18 @@
   "events": {
     "users.invited": {
       "stability": "stable",
-      "description": "A user was invited to the organization by email"
+      "description": "A user was invited to the organization by email",
+      "webhook": true
     },
     "users.invitation-accepted": {
       "stability": "stable",
-      "description": "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite"
+      "description": "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite",
+      "webhook": true
     },
     "users.invitation-canceled": {
       "stability": "stable",
-      "description": "An invitation was canceled before it was accepted"
+      "description": "An invitation was canceled before it was accepted",
+      "webhook": true
     },
     "users.banned": {
       "stability": "stable",

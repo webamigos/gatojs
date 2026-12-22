@@ -29,6 +29,7 @@ export interface RelayBatchResult {
   dispatched: number;
   failed: number;
   deferred: number;
+  full: boolean;
 }
 
 export const RELAY_BATCH_SIZE = 100;
@@ -56,6 +57,11 @@ interface ClaimedRow {
   coalesceKey: string | null;
   traceparent: string | null;
   dispatchAttempts: number;
+}
+
+interface JobShare {
+  job: string;
+  size: number;
 }
 
 type OutboxTransaction = Parameters<
@@ -123,10 +129,40 @@ function errorMessage(error: unknown): string {
   return message.slice(0, LAST_ERROR_MAX_LENGTH);
 }
 
-function claimRows(
+function shareBatch(
   tx: OutboxTransaction,
   jobNames: string[],
   batchSize: number,
+): Promise<JobShare[]> {
+  return tx.$queryRaw<JobShare[]>`
+    SELECT job, count(*)::int AS "size"
+      FROM (
+        SELECT known.job, due.turn, due.created_at, due.id
+          FROM unnest(${jobNames}::text[]) AS known(job)
+         CROSS JOIN LATERAL (
+           SELECT id, created_at,
+                  row_number() OVER (ORDER BY created_at, id) AS turn
+             FROM (
+               SELECT id, created_at
+                 FROM job_outbox
+                WHERE job = known.job
+                  AND dispatched_at IS NULL
+                  AND available_at <= now()
+                  AND dispatch_attempts < ${OUTBOX_MAX_DISPATCH_ATTEMPTS}
+                ORDER BY created_at, id
+                LIMIT ${batchSize}
+             ) AS oldest
+         ) AS due
+         ORDER BY due.turn, due.created_at, due.id
+         LIMIT ${batchSize}
+      ) AS batch
+     GROUP BY job
+     ORDER BY min(created_at), job`;
+}
+
+function claimShare(
+  tx: OutboxTransaction,
+  { job, size }: JobShare,
 ): Promise<ClaimedRow[]> {
   return tx.$queryRaw<ClaimedRow[]>`
     SELECT id::text AS "id",
@@ -141,10 +177,33 @@ function claimRows(
      WHERE dispatched_at IS NULL
        AND available_at <= now()
        AND dispatch_attempts < ${OUTBOX_MAX_DISPATCH_ATTEMPTS}
-       AND job = ANY(${jobNames}::text[])
+       AND job = ${job}
      ORDER BY created_at, id
-     LIMIT ${batchSize}
+     LIMIT ${size}
        FOR UPDATE SKIP LOCKED`;
+}
+
+function inTurns(claims: ClaimedRow[][]): ClaimedRow[] {
+  return claims
+    .flatMap((rows) => rows.map((row, turn) => ({ row, turn })))
+    .sort((left, right) => left.turn - right.turn)
+    .map(({ row }) => row);
+}
+
+// WHY: a second relay can take rows of a share first and leave both batches short, so a batch is
+// full when enough rows were due, not when enough were claimed. Otherwise rows wait for the poll.
+async function claimBatch(
+  tx: OutboxTransaction,
+  jobNames: string[],
+  batchSize: number,
+): Promise<{ rows: ClaimedRow[]; full: boolean }> {
+  const shares = await shareBatch(tx, jobNames, batchSize);
+  const claims: ClaimedRow[][] = [];
+  for (const share of shares) {
+    claims.push(await claimShare(tx, share));
+  }
+  const due = shares.reduce((total, { size }) => total + size, 0);
+  return { rows: inTurns(claims), full: due === batchSize };
 }
 
 async function markDispatched(
@@ -245,7 +304,7 @@ export function createOutboxRelay(options: {
     tx: OutboxTransaction,
   ): Promise<RelayBatchResult> {
     const startedAt = now();
-    const rows = await claimRows(tx, jobNames, batchSize);
+    const { rows, full } = await claimBatch(tx, jobNames, batchSize);
     const outcomes: RowOutcome[] = [];
     let attempted = 0;
     for (const row of rows) {
@@ -274,6 +333,7 @@ export function createOutboxRelay(options: {
       dispatched: dispatchedIds.length,
       failed: failed.length,
       deferred: rows.length - attempted,
+      full,
     };
   }
 

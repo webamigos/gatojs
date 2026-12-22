@@ -36,6 +36,8 @@ const PUBLIC_FILES_FILE = "src/public-files.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
 const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 const GATO_MESSAGES_FILE = "src/gato.messages.ts";
+const PROJECT_WEBHOOK_SCHEMAS_FILE = "webhook-schemas.project.json";
+const EMPTY_JSON_OBJECT = "{}\n";
 export const GENERATED_FILES: readonly string[] = [
   DATA_REGISTRY,
   SERVER_ONLY_REGISTRY,
@@ -266,6 +268,14 @@ export async function generate(
     if (rendered) {
       pending.push(rendered);
     }
+  }
+
+  if (!(await exists(join(projectDir, PROJECT_WEBHOOK_SCHEMAS_FILE)))) {
+    pending.push({
+      file: PROJECT_WEBHOOK_SCHEMAS_FILE,
+      current: null,
+      next: EMPTY_JSON_OBJECT,
+    });
   }
 
   const changed = pending.filter((p) => p.current !== p.next);

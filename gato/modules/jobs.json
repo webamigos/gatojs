@@ -1,8 +1,8 @@
 {
   "name": "jobs",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
-  "requiresCore": ">=0.79.0",
+  "requiresCore": ">=0.80.0",
   "requires": [],
   "files": [
     "prisma/schema/jobs.prisma",
@@ -54,7 +54,7 @@
       "required": false
     },
     { "name": "JOBS_WORKER_PORT", "example": "3100", "required": false },
-    { "name": "JOBS_DB_POOL_MAX", "example": "10", "required": false },
+    { "name": "JOBS_DB_POOL_MAX", "example": "20", "required": false },
     {
       "name": "JOBS_MAX_ENVELOPE_BYTES",
       "example": "65536",

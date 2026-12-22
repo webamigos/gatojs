@@ -11,6 +11,7 @@ import type auditLogsPl from "@/features/audit-logs/i18n/pl.json";
 import type jobsPl from "@/features/jobs/i18n/pl.json";
 import type legalPl from "@/features/legal/i18n/pl.json";
 import type uploadsPl from "@/features/uploads/i18n/pl.json";
+import type webhooksPl from "@/features/webhooks/i18n/pl.json";
 import type coreEn from "@/app/messages/en.json";
 import type accountEn from "@/features/account/i18n/en.json";
 import type authEn from "@/features/auth/i18n/en.json";
@@ -23,6 +24,7 @@ import type auditLogsEn from "@/features/audit-logs/i18n/en.json";
 import type jobsEn from "@/features/jobs/i18n/en.json";
 import type legalEn from "@/features/legal/i18n/en.json";
 import type uploadsEn from "@/features/uploads/i18n/en.json";
+import type webhooksEn from "@/features/webhooks/i18n/en.json";
 
 export type GatoMessages = {
   pl: typeof corePl & {
@@ -37,6 +39,7 @@ export type GatoMessages = {
     jobs: typeof jobsPl;
     legal: typeof legalPl;
     uploads: typeof uploadsPl;
+    webhooks: typeof webhooksPl;
   };
   en: typeof coreEn & {
     account: typeof accountEn;
@@ -50,6 +53,7 @@ export type GatoMessages = {
     jobs: typeof jobsEn;
     legal: typeof legalEn;
     uploads: typeof uploadsEn;
+    webhooks: typeof webhooksEn;
   };
 };
 export type MessageLocale = keyof GatoMessages;

@@ -1,0 +1,167 @@
+{
+  "api-keys.created": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "apiKeyId": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": ["apiKeyId", "name", "scopes"],
+    "additionalProperties": false
+  },
+  "api-keys.deleted": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "apiKeyId": {
+        "type": "string"
+      }
+    },
+    "required": ["apiKeyId"],
+    "additionalProperties": false
+  },
+  "api-keys.revoked": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "apiKeyId": {
+        "type": "string"
+      }
+    },
+    "required": ["apiKeyId"],
+    "additionalProperties": false
+  },
+  "organizations.member-added": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "memberId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string"
+      }
+    },
+    "required": ["memberId", "userId", "role"],
+    "additionalProperties": false
+  },
+  "organizations.member-removed": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "memberId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "required": ["memberId", "userId", "role"],
+    "additionalProperties": false
+  },
+  "organizations.member-role-changed": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "memberId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      },
+      "previousRole": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "role": {
+        "type": "string"
+      }
+    },
+    "required": ["memberId", "userId", "previousRole", "role"],
+    "additionalProperties": false
+  },
+  "organizations.timezone-changed": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "previous": {
+        "type": ["string", "null"]
+      },
+      "timezone": {
+        "type": ["string", "null"]
+      }
+    },
+    "required": ["previous", "timezone"],
+    "additionalProperties": false
+  },
+  "uploads.deleted": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "uploadId": {
+        "type": "string"
+      }
+    },
+    "required": ["uploadId"],
+    "additionalProperties": false
+  },
+  "users.invitation-accepted": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "invitationId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      }
+    },
+    "required": ["invitationId", "userId"],
+    "additionalProperties": false
+  },
+  "users.invitation-canceled": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "invitationId": {
+        "type": "string"
+      }
+    },
+    "required": ["invitationId"],
+    "additionalProperties": false
+  },
+  "users.invited": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "invitationId": {
+        "type": "string"
+      },
+      "email": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string"
+      }
+    },
+    "required": ["invitationId", "email", "role"],
+    "additionalProperties": false
+  }
+}

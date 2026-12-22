@@ -25,20 +25,33 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function coalesceWakes(run: () => Promise<unknown>): () => void {
+interface RelayRun {
+  full: boolean;
+  dispatched: number;
+}
+
+type RunBatch = () => Promise<RelayRun | undefined | void>;
+
+function leavesDueRows(result: RelayRun | undefined | void): boolean {
+  return result !== undefined && result.full && result.dispatched > 0;
+}
+
+export function coalesceWakes(run: RunBatch): () => void {
   let running = false;
   let wokenDuringRun = false;
 
   async function runUntilSettled(): Promise<void> {
+    let hasMore: boolean;
     running = true;
     do {
       wokenDuringRun = false;
+      hasMore = false;
       try {
-        await run();
+        hasMore = leavesDueRows(await run());
       } catch (error) {
         logger.error("outbox relay batch failed", { error });
       }
-    } while (wokenDuringRun);
+    } while (hasMore || wokenDuringRun);
     running = false;
   }
 
@@ -61,11 +74,10 @@ function endQuietly(client: ListenClient): void {
 
 export async function listenForOutbox(options: {
   createClient: () => ListenClient;
-  onWake: () => Promise<unknown>;
+  onWake: RunBatch;
   pollIntervalMs?: number;
   reconnect?: ReconnectBackoff;
 }): Promise<{ close(): Promise<void> }> {
-  const wake = coalesceWakes(options.onWake);
   const backoff = options.reconnect ?? {
     initialMs: LISTEN_RECONNECT_INITIAL_MS,
     maxMs: LISTEN_RECONNECT_MAX_MS,
@@ -74,6 +86,10 @@ export async function listenForOutbox(options: {
   let current: ListenClient | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let nextReconnectMs = backoff.initialMs;
+
+  const wake = coalesceWakes(async () =>
+    closed ? undefined : options.onWake(),
+  );
 
   function scheduleReconnect(): void {
     if (closed) {

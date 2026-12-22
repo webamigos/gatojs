@@ -1,10 +1,18 @@
 import { USER_ROLES, type UserRole } from "@/shared/lib/auth/roles";
 import { prisma } from "@/shared/lib/prisma";
+import { announceRemovedMemberships } from "./announce-removed-memberships";
 import {
   lockAdminSet,
   remainingActiveAdmins,
   soleOwnerOrganizationCount,
 } from "./last-admin-guard";
+import {
+  lockMembershipsOfUser,
+  lockOrganizationsOfUserAgainstDelete,
+  lockUser,
+} from "./row-locks";
+
+const REMOVE_TIMEOUT_MS = 60_000;
 
 type TransactionClient = Parameters<
   Parameters<typeof prisma.$transaction>[0]
@@ -16,7 +24,7 @@ export async function deleteUserOfFailedSignup(
   tx: TransactionClient,
   userId: string,
 ): Promise<void> {
-  await tx.user.delete({ where: { id: userId } });
+  await tx.user.deleteMany({ where: { id: userId } });
 }
 
 export type BanOutcome = "applied" | "lost-write" | "last-admin";
@@ -152,11 +160,16 @@ export interface RemoveResult {
 }
 
 type RemoveTransactionResult =
-  | { outcome: "applied"; organizationIds: string[] }
+  | {
+      outcome: "applied";
+      organizationIds: string[];
+      afterCommit: () => Promise<void>;
+    }
   | { outcome: "last-admin" | "last-owner"; organizationIds: [] };
 
 interface RemoveInput {
   userId: string;
+  actorUserId: string | null;
   readRole: string;
   now: Date;
   actorIsSuperadmin: boolean;
@@ -169,6 +182,20 @@ class RemoveLostWrite extends Error {
 }
 
 export async function applyRemove(input: RemoveInput): Promise<RemoveResult> {
+  const result = await removeOrLoseWrite(input);
+  if (result.outcome !== "applied") {
+    return result;
+  }
+  const { outcome, organizationIds, afterCommit } = result;
+  await afterCommit();
+  return { outcome, organizationIds };
+}
+
+async function removeOrLoseWrite(
+  input: RemoveInput,
+): Promise<
+  RemoveTransactionResult | { outcome: "lost-write"; organizationIds: [] }
+> {
   try {
     return await removeInTransaction(input);
   } catch (error) {
@@ -179,44 +206,65 @@ export async function applyRemove(input: RemoveInput): Promise<RemoveResult> {
   }
 }
 
+// WHY: deleting an organization locks it before the rows inside it, so a removal locks the
+// organizations before the member rows; the user comes first, so no membership is added.
+async function lockAccount(
+  tx: TransactionClient,
+  userId: string,
+): Promise<void> {
+  await lockUser(tx, userId);
+  await lockOrganizationsOfUserAgainstDelete(tx, userId);
+  await lockMembershipsOfUser(tx, userId);
+}
+
 async function removeInTransaction(
   input: RemoveInput,
 ): Promise<RemoveTransactionResult> {
-  return prisma.$transaction(async (tx) => {
-    await lockAdminSet(tx);
-    if (input.targetIsGlobalAdmin) {
-      const remaining = await remainingActiveAdmins(tx, {
-        excludeUserId: input.userId,
-        now: input.now,
-      });
-      if (remaining === 0) {
-        return { outcome: "last-admin", organizationIds: [] };
+  return prisma.$transaction(
+    async (tx) => {
+      await lockAdminSet(tx);
+      if (input.targetIsGlobalAdmin) {
+        const remaining = await remainingActiveAdmins(tx, {
+          excludeUserId: input.userId,
+          now: input.now,
+        });
+        if (remaining === 0) {
+          return { outcome: "last-admin", organizationIds: [] };
+        }
       }
-    }
-    if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
-      return { outcome: "last-owner", organizationIds: [] };
-    }
-    const memberships = await tx.member.findMany({
-      where: { userId: input.userId },
-    });
-    await tx.session.deleteMany({ where: { userId: input.userId } });
-    const { count } = await tx.user.deleteMany({
-      where: {
-        id: input.userId,
-        role: input.readRole,
-        ...(input.actorIsSuperadmin
-          ? {}
-          : { NOT: { role: { contains: USER_ROLES.SUPERADMIN } } }),
-      },
-    });
-    if (count === 0) {
-      // WHY: throwing rolls back the session purge when the compare-and-set lost
-      throw new RemoveLostWrite();
-    }
-    await input.onApplied?.(tx);
-    return {
-      outcome: "applied",
-      organizationIds: memberships.map((member) => member.organizationId),
-    };
-  });
+      await lockAccount(tx, input.userId);
+      if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
+        return { outcome: "last-owner", organizationIds: [] };
+      }
+      const memberships = await tx.member.findMany({
+        where: { userId: input.userId },
+      });
+      const afterCommit = await announceRemovedMemberships(
+        tx,
+        memberships,
+        input.actorUserId,
+      );
+      await tx.session.deleteMany({ where: { userId: input.userId } });
+      const { count } = await tx.user.deleteMany({
+        where: {
+          id: input.userId,
+          role: input.readRole,
+          ...(input.actorIsSuperadmin
+            ? {}
+            : { NOT: { role: { contains: USER_ROLES.SUPERADMIN } } }),
+        },
+      });
+      if (count === 0) {
+        // WHY: throwing rolls back the events and the session purge when the compare-and-set lost
+        throw new RemoveLostWrite();
+      }
+      await input.onApplied?.(tx);
+      return {
+        outcome: "applied",
+        organizationIds: memberships.map((member) => member.organizationId),
+        afterCommit,
+      };
+    },
+    { timeout: REMOVE_TIMEOUT_MS },
+  );
 }

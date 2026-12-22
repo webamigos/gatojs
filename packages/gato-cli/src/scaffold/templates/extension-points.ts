@@ -6,7 +6,7 @@ type CatalogEntry = { stability: string; description: string };
 
 type Catalog = Record<string, unknown>;
 
-const SECTIONS = ["nav", "commands"] as const;
+const SECTIONS = ["nav", "events", "commands"] as const;
 
 function withEntries(
   section: unknown,
@@ -26,6 +26,7 @@ export function addCatalogEntries(
   input: {
     feature: string;
     nav?: Record<string, string>;
+    events?: Record<string, string>;
     commands?: Record<string, string>;
   },
 ): string {

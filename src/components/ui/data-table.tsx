@@ -149,6 +149,7 @@ export function DataTablePagination({
 interface DataTableProps<TData> {
   columns: ColumnDef<TData>[];
   data: TData[];
+  getRowId?: (row: TData) => string;
   pagination?: PaginationProps;
   enableSorting?: boolean;
   enableMultiSort?: boolean;
@@ -188,6 +189,7 @@ function resolveRowActivation<TData>(
 export function DataTable<TData>({
   columns,
   data,
+  getRowId,
   pagination,
   enableSorting = true,
   enableMultiSort = true,
@@ -247,6 +249,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     getCoreRowModel: getCoreRowModel(),
     enableSorting,
     isMultiSortEvent: enableMultiSort ? undefined : () => false,

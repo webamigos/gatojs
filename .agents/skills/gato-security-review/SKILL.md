@@ -104,6 +104,9 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 ### 9. Fetching URLs and files (SSRF)
 
 - Any new `fetch`, `new URL`, image or webhook target built from user input: a scheme allow-list, no private or link-local addresses after DNS resolution, no blindly followed redirects, a timeout.
+- A destination a user supplied has one accepted path: `checkOutboundUrl` when it is saved and `safeFetch` when it is called, both from `src/shared/lib/outbound/`. A plain `fetch`, `node:http` or an SDK call to such an address is a finding, also when the code checks the address itself.
+- `security.outbound` in `src/gato.config.ts`: `allowPrivateNetworks: true` needs a reason (an intranet), and then `allowedHosts` should name the hosts.
+- Never store, log or show the `cause` of a `SafeFetchError` (it can hold an internal address), and show users one text for `dns` and `blocked-address`.
 - The same applies to code that runs in the worker.
 
 ### 10. Headers, CSP, cookies

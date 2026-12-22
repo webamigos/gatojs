@@ -66,6 +66,7 @@ export interface CommandEntryData {
 }
 
 export interface EventEntryData {
+  id: string | null;
   name: string;
   organizationId: string | null;
   actorUserId: string | null;

@@ -58,6 +58,7 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 - External input is validated with Zod, the schema lives in `contracts/`. An action returns `OperationResult<T>` and handles errors through `handleCommandError()` (`src/shared/utils/error-handling.ts`).
 - Prisma only in `services/`, never in components, `page.tsx`, `layout.tsx` or route handlers.
 - No `any`, no nested ternaries, no silent `catch {}`.
+- An event payload carries what a subscriber needs without reading the database again: the id of what changed and, for an update, the fields that changed with their previous and new values (as `organizations.timezone-changed` `{ previous, timezone }`). No `organizationId` (the envelope carries it), no secret, no free text a user typed unless the event exists to carry it. The command events test checks only that an event is declared and emitted, not what it carries.
 
 ### Standards axis, smell baseline
 

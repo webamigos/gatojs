@@ -31,6 +31,7 @@ export interface JobRegistryInput {
   eventScope?: (event: string) => EventScope | undefined;
   modules?: readonly { key: string; requires?: readonly string[] }[];
   config?: GatoConfig;
+  defaultConcurrency?: number;
 }
 
 export interface RegisteredJob {
@@ -92,6 +93,7 @@ const POSITIVE_INTEGER_FIELDS = [
   "attempts",
   "concurrency",
   "globalConcurrency",
+  "dbConnections",
 ] as const;
 const MIN_LOCK_DURATION_MS = 5000;
 const ORGANIZATION_TIMEZONE = "organization";
@@ -163,12 +165,39 @@ function isPositiveInteger(value: number | undefined): boolean {
   return value === undefined || (Number.isInteger(value) && value >= 1);
 }
 
-function jobDefinitionProblems({ name, definition }: RegisteredJob): string[] {
+function dbConnectionsLimit(
+  { concurrency }: JobDefinition,
+  defaultConcurrency = Number.POSITIVE_INFINITY,
+): { limit: number; label: string } {
+  return concurrency === undefined
+    ? {
+        limit: defaultConcurrency,
+        label: `the default concurrency (${defaultConcurrency})`,
+      }
+    : { limit: concurrency, label: `concurrency (${concurrency})` };
+}
+
+function dbConnectionsProblems(
+  definition: JobDefinition,
+  defaultConcurrency: number | undefined,
+): string[] {
+  const { dbConnections = Number.NEGATIVE_INFINITY } = definition;
+  const { limit, label } = dbConnectionsLimit(definition, defaultConcurrency);
+  return dbConnections > limit
+    ? [`dbConnections must be at most ${label}`]
+    : [];
+}
+
+function jobDefinitionProblems(
+  { name, definition }: RegisteredJob,
+  defaultConcurrency: number | undefined,
+): string[] {
   const problems = [
     ...payloadProblems(definition.payload),
     ...POSITIVE_INTEGER_FIELDS.filter(
       (field) => !isPositiveInteger(definition[field]),
     ).map((field) => `${field} must be a positive integer`),
+    ...dbConnectionsProblems(definition, defaultConcurrency),
     ...((definition.lockDurationMs ?? MIN_LOCK_DURATION_MS) <
     MIN_LOCK_DURATION_MS
       ? [`lockDurationMs must be at least ${MIN_LOCK_DURATION_MS}`]
@@ -357,7 +386,9 @@ function registryProblems(
       "job",
       jobs.map(({ name, module }) => ({ key: name, module })),
     ),
-    ...jobs.flatMap(jobDefinitionProblems),
+    ...jobs.flatMap((job) =>
+      jobDefinitionProblems(job, input.defaultConcurrency),
+    ),
     ...keyProblems(
       "schedule",
       schedules.map(({ id, module }) => ({ key: id, module })),

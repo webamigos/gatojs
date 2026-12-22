@@ -29,6 +29,16 @@ export function callStatement(
   );
 }
 
+export function arrayProperty(key: string, items: readonly string[]): string {
+  return firstFitting(
+    [`  ${key}: [${items.join(", ")}],`],
+    `  ${key}: [\n${indented(
+      items.map((item) => `${item},`),
+      "    ",
+    )}\n  ],`,
+  );
+}
+
 export function stringProperty(key: string, value: string): string {
   return firstFitting([`  ${key}: ${value},`], `  ${key}:\n    ${value},`);
 }

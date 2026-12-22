@@ -1,7 +1,7 @@
 {
   "version": "0.128.2",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 23,
+  "gatoFormat": 24,
   "gatoOnly": [
     "gato/**",
     "packages/gato-cli/**",
@@ -9,6 +9,7 @@
     "scripts/gato/**",
     "e2e/gato/**",
     "mutation-gate.json",
+    "webhook-schemas.project.json",
     "ratchet-floor.json",
     ".agents/skills/gato-ratchet/**",
     "docs/**",

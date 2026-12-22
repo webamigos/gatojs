@@ -24,7 +24,7 @@ Then scaffold the boilerplate with `gato new` and write the logic by hand:
 npm run gato -- new feature <x> [--icon <lucide-name>] [--no-page]
 npm run gato -- new model <x> <Name> [--table <name>]
 npm run gato -- new query <x> <name> [--kind list|get] [--model <Name>]
-npm run gato -- new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]
+npm run gato -- new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
 npm run gato -- new page <x> <path> [--query <name>]
 ```
 
@@ -38,13 +38,14 @@ What each command writes:
 - `new feature`: `src/features/<x>/module.ts`, `src/features/<x>/i18n/<locale>.json` for every locale in `.gato/state.json`, `src/features/<x>/extension-points.json`, a `projectModules` entry, and (without `--no-page`) `src/app/[locale]/(app)/<x>/page.tsx` guarded by `requireModuleAccess`; then `gato generate`.
 - `new model`: a Prisma model in `prisma/schema/<x>.prisma` (native uuid id, `organizationId`, the index and the `Organization` relation) and the matching `schemaRelations` and `files` entries in the manifest. Run the migration yourself: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
 - `new query`: `src/features/<x>/services/queries/<name>-query.ts` guarded by `requireModuleAccess("<x>")`, filtered by `organizationId`, and the row type in `contracts/`.
-- `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`: a command built with `defineCommand` and exported through `runCommand`, registered in the `commands` array of `module.ts` and in `extension-points.json`, with a Zod schema in `contracts/` and the error messages in every locale file.
+- `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`: a command built with `defineCommand` and exported through `runCommand`, registered in the `commands` array of `module.ts` and in `extension-points.json`, with a Zod schema in `contracts/` and the error messages in every locale file. It declares and emits an event after the write (`<x>.created`, or `<x>.<model>-created` when the model is not the feature's own entity) with its schema in `src/features/<x>/events.ts`; add the fields a subscriber needs. `--event <x>.<name>` overrides the name; `--kind custom` gets an event only with `--event`. A command that writes and emits no event fails `src/__tests__/command-events-guard.test.ts`; a write that is not a domain change gets an entry with a reason in `command-events.project.json` (`{ "commandsWithoutEvents": { "<command key>": "<reason>" } }`).
 - `new page`: `src/app/[locale]/(app)/<path>/page.tsx` for a route inside the feature, with the heading message in every locale file; `--query` binds it to an existing query.
 - No command writes tests. Each report lists the tests to write (an isolation test for a query or a command, a page test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
 
 Then the hand-written steps, which the commands do not replace:
 
 1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts`, `src/features/<x>/auth-client.ts`, `src/features/<x>/mail-transport.ts` (a mail provider: `defineMailTransport`, see the `gato-extend` skill), `src/features/<x>/signup.ts` (client-safe `defineSignupFields([...])`: fields and consents on the sign-up form) and `src/features/<x>/signup.server.ts` (`defineSignupHandler`: stores the module's own values after the user is created; worker-safe, no Next or React).
+   A module that cannot work without another one names it in `requires: ["jobs"]`, in `module.ts` and in the manifest: `module.ts` stops the start when `src/gato.config.ts` disables the needed module, the manifest of a GatoJS module makes `gato add` install it, and a project manifest is refused while it is not installed.
 2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npm run gato -- generate` prints `No changes` and the feature does not reach the registry.
 3. `npm run gato -- generate`. Don't fix generated files or `gato:*` regions by hand.
 4. **Schema:** the model in its own file `prisma/schema/<x>.prisma`, with `id String @id @default(uuid(7)) @db.Uuid`, a required `organizationId String @map("organization_id") @db.Uuid` (every foreign key is `@db.Uuid`; the architecture test `prisma-ids-are-native-uuids` fails otherwise), an `@@index([organizationId])` index and a relation to `Organization` with `onDelete: Cascade`. Declare the back-relation field on `Organization` (or `User`) in the manifest's `schemaRelations`; the generator writes it. Prisma generates the id, so a raw SQL insert passes `newId()` from `@/shared/lib/ids`, and contracts validate ids from clients with `idSchema` from the same place (a malformed id then behaves like an unknown one). A model with a scalar `organizationId` is covered by the organization guard automatically: a query without an `organizationId` filter throws `TenantScopeError`.
@@ -90,6 +91,7 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
 
 ## 4. Pitfalls
 
+- An address that a user typed is called only with `safeFetch(url, init, outboundPolicy(gatoConfig, env.TARGET_ENV))` from `@/shared/lib/outbound`, in a job, never with `fetch`: it refuses internal addresses, checks DNS on every call, follows no redirects and has time and size limits. Check the address with `checkOutboundUrl` when you save it. `safeFetch` sends only `POST`.
 - Prisma reports a missing back-relation and suggests `prisma format` or a manual edit. Do neither: add `schemaRelations` and run `npm run gato -- generate`.
 - No `npm run db:generate` after a migration: TypeScript doesn't know the model (`Property '<x>' does not exist on type 'PrismaClient'`).
 - A cross-organization read only through `withoutTenantScope(reason, fn)` with a reason. Usually this means a missing filter, not a need for an exception.

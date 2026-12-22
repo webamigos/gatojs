@@ -37,6 +37,8 @@ export interface UserEventOrigin {
 export type EventOrigin = OrganizationEventOrigin | UserEventOrigin;
 
 export interface DomainEvent<N extends string = string, P = unknown> {
+  readonly id: string;
+  readonly occurredAt: string;
   readonly name: N;
   readonly scope: "organization";
   readonly organizationId: string;
@@ -47,6 +49,8 @@ export interface DomainEvent<N extends string = string, P = unknown> {
 }
 
 export interface UserDomainEvent<N extends string = string, P = unknown> {
+  readonly id: string;
+  readonly occurredAt: string;
   readonly name: N;
   readonly scope: "user";
   readonly organizationId: null;
