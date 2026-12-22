@@ -395,6 +395,10 @@ describe("raw SQL in a request scope", () => {
       "$executeRawUnsafe",
       "$executeRawUnsafe is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.",
     ],
+    [
+      "$queryRawTyped",
+      "$queryRawTyped is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.",
+    ],
   ] as const;
 
   it.each(cases)("refuses %s", async (operation, message) => {
@@ -427,6 +431,51 @@ describe("raw SQL in a request scope", () => {
     expect(query.mock.calls).toEqual([[["SELECT 1"]]]);
     expect(query.mock.calls[0]?.[0]).toBe(args);
   });
+
+  it("runs $queryRawTyped inside an exit", async () => {
+    const args = { sql: "SELECT 1", values: [] };
+    const query = vi.fn<(args: unknown) => Promise<string>>(async () => "raw");
+
+    await expect(
+      runInRequestOrganization(ORG_A, () =>
+        withoutTenantScope("typed report", () =>
+          hooksOf(tenantScopeExtension).$queryRawTyped({
+            operation: "$queryRawTyped",
+            args,
+            query,
+          }),
+        ),
+      ),
+    ).resolves.toBe("raw");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toBe(args);
+  });
+
+  it.each([
+    ["the app client", tenantScopeExtension],
+    ["the better-auth client", authTenantScopeExtension],
+  ])(
+    "refuses $queryRawTyped in a job through %s",
+    async (_label, extension) => {
+      const query = vi.fn(async () => "raw");
+
+      const failure = await runInOrganizationScope("org-a", () =>
+        hooksOf(extension).$queryRawTyped({
+          operation: "$queryRawTyped",
+          args: { sql: "SELECT 1", values: [] },
+          query,
+        }),
+      ).catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({
+        name: "TenantScopeError",
+        model: "$raw",
+        operation: "$queryRawTyped",
+        message: "$queryRawTyped is not allowed in an organization job",
+      });
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("a job scope next to a request scope", () => {

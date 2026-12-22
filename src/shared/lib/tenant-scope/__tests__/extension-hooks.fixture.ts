@@ -24,10 +24,11 @@ interface ExtensionHooks {
 export function hooksOf(
   extension: unknown,
   inlineSchema: string = REQUEST_SCHEMA_TEXT,
+  models: unknown = UNREAD_DATA_MODEL,
 ): ExtensionHooks {
   let hooks: ExtensionHooks | undefined;
   (extension as (client: unknown) => unknown)({
-    _runtimeDataModel: { models: UNREAD_DATA_MODEL },
+    _runtimeDataModel: { models },
     _engineConfig: { inlineSchema },
     $extends: (registered: { query: ExtensionHooks }) => {
       hooks = registered.query;

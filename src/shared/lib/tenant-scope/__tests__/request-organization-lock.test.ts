@@ -46,7 +46,10 @@ describe("lockForOrganization in a request scope", () => {
       lockForOrganization(tx, "org-b", "webhooks.endpoints"),
     ).catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toMatchObject({
+      name: "TenantScopeError",
+      message: RAW_REFUSED,
+    });
     expect(statements).toEqual([]);
   });
 
