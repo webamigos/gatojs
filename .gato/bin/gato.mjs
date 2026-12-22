@@ -29379,6 +29379,7 @@ var ZOD_IMPORT = 'import { z } from "zod";';
 var ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
 var ZOD_SOURCE = ' from "zod";';
 var IMPORT_LINE = /^import\s/;
+var IMPORT_STATEMENT = /^import\s[^;]*;/gm;
 function rowTypeBlock(model) {
   return `export type ${model}Row = {
   id: string;
@@ -29425,9 +29426,9 @@ function importsEnd(lines2) {
   return index;
 }
 function importsZodZ(source) {
-  return source.split("\n").some((line) => {
-    const specifiers = line.slice(line.indexOf("{") + 1, line.indexOf("}")).replaceAll(" ", "");
-    return line.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
+  return (source.match(IMPORT_STATEMENT) ?? []).some((statement2) => {
+    const specifiers = statement2.slice(statement2.indexOf("{") + 1, statement2.indexOf("}")).replaceAll(/\s/g, "");
+    return statement2.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
   });
 }
 function withImports(source, imports) {
@@ -29658,6 +29659,7 @@ async function bindModel(projectDir, input2) {
 // src/scaffold/kinds/command.ts
 var COMMAND_KINDS = ["create", "update", "delete", "custom"];
 var SOURCE_LOCALE3 = "en";
+var SHORTENED_ENDING = "...";
 function errorMessages(request, model) {
   const messages = {
     [`${request.name}-failed`]: `Could not ${request.name.replaceAll("-", " ")}`,
@@ -29701,10 +29703,20 @@ async function resolveModel(facts, request, distribution) {
     problem: `Model ${name} has required columns: ${required2.join(", ")}. Use --kind custom, or write the command by hand`
   };
 }
+function shortened(description) {
+  if (description.length <= MAX_DESCRIPTION_LENGTH) {
+    return description;
+  }
+  const limit = MAX_DESCRIPTION_LENGTH - SHORTENED_ENDING.length;
+  const lastSpace = description.lastIndexOf(" ", limit);
+  return `${description.slice(0, lastSpace === -1 ? limit : lastSpace)}${SHORTENED_ENDING}`;
+}
 function eventDescription(feature, model, name) {
   const subject = name.slice(feature.length + 1);
-  return displayName2(
-    model === null || subject.includes("-") ? subject : `${modelKebab(model)}-${subject}`
+  return shortened(
+    displayName2(
+      model === null || subject.includes("-") ? subject : `${modelKebab(model)}-${subject}`
+    )
   );
 }
 async function planEvent(facts, request, model) {

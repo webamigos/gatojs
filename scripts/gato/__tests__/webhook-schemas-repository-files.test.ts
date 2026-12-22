@@ -44,7 +44,7 @@ describe("the committed webhook schema files", () => {
   });
 
   it("hold the payloads receivers get", () => {
-    expect(json(GATO)).toMatchObject({
+    expect(json(GATO)).toEqual({
       "api-keys.created": {
         $schema,
         type: "object",
@@ -54,6 +54,42 @@ describe("the committed webhook schema files", () => {
           scopes: { type: "array", items: { type: "string" } },
         },
         required: ["apiKeyId", "name", "scopes"],
+        additionalProperties: false,
+      },
+      "api-keys.deleted": {
+        $schema,
+        type: "object",
+        properties: { apiKeyId: { type: "string" } },
+        required: ["apiKeyId"],
+        additionalProperties: false,
+      },
+      "api-keys.revoked": {
+        $schema,
+        type: "object",
+        properties: { apiKeyId: { type: "string" } },
+        required: ["apiKeyId"],
+        additionalProperties: false,
+      },
+      "organizations.member-added": {
+        $schema,
+        type: "object",
+        properties: {
+          memberId: { type: "string" },
+          userId: { type: "string" },
+          role: { type: "string" },
+        },
+        required: ["memberId", "userId", "role"],
+        additionalProperties: false,
+      },
+      "organizations.member-removed": {
+        $schema,
+        type: "object",
+        properties: {
+          memberId: { type: "string" },
+          userId: { type: "string" },
+          role: { type: "string", maxLength: 64 },
+        },
+        required: ["memberId", "userId", "role"],
         additionalProperties: false,
       },
       "organizations.member-role-changed": {
@@ -83,6 +119,34 @@ describe("the committed webhook schema files", () => {
         type: "object",
         properties: { uploadId: { type: "string" } },
         required: ["uploadId"],
+        additionalProperties: false,
+      },
+      "users.invitation-accepted": {
+        $schema,
+        type: "object",
+        properties: {
+          invitationId: { type: "string" },
+          userId: { type: "string" },
+        },
+        required: ["invitationId", "userId"],
+        additionalProperties: false,
+      },
+      "users.invitation-canceled": {
+        $schema,
+        type: "object",
+        properties: { invitationId: { type: "string" } },
+        required: ["invitationId"],
+        additionalProperties: false,
+      },
+      "users.invited": {
+        $schema,
+        type: "object",
+        properties: {
+          invitationId: { type: "string" },
+          email: { type: "string" },
+          role: { type: "string" },
+        },
+        required: ["invitationId", "email", "role"],
         additionalProperties: false,
       },
     });

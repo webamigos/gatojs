@@ -50,7 +50,7 @@ export const EXTENSION_POINTS_TS = "src/extension-points.generated.ts";
 export const EXTENSION_POINTS_MD = "EXTENSION_POINTS.md";
 
 const APP_OWNER = "app";
-const MAX_DESCRIPTION_LENGTH = 160;
+export const MAX_DESCRIPTION_LENGTH = 160;
 
 const FILE_KEY_TO_KIND = {
   nav: "navItems",

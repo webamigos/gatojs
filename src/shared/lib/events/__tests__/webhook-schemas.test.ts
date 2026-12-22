@@ -7,6 +7,8 @@ import type { ExtensionPoint } from "@/extension-points.generated";
 import type { EventMap } from "../define-events";
 import {
   breakingChanges,
+  describeBreakingChange,
+  markedBreakingChanges,
   webhookSchemaSnapshot,
   type BreakingChange,
 } from "../webhook-schemas";
@@ -32,6 +34,30 @@ const object = (
 
 const changes = (previous: unknown, current: unknown): BreakingChange[] =>
   breakingChanges({ "a.b": previous }, { "a.b": current });
+
+const published = (payload: EventMap[string]) =>
+  webhookSchemaSnapshot({
+    catalog: { events: [webhook("a.b")] },
+    core: { "a.b": payload },
+    events: [],
+  });
+
+const payloadChanges = (
+  previous: EventMap[string],
+  current: EventMap[string],
+): BreakingChange[] => breakingChanges(published(previous), published(current));
+
+const valueChanges = (
+  previous: z.ZodType,
+  current: z.ZodType,
+): BreakingChange[] =>
+  payloadChanges(z.object({ x: previous }), z.object({ x: current }));
+
+const underX = (change: BreakingChange["change"]) => ({
+  event: "a.b",
+  path: expect.stringMatching(/^x/),
+  change,
+});
 
 describe("webhookSchemaSnapshot", () => {
   const snapshot = (
@@ -541,16 +567,10 @@ describe("breakingChanges", () => {
   });
 
   it("compares the schemas Zod generates", () => {
-    const of = (schema: EventMap[string]) =>
-      webhookSchemaSnapshot({
-        catalog: { events: [webhook("a.b")] },
-        core: { "a.b": schema },
-        events: [],
-      });
     expect(
       breakingChanges(
-        of(z.object({ role: z.enum(["owner", "member"]) })),
-        of(z.object({ role: z.enum(["owner", "member"]).nullable() })),
+        published(z.object({ role: z.enum(["owner", "member"]) })),
+        published(z.object({ role: z.enum(["owner", "member"]).nullable() })),
       ),
     ).toEqual([{ event: "a.b", path: "role", change: "became-nullable" }]);
   });
@@ -609,4 +629,787 @@ describe("breakingChanges", () => {
       expect(breakingChanges(snapshot, structuredClone(snapshot))).toEqual([]);
     },
   );
+});
+
+describe("breakingChanges between payloads declared with Zod", () => {
+  describe("records and catchalls", () => {
+    const record = (value: z.ZodType) => z.record(z.string(), value);
+    const open = (value: z.ZodType) =>
+      z.object({ id: z.string() }).catchall(value);
+
+    it.each([
+      ["a record", "x.*", record(z.string()), record(z.number())],
+      ["a catchall", "x.*", open(z.string()), open(z.number())],
+      [
+        "a record of records",
+        "x.*.*",
+        record(record(z.string())),
+        record(record(z.number())),
+      ],
+      [
+        "a record of arrays",
+        "x.*[]",
+        record(z.array(z.string())),
+        record(z.array(z.number())),
+      ],
+      [
+        "an array of records",
+        "x[].*",
+        z.array(record(z.string())),
+        z.array(record(z.number())),
+      ],
+      [
+        "a nullable record",
+        "x.*",
+        record(z.string()).nullable(),
+        record(z.number()).nullable(),
+      ],
+    ])(
+      "reports another value type of %s",
+      (_label, path, previous, current) => {
+        expect(valueChanges(previous, current)).toEqual([
+          { event: "a.b", path, change: "type-changed" },
+        ]);
+      },
+    );
+
+    it("reports another value type of a catchall of the payload itself", () => {
+      expect(payloadChanges(open(z.string()), open(z.number()))).toEqual([
+        { event: "a.b", path: "*", change: "type-changed" },
+      ]);
+    });
+
+    it("reports a value that became nullable", () => {
+      expect(
+        valueChanges(record(z.string()), record(z.string().nullable())),
+      ).toEqual([{ event: "a.b", path: "x.*", change: "became-nullable" }]);
+    });
+
+    it("reports an enum value removed from the values", () => {
+      expect(
+        valueChanges(record(z.enum(["a", "b"])), record(z.enum(["a"]))),
+      ).toEqual([{ event: "a.b", path: "x.*", change: "enum-value-removed" }]);
+    });
+
+    it("reports a property removed from the object values", () => {
+      expect(
+        valueChanges(
+          record(z.object({ id: z.string(), email: z.string() })),
+          record(z.object({ id: z.string() })),
+        ),
+      ).toEqual([
+        {
+          event: "a.b",
+          path: "x.*.email",
+          change: "property-removed",
+        },
+      ]);
+    });
+
+    it.each([
+      ["record", record(z.string()), record(z.string())],
+      ["catchall", open(z.string()), open(z.string())],
+      [
+        "record whose object values gain an optional property",
+        record(z.object({ id: z.string() })),
+        record(z.object({ id: z.string(), note: z.string().optional() })),
+      ],
+    ])("accepts an equal or grown %s", (_label, previous, current) => {
+      expect(valueChanges(previous, current)).toEqual([]);
+    });
+  });
+
+  describe("tuples", () => {
+    it.each([
+      ["the only item", "x[0]", z.tuple([z.string()]), z.tuple([z.number()])],
+      [
+        "the second item",
+        "x[1]",
+        z.tuple([z.string(), z.string()]),
+        z.tuple([z.string(), z.number()]),
+      ],
+      [
+        "the rest items",
+        "x[]",
+        z.tuple([z.string()], z.string()),
+        z.tuple([z.string()], z.number()),
+      ],
+    ])("reports another type of %s", (_label, path, previous, current) => {
+      expect(valueChanges(previous, current)).toEqual([
+        { event: "a.b", path, change: "type-changed" },
+      ]);
+    });
+
+    it("reports two items that swapped their types", () => {
+      const reported = valueChanges(
+        z.tuple([z.string(), z.number()]),
+        z.tuple([z.number(), z.string()]),
+      );
+      expect(reported).toEqual([
+        { event: "a.b", path: "x[0]", change: "type-changed" },
+        { event: "a.b", path: "x[1]", change: "type-changed" },
+      ]);
+    });
+
+    it("reports a property removed from an object item", () => {
+      expect(
+        valueChanges(
+          z.tuple([z.object({ id: z.string(), email: z.string() })]),
+          z.tuple([z.object({ id: z.string() })]),
+        ),
+      ).toEqual([
+        {
+          event: "a.b",
+          path: "x[0].email",
+          change: "property-removed",
+        },
+      ]);
+    });
+
+    it.each([
+      ["longer", z.tuple([z.string()]), z.tuple([z.string(), z.string()])],
+      ["shorter", z.tuple([z.string(), z.string()]), z.tuple([z.string()])],
+    ])("reports a %s tuple", (_label, previous, current) => {
+      expect(valueChanges(previous, current)).toEqual([
+        { event: "a.b", path: "x", change: "type-changed" },
+      ]);
+    });
+
+    it("accepts an equal tuple", () => {
+      expect(
+        valueChanges(
+          z.tuple([z.string(), z.number()], z.boolean()),
+          z.tuple([z.string(), z.number()], z.boolean()),
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe("named schemas", () => {
+    const named = (id: string, schema: z.ZodType) => schema.meta({ id });
+    const node = (id: string, value: z.ZodType, next?: () => z.ZodType) => {
+      const schema: z.ZodType = z
+        .object({
+          v: value,
+          get next(): z.ZodType {
+            return (next?.() ?? schema).optional();
+          },
+        })
+        .meta({ id });
+      return schema;
+    };
+
+    it.each([
+      [
+        "a property",
+        "x",
+        named("Value", z.string()),
+        named("Value", z.number()),
+      ],
+      [
+        "the items of an array",
+        "x[]",
+        z.array(named("Value", z.string())),
+        z.array(named("Value", z.number())),
+      ],
+      [
+        "a nullable property",
+        "x",
+        named("Value", z.string()).nullable(),
+        named("Value", z.number()).nullable(),
+      ],
+      [
+        "another named schema",
+        "x.inner",
+        named("Outer", z.object({ inner: named("Value", z.string()) })),
+        named("Outer", z.object({ inner: named("Value", z.number()) })),
+      ],
+    ])(
+      "reports another type of the schema named by %s",
+      (_label, path, previous, current) => {
+        expect(valueChanges(previous, current)).toEqual([
+          { event: "a.b", path, change: "type-changed" },
+        ]);
+      },
+    );
+
+    it("reports a change of a payload that is a named schema itself", () => {
+      expect(
+        payloadChanges(
+          z.object({ v: z.string() }).meta({ id: "Payload" }),
+          z.object({ v: z.number() }).meta({ id: "Payload" }),
+        ),
+      ).toEqual([{ event: "a.b", path: "v", change: "type-changed" }]);
+    });
+
+    it("reports a named schema that became nullable where it is used", () => {
+      expect(
+        valueChanges(
+          named("Value", z.string()),
+          named("Value", z.string()).nullable(),
+        ),
+      ).toEqual([{ event: "a.b", path: "x", change: "became-nullable" }]);
+    });
+
+    it("reports the one use that names another schema now", () => {
+      const value = named("Value", z.string());
+      const same = named("Value", z.string());
+      expect(
+        payloadChanges(
+          z.object({ a: value, b: value }),
+          z.object({ a: same, b: named("Other", z.number()) }),
+        ),
+      ).toEqual([{ event: "a.b", path: "b", change: "type-changed" }]);
+    });
+
+    it("accepts an equal named schema, also under another name", () => {
+      expect(
+        valueChanges(named("Value", z.string()), named("Value", z.string())),
+      ).toEqual([]);
+      expect(
+        valueChanges(named("Value", z.string()), named("Text", z.string())),
+      ).toEqual([]);
+    });
+
+    it("ends on an equal recursive schema without a change", () => {
+      expect(
+        valueChanges(node("Node", z.string()), node("Node", z.string())),
+      ).toEqual([]);
+    });
+
+    it("ends on an equal payload that contains itself", () => {
+      const payload = () => {
+        const schema = z.object({
+          v: z.string(),
+          get children(): z.ZodType {
+            return z.array(schema);
+          },
+        });
+        return schema;
+      };
+      expect(payloadChanges(payload(), payload())).toEqual([]);
+    });
+
+    it("ends on two schemas that contain each other", () => {
+      const pair = (value: z.ZodType) => {
+        const left: z.ZodType = node("Left", z.string(), () => right);
+        const right: z.ZodType = node("Right", value, () => left);
+        return left;
+      };
+      expect(valueChanges(pair(z.string()), pair(z.string()))).toEqual([]);
+      expect(valueChanges(pair(z.string()), pair(z.number()))).toContainEqual({
+        event: "a.b",
+        path: "x.next.v",
+        change: "type-changed",
+      });
+    });
+
+    it("reports another type inside a recursive schema", () => {
+      expect(
+        valueChanges(node("Node", z.string()), node("Node", z.number())),
+      ).toContainEqual({ event: "a.b", path: "x.v", change: "type-changed" });
+    });
+
+    it("reports a recursive schema that goes on with another schema", () => {
+      expect(
+        valueChanges(
+          node("Node", z.string()),
+          node("Node", z.string(), () => node("Other", z.number())),
+        ),
+      ).toContainEqual({
+        event: "a.b",
+        path: "x.next.v",
+        change: "type-changed",
+      });
+    });
+  });
+
+  describe("intersections", () => {
+    const verdict = (previous: z.ZodType, current: z.ZodType): string[] => {
+      try {
+        return valueChanges(previous, current).map(describeBreakingChange);
+      } catch (error) {
+        return [String(error)];
+      }
+    };
+    const record = (value: z.ZodType) => z.record(z.string(), value);
+
+    it.each([
+      [
+        "the first member",
+        record(z.string()).and(z.object({ a: z.string() })),
+        record(z.number()).and(z.object({ a: z.string() })),
+      ],
+      [
+        "the second member",
+        record(z.string()).and(z.object({ a: z.string() })),
+        record(z.string()).and(z.object({ a: z.number() })),
+      ],
+      [
+        "a named member",
+        z
+          .object({ a: z.string() })
+          .meta({ id: "A" })
+          .and(z.object({ b: z.string() })),
+        z
+          .object({ a: z.number() })
+          .meta({ id: "A" })
+          .and(z.object({ b: z.string() })),
+      ],
+    ])(
+      "never accept another type in %s, and name the event and the path",
+      (_label, previous, current) => {
+        const lines = verdict(previous, current);
+        expect(lines).not.toEqual([]);
+        expect(lines.join("\n")).toMatch(/\ba\.b\b.*\bx\b/);
+      },
+    );
+  });
+
+  describe("literals of several types", () => {
+    it("accepts literals opened to any string and the same number", () => {
+      expect(
+        valueChanges(
+          z.literal(["ready", 1]),
+          z.union([z.string(), z.literal(1)]),
+        ),
+      ).toEqual([]);
+    });
+
+    it("reports the number that is gone when the text is opened to any string", () => {
+      expect(
+        valueChanges(
+          z.literal(["ready", 1]),
+          z.union([z.string(), z.literal(2)]),
+        ),
+      ).toEqual([{ event: "a.b", path: "x", change: "enum-value-removed" }]);
+    });
+
+    it("reports a text that is gone when the number is opened to any number", () => {
+      expect(
+        valueChanges(
+          z.literal(["ready", "done", 1]),
+          z.union([z.literal("ready"), z.number()]),
+        ),
+      ).toEqual([{ event: "a.b", path: "x", change: "enum-value-removed" }]);
+    });
+
+    it("reports a removed literal", () => {
+      expect(valueChanges(z.literal(["a", "b"]), z.literal(["a"]))).toEqual([
+        { event: "a.b", path: "x", change: "enum-value-removed" },
+      ]);
+    });
+  });
+
+  describe("requiredness of tuple items", () => {
+    const required = z.tuple([z.string(), z.string()]);
+    const optional = z.tuple([z.string(), z.string().optional()]);
+
+    it("reports an item made optional", () => {
+      expect(valueChanges(required, optional)).toEqual([
+        { event: "a.b", path: "x[1]", change: "became-optional" },
+      ]);
+    });
+
+    it("reports an item made required", () => {
+      expect(valueChanges(optional, required)).toEqual([
+        { event: "a.b", path: "x[1]", change: "became-required" },
+      ]);
+    });
+
+    it("says that an item made optional was deprecated before", () => {
+      expect(
+        markedBreakingChanges(
+          published(
+            z.object({
+              x: z.tuple([z.string(), z.string().meta({ deprecated: true })]),
+            }),
+          ),
+          published(z.object({ x: optional })),
+        ),
+      ).toEqual([
+        {
+          event: "a.b",
+          path: "x[1]",
+          change: "became-optional",
+          previouslyDeprecated: true,
+        },
+      ]);
+    });
+  });
+
+  describe("records with listed or pattern keys", () => {
+    const keyed = (...keys: [string, ...string[]]) =>
+      z.record(z.enum(keys), z.string());
+
+    it("reports another value type under every listed key", () => {
+      expect(
+        valueChanges(keyed("a", "b"), z.record(z.enum(["a", "b"]), z.number())),
+      ).toEqual([
+        { event: "a.b", path: "x.a", change: "type-changed" },
+        { event: "a.b", path: "x.b", change: "type-changed" },
+      ]);
+    });
+
+    it("reports a key that is no longer listed", () => {
+      expect(valueChanges(keyed("a", "b"), keyed("a"))).toEqual([
+        { event: "a.b", path: "x.b", change: "property-removed" },
+      ]);
+    });
+
+    it("reports a listed key that a record of any key does not promise", () => {
+      expect(
+        valueChanges(keyed("a"), z.record(z.string(), z.string())),
+      ).toEqual([{ event: "a.b", path: "x.a", change: "property-removed" }]);
+    });
+
+    it("compares the values under any key when only some keys are listed", () => {
+      const partlyListed = (type: string) =>
+        object({
+          x: {
+            type: "object",
+            propertyNames: { anyOf: [{ const: "a" }, { type: "string" }] },
+            additionalProperties: { type },
+          },
+        });
+      expect(changes(partlyListed("string"), partlyListed("number"))).toEqual([
+        { event: "a.b", path: "x.*", change: "type-changed" },
+      ]);
+    });
+
+    it("reports another value type under a key pattern", () => {
+      const pattern = z.string().regex(/^a/);
+      expect(
+        valueChanges(
+          z.looseRecord(pattern, z.string()),
+          z.looseRecord(pattern, z.number()),
+        ),
+      ).toEqual([{ event: "a.b", path: "x./^a/", change: "type-changed" }]);
+    });
+  });
+
+  describe("schemas that allow nothing or anything", () => {
+    it("reports items that were never there and can be anything now", () => {
+      expect(valueChanges(z.array(z.never()), z.array(z.unknown()))).toEqual([
+        { event: "a.b", path: "x[]", change: "type-changed" },
+      ]);
+    });
+
+    it("accepts a closed object opened to other properties", () => {
+      expect(
+        valueChanges(z.object({}), z.object({}).catchall(z.string())),
+      ).toEqual([]);
+    });
+
+    it("reports a loose object that is closed", () => {
+      expect(valueChanges(z.looseObject({}), z.object({}))).toEqual([
+        { event: "a.b", path: "x.*", change: "type-changed" },
+      ]);
+    });
+
+    it("tells a schema that excludes one type from a schema that excludes all", () => {
+      const listOf = (items: unknown) =>
+        object({ x: { type: "array", items } });
+      expect(
+        changes(listOf({ not: { type: "string" } }), listOf({ not: {} })),
+      ).toEqual([{ event: "a.b", path: "x[]", change: "type-changed" }]);
+    });
+  });
+
+  describe("properties added next to a catchall", () => {
+    it("reports an added property that the old catchall gave another type", () => {
+      expect(
+        valueChanges(
+          z.object({}).catchall(z.string()),
+          z.object({ e: z.number().optional() }).catchall(z.string()),
+        ),
+      ).toEqual([{ event: "a.b", path: "x.e", change: "type-changed" }]);
+    });
+
+    it("accepts an added property of the type of the old catchall", () => {
+      expect(
+        valueChanges(
+          z.object({}).catchall(z.string()),
+          z.object({ e: z.string().optional() }).catchall(z.string()),
+        ),
+      ).toEqual([]);
+    });
+
+    it("accepts any added property when one variant of the old catchall is any value", () => {
+      const anything = z.union([z.unknown(), z.string()]);
+      expect(
+        valueChanges(
+          z.object({}).catchall(anything),
+          z.object({ e: z.number().optional() }).catchall(anything),
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe("references", () => {
+    it.each(["a/b", "a~b"])("finds the schema named %s", (id) => {
+      expect(
+        valueChanges(z.string().meta({ id }), z.number().meta({ id })),
+      ).toEqual([{ event: "a.b", path: "x", change: "type-changed" }]);
+    });
+
+    it("reports a changed named schema at every place that uses it", () => {
+      const before = z.string().meta({ id: "V" });
+      const after = z.number().meta({ id: "V" });
+      expect(
+        payloadChanges(
+          z.object({ x: before, y: before }),
+          z.object({ x: after, y: after }),
+        ),
+      ).toEqual([
+        { event: "a.b", path: "x", change: "type-changed" },
+        { event: "a.b", path: "y", change: "type-changed" },
+      ]);
+    });
+
+    it("compares the next schema of a chain although the current one repeats", () => {
+      const before = z
+        .object({
+          v: z.string(),
+          get next(): z.ZodType {
+            return other.optional();
+          },
+        })
+        .meta({ id: "Node" });
+      const other: z.ZodType = z
+        .object({
+          v: z.number(),
+          get next(): z.ZodType {
+            return other.optional();
+          },
+        })
+        .meta({ id: "Other" });
+      const after: z.ZodType = z
+        .object({
+          v: z.string(),
+          get next(): z.ZodType {
+            return after.optional();
+          },
+        })
+        .meta({ id: "Node" });
+      expect(valueChanges(before, after)).toContainEqual({
+        event: "a.b",
+        path: "x.next.v",
+        change: "type-changed",
+      });
+    });
+
+    it("reports a payload that contained itself and contains another schema now", () => {
+      const before = z.object({
+        v: z.string(),
+        get children(): z.ZodType {
+          return z.array(before);
+        },
+      });
+      const child: z.ZodType = z
+        .object({
+          v: z.number(),
+          get children(): z.ZodType {
+            return z.array(child);
+          },
+        })
+        .meta({ id: "Child" });
+      expect(
+        payloadChanges(
+          before,
+          z.object({ v: z.string(), children: z.array(child) }),
+        ),
+      ).toEqual([
+        { event: "a.b", path: "children[].v", change: "type-changed" },
+      ]);
+    });
+
+    it("does not take the deprecation of the event for one of a property that contains the payload", () => {
+      const v = { type: "string" };
+      expect(
+        markedBreakingChanges(
+          {
+            "a.b": {
+              type: "object",
+              deprecated: true,
+              properties: { v, child: { $ref: "#" } },
+            },
+          },
+          { "a.b": { type: "object", deprecated: true, properties: { v } } },
+        ),
+      ).toEqual([
+        {
+          event: "a.b",
+          path: "child",
+          change: "property-removed",
+          previouslyDeprecated: false,
+        },
+      ]);
+    });
+
+    it("ends on a union that contains itself", () => {
+      const nested = () => {
+        const schema: z.ZodType = z
+          .union([z.string(), z.lazy(() => schema)])
+          .meta({ id: "T" });
+        return schema;
+      };
+      expect(valueChanges(nested(), nested())).toEqual([]);
+      expect(valueChanges(nested(), z.string())).toEqual([]);
+    });
+
+    it("ends on a definition that refers to itself", () => {
+      const endless = {
+        ...object({ x: { $ref: "#/$defs/A" } }),
+        $defs: { A: { $ref: "#/$defs/A" } },
+      };
+      expect(changes(endless, structuredClone(endless))).toEqual([]);
+    });
+  });
+
+  describe("types, values and members written in several ways", () => {
+    const value = (schema: unknown) => object({ x: schema }, ["x"]);
+
+    it("accepts a text with one pattern less", () => {
+      expect(
+        valueChanges(z.string().regex(/a/).regex(/b/), z.string().regex(/a/)),
+      ).toEqual([]);
+    });
+
+    it("reports an intersection that gains a member", () => {
+      const before = z
+        .record(z.string(), z.string())
+        .and(z.object({ a: z.string() }));
+      expect(
+        valueChanges(before, before.and(z.record(z.string(), z.unknown()))),
+      ).toEqual([{ event: "a.b", path: "x", change: "type-changed" }]);
+    });
+
+    it("reports only that a tuple became nullable", () => {
+      const tuple = (type: unknown) =>
+        value({ type, prefixItems: [{ type: "string" }], items: false });
+      expect(changes(tuple("array"), tuple(["array", "null"]))).toEqual([
+        { event: "a.b", path: "x", change: "became-nullable" },
+      ]);
+    });
+
+    it("accepts an enum that is never null any more", () => {
+      expect(
+        changes(
+          value({ type: ["string", "null"], enum: ["a", null] }),
+          value({ type: "string", enum: ["a"] }),
+        ),
+      ).toEqual([]);
+    });
+
+    it("reports a value removed from an enum of integers", () => {
+      expect(
+        changes(
+          value({ type: "integer", enum: [1, 2] }),
+          value({ type: "integer", enum: [1] }),
+        ),
+      ).toEqual([{ event: "a.b", path: "x", change: "enum-value-removed" }]);
+    });
+  });
+
+  type Shape =
+    | { kind: "leaf" }
+    | {
+        kind:
+          "array" | "record" | "catchall" | "nullable" | "named" | "recursive";
+        inner: Shape;
+      }
+    | { kind: "object" | "tuple"; items: Shape[] };
+
+  const { shape: shapes } = fc.letrec<{ shape: Shape }>((tie) => ({
+    shape: fc.oneof(
+      { maxDepth: 4 },
+      fc.constant<Shape>({ kind: "leaf" }),
+      fc.record({
+        kind: fc.constantFrom(
+          "array",
+          "record",
+          "catchall",
+          "nullable",
+          "named",
+          "recursive",
+        ),
+        inner: tie("shape"),
+      }),
+      fc.record({
+        kind: fc.constantFrom("object", "tuple"),
+        items: fc.array(tie("shape"), { minLength: 1, maxLength: 3 }),
+      }),
+    ),
+  }));
+
+  const leavesOf = (shape: Shape): number => {
+    if (shape.kind === "leaf") {
+      return 1;
+    }
+    return "items" in shape
+      ? shape.items.reduce((sum, item) => sum + leavesOf(item), 0)
+      : leavesOf(shape.inner);
+  };
+
+  const declare = (root: Shape, numberLeaf?: number): z.ZodType => {
+    let leaves = 0;
+    let names = 0;
+    const build = (shape: Shape): z.ZodType => {
+      switch (shape.kind) {
+        case "leaf":
+          return leaves++ === numberLeaf ? z.number() : z.string();
+        case "array":
+          return z.array(build(shape.inner));
+        case "record":
+          return z.record(z.string(), build(shape.inner));
+        case "catchall":
+          return z.object({}).catchall(build(shape.inner));
+        case "nullable":
+          return build(shape.inner).nullable();
+        case "named":
+          return build(shape.inner).meta({ id: `Named${names++}` });
+        case "recursive": {
+          const inner = build(shape.inner);
+          const schema: z.ZodType = z
+            .object({
+              inner,
+              get next(): z.ZodType {
+                return schema.optional();
+              },
+            })
+            .meta({ id: `Recursive${names++}` });
+          return schema;
+        }
+        case "object":
+          return z.object(
+            Object.fromEntries(
+              shape.items.map((item, index) => [`p${index}`, build(item)]),
+            ),
+          );
+        case "tuple": {
+          const [first, ...rest] = shape.items.map(build);
+          return z.tuple([first, ...rest]);
+        }
+      }
+    };
+    return build(root);
+  };
+
+  test.prop([shapes])("finds nothing between equal declarations", (shape) => {
+    expect(valueChanges(declare(shape), declare(shape))).toEqual([]);
+  });
+
+  test.prop([
+    shapes.chain((shape) =>
+      fc.tuple(
+        fc.constant(shape),
+        fc.integer({ min: 0, max: leavesOf(shape) - 1 }),
+      ),
+    ),
+  ])("reports another type of any one leaf", ([shape, leaf]) => {
+    expect(valueChanges(declare(shape), declare(shape, leaf))).toContainEqual(
+      underX("type-changed"),
+    );
+  });
 });

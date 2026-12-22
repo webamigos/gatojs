@@ -405,32 +405,68 @@ function writesOf(run: FunctionInUnit, sources: Sources): string[] {
   return writes;
 }
 
+function parameterNames({ node }: FunctionInUnit): (string | undefined)[] {
+  return node.parameters.map(({ name }) =>
+    ts.isIdentifier(name) ? name.text : undefined,
+  );
+}
+
 function emitsOf(
-  { node: run, unit }: FunctionInUnit,
+  run: FunctionInUnit,
   events: readonly string[],
+  sources: Sources,
 ): Emits {
   const emitted: string[] = [];
   const unreadableEmits: string[] = [];
-  const emit = run.parameters[EMIT_PARAMETER]?.name;
-  if (!emit || !ts.isIdentifier(emit)) {
-    return { emitted, unreadableEmits };
-  }
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === emit.text
-    ) {
-      const [name] = node.arguments;
+  const entered = new Map<ts.Node, Set<string>>();
+
+  const enter = (called: FunctionInUnit, emitter: string | undefined): void => {
+    const known = entered.get(called.node) ?? new Set();
+    if (emitter === undefined || known.has(emitter)) {
+      return;
+    }
+    entered.set(called.node, known.add(emitter));
+    visit(called.node, called.unit, emitter);
+  };
+
+  const visitCall = (
+    call: ts.CallExpression,
+    unit: Unit,
+    emitter: string,
+  ): void => {
+    const isEmitter = (expression: ts.Expression): boolean => {
+      const value = unwrapped(expression);
+      return ts.isIdentifier(value) && value.text === emitter;
+    };
+    if (isEmitter(call.expression)) {
+      const [name] = call.arguments;
       if (!name || !ts.isStringLiteralLike(name)) {
-        unreadableEmits.push(locationOf(node, unit));
+        unreadableEmits.push(locationOf(call, unit));
       } else if (events.includes(name.text)) {
         emitted.push(name.text);
       }
+      return;
     }
-    ts.forEachChild(node, visit);
+    const called = sources.functionAt(call.expression, unit);
+    if (!called) {
+      return;
+    }
+    const names = parameterNames(called);
+    call.arguments.forEach((argument, index) => {
+      if (isEmitter(argument)) {
+        enter(called, names[index]);
+      }
+    });
   };
-  visit(run);
+
+  const visit = (node: ts.Node, unit: Unit, emitter: string): void => {
+    if (ts.isCallExpression(node)) {
+      visitCall(node, unit, emitter);
+    }
+    ts.forEachChild(node, (child) => visit(child, unit, emitter));
+  };
+
+  enter(run, parameterNames(run)[EMIT_PARAMETER]);
   return { emitted, unreadableEmits };
 }
 
@@ -505,7 +541,7 @@ function commandOf(
     location: locationOf(call, unit),
     events,
     run: run
-      ? { writes: writesOf(run, sources), ...emitsOf(run, events) }
+      ? { writes: writesOf(run, sources), ...emitsOf(run, events, sources) }
       : null,
   };
 }

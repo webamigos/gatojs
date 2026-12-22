@@ -78,7 +78,7 @@ export const extensionPoints = {
     { key: "organizations.created", module: "organizations", stability: "stable", description: "An organization was created with its owner" },
     { key: "organizations.deleted", module: "organizations", stability: "stable", description: "An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it" },
     { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner", webhook: true },
-    { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member left, was removed, or had the account removed; then the user row is gone and actorUserId is null or a global admin, maybe not a member", webhook: true },
+    { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member left, was removed, or had the account removed. Only in the last case the user row is gone and actorUserId is null or an admin from outside", webhook: true },
     { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed", webhook: true },
     { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default", webhook: true },
     { key: "uploads.created", module: "uploads", stability: "experimental", description: "A file was stored for the organization" },

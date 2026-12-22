@@ -83,7 +83,7 @@ From then on the payload only grows:
 
 - Allowed: a new optional property, a new enum value. Run the command of step 4 again.
 - Refused by the test: removing an event, a property or an enum value, changing a type, a new required property, or making a property required, optional or nullable.
-- To retire an event, add `"webhookDeprecated": "<replacement event>"` (or `""`) next to `"webhook": true`; to retire a property, put `.meta({ deprecated: true })` last on its schema. Both are still sent. Remove them in a later release: the write command refuses a breaking change, so delete the entry from the JSON file by hand first.
+- To retire an event, add `"webhookDeprecated": "<replacement event>"` (or `""`) next to `"webhook": true`; to retire a property, put `.meta({ deprecated: true })` last on its schema. Both are still sent. Remove them in a later release: the write command refuses a breaking change, so delete the entry from the JSON file by hand first. In GatoJS itself, removing a deprecated event or property also needs a higher `gatoFormat` in `gato/gato.json` than in the last release.
 - `data` over 48 KB is not sent; the delivery fails as `payload-too-large`.
 
 ## Add a mail transport
