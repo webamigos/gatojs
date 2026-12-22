@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   clearOutbox,
   jobsInstalled,
@@ -30,6 +31,10 @@ interface ObservedScope {
   event: string;
   scope: string | undefined;
 }
+
+// WHY: taken while the file loads, so the second writer runs as a request of its own, without
+// the organization scope or the exit of the removal that triggers it.
+const asAnotherRequest = AsyncLocalStorage.snapshot();
 
 export const memberProbe = {
   failAtInsert: 0,
@@ -80,7 +85,7 @@ function observingRuntime(runtime: JobRuntime): JobRuntime {
         await committedMember(entry.organizationId ?? "none", subject),
       );
       if (queuedProbe.inserted === 0) {
-        await memberProbe.beforeFirstInsert?.();
+        await asAnotherRequest(async () => memberProbe.beforeFirstInsert?.());
       }
       const result = await runtime.enqueue(entry, options);
       if (queuedProbe.inserted === memberProbe.failAtInsert) {
