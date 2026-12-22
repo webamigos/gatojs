@@ -1,0 +1,574 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "@/shared/lib/prisma";
+import { captureLogs } from "@/test/logs";
+import {
+  resendWebhookDelivery,
+  sendWebhookTest,
+} from "../services/commands/delivery-commands";
+import { deliverWebhook } from "../services/deliver";
+import {
+  getWebhookDelivery,
+  listWebhookDeliveries,
+} from "../services/queries/delivery-queries";
+import {
+  answer,
+  asOrganizationJob,
+  deliveriesOf,
+  DELIVERY,
+  deliveryRow,
+  ENDPOINT_A,
+  ENDPOINT_C,
+  enqueuedJobs,
+  EVENT_ID,
+  fakeFetch,
+  middle,
+  ORG_A,
+  ORG_B,
+  organizationContext,
+  resetDeliveryWorld,
+  seedPendingDelivery,
+  seedWebhookDelivery,
+  seedWebhookEndpoint,
+  seedWebhookEvent,
+  type DeliveryHarness,
+} from "./delivery-world-fixture";
+import { queueProbe } from "./queue-probe-fixture";
+import { deliveredEvents, webhooksProbe } from "./webhooks-registry-fixture";
+import { signInAs, type World } from "./webhooks-world-fixture";
+
+const DENIED = {
+  success: false,
+  code: "core.denied",
+  error: "You do not have permission",
+};
+const UNCONFIRMED = {
+  success: false,
+  code: "core.service-mode-confirmation-required",
+  error: "Confirm the change in service mode",
+};
+const FAILED = {
+  success: false,
+  code: "webhooks.failed",
+  error: "The webhook change could not be saved.",
+};
+const DELIVERY_NOT_FOUND = {
+  success: false,
+  code: "webhooks.delivery-not-found",
+  error: "Delivery not found.",
+};
+const ENDPOINT_NOT_FOUND = {
+  success: false,
+  code: "webhooks.endpoint-not-found",
+  error: "Endpoint not found.",
+};
+const ENDPOINT_DISABLED = {
+  success: false,
+  code: "webhooks.endpoint-disabled",
+  error: "The endpoint is disabled.",
+};
+const CONFIRMED_ORG_A = { serviceModeConfirmed: true, organizationId: ORG_A };
+const CONFIRMED_ORG_B = { serviceModeConfirmed: true, organizationId: ORG_B };
+
+const COMMANDS: [string, (confirmation?: unknown) => Promise<unknown>][] = [
+  [
+    "resend",
+    (confirmation) =>
+      resendWebhookDelivery({ deliveryId: DELIVERY }, confirmation),
+  ],
+  ["test", (confirmation) => sendWebhookTest({ id: ENDPOINT_A }, confirmation)],
+];
+
+async function addedDeliveries() {
+  return (await deliveriesOf(ORG_A)).filter(({ id }) => id !== DELIVERY);
+}
+
+async function sentFor(deliveryId: string) {
+  const { fetch, calls } = fakeFetch(() => answer(204));
+  const outcome = await asOrganizationJob(ORG_A, () =>
+    deliverWebhook({ deliveryId, attempt: 1 }, organizationContext(), {
+      fetch,
+      now: () => new Date(),
+      random: middle,
+    }),
+  );
+  return { outcome, init: calls[0]?.init };
+}
+
+export function describeDeliveryCommands(harness: DeliveryHarness): void {
+  let world: World;
+
+  beforeEach(async () => {
+    world = await resetDeliveryWorld(harness);
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function expectNothingAdded(): Promise<void> {
+    expect(await addedDeliveries()).toEqual([]);
+    expect(enqueuedJobs()).toEqual([]);
+    expect(deliveredEvents()).toEqual([]);
+    expect(webhooksProbe.audits).toEqual([]);
+  }
+
+  describe(`resendWebhookDelivery on ${harness.store}`, () => {
+    beforeEach(async () => {
+      await seedPendingDelivery({ status: "failed", attempts: 10 });
+    });
+
+    it("adds a delivery of the same event and enqueues its first attempt", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      const result = await resendWebhookDelivery({ deliveryId: DELIVERY });
+
+      expect(result).toMatchObject({ success: true });
+      const [added, ...others] = await addedDeliveries();
+      expect(others).toEqual([]);
+      expect(added).toMatchObject({
+        organizationId: ORG_A,
+        endpointId: ENDPOINT_A,
+        eventId: EVENT_ID,
+        sequence: 1,
+        status: "pending",
+        attempts: 0,
+        nextAttemptAt: expect.any(Date),
+        createdById: world.adam.id,
+      });
+      expect(enqueuedJobs()).toEqual([
+        {
+          organizationId: ORG_A,
+          name: "webhooks.deliver",
+          payload: { deliveryId: added?.id, attempt: 1 },
+          jobKey: `${added?.id}:1`,
+          delayMs: 0,
+          inTransaction: true,
+        },
+      ]);
+      expect(await deliveryRow()).toMatchObject({
+        status: "failed",
+        attempts: 10,
+      });
+    });
+
+    it("sends the original webhook-id again", async () => {
+      await signInAs(world.adam, world.orgA);
+      await resendWebhookDelivery({ deliveryId: DELIVERY });
+      const [added] = await addedDeliveries();
+
+      const { outcome, init } = await sentFor(added?.id ?? "");
+
+      expect(outcome).toBe("succeeded");
+      expect(init?.headers["webhook-id"]).toBe(
+        "0190a000-0000-7000-8000-000000000001",
+      );
+      expect(JSON.parse(init?.body ?? "{}")).toMatchObject({
+        id: "0190a000-0000-7000-8000-000000000001",
+        type: "uploads.deleted",
+        data: { uploadId: "up-1" },
+      });
+    });
+
+    it("emits one event and writes one audit row, for the new delivery", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      await resendWebhookDelivery({ deliveryId: DELIVERY });
+
+      const [added] = await addedDeliveries();
+      expect(deliveredEvents()).toEqual([
+        {
+          name: "webhooks.delivery-resent",
+          payload: {
+            endpointId: ENDPOINT_A,
+            deliveryId: added?.id,
+            eventId: "0190a000-0000-7000-8000-000000000001",
+          },
+        },
+      ]);
+      expect(webhooksProbe.audits).toHaveLength(1);
+      expect(webhooksProbe.audits[0]).toMatchObject({
+        organizationId: ORG_A,
+        actorUserId: world.adam.id,
+        action: "webhook.delivery_resent",
+      });
+    });
+
+    it("numbers a second resend after the first", async () => {
+      await signInAs(world.alice, world.orgA);
+
+      await resendWebhookDelivery({ deliveryId: DELIVERY });
+      await resendWebhookDelivery({ deliveryId: DELIVERY });
+
+      expect(
+        (await addedDeliveries()).map(({ sequence }) => sequence).sort(),
+      ).toEqual([1, 2]);
+    });
+
+    it("finds no delivery of another organization", async () => {
+      await signInAs(world.bob, world.orgB);
+
+      expect(await resendWebhookDelivery({ deliveryId: DELIVERY })).toEqual(
+        DELIVERY_NOT_FOUND,
+      );
+      await expectNothingAdded();
+      expect(await deliveriesOf(ORG_B)).toEqual([]);
+    });
+
+    it("finds no delivery with an unknown id", async () => {
+      await signInAs(world.alice, world.orgA);
+
+      expect(
+        await resendWebhookDelivery({
+          deliveryId: "0190a000-0000-7000-8000-00000000dfff",
+        }),
+      ).toEqual(DELIVERY_NOT_FOUND);
+      await expectNothingAdded();
+    });
+
+    it("is refused for a disabled endpoint", async () => {
+      await prisma.webhookEndpoint.updateMany({
+        where: { id: ENDPOINT_A, organizationId: ORG_A },
+        data: { enabled: false, disabledReason: "manual" },
+      });
+      await signInAs(world.adam, world.orgA);
+
+      expect(await resendWebhookDelivery({ deliveryId: DELIVERY })).toEqual(
+        ENDPOINT_DISABLED,
+      );
+      await expectNothingAdded();
+    });
+
+    it.each([[{}], [{ deliveryId: "d-1" }], [null]])(
+      "refuses the input %j",
+      async (input) => {
+        await signInAs(world.adam, world.orgA);
+
+        expect(await resendWebhookDelivery(input)).toEqual(FAILED);
+        await expectNothingAdded();
+      },
+    );
+  });
+
+  describe(`sendWebhookTest on ${harness.store}`, () => {
+    beforeEach(async () => {
+      await seedPendingDelivery();
+    });
+
+    it("adds a delivery without an event and enqueues its first attempt", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      expect(await sendWebhookTest({ id: ENDPOINT_A })).toMatchObject({
+        success: true,
+      });
+
+      const [added, ...others] = await addedDeliveries();
+      expect(others).toEqual([]);
+      expect(added).toMatchObject({
+        endpointId: ENDPOINT_A,
+        eventId: null,
+        status: "pending",
+        attempts: 0,
+        nextAttemptAt: expect.any(Date),
+        createdById: world.adam.id,
+      });
+      expect(enqueuedJobs()).toEqual([
+        {
+          organizationId: ORG_A,
+          name: "webhooks.deliver",
+          payload: { deliveryId: added?.id, attempt: 1 },
+          jobKey: `${added?.id}:1`,
+          delayMs: 0,
+          inTransaction: true,
+        },
+      ]);
+      const { outcome, init } = await sentFor(added?.id ?? "");
+      expect(outcome).toBe("succeeded");
+      expect(JSON.parse(init?.body ?? "{}")).toMatchObject({
+        type: "webhooks.test",
+        organizationId: ORG_A,
+        data: { message: "Test message" },
+      });
+    });
+
+    it("emits one event and writes one audit row", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      await sendWebhookTest({ id: ENDPOINT_A });
+
+      const [added] = await addedDeliveries();
+      expect(deliveredEvents()).toEqual([
+        {
+          name: "webhooks.test-sent",
+          payload: { endpointId: ENDPOINT_A, deliveryId: added?.id },
+        },
+      ]);
+      expect(webhooksProbe.audits).toHaveLength(1);
+      expect(webhooksProbe.audits[0]).toMatchObject({
+        organizationId: ORG_A,
+        actorUserId: world.adam.id,
+        action: "webhook.test_sent",
+      });
+    });
+
+    it("can be sent twice", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      await sendWebhookTest({ id: ENDPOINT_A });
+      await sendWebhookTest({ id: ENDPOINT_A });
+
+      expect(await addedDeliveries()).toHaveLength(2);
+    });
+
+    it("finds no endpoint of another organization", async () => {
+      await signInAs(world.bob, world.orgB);
+
+      expect(await sendWebhookTest({ id: ENDPOINT_A })).toEqual(
+        ENDPOINT_NOT_FOUND,
+      );
+      await expectNothingAdded();
+      expect(await deliveriesOf(ORG_B)).toEqual([]);
+    });
+
+    it("refuses an invalid id", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      expect(await sendWebhookTest({ id: "e-1" })).toEqual(FAILED);
+      await expectNothingAdded();
+    });
+  });
+
+  describe.each(COMMANDS)(`%s on ${harness.store}`, (_name, command) => {
+    beforeEach(async () => {
+      await seedPendingDelivery();
+    });
+
+    it("is denied to a member", async () => {
+      await signInAs(world.carol, world.orgA);
+
+      expect(await command()).toEqual(DENIED);
+      await expectNothingAdded();
+    });
+
+    it("needs a session", async () => {
+      await expect(command()).rejects.toThrow("NEXT_REDIRECT");
+      await expectNothingAdded();
+    });
+
+    it.each([
+      ["no confirmation", undefined],
+      ["a confirmation of another organization", CONFIRMED_ORG_B],
+    ])("is refused in service mode with %s", async (_label, confirmation) => {
+      await signInAs(world.superadmin, world.orgA, { role: "superadmin" });
+
+      expect(await command(confirmation)).toEqual(UNCONFIRMED);
+      await expectNothingAdded();
+    });
+
+    it("runs in service mode when confirmed, and the audit row says so", async () => {
+      await signInAs(world.superadmin, world.orgA, { role: "superadmin" });
+
+      expect(await command(CONFIRMED_ORG_A)).toMatchObject({ success: true });
+
+      expect(await addedDeliveries()).toHaveLength(1);
+      expect(webhooksProbe.audits).toMatchObject([{ serviceMode: true }]);
+    });
+
+    it("adds nothing when the enqueue fails", async () => {
+      await signInAs(world.adam, world.orgA);
+      queueProbe.failure = new Error("queue down");
+
+      expect(await command()).toEqual(FAILED);
+
+      await expectNothingAdded();
+    });
+
+    it("leaves the secret out of the logs, the audit, the event and the job", async () => {
+      await signInAs(world.adam, world.orgA);
+      const logs = captureLogs();
+      let result: unknown;
+      try {
+        result = await command();
+      } finally {
+        logs.restore();
+      }
+
+      expect(result).toMatchObject({ success: true });
+      const kept = JSON.stringify([
+        result,
+        logs.records,
+        webhooksProbe.audits,
+        deliveredEvents(),
+        enqueuedJobs(),
+      ]);
+      expect(kept).not.toContain("whsec_");
+      expect(kept).not.toContain("MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw");
+    });
+  });
+
+  describe(`delivery queries on ${harness.store}`, () => {
+    async function seedAttempts(): Promise<void> {
+      await prisma.webhookAttempt.createMany({
+        data: [
+          {
+            organizationId: ORG_A,
+            deliveryId: DELIVERY,
+            number: 1,
+            startedAt: new Date("2026-12-19T10:00:05.000Z"),
+            durationMs: 42,
+            statusCode: 500,
+            error: "http-status",
+            responseSnippet: "oops",
+          },
+          {
+            organizationId: ORG_A,
+            deliveryId: DELIVERY,
+            number: 2,
+            startedAt: new Date("2026-12-19T10:00:10.000Z"),
+            durationMs: 15_000,
+            error: "timeout",
+          },
+        ],
+      });
+    }
+
+    it("list shows the newest 50 deliveries of the endpoint and then the rest", async () => {
+      await seedWebhookEndpoint();
+      await seedWebhookEvent();
+      await prisma.webhookDelivery.createMany({
+        data: Array.from({ length: 51 }, (_, index) => ({
+          organizationId: ORG_A,
+          endpointId: ENDPOINT_A,
+          eventId: EVENT_ID,
+          sequence: index,
+          createdAt: new Date(Date.UTC(2026, 11, 19, 10, index)),
+        })),
+      });
+      await signInAs(world.adam, world.orgA);
+
+      const first = await listWebhookDeliveries({ endpointId: ENDPOINT_A });
+      const second = await listWebhookDeliveries({
+        endpointId: ENDPOINT_A,
+        cursor: first.nextCursor ?? undefined,
+      });
+
+      expect(first.items).toHaveLength(50);
+      expect(first.items[0]?.createdAt).toEqual(
+        new Date("2026-12-19T10:50:00.000Z"),
+      );
+      expect(first.items[49]?.createdAt).toEqual(
+        new Date("2026-12-19T10:01:00.000Z"),
+      );
+      expect(second.items.map(({ createdAt }) => createdAt)).toEqual([
+        new Date("2026-12-19T10:00:00.000Z"),
+      ]);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it("get returns the delivery with its attempts and no claim or secret", async () => {
+      await seedPendingDelivery({
+        attempts: 2,
+        lastError: "timeout",
+        claimToken: "claim-a",
+        claimedUntil: new Date("2026-12-19T10:01:00.000Z"),
+      });
+      await seedAttempts();
+      await signInAs(world.adam, world.orgA);
+
+      const delivery = await getWebhookDelivery(DELIVERY);
+
+      expect(delivery).toMatchObject({
+        id: DELIVERY,
+        type: "uploads.deleted",
+        status: "pending",
+        attempts: 2,
+        lastError: "timeout",
+        attemptLog: [
+          {
+            number: 1,
+            statusCode: 500,
+            error: "http-status",
+            durationMs: 42,
+            responseSnippet: "oops",
+          },
+          { number: 2, statusCode: null, error: "timeout" },
+        ],
+      });
+      expect(JSON.stringify(delivery)).not.toMatch(/claim|secret|ciphertext/i);
+    });
+
+    it.each(["blocked-address", "dns"])(
+      "show %s as an unreachable address on the delivery and its attempts",
+      async (code) => {
+        await seedPendingDelivery({ attempts: 1, lastError: code });
+        await prisma.webhookAttempt.create({
+          data: {
+            organizationId: ORG_A,
+            deliveryId: DELIVERY,
+            number: 1,
+            startedAt: new Date("2026-12-19T10:00:05.000Z"),
+            durationMs: 3,
+            error: code,
+          },
+        });
+        await signInAs(world.adam, world.orgA);
+
+        const list = await listWebhookDeliveries({ endpointId: ENDPOINT_A });
+        const delivery = await getWebhookDelivery(DELIVERY);
+
+        expect(list.items).toMatchObject([
+          { id: DELIVERY, lastError: "unreachable-address" },
+        ]);
+        expect(delivery).toMatchObject({
+          lastError: "unreachable-address",
+          attemptLog: [{ number: 1, error: "unreachable-address" }],
+        });
+        expect(JSON.stringify([list, delivery])).not.toContain(`"${code}"`);
+      },
+    );
+
+    it("list names a test message webhooks.test", async () => {
+      await seedWebhookEndpoint();
+      await seedWebhookDelivery({ eventId: null });
+      await signInAs(world.adam, world.orgA);
+
+      const { items } = await listWebhookDeliveries({ endpointId: ENDPOINT_A });
+
+      expect(items).toMatchObject([{ id: DELIVERY, type: "webhooks.test" }]);
+      expect(JSON.stringify(items)).not.toMatch(/claim|secret|ciphertext/i);
+    });
+
+    it("show nothing of another organization", async () => {
+      await seedPendingDelivery();
+      await seedWebhookEndpoint({ id: ENDPOINT_C, organizationId: ORG_B });
+      await signInAs(world.bob, world.orgB);
+
+      expect(await listWebhookDeliveries({ endpointId: ENDPOINT_A })).toEqual({
+        items: [],
+        nextCursor: null,
+      });
+      expect(await getWebhookDelivery(DELIVERY)).toBeNull();
+    });
+
+    it("get returns null for an id that is not a uuid", async () => {
+      await signInAs(world.adam, world.orgA);
+
+      expect(await getWebhookDelivery("d-1")).toBeNull();
+    });
+
+    it("are not found for a member and need a session", async () => {
+      await seedPendingDelivery();
+      const list = () => listWebhookDeliveries({ endpointId: ENDPOINT_A });
+
+      await expect(list()).rejects.toThrow("NEXT_REDIRECT");
+      await expect(getWebhookDelivery(DELIVERY)).rejects.toThrow(
+        "NEXT_REDIRECT",
+      );
+
+      await signInAs(world.carol, world.orgA);
+      await expect(list()).rejects.toThrow("NEXT_NOT_FOUND");
+      await expect(getWebhookDelivery(DELIVERY)).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+    });
+  });
+}

@@ -48,6 +48,27 @@ const MESSAGES: [string, string, string][] = [
     "Endpoint not found.",
   ],
   [
+    "errors.delivery-not-found",
+    "Nie znaleziono dostawy.",
+    "Delivery not found.",
+  ],
+  [
+    "errors.endpoint-disabled",
+    "Endpoint jest wyłączony.",
+    "The endpoint is disabled.",
+  ],
+  [
+    "emails.endpoint-disabled.subject",
+    "Webhook „{description}” został wyłączony",
+    'Webhook "{description}" was disabled',
+  ],
+  [
+    "emails.endpoint-disabled.body",
+    "Od {days} dni nie udało się dostarczyć zdarzeń do {host}. Ostatni błąd: {error}. Sprawdź endpoint i włącz go ponownie.",
+    "Events could not be delivered to {host} for {days} days. Last error: {error}. Check the endpoint and enable it again.",
+  ],
+  ["emails.endpoint-disabled.cta", "Otwórz endpoint", "Open the endpoint"],
+  [
     "errors.rotation-pending",
     "Poprzedni sekret jest jeszcze ważny. Spróbuj po jego wygaśnięciu albo usuń endpoint i dodaj go ponownie.",
     "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
@@ -121,6 +142,8 @@ describe("webhooks error codes", () => {
     "webhooks.limit-reached",
     "webhooks.endpoint-not-found",
     "webhooks.rotation-pending",
+    "webhooks.delivery-not-found",
+    "webhooks.endpoint-disabled",
     "webhooks.failed",
   ])("contracts/error-codes.ts lists %s", (code) => {
     expect(WEBHOOKS_ERROR_CODES).toContain(code);
