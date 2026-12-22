@@ -1,0 +1,55 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { useRouter } from "@/i18n/routing";
+import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import type { OperationResult } from "@/shared/types/common";
+
+export type WebhookCommand<TInput, TData> = (
+  input: TInput,
+  confirmation?: unknown,
+) => Promise<OperationResult<TData>>;
+
+interface Outcome<TData> {
+  onSuccess: (data: TData | undefined) => void;
+  onRefused?: (result: OperationResult<TData>) => void;
+}
+
+export function useWebhookAction() {
+  const router = useRouter();
+  const te = useTranslations("errors");
+  const { run, dialog } = useServiceModeAction();
+  const [busy, setBusy] = useState(false);
+
+  function showRefusal({ error }: OperationResult) {
+    toast.error(error ?? te("generic"));
+  }
+
+  async function execute<TInput, TData>(
+    command: WebhookCommand<TInput, TData>,
+    input: TInput,
+    { onSuccess, onRefused = showRefusal }: Outcome<TData>,
+  ): Promise<void> {
+    setBusy(true);
+    try {
+      const result = await run(command, input);
+      if (result === null) {
+        return;
+      }
+      if (!result.success) {
+        onRefused(result);
+        return;
+      }
+      onSuccess(result.data);
+      router.refresh();
+    } catch {
+      toast.error(te("connection"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { execute, showRefusal, busy, dialog };
+}

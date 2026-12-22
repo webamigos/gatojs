@@ -1,0 +1,117 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { OperationResult } from "@/shared/types/common";
+import type { WebhooksErrorCode } from "../contracts/error-codes";
+import { DESCRIPTION_MAX_LENGTH } from "../contracts/limits";
+import type { WebhookEventOption } from "../contracts/webhook.types";
+import type { EndpointFormValues } from "./endpoint-form-values";
+import { EndpointUrlField } from "./endpoint-url-field";
+import { EventCheckboxes } from "./event-checkboxes";
+import { useWebhookAction, type WebhookCommand } from "./use-webhook-action";
+
+const URL_REFUSALS: readonly (string | undefined)[] = [
+  "webhooks.invalid-url",
+  "webhooks.host-not-allowed",
+] satisfies WebhooksErrorCode[];
+
+interface EndpointFormProps<TInput, TData> {
+  initial: EndpointFormValues;
+  events: WebhookEventOption[];
+  unavailableEvents?: string[];
+  urlLocked?: boolean;
+  submitLabel: string;
+  command: WebhookCommand<TInput, TData>;
+  toInput: (values: EndpointFormValues) => TInput | null;
+  onSuccess: (data: TData | undefined) => void;
+}
+
+export function EndpointForm<TInput, TData>({
+  initial,
+  events,
+  unavailableEvents = [],
+  urlLocked = false,
+  submitLabel,
+  command,
+  toInput,
+  onSuccess,
+}: EndpointFormProps<TInput, TData>) {
+  const t = useTranslations("webhooks");
+  const descriptionId = useId();
+  const { execute, showRefusal, busy, dialog } = useWebhookAction();
+  const [values, setValues] = useState(initial);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const input = toInput(values);
+
+  function change(changes: Partial<EndpointFormValues>) {
+    setValues((current) => ({ ...current, ...changes }));
+  }
+
+  function showUrlRefusal(result: OperationResult<TData>) {
+    if (result.error !== undefined && URL_REFUSALS.includes(result.code)) {
+      setUrlError(result.error);
+      return;
+    }
+    showRefusal(result);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (input === null || busy) {
+      return;
+    }
+    setUrlError(null);
+    await execute(command, input, { onSuccess, onRefused: showUrlRefusal });
+  }
+
+  return (
+    <>
+      <form
+        noValidate
+        onSubmit={submit}
+        className="flex min-h-0 flex-col gap-4"
+      >
+        <div className="-mx-4 min-h-0 space-y-4 overflow-y-auto px-4 pb-1">
+          <EndpointUrlField
+            value={values.url}
+            onChange={(url) => {
+              setUrlError(null);
+              change({ url });
+            }}
+            error={urlError}
+            readOnly={urlLocked}
+          />
+          <div className="space-y-2">
+            <Label htmlFor={descriptionId}>{t("field-description")}</Label>
+            <Input
+              id={descriptionId}
+              value={values.description}
+              onChange={(event) => change({ description: event.target.value })}
+              maxLength={DESCRIPTION_MAX_LENGTH}
+              autoComplete="off"
+            />
+          </div>
+          <EventCheckboxes
+            events={events}
+            unavailable={unavailableEvents}
+            selected={values.events}
+            onChange={(selected) => change({ events: selected })}
+          />
+        </div>
+        <DialogFooter>
+          <Button type="submit" disabled={input === null || busy}>
+            {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {submitLabel}
+          </Button>
+        </DialogFooter>
+      </form>
+      {dialog}
+    </>
+  );
+}
