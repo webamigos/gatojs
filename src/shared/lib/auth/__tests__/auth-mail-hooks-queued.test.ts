@@ -24,7 +24,10 @@ const { mockPrisma, mockEnv, mockLogger, registry } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Acme App", slug: "acme-app" },

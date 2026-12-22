@@ -36,7 +36,7 @@ vi.mock("@/gato.config", () => ({
     return config.current;
   },
 }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {}, authPrisma: {} }));
 
 type MagicLinkPlugin = BetterAuthPlugin & {
   options?: Record<string, unknown>;

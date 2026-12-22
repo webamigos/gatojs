@@ -6,6 +6,8 @@ import {
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
 import type { JobRuntime } from "@/shared/lib/jobs/runtime";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import {
   createOrganization,
   createSession,
@@ -23,12 +25,19 @@ interface VisibleMember {
   role: string | null;
 }
 
+interface ObservedScope {
+  at: "enqueue" | "delivery";
+  event: string;
+  scope: string | undefined;
+}
+
 export const memberProbe = {
   failAtInsert: 0,
   beforeFirstInsert: null as null | (() => Promise<void>),
   removedUsers: [] as unknown[],
   whileEnqueued: [] as VisibleMember[],
   whileDelivered: [] as VisibleMember[],
+  scopes: [] as ObservedScope[],
   reset(): void {
     queuedProbe.reset();
     memberProbe.failAtInsert = 0;
@@ -36,6 +45,7 @@ export const memberProbe = {
     memberProbe.removedUsers.length = 0;
     memberProbe.whileEnqueued.length = 0;
     memberProbe.whileDelivered.length = 0;
+    memberProbe.scopes.length = 0;
   },
 };
 
@@ -50,10 +60,9 @@ async function committedMember(
   organizationId: string,
   id: string,
 ): Promise<VisibleMember> {
-  const row = await prisma.member.findUnique({
-    where: { id },
-    select: { role: true },
-  });
+  const row = await withoutTenantScope("test: is the member row there", () =>
+    prisma.member.findUnique({ where: { id }, select: { role: true } }),
+  );
   return { organizationId, role: row?.role ?? null };
 }
 
@@ -62,6 +71,11 @@ function observingRuntime(runtime: JobRuntime): JobRuntime {
     via: "outbox",
     async enqueue(entry, options) {
       const { subject } = entry.envelope.payload as { subject: string };
+      memberProbe.scopes.push({
+        at: "enqueue",
+        event: entry.organizationId ?? "none",
+        scope: currentRequestOrganization(),
+      });
       memberProbe.whileEnqueued.push(
         await committedMember(entry.organizationId ?? "none", subject),
       );
@@ -82,6 +96,11 @@ function observedAs(id: string) {
     id,
     run: async (event: unknown) => {
       const { organizationId, payload } = event as MemberEvent;
+      memberProbe.scopes.push({
+        at: "delivery",
+        event: organizationId,
+        scope: currentRequestOrganization(),
+      });
       memberProbe.whileDelivered.push(
         await committedMember(organizationId, payload.memberId),
       );

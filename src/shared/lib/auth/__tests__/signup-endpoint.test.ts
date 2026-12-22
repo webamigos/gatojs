@@ -19,7 +19,10 @@ const { mockPrisma, mockEnv } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 
 import { auth } from "../index";
 
@@ -166,7 +169,7 @@ describe("auth.api.signUpEmail", () => {
       },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: testId("inv-1") },
+      where: { id: testId("inv-1"), organizationId: "org-invited" },
       data: { status: "accepted" },
     });
     expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();

@@ -367,7 +367,7 @@ describe("applySignupMembership", () => {
       data: { organizationId: "org-1", userId: "user-1", role: "admin" },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: testId("inv-1") },
+      where: { id: testId("inv-1"), organizationId: "org-1" },
       data: { status: "accepted" },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
