@@ -68,6 +68,10 @@ function withImports(source: string, imports: string[]): string {
   return lines.join("\n");
 }
 
+export function withZodImport(source: string): string {
+  return withImports(source, [ZOD_IMPORT]);
+}
+
 export function addInputSchema(
   previous: string | null,
   input: { schemaName: string; withId: boolean },

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { commandPrefix, type CliDistribution } from "../cli.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { routeProblem } from "./routes.js";
+import type { CommandKindName } from "./templates/command.js";
+import { modelKebab } from "./templates/prisma-model.js";
 import type { ProjectFacts } from "./types.js";
 
 export const KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -122,6 +124,45 @@ export function pagePathProblem(path: string): string | null {
     .map((segment) => segment.slice(1, -1));
   const problem = paramProblem(params);
   return problem === null ? null : `Page path "${path}": ${problem}`;
+}
+
+const EVENT_PARTICIPLES = {
+  create: "created",
+  update: "updated",
+  delete: "deleted",
+} as const;
+
+export function commandEventName(input: {
+  feature: string;
+  kind: CommandKindName;
+  model: string | null;
+  event: string | undefined;
+}): string | null {
+  const { feature, kind, model, event } = input;
+  if (event !== undefined) {
+    return event;
+  }
+  if (kind === "custom" || model === null) {
+    return null;
+  }
+  const subject = modelKebab(model);
+  const participle = EVENT_PARTICIPLES[kind];
+  return [subject, `${subject}s`, `${subject}es`].includes(feature)
+    ? `${feature}.${participle}`
+    : `${feature}.${subject}-${participle}`;
+}
+
+export function eventNameProblem(
+  feature: string,
+  event: string,
+): string | null {
+  const prefix = `${feature}.`;
+  if (!event.startsWith(prefix)) {
+    return `Event "${event}" must start with "${prefix}"`;
+  }
+  return KEBAB_NAME.test(event.slice(prefix.length))
+    ? null
+    : `Event "${event}" must be kebab case after "${prefix}"`;
 }
 
 function capitalize(word: string): string {

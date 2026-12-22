@@ -28204,7 +28204,7 @@ function usage(distribution) {
     `  ${name} new model <feature> <Name> [--table <name>]`,
     `  ${name} new page <feature> <path> [--query <name>]`,
     `  ${name} new query <feature> <name> [--kind list|get] [--model <Name>]`,
-    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]`,
+    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
     `  ${name} locales [<codes>] [--default <code>]`,
     `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
@@ -28704,6 +28704,17 @@ ${indented(
 ${indent2});`
   );
 }
+function arrayProperty(key, items) {
+  return firstFitting(
+    [`  ${key}: [${items.join(", ")}],`],
+    `  ${key}: [
+${indented(
+      items.map((item) => `${item},`),
+      "    "
+    )}
+  ],`
+  );
+}
 function stringProperty(key, value) {
   return firstFitting([`  ${key}: ${value},`], `  ${key}:
     ${value},`);
@@ -28732,17 +28743,6 @@ var COMMANDS_ARRAY = /^ {2}commands: \[([^\]]*)\],$/m;
 var PERMISSIONS_START = /^ {2}permissions: (.*)$/m;
 var PERMISSIONS_END = "  },";
 var PERMISSION_KEY = /^ {4}"([^"]+)":/;
-function commandsProperty(items) {
-  return firstFitting(
-    [`  commands: [${items.join(", ")}],`],
-    `  commands: [
-${indented(
-      items.map((item) => `${item},`),
-      "    "
-    )}
-  ],`
-  );
-}
 function commandKeyProblem(key) {
   return `add "${key}" to its commands array by hand`;
 }
@@ -28761,7 +28761,10 @@ function addCommandKey(source, key) {
     return { next: source };
   }
   return {
-    next: source.replace(match[0], commandsProperty([...items, quoted]))
+    next: source.replace(
+      match[0],
+      arrayProperty("commands", [...items, quoted])
+    )
   };
 }
 function declaredPermissions(source) {
@@ -28833,6 +28836,49 @@ async function routeProblem(facts, feature) {
   }
   const module = await moduleUsingRoute(facts, feature);
   return module === null ? null : `Route /${feature} is already used by module ${module}`;
+}
+
+// src/scaffold/templates/prisma-model.ts
+var WORD_BOUNDARY = /([a-z0-9])([A-Z])/g;
+var SIBILANT_ENDING = /(s|x|z|ch|sh)$/;
+var CONSONANT_Y_ENDING = /[^aeiou]y$/;
+function pluralPascal(model) {
+  if (SIBILANT_ENDING.test(model)) {
+    return `${model}es`;
+  }
+  if (CONSONANT_Y_ENDING.test(model)) {
+    return `${model.slice(0, -1)}ies`;
+  }
+  return `${model}s`;
+}
+function modelWords(model, separator) {
+  return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
+}
+function modelCamel(model) {
+  return `${model.charAt(0).toLowerCase()}${model.slice(1)}`;
+}
+function modelKebab(model) {
+  return modelWords(model, "-");
+}
+function snakePlural(model) {
+  return modelWords(pluralPascal(model), "_");
+}
+function relationFieldName(model) {
+  return modelCamel(pluralPascal(model));
+}
+function modelTemplate(input2) {
+  return `model ${input2.model} {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("${input2.table}")
+}
+`;
 }
 
 // src/scaffold/names.ts
@@ -28908,6 +28954,30 @@ function pagePathProblem(path2) {
   const params = segments.filter((segment) => segment.startsWith("[")).map((segment) => segment.slice(1, -1));
   const problem = paramProblem(params);
   return problem === null ? null : `Page path "${path2}": ${problem}`;
+}
+var EVENT_PARTICIPLES = {
+  create: "created",
+  update: "updated",
+  delete: "deleted"
+};
+function commandEventName(input2) {
+  const { feature, kind, model, event } = input2;
+  if (event !== void 0) {
+    return event;
+  }
+  if (kind === "custom" || model === null) {
+    return null;
+  }
+  const subject = modelKebab(model);
+  const participle = EVENT_PARTICIPLES[kind];
+  return [subject, `${subject}s`, `${subject}es`].includes(feature) ? `${feature}.${participle}` : `${feature}.${subject}-${participle}`;
+}
+function eventNameProblem(feature, event) {
+  const prefix = `${feature}.`;
+  if (!event.startsWith(prefix)) {
+    return `Event "${event}" must start with "${prefix}"`;
+  }
+  return KEBAB_NAME.test(event.slice(prefix.length)) ? null : `Event "${event}" must be kebab case after "${prefix}"`;
 }
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1);
@@ -29000,7 +29070,7 @@ function queryExportName(name) {
   return `${camelCase(name)}Query`;
 }
 function prismaDelegate(model) {
-  return `prisma.${model.charAt(0).toLowerCase()}${model.slice(1)}`;
+  return `prisma.${modelCamel(model)}`;
 }
 function listSignature(exportName, row) {
   return firstFitting(
@@ -29124,7 +29194,40 @@ function notFound(key) {
 ${callStatement("      ", "return failure", [`"${key}-not-found"`])}
     }`;
 }
-function customRun(resultType) {
+function eventIdField(model) {
+  return `${modelCamel(model)}Id`;
+}
+function emitParameter(event) {
+  return event === null ? [] : ["emit"];
+}
+function emitLine(event, property) {
+  if (event === null) {
+    return "";
+  }
+  const name = JSON.stringify(event);
+  if (property === null) {
+    return `${callStatement("    ", "emit", [name, "{}"])}
+`;
+  }
+  const inline = `{ ${property} }`;
+  const call = firstFitting(
+    [
+      `    emit(${name}, ${inline});`,
+      `    emit(${name}, {
+      ${property},
+    });`
+    ],
+    callStatement("    ", "emit", [name, inline])
+  );
+  return `${call}
+`;
+}
+function customRun({ resultType, event }) {
+  if (event !== null) {
+    return `${runHead(["_input", "_context", "emit"], resultType)}
+${emitLine(event, null)}    return { success: true, data: null };
+  },`;
+  }
   return firstFitting(
     [
       `  run: async (): Promise<${resultType}> => ({ success: true, data: null }),`
@@ -29135,40 +29238,43 @@ function customRun(resultType) {
   }),`
   );
 }
-function createRun(model, resultType) {
-  return `${runHead(["_input", "context"], resultType)}
+function createRun(model, { resultType, event }) {
+  const parameters = ["_input", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const created", `${prismaDelegate(model)}.create`, [
     "data: { organizationId: context.organizationId },",
     "select: { id: true },"
   ])}
-    return { success: true, data: created };
+${emitLine(event, `${eventIdField(model)}: created.id`)}    return { success: true, data: created };
   },`;
 }
-function updateRun(model, names) {
-  return `${runHead(["{ id }", "context"], names.resultType)}
+function updateRun(model, { key, resultType, event }) {
+  const parameters = ["{ id }", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const { count }", `${prismaDelegate(model)}.updateMany`, [
     "where: { id, organizationId: context.organizationId },",
     "data: { updatedAt: new Date() },"
   ])}
-${notFound(names.key)}
-    return { success: true, data: { id } };
+${notFound(key)}
+${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: { id } };
   },`;
 }
-function deleteRun(model, names) {
-  return `${runHead(["{ id }", "context"], names.resultType)}
+function deleteRun(model, { key, resultType, event }) {
+  const parameters = ["{ id }", "context", ...emitParameter(event)];
+  return `${runHead(parameters, resultType)}
 ${awaitedCall("const { count }", `${prismaDelegate(model)}.deleteMany`, [
     "where: { id, organizationId: context.organizationId },"
   ])}
-${notFound(names.key)}
-    return { success: true, data: null };
+${notFound(key)}
+${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: null };
   },`;
 }
 function runProperty(kind, model, names) {
   if (model === null) {
-    return customRun(names.resultType);
+    return customRun(names);
   }
   if (kind === "create") {
-    return createRun(model, names.resultType);
+    return createRun(model, names);
   }
   return kind === "update" ? updateRun(model, names) : deleteRun(model, names);
 }
@@ -29176,7 +29282,8 @@ function commandTemplate(input2) {
   const names = {
     key: `${input2.feature}.${input2.name}`,
     command: camelCase(input2.name),
-    resultType: `${pascalCase(input2.name)}Result`
+    resultType: `${pascalCase(input2.name)}Result`,
+    event: input2.event
   };
   const { key, command, resultType } = names;
   const schema = commandSchemaName(input2.name);
@@ -29186,6 +29293,8 @@ function commandTemplate(input2) {
   const failureImport = findsRow ? 'import { failure } from "@/shared/lib/commands/command-errors";\n' : "";
   const prismaImport = model === null ? "" : 'import { prisma } from "@/shared/lib/prisma";\n';
   const permission = input2.permission === null ? "" : `${stringProperty("permission", `"${input2.permission}"`)}
+`;
+  const events = input2.event === null ? "" : `${arrayProperty("events", [JSON.stringify(input2.event)])}
 `;
   return `"use server";
 
@@ -29208,7 +29317,7 @@ ${firstFitting(
     `  invalidInputCode: () =>
     "${key}-invalid",`
   )}
-${runProperty(input2.kind, model, names)}
+${events}${runProperty(input2.kind, model, names)}
 });
 
 export async function ${commandExportName(input2.name)}(
@@ -29284,6 +29393,9 @@ function withImports(source, imports) {
   lines2.splice(importsEnd(lines2), 0, ...missing);
   return lines2.join("\n");
 }
+function withZodImport(source) {
+  return withImports(source, [ZOD_IMPORT]);
+}
 function addInputSchema(previous, input2) {
   const imports = input2.withId ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
   const statement2 = schemaStatement(input2.schemaName, input2.withId);
@@ -29301,9 +29413,87 @@ ${statement2}
 `;
 }
 
+// src/scaffold/templates/events.ts
+var EVENTS_START = "export const events = defineEvents({";
+var EVENTS_END = "});";
+function emptyEntry(key) {
+  return firstFitting(
+    [`${key} z.object({}),`, `${key} z.object(
+    {},
+  ),`],
+    `${key}
+    z.object({}),`
+  );
+}
+function eventEntry(key, fields) {
+  const properties = Object.entries(fields).map(
+    ([field, schema]) => `${field}: ${schema}`
+  );
+  if (properties.length === 0) {
+    return emptyEntry(key);
+  }
+  const shape = `{ ${properties.join(", ")} }`;
+  const lines2 = properties.map((property) => `${property},`);
+  const onNextLine = firstFitting(
+    [`    z.object(${shape}),`],
+    `    z.object({
+${indented(lines2, "      ")}
+    }),`
+  );
+  return firstFitting(
+    [
+      `${key} z.object(${shape}),`,
+      `${key} z.object({
+${indented(lines2, "    ")}
+  }),`,
+      `${key} z.object(
+    ${shape},
+  ),`,
+      `${key} z.object(
+    {
+${indented(lines2, "      ")}
+    },
+  ),`
+    ],
+    `${key}
+${onNextLine}`
+  );
+}
+function addEventSchema(previous, input2) {
+  const { path: path2, name, fields } = input2;
+  const key = `  ${JSON.stringify(name)}:`;
+  const entry2 = eventEntry(key, fields);
+  if (previous === null) {
+    return {
+      next: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+${EVENTS_START}
+${entry2}
+${EVENTS_END}
+`
+    };
+  }
+  const lines2 = previous.split("\n");
+  const start = lines2.indexOf(EVENTS_START);
+  const end = lines2.indexOf(EVENTS_END, start);
+  if (start === -1 || lines2[end - 1]?.endsWith(",") !== true) {
+    return {
+      problem: `Cannot edit events in ${path2}; add ${name} by hand`
+    };
+  }
+  if (lines2.slice(start, end).some((line) => line.startsWith(key))) {
+    return {
+      problem: `Event ${name} is already declared in ${path2}; pass --event <name>`
+    };
+  }
+  lines2.splice(end, 0, entry2);
+  return { next: withZodImport(lines2.join("\n")) };
+}
+
 // src/scaffold/templates/extension-points.ts
 var NEW_ENTRY_STABILITY = "experimental";
-var SECTIONS2 = ["nav", "commands"];
+var SECTIONS2 = ["nav", "events", "commands"];
 function withEntries(section2, descriptions) {
   const entries = { ...section2 };
   for (const [id, description] of Object.entries(descriptions)) {
@@ -29354,47 +29544,6 @@ function addMessages(previous, path2, messages) {
   });
   return { next: `${JSON.stringify(merged, null, 2)}
 `, skipped };
-}
-
-// src/scaffold/templates/prisma-model.ts
-var WORD_BOUNDARY = /([a-z0-9])([A-Z])/g;
-var SIBILANT_ENDING = /(s|x|z|ch|sh)$/;
-var CONSONANT_Y_ENDING = /[^aeiou]y$/;
-function pluralPascal(model) {
-  if (SIBILANT_ENDING.test(model)) {
-    return `${model}es`;
-  }
-  if (CONSONANT_Y_ENDING.test(model)) {
-    return `${model.slice(0, -1)}ies`;
-  }
-  return `${model}s`;
-}
-function modelWords(model, separator) {
-  return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
-}
-function modelKebab(model) {
-  return modelWords(model, "-");
-}
-function snakePlural(model) {
-  return modelWords(pluralPascal(model), "_");
-}
-function relationFieldName(model) {
-  const plural2 = pluralPascal(model);
-  return `${plural2.charAt(0).toLowerCase()}${plural2.slice(1)}`;
-}
-function modelTemplate(input2) {
-  return `model ${input2.model} {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@index([organizationId])
-  @@map("${input2.table}")
-}
-`;
 }
 
 // src/scaffold/kinds/data-access.ts
@@ -29507,11 +29656,41 @@ async function resolveModel(facts, request, distribution) {
     problem: `Model ${name} has required columns: ${required2.join(", ")}. Use --kind custom, or write the command by hand`
   };
 }
+function eventDescription(feature, model, name) {
+  const subject = name.slice(feature.length + 1);
+  return displayName2(
+    model === null || subject.includes("-") ? subject : `${modelKebab(model)}-${subject}`
+  );
+}
+async function planEvent(facts, request, model) {
+  const { feature, kind } = request;
+  const name = commandEventName({ feature, kind, model, event: request.event });
+  if (name === null) {
+    return null;
+  }
+  const nameProblem = eventNameProblem(feature, name);
+  if (nameProblem !== null) {
+    return { problem: nameProblem };
+  }
+  const path2 = `src/features/${feature}/events.ts`;
+  const previous = await readOptional3(facts.projectDir, path2);
+  const schema = addEventSchema(previous, {
+    path: path2,
+    name,
+    fields: model === null ? {} : { [eventIdField(model)]: "z.string()" }
+  });
+  return "problem" in schema ? schema : {
+    name,
+    description: eventDescription(feature, model, name),
+    path: path2,
+    change: fileChange(path2, previous, schema.next)
+  };
+}
 function commandsRefusal(modulePath, problem) {
   return `Cannot edit commands in ${modulePath}; ${problem}`;
 }
 function problemOf(result) {
-  return "problem" in result ? String(result.problem) : null;
+  return result !== null && "problem" in result ? String(result.problem) : null;
 }
 async function localeChanges(facts, featureDir, messages) {
   const changes = [];
@@ -29532,12 +29711,13 @@ async function localeChanges(facts, featureDir, messages) {
 }
 var commandKind = {
   name: "command",
-  usage: "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]",
+  usage: "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
   positionals: ["feature", "name"],
   options: {
     kind: { type: "string", default: "create" },
     model: { type: "string" },
-    permission: { type: "string" }
+    permission: { type: "string" },
+    event: { type: "string" }
   },
   async plan({ facts, positionals, values, distribution }) {
     const [feature, name] = positionals;
@@ -29555,7 +29735,8 @@ var commandKind = {
       name,
       kind,
       model: values.model,
-      permission: values.permission
+      permission: values.permission,
+      event: values.event
     };
     const key = `${feature}.${name}`;
     const featureDir = `src/features/${feature}`;
@@ -29567,15 +29748,17 @@ var commandKind = {
       };
     }
     const resolved = await resolveModel(facts, request, distribution);
+    const event = "problem" in resolved ? null : await planEvent(facts, request, resolved.model);
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem(request, moduleSource, modulePath);
-    if ("problem" in resolved || "problem" in moduleEdit || permission !== null) {
+    if ("problem" in resolved || "problem" in moduleEdit || event !== null && "problem" in event || permission !== null) {
       const moduleProblem = problemOf(moduleEdit);
       return {
         refused: [
           permission,
           problemOf(resolved),
-          moduleProblem === null ? null : commandsRefusal(modulePath, moduleProblem)
+          moduleProblem === null ? null : commandsRefusal(modulePath, moduleProblem),
+          problemOf(event)
         ].filter((problem) => problem !== null)
       };
     }
@@ -29602,7 +29785,8 @@ var commandKind = {
           name,
           kind: request.kind,
           model,
-          permission: request.permission ?? null
+          permission: request.permission ?? null,
+          event: event?.name ?? null
         })
       ),
       fileChange(
@@ -29613,12 +29797,14 @@ var commandKind = {
           withId: request.kind === "update" || request.kind === "delete"
         })
       ),
+      ...event === null ? [] : [event.change],
       fileChange(modulePath, moduleSource, moduleEdit.next),
       fileChange(
         catalogPath,
         previousCatalog,
         addCatalogEntries(previousCatalog, {
           feature,
+          ...event === null ? {} : { events: { [event.name]: event.description } },
           commands: { [key]: displayName2(name) }
         })
       ),
@@ -29630,7 +29816,12 @@ var commandKind = {
       problems: [],
       skipped: locales2.skipped,
       toTranslate: locales2.toTranslate,
-      nextSteps: ["npm run verify"],
+      nextSteps: [
+        ...event === null ? [] : [
+          `Add the fields a subscriber needs to ${event.name} in ${event.path}`
+        ],
+        "npm run verify"
+      ],
       tests: [
         isolationTestHint(feature, exportName),
         {

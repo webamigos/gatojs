@@ -16,6 +16,10 @@ export function modelWords(model: string, separator: string): string {
   return model.replace(WORD_BOUNDARY, `$1${separator}$2`).toLowerCase();
 }
 
+export function modelCamel(model: string): string {
+  return `${model.charAt(0).toLowerCase()}${model.slice(1)}`;
+}
+
 export function modelKebab(model: string): string {
   return modelWords(model, "-");
 }
@@ -25,8 +29,7 @@ export function snakePlural(model: string): string {
 }
 
 export function relationFieldName(model: string): string {
-  const plural = pluralPascal(model);
-  return `${plural.charAt(0).toLowerCase()}${plural.slice(1)}`;
+  return modelCamel(pluralPascal(model));
 }
 
 export function modelTemplate(input: { model: string; table: string }): string {

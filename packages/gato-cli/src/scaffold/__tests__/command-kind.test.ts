@@ -26,6 +26,7 @@ const CREATE_PATH = `${COMMANDS_DIR}/create-note-command.ts`;
 const SCHEMAS_PATH = "src/features/notes/contracts/notes.schemas.ts";
 const MODULE_PATH = "src/features/notes/module.ts";
 const CATALOG_PATH = "src/features/notes/extension-points.json";
+const EVENTS_PATH = "src/features/notes/events.ts";
 const EN_PATH = "src/features/notes/i18n/en.json";
 const PL_PATH = "src/features/notes/i18n/pl.json";
 
@@ -64,6 +65,12 @@ const CATALOG_AFTER_CREATE = `{
     "notes.home": {
       "stability": "experimental",
       "description": "Notes link in the sidebar"
+    }
+  },
+  "events": {
+    "notes.created": {
+      "stability": "experimental",
+      "description": "Note created"
     }
   },
   "commands": {
@@ -153,7 +160,7 @@ describe("gato new command: create (the default kind)", () => {
     );
   });
 
-  it("adds an experimental catalogue entry for the command", async () => {
+  it("adds experimental catalogue entries for the command and its event", async () => {
     await run(["command", "notes", "create-note"]);
     expect(await read(CATALOG_PATH)).toBe(CATALOG_AFTER_CREATE);
   });
@@ -171,7 +178,11 @@ describe("gato new command: create (the default kind)", () => {
       "create-note",
     ]);
     expect(outcome.exitCode).toBe(0);
-    expect([...report.created].sort()).toEqual([SCHEMAS_PATH, CREATE_PATH]);
+    expect([...report.created].sort()).toEqual([
+      SCHEMAS_PATH,
+      EVENTS_PATH,
+      CREATE_PATH,
+    ]);
     expect([...report.updated].sort()).toEqual([
       CATALOG_PATH,
       EN_PATH,
@@ -200,7 +211,10 @@ describe("gato new command: create (the default kind)", () => {
         subjects: ["createNoteCommand"],
       },
     ]);
-    expect(report.nextSteps).toEqual(["npm run verify"]);
+    expect(report.nextSteps).toEqual([
+      "Add the fields a subscriber needs to notes.created in src/features/notes/events.ts",
+      "npm run verify",
+    ]);
     expect(report.skipped).toEqual([]);
   });
 
@@ -220,6 +234,7 @@ describe("gato new command: create (the default kind)", () => {
     expect(runGenerate).not.toHaveBeenCalled();
     expect(report.nextSteps).toEqual([
       "npm run gato -- generate",
+      "Add the fields a subscriber needs to notes.created in src/features/notes/events.ts",
       "npm run verify",
     ]);
   });
@@ -633,6 +648,10 @@ describe("gato new command: refusals", () => {
     runGenerate.mockClear();
     await expectRefusal(
       ["command", "notes", "create-note"],
+      "Event notes.created is already declared in src/features/notes/events.ts; pass --event <name>",
+    );
+    await expectRefusal(
+      ["command", "notes", "create-note", "--event", "notes.draft-started"],
       `File exists: ${CREATE_PATH}`,
     );
     expect(await read(MODULE_PATH)).toBe(moduleAfterFirst);
@@ -695,13 +714,13 @@ describe("gato new command: refusals", () => {
 describe("usage of new command", () => {
   it("the bundle distribution lists the command kind with its options", () => {
     expect(usage("bundle")).toContain(
-      "npm run gato -- new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]",
+      "npm run gato -- new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
     );
   });
 
   it("the npm distribution lists the command kind with gato", () => {
     expect(usage("npm")).toContain(
-      "gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>]",
+      "gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
     );
   });
 

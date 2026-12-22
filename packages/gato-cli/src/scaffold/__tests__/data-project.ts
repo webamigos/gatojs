@@ -175,11 +175,13 @@ const createNote = defineCommand({
   failureCode: "notes.create-note-failed",
   deniedCode: "notes.create-note-denied",
   invalidInputCode: () => "notes.create-note-invalid",
-  run: async (_input, context): Promise<CreateNoteResult> => {
+  events: ["notes.created"],
+  run: async (_input, context, emit): Promise<CreateNoteResult> => {
     const created = await prisma.note.create({
       data: { organizationId: context.organizationId },
       select: { id: true },
     });
+    emit("notes.created", { noteId: created.id });
     return { success: true, data: created };
   },
 });
@@ -211,11 +213,13 @@ const createNote = defineCommand({
   failureCode: "notes.create-note-failed",
   deniedCode: "notes.create-note-denied",
   invalidInputCode: () => "notes.create-note-invalid",
-  run: async (_input, context): Promise<CreateNoteResult> => {
+  events: ["notes.created"],
+  run: async (_input, context, emit): Promise<CreateNoteResult> => {
     const created = await prisma.note.create({
       data: { organizationId: context.organizationId },
       select: { id: true },
     });
+    emit("notes.created", { noteId: created.id });
     return { success: true, data: created };
   },
 });
@@ -247,7 +251,8 @@ const updateNote = defineCommand({
   failureCode: "notes.update-note-failed",
   deniedCode: "notes.update-note-denied",
   invalidInputCode: () => "notes.update-note-invalid",
-  run: async ({ id }, context): Promise<UpdateNoteResult> => {
+  events: ["notes.updated"],
+  run: async ({ id }, context, emit): Promise<UpdateNoteResult> => {
     const { count } = await prisma.note.updateMany({
       where: { id, organizationId: context.organizationId },
       data: { updatedAt: new Date() },
@@ -255,6 +260,7 @@ const updateNote = defineCommand({
     if (count === 0) {
       return failure("notes.update-note-not-found");
     }
+    emit("notes.updated", { noteId: id });
     return { success: true, data: { id } };
   },
 });
@@ -286,13 +292,15 @@ const deleteNote = defineCommand({
   failureCode: "notes.delete-note-failed",
   deniedCode: "notes.delete-note-denied",
   invalidInputCode: () => "notes.delete-note-invalid",
-  run: async ({ id }, context): Promise<DeleteNoteResult> => {
+  events: ["notes.deleted"],
+  run: async ({ id }, context, emit): Promise<DeleteNoteResult> => {
     const { count } = await prisma.note.deleteMany({
       where: { id, organizationId: context.organizationId },
     });
     if (count === 0) {
       return failure("notes.delete-note-not-found");
     }
+    emit("notes.deleted", { noteId: id });
     return { success: true, data: null };
   },
 });
@@ -330,6 +338,38 @@ export async function archiveNotesCommand(
   confirmation?: unknown,
 ): Promise<ArchiveNotesResult> {
   return runCommand(archiveNotes, input, confirmation);
+}
+`;
+
+export const REMIND_NOTES_COMMAND = `"use server";
+
+import { defineCommand } from "@/shared/lib/commands/define-command";
+import { runCommand } from "@/shared/lib/commands/run-command";
+import type { OperationResult } from "@/shared/types/common";
+import { remindNotesSchema } from "../../contracts/notes.schemas";
+
+type RemindNotesResult = OperationResult<null>;
+
+const remindNotes = defineCommand({
+  key: "notes.remind-notes",
+  module: "notes",
+  access: "module",
+  input: remindNotesSchema,
+  failureCode: "notes.remind-notes-failed",
+  deniedCode: "notes.remind-notes-denied",
+  invalidInputCode: () => "notes.remind-notes-invalid",
+  events: ["notes.reminder-sent"],
+  run: async (_input, _context, emit): Promise<RemindNotesResult> => {
+    emit("notes.reminder-sent", {});
+    return { success: true, data: null };
+  },
+});
+
+export async function remindNotesCommand(
+  input: unknown,
+  confirmation?: unknown,
+): Promise<RemindNotesResult> {
+  return runCommand(remindNotes, input, confirmation);
 }
 `;
 

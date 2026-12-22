@@ -1,4 +1,4 @@
-import { firstFitting, indented } from "./templates/print-width.js";
+import { arrayProperty } from "./templates/print-width.js";
 
 const ROUTE_PREFIXES_ARRAY = /^[ \t]*routePrefixes:[ \t]*\[([^\]]*)\]/m;
 const STRING_LITERAL = /^"([^"\\]*)"$/;
@@ -28,16 +28,6 @@ const PERMISSIONS_START = /^ {2}permissions: (.*)$/m;
 const PERMISSIONS_END = "  },";
 const PERMISSION_KEY = /^ {4}"([^"]+)":/;
 
-function commandsProperty(items: readonly string[]): string {
-  return firstFitting(
-    [`  commands: [${items.join(", ")}],`],
-    `  commands: [\n${indented(
-      items.map((item) => `${item},`),
-      "    ",
-    )}\n  ],`,
-  );
-}
-
 export function commandKeyProblem(key: string): string {
   return `add "${key}" to its commands array by hand`;
 }
@@ -63,7 +53,10 @@ export function addCommandKey(
     return { next: source };
   }
   return {
-    next: source.replace(match[0], commandsProperty([...items, quoted])),
+    next: source.replace(
+      match[0],
+      arrayProperty("commands", [...items, quoted]),
+    ),
   };
 }
 
