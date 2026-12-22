@@ -10,11 +10,15 @@ export interface ResolvedSchema {
   schema: JsonObject;
 }
 
-type Structure = "object" | "array" | "tuple" | "intersection";
+export interface SchemaPart {
+  suffix: string;
+  isRequired?: boolean;
+  node: SchemaNode;
+}
 
 export interface Variant {
   type: string | undefined;
-  structure: Structure | undefined;
+  parts: readonly SchemaPart[];
   values: readonly string[] | undefined;
   root: JsonObject;
   schema: JsonObject;
@@ -69,7 +73,7 @@ export function isDeprecated(node: SchemaNode): boolean {
 function allowsNothing(value: unknown, { not }: JsonObject): boolean {
   return (
     value === false ||
-    (typeof not === "object" && not !== null && Object.keys(not).length === 0)
+    (not !== undefined && Object.keys(asObject(not)).length === 0)
   );
 }
 
@@ -100,18 +104,31 @@ function typesOf(
 }
 
 function shapeOf(
-  { prefixItems, allOf }: JsonObject,
+  root: JsonObject,
+  { prefixItems, items, minItems, allOf }: JsonObject,
   type: Variant["type"],
-): Pick<Variant, "type" | "structure"> {
-  if (type === "array" && Array.isArray(prefixItems)) {
-    return { type: `array of ${prefixItems.length}`, structure: "tuple" };
-  }
+): Pick<Variant, "type" | "parts"> {
   if (type === undefined && Array.isArray(allOf)) {
-    return { type: `all of ${allOf.length}`, structure: "intersection" };
+    return {
+      type: `all of ${allOf.length}`,
+      parts: allOf.map((value) => ({ suffix: "", node: { root, value } })),
+    };
   }
+  if (type !== "array") {
+    return { type, parts: [] };
+  }
+  const otherItems = { suffix: "[]", node: { root, value: items } };
+  if (!Array.isArray(prefixItems)) {
+    return { type, parts: [otherItems] };
+  }
+  const listedItems = prefixItems.map((value, index) => ({
+    suffix: `[${index}]`,
+    isRequired: index < Number(minItems ?? 0),
+    node: { root, value },
+  }));
   return {
-    type,
-    structure: type === "object" || type === "array" ? type : undefined,
+    type: `array of ${prefixItems.length}`,
+    parts: [...listedItems, otherItems],
   };
 }
 
@@ -132,7 +149,7 @@ function variantsWithin(
   }
   const values = allowedValues(schema);
   return typesOf(schema, values).map((type) => ({
-    ...shapeOf(schema, type),
+    ...shapeOf(root, schema, type),
     values: values
       ?.filter(
         (allowed) =>
@@ -150,10 +167,10 @@ export function variantsOf(node: SchemaNode): Variant[] {
 }
 
 function listedKeys(node: SchemaNode): readonly string[] | undefined {
-  const variants = variantsOf(node);
-  return variants.every(({ values }) => values !== undefined)
-    ? variants.flatMap(({ values }) =>
-        (values ?? []).map((value) => String(JSON.parse(value))),
+  const listed = variantsOf(node).map(({ values }) => values);
+  return listed.every((values) => values !== undefined)
+    ? listed.flatMap((values) =>
+        values.map((value) => String(JSON.parse(value))),
       )
     : undefined;
 }

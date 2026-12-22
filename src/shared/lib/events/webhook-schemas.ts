@@ -83,6 +83,10 @@ function haveSameTypes(
   );
 }
 
+function isStructured({ type, parts }: Variant): boolean {
+  return type === "object" || parts.length > 0;
+}
+
 function gainsStructuredVariant(
   previous: readonly Variant[],
   current: readonly Variant[],
@@ -90,9 +94,9 @@ function gainsStructuredVariant(
   const countOf = (variants: readonly Variant[], structuredType: unknown) =>
     variants.filter(({ type }) => type === structuredType).length;
   return current.some(
-    ({ type, structure }) =>
-      structure !== undefined &&
-      countOf(current, type) > countOf(previous, type),
+    (variant) =>
+      isStructured(variant) &&
+      countOf(current, variant.type) > countOf(previous, variant.type),
   );
 }
 
@@ -113,8 +117,8 @@ function losesValue(
 }
 
 function requirednessChange(
-  wasRequired: boolean,
-  isRequired: boolean,
+  wasRequired: boolean | undefined,
+  isRequired: boolean | undefined,
 ): BreakingChangeKind | undefined {
   if (wasRequired === isRequired) {
     return undefined;
@@ -122,16 +126,12 @@ function requirednessChange(
   return isRequired ? "became-required" : "became-optional";
 }
 
-function arrayOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
 function acceptsAnyType(variants: readonly Variant[]): boolean {
   return variants.some(({ type }) => type === undefined);
 }
 
 class PayloadComparison {
-  private readonly open: ComparedPair[] = [];
+  private readonly open = new Set<ComparedPair>();
 
   schemas(
     path: string,
@@ -142,7 +142,7 @@ class PayloadComparison {
       previous: resolveSchema(previous).target,
       current: resolveSchema(current).target,
     };
-    const isRepeated = this.open.some(
+    const isRepeated = [...this.open].some(
       (compared) =>
         compared.previous === pair.previous &&
         compared.current === pair.current,
@@ -150,9 +150,9 @@ class PayloadComparison {
     if (isRepeated) {
       return [];
     }
-    this.open.push(pair);
+    this.open.add(pair);
     const changes = this.resolvedSchemas(path, previous, current);
-    this.open.pop();
+    this.open.delete(pair);
     return changes;
   }
 
@@ -209,76 +209,31 @@ class PayloadComparison {
     previous: Variant,
     current: Variant,
   ): SchemaChange[] {
-    switch (previous.structure) {
-      case "object":
-        return this.objects(path, previous, current);
-      case "array":
-        return this.items(path, previous, current);
-      case "tuple":
-        return this.tuples(path, previous, current);
-      case "intersection":
-        return this.members("allOf", () => path, previous, current);
-      case undefined:
-        return [];
-    }
+    return previous.type === "object"
+      ? this.objects(path, previous, current)
+      : this.parts(path, previous, current);
   }
 
-  private items(
+  private parts(
     path: string,
     previous: Variant,
     current: Variant,
   ): SchemaChange[] {
-    return this.schemas(
-      `${path}[]`,
-      { root: previous.root, value: previous.schema.items },
-      { root: current.root, value: current.schema.items },
-    );
-  }
-
-  private members(
-    keyword: "allOf" | "prefixItems",
-    pathOf: (index: number) => string,
-    previous: Variant,
-    current: Variant,
-  ): SchemaChange[] {
-    const currentMembers = arrayOf(current.schema[keyword]);
-    return arrayOf(previous.schema[keyword]).flatMap((value, index) =>
-      this.schemas(
-        pathOf(index),
-        { root: previous.root, value },
-        { root: current.root, value: currentMembers[index] },
-      ),
-    );
-  }
-
-  private tuples(
-    path: string,
-    previous: Variant,
-    current: Variant,
-  ): SchemaChange[] {
-    const pathOf = (index: number) => `${path}[${index}]`;
-    const isRequired = ({ schema }: Variant, index: number) =>
-      index < Number(schema.minItems ?? 0);
-    const requiredness = arrayOf(previous.schema.prefixItems).flatMap(
-      (value, index): SchemaChange[] => {
-        const change = requirednessChange(
-          isRequired(previous, index),
-          isRequired(current, index),
-        );
-        const previouslyDeprecated = isDeprecated({
-          root: previous.root,
-          value,
-        });
-        return change === undefined
-          ? []
-          : [{ path: pathOf(index), change, previouslyDeprecated }];
-      },
-    );
-    return [
-      ...requiredness,
-      ...this.members("prefixItems", pathOf, previous, current),
-      ...this.items(path, previous, current),
-    ];
+    return previous.parts.flatMap((part, index): SchemaChange[] => {
+      const currentPart = current.parts[index];
+      const at = {
+        path: `${path}${part.suffix}`,
+        previouslyDeprecated: isDeprecated(part.node),
+      };
+      const change = requirednessChange(
+        part.isRequired,
+        currentPart.isRequired,
+      );
+      return [
+        ...(change === undefined ? [] : [{ ...at, change }]),
+        ...this.schemas(at.path, part.node, currentPart.node),
+      ];
+    });
   }
 
   private objects(
