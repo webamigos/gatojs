@@ -116,14 +116,77 @@ describe("isBlockedAddress: IPv6 ranges", () => {
     ["before fc00::/7", "fbff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after fc00::/7", "fe00::"],
     ["before fe80::/10", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
-    ["before ff00::/8", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["before 2001:db8::/32", "2001:db7:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after 2001:db8::/32", "2001:db9::"],
     ["before 100::/64", "ff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
     ["after 100::/64", "100:0:0:1::"],
+    ["before 2001::/32", "2000:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 2001::/32", "2001:1::"],
+    ["before 2002::/16", "2001:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 2002::/16", "2003::"],
+    ["before 64:ff9b:1::/48", "64:ff9b:0:ffff:ffff:ffff:ffff:ffff"],
+    ["after 64:ff9b:1::/48", "64:ff9b:2::"],
+    ["before ::ffff:0:0:0/96", "::fffe:ffff:ffff:ffff"],
+    ["after ::ffff:0:0:0/96", "::ffff:1:0:0"],
   ])("%s, %s is allowed", (_position, address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });
+});
+
+describe("isBlockedAddress: always blocked", () => {
+  it.each([
+    ["AWS metadata over IPv6", "fd00:ec2::254"],
+    ["AWS metadata over IPv6 in uppercase", "FD00:EC2::254"],
+    ["AWS metadata over IPv6 in full", "fd00:0ec2:0:0:0:0:0:0254"],
+    ["Alibaba metadata", "100.100.100.200"],
+    ["mapped Alibaba metadata", "::ffff:100.100.100.200"],
+    ["mapped Alibaba metadata in hex", "::ffff:6464:64c8"],
+    ["NAT64 Alibaba metadata", "64:ff9b::6464:64c8"],
+    ["compatible Alibaba metadata", "::6464:64c8"],
+    ["Azure platform address", "168.63.129.16"],
+    ["mapped Azure platform address", "::ffff:168.63.129.16"],
+    ["NAT64 Azure platform address", "64:ff9b::a83f:8110"],
+    ["first of site-local fec0::/10", "fec0::"],
+    ["last of site-local fec0::/10", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["first of local NAT64 64:ff9b:1::/48", "64:ff9b:1::"],
+    ["local NAT64 with a public IPv4", "64:ff9b:1::5db8:d70e"],
+    [
+      "last of local NAT64 64:ff9b:1::/48",
+      "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
+    ],
+    ["first of 6to4 2002::/16", "2002::"],
+    ["6to4 with a public IPv4", "2002:5db8:d70e::1"],
+    ["last of 6to4 2002::/16", "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["first of Teredo 2001::/32", "2001::"],
+    ["last of Teredo 2001::/32", "2001:0:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["first of translated ::ffff:0:0:0/96", "::ffff:0:0:0"],
+    ["translated with a public IPv4", "::ffff:0:5db8:d70e"],
+    ["last of translated ::ffff:0:0:0/96", "::ffff:0:ffff:ffff"],
+  ])("%s, %s, with and without private networks", (_range, address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+    expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ["next to Alibaba metadata", "100.100.100.199"],
+    ["next to Alibaba metadata", "100.100.100.201"],
+    ["next to AWS metadata over IPv6", "fd00:ec2::253"],
+    ["next to AWS metadata over IPv6", "fd00:ec2::255"],
+  ])("%s, %s stays a liftable private address", (_position, address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+    expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+      false,
+    );
+  });
+
+  it.each([["168.63.129.15"], ["168.63.129.17"]])(
+    "%s, next to the Azure platform address, is allowed",
+    (address) => {
+      expect(isBlockedAddress(address)).toBe(false);
+    },
+  );
 });
 
 describe("isBlockedAddress: IPv4 embedded in IPv6", () => {

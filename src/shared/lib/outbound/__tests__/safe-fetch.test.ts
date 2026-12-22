@@ -167,6 +167,7 @@ describe("safeFetch: the URL check comes first", () => {
     await flush();
 
     expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "blocked-address");
     expect(lookup).not.toHaveBeenCalled();
     expect(requests).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
@@ -246,6 +247,42 @@ describe("safeFetch: DNS answers", () => {
     expect(requests).toHaveLength(0);
   });
 
+  it.each([
+    [{ address: "fd00:ec2::254", family: 6 }],
+    [{ address: "100.100.100.200", family: 4 }],
+    [{ address: "168.63.129.16", family: 4 }],
+  ])("allowPrivateNetworks refuses the cloud address %o", async (answer) => {
+    const { outcome, requests } = send({
+      policy: { allowPrivateNetworks: true },
+      lookup: lookupReturning(answer),
+    });
+    await flush();
+
+    expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "blocked-address");
+    expect(requests).toHaveLength(0);
+  });
+
+  it("an IPv6 literal is resolved without its brackets", async () => {
+    const lookup = lookupReturning();
+    lookup.mockImplementation(async (hostname) => {
+      if (hostname !== "2606:4700::1111") {
+        throw new Error("getaddrinfo ENOTFOUND");
+      }
+      return [PUBLIC_V6];
+    });
+    const { outcome, connectedAddresses } = send({
+      url: "https://[2606:4700::1111]/in",
+      lookup,
+      server: { status: 204 },
+    });
+    await flush();
+
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.value?.status).toBe(204);
+    expect(connectedAddresses).toEqual(["2606:4700::1111"]);
+  });
+
   it("an allow list entry does not lift the address check", async () => {
     const { outcome, requests } = send({
       policy: { allowedHosts: ["hooks.example.com"] },
@@ -263,6 +300,7 @@ describe("safeFetch: DNS answers", () => {
     await flush();
 
     expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "dns");
     expect(requests).toHaveLength(0);
   });
 
@@ -435,6 +473,26 @@ describe("safeFetch: connection errors", () => {
   });
 });
 
+describe("safeFetch: connection lost in the body", () => {
+  it.each<[string, FakeServer]>([
+    [
+      "a reset after the first bytes",
+      { body: ["part"], failure: { phase: "body", code: "ECONNRESET" } },
+    ],
+    [
+      "an end before the announced length",
+      { body: ["part"], headers: { "Content-Length": "100" } },
+    ],
+  ])("%s has the code connect", async (_case, server) => {
+    const { outcome } = send({ server });
+    await flush();
+
+    expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "connect");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("safeFetch: connect timeout", () => {
   it("a host that does not accept the connection fails at 5,000 ms", async () => {
     const { outcome, sockets } = send({ server: { neverConnects: true } });
@@ -443,9 +501,7 @@ describe("safeFetch: connect timeout", () => {
     await advance(1);
 
     expectFailure(outcome);
-    expect(["connect", "timeout"]).toContain(
-      (outcome.error as SafeFetchError).code,
-    );
+    expect(outcome.error).toHaveProperty("code", "connect");
     expect(sockets).toHaveLength(1);
     expect(sockets[0].destroyed).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
@@ -519,13 +575,47 @@ describe("safeFetch: total timeout", () => {
     expect(outcome.error).toHaveProperty("code", "timeout");
   });
 
-  it("a DNS lookup that never answers fails by 15,000 ms without a request", async () => {
+  it("a DNS answer after 6,000 ms is not cut off by the connect timeout", async () => {
+    const lookup = lookupReturning();
+    lookup.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve([PUBLIC_V4]), 6_000);
+        }),
+    );
+    const { outcome } = send({ lookup, server: { status: 204 } });
+    await advance(6_000);
+
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.value?.status).toBe(204);
+  });
+
+  it("a DNS answer after the timeout starts no request", async () => {
+    const lookup = lookupReturning();
+    lookup.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve([PUBLIC_V4]), 16_000);
+        }),
+    );
+    const { outcome, requests } = send({ lookup });
+    await advance(16_000);
+
+    expectFailure(outcome);
+    expect(requests).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a DNS lookup that never answers fails at 15,000 ms without a request", async () => {
     const lookup = lookupReturning();
     lookup.mockImplementation(() => new Promise(() => undefined));
     const { outcome, requests } = send({ lookup });
-    await advance(15_000);
+    await advance(14_999);
+    expect(outcome.settled).toBe(false);
+    await advance(1);
 
     expectFailure(outcome);
+    expect(outcome.error).toHaveProperty("code", "timeout");
     expect(requests).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -623,25 +713,65 @@ describe("safeFetch: signal", () => {
     });
     await advance(1_000);
     expect(outcome.settled).toBe(false);
-    controller.abort();
+    const reason = new Error("worker shutdown");
+    controller.abort(reason);
     await flush();
 
     expect(outcome.settled).toBe(true);
-    expect(outcome.error).toBeInstanceOf(Error);
+    expect(outcome.error).toBe(reason);
     expect(sockets).toHaveLength(1);
     expect(sockets[0].destroyed).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("a signal aborted beforehand rejects without connecting", async () => {
+    const reason = new Error("worker shutdown");
     const { outcome, connectedAddresses } = send({
-      signal: AbortSignal.abort(),
+      signal: AbortSignal.abort(reason),
     });
     await flush();
 
     expect(outcome.settled).toBe(true);
-    expect(outcome.error).toBeInstanceOf(Error);
+    expect(outcome.error).toBe(reason);
     expect(connectedAddresses).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("an abort during the DNS lookup rejects and starts no request", async () => {
+    const reason = new Error("worker shutdown");
+    const controller = new AbortController();
+    const lookup = lookupReturning();
+    lookup.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve([PUBLIC_V4]), 2_000);
+        }),
+    );
+    const { outcome, requests } = send({ lookup, signal: controller.signal });
+    await advance(1_000);
+    controller.abort(reason);
+    await flush();
+    expect(outcome.error).toBe(reason);
+    await advance(1_000);
+
+    expect(requests).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("an abort in the middle of the body rejects with its reason", async () => {
+    const reason = new Error("worker shutdown");
+    const controller = new AbortController();
+    const { outcome, sockets } = send({
+      signal: controller.signal,
+      server: { body: ["part"], neverEnds: true },
+    });
+    await flush();
+    expect(outcome.settled).toBe(false);
+    controller.abort(reason);
+    await flush();
+
+    expect(outcome.error).toBe(reason);
+    expect(sockets[0].destroyed).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

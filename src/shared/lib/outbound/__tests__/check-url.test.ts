@@ -22,6 +22,7 @@ describe("checkOutboundUrl: accepted", () => {
   it.each([
     ["a public IPv4 literal", "https://93.184.215.14/x"],
     ["a public IPv6 literal", "https://[2606:4700::1111]/x"],
+    ["a public name with a trailing dot", "https://hooks.example.com./x"],
     [
       "localhost as a label of a public name",
       "https://localhost.example.com/x",
@@ -136,10 +137,11 @@ describe("checkOutboundUrl: credentials and fragment", () => {
     expect(checkOutboundUrl(url, {}).ok).toBe(false);
   });
 
-  it("a fragment is refused", () => {
-    expect(checkOutboundUrl("https://hooks.example.com/in#part", {}).ok).toBe(
-      false,
-    );
+  it("a fragment is an invalid URL", () => {
+    expect(checkOutboundUrl("https://hooks.example.com/in#part", {})).toEqual({
+      ok: false,
+      problem: "invalid-url",
+    });
   });
 });
 
@@ -237,6 +239,30 @@ describe("checkOutboundUrl: IP literals", () => {
     ).toEqual({ ok: false, problem: "host" });
   });
 
+  it.each([
+    ["https://10.0.0.5/x"],
+    ["https://172.16.0.1/x"],
+    ["https://192.168.0.1/x"],
+    ["https://100.64.0.1/x"],
+    ["https://[fd00::1]/x"],
+  ])("allowPrivateNetworks accepts the private literal %s", (url) => {
+    expect(checkOutboundUrl(url, { allowPrivateNetworks: true }).ok).toBe(true);
+  });
+
+  it.each([
+    ["https://[fd00:ec2::254]/x"],
+    ["https://100.100.100.200/x"],
+    ["https://168.63.129.16/x"],
+    ["https://[::ffff:100.100.100.200]/x"],
+    ["https://[fec0::1]/x"],
+  ])("%s is refused, also with allowPrivateNetworks", (url) => {
+    expect(checkOutboundUrl(url, {})).toEqual({ ok: false, problem: "host" });
+    expect(checkOutboundUrl(url, { allowPrivateNetworks: true })).toEqual({
+      ok: false,
+      problem: "host",
+    });
+  });
+
   it("allowHttp alone keeps a private literal refused", () => {
     expect(checkOutboundUrl("http://10.0.0.5/x", { allowHttp: true })).toEqual({
       ok: false,
@@ -259,6 +285,8 @@ describe("checkOutboundUrl: ports", () => {
   it.each([
     ["https://hooks.example.com:443/x"],
     ["https://hooks.example.com:1024/x"],
+    ["https://hooks.example.com:8079/x"],
+    ["https://hooks.example.com:8081/x"],
     ["https://hooks.example.com:8443/x"],
     ["https://hooks.example.com:65535/x"],
   ])("%s is accepted", (url) => {
@@ -272,14 +300,19 @@ describe("checkOutboundUrl: ports", () => {
     ["https://hooks.example.com:442/x"],
     ["https://hooks.example.com:444/x"],
     ["https://hooks.example.com:1023/x"],
+    ["https://hooks.example.com:8080/x"],
   ])("%s is refused", (url) => {
     expect(checkOutboundUrl(url, {})).toEqual({ ok: false, problem: "port" });
   });
 
-  it("https on port 80 stays refused with allowHttp", () => {
-    expect(
-      checkOutboundUrl("https://hooks.example.com:80/x", { allowHttp: true }),
-    ).toEqual({ ok: false, problem: "port" });
+  it.each([
+    ["https://hooks.example.com:80/x"],
+    ["https://hooks.example.com:8080/x"],
+  ])("%s stays refused with allowHttp", (url) => {
+    expect(checkOutboundUrl(url, { allowHttp: true })).toEqual({
+      ok: false,
+      problem: "port",
+    });
   });
 
   it.each([
@@ -308,12 +341,17 @@ describe("checkOutboundUrl: allowedHosts", () => {
     ["*.partner.example", "https://A.PARTNER.EXAMPLE/x"],
     ["hooks.example.com", "https://hooks.example.com/x"],
     ["hooks.example.com", "https://hooks.example.com:8443/x"],
+    ["*.partner.example", "https://a.b.partner.example/x"],
+    ["*.partner.example", "https://a.b.c.partner.example/x"],
+    ["*.partner.example", "https://a.partner.example./x"],
+    ["hooks.example.com", "https://hooks.example.com./x"],
   ])("%s matches %s", (entry, url) => {
     expect(checkOutboundUrl(url, { allowedHosts: [entry] }).ok).toBe(true);
   });
 
   it.each([
     ["*.partner.example", "https://partner.example/x"],
+    ["*.partner.example", "https://partner.example./x"],
     ["*.partner.example", "https://evilpartner.example/x"],
     ["*.partner.example", "https://a.evilpartner.example/x"],
     ["*.partner.example", "https://a.partner-example/x"],

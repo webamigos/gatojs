@@ -50,6 +50,14 @@ describe("securityProblems: outbound allowed hosts", () => {
     [".example.com"],
     ["example..com"],
     ["*..example.com"],
+    ["localhost"],
+    ["intranet"],
+    ["10.0.0.5"],
+    ["93.184.215.14"],
+    ["2130706433"],
+    ["::1"],
+    ["2606:4700::1111"],
+    ["[2606:4700::1111]"],
   ])("%j is rejected", (host) => {
     expect(securityProblems(withAllowedHosts([host]))).toEqual([
       "security.outbound.allowedHosts[0]: use a host name such as example.com or *.example.com",

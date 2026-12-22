@@ -29,7 +29,10 @@ export interface FakeServer {
   tls?: boolean;
   neverConnects?: boolean;
   connectAfterMs?: number;
-  failure?: { phase: "connect" | "handshake" | "waiting"; code: string };
+  failure?: {
+    phase: "connect" | "handshake" | "waiting" | "body";
+    code: string;
+  };
   neverAnswers?: boolean;
   answerAfterMs?: number;
   status?: number;
@@ -160,6 +163,10 @@ function sendBody(socket: FakeSocket, server: FakeServer): void {
     if (chunk !== undefined) {
       socket.push(chunk);
       socket.later(server.chunkEveryMs ?? 0, next);
+      return;
+    }
+    if (server.failure?.phase === "body") {
+      fail(socket, server.failure.code);
       return;
     }
     if (server.neverEnds !== true) {

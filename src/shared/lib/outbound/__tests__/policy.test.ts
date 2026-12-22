@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
-import { outboundPolicy } from "../policy";
+import { outboundPolicy, outboundStartupWarning } from "../policy";
 
 describe("outboundPolicy: allowHttp", () => {
   it.each(["local", "test"] as const)("%s allows http", (targetEnv) => {
@@ -20,6 +20,22 @@ describe("outboundPolicy: allowHttp", () => {
     } as unknown as GatoConfig;
 
     expect(outboundPolicy(config, "production").allowHttp).toBe(false);
+  });
+});
+
+describe("outboundStartupWarning", () => {
+  it("warns when private networks are allowed", () => {
+    expect(outboundStartupWarning({ allowPrivateNetworks: true })).toBe(
+      "security.outbound.allowPrivateNetworks is on: webhooks can reach private network addresses",
+    );
+  });
+
+  it("is null for every other policy", () => {
+    expect(outboundStartupWarning({})).toBeNull();
+    expect(outboundStartupWarning({ allowPrivateNetworks: false })).toBeNull();
+    expect(
+      outboundStartupWarning({ allowHttp: true, allowedHosts: [] }),
+    ).toBeNull();
   });
 });
 
