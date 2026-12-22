@@ -72,6 +72,7 @@ export async function pruneWebhookLog(
   let deliveries = 0;
   let events = 0;
   for (const { id } of organizations) {
+    ctx.signal.throwIfAborted();
     await forgetExpiredSecrets(id, now);
     deliveries += await deleteInBatches(
       deleteOldDeliveries(id, cutoff),

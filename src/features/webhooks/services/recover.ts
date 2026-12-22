@@ -84,6 +84,9 @@ export async function recoverStalledDeliveries(
   for (const { id } of organizations) {
     requeued += await recoverOrganization(id, dueBefore, now, ctx);
   }
-  ctx.log.info("stalled webhook deliveries requeued", { requeued });
+  ctx.log.info("stalled webhook deliveries requeued", {
+    requeued,
+    organizations: organizations.length,
+  });
   return { requeued };
 }
