@@ -102,6 +102,71 @@ describe("webhook models on a real database", () => {
     expect((await logCounts(world.orgA.id)).deliveries).toBe(2);
   });
 
+  it("removing a user keeps the endpoints and deliveries they created, without a creator", async () => {
+    const { id: removedCreator } = await seedEndpoint(world.orgA.id, {
+      createdById: world.adam.id,
+    });
+    const { id: keptCreator } = await seedEndpoint(world.orgA.id, {
+      createdById: world.alice.id,
+    });
+    const delivery = {
+      organizationId: world.orgA.id,
+      endpointId: keptCreator,
+      status: "succeeded",
+      attempts: 1,
+    };
+    const { id: deliveryOfRemoved } = await prisma.webhookDelivery.create({
+      data: { ...delivery, sequence: 0, createdById: world.adam.id },
+      select: { id: true },
+    });
+    const { id: deliveryOfKept } = await prisma.webhookDelivery.create({
+      data: { ...delivery, sequence: 1, createdById: world.alice.id },
+      select: { id: true },
+    });
+
+    await prisma.user.delete({ where: { id: world.adam.id } });
+
+    expect(
+      await prisma.webhookEndpoint.findMany({
+        where: { organizationId: world.orgA.id },
+        select: { id: true, createdById: true },
+        orderBy: { id: "asc" },
+      }),
+    ).toEqual([
+      { id: removedCreator, createdById: null },
+      { id: keptCreator, createdById: world.alice.id },
+    ]);
+    expect(
+      await prisma.webhookDelivery.findMany({
+        where: { organizationId: world.orgA.id },
+        select: { id: true, createdById: true },
+        orderBy: { sequence: "asc" },
+      }),
+    ).toEqual([
+      { id: deliveryOfRemoved, createdById: null },
+      { id: deliveryOfKept, createdById: world.alice.id },
+    ]);
+  });
+
+  it("refuses an endpoint and a delivery of a creator who does not exist", async () => {
+    const nobody = "0190a000-0000-7000-8000-00000000dead";
+    const { id } = await seedEndpoint(world.orgA.id);
+
+    await expect(
+      seedEndpoint(world.orgA.id, { createdById: nobody }),
+    ).rejects.toMatchObject({ code: "P2003" });
+    await expect(
+      prisma.webhookDelivery.create({
+        data: {
+          organizationId: world.orgA.id,
+          endpointId: id,
+          sequence: 0,
+          createdById: nobody,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "P2003" });
+  });
+
   it("deleting an organization deletes its webhook rows and no other organization's", async () => {
     const endpointA = await seedEndpoint(world.orgA.id);
     await seedLog(world.orgA.id, endpointA.id);

@@ -141,6 +141,12 @@ describe("webhooks extension-points.json", () => {
     expect(catalog()[kind][key]?.stability).toBe("experimental");
   });
 
+  it("says that webhooks.manage covers reading as well", () => {
+    expect(catalog().permissions["webhooks.manage"]?.description).toMatch(
+      /\bread(ing)?\b/i,
+    );
+  });
+
   it("sets the webhook flag on no event", () => {
     expect(
       Object.entries(catalog().events)

@@ -45,6 +45,62 @@ describe("endpointUrlSchema", () => {
   });
 
   it.each([
+    [" https://HOOKS.example.com/in ", "https://hooks.example.com/in"],
+    ["https://hooks.example.com", "https://hooks.example.com/"],
+    ["\nhttps://hooks.example.com/in\r\n", "https://hooks.example.com/in"],
+    ["https://hooks.example.com/i\nn", "https://hooks.example.com/in"],
+    ["https://hooks.example.com/i\tn", "https://hooks.example.com/in"],
+    [
+      "https://hooks.example.com/\u202ein",
+      "https://hooks.example.com/%E2%80%AEin",
+    ],
+    ["https://hooks.example.com/\u0000in", "https://hooks.example.com/%00in"],
+    ["HTTPS:hooks.example.com", "https://hooks.example.com/"],
+    ["https://hooks.example.com:443/in", "https://hooks.example.com/in"],
+    ["https://hooks.example.com/a/../in", "https://hooks.example.com/in"],
+    ["https://hooks.example.com/IN", "https://hooks.example.com/IN"],
+    [
+      "https://\u017c\u00f3\u0142w.example.com/in",
+      "https://xn--w-uga1v8h.example.com/in",
+    ],
+  ])("turns %j into the parsed address %s", (typed, parsed) => {
+    expect(endpointUrlSchema(PRODUCTION).parse(typed)).toBe(parsed);
+  });
+
+  it.each([
+    ["a direction override in the host", "https://ho\u202eoks.example.com/in"],
+    [
+      "a direction override before the scheme",
+      "\u202ehttps://hooks.example.com/in",
+    ],
+    ["a NUL in the host", "https://ho\u0000oks.example.com/in"],
+    ["a space in the host", "https://ho oks.example.com/in"],
+    ["a loopback address written as one number", "https://2130706433/in"],
+    ["a line break hiding a private address", "https://10.0.\n0.5/in"],
+    [
+      "an address that parses to more than 2048 characters",
+      `https://hooks.example.com/${"\u017c".repeat(400)}`,
+    ],
+  ])("refuses %s as webhooks.invalid-url", (_label, url) => {
+    const result = endpointUrlSchema(PRODUCTION).safeParse(url);
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "webhooks.invalid-url",
+    ]);
+  });
+
+  test.prop([fc.string({ unit: "binary" })])(
+    "accepts its own result again without a change",
+    (path) => {
+      const schema = endpointUrlSchema(PRODUCTION);
+      const first = schema.safeParse(`https://hooks.example.com/${path}`);
+      fc.pre(first.success);
+
+      expect(schema.parse(first.data)).toBe(first.data);
+    },
+  );
+
+  it.each([
     ["plain http", "http://hooks.example.com"],
     ["the metadata address", "https://169.254.169.254/latest"],
     ["a private address", "https://10.0.0.5/in"],
@@ -102,6 +158,16 @@ describe("createEndpointSchema", () => {
     expect(accepts(schema, { ...VALID, description: "x".repeat(200) })).toBe(
       true,
     );
+  });
+
+  it("returns the parsed address", () => {
+    expect(
+      schema.parse({ ...VALID, url: " https://HOOKS.example.com/in " }),
+    ).toEqual({
+      url: "https://hooks.example.com/in",
+      description: "ERP",
+      events: ["organizations.member-added"],
+    });
   });
 
   it.each([
@@ -185,8 +251,62 @@ describe("error codes of a refused endpoint", () => {
   });
 });
 
+describe("characters of a description", () => {
+  const create = createEndpointSchema(PRODUCTION);
+  const update = updateEndpointSchema(PRODUCTION);
+
+  it.each([
+    ["a NUL", "ER\u0000P"],
+    ["a NUL at the end", "ERP\u0000"],
+    ["a tab", "ER\tP"],
+    ["a line break", "ER\nP"],
+    ["the last C0 control character", "ER\u001fP"],
+    ["a DEL", "ER\u007fP"],
+    ["the last C1 control character", "ER\u009fP"],
+    ["the direction embedding U+202A", "ER\u202aP"],
+    ["the direction override U+202E", "ER\u202eP"],
+    ["the direction isolate U+2066", "ER\u2066P"],
+    ["the direction isolate end U+2069", "ER\u2069P"],
+  ])("refuses %s with webhooks.failed", (_label, description) => {
+    const created = create.safeParse({ ...VALID, description });
+    const updated = update.safeParse({ id: ID, description });
+
+    expect(created.success).toBe(false);
+    expect(updated.success).toBe(false);
+    expect(created.error && invalidEndpointCode(created.error)).toBe(
+      "webhooks.failed",
+    );
+    expect(updated.error && invalidEndpointCode(updated.error)).toBe(
+      "webhooks.failed",
+    );
+  });
+
+  it.each([
+    ["an emoji with a zero-width joiner", "\u{1f469}\u200d\u{1f4bb} ERP"],
+    [
+      "Polish letters",
+      "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+    ],
+    ["a no-break space", "ERP\u00a02"],
+    ["a narrow no-break space", "ERP\u202f2"],
+    ["Arabic letters", "\u0645\u0631\u062d\u0628\u0627"],
+  ])("keeps %s", (_label, description) => {
+    expect(create.parse({ ...VALID, description }).description).toBe(
+      description,
+    );
+    expect(update.parse({ id: ID, description }).description).toBe(description);
+  });
+});
+
 describe("updateEndpointSchema", () => {
   const schema = updateEndpointSchema(PRODUCTION);
+
+  it("returns the parsed address", () => {
+    expect(schema.parse({ id: ID, url: "HTTPS:hooks.example.com" })).toEqual({
+      id: ID,
+      url: "https://hooks.example.com/",
+    });
+  });
 
   it.each([
     ["the address", { id: ID, url: "https://new.example.com/in" }],

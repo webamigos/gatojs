@@ -74,6 +74,7 @@ export async function signInAs(
 export async function seedEndpoint(
   organizationId: string,
   overrides: {
+    createdById?: string;
     url?: string;
     description?: string;
     events?: string[];

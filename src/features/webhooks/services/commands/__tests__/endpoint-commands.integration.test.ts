@@ -129,6 +129,18 @@ const ROTATION_PENDING = {
     "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
 };
 
+const INVALID_URL = {
+  success: false,
+  code: "webhooks.invalid-url",
+  error: "Enter an https:// address of a public server.",
+};
+const OTHER_SPELLINGS_OF_THE_SEEDED_ADDRESS = [
+  " https://seeded.example.com/in ",
+  "https://seeded.example.com/i\nn",
+  "HTTPS:SEEDED.example.com/in",
+  "https://seeded.example.com:443/in",
+];
+
 const COMMANDS_ON_AN_ENDPOINT: [
   string,
   (id: string, confirmation?: unknown) => Promise<unknown>,
@@ -281,6 +293,67 @@ describe("createWebhookEndpoint", () => {
       events: ["organizations.member-added"],
     });
   });
+
+  it.each([
+    [" https://HOOKS.example.com/in ", "https://hooks.example.com/in"],
+    ["https://hooks.example.com/i\nn", "https://hooks.example.com/in"],
+    [
+      "https://hooks.example.com/\u202ein",
+      "https://hooks.example.com/%E2%80%AEin",
+    ],
+    ["https://hooks.example.com/\u0000in", "https://hooks.example.com/%00in"],
+    ["HTTPS:hooks.example.com", "https://hooks.example.com/"],
+  ])("saves %j as the parsed address %s", async (typed, parsed) => {
+    await signInAs(world.alice, world.orgA);
+
+    const result = await createWebhookEndpoint({ ...INPUT, url: typed });
+
+    expect(result.success).toBe(true);
+    expect((await endpointRow(result.data?.id ?? "", world.orgA.id)).url).toBe(
+      parsed,
+    );
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      host: "hooks.example.com",
+      events: ["organizations.member-added"],
+    });
+  });
+
+  it.each([
+    ["a direction override in the host", "https://ho\u202eoks.example.com/in"],
+    [
+      "more than 2048 characters once parsed",
+      `https://hooks.example.com/${"\u017c".repeat(400)}`,
+    ],
+  ])("refuses an address with %s", async (_label, url) => {
+    await signInAs(world.alice, world.orgA);
+
+    expect(await createWebhookEndpoint({ ...INPUT, url })).toEqual(INVALID_URL);
+    expect(await countEndpoints(world.orgA.id)).toBe(0);
+    expectNoTrace();
+  });
+
+  it.each([
+    ["a NUL", "ER\u0000P"],
+    ["a direction override", "ER\u202eP"],
+    ["a tab", "ER\tP"],
+  ])(
+    "refuses a description with %s before the database",
+    async (_label, description) => {
+      const logs = captureLogs();
+      await signInAs(world.alice, world.orgA);
+      try {
+        expect(await createWebhookEndpoint({ ...INPUT, description })).toEqual(
+          FAILED,
+        );
+      } finally {
+        logs.restore();
+      }
+
+      expect(logs.records).toEqual([]);
+      expect(await countEndpoints(world.orgA.id)).toBe(0);
+      expectNoTrace();
+    },
+  );
 
   it("gives two endpoints two different secrets", async () => {
     await signInAs(world.alice, world.orgA);
@@ -524,8 +597,71 @@ describe("updateWebhookEndpoint", () => {
       },
     ]);
     expect(webhooksProbe.audits).toHaveLength(1);
-    expect(webhooksProbe.audits[0]?.newData).toEqual({ changed: ["events"] });
+    expect(webhooksProbe.audits[0]?.oldData).toEqual({
+      events: ["organizations.member-added", "users.invited"],
+    });
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["events"],
+      events,
+    });
   });
+
+  it("audits only the description when the events come in another order", async () => {
+    const { id } = await seedEndpoint(world.orgA.id, {
+      events: ["organizations.member-added", "users.invited"],
+    });
+    await signInAs(world.alice, world.orgA);
+
+    expect(
+      await updateWebhookEndpoint({
+        id,
+        description: "ERP 2",
+        events: ["users.invited", "organizations.member-added"],
+      }),
+    ).toEqual({ success: true });
+
+    expect((await endpointRow(id, world.orgA.id)).events).toEqual([
+      "organizations.member-added",
+      "users.invited",
+    ]);
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.oldData).toBeUndefined();
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["description"],
+    });
+  });
+
+  it("saves a new address in its parsed form", async () => {
+    const { id } = await createdByOwner();
+
+    expect(
+      await updateWebhookEndpoint({ id, url: "HTTPS:other.example.com" }),
+    ).toEqual({ success: true });
+
+    expect((await endpointRow(id, world.orgA.id)).url).toBe(
+      "https://other.example.com/",
+    );
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["url"],
+      host: "other.example.com",
+    });
+  });
+
+  it.each(OTHER_SPELLINGS_OF_THE_SEEDED_ADDRESS)(
+    "accepts the current address spelled %j without a trace",
+    async (url) => {
+      const { id } = await seedEndpoint(world.orgA.id);
+      const before = await endpointRow(id, world.orgA.id);
+      await signInAs(world.alice, world.orgA);
+
+      expect(await updateWebhookEndpoint({ id, url })).toEqual({
+        success: true,
+      });
+
+      expect(await endpointRow(id, world.orgA.id)).toEqual(before);
+      expectNoTrace();
+    },
+  );
 
   it("does not report a repeated address next to a new description", async () => {
     const { id } = await seedEndpoint(world.orgA.id);
@@ -604,6 +740,16 @@ describe("updateWebhookEndpoint", () => {
         payload: { endpointId: id, changed: ["url", "events"] },
       },
     ]);
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]?.oldData).toEqual({
+      host: "hooks.example.com",
+      events: ["organizations.member-added"],
+    });
+    expect(webhooksProbe.audits[0]?.newData).toEqual({
+      changed: ["url", "events"],
+      host: "new.example.com",
+      events: ["users.invited"],
+    });
   });
 
   it.each([
@@ -625,6 +771,16 @@ describe("updateWebhookEndpoint", () => {
     ["no events", { events: [] }, "webhooks.no-events"],
     ["an empty description", { description: "" }, "webhooks.failed"],
     ["a blank description", { description: "   " }, "webhooks.failed"],
+    [
+      "a NUL in the description",
+      { description: "ER\u0000P" },
+      "webhooks.failed",
+    ],
+    [
+      "a direction override in the host",
+      { url: "https://ho\u202eoks.example.com/in" },
+      "webhooks.invalid-url",
+    ],
     [
       "a private address before an empty event list",
       { url: "https://10.0.0.5/in", events: [] },
@@ -1077,6 +1233,7 @@ describe("while impersonating", () => {
   it.each([
     ["another host", { url: "https://other.example.com/in" }],
     ["another path only", { url: "https://seeded.example.com/other" }],
+    ["the path in other letters", { url: "https://seeded.example.com/IN" }],
     [
       "another host together with a new description",
       { url: "https://other.example.com/in", description: "ERP 2" },
@@ -1137,6 +1294,54 @@ describe("while impersonating", () => {
         payload: { endpointId: id, changed },
       },
     ]);
+  });
+
+  it.each(OTHER_SPELLINGS_OF_THE_SEEDED_ADDRESS)(
+    "an update that repeats the current address as %j is saved",
+    async (url) => {
+      const { id } = await seedEndpoint(world.orgA.id);
+      await signInAs(world.alice, world.orgA, {
+        impersonatedBy: world.superadmin.id,
+      });
+
+      expect(await updateWebhookEndpoint({ id, url })).toEqual({
+        success: true,
+      });
+      expectNoTrace();
+      expect(
+        await updateWebhookEndpoint({ id, url, description: "ERP 2" }),
+      ).toEqual({ success: true });
+
+      expect(await endpointRow(id, world.orgA.id)).toMatchObject({
+        url: "https://seeded.example.com/in",
+        description: "ERP 2",
+      });
+      expect(deliveredEvents()).toEqual([
+        {
+          name: "webhooks.endpoint-updated",
+          payload: { endpointId: id, changed: ["description"] },
+        },
+      ]);
+    },
+  );
+
+  it("an update of the events is audited with both lists and the impersonator", async () => {
+    const { id } = await seedEndpoint(world.orgA.id);
+    await signInAs(world.alice, world.orgA, {
+      impersonatedBy: world.superadmin.id,
+    });
+
+    expect(
+      await updateWebhookEndpoint({ id, events: ["users.invited"] }),
+    ).toEqual({ success: true });
+
+    expect(webhooksProbe.audits).toHaveLength(1);
+    expect(webhooksProbe.audits[0]).toMatchObject({
+      actorUserId: world.alice.id,
+      impersonatedBy: world.superadmin.id,
+      oldData: { events: ["organizations.member-added"] },
+      newData: { changed: ["events"], events: ["users.invited"] },
+    });
   });
 
   it.each(COMMANDS_ON_AN_ENDPOINT.filter(([name]) => name !== "rotate"))(
