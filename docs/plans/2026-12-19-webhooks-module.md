@@ -867,6 +867,13 @@ Seams:
 13. The undo of a failed sign-up (`src/shared/lib/auth/signup-undo.ts`) locks the user's row first, like a removal. An account removal that runs at the same time as the undo ends without a database deadlock: one of them does the work, the other finds nothing to do, and neither the user nor the organization is left behind.
 14. A sign-up by invitation fails, and an administrator has already removed the account when the undo starts -> the undo sets the invitation back to `pending` and logs no error.
 
+Added after the code review (2026-12-22):
+
+15. The transaction of a removal has a timeout of 60 seconds, so an account with 2500 memberships can be removed: 2500 member events, and the account is gone.
+16. The removal takes its locks in the order: user, the user's organizations (`FOR KEY SHARE`), member rows (`FOR UPDATE`), sessions. `users.set-organization-role` locks the organization before the member row. A `prisma.organization.delete` of an organization whose co-owner is removed, or whose member gets a new role, at the same moment ends without a deadlock.
+17. An organization is deleted while the removal of its member runs: when the delete commits first, the removal succeeds without an event for that organization; when the removal holds the lock first, the delete waits and then succeeds.
+18. better-auth changes the role of a member or removes the member while the removal runs: when that write commits first, the event has the new role, or there is no second event.
+
 ### Mutations to kill
 
 - The event of B sent to A or to C; the emit without `{ tx }`; the emit after a refused removal; `actorUserId` lost; the role taken from another membership.
