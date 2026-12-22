@@ -65,6 +65,7 @@ import {
   backendPid,
   firstPidBlockedBy,
   interleave,
+  interleaveWhileHolding,
   pidsBlockedBy,
   type Tx,
 } from "../../../__tests__/lock-interleave-fixture";
@@ -106,6 +107,26 @@ async function blockedAdvisoryLocks(): Promise<number> {
        AND NOT granted
        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
   return row?.waiting ?? 0;
+}
+
+async function removeUWhileItsRoleChanges() {
+  let removal: ReturnType<typeof removeUserCommand> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_SET_LOCK_KEY})`;
+      removal = removeUserCommand({ userId: world.u.id });
+      await vi.waitFor(
+        async () => expect(await blockedAdvisoryLocks()).toBe(1),
+        { timeout: 10_000, interval: 20 },
+      );
+      await tx.user.update({
+        where: { id: world.u.id },
+        data: { role: "admin" },
+      });
+    },
+    { timeout: 30_000, maxWait: 30_000 },
+  );
+  return removal;
 }
 
 beforeEach(async () => {
@@ -309,24 +330,9 @@ describe.skipIf(!jobsInstalled)(
     });
 
     it("a write lost to a concurrent role change leaves no committed or delivered event", async () => {
-      let removal: ReturnType<typeof removeUserCommand> | undefined;
-      await prisma.$transaction(
-        async (tx) => {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_SET_LOCK_KEY})`;
-          removal = removeUserCommand({ userId: world.u.id });
-          await vi.waitFor(
-            async () => expect(await blockedAdvisoryLocks()).toBe(1),
-            { timeout: 10_000, interval: 20 },
-          );
-          await tx.user.update({
-            where: { id: world.u.id },
-            data: { role: "admin" },
-          });
-        },
-        { timeout: 30_000, maxWait: 30_000 },
-      );
+      const result = await removeUWhileItsRoleChanges();
 
-      expect(await removal).toMatchObject({
+      expect(result).toMatchObject({
         success: false,
         code: "users.remove-failed",
       });
@@ -370,11 +376,37 @@ describe.skipIf(!jobsInstalled)(
         },
       ]);
       expect(memberProbe.removedUsers).toHaveLength(1);
-      expect(
-        logs.records.filter(({ level }) => level === "error"),
-      ).toHaveLength(1);
+      expect(logs.records.filter(({ level }) => level === "error")).toEqual([
+        expect.objectContaining({
+          message: "[USERS] Membership removed without an event: role too long",
+          attributes: {
+            memberId: world.memberInA,
+            organizationId: world.orgA.id,
+            userId: world.u.id,
+          },
+        }),
+      ]);
       expect(inspect(logs.records, { depth: Infinity })).not.toContain(
         "rrrrrrrrrr",
+      );
+    });
+
+    it("a removal that fails after the events were enqueued does not log the kept membership as removed", async () => {
+      await prisma.member.update({
+        where: { id: world.memberInA },
+        data: { role: "r".repeat(65) },
+      });
+
+      const result = await removeUWhileItsRoleChanges();
+
+      expect(result).toMatchObject({
+        success: false,
+        code: "users.remove-failed",
+      });
+      expect(queuedProbe.inserted).toBe(1);
+      expect(await accountOf(world.u.id)).toEqual(ACCOUNT_KEPT);
+      expect(logs.records.map(({ message }) => message)).not.toContain(
+        "[USERS] Membership removed without an event: role too long",
       );
     });
 
@@ -571,11 +603,30 @@ describe("users.remove and the undo of a failed sign-up of the same user", () =>
       createdAt: new Date("2026-04-01T00:00:00.000Z"),
       members: [{ userId: signedUp.id, role: "owner" }],
     });
+    await createSession({
+      userId: signedUp.id,
+      activeOrganizationId: orgD.id,
+    });
   });
 
   it("the undo starts first: it removes both, and the removal finds no user to delete", async () => {
     const [, removal] = await interleave(
       { userId: signedUp.id, organizationId: orgD.id },
+      undo,
+      () => removeUserCommand({ userId: signedUp.id }),
+    );
+
+    await expectBothGoneWithoutAnError();
+    expect(removal).toMatchObject({
+      success: false,
+      code: "users.remove-failed",
+    });
+  });
+
+  it("the undo holds the user and waits for the organization: the removal waits for the undo without a deadlock", async () => {
+    const [, removal] = await interleaveWhileHolding(
+      (tx) =>
+        tx.$queryRaw`SELECT id FROM organizations WHERE id = ${orgD.id}::uuid FOR KEY SHARE`,
       undo,
       () => removeUserCommand({ userId: signedUp.id }),
     );

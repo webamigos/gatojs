@@ -61,6 +61,21 @@ describe("soleOwnerOrganizationCount on uuid columns", () => {
     expect(count).toBe(0);
   });
 
+  it("counts 0 for a plain member of an organization that has no owner", async () => {
+    const dave = await createUser({ email: "dave@d.example" });
+    await createOrganization({
+      name: "Org D",
+      createdAt: new Date("2026-03-01T00:00:00.000Z"),
+      members: [{ userId: dave.id, role: "member" }],
+    });
+
+    const count = await prisma.$transaction((tx) =>
+      soleOwnerOrganizationCount(tx, dave.id),
+    );
+
+    expect(count).toBe(0);
+  });
+
   it("counts 0 for a user who owns nothing", async () => {
     const carol = await createUser({ email: "carol@a.example" });
 

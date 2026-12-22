@@ -36,6 +36,7 @@ import {
   writingTransaction,
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
 import { prisma } from "@/shared/lib/prisma";
+import { createUser } from "@/test/integration/database";
 import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 import {
   addMember,
@@ -143,6 +144,23 @@ describe.skipIf(!jobsInstalled)(
       expect(await roleOfMember(world.memberInA)).toBe("member");
       expect(await outboxRows()).toEqual([]);
       expect(queuedProbe.delivered).toEqual([]);
+    });
+
+    it("another member of A with the same old role stays a member", async () => {
+      const other = await createUser({ email: "other@a.example" });
+      const otherMemberInA = await addMember(world.orgA.id, other.id, "member");
+
+      const result = await setOrganizationRoleCommand({
+        userId: world.u.id,
+        role: "admin",
+      });
+
+      expect(result).toEqual({
+        success: true,
+        data: { userId: world.u.id, role: "admin" },
+      });
+      expect(await roleOfMember(world.memberInA)).toBe("admin");
+      expect(await roleOfMember(otherMemberInA)).toBe("member");
     });
 
     it("the unchanged role member succeeds without an event", async () => {
