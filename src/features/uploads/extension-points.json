@@ -8,7 +8,8 @@
     },
     "uploads.deleted": {
       "stability": "stable",
-      "description": "A file was deleted from the organization and its storage"
+      "description": "A file was deleted from the organization and its storage",
+      "webhook": true
     }
   },
   "commands": {

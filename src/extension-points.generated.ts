@@ -6,6 +6,8 @@ export interface ExtensionPoint {
   module: string;
   stability: ExtensionPointStability;
   description: string;
+  webhook?: true;
+  webhookDeprecated?: string;
 }
 
 export const extensionPoints = {
@@ -66,25 +68,25 @@ export const extensionPoints = {
   events: [
     { key: "account.password-changed", module: "account", stability: "stable", description: "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)" },
     { key: "account.profile-updated", module: "account", stability: "stable", description: "A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks" },
-    { key: "api-keys.created", module: "api-keys", stability: "stable", description: "An API key was created in the organization" },
-    { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization" },
-    { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
+    { key: "api-keys.created", module: "api-keys", stability: "stable", description: "An API key was created in the organization", webhook: true },
+    { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization", webhook: true },
+    { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates", webhook: true },
     { key: "auth.signed-up", module: "auth", stability: "stable", description: "A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite" },
     { key: "jobs.failed", module: "jobs", stability: "stable", description: "An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often" },
     { key: "organizations.created", module: "organizations", stability: "stable", description: "An organization was created with its owner" },
     { key: "organizations.deleted", module: "organizations", stability: "stable", description: "An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it" },
-    { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner" },
-    { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member was removed from the organization or left it" },
-    { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed" },
-    { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
+    { key: "organizations.member-added", module: "organizations", stability: "stable", description: "A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner", webhook: true },
+    { key: "organizations.member-removed", module: "organizations", stability: "stable", description: "A member was removed from the organization or left it", webhook: true },
+    { key: "organizations.member-role-changed", module: "organizations", stability: "stable", description: "The organization role of a member changed", webhook: true },
+    { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default", webhook: true },
     { key: "uploads.created", module: "uploads", stability: "experimental", description: "A file was stored for the organization" },
-    { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
+    { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage", webhook: true },
     { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.impersonation-started", module: "users", stability: "stable", description: "An admin or superadmin started impersonating a user, with the reason and the session expiry" },
     { key: "users.impersonation-stopped", module: "users", stability: "stable", description: "The impersonator ended an impersonation session, with its duration in seconds" },
-    { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
-    { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
-    { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
+    { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite", webhook: true },
+    { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted", webhook: true },
+    { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email", webhook: true },
     { key: "users.password-reset-sent", module: "users", stability: "stable", description: "An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin" },
     { key: "users.removed", module: "users", stability: "stable", description: "An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script)" },
     { key: "users.role-changed", module: "users", stability: "stable", description: "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create)" },

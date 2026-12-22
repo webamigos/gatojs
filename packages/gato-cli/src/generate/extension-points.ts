@@ -24,6 +24,8 @@ export type CatalogRow = {
   module: string;
   stability: Stability;
   description: string;
+  webhook?: true;
+  webhookDeprecated?: string;
 };
 export type ExtensionPointCatalog = Record<CatalogKind, CatalogRow[]>;
 
@@ -84,13 +86,19 @@ const pointSchema = z.strictObject({
   description: descriptionSchema,
 });
 
+const eventSchema = pointSchema.extend({
+  webhook: z.literal(true).optional(),
+  webhookDeprecated: z.string().optional(),
+});
+
 const pointsSchema = z.record(z.string().min(1), pointSchema).optional();
+const eventsSchema = z.record(z.string().min(1), eventSchema).optional();
 
 const pointFields = {
   nav: pointsSchema,
   slots: pointsSchema,
   components: pointsSchema,
-  events: pointsSchema,
+  events: eventsSchema,
   commands: pointsSchema,
   authPaths: pointsSchema,
   permissions: pointsSchema,
@@ -118,6 +126,20 @@ function describeIssue(issue: z.core.$ZodIssue): string {
   return path ? `${path}: ${issue.message}` : issue.message;
 }
 
+function eventProblems(
+  events: NonNullable<z.infer<typeof eventsSchema>>,
+): string[] {
+  return Object.entries(events).flatMap(([key, event]) => {
+    if (event.webhook && event.stability !== "stable") {
+      return [`event ${key}: webhook requires stability "stable"`];
+    }
+    if (event.webhookDeprecated !== undefined && !event.webhook) {
+      return [`event ${key}: webhookDeprecated requires webhook`];
+    }
+    return [];
+  });
+}
+
 export function parseExtensionPointsFile(
   file: string,
   text: string,
@@ -137,14 +159,17 @@ export function parseExtensionPointsFile(
     );
   }
   const data: z.infer<typeof featureFileSchema> = result.data;
+  const problems = eventProblems(data.events ?? {});
+  if (problems.length > 0) {
+    throw new Error(`${file}: ${problems.join("; ")}`);
+  }
   const parsed: ParsedFile = {};
   for (const [fileKey, kind] of Object.entries(FILE_KEY_TO_KIND)) {
     const points = data[fileKey as keyof typeof FILE_KEY_TO_KIND] ?? {};
     parsed[kind] = Object.entries(points).map(([key, point]) => ({
       key,
       module: owner,
-      stability: point.stability,
-      description: point.description,
+      ...point,
     }));
   }
   if (data.stability && data.description) {
@@ -254,6 +279,12 @@ function renderTsRow(row: CatalogRow): string {
     `stability: ${JSON.stringify(row.stability)}`,
     `description: ${JSON.stringify(row.description)}`,
   ];
+  if (row.webhook) {
+    fields.push("webhook: true");
+  }
+  if (row.webhookDeprecated !== undefined) {
+    fields.push(`webhookDeprecated: ${JSON.stringify(row.webhookDeprecated)}`);
+  }
   return `    { ${fields.join(", ")} },`;
 }
 
@@ -283,6 +314,8 @@ export function renderExtensionPointsTs(
     "  module: string;",
     "  stability: ExtensionPointStability;",
     "  description: string;",
+    "  webhook?: true;",
+    "  webhookDeprecated?: string;",
     "}",
     "",
     "export const extensionPoints = {",
@@ -380,16 +413,24 @@ function renderTextSection([heading, sentence]: readonly [
   return [`## ${heading}`, "", sentence, ""];
 }
 
-function renderMarkdownTable(rows: CatalogRow[]): string[] {
+function webhookCell(row: CatalogRow): string {
+  if (row.webhookDeprecated !== undefined) {
+    return "deprecated";
+  }
+  return row.webhook ? "yes" : "";
+}
+
+function renderMarkdownTable(kind: CatalogKind, rows: CatalogRow[]): string[] {
   if (rows.length === 0) {
     return ["_None._"];
   }
+  const withWebhook = kind === "events";
   return [
-    "| Key | Module | Label | Description |",
-    "| --- | --- | --- | --- |",
+    `| Key | Module | Label | Description |${withWebhook ? " Webhook |" : ""}`,
+    `| --- | --- | --- | --- |${withWebhook ? " --- |" : ""}`,
     ...rows.map(
       (row) =>
-        `| \`${row.key}\` | ${row.module} | ${row.stability} | ${row.description} |`,
+        `| \`${row.key}\` | ${row.module} | ${row.stability} | ${row.description} |${withWebhook ? ` ${webhookCell(row)} |` : ""}`,
     ),
   ];
 }
@@ -408,7 +449,7 @@ export function renderExtensionPointsMarkdown(
       "",
       sentence,
       "",
-      ...renderMarkdownTable(catalog[kind]),
+      ...renderMarkdownTable(kind, catalog[kind]),
       "",
       ...(kind === "emails"
         ? [

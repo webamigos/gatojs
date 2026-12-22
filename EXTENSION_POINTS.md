@@ -81,34 +81,34 @@ Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 
 Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 
-| Key | Module | Label | Description |
-| --- | --- | --- | --- |
-| `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |
-| `account.profile-updated` | account | stable | A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks |
-| `api-keys.created` | api-keys | stable | An API key was created in the organization |
-| `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization |
-| `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
-| `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |
-| `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |
-| `organizations.created` | organizations | stable | An organization was created with its owner |
-| `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |
-| `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner |
-| `organizations.member-removed` | organizations | stable | A member was removed from the organization or left it |
-| `organizations.member-role-changed` | organizations | stable | The organization role of a member changed |
-| `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
-| `uploads.created` | uploads | experimental | A file was stored for the organization |
-| `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
-| `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin |
-| `users.impersonation-started` | users | stable | An admin or superadmin started impersonating a user, with the reason and the session expiry |
-| `users.impersonation-stopped` | users | stable | The impersonator ended an impersonation session, with its duration in seconds |
-| `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
-| `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
-| `users.invited` | users | stable | A user was invited to the organization by email |
-| `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin |
-| `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |
-| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |
-| `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |
-| `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |
+| Key | Module | Label | Description | Webhook |
+| --- | --- | --- | --- | --- |
+| `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |  |
+| `account.profile-updated` | account | stable | A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks |  |
+| `api-keys.created` | api-keys | stable | An API key was created in the organization | yes |
+| `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
+| `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
+| `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
+| `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
+| `organizations.created` | organizations | stable | An organization was created with its owner |  |
+| `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |  |
+| `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner | yes |
+| `organizations.member-removed` | organizations | stable | A member was removed from the organization or left it | yes |
+| `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
+| `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
+| `uploads.created` | uploads | experimental | A file was stored for the organization |  |
+| `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage | yes |
+| `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin |  |
+| `users.impersonation-started` | users | stable | An admin or superadmin started impersonating a user, with the reason and the session expiry |  |
+| `users.impersonation-stopped` | users | stable | The impersonator ended an impersonation session, with its duration in seconds |  |
+| `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite | yes |
+| `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted | yes |
+| `users.invited` | users | stable | A user was invited to the organization by email | yes |
+| `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin |  |
+| `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |  |
+| `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |  |
+| `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |  |
+| `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |  |
 
 ## Commands
 

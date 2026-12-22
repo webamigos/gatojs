@@ -356,15 +356,16 @@ Versions: none (integration branch); T10 bumps `gato-cli` and `gatoFormat`.
 Seams:
 
 - `packages/gato-cli/src/generate/` (the extension point generator): event entries accept `"webhook": true` and `"webhookDeprecated": "<replacement event or empty>"`; `src/extension-points.generated.ts` `ExtensionPoint` gains `webhook?: true` and `webhookDeprecated?: string` on events; `EXTENSION_POINTS.md` Events table gets a `Webhook` column (`yes`, `deprecated` or empty).
-- Generator problems (fail `gato generate`): `event <key>: webhook requires stability "stable"`; `event <key>: webhookDeprecated requires webhook`.
-- `src/shared/lib/events/webhook-events.ts` (new, core, worker-safe): `export function webhookEventNames(catalog: typeof extensionPoints): readonly string[]` (sorted); `export function webhookEventProblems(input: { catalog; core: EventMap; events: readonly ModuleEntry<EventMap>[] }): string[]` (`webhook event <key> is not declared on the bus`; `webhook event <key> is user-scoped`, using `eventScope` from the user events plan, which is on `main` before this plan starts).
+- Generator problems (fail `gato generate`), prefixed with the file like every other catalog error and joined with `; `: `<file>: event <key>: webhook requires stability "stable"`; `<file>: event <key>: webhookDeprecated requires webhook`.
+- `.gato/bin/gato.mjs`: rebuilt with `npm run build --prefix packages/gato-cli` and committed with the generator change, before `npm run gato -- generate` (which runs the bundle).
+- `src/shared/lib/events/webhook-events.ts` (new, core, worker-safe): `export function webhookEventNames(catalog: { events: readonly ExtensionPoint[] }): readonly string[]` (sorted by code point; the wider type lets tests pass a fixture catalog); `export function webhookEventProblems(input: { catalog: { events: readonly ExtensionPoint[] }; core: EventMap; events: readonly ModuleEntry<EventMap>[] }): string[]` (`webhook event <key> is not declared on the bus`; `webhook event <key> is user-scoped`, using `findEventScope({ core, events }, name)` from `src/shared/lib/events/event-scope.ts`, which returns `undefined` for an undeclared event).
 - `"webhook": true` on the 11 events of spec D3 in `src/features/organizations/extension-points.json`, `src/features/users/extension-points.json`, `src/features/api-keys/extension-points.json`, `src/features/uploads/extension-points.json`.
 - `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`: the real catalog and registry -> no problems.
 
 ### Behaviors
 
 1. A catalog fixture with `"organizations.member-added": { "stability": "stable", "webhook": true, ... }` -> generated line contains `webhook: true`; the Markdown row ends with `| yes |`.
-2. `"webhook": true` with `"stability": "experimental"` -> `gato generate` exits non-zero with `event x.y: webhook requires stability "stable"`.
+2. `"webhook": true` with `"stability": "experimental"` -> `gato generate` exits non-zero with `src/features/<x>/extension-points.json: event x.y: webhook requires stability "stable"`.
 3. `webhookEventNames(real catalog)` -> exactly `["api-keys.created", "api-keys.deleted", "api-keys.revoked", "organizations.member-added", "organizations.member-removed", "organizations.member-role-changed", "organizations.timezone-changed", "uploads.deleted", "users.invitation-accepted", "users.invitation-canceled", "users.invited"]`.
 4. A catalog entry `"ghost.event": { webhook: true }` with no bus declaration -> `webhookEventProblems` returns `["webhook event ghost.event is not declared on the bus"]`; `"webhook": true` on the user-scoped `users.banned` -> `["webhook event users.banned is user-scoped"]`.
 5. `npm run gato -- generate` on the branch leaves no diff (CI check).

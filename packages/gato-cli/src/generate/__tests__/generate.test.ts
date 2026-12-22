@@ -930,6 +930,8 @@ describe("generate: extension points catalog", () => {
         "  module: string;",
         "  stability: ExtensionPointStability;",
         "  description: string;",
+        "  webhook?: true;",
+        "  webhookDeprecated?: string;",
         "}",
         "",
         "export const extensionPoints = {",

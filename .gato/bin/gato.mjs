@@ -22019,12 +22019,17 @@ var pointSchema = external_exports.strictObject({
   stability: stabilitySchema,
   description: descriptionSchema
 });
+var eventSchema = pointSchema.extend({
+  webhook: external_exports.literal(true).optional(),
+  webhookDeprecated: external_exports.string().optional()
+});
 var pointsSchema = external_exports.record(external_exports.string().min(1), pointSchema).optional();
+var eventsSchema = external_exports.record(external_exports.string().min(1), eventSchema).optional();
 var pointFields = {
   nav: pointsSchema,
   slots: pointsSchema,
   components: pointsSchema,
-  events: pointsSchema,
+  events: eventsSchema,
   commands: pointsSchema,
   authPaths: pointsSchema,
   permissions: pointsSchema,
@@ -22044,6 +22049,17 @@ function describeIssue(issue2) {
   const path2 = issue2.path.map(String).join(".");
   return path2 ? `${path2}: ${issue2.message}` : issue2.message;
 }
+function eventProblems(events) {
+  return Object.entries(events).flatMap(([key, event]) => {
+    if (event.webhook && event.stability !== "stable") {
+      return [`event ${key}: webhook requires stability "stable"`];
+    }
+    if (event.webhookDeprecated !== void 0 && !event.webhook) {
+      return [`event ${key}: webhookDeprecated requires webhook`];
+    }
+    return [];
+  });
+}
 function parseExtensionPointsFile(file2, text, owner) {
   let json2;
   try {
@@ -22059,14 +22075,17 @@ function parseExtensionPointsFile(file2, text, owner) {
     );
   }
   const data = result.data;
+  const problems = eventProblems(data.events ?? {});
+  if (problems.length > 0) {
+    throw new Error(`${file2}: ${problems.join("; ")}`);
+  }
   const parsed = {};
   for (const [fileKey, kind] of Object.entries(FILE_KEY_TO_KIND)) {
     const points = data[fileKey] ?? {};
     parsed[kind] = Object.entries(points).map(([key, point]) => ({
       key,
       module: owner,
-      stability: point.stability,
-      description: point.description
+      ...point
     }));
   }
   if (data.stability && data.description) {
@@ -22166,6 +22185,12 @@ function renderTsRow(row) {
     `stability: ${JSON.stringify(row.stability)}`,
     `description: ${JSON.stringify(row.description)}`
   ];
+  if (row.webhook) {
+    fields.push("webhook: true");
+  }
+  if (row.webhookDeprecated !== void 0) {
+    fields.push(`webhookDeprecated: ${JSON.stringify(row.webhookDeprecated)}`);
+  }
   return `    { ${fields.join(", ")} },`;
 }
 function renderTsList(kind, rows) {
@@ -22190,6 +22215,8 @@ function renderExtensionPointsTs(catalog) {
     "  module: string;",
     "  stability: ExtensionPointStability;",
     "  description: string;",
+    "  webhook?: true;",
+    "  webhookDeprecated?: string;",
     "}",
     "",
     "export const extensionPoints = {",
@@ -22277,15 +22304,22 @@ var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing
 function renderTextSection([heading, sentence]) {
   return [`## ${heading}`, "", sentence, ""];
 }
-function renderMarkdownTable(rows) {
+function webhookCell(row) {
+  if (row.webhookDeprecated !== void 0) {
+    return "deprecated";
+  }
+  return row.webhook ? "yes" : "";
+}
+function renderMarkdownTable(kind, rows) {
   if (rows.length === 0) {
     return ["_None._"];
   }
+  const withWebhook = kind === "events";
   return [
-    "| Key | Module | Label | Description |",
-    "| --- | --- | --- | --- |",
+    `| Key | Module | Label | Description |${withWebhook ? " Webhook |" : ""}`,
+    `| --- | --- | --- | --- |${withWebhook ? " --- |" : ""}`,
     ...rows.map(
-      (row) => `| \`${row.key}\` | ${row.module} | ${row.stability} | ${row.description} |`
+      (row) => `| \`${row.key}\` | ${row.module} | ${row.stability} | ${row.description} |${withWebhook ? ` ${webhookCell(row)} |` : ""}`
     )
   ];
 }
@@ -22301,7 +22335,7 @@ function renderExtensionPointsMarkdown(catalog) {
       "",
       sentence,
       "",
-      ...renderMarkdownTable(catalog[kind]),
+      ...renderMarkdownTable(kind, catalog[kind]),
       "",
       ...kind === "emails" ? [
         ...renderTextSection(MESSAGES_SECTION),

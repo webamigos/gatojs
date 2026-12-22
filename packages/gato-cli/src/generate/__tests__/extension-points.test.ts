@@ -548,6 +548,8 @@ const TS_HEADER = [
   "  module: string;",
   "  stability: ExtensionPointStability;",
   "  description: string;",
+  "  webhook?: true;",
+  "  webhookDeprecated?: string;",
   "}",
   "",
   "export const extensionPoints = {",
@@ -1082,7 +1084,7 @@ describe("renderExtensionPointsMarkdown", () => {
     expect(rowAfter("## Component handles")).toBe(
       "| `m.component` | m | stable | d |",
     );
-    expect(rowAfter("## Events")).toBe("| `m.event` | m | stable | d |");
+    expect(rowAfter("## Events")).toBe("| `m.event` | m | stable | d |  |");
     expect(rowAfter("## Commands")).toBe("| `m.command` | m | stable | d |");
     expect(rowAfter("## Better-auth paths")).toBe("| `/p` | m | stable | d |");
     expect(rowAfter("## Permissions")).toBe(
