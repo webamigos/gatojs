@@ -758,6 +758,19 @@ Seams:
 15. Impersonating: `Add endpoint` and `Rotate secret` are disabled and the hint is shown; `Resend` and `Send test message` still work.
 16. A canceled, a pending and a delivered row show `Canceled`, `Pending` and `Delivered`. `disabledReason: "gone"` -> `Disabled: the receiver answered 410 Gone`; `"manual"` or `null` -> `Disabled`.
 
+Added after the code review (2026-12-22):
+
+17. `Edit` is open and a refresh brings `url: "https://new.example.com/in"`; the user types ` 2` after the description `ERP` and saves -> `run(updateWebhookEndpoint, { id, description: "ERP 2" })` without `url`: the form compares with the values it opened with.
+18. While a command runs, Escape, a click outside and the close button leave the form and confirmation dialogs open; a refusal that arrives later is shown in the same dialog. Two clicks on a confirmation give one call.
+19. `Resend` in the drawer calls `run(resendWebhookDelivery, { deliveryId })` with the delivery the drawer shows.
+20. A write whose request rejects -> the toast `Connection error. Please try again.` and an enabled button.
+21. Loaded older rows and a refreshed first page that shares no row with them: rows `d-1`, then `d-2` loaded, then a refresh to `[d-3]` with a cursor -> only `d-3` and `Load older`.
+22. A delivery without attempts and `lastError: "payload-too-large"` -> the drawer shows `The event was too large to send.`
+23. A late rejection for a delivery whose drawer was closed changes nothing in the drawer opened next, and shows no toast.
+24. The inline actions of the endpoint page called as endpoints. A member -> `notFound()`; no session -> the redirect to `/sign-in`. `loadOlder` for an owner of another organization, a malformed input or a cursor of another endpoint -> `{ items: [], nextCursor: null }`. `loadDelivery` for a delivery of another organization or a malformed id -> `null`.
+25. A refused write (for example `webhooks.endpoint-disabled`) refreshes the page data, so an outdated status does not stay on the screen.
+26. The status of the endpoint page has its own row, so the longest badge does not cover another value between 640 and 1280 px (checked on a 768 px screenshot).
+
 ### Mutations to kill
 
 - Write called without `useServiceModeAction` -> behavior 4.
