@@ -275,6 +275,33 @@ describe("webhooks page messages", () => {
   );
 });
 
+describe("webhooks page messages added after the manual pass", () => {
+  function plTextNextTo(en: string): unknown {
+    const messages = JSON.parse(
+      readFileSync(path.join(__dirname, "..", "en.json"), "utf8"),
+    ) as Record<string, unknown>;
+    const key = Object.keys(messages).find((name) => messages[name] === en);
+    return key === undefined ? `no key for: ${en}` : message("pl", key);
+  }
+
+  it.each([
+    [
+      "These events no longer exist and are not sent.",
+      "Te zdarzenia już nie istnieją i nie są wysyłane.",
+    ],
+    [
+      "You can't add an endpoint while you act as another user.",
+      "Nie możesz dodać endpointu, gdy działasz jako inny użytkownik.",
+    ],
+    [
+      "You can't rotate the secret while you act as another user.",
+      "Nie możesz zmienić sekretu, gdy działasz jako inny użytkownik.",
+    ],
+  ])("%s reads %s in pl", (en, pl) => {
+    expect(plTextNextTo(en)).toBe(pl);
+  });
+});
+
 describe("webhooks messages", () => {
   it.each(MESSAGES)("%s reads %s in pl and %s in en", (key, pl, en) => {
     expect(message("pl", key)).toBe(pl);

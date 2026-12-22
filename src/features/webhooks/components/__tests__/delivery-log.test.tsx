@@ -19,6 +19,7 @@ vi.mock(
 import type {
   WebhookDeliveryDetails,
   WebhookDeliveryPage,
+  WebhookEndpointRow,
 } from "../../contracts/webhook.types";
 import { EndpointDetail } from "../endpoint-detail";
 import {
@@ -29,6 +30,10 @@ import {
   deliveryRow,
   endpointRow,
   EVENTS,
+  expectBusyWithFocus,
+  expectUnavailable,
+  expectUsable,
+  holdAnswer,
   inWebhooksApp,
   loadDelivery,
   loadOlder,
@@ -43,10 +48,13 @@ import {
 
 const { resendWebhookDelivery } = deliveryCommands;
 
-function detail(deliveries: WebhookDeliveryPage) {
+function detail(
+  deliveries: WebhookDeliveryPage,
+  endpoint: Partial<WebhookEndpointRow> = {},
+) {
   return (
     <EndpointDetail
-      endpoint={endpointRow()}
+      endpoint={endpointRow(endpoint)}
       deliveries={deliveries}
       events={EVENTS}
       impersonating={false}
@@ -235,6 +243,195 @@ describe("resending from the details of a delivery", () => {
   });
 });
 
+describe("the event name in the log", () => {
+  it.each([
+    ["uploads.deleted", "0190a000-0000-7000-8000-00000000d001"],
+    ["webhooks.test", "0190a000-0000-7000-8000-00000000d002"],
+  ])("%s opens the details of its delivery", async (type, id) => {
+    loadDelivery.mockResolvedValue({
+      ...deliveryRow({ type }),
+      attemptLog: [attemptRow({ responseSnippet: "answer of the server" })],
+    });
+    const user = userEvent.setup();
+    renderLog(
+      deliveryPage([
+        deliveryRow(),
+        deliveryRow({ id: OTHER_DELIVERY_ID, type: "webhooks.test" }),
+      ]),
+    );
+    expect(
+      within(rowOf(type)).getByRole("button", { name: "Details" }),
+    ).toBeEnabled();
+
+    await user.click(within(rowOf(type)).getByRole("button", { name: type }));
+
+    const drawer = await screen.findByRole("dialog", {
+      name: "Delivery details",
+    });
+    expect(
+      await within(drawer).findByText("answer of the server"),
+    ).toBeVisible();
+    expect(loadDelivery.mock.calls).toEqual([[id]]);
+  });
+});
+
+describe("the focus in the delivery log", () => {
+  const NEW_ROW = deliveryRow({
+    id: "0190a000-0000-7000-8000-00000000d009",
+    type: "users.invited",
+    status: "pending",
+  });
+  const inRow = (type: string, name: string) =>
+    within(rowOf(type)).getByRole("button", { name });
+
+  async function openDrawer(user: UserEvent, opener: string) {
+    loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
+    await user.click(inRow("uploads.deleted", opener));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Delivery details" }),
+    );
+    await drawer.findByText("The server answered with an error status.");
+    return drawer;
+  }
+
+  async function closeDrawer(user: UserEvent) {
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  }
+
+  it("stays on Resend while it runs and after it", async () => {
+    const answer = holdAnswer(resendWebhookDelivery);
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+
+    await user.click(inRow("uploads.deleted", "Resend"));
+    expectBusyWithFocus(inRow("uploads.deleted", "Resend"));
+    await user.keyboard("{Enter}");
+    answer.resolve({ success: true, data: { deliveryId: "again" } });
+
+    await waitFor(() => expectUsable(inRow("uploads.deleted", "Resend")));
+    expect(inRow("uploads.deleted", "Resend")).toHaveFocus();
+    expect(resendWebhookDelivery).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays on Resend of the same delivery when the refresh adds the new one above", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([deliveryRow()]));
+    await user.click(inRow("uploads.deleted", "Resend"));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+    rerender(inWebhooksApp(detail(deliveryPage([NEW_ROW, deliveryRow()]))));
+
+    await waitFor(() => expectUsable(inRow("uploads.deleted", "Resend")));
+    expect(inRow("uploads.deleted", "Resend")).toHaveFocus();
+  });
+
+  it("starts on Close in the drawer and stays there when the attempts arrive", async () => {
+    const answer = holdAnswer(loadDelivery);
+    const user = userEvent.setup();
+    renderLog(deliveryPage([deliveryRow()]));
+    await user.click(inRow("uploads.deleted", "Details"));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Delivery details" }),
+    );
+    const close = drawer.getByRole("button", { name: "Close" });
+    await waitFor(() => expect(close).toHaveFocus());
+
+    answer.resolve({ ...deliveryRow(), attemptLog: [attemptRow()] });
+    await drawer.findByText("123 ms");
+
+    expect(close).toHaveFocus();
+  });
+
+  it.each(["Details", "uploads.deleted"])(
+    "stays on Resend in the drawer, and Escape returns it to %s",
+    async (opener) => {
+      const answer = holdAnswer(resendWebhookDelivery);
+      const user = userEvent.setup();
+      renderLog(deliveryPage([deliveryRow()]));
+      const drawer = await openDrawer(user, opener);
+      const resend = drawer.getByRole("button", { name: "Resend" });
+
+      await user.click(resend);
+      expectBusyWithFocus(resend);
+      await user.keyboard("{Enter}");
+      answer.resolve({ success: true, data: { deliveryId: "again" } });
+      await waitFor(() => expectUsable(resend));
+      expect(resend).toHaveFocus();
+      expect(resendWebhookDelivery).toHaveBeenCalledTimes(1);
+      await closeDrawer(user);
+
+      await waitFor(() =>
+        expect(inRow("uploads.deleted", opener)).toHaveFocus(),
+      );
+    },
+  );
+
+  it("returns from the drawer to the same delivery when a refresh adds one above", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([deliveryRow()]));
+    const drawer = await openDrawer(user, "Details");
+    await user.click(drawer.getByRole("button", { name: "Resend" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+    rerender(inWebhooksApp(detail(deliveryPage([NEW_ROW, deliveryRow()]))));
+    await closeDrawer(user);
+
+    await waitFor(() =>
+      expect(inRow("uploads.deleted", "Details")).toHaveFocus(),
+    );
+  });
+});
+
+describe("the log of a disabled endpoint", () => {
+  const DISABLED = { enabled: false, disabledReason: "failures" };
+
+  it("does not resend from a row but still opens the details", async () => {
+    const user = userEvent.setup();
+    renderInWebhooksApp(detail(deliveryPage([deliveryRow()]), DISABLED));
+    const resend = screen.getByRole("button", { name: "Resend" });
+
+    expectUnavailable(resend);
+    await user.click(resend);
+
+    expect(resendWebhookDelivery).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Details" })).toBeEnabled();
+  });
+
+  it("does not resend from the drawer", async () => {
+    loadDelivery.mockResolvedValue({
+      ...deliveryRow(),
+      attemptLog: [attemptRow()],
+    });
+    const user = userEvent.setup();
+    renderInWebhooksApp(detail(deliveryPage([deliveryRow()]), DISABLED));
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    const drawer = within(await screen.findByRole("dialog"));
+    await drawer.findByText("123 ms");
+    const resend = drawer.getByRole("button", { name: "Resend" });
+
+    expectUnavailable(resend);
+    await user.click(resend);
+
+    expect(resendWebhookDelivery).not.toHaveBeenCalled();
+  });
+
+  it("stops the resend in an open drawer when a refresh brings the new state", async () => {
+    loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
+    const user = userEvent.setup();
+    const { rerender } = renderLog(deliveryPage([deliveryRow()]));
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    const drawer = within(await screen.findByRole("dialog"));
+    expectUsable(drawer.getByRole("button", { name: "Resend" }));
+
+    rerender(inWebhooksApp(detail(deliveryPage([deliveryRow()]), DISABLED)));
+
+    expectUnavailable(drawer.getByRole("button", { name: "Resend" }));
+  });
+});
+
 describe("a test message in the log", () => {
   const TEST = deliveryRow({ id: OTHER_DELIVERY_ID, type: "webhooks.test" });
 
@@ -247,9 +444,9 @@ describe("a test message in the log", () => {
     expect(
       within(rowOf("webhooks.test")).getByRole("button", { name: "Details" }),
     ).toBeEnabled();
-    expect(
+    expectUsable(
       within(rowOf("uploads.deleted")).getByRole("button", { name: "Resend" }),
-    ).toBeEnabled();
+    );
   });
 
   it("has no Resend button in its details", async () => {
@@ -343,7 +540,7 @@ describe("older deliveries", () => {
       ),
     );
     expect(shownTypes()).toEqual(["users.invited"]);
-    expect(screen.getByRole("button", { name: "Load older" })).toBeEnabled();
+    expectUsable(screen.getByRole("button", { name: "Load older" }));
   });
 
   it("do not hide a new delivery that a refresh brings", async () => {
@@ -376,6 +573,38 @@ describe("older deliveries", () => {
     await screen.findByText("users.invited");
     expect(loadOlder.mock.calls).toEqual([["cursor-1"], ["cursor-3"]]);
     expect(shownTypes()).toEqual(["api-keys.created", "users.invited"]);
+  });
+
+  it("keep the focus on the button while there are more of them", async () => {
+    const answer = holdAnswer(loadOlder);
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"));
+    const button = screen.getByRole("button", { name: "Load older" });
+
+    await user.click(button);
+    expectBusyWithFocus(button);
+    await user.keyboard("{Enter}");
+    answer.resolve(deliveryPage([SECOND], "cursor-2"));
+    await screen.findByText("uploads.deleted");
+
+    const next = screen.getByRole("button", { name: "Load older" });
+    await waitFor(() => expectUsable(next));
+    expect(next).toHaveFocus();
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+  });
+
+  it("get the focus on their first event name after the last page", async () => {
+    loadOlder.mockResolvedValue(deliveryPage([SECOND, THIRD], null));
+    const user = userEvent.setup();
+    renderLog(deliveryPage([FIRST], "cursor-1"));
+
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "uploads.deleted" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("are read in service mode without a confirmation", async () => {
@@ -427,6 +656,28 @@ describe("the details of a delivery", () => {
     expect(
       attempts.getByText("The server did not answer in time."),
     ).toBeVisible();
+  });
+
+  it("lists the newest attempt first", async () => {
+    const user = userEvent.setup();
+    const dialog = await openDelivery(user, {
+      attemptLog: [
+        attemptRow({
+          number: 1,
+          startedAt: new Date("2026-12-19T10:00:05.000Z"),
+        }),
+        attemptRow({
+          number: 2,
+          startedAt: new Date("2026-12-19T10:05:05.000Z"),
+        }),
+      ],
+    });
+
+    expect(
+      within(dialog)
+        .getAllByText(/^Attempt \d+$/)
+        .map((heading) => heading.textContent),
+    ).toEqual(["Attempt 2", "Attempt 1"]);
   });
 
   it.each([

@@ -72,9 +72,9 @@ import {
 } from "@/features/webhooks/__tests__/webhooks-world-fixture";
 import { seedPageEndpoint } from "@/features/webhooks/components/__tests__/webhooks-pages-fixture";
 import {
-  IMPERSONATION_HINT,
   renderInWebhooksApp,
   resetWebhooksUi,
+  ROTATE_BLOCKED_HINT,
 } from "@/features/webhooks/components/__tests__/webhooks-ui-fixture";
 import WebhookEndpointPage from "../page";
 
@@ -211,6 +211,43 @@ describe("/webhooks/<id>", () => {
     expect(dialog.getByText("123 ms")).toBeVisible();
   });
 
+  it("shows the newest attempt of a delivery first", async () => {
+    await seedDelivery({ id: DELIVERY, lastStatusCode: 503 });
+    const attempt = {
+      organizationId: world.orgA.id,
+      deliveryId: DELIVERY,
+      durationMs: 123,
+      statusCode: 503,
+      error: "http-status",
+    };
+    await prisma.webhookAttempt.createMany({
+      data: [
+        {
+          ...attempt,
+          number: 1,
+          startedAt: new Date("2026-12-19T10:00:05.000Z"),
+        },
+        {
+          ...attempt,
+          number: 2,
+          startedAt: new Date("2026-12-19T10:05:05.000Z"),
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    await signInAs(world.alice, world.orgA);
+    await openPage();
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+    const attempts = await dialog.findAllByText(/^Attempt \d+$/);
+    expect(attempts.map((heading) => heading.textContent)).toEqual([
+      "Attempt 2",
+      "Attempt 1",
+    ]);
+  });
+
   it("offers the events of the catalog in the edit form", async () => {
     const user = userEvent.setup();
     await signInAs(world.alice, world.orgA);
@@ -237,7 +274,7 @@ describe("/webhooks/<id>", () => {
     expect(
       screen.getByRole("button", { name: "Rotate secret" }),
     ).toBeDisabled();
-    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+    expect(screen.getByText(ROTATE_BLOCKED_HINT)).toBeVisible();
   });
 });
 

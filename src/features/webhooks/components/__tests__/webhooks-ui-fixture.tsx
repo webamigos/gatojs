@@ -22,6 +22,10 @@ export const OTHER_DELIVERY_ID = "0190a000-0000-7000-8000-00000000d002";
 export const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000a001";
 export const SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 export const IMPERSONATION_HINT = "Not available while you act as another user";
+export const ADD_BLOCKED_HINT =
+  "You can't add an endpoint while you act as another user.";
+export const ROTATE_BLOCKED_HINT =
+  "You can't rotate the secret while you act as another user.";
 
 export const refresh = vi.fn();
 export const navigate = vi.fn();
@@ -203,6 +207,22 @@ export function renderInWebhooksApp(
   options?: { serviceMode?: boolean; timezone?: string },
 ) {
   return render(inWebhooksApp(children, options));
+}
+
+export function expectUsable(button: HTMLElement): void {
+  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute("aria-disabled", "true");
+}
+
+export function expectUnavailable(button: HTMLElement): void {
+  expect(button.matches(':disabled, [aria-disabled="true"]')).toBe(true);
+}
+
+// WHY: jsdom keeps the focus on a natively disabled button, browsers drop it.
+export function expectBusyWithFocus(button: HTMLElement): void {
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).not.toHaveAttribute("disabled");
+  expect(button).toHaveFocus();
 }
 
 export function rowOf(text: string): HTMLElement {

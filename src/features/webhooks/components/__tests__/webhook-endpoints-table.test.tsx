@@ -19,6 +19,7 @@ vi.mock(
 import type { WebhookEndpointRow } from "../../contracts/webhook.types";
 import { WebhookEndpointsTable } from "../webhook-endpoints-table";
 import {
+  ADD_BLOCKED_HINT,
   byButton,
   byClickOutside,
   byEscape,
@@ -97,6 +98,14 @@ describe("the list of webhook endpoints", () => {
       "href",
       "/webhooks/0190a000-0000-7000-8000-00000000e001",
     );
+  });
+
+  it("has the status right after the description", () => {
+    renderTable([endpointRow()]);
+
+    expect(
+      screen.getAllByRole("columnheader").map((header) => header.textContent),
+    ).toEqual(["Description", "Status", "Host", "Events", "Last delivered"]);
   });
 
   it("does not show the path of an address, which can hold a token", () => {
@@ -259,6 +268,25 @@ describe("the dialog that adds an endpoint", () => {
     expect(
       screen.queryByRole("dialog", { name: "Signing secret" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("moves the focus to the address after each refusal of it", async () => {
+    createWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.invalid-url",
+      error: "Enter an https:// address of a public server.",
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const dialog = await fillCreateDialog(user);
+    const add = dialog.getByRole("button", { name: "Add" });
+
+    await user.click(add);
+    await waitFor(() => expect(dialog.getByLabelText("URL")).toHaveFocus());
+    await user.click(add);
+
+    await waitFor(() => expect(createWebhookEndpoint).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dialog.getByLabelText("URL")).toHaveFocus());
   });
 
   it("shows any other refusal in a toast and keeps the form", async () => {
@@ -485,13 +513,15 @@ describe("the list while impersonating", () => {
     renderTable([endpointRow()], true);
 
     expect(screen.getByRole("button", { name: "Add endpoint" })).toBeDisabled();
-    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+    expect(screen.getByText(ADD_BLOCKED_HINT)).toBeVisible();
+    expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
   });
 
   it("has no hint in a normal session", () => {
     renderTable([endpointRow()]);
 
     expect(screen.getByRole("button", { name: "Add endpoint" })).toBeEnabled();
+    expect(screen.queryByText(ADD_BLOCKED_HINT)).not.toBeInTheDocument();
     expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
   });
 });

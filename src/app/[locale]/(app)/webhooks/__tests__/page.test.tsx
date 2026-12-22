@@ -71,7 +71,7 @@ import {
 } from "@/features/webhooks/__tests__/webhooks-world-fixture";
 import { seedPageEndpoint } from "@/features/webhooks/components/__tests__/webhooks-pages-fixture";
 import {
-  IMPERSONATION_HINT,
+  ADD_BLOCKED_HINT,
   renderInWebhooksApp,
   resetWebhooksUi,
 } from "@/features/webhooks/components/__tests__/webhooks-ui-fixture";
@@ -174,6 +174,6 @@ describe("/webhooks", () => {
     await openPage();
 
     expect(screen.getByRole("button", { name: "Add endpoint" })).toBeDisabled();
-    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+    expect(screen.getByText(ADD_BLOCKED_HINT)).toBeVisible();
   });
 });

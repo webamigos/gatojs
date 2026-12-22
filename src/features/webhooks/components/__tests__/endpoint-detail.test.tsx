@@ -28,6 +28,9 @@ import {
   endpointCommands,
   endpointRow,
   EVENTS,
+  expectBusyWithFocus,
+  expectUnavailable,
+  expectUsable,
   holdAnswer,
   IMPERSONATION_HINT,
   inWebhooksApp,
@@ -37,6 +40,7 @@ import {
   refresh,
   renderInWebhooksApp,
   resetWebhooksUi,
+  ROTATE_BLOCKED_HINT,
   SECRET,
   toastError,
   toastSuccess,
@@ -314,6 +318,22 @@ describe("editing an endpoint", () => {
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
+  it("moves the focus to a refused address", async () => {
+    updateWebhookEndpoint.mockResolvedValue({
+      success: false,
+      code: "webhooks.invalid-url",
+      error: "Enter an https:// address of a public server.",
+    });
+    const user = userEvent.setup();
+    renderDetail();
+    const dialog = await openEditDialog(user);
+    await user.type(dialog.getByLabelText("URL"), "-2");
+
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(dialog.getByLabelText("URL")).toHaveFocus());
+  });
+
   it("starts with the new values after the page is refreshed", async () => {
     const user = userEvent.setup();
     const { rerender } = renderDetail();
@@ -458,12 +478,10 @@ describe("closing a dialog of the endpoint page", () => {
         error: "The webhook change could not be saved.",
       });
 
-      await waitFor(() =>
-        expect(toastError).toHaveBeenCalledWith(
-          "The webhook change could not be saved.",
-        ),
-      );
       const dialog = within(screen.getByRole("alertdialog"));
+      expect(await dialog.findByRole("alert")).toHaveTextContent(
+        "The webhook change could not be saved.",
+      );
       await waitFor(() =>
         expect(dialog.getByRole("button", { name })).toBeEnabled(),
       );
@@ -471,6 +489,32 @@ describe("closing a dialog of the endpoint page", () => {
       await byEscape(user);
 
       await expectConfirmationClosed();
+    },
+  );
+
+  it.each(CONFIRMATIONS)(
+    "$name opened again shows no message of an earlier refusal",
+    async ({ name, command }) => {
+      command.mockResolvedValue({
+        success: false,
+        code: "webhooks.failed",
+        error: "The webhook change could not be saved.",
+      });
+      const user = userEvent.setup();
+      renderDetail();
+      const refused = await openConfirmation(user, name);
+      await user.click(refused.getByRole("button", { name }));
+      await refused.findByRole("alert");
+      await user.click(refused.getByRole("button", { name: "Cancel" }));
+      await expectConfirmationClosed();
+
+      const again = await openConfirmation(user, name);
+
+      expect(again.getByRole("button", { name })).toBeEnabled();
+      expect(again.queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        again.queryByText("The webhook change could not be saved."),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -493,7 +537,7 @@ describe("closing a dialog of the endpoint page", () => {
 });
 
 describe("a write of the endpoint page that fails", () => {
-  const WRITES = [
+  const DIRECT_WRITES = [
     {
       name: "Send test message",
       endpoint: {},
@@ -528,6 +572,8 @@ describe("a write of the endpoint page that fails", () => {
         await user.click(dialog.getByRole("button", { name: "Save" }));
       },
     },
+  ];
+  const CONFIRMED_WRITES = [
     {
       name: "Rotate secret",
       endpoint: {},
@@ -550,7 +596,7 @@ describe("a write of the endpoint page that fails", () => {
     },
   ];
 
-  it.each(WRITES)(
+  it.each([...DIRECT_WRITES, ...CONFIRMED_WRITES])(
     "$name without a connection shows an error and can be used again",
     async ({ name, endpoint, command, act }) => {
       command.mockRejectedValue(new Error("offline"));
@@ -564,13 +610,37 @@ describe("a write of the endpoint page that fails", () => {
           ["Connection error. Please try again."],
         ]),
       );
-      await waitFor(() => expect(button(name)).toBeEnabled());
+      await waitFor(() => expectUsable(button(name)));
       expect(toastSuccess).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     },
   );
 
-  it.each(WRITES)(
+  it.each(CONFIRMED_WRITES)(
+    "$name refused keeps the message in the dialog and refreshes the page data",
+    async ({ endpoint, command, act }) => {
+      command.mockResolvedValue({
+        success: false,
+        code: "webhooks.endpoint-not-found",
+        error: "Endpoint not found.",
+      });
+      const user = userEvent.setup();
+      renderDetail(endpoint);
+
+      await act(user);
+
+      const dialog = within(screen.getByRole("alertdialog"));
+      expect(await dialog.findByRole("alert")).toHaveTextContent(
+        "Endpoint not found.",
+      );
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(toastError).not.toHaveBeenCalled();
+      expect(toastSuccess).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(DIRECT_WRITES)(
     "$name refused refreshes the page data",
     async ({ endpoint, command, act }) => {
       command.mockResolvedValue({
@@ -629,6 +699,9 @@ describe("editing an endpoint with an event that no longer exists", () => {
     const removed = group.getByRole("checkbox", { name: /^old\.event/ });
     expect(removed).toBeChecked();
     expect(removed).toHaveAttribute("aria-disabled", "true");
+    expect(
+      group.getByText("These events no longer exist and are not sent."),
+    ).toBeVisible();
     expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
@@ -682,6 +755,9 @@ describe("editing an endpoint with an event that no longer exists", () => {
 
     expect(
       dialog.queryByRole("group", { name: "No longer available" }),
+    ).not.toBeInTheDocument();
+    expect(
+      dialog.queryByText("These events no longer exist and are not sent."),
     ).not.toBeInTheDocument();
   });
 });
@@ -752,11 +828,10 @@ describe("rotating the secret", () => {
       confirmation.getByRole("button", { name: "Rotate secret" }),
     );
 
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
-      ),
+    expect(await confirmation.findByRole("alert")).toHaveTextContent(
+      "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
     );
+    expect(toastError).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("dialog", { name: "Signing secret" }),
     ).not.toBeInTheDocument();
@@ -809,11 +884,10 @@ describe("deleting an endpoint", () => {
       confirmation.getByRole("button", { name: "Delete endpoint" }),
     );
 
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "The webhook change could not be saved.",
-      ),
+    expect(await confirmation.findByRole("alert")).toHaveTextContent(
+      "The webhook change could not be saved.",
     );
+    expect(toastError).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
@@ -838,7 +912,7 @@ describe("sending a test message", () => {
   it("is off for a disabled endpoint", () => {
     renderDetail({ enabled: false, disabledReason: "manual" });
 
-    expect(button("Send test message")).toBeDisabled();
+    expectUnavailable(button("Send test message"));
   });
 
   it("over the limit shows the message of the limit", async () => {
@@ -877,7 +951,22 @@ describe("sending a test message", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
 
     expect(sendWebhookTest).toHaveBeenCalledTimes(1);
-    expect(button("Send test message")).toBeEnabled();
+    expectUsable(button("Send test message"));
+  });
+
+  it("keeps the focus on the button while it runs and after it", async () => {
+    const answer = holdAnswer(sendWebhookTest);
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(button("Send test message"));
+    expectBusyWithFocus(button("Send test message"));
+    await user.keyboard("{Enter}");
+    answer.resolve({ success: true, data: { deliveryId: "test" } });
+
+    await waitFor(() => expectUsable(button("Send test message")));
+    expect(button("Send test message")).toHaveFocus();
+    expect(sendWebhookTest).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -886,7 +975,8 @@ describe("the endpoint page while impersonating", () => {
     renderDetail({}, true);
 
     expect(button("Rotate secret")).toBeDisabled();
-    expect(screen.getByText(IMPERSONATION_HINT)).toBeVisible();
+    expect(screen.getByText(ROTATE_BLOCKED_HINT)).toBeVisible();
+    expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
   });
 
   it("keeps the address read-only and lets the description be saved", async () => {
@@ -912,7 +1002,7 @@ describe("the endpoint page while impersonating", () => {
 
     await user.click(button("Send test message"));
     await waitFor(() => expect(sendWebhookTest).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(button("Resend")).toBeEnabled());
+    await waitFor(() => expectUsable(button("Resend")));
     await user.click(button("Resend"));
 
     await waitFor(() => expect(resendWebhookDelivery).toHaveBeenCalledTimes(1));
@@ -923,6 +1013,7 @@ describe("the endpoint page while impersonating", () => {
     renderDetail();
 
     expect(button("Rotate secret")).toBeEnabled();
+    expect(screen.queryByText(ROTATE_BLOCKED_HINT)).not.toBeInTheDocument();
     expect(screen.queryByText(IMPERSONATION_HINT)).not.toBeInTheDocument();
     const dialog = await openEditDialog(user);
     expect(dialog.getByLabelText("URL")).not.toHaveAttribute("readonly");
