@@ -25,6 +25,7 @@ auth: {
 - **Invitation hint (D2).** When the request's safe `callbackURL` is `/accept-invitation/<uuid>` and that invitation is pending, unexpired and for the requested email, GatoJS stores its id in a `magic-link-invitation:<hash of token>` verification row; at verify the user-creation hook reads it by the token and passes it to the gate, which re-checks it. Nothing in the verify URL or the request body is read as a hint (`magic-link-invitation-hint.ts`).
 - **Mail only to who can sign in, same answer for all (D2, D6.1, D6.2).** `createSendMagicLink` (`magic-link-delivery.ts`) runs the same eligibility queries for every address (`magic-link-eligibility.ts`: an existing user who is not banned, or a new address that public sign-up or a pending invitation admits), claims a per-address cooldown, and only then starts delivery without awaiting it. A failed delivery is logged with the masked address. The endpoint always answers `{ status: true }`.
 - **Cooldown (D6.6).** One mail per address per 60 seconds, claimed through `reserveVerificationValue` on `throttle:magic-link:<sha256 of the lower-cased email>`, after `findVerificationValue` purges an expired row (`magic-link-cooldown.ts`).
+- **Limits per IP (D6.6, changed 2026-12-22).** Asking for a link stays at the plugin's 5 per minute per IP. Opening one gets 30 per minute per IP (`AUTH_RATE_LIMIT_RULES`), because people in one office share an address and the sixth one used to get raw JSON. Above it, the auth route (`magic-link-rate-limited.ts`) sends the browser back to sign-in with `error=RATE_LIMITED` and a message; the token is not consumed. The route does it because the limiter answers before better-auth's hooks. The in-memory store restarts the minute with each allowed request; Redis counts it from the first.
 - **Landing page (D6.5, D6.7).** The mail links to `/{locale}/magic-link?token=...&next=...` (`magic-link-url.ts`), not to the consuming GET, so link scanners consume nothing. The page names the account (`magicLinkEmailForToken` in `magic-link-preview.ts` reads the row without consuming it) against login CSRF.
 - **Errors on verify.** better-auth redirects most failures to `errorCallbackURL`; a coded error thrown outside its redirect (the `admin` plugin's `BANNED_USER` from `session.create.before`) is turned into a redirect with `error=<code>` by a `hooks.after` on `/magic-link/verify` (`magic-link-verify-error.ts`), only to a same-origin URL.
 - **Impersonation (D5).** Both paths join `IMPERSONATION_BLOCKED_PATHS`; verify redirects to `/sign-in?method=magic-link&error=IMPERSONATION_BLOCKED` and leaves the impersonation session and the token alone. Superadmins may use magic link (the mailbox is already their reset credential).
@@ -44,12 +45,14 @@ auth: {
 - A sign-up handler that switches on `method.kind` needs a `"magic-link"` branch.
 - An existing user with `emailVerified: false` who signs in by link becomes verified and loses their password and social links (better-auth `revokeUnprovenAccountAccess`), as the spec accepts (D4).
 - Turning magic link on with `MAIL_PROVIDER=console` in production only warns; nobody receives a link until a provider is set.
+- With magic link off, the verify path answers 404, but a client that exceeds its limit is also redirected to sign-in.
 - Code imported by `src/shared/lib/auth/index.ts` stays Next-free; mail goes through `sendCoreMail`'s dynamic import.
 
 ## Enforcement
 
 - `src/shared/lib/auth/__tests__/magic-link.integration.test.ts`, `magic-link-required-fields.integration.test.ts`, `magic-link-off.integration.test.ts`: the request, delivery, verify and gate behaviours on real Postgres.
 - `src/shared/lib/auth/__tests__/magic-link-error-values.integration.test.ts`: the values better-auth 1.7.30 answers, recorded as literals.
+- `src/shared/lib/auth/__tests__/magic-link-open-limit.integration.test.ts`, `magic-link-rate-limited.test.ts`: the limits per IP and the redirect.
 - `src/shared/lib/auth/__tests__/auth-magic-link-options.test.ts`: hashed tokens, expiry and rate limit of the plugin.
 - `src/__tests__/architecture/worker-graph-stays-next-free.test.ts`: the auth instance stays Next-free.
 - `mutation-gate.json`: `src/shared/lib/auth/` is critical.
