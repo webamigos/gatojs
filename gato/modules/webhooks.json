@@ -1,0 +1,36 @@
+{
+  "name": "webhooks",
+  "version": "0.1.0",
+  "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
+  "requires": ["jobs", "encryption"],
+  "files": [
+    "prisma/schema/webhooks.prisma",
+    "src/features/webhooks/**",
+    "src/app/[locale]/(app)/webhooks/**"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [
+    {
+      "model": "User",
+      "field": "createdWebhookEndpoints WebhookEndpoint[]"
+    },
+    {
+      "model": "User",
+      "field": "createdWebhookDeliveries WebhookDelivery[]"
+    },
+    {
+      "model": "Organization",
+      "field": "webhookEndpoints WebhookEndpoint[]"
+    },
+    { "model": "Organization", "field": "webhookEvents WebhookEvent[]" },
+    {
+      "model": "Organization",
+      "field": "webhookDeliveries WebhookDelivery[]"
+    },
+    { "model": "Organization", "field": "webhookAttempts WebhookAttempt[]" }
+  ],
+  "compose": null,
+  "workspaces": []
+}

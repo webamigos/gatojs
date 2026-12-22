@@ -1,0 +1,64 @@
+{
+  "stability": "experimental",
+  "description": "Outbound webhooks: organization endpoints with signing secrets for selected events",
+  "nav": {
+    "webhooks.list": {
+      "stability": "experimental",
+      "description": "Webhooks link in the sidebar"
+    }
+  },
+  "permissions": {
+    "webhooks.manage": {
+      "stability": "experimental",
+      "description": "Read, add, change and delete the webhook endpoints of the organization and rotate their secrets"
+    }
+  },
+  "events": {
+    "webhooks.endpoint-created": {
+      "stability": "experimental",
+      "description": "A webhook endpoint was added; carries its host and events, never the full URL or the secret"
+    },
+    "webhooks.endpoint-updated": {
+      "stability": "experimental",
+      "description": "The address, description or events of a webhook endpoint changed; carries the names of the changed fields"
+    },
+    "webhooks.endpoint-enabled": {
+      "stability": "experimental",
+      "description": "A disabled webhook endpoint was enabled again"
+    },
+    "webhooks.endpoint-disabled": {
+      "stability": "experimental",
+      "description": "A webhook endpoint was disabled, by hand or after failed deliveries"
+    },
+    "webhooks.secret-rotated": {
+      "stability": "experimental",
+      "description": "A webhook endpoint got a new signing secret; carries no secret"
+    },
+    "webhooks.endpoint-deleted": {
+      "stability": "experimental",
+      "description": "A webhook endpoint was deleted with its delivery log"
+    }
+  },
+  "commands": {
+    "webhooks.create-endpoint": {
+      "stability": "experimental",
+      "description": "Add a webhook endpoint and return its signing secret once"
+    },
+    "webhooks.update-endpoint": {
+      "stability": "experimental",
+      "description": "Change the address, description or events of a webhook endpoint"
+    },
+    "webhooks.set-endpoint-enabled": {
+      "stability": "experimental",
+      "description": "Enable or disable a webhook endpoint"
+    },
+    "webhooks.rotate-secret": {
+      "stability": "experimental",
+      "description": "Replace the signing secret and return the new one once"
+    },
+    "webhooks.delete-endpoint": {
+      "stability": "experimental",
+      "description": "Delete a webhook endpoint with its delivery log"
+    }
+  }
+}

@@ -20,6 +20,7 @@ const hasOptionalModules = [
   "jobs",
   "legal",
   "uploads",
+  "webhooks",
 ].every((key) =>
   fs.existsSync(path.join(repoRoot, "src/features", key, "module.ts")),
 );
@@ -43,6 +44,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "mail-ses",
         "storage",
         "uploads",
+        "webhooks",
       ]);
     });
 
@@ -62,6 +64,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "mail-ses",
         "storage",
         "uploads",
+        "webhooks",
       ]);
     });
 
@@ -77,6 +80,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "jobs",
         "legal",
         "uploads",
+        "webhooks",
       ];
       expect(moduleMessages.pl.map((loader) => loader.key)).toEqual(expected);
       expect(moduleMessages.en.map((loader) => loader.key)).toEqual(expected);

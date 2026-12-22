@@ -458,6 +458,23 @@ Seams:
 - `src/features/webhooks/services/queries/endpoint-queries.ts`: `listWebhookEndpoints()`, `getWebhookEndpoint(id)`; return `{ id, url, description, events, enabled, disabledReason, lastSuccessAt, createdAt }`, never ciphertext.
 - `src/features/webhooks/i18n/{en,pl}.json`, `src/features/webhooks/contracts/error-codes.ts`.
 
+- Decided while writing the T6 tests (these win over the lines above and the behaviors below):
+  - Error codes are `webhooks.<name>` (`webhooks.invalid-url`), because `defineCommand` accepts two segments only; the messages stay under `errors.<name>` in the i18n files. Read every `webhooks.errors.<name>` in this plan that way.
+  - `extension-points.json` lists the five commands that exist after T6; T7 adds the other two with their `defineCommand`. `module.ts` lists all seven.
+  - `WebhookDelivery.claimToken` and `claimedUntil` are created in T6 (behavior 16 needs them), not in T7.
+  - `WebhookAttempt` is indexed on `(organizationId, startedAt)`; it has no `createdAt`.
+  - No migration is committed: `prisma/migrations` is git-ignored in this repository and projects create their own.
+  - Owner decision (2026-12-22): while impersonating, `updateWebhookEndpoint` refuses a changed `url` with `core.impersonation-blocked` and writes nothing, also when other fields change in the same call; an update of the description or the events, or one that repeats the current `url`, stays allowed. This narrows behavior 7.
+  - Owner decision (2026-12-22): reading needs `webhooks.manage` too. The queries and the pages (T8) call `requirePermission("webhooks.manage")` instead of `requireModuleAccess("webhooks")`, and the nav item `webhooks.list` declares `permission: "webhooks.manage"`, because an endpoint URL often carries a token.
+  - After the security review (2026-12-22):
+    - An update that changes the events audits both lists: `oldData` gains `events: <old list>`, `newData` gains `events: <new list>`, next to the hosts when the address changes too. Event names are not secret, and a new name can send personal data out.
+    - `WebhookEndpoint.createdById` and `WebhookDelivery.createdById` are relations to `User` with `onDelete: SetNull`, like `ApiKey`; the manifest declares `User` -> `createdWebhookEndpoints WebhookEndpoint[]` and `createdWebhookDeliveries WebhookDelivery[]`.
+    - The schemas return the address `checkOutboundUrl` approved (`check.url.href`, so a trailing dot of the host is gone too), and that form must pass the check again: one that grows past the length limit when parsed is `webhooks.invalid-url`. The stored address is then the checked one: `" https://HOOKS.example.com/in "` is saved as `https://hooks.example.com/in`, `https://hooks.example.com` as `https://hooks.example.com/`. An update with another spelling of the current address changes nothing and is allowed while impersonating.
+    - A description with a control character (`\p{Cc}`) or a text direction override (U+202A to U+202E, U+2066 to U+2069) is refused with `webhooks.failed`; trimming comes first, so an outer line break is just removed.
+    - `src/features/webhooks/contracts/webhook.schemas.ts` joins the `critical` list too: it holds the address and event checks.
+    - The `webhooks.manage` description in `extension-points.json` says that it covers reading as well.
+  - `src/features/webhooks/services/` joins the `critical` list of `mutation-gate.json`, like the services of the other modules that hold secrets.
+
 ### Behaviors
 
 1. Owner of `org-1`, `createWebhookEndpoint({ url: "https://hooks.example.com/in", description: "ERP", events: ["uploads.deleted"] })` -> `{ success: true, data: { id: <uuid>, secret: <matches /^whsec_/> } }`; the row's `secretCiphertext` does not contain the secret; one audit row `webhook.endpoint_created` with `newData` `{ host: "hooks.example.com", events: ["uploads.deleted"] }` and no `secret` key.
@@ -669,7 +686,7 @@ Versions: none (integration branch).
 
 Seams:
 
-- `src/app/[locale]/(app)/webhooks/page.tsx` and `src/app/[locale]/(app)/webhooks/[id]/page.tsx`: `await requireModuleAccess("webhooks")`, then the queries; no business logic.
+- `src/app/[locale]/(app)/webhooks/page.tsx` and `src/app/[locale]/(app)/webhooks/[id]/page.tsx`: `await requirePermission("webhooks.manage")`, then the queries; no business logic.
 - `src/features/webhooks/components/`: `webhook-endpoints-table.tsx`, `create-endpoint-dialog.tsx` (events grouped by module, each with its catalog description), `secret-dialog.tsx` (copy button, `webhooks.secret-once`), `endpoint-detail.tsx`, `deliveries-table.tsx`, `delivery-drawer.tsx`; every write through `useServiceModeAction().run`; times with `formatDateTime` in the organization's timezone.
 - Component tests in `src/features/webhooks/components/__tests__/`.
 

@@ -1,0 +1,27 @@
+{
+  "nav": "Webhooks",
+  "errors": {
+    "invalid-url": "Enter an https:// address of a public server.",
+    "host-not-allowed": "This address is not allowed in this app.",
+    "unknown-event": "Choose events from the list.",
+    "no-events": "Choose at least one event.",
+    "limit-reached": "An organization can have at most 10 endpoints.",
+    "endpoint-not-found": "Endpoint not found.",
+    "rotation-pending": "The previous secret is still valid. Try again after it expires, or delete the endpoint and add it again.",
+    "failed": "The webhook change could not be saved."
+  },
+  "audit": {
+    "endpoint-created": "Webhook endpoint added",
+    "endpoint-updated": "Webhook endpoint changed",
+    "endpoint-enabled": "Webhook endpoint enabled",
+    "endpoint-disabled": "Webhook endpoint disabled",
+    "endpoint-auto-disabled": "Webhook endpoint disabled automatically",
+    "endpoint-deleted": "Webhook endpoint deleted",
+    "secret-rotated": "Webhook secret rotated",
+    "delivery-resent": "Webhook delivery resent",
+    "test-sent": "Webhook test message sent"
+  },
+  "permissions": {
+    "manage": "Manage webhooks"
+  }
+}
