@@ -707,10 +707,10 @@ One bump, in T10. Numbers are from `c61cc6b5`; take the next free ones after web
 
 ## Open questions
 
-For the owner. None blocks T1, T2 or T5.
+The owner accepted every recommendation on 2026-12-22, including the `x-correlation-id` response header (T6).
 
-1. [open] Which correlation ids may a caller send (C6)? The MCP spec allows up to 128 letters, digits and `._:-`, which also fits an API key. Recommendation: only a UUID or 32 hexadecimal characters, for both. The cost: a client cannot send its own number such as `order-123`. Also return the id in the `x-correlation-id` response header, as MCP does, so a customer can quote it to support. T3 and T6 follow the first part; the header is one more line in T6 after a yes.
-2. [open] Should "Calls (24 h)" be exact for very busy keys? At the limit all day, 10 keys mean 4.3 million rows to add up each time the list opens. Recommendation: exact, and measure it in T8. If the list needs more than 300 ms, show "10,000+" above that number.
-3. [open] Should a call open a drawer with details, as in the webhook log? Recommendation: not in the first release. The table shows everything D8 lists. The drawer would only add the correlation id.
-4. [open] Does "Calls (24 h)" include refused calls? Recommendation: yes. A leaked, revoked key that is still in use should be visible in the list.
-5. [open] How does an administrator find the activity of a deleted key? The spec keeps its rows, but the list does not show the key, so only a saved link works. Recommendation: accept this for the first release, and advise in the docs to revoke a key instead of deleting it when its activity still matters.
+1. [decided] Which correlation ids may a caller send (C6)? The MCP spec allows up to 128 letters, digits and `._:-`, which also fits an API key. Recommendation: only a UUID or 32 hexadecimal characters, for both. The cost: a client cannot send its own number such as `order-123`. Also return the id in the `x-correlation-id` response header, as MCP does, so a customer can quote it to support. T3 and T6 follow the first part; the header is one more line in T6 after a yes.
+2. [decided] Should "Calls (24 h)" be exact for very busy keys? At the limit all day, 10 keys mean 4.3 million rows to add up each time the list opens. Recommendation: exact, and measure it in T8. If the list needs more than 300 ms, show "10,000+" above that number.
+3. [decided] Should a call open a drawer with details, as in the webhook log? Recommendation: not in the first release. The table shows everything D8 lists. The drawer would only add the correlation id.
+4. [decided] Does "Calls (24 h)" include refused calls? Recommendation: yes. A leaked, revoked key that is still in use should be visible in the list.
+5. [decided] How does an administrator find the activity of a deleted key? The spec keeps its rows, but the list does not show the key, so only a saved link works. Recommendation: accept this for the first release, and advise in the docs to revoke a key instead of deleting it when its activity still matters.
