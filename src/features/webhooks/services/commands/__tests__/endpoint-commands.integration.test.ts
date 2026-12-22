@@ -546,8 +546,8 @@ describe("updateWebhookEndpoint", () => {
     });
     expect(withoutRandomIds).not.toContain("/in");
     expect(withoutRandomIds).not.toContain("abc");
-    expect(audit?.oldData).toEqual({ host: "hooks.example.com" });
-    expect(audit?.newData).toEqual({
+    expect(audit?.oldData).toStrictEqual({ host: "hooks.example.com" });
+    expect(audit?.newData).toStrictEqual({
       changed: ["url"],
       host: "other.example.com",
     });
