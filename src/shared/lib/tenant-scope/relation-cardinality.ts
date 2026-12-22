@@ -51,8 +51,10 @@ function oppositeFacts(
   field: ScopeField,
 ): RelationFacts | undefined {
   const opposite = dataModel[field.type]?.fields.find(
-    ({ type, relationName }) =>
-      type === model && relationName === field.relationName,
+    ({ name, type, relationName }) =>
+      type === model &&
+      relationName === field.relationName &&
+      (field.type !== model || name !== field.name),
   );
   return opposite && schemaFields.get(fieldKey(field.type, opposite.name));
 }

@@ -35,21 +35,21 @@ function hasOrganization(check: ScopeCheck, model: string): boolean {
 }
 
 // WHY: a row belongs to an organization through organizationId only, so a relation to Organization
-// by another key says nothing about the owner of the rows it links.
-function isSourceOwner(
+// by another key can link rows of two organizations, whichever side holds that key.
+function hasSameOwner(
   check: ScopeCheck,
   source: string,
   relation: ScopeField,
 ): boolean {
-  return source === ORGANIZATION_MODEL
-    ? relation.opposite?.holdsOrganizationKey === true
-    : hasOrganization(check, source);
-}
-
-function isTargetOwner(check: ScopeCheck, relation: ScopeField): boolean {
-  return relation.type === ORGANIZATION_MODEL
-    ? relation.holdsOrganizationKey === true
-    : hasOrganization(check, relation.type);
+  if (source === ORGANIZATION_MODEL) {
+    return relation.opposite?.holdsOrganizationKey === true;
+  }
+  if (relation.type === ORGANIZATION_MODEL) {
+    return relation.holdsOrganizationKey === true;
+  }
+  return (
+    hasOrganization(check, source) && hasOrganization(check, relation.type)
+  );
 }
 
 function detachingOperations(
@@ -60,9 +60,9 @@ function detachingOperations(
 ): readonly string[] {
   const canLoseTarget =
     hasOrganization(check, relation.type) &&
-    !isSourceOwner(check, source, relation);
+    !hasSameOwner(check, source, relation);
   const canLoseSibling =
-    hasOrganization(check, source) && !isTargetOwner(check, relation);
+    hasOrganization(check, source) && !hasSameOwner(check, source, relation);
   return [
     ...(canLoseTarget ? operationsDetachingTarget(relation, isNewRow) : []),
     ...(canLoseSibling ? operationsDetachingSibling(relation) : []),
