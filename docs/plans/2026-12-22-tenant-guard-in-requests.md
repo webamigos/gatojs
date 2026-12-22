@@ -483,6 +483,7 @@ Known limits, to be written in the ADR (T7) with their consequence:
 
 - The check looks at calls, not at branches (accepted by the owner, 2026-12-22). A function that calls `runCommand` on one branch and queries on another passes. That second query runs without a scope, so it gets today's check only: a query for another organization, or a `Member` query without an organization filter, is not refused there. Finding this needs control-flow analysis. The rule for people is: one entry point, one wrapper around all its work. The `gato-security-review` skill gets this as a checklist line in T7.
 - A call through an object method is not seen.
+- The scope of a render starts when `getOrgContext()` resolves (T5). A page that queries before it gets today's check only: a `Member` query, or a query with the filter of another organization, is not refused there. Every page under `(app)` takes a context first (`requireModuleAccess` or `requirePermission`), so a new page does the same.
 
 ### Behaviors
 
