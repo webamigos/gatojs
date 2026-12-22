@@ -126,7 +126,7 @@ export function UsersManager({
         actions={
           impersonating ? (
             <Button disabled>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus aria-hidden="true" />
               {t("invite-user")}
             </Button>
           ) : (

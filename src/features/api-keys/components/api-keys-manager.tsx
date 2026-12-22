@@ -194,7 +194,7 @@ export function ApiKeysManager({
               />
             )}
             <Button onClick={() => setFormOpen(true)} disabled={impersonating}>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus aria-hidden="true" />
               {t("create")}
             </Button>
           </>
@@ -288,7 +288,7 @@ export function ApiKeysManager({
           </div>
           <DialogFooter>
             <Button onClick={handleCreate} disabled={!canSubmit}>
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {busy && <Loader2 className="animate-spin" />}
               {t("submit")}
             </Button>
           </DialogFooter>
@@ -318,7 +318,7 @@ export function ApiKeysManager({
                 className="w-full"
                 onClick={() => copySecret(secret)}
               >
-                <Copy className="mr-2 h-4 w-4" />
+                <Copy aria-hidden="true" />
                 {t("copy")}
               </Button>
             </div>

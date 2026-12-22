@@ -148,7 +148,7 @@ export function AccountAuditLogView({
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="p-4">
+        <CardContent>
           <div className="flex flex-wrap items-end gap-3">
             <ActionFilterField
               value={filters.action}

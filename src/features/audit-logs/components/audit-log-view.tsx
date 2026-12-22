@@ -9,7 +9,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
 import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -32,6 +31,7 @@ import {
   ActionFilterField,
   DateRangeFilterFields,
   FILTER_ALL,
+  FilterField,
 } from "./audit-log-filter-fields";
 import { AuditLogPagination } from "./audit-log-pagination";
 import {
@@ -95,19 +95,15 @@ function TextFilterField({
   }
 
   return (
-    <div className="w-full space-y-1 sm:w-auto">
-      <Label className="text-xs" htmlFor={id}>
-        {label}
-      </Label>
+    <FilterField label={label} htmlFor={id} className={className}>
       <Input
         id={id}
-        className={className}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={() => setIsFocused(true)}
         onBlur={(event) => handleBlur(event.target.value)}
       />
-    </div>
+    </FilterField>
   );
 }
 
@@ -211,7 +207,7 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="p-4">
+        <CardContent>
           <div className="flex flex-wrap items-end gap-3">
             <ActionFilterField
               value={filters.action}
@@ -222,28 +218,29 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
             <TextFilterField
               id="audit-log-entity-type"
               label={t("filter-entity-type")}
-              className="w-full sm:w-[180px]"
+              className="sm:w-[130px]"
               value={filters.entityType}
               onCommit={(value) => setFilter("entityType", value)}
             />
             <TextFilterField
               id="audit-log-entity-id"
               label={t("filter-entity-id")}
-              className="w-full sm:w-[200px]"
+              className="sm:w-[140px]"
               value={filters.entityId}
               onCommit={(value) => setFilter("entityId", value)}
             />
             {actors.length > 0 && (
-              <div className="w-full space-y-1 sm:w-auto">
-                <Label className="text-xs">{t("filter-user")}</Label>
+              <FilterField label={t("filter-user")} className="sm:w-[160px]">
                 <Select
                   value={filters.userId ?? FILTER_ALL}
                   onValueChange={(value) => setFilter("userId", value)}
                 >
-                  <SelectTrigger className="w-full sm:w-[200px]">
-                    <span>{selectedActor?.name ?? t("all")}</span>
+                  <SelectTrigger className="w-full">
+                    <span className="min-w-0 truncate">
+                      {selectedActor?.name ?? t("all")}
+                    </span>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
                     <SelectItem value={FILTER_ALL}>{t("all")}</SelectItem>
                     {actors.map((actor) => (
                       <SelectItem key={actor.id} value={actor.id}>
@@ -252,7 +249,7 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </FilterField>
             )}
             <DateRangeFilterFields
               from={filters.from}
