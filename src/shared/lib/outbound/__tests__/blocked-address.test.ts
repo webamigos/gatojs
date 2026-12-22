@@ -1,0 +1,274 @@
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import { isBlockedAddress } from "../blocked-address";
+
+const octet = fc.integer({ min: 0, max: 255 });
+const hextet = fc
+  .integer({ min: 0, max: 0xffff })
+  .map((value) => value.toString(16));
+
+describe("isBlockedAddress: IPv4 ranges", () => {
+  it.each([
+    ["this network 0.0.0.0/8", "0.0.0.0"],
+    ["this network 0.0.0.0/8", "0.255.255.255"],
+    ["private 10.0.0.0/8", "10.0.0.0"],
+    ["private 10.0.0.0/8", "10.1.2.3"],
+    ["private 10.0.0.0/8", "10.255.255.255"],
+    ["shared 100.64.0.0/10", "100.64.0.0"],
+    ["shared 100.64.0.0/10", "100.64.0.1"],
+    ["shared 100.64.0.0/10", "100.127.255.255"],
+    ["loopback 127.0.0.0/8", "127.0.0.0"],
+    ["loopback 127.0.0.0/8", "127.0.0.1"],
+    ["loopback 127.0.0.0/8", "127.255.255.255"],
+    ["link-local 169.254.0.0/16", "169.254.0.0"],
+    ["cloud metadata in 169.254.0.0/16", "169.254.169.254"],
+    ["link-local 169.254.0.0/16", "169.254.255.255"],
+    ["private 172.16.0.0/12", "172.16.0.0"],
+    ["private 172.16.0.0/12", "172.31.255.255"],
+    ["protocol assignments 192.0.0.0/24", "192.0.0.0"],
+    ["protocol assignments 192.0.0.0/24", "192.0.0.255"],
+    ["documentation 192.0.2.0/24", "192.0.2.0"],
+    ["documentation 192.0.2.0/24", "192.0.2.255"],
+    ["private 192.168.0.0/16", "192.168.0.0"],
+    ["private 192.168.0.0/16", "192.168.0.1"],
+    ["private 192.168.0.0/16", "192.168.255.255"],
+    ["benchmarking 198.18.0.0/15", "198.18.0.0"],
+    ["benchmarking 198.18.0.0/15", "198.19.255.255"],
+    ["documentation 198.51.100.0/24", "198.51.100.0"],
+    ["documentation 198.51.100.0/24", "198.51.100.255"],
+    ["documentation 203.0.113.0/24", "203.0.113.0"],
+    ["documentation 203.0.113.0/24", "203.0.113.255"],
+    ["multicast 224.0.0.0/4", "224.0.0.0"],
+    ["multicast 224.0.0.0/4", "224.0.0.1"],
+    ["multicast 224.0.0.0/4", "239.255.255.255"],
+    ["reserved 240.0.0.0/4", "240.0.0.0"],
+    ["broadcast in 240.0.0.0/4", "255.255.255.255"],
+  ])("%s blocks %s", (_range, address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    ["after 0.0.0.0/8", "1.0.0.0"],
+    ["before 10.0.0.0/8", "9.255.255.255"],
+    ["after 10.0.0.0/8", "11.0.0.0"],
+    ["before 100.64.0.0/10", "100.63.255.255"],
+    ["after 100.64.0.0/10", "100.128.0.0"],
+    ["before 127.0.0.0/8", "126.255.255.255"],
+    ["after 127.0.0.0/8", "128.0.0.0"],
+    ["before 169.254.0.0/16", "169.253.255.255"],
+    ["after 169.254.0.0/16", "169.255.0.0"],
+    ["before 172.16.0.0/12", "172.15.255.255"],
+    ["after 172.16.0.0/12", "172.32.0.0"],
+    ["after 172.16.0.0/12", "172.32.0.1"],
+    ["before 192.0.0.0/24", "191.255.255.255"],
+    ["after 192.0.0.0/24", "192.0.1.0"],
+    ["before 192.0.2.0/24", "192.0.1.255"],
+    ["after 192.0.2.0/24", "192.0.3.0"],
+    ["before 192.168.0.0/16", "192.167.255.255"],
+    ["after 192.168.0.0/16", "192.169.0.0"],
+    ["before 198.18.0.0/15", "198.17.255.255"],
+    ["after 198.18.0.0/15", "198.20.0.0"],
+    ["before 198.51.100.0/24", "198.51.99.255"],
+    ["after 198.51.100.0/24", "198.51.101.0"],
+    ["before 203.0.113.0/24", "203.0.112.255"],
+    ["after 203.0.113.0/24", "203.0.114.0"],
+    ["before 224.0.0.0/4", "223.255.255.255"],
+    ["a public address", "93.184.215.14"],
+  ])("%s, %s is allowed", (_position, address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
+});
+
+describe("isBlockedAddress: IPv6 ranges", () => {
+  it.each([
+    ["unspecified", "::"],
+    ["loopback", "::1"],
+    ["loopback written in full", "0:0:0:0:0:0:0:1"],
+    ["loopback with leading zeros", "0000:0000:0000:0000:0000:0000:0000:0001"],
+    ["first of unique local fc00::/7", "fc00::"],
+    ["unique local fc00::/7", "fd00::1"],
+    ["uppercase unique local", "FD00::1"],
+    [
+      "last of unique local fc00::/7",
+      "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+    ],
+    ["first of link-local fe80::/10", "fe80::"],
+    ["link-local fe80::/10", "fe80::1"],
+    ["uppercase link-local", "FE80::1"],
+    ["last of link-local fe80::/10", "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["first of multicast ff00::/8", "ff00::"],
+    ["multicast all nodes", "ff02::1"],
+    ["last of multicast ff00::/8", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["first of documentation 2001:db8::/32", "2001:db8::"],
+    [
+      "last of documentation 2001:db8::/32",
+      "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+    ],
+    ["first of discard 100::/64", "100::"],
+    ["last of discard 100::/64", "100::ffff:ffff:ffff:ffff"],
+  ])("%s, %s is blocked", (_range, address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    ["a public address", "2606:4700::1111"],
+    ["a public address in uppercase", "2606:4700::ABCD"],
+    ["before fc00::/7", "fbff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after fc00::/7", "fe00::"],
+    ["before fe80::/10", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["before ff00::/8", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["before 2001:db8::/32", "2001:db7:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 2001:db8::/32", "2001:db9::"],
+    ["before 100::/64", "ff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["after 100::/64", "100:0:0:1::"],
+  ])("%s, %s is allowed", (_position, address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
+});
+
+describe("isBlockedAddress: IPv4 embedded in IPv6", () => {
+  it.each([
+    ["mapped loopback", "::ffff:127.0.0.1"],
+    ["mapped loopback in hex", "::ffff:7f00:1"],
+    ["mapped loopback in uppercase", "::FFFF:7F00:1"],
+    ["mapped metadata", "::ffff:a9fe:a9fe"],
+    ["mapped metadata, dotted", "::ffff:169.254.169.254"],
+    ["mapped private written in full", "0:0:0:0:0:ffff:10.0.0.5"],
+    ["mapped unspecified", "::ffff:0.0.0.0"],
+    ["mapped broadcast", "::ffff:255.255.255.255"],
+    ["NAT64 metadata", "64:ff9b::a9fe:a9fe"],
+    ["NAT64 metadata, dotted", "64:ff9b::169.254.169.254"],
+    ["NAT64 metadata in uppercase", "64:FF9B::A9FE:A9FE"],
+    ["NAT64 private", "64:ff9b::a00:5"],
+    ["compatible loopback", "::127.0.0.1"],
+    ["compatible private in hex", "::a00:5"],
+    ["compatible metadata", "::a9fe:a9fe"],
+  ])("%s, %s is blocked", (_form, address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    ["mapped public", "::ffff:93.184.215.14"],
+    ["mapped public in hex", "::ffff:5db8:d70e"],
+    ["NAT64 public", "64:ff9b::5db8:d70e"],
+    ["compatible public", "::5db8:d70e"],
+  ])("%s, %s is allowed", (_form, address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
+});
+
+describe("isBlockedAddress: allowPrivateNetworks", () => {
+  it.each([
+    ["10.0.0.0/8", "10.1.2.3"],
+    ["10.0.0.0/8", "10.255.255.255"],
+    ["172.16.0.0/12", "172.16.0.0"],
+    ["172.16.0.0/12", "172.31.255.255"],
+    ["192.168.0.0/16", "192.168.0.1"],
+    ["192.168.0.0/16", "192.168.255.255"],
+    ["100.64.0.0/10", "100.64.0.1"],
+    ["100.64.0.0/10", "100.127.255.255"],
+    ["fc00::/7", "fc00::1"],
+    ["fc00::/7", "fdff::1"],
+    ["10.0.0.0/8 mapped to IPv6", "::ffff:10.1.2.3"],
+  ])("true lifts %s for %s", (_range, address) => {
+    expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["metadata", "169.254.169.254"],
+    ["link-local", "169.254.0.1"],
+    ["loopback", "127.0.0.1"],
+    ["this network", "0.0.0.0"],
+    ["protocol assignments", "192.0.0.1"],
+    ["documentation 192.0.2.0/24", "192.0.2.1"],
+    ["benchmarking", "198.18.0.1"],
+    ["documentation 198.51.100.0/24", "198.51.100.1"],
+    ["documentation 203.0.113.0/24", "203.0.113.1"],
+    ["multicast", "224.0.0.1"],
+    ["reserved", "240.0.0.1"],
+    ["broadcast", "255.255.255.255"],
+    ["IPv6 unspecified", "::"],
+    ["IPv6 loopback", "::1"],
+    ["IPv6 link-local", "fe80::1"],
+    ["IPv6 multicast", "ff02::1"],
+    ["IPv6 documentation", "2001:db8::1"],
+    ["IPv6 discard", "100::1"],
+    ["mapped loopback", "::ffff:127.0.0.1"],
+    ["mapped metadata", "::ffff:a9fe:a9fe"],
+    ["NAT64 metadata", "64:ff9b::a9fe:a9fe"],
+    ["an unparsable address", "not-an-address"],
+  ])("true keeps %s, %s blocked", (_range, address) => {
+    expect(isBlockedAddress(address, { allowPrivateNetworks: true })).toBe(
+      true,
+    );
+  });
+
+  it("true leaves a public address allowed", () => {
+    expect(
+      isBlockedAddress("93.184.215.14", { allowPrivateNetworks: true }),
+    ).toBe(false);
+  });
+
+  it("false and an empty options object keep private addresses blocked", () => {
+    expect(isBlockedAddress("10.1.2.3", { allowPrivateNetworks: false })).toBe(
+      true,
+    );
+    expect(isBlockedAddress("fd00::1", { allowPrivateNetworks: false })).toBe(
+      true,
+    );
+    expect(isBlockedAddress("192.168.0.1", {})).toBe(true);
+  });
+});
+
+describe("isBlockedAddress: unparsable input", () => {
+  it.each([
+    [""],
+    [" "],
+    ["not-an-address"],
+    ["hooks.example.com"],
+    ["999.1.1.1"],
+    ["93.184.215.256"],
+    ["93.184.215.14.1"],
+    ["93.184.215.14/24"],
+    ["93.184.215.14:443"],
+    ["2606:4700::1111::1"],
+    ["2606:4700:0:0:0:0:0:0:1111"],
+    ["2606:4700::gggg"],
+    ["::ffff:999.1.1.1"],
+  ])("%j is blocked", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+});
+
+describe("isBlockedAddress: properties", () => {
+  test.prop([octet, octet, octet])(
+    "every address of 10.0.0.0/8 and its IPv4-mapped IPv6 form are blocked",
+    (b, c, d) => {
+      expect(isBlockedAddress(`10.${b}.${c}.${d}`)).toBe(true);
+      expect(isBlockedAddress(`::ffff:10.${b}.${c}.${d}`)).toBe(true);
+    },
+  );
+
+  test.prop([octet, octet, octet])(
+    "every loopback address stays blocked when private networks are allowed",
+    (b, c, d) => {
+      const options = { allowPrivateNetworks: true };
+
+      expect(isBlockedAddress(`127.${b}.${c}.${d}`, options)).toBe(true);
+      expect(isBlockedAddress(`::ffff:127.${b}.${c}.${d}`, options)).toBe(true);
+      expect(isBlockedAddress(`64:ff9b::127.${b}.${c}.${d}`, options)).toBe(
+        true,
+      );
+    },
+  );
+
+  test.prop([hextet, hextet, hextet])(
+    "every sampled address of fd00::/16 and fe80::/16 is blocked",
+    (a, b, c) => {
+      expect(isBlockedAddress(`fd00:${a}::${b}:${c}`)).toBe(true);
+      expect(isBlockedAddress(`fe80:${a}::${b}:${c}`)).toBe(true);
+    },
+  );
+});
