@@ -51,7 +51,7 @@ async function mailTo(
   to: string,
   organizationId: string,
   props: EndpointDisabledProps,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const result = await sendEmail({
       template: endpointDisabledEmail,
@@ -64,8 +64,10 @@ async function mailTo(
     if (!result.ok) {
       logger.error(NOT_SENT, { organizationId, code: result.code });
     }
+    return result.ok;
   } catch (error) {
     logger.error(NOT_SENT, { organizationId, err: error });
+    return false;
   }
 }
 
@@ -73,8 +75,10 @@ export async function mailEndpointDisabled(
   tx: WebhookTransaction,
   organizationId: string,
   props: EndpointDisabledProps,
-): Promise<void> {
+): Promise<{ accepted: number }> {
+  let accepted = 0;
   for (const email of await managerEmails(tx, organizationId)) {
-    await mailTo(tx, email, organizationId, props);
+    accepted += (await mailTo(tx, email, organizationId, props)) ? 1 : 0;
   }
+  return { accepted };
 }

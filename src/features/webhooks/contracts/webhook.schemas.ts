@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { extensionPoints } from "@/extension-points.generated";
 import { webhookEventNames } from "@/shared/lib/events/webhook-events";
+import { idSchema } from "@/shared/lib/ids";
 import { checkOutboundUrl, type OutboundPolicy } from "@/shared/lib/outbound";
 import { WEBHOOKS_ERROR_CODES, type WebhooksErrorCode } from "./error-codes";
 import { DESCRIPTION_MAX_LENGTH } from "./limits";
@@ -60,24 +61,24 @@ export function createEndpointSchema(policy: OutboundPolicy) {
 
 export function updateEndpointSchema(policy: OutboundPolicy) {
   return z.object({
-    id: z.uuid(),
+    id: idSchema,
     url: endpointUrlSchema(policy).optional(),
     description: descriptionSchema.optional(),
     events: eventsSchema.optional(),
   });
 }
 
-export const endpointIdSchema = z.object({ id: z.uuid() });
+export const endpointIdSchema = z.object({ id: idSchema });
 
 export const setEndpointEnabledSchema = endpointIdSchema.extend({
   enabled: z.boolean(),
 });
 
-export const deliveryIdSchema = z.object({ deliveryId: z.uuid() });
+export const deliveryIdSchema = z.object({ deliveryId: idSchema });
 
 export const deliveryListSchema = z.object({
-  endpointId: z.uuid(),
-  cursor: z.uuid().optional(),
+  endpointId: idSchema,
+  cursor: idSchema.optional(),
 });
 
 export function invalidEndpointCode(error: z.ZodError): WebhooksErrorCode {

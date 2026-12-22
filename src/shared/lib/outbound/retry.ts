@@ -6,14 +6,27 @@ export const STANDARD_RETRY_SCHEDULE_MS: readonly number[] = [
 const JITTER_RATIO = 0.1;
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 const WHOLE_SECONDS = /^\d+$/;
-const HTTP_DATE =
+const IMF_FIXDATE =
   /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+const RFC_850_DATE =
+  /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{2}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2}:\d{2} GMT$/;
+const ASCTIME_DATE =
+  /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/;
 
 function secondsUntil(httpDate: string, now: Date): number | undefined {
   const milliseconds = Date.parse(httpDate) - now.getTime();
   return Number.isNaN(milliseconds)
     ? undefined
     : Math.max(0, Math.ceil(milliseconds / 1000));
+}
+
+// WHY: Date.parse also reads texts such as "1.5" and "-5" as dates, and an asctime date, which
+// names no zone but is in UTC, in the timezone of the server.
+function httpDateIn(text: string): string | undefined {
+  if (ASCTIME_DATE.test(text)) {
+    return `${text} GMT`;
+  }
+  return IMF_FIXDATE.test(text) || RFC_850_DATE.test(text) ? text : undefined;
 }
 
 export function parseRetryAfter(
@@ -24,8 +37,8 @@ export function parseRetryAfter(
   if (WHOLE_SECONDS.test(text)) {
     return Math.min(Number(text), Number.MAX_SAFE_INTEGER);
   }
-  // WHY: Date.parse also reads texts such as "1.5" and "-5" as dates.
-  return HTTP_DATE.test(text) ? secondsUntil(text, now) : undefined;
+  const httpDate = httpDateIn(text);
+  return httpDate === undefined ? undefined : secondsUntil(httpDate, now);
 }
 
 export function withJitter(
