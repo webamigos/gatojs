@@ -49,8 +49,12 @@ async function findOrganizationEndpoint(id: string, organizationId: string) {
   return endpoint;
 }
 
+function hostOf(url: string): string {
+  return new URL(url).host;
+}
+
 function hostAndEvents({ url, events }: { url: string; events: string[] }) {
-  return { host: new URL(url).host, events };
+  return { host: hostOf(url), events };
 }
 
 function hasSameEvents(left: string[], right: string[]): boolean {
@@ -74,6 +78,20 @@ function changedFields(
   return (["url", "description", "events"] as const).filter(
     (field) => isChanged[field],
   );
+}
+
+function updateAuditData(
+  current: EndpointContent,
+  next: Partial<EndpointContent>,
+  changed: (keyof EndpointContent)[],
+) {
+  if (next.url === undefined || next.url === current.url) {
+    return { newData: { changed } };
+  }
+  return {
+    oldData: { host: hostOf(current.url) },
+    newData: { changed, host: hostOf(next.url) },
+  };
 }
 
 const createEndpoint = defineCommand({
@@ -169,7 +187,7 @@ const updateEndpoint = defineCommand({
       action: "webhook.endpoint_updated",
       entityType: ENTITY_TYPE,
       entityId: id,
-      newData: { changed },
+      ...updateAuditData(current, content, changed),
     });
     return { success: true };
   },
