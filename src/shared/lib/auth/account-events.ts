@@ -60,9 +60,9 @@ export function acceptedUserInputFields(
   const fields: Record<string, UserInputField> = {
     ...options.user?.additionalFields,
   };
-  for (const plugin of options.plugins ?? []) {
+  options.plugins?.forEach((plugin) => {
     Object.assign(fields, plugin.schema?.user?.fields);
-  }
+  });
   return new Set(
     Object.entries(fields)
       .filter(([, field]) => field.input !== false)

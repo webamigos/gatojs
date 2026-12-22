@@ -57,7 +57,28 @@ const lockedNicknamePlugin = {
   },
 };
 
-function buildAuth(db: MemoryDb, extraPlugins: unknown[] = []) {
+function sessionEndingPlugin(db: MemoryDb, path: string) {
+  return {
+    id: "test-session-ending",
+    hooks: {
+      after: [
+        {
+          matcher: (context: { path?: string }) => context.path === path,
+          handler: createAuthMiddleware(async (ctx) => {
+            db.session?.splice(0);
+            ctx.context.session = null;
+          }),
+        },
+      ],
+    },
+  };
+}
+
+function buildAuth(
+  db: MemoryDb,
+  extraPlugins: unknown[] = [],
+  firstPlugins: unknown[] = [],
+) {
   return betterAuth({
     database: memoryAdapter(db),
     secret: "account-events-secret-".padEnd(48, "x"),
@@ -70,6 +91,7 @@ function buildAuth(db: MemoryDb, extraPlugins: unknown[] = []) {
       },
     },
     plugins: [
+      ...firstPlugins,
       admin(),
       eventsPlugin,
       ...extraPlugins,
@@ -316,6 +338,17 @@ describe("eventsPlugin on /update-user", () => {
     expect(emitEvent).not.toHaveBeenCalled();
   });
 
+  it("emits nothing and logs no error when the session is gone after the write", async () => {
+    auth = buildAuth(db, [], [sessionEndingPlugin(db, "/update-user")]);
+
+    expect(await updateUser({ name: "Anna" })).toEqual({ status: true });
+
+    expect(db.session).toEqual([]);
+    expect(db.user[0]?.name).toBe("Anna");
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("keeps the update when the emit fails and logs the user id without the name", async () => {
     const boom = new Error("bus down");
     emitEvent.mockRejectedValueOnce(boom);
@@ -385,6 +418,16 @@ describe("eventsPlugin on /change-password", () => {
       ]);
     },
   );
+
+  it("emits without an impersonator when the session is gone after the change", async () => {
+    auth = buildAuth(db, [], [sessionEndingPlugin(db, "/change-password")]);
+
+    await changePassword({});
+
+    expect(db.session).toEqual([]);
+    expect(emitEvent.mock.calls).toEqual([passwordChanged(false, null)]);
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
 
   it("emits nothing for a wrong current password", async () => {
     const error = await rejection(
