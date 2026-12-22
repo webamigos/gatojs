@@ -42,7 +42,7 @@ import {
   queuedProbe,
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
 import { prisma } from "@/shared/lib/prisma";
-import { createSession } from "@/test/integration/database";
+import { createSession, createUser } from "@/test/integration/database";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
   backendPid,
@@ -120,21 +120,44 @@ function expectNoErrorLogged(): void {
   expect(logs.records.filter(({ level }) => level === "error")).toEqual([]);
 }
 
+async function runWithWriteBeforeFirstInsert<T, W>(
+  run: () => Promise<T>,
+  write: () => Promise<W>,
+) {
+  let writing: Promise<W> | undefined;
+  let seen = "never started";
+  memberProbe.beforeFirstInsert = async () => {
+    writing = write();
+    seen = await untilWaitingOrSettled(writing);
+  };
+  const result = await run();
+  return { result, seen, written: await writing };
+}
+
 async function runWithDeleteBeforeFirstInsert<T>(
   run: () => Promise<T>,
   organizationId: string,
 ) {
-  let deletion: Promise<string> | undefined;
-  let seen = "never started";
-  memberProbe.beforeFirstInsert = async () => {
-    deletion = deleteOrganization(organizationId).then(
-      () => "deleted",
-      (error: { code: string }) => error.code,
-    );
-    seen = await untilWaitingOrSettled(deletion);
-  };
-  const result = await run();
-  return { result, seen, deletion: await deletion };
+  const { result, seen, written } = await runWithWriteBeforeFirstInsert(
+    run,
+    () =>
+      deleteOrganization(organizationId).then(
+        () => "deleted",
+        (error: { code: string }) => error.code,
+      ),
+  );
+  return { result, seen, deletion: written };
+}
+
+async function roleIn(
+  organizationId: string,
+  userId: string,
+): Promise<string | undefined> {
+  const membership = await prisma.member.findFirst({
+    where: { organizationId, userId },
+    select: { role: true },
+  });
+  return membership?.role;
 }
 
 beforeEach(async () => {
@@ -274,6 +297,44 @@ describe.skipIf(!jobsInstalled)("users.remove: the lock order", () => {
   });
 });
 
+describe.skipIf(!jobsInstalled)(
+  "users.remove while it is open: the other members of B",
+  () => {
+    it("a new member joins B without waiting for the removal", async () => {
+      const joining = await createUser({ email: "joining@b.example" });
+
+      const { result, seen } = await runWithWriteBeforeFirstInsert(
+        removeU,
+        () => addMember(world.orgB.id, joining.id, "member"),
+      );
+
+      expectNoErrorLogged();
+      expect(seen).toBe("settled");
+      expect(result).toEqual({ success: true, data: { userId: world.u.id } });
+      expect(await roleIn(world.orgB.id, joining.id)).toBe("member");
+    });
+
+    it("a bystander of B changes role without waiting for the removal", async () => {
+      const bystander = await createUser({ email: "bystander@b.example" });
+      const membership = await addMember(world.orgB.id, bystander.id, "member");
+
+      const { result, seen } = await runWithWriteBeforeFirstInsert(
+        removeU,
+        async () =>
+          await prisma.member.update({
+            where: { id: membership },
+            data: { role: "admin" },
+          }),
+      );
+
+      expectNoErrorLogged();
+      expect(seen).toBe("settled");
+      expect(result).toEqual({ success: true, data: { userId: world.u.id } });
+      expect(await roleIn(world.orgB.id, bystander.id)).toBe("admin");
+    });
+  },
+);
+
 describe.skipIf(!jobsInstalled)("users.remove of one of two owners", () => {
   it("announces the role owner and leaves the other owner in B", async () => {
     await prisma.member.update({
@@ -300,7 +361,7 @@ describe.skipIf(!jobsInstalled)("users.remove of one of two owners", () => {
 });
 
 describe.skipIf(!jobsInstalled)(
-  "users.set-organization-role while the organization is deleted",
+  "users.set-organization-role while the organization is written to",
   () => {
     function promoteU() {
       return setOrganizationRoleCommand({ userId: world.u.id, role: "admin" });
@@ -327,6 +388,39 @@ describe.skipIf(!jobsInstalled)(
       expect(await organizationExists(world.orgA.id)).toBe(false);
     });
 
+    it("a role change that waits for the member row already holds A: the delete of A waits without a deadlock", async () => {
+      const [change, deletion] = await interleave(
+        { userId: world.u.id, organizationId: world.orgA.id },
+        promoteU,
+        () => deleteOrganization(world.orgA.id),
+      );
+
+      expectNoErrorLogged();
+      expect(change).toEqual({
+        success: true,
+        data: { userId: world.u.id, role: "admin" },
+      });
+      expect(deletion).toEqual({ id: world.orgA.id });
+      expect(await organizationExists(world.orgA.id)).toBe(false);
+    });
+
+    it("a new member joins A without waiting for the role change", async () => {
+      const joining = await createUser({ email: "joining@a.example" });
+
+      const { result, seen } = await runWithWriteBeforeFirstInsert(
+        promoteU,
+        () => addMember(world.orgA.id, joining.id, "member"),
+      );
+
+      expectNoErrorLogged();
+      expect(seen).toBe("settled");
+      expect(result).toEqual({
+        success: true,
+        data: { userId: world.u.id, role: "admin" },
+      });
+      expect(await roleIn(world.orgA.id, joining.id)).toBe("member");
+    });
+
     it("the delete of A commits first: the role change is refused without an event", async () => {
       const [deletion, change] = await interleave(
         { userId: world.u.id, organizationId: world.orgA.id },
@@ -336,7 +430,10 @@ describe.skipIf(!jobsInstalled)(
 
       expectNoErrorLogged();
       expect(deletion).toEqual({ id: world.orgA.id });
-      expect(change).toMatchObject({ success: false });
+      expect(change).toMatchObject({
+        success: false,
+        code: "users.not-a-member",
+      });
       expect(await organizationExists(world.orgA.id)).toBe(false);
       expect(queuedProbe.delivered).toEqual([]);
     });

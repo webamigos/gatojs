@@ -31,10 +31,8 @@ export async function firstPidBlockedBy(pid: number): Promise<number> {
   );
 }
 
-// WHY: both sides write or lock the held member row, so holding it keeps the first one in
-// the middle of its work until the second one waits for the first.
-export async function interleave(
-  held: { userId: string; organizationId: string },
+export async function interleaveWhileHolding(
+  hold: (tx: Tx) => Promise<unknown>,
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
 ): Promise<[unknown, unknown]> {
@@ -43,11 +41,7 @@ export async function interleave(
     await prisma.$transaction(
       async (tx) => {
         const pid = await backendPid(tx);
-        await tx.$queryRaw`
-          SELECT id FROM members
-           WHERE user_id = ${held.userId}::uuid
-             AND organization_id = ${held.organizationId}::uuid
-             FOR UPDATE`;
+        await hold(tx);
         running.push(first());
         const firstPid = await firstPidBlockedBy(pid);
         running.push(second());
@@ -62,6 +56,24 @@ export async function interleave(
   await Promise.allSettled(running);
   const [firstResult, secondResult] = await Promise.all(running);
   return [firstResult, secondResult];
+}
+
+// WHY: both sides write or lock the held member row, so holding it keeps the first one in
+// the middle of its work until the second one waits for the first.
+export async function interleave(
+  held: { userId: string; organizationId: string },
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+): Promise<[unknown, unknown]> {
+  return interleaveWhileHolding(
+    (tx) => tx.$queryRaw`
+      SELECT id FROM members
+       WHERE user_id = ${held.userId}::uuid
+         AND organization_id = ${held.organizationId}::uuid
+         FOR UPDATE`,
+    first,
+    second,
+  );
 }
 
 export async function untilWaitingOrSettled(
