@@ -823,6 +823,58 @@ describe("a batch shared between job names", () => {
     expect(queue.calls).toHaveLength(100);
   });
 
+  it("lets the job names take turns, the oldest row of a name first", async () => {
+    await createDueRows(RENDER, 3);
+    await createDueRows(MAIL, 3, 100);
+    const queue = recordingQueue();
+
+    await createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob],
+    }).dispatchBatch();
+
+    expect(
+      queue.calls.map(({ job, envelope }) => [job, envelope.payload.n]),
+    ).toEqual([
+      ["jobs-test.render", 0],
+      ["jobs-test.mail", 0],
+      ["jobs-test.render", 1],
+      ["jobs-test.mail", 1],
+      ["jobs-test.render", 2],
+      ["jobs-test.mail", 2],
+    ]);
+  });
+
+  it("reaches every job name before a slow queue uses up the time budget", async () => {
+    await createDueRows(RENDER, 3);
+    await createDueRows(MAIL, 3, 100);
+    let current = 1_000_000;
+    const queue = recordingQueue(async () => {
+      current += 600;
+    });
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob, mailJob],
+      timeBudgetMs: 1000,
+      now: () => current,
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 6,
+      dispatched: 2,
+      failed: 0,
+      deferred: 4,
+      full: false,
+    });
+    expect(
+      queue.calls.map(({ job, envelope }) => [job, envelope.payload.n]),
+    ).toEqual([
+      ["jobs-test.render", 0],
+      ["jobs-test.mail", 0],
+    ]);
+  });
+
   it("smaller than the number of job names still moves every row in turn", async () => {
     await createDueRows(RENDER, 2);
     await createDueRows(MAIL, 2, 100);
