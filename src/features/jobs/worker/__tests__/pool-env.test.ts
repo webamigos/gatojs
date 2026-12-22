@@ -36,13 +36,13 @@ describe("pool-env", () => {
   });
 
   it.each([[undefined], [""], ["   "]])(
-    "defaults DATABASE_POOL_MAX to 16 when JOBS_DB_POOL_MAX is %j",
+    "defaults DATABASE_POOL_MAX to 20 when JOBS_DB_POOL_MAX is %j",
     async (value) => {
       restore("JOBS_DB_POOL_MAX", value);
 
       await import(POOL_ENV_MODULE);
 
-      expect(process.env.DATABASE_POOL_MAX).toBe("16");
+      expect(process.env.DATABASE_POOL_MAX).toBe("20");
     },
   );
 });

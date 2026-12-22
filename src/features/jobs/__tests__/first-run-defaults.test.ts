@@ -16,14 +16,14 @@ function lines(file: string): string[] {
 }
 
 describe("JOBS_DB_POOL_MAX in readJobsEnv", () => {
-  it("defaults to 16 when unset", () => {
-    expect(readJobsEnv({ REDIS_URL }).JOBS_DB_POOL_MAX).toBe(16);
+  it("defaults to 20 when unset", () => {
+    expect(readJobsEnv({ REDIS_URL }).JOBS_DB_POOL_MAX).toBe(20);
   });
 
-  it("defaults to 16 when blank", () => {
+  it("defaults to 20 when blank", () => {
     expect(
       readJobsEnv({ REDIS_URL, JOBS_DB_POOL_MAX: "  " }).JOBS_DB_POOL_MAX,
-    ).toBe(16);
+    ).toBe(20);
   });
 
   it("reads an explicit 12", () => {
@@ -41,24 +41,24 @@ describe("JOBS_DB_POOL_MAX in readJobsEnv", () => {
 
 describe("env example files", () => {
   it.skipIf(!existsSync(path.join(repoRoot, ".env.example")))(
-    ".env.example sets JOBS_DB_POOL_MAX=16",
+    ".env.example sets JOBS_DB_POOL_MAX=20",
     () => {
       const entries = lines(".env.example").filter((line) =>
         line.startsWith("JOBS_DB_POOL_MAX="),
       );
 
-      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=16"]);
+      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=20"]);
     },
   );
 
   it.skipIf(!existsSync(path.join(repoRoot, ".env.selfhost.example")))(
-    ".env.selfhost.example sets JOBS_DB_POOL_MAX=16",
+    ".env.selfhost.example sets JOBS_DB_POOL_MAX=20",
     () => {
       const entries = lines(".env.selfhost.example").filter((line) =>
         line.startsWith("JOBS_DB_POOL_MAX="),
       );
 
-      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=16"]);
+      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=20"]);
     },
   );
 });
