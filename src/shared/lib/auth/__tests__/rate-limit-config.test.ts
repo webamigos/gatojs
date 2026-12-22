@@ -12,7 +12,10 @@ vi.mock("@/shared/lib/redis/client", () => ({
 }));
 
 import { logger } from "@/shared/lib/logger";
-import { createSharedRateLimitStorage } from "../rate-limit-config";
+import {
+  AUTH_RATE_LIMIT_RULES,
+  createSharedRateLimitStorage,
+} from "../rate-limit-config";
 
 const KEY = "203.0.113.7/sign-in/email";
 const RULE = { window: 10, max: 3 };
@@ -31,6 +34,15 @@ async function fourCalls(
     await storage.consume(KEY, RULE),
   ];
 }
+
+describe("AUTH_RATE_LIMIT_RULES", () => {
+  it("allows 3 verification mails and 30 opened magic links a minute, and leaves asking for a link to the plugin", () => {
+    expect(AUTH_RATE_LIMIT_RULES).toEqual({
+      "/send-verification-email": { window: 60, max: 3 },
+      "/magic-link/verify": { window: 60, max: 30 },
+    });
+  });
+});
 
 describe("createSharedRateLimitStorage", () => {
   let warn: ReturnType<typeof vi.spyOn>;

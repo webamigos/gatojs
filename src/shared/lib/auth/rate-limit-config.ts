@@ -1,5 +1,6 @@
 import { project } from "@/shared/config/project";
 import { getRedisClient } from "@/shared/lib/redis/client";
+import { MAGIC_LINK_VERIFY_PATH } from "./magic-link-paths";
 import {
   createMemoryRateLimitStorage,
   type RateLimitStorage,
@@ -11,6 +12,7 @@ import {
 
 export const AUTH_RATE_LIMIT_RULES = {
   "/send-verification-email": { window: 60, max: 3 },
+  [MAGIC_LINK_VERIFY_PATH]: { window: 60, max: 30 },
 };
 
 export function createSharedRateLimitStorage(): RateLimitStorage {

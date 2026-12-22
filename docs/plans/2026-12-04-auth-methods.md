@@ -242,6 +242,8 @@ Same layout as T5 under `src/features/auth-email-otp/`: `config.ts` (`OTP_LENGTH
 
 ## T7. `auth-2fa`
 
+_Scope refreshed in [`2026-12-22-two-factor-refresh.md`](../specs/2026-12-22-two-factor-refresh.md) (draft, 2026-12-22); a new plan follows its acceptance._
+
 **Branch:** `feat/auth-2fa` · **Depends on:** T3 (and T4 or T5 present for the bypass tests) · **Versions:** new module `auth-2fa` `0.1.0`.
 
 Manifest: `files: ["src/features/auth-2fa/**", "prisma/schema/auth-2fa.prisma", "src/app/[locale]/(auth)/two-factor/**"]`, `schemaRelations`: `{ "model": "User", "field": "twoFactor TwoFactor[]" }`, `{ "model": "User", "field": "twoFactorEnabled Boolean? @default(false) @map(\"two_factor_enabled\")" }`. `prisma/schema/auth-2fa.prisma`: `model TwoFactor { id String @id @default(cuid()); secret String; backupCodes String @map("backup_codes"); userId String @map("user_id"); verified Boolean? @default(true); failedVerificationCount Int? @default(0) @map("failed_verification_count"); lockedUntil DateTime? @map("locked_until"); user User @relation(fields: [userId], references: [id], onDelete: Cascade); @@index([secret]); @@index([userId]); @@map("two_factors") }` (T7 reconciles the field list with `plugins/two-factor/schema.mjs` of the installed version and with `prisma migrate dev --name auth_2fa`).
