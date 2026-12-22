@@ -988,6 +988,39 @@ How to verify yourself: insert 1,000 due `webhooks.deliver` rows in `job_outbox`
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
+## T9d. Fixes of the outside review
+
+**Branch:** `fix/webhooks-t9d-review` and `fix/webhooks-t9d-tools` · Depends on: T9c · Status: todo · Who: junior with senior review · Estimate: 1 day
+
+Why: a CodeRabbit review of the production code found cases that the payload contract check misses, and small gaps in the module and the scaffolder.
+
+Versions: none (the T10 numbers are not released yet).
+
+### Behaviors, module (`fix/webhooks-t9d-review`)
+
+1. An id sent in upper case to any webhook command or query finds the row with the lower-case id: the contracts use `idSchema` of `@/shared/lib/ids`. A text that is not a UUID is refused as before.
+2. Two updates of one endpoint at the same time, `https://a.example.com` -> `https://b.example.com` and then -> `https://c.example.com`: the audit rows are `a -> b` and `b -> c`. The old values are read under the endpoint lock, in the transaction of the write. An update that changes nothing writes nothing, and a changed address while impersonating is refused, as before.
+3. An endpoint is disabled after failures and the mail layer refuses every notice (`{ ok: false }`) -> the endpoint is disabled and `disabledNoticeAt` stays `null`. One accepted notice of two -> `disabledNoticeAt` is the time of the disable. No recipient at all -> `null`.
+4. The daily prune and a resend of a delivery whose event is past the retention: while the resend holds its lock, the deletion of events of that organization waits. The event and the new delivery stay when the resend commits first; when the prune is first, the resend returns `webhooks.delivery-not-found`. Other organizations do not wait.
+5. `Retry-After` with `Tuesday, 22-Dec-26 12:01:00 GMT` or `Tue Dec 22 12:01:00 2026`, now `2026-12-22T12:00:00Z` -> 60 seconds, like `Tue, 22 Dec 2026 12:01:00 GMT`. `1.5`, `tomorrow` and an empty text -> no value, as before.
+
+### Behaviors, tools (`fix/webhooks-t9d-tools`)
+
+6. `src/shared/lib/events/webhook-schemas.ts` reports a breaking change when only the value type of a record changes (`z.record(z.string(), z.string())` -> `z.record(z.string(), z.number())`), and the same for a catchall. An equal value schema gives no change.
+7. A tuple `[string]` -> `[number]` is breaking; `[string]` -> `[string, string]` and `[string, string]` -> `[string]` are breaking. An equal tuple gives no change.
+8. A named schema (`.meta({ id: "Value" })`, sent as `$ref` into `$defs`) that changes from a string to a number is breaking. A recursive schema ends, and without a change gives none.
+9. An intersection that stays `allOf` is compared by its members, or refused with a message that names the event and the path. It is never accepted as "no change" when a member changed.
+10. `z.literal(["ready", 1])` -> `z.union([z.string(), z.literal(1)])` gives no `enum-value-removed`. `["a", "b"]` -> `["a"]` still does.
+11. The 11 shipped payloads and `webhook-schemas.gato.json` do not change.
+12. `gato new command` with `--event` and a name for which the generated description would be longer than 160 characters -> a description of at most 160 characters, and `gato generate` passes. A shorter one is unchanged.
+13. `gato new command` in a feature whose `events.ts` imports `z` on a line of its own in a multiline import -> one import of `z`.
+14. The command events guard follows `emit` into a helper of the same feature: a command whose write and `emit` are both in the helper has no problem; a helper that gets `emit` and does not call it is reported.
+15. The description of `organizations.member-removed` says that the missing user row, the null actor and the outside admin apply when an account is removed. The `gato-extend` skill says that removing a deprecated event or property needs a higher `gatoFormat`.
+
+Decided against: unavailable events stay out of a saved list (the form says that they are not sent), and a delivery canceled during its send keeps its counters (T7 behavior 26). Rare or small findings are in the after-launch task.
+
+Gates: as T9c.
+
 ## T10. Versions, `gatoFormat`, release note, reviews, PR to `main`
 
 **Branch:** `chore/webhooks-t10-release` · Depends on: T0 to T9 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
