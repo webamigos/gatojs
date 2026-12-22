@@ -1,6 +1,6 @@
 {
   "stability": "stable",
-  "description": "Account page with the user details and the password change form",
+  "description": "Account page: user details and password form. A module's auth.ts before hook runs after the impersonation check: never widen a request the core approved",
   "nav": {
     "account.home": {
       "stability": "stable",
@@ -22,7 +22,7 @@
   "events": {
     "account.profile-updated": {
       "stability": "stable",
-      "description": "A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null)"
+      "description": "A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks"
     },
     "account.password-changed": {
       "stability": "stable",

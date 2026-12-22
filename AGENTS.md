@@ -110,6 +110,8 @@ npx prisma migrate dev --name <name>     # new migration
 - A module's route handler or server action that doesn't call `requireModuleAccess` starts with `isModuleEnabled(key)`
   (route: `404`) or `requireModuleEnabled(key)` (`src/shared/lib/modules/require-module-enabled.ts`); a test checks it.
 - Every server action checks permissions itself (an action is a POST endpoint; it does not go through the page layout).
+- Self commands (`access: "self"`) act on the signed-in user's own account, are not organization data and have no
+  service-mode confirmation; the UI calls them directly, not through `useServiceModeAction().run`.
 - **Commands on organization data confirm service mode.** The contract:
   - signature `(input: unknown, confirmation?: unknown)`;
   - right after `getOrgContext()` or `requireModuleAccess()`, call

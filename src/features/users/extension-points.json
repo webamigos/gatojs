@@ -1,6 +1,6 @@
 {
   "stability": "stable",
-  "description": "Users page: user list, invitations, roles and impersonation",
+  "description": "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request",
   "nav": {
     "users.list": {
       "stability": "stable",
@@ -72,7 +72,7 @@
   "commands": {
     "users.invite": {
       "stability": "stable",
-      "description": "Invite a user by email to the organization with a role"
+      "description": "Invite a user by email to the organization with a role; the name limits are checked again after module hooks"
     },
     "users.ban": {
       "stability": "stable",
