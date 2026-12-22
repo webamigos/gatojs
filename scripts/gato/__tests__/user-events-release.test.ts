@@ -37,7 +37,7 @@ describe("the versions of the user events release", () => {
   );
 
   it.each(["audit-logs", "api-keys", "uploads", "jobs"])(
-    "%s requires core 0.80.0 or newer, the first one with user events",
+    "%s requires core 0.80.0 or newer in its manifest and in the repository's state",
     (name) => {
       expect(json(`gato/modules/${name}.json`).requiresCore).toBe(">=0.80.0");
       expect(recorded(name).manifest.requiresCore).toBe(">=0.80.0");

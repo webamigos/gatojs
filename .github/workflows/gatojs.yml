@@ -195,10 +195,12 @@ jobs:
             modules: "legal"
           - name: jobs
             modules: "jobs"
+          - name: webhooks
+            modules: "webhooks"
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
     services:
       postgres:
         image: postgres:16
@@ -362,7 +364,7 @@ jobs:
             modules: "jobs,audit-logs,uploads"
             fixtures: "invoices"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
             fixtures: "reports,notes,invoices"
     services:
       postgres:
@@ -546,13 +548,13 @@ jobs:
       matrix:
         combo:
           - name: pl
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
             flags: "--locales pl"
           - name: en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
             flags: ""
           - name: de-en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
             flags: "--locales de,en --default-locale de"
     services:
       postgres:
