@@ -172,6 +172,20 @@ export function decidePermissionKey(
   return decidePermission(context, key, declaredPermission(key));
 }
 
+export function decidePermissionAccess(
+  context: AccessContext,
+  key: string,
+): ModuleDecision {
+  const moduleDef = permissionModule(key);
+  if (moduleDef === null) {
+    return { allowed: false, reason: "module-unknown" };
+  }
+  const moduleDecision = decideModuleAccess(moduleDef, context);
+  return moduleDecision.allowed
+    ? decidePermissionKey(context, key)
+    : moduleDecision;
+}
+
 export function can(context: PermissionContext, key: string): boolean {
   const permission = declaredPermission(key);
   const decision = decidePermission(context, key, permission);
