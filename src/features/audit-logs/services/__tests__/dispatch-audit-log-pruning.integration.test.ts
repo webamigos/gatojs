@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 
 describe("dispatchAuditLogPruning", () => {
-  it("enqueues audit-logs.prune once for every existing organization", async () => {
+  it("enqueues audit-logs.prune once for every existing organization and audit-logs.prune-accounts once", async () => {
     const first = await createOrganization({
       name: "Org A",
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -47,7 +47,7 @@ describe("dispatchAuditLogPruning", () => {
       createTestJobContext(),
     );
 
-    expect(enqueueJob).toHaveBeenCalledTimes(3);
+    expect(enqueueJob).toHaveBeenCalledTimes(4);
     const calls = enqueueJob.mock.calls.map((call) => ({
       origin: call[0],
       name: call[1],
@@ -64,15 +64,26 @@ describe("dispatchAuditLogPruning", () => {
         payload: { olderThanDays: 30 },
       });
     }
+    expect(calls[3]).toEqual({
+      origin: { organizationId: null, actorUserId: null, serviceMode: false },
+      name: "audit-logs.prune-accounts",
+      payload: { olderThanDays: 30 },
+    });
   });
 
-  it("enqueues nothing when there are no organizations", async () => {
+  it("enqueues only audit-logs.prune-accounts when there are no organizations", async () => {
     await dispatchAuditLogPruning(
       { olderThanDays: 365 },
       createTestJobContext(),
     );
 
-    expect(enqueueJob).not.toHaveBeenCalled();
+    expect(enqueueJob.mock.calls).toEqual([
+      [
+        { organizationId: null, actorUserId: null, serviceMode: false },
+        "audit-logs.prune-accounts",
+        { olderThanDays: 365 },
+      ],
+    ]);
   });
 
   it("passes the payload's olderThanDays through unchanged", async () => {
@@ -87,7 +98,10 @@ describe("dispatchAuditLogPruning", () => {
       createTestJobContext(),
     );
 
-    expect(enqueueJob.mock.calls[0]?.[2]).toEqual({ olderThanDays: 3650 });
+    expect(enqueueJob.mock.calls.map((call) => call[2])).toEqual([
+      { olderThanDays: 3650 },
+      { olderThanDays: 3650 },
+    ]);
   });
 
   it("rejects when enqueueing fails so the dispatch job is retried", async () => {

@@ -35,8 +35,35 @@ describe("dispatchAuditLogPruning", () => {
     });
   });
 
-  it("enqueues audit-logs.prune for each organization in order", async () => {
+  it("enqueues audit-logs.prune for each organization in order, then audit-logs.prune-accounts once", async () => {
     findMany.mockResolvedValue([{ id: "org-a" }, { id: "org-b" }]);
+
+    await dispatchAuditLogPruning(
+      { olderThanDays: 365 },
+      createTestJobContext(),
+    );
+
+    expect(enqueueJob.mock.calls).toEqual([
+      [
+        { organizationId: "org-a", actorUserId: null, serviceMode: false },
+        "audit-logs.prune",
+        { olderThanDays: 365 },
+      ],
+      [
+        { organizationId: "org-b", actorUserId: null, serviceMode: false },
+        "audit-logs.prune",
+        { olderThanDays: 365 },
+      ],
+      [
+        { organizationId: null, actorUserId: null, serviceMode: false },
+        "audit-logs.prune-accounts",
+        { olderThanDays: 365 },
+      ],
+    ]);
+  });
+
+  it("still enqueues audit-logs.prune-accounts without organizations", async () => {
+    findMany.mockResolvedValue([]);
 
     await dispatchAuditLogPruning(
       { olderThanDays: 30 },
@@ -45,27 +72,11 @@ describe("dispatchAuditLogPruning", () => {
 
     expect(enqueueJob.mock.calls).toEqual([
       [
-        { organizationId: "org-a", actorUserId: null, serviceMode: false },
-        "audit-logs.prune",
-        { olderThanDays: 30 },
-      ],
-      [
-        { organizationId: "org-b", actorUserId: null, serviceMode: false },
-        "audit-logs.prune",
+        { organizationId: null, actorUserId: null, serviceMode: false },
+        "audit-logs.prune-accounts",
         { olderThanDays: 30 },
       ],
     ]);
-  });
-
-  it("enqueues nothing without organizations", async () => {
-    findMany.mockResolvedValue([]);
-
-    await dispatchAuditLogPruning(
-      { olderThanDays: 30 },
-      createTestJobContext(),
-    );
-
-    expect(enqueueJob).not.toHaveBeenCalled();
   });
 
   it("rejects and enqueues nothing when the signal is already aborted", async () => {
@@ -95,6 +106,15 @@ describe("dispatchAuditLogPruning", () => {
     ).rejects.toThrow();
 
     expect(enqueueJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects when enqueueing audit-logs.prune-accounts fails, so the dispatch is retried", async () => {
+    findMany.mockResolvedValue([]);
+    enqueueJob.mockRejectedValueOnce(new Error("redis down"));
+
+    await expect(
+      dispatchAuditLogPruning({ olderThanDays: 30 }, createTestJobContext()),
+    ).rejects.toThrow("redis down");
   });
 
   it("rejects when listing organizations fails", async () => {

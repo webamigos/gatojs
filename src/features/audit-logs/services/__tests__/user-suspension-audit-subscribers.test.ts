@@ -13,14 +13,14 @@ function subscriberIds(event: string): string[] {
 
 describe("registered subscribers of the user-scoped admin events", () => {
   it.each([
-    "users.banned",
-    "users.unbanned",
-    "users.removed",
-    "users.sessions-revoked",
-    "users.password-reset-sent",
-    "users.role-changed",
-  ])("the generated registry has no subscriber of %s", (name) => {
-    expect(subscriberIds(name)).toEqual([]);
+    ["users.banned", "audit-logs.account-suspended"],
+    ["users.unbanned", "audit-logs.account-unsuspended"],
+    ["users.removed", "audit-logs.account-removed"],
+    ["users.sessions-revoked", "audit-logs.account-sessions-revoked"],
+    ["users.password-reset-sent", "audit-logs.account-password-reset-sent"],
+    ["users.role-changed", "audit-logs.account-role-changed"],
+  ])("the only registered subscriber of %s is %s", (name, id) => {
+    expect(subscriberIds(name)).toEqual([id]);
   });
 
   it("the generated registry keeps the audit-logs subscriber of an organization event", () => {
