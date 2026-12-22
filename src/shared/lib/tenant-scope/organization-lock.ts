@@ -13,23 +13,23 @@ function lockStatement(name: string, organizationId: string): Prisma.Sql {
   return Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${name}), hashtext(${organizationId}))`;
 }
 
-// WHY: the guard recognizes the statement by its exact text and organization instead of opening
-// for a while, so there is no moment and no context in which other raw SQL would pass.
-export function isOrganizationLock(
+// WHY: the caller's object can carry other SQL than the fields compared here, so the guard runs
+// the returned statement. Recognizing one statement leaves no moment in which raw SQL passes.
+export function organizationLockIn(
   operation: string,
   args: unknown,
   organizationId: string,
-): boolean {
+): Prisma.Sql | null {
   const values = readField(args, "values");
   const name: unknown = Array.isArray(values) ? values[0] : undefined;
   if (operation !== LOCK_OPERATION || typeof name !== "string") {
-    return false;
+    return null;
   }
-  const expected = lockStatement(name, organizationId);
-  return (
-    isDeepStrictEqual(readField(args, "strings"), expected.strings) &&
-    isDeepStrictEqual(values, expected.values)
-  );
+  const lock = lockStatement(name, organizationId);
+  const isLock =
+    isDeepStrictEqual(readField(args, "strings"), lock.strings) &&
+    isDeepStrictEqual(values, lock.values);
+  return isLock ? lock : null;
 }
 
 export async function lockForOrganization(
