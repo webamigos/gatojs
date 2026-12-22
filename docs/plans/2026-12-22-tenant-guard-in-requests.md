@@ -191,13 +191,20 @@ Added after the test review (2026-12-22):
 26. A job scope of `org-b` entered inside a request scope of `org-a` follows the job rules for `org-b`; after it the request scope of `org-a` holds again.
 27. `lockForOrganization(tx, "org-a", name)` in the request scope of `org-a` runs without an exit; for `"org-b"` it is refused. The ADR (T7) names it as the second exception for raw SQL, and T3 adds no exit where the code already uses it.
 
-Added after the security review (2026-12-22). Behaviors 28, 29 and 32 are request rules only; the job rules do not change.
+Added after the security review (2026-12-22). Behaviors 28, 29 and 32 are request rules only; the job rules change only as in behavior 34.
 
 28. An organization's lists need no filter only on the query's root row, pinned to the scope's own `id`, and only when the listed model has one relation to `Organization`. An organization reached through a relation, and a model with two relations to `Organization`, need a pinned `where`: `invoice` -> `customer` -> `organization: { select: { members: true } }`, `partnerLink` -> `partner: { include: { members: true } }` and `organization.findUnique` of `org-a` with `include: { partnerOf: true }` -> each refused; each with `where: { organizationId: "org-a" }` on the list -> runs. `organization.findUnique` of `org-a` with `include: { members: true }` -> runs.
 29. A nested `connect`, `create` or `connectOrCreate` that can detach an existing organization row through a one-to-one relation is refused, like `set`. From a row without an organization: `user.update` (also the update of an `upsert`) with `data: { profile: { connect: { id: "p-1", organizationId: "org-a" } } }` -> refused; the same in `user.create` -> runs. From the row with the foreign key: `profile.create` or `profile.update` with `user: { connect: { id: "u-1" } }` or `connectOrCreate` -> refused, because Prisma first clears `userId` on the profile that has it, also one of `org-b` (checked on Postgres with Prisma 7.10.1); `userId: "u-1"` -> runs, because the unique key refuses a taken user. One-to-many relations, and one-to-one relations between two organization models, keep their rules.
 30. `$queryRawTyped` is refused in a request scope and in a job scope with the texts of `$queryRaw`; inside an exit and without a scope -> runs.
 31. Comments are removed before the schema text is read, so a field in a comment counts for nothing. A comment sign inside a string, such as `@default("/*")`, starts no comment.
 32. `every`, `some`, `none`, `is` and `isNot` in a relation filter are operators, also when the target model has a field with that name.
+
+Added after the second security review (2026-12-22). They narrow behaviors 28, 29 and 32.
+
+33. A relation to `Organization` is the organization's own only when its foreign key is exactly `[organizationId]`. Another key, a key of two fields, a many-to-many relation and a relation the schema text does not describe do not count. This is added to the relation count of behavior 28 and holds for reads and writes, from both sides. `organization.findUnique` of `org-a` with `include: { referrals: true }`, where `partnerId` is the model's only relation to `Organization` -> refused; with `where: { organizationId: "org-a" }` on the list -> runs. `organization.update` of `org-a` with `referrals: { set: [] }`, a many-to-many `labels: { set: [] }`, or a one-to-one `heldSlot` (key `holderId`) with `connect`, `create` or `connectOrCreate`, and `slot.update` with `holder: { connect: { id: "org-a" } }` -> refused, also for own rows, because the row that loses the key can belong to `org-b`. The same writes through `organizationId` (`members: { set: [...] }`, a one-to-one `dataKey`), and `connect` or `create` of an own row in a list by another key -> run.
+34. Job rules (accepted by the owner): in a job, the lists and further relations below an organization reached by a key other than `organizationId` are refused without a pinned `where`, and so are an own organization's list or one-to-one relation by another key, and the writes of behavior 33. `partnerLink` with `partner: { include: { members: true } }` and `organization.findUnique` of `org-a` with `include: { partnerOf: true }` -> refused. The organization alone stays readable, as in a request: `partnerLink` with `include: { partner: true }`, and a `create` that selects `partner.name` -> run. Everything else in jobs stays: `customer` -> `organization` -> `members` of the job's organization, and `organization` -> `links` by `organizationId` next to a second relation -> run.
+35. A relation field named `some`, `every`, `none`, `is` or `isNot` makes a filter ambiguous, so both readings are checked: `operator: { some: { id: "org-b" } }`, where `some` is a relation of `Operator` to `Organization` -> refused; with `"org-a"` -> runs. On a list relation they are always operators: `someOf: { some: { id: "x" } }` -> runs.
+36. A relation the schema text does not describe is unknown and refused, also a field named `undefined` and a relation to `Organization`. In a request a list of organizations (`label` -> `organizations`) needs `where: { id: "org-a" }` (spec D4.2); only a to-one relation to `Organization` needs no filter.
 
 Accepted limits, to name in the ADR (T7): `orderBy` on a relation `_count` can count rows of every organization, which reveals an order and no rows; `user.delete` cascades to the user's memberships in every organization.
 
@@ -217,6 +224,10 @@ Accepted limits, to name in the ADR (T7): `orderBy` on a relation `_count` can c
 - One-to-one `connect`, `create` or `connectOrCreate` allowed in an update, or refused in a create or for a list -> behavior 29.
 - The `$queryRawTyped` hook removed -> behavior 30.
 - A field name looked up before the relation operator -> behavior 32.
+- The key of a relation to `Organization` ignored, compared by a part of its name, or an unknown key taken as own -> behaviors 33, 34.
+- The writes of behavior 33 checked only in a request, or every job write checked like a request -> behavior 34.
+- Only one reading of an ambiguous filter checked -> behavior 35.
+- `=== true` or `=== false` on a fact from the schema text replaced by `!== false` or `!== true` -> behavior 36.
 
 Done when: behaviors pass, existing tests in `src/shared/lib/tenant-scope/__tests__/` pass (the fake client in `tenant-scope-extension.test.ts` may gain a schema text; no expectation changes), and `worker-graph-stays-next-free` passes.
 

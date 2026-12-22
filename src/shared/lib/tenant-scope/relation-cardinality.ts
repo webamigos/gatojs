@@ -1,16 +1,16 @@
-import type { ScopeDataModel, ScopeField } from "./organization-scope-check";
+import type {
+  RelationFacts,
+  ScopeDataModel,
+  ScopeField,
+} from "./organization-scope-model";
 
 const STRING_OR_COMMENT = /"(?:\\.|[^"\\])*"|\/\/.*|\/\*[\s\S]*?\*\//g;
 const MODEL_BLOCK = /model (\w+) \{([^}]*)\}/g;
 const FIELD = /(\w+)\s+\w+(\[\])?/;
 const FOREIGN_KEY_ARGUMENT = "fields:";
+const ORGANIZATION_KEY_ARGUMENT = "fields: [organizationId]";
 
-interface FieldText {
-  isList: boolean;
-  holdsForeignKey: boolean;
-}
-
-type SchemaFields = ReadonlyMap<string, FieldText>;
+type SchemaFields = ReadonlyMap<string, RelationFacts>;
 
 function fieldKey(
   model: string | undefined,
@@ -26,26 +26,30 @@ function withoutStringsAndComments(inlineSchema: string): string {
 }
 
 function readSchemaFields(inlineSchema: string): SchemaFields {
-  const fields = new Map<string, FieldText>();
+  const fields = new Map<string, RelationFacts>();
   const blocks = withoutStringsAndComments(inlineSchema).matchAll(MODEL_BLOCK);
   for (const [, model, body] of blocks) {
     for (const line of String(body).split("\n")) {
       const field = FIELD.exec(line);
-      fields.set(fieldKey(model, field?.[1]), {
-        isList: field?.[2] !== undefined,
+      if (field === null) {
+        continue;
+      }
+      fields.set(fieldKey(model, field[1]), {
+        isList: field[2] !== undefined,
         holdsForeignKey: line.includes(FOREIGN_KEY_ARGUMENT),
+        holdsOrganizationKey: line.includes(ORGANIZATION_KEY_ARGUMENT),
       });
     }
   }
   return fields;
 }
 
-function oppositeFieldText(
+function oppositeFacts(
   dataModel: ScopeDataModel,
   schemaFields: SchemaFields,
   model: string,
   field: ScopeField,
-): FieldText | undefined {
+): RelationFacts | undefined {
   const opposite = dataModel[field.type]?.fields.find(
     ({ type, relationName }) =>
       type === model && relationName === field.relationName,
@@ -59,16 +63,14 @@ export function withRelationCardinality(
 ): ScopeDataModel {
   const schemaFields = readSchemaFields(inlineSchema);
   const describeField = (model: string, field: ScopeField): ScopeField => {
-    const text = schemaFields.get(fieldKey(model, field.name));
-    if (field.kind !== "object" || text === undefined) {
+    const facts = schemaFields.get(fieldKey(model, field.name));
+    if (field.kind !== "object" || facts === undefined) {
       return field;
     }
-    const opposite = oppositeFieldText(dataModel, schemaFields, model, field);
     return {
       ...field,
-      ...text,
-      isOppositeList: opposite?.isList,
-      isForeignKeyOpposite: opposite?.holdsForeignKey,
+      ...facts,
+      opposite: oppositeFacts(dataModel, schemaFields, model, field),
     };
   };
   return Object.fromEntries(

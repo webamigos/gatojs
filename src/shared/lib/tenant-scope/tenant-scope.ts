@@ -1,21 +1,18 @@
 import { Prisma } from "@/generated/prisma/client";
 import {
-  ORGANIZATION_FIELD,
   isOrganizationRelationWithin,
   isOrganizationValueWithin,
-  isRecord,
   isWherePinnedTo,
 } from "./organization-scope-check";
+import { ORGANIZATION_FIELD, isRecord } from "./organization-scope-model";
 
-export {
-  SCOPE_WRITABLE_IDENTITY_MODELS,
-  isModelQueryWithinOrganization,
-} from "./organization-scope-check";
+export { isModelQueryWithinOrganization } from "./organization-scope-check";
+export { SCOPE_WRITABLE_IDENTITY_MODELS } from "./organization-scope-model";
 export type {
   ScopeDataModel,
   ScopeField,
   ScopeRules,
-} from "./organization-scope-check";
+} from "./organization-scope-model";
 const UNGUARDED_MODELS: readonly string[] = ["Member", "Invitation"];
 
 const WHERE_OPERATIONS: readonly string[] = [

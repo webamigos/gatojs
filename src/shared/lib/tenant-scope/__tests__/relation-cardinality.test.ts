@@ -160,6 +160,22 @@ describe("withRelationCardinality", () => {
       "comment signs inside default values",
       'model Invoice {\n  path String @default("/*")\n  customer Customer?\n  lines InvoiceLine[]\n  cron String @default("*/5 * * * *")\n  url String @default("https://example.com")\n}',
     ],
+    [
+      "an escaped quote in a default value",
+      'model Invoice {\n  quote String @default("\\"")\n  brace String @default("}")\n  customer Customer?\n  lines InvoiceLine[]\n}',
+    ],
+    [
+      "a brace before an escaped quote",
+      'model Invoice {\n  brace String @default("} \\"")\n  customer Customer?\n  lines InvoiceLine[]\n}',
+    ],
+    [
+      "a comment sign before an escaped quote",
+      'model Invoice {\n  path String @default("/* \\"")\n  customer Customer?\n  lines InvoiceLine[]\n  end String @default("*/")\n}',
+    ],
+    [
+      "an escaped backslash at the end of a string",
+      'model Invoice {\n  path String @default("\\\\")\n  brace String @default("}")\n  customer Customer?\n  lines InvoiceLine[]\n}',
+    ],
   ])("reads the fields next to %s", (_label, inlineSchema) => {
     expect(invoiceCardinality(inlineSchema)).toEqual({
       customer: false,
@@ -181,6 +197,23 @@ describe("withRelationCardinality", () => {
         "model Invoice {\n  /*\n  customer Customer\n  */\n  customer Customer?\n  lines InvoiceLine[]\n}",
       ),
     ).toEqual({ customer: false, lines: true });
+  });
+
+  it("does not describe a relation named undefined that the text does not have", () => {
+    const dataModel = withRelationCardinality(
+      {
+        Invoice: {
+          fields: [{ name: "undefined", kind: "object", type: "Customer" }],
+        },
+      },
+      "model Invoice {\n  id String @id\n\n  @@index([id])\n}",
+    );
+
+    expect(fieldOf(dataModel, "Invoice", "undefined")).toEqual({
+      name: "undefined",
+      kind: "object",
+      type: "Customer",
+    });
   });
 
   it("does not describe a scalar list as a relation", () => {

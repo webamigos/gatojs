@@ -1,31 +1,34 @@
-export interface ScopeField {
-  name: string;
-  kind: string;
-  type: string;
-  relationName?: string;
-  isList?: boolean;
-  holdsForeignKey?: boolean;
-  isOppositeList?: boolean;
-  isForeignKeyOpposite?: boolean;
-}
+import {
+  ORGANIZATION_FIELD,
+  ORGANIZATION_ID_FIELD,
+  ORGANIZATION_MODEL,
+  type ScopeCheck,
+  type ScopeDataModel,
+  type ScopeField,
+  type ScopeRules,
+  entriesOf,
+  fieldsOf,
+  isRecord,
+  listOf,
+  modelKind,
+  pinFieldOf,
+  readField,
+  relationFieldOf,
+} from "./organization-scope-model";
+import { isDetachWithin } from "./relation-detach";
 
-export type ScopeRules = "job" | "request";
+export { type ScopeDataModel, isRecord, readField };
 
-export type ScopeDataModel = Readonly<
-  Record<string, { fields: readonly ScopeField[] }>
->;
-
-export const SCOPE_WRITABLE_IDENTITY_MODELS: readonly string[] = [];
-
-export const ORGANIZATION_FIELD = "organizationId";
-const ORGANIZATION_MODEL = "Organization";
-const ORGANIZATION_ID_FIELD = "id";
 const COUNT_KEY = "_count";
 const NEGATION_KEY = "NOT";
 const NEGATED_RELATION_OPERATOR = "isNot";
-const RELATION_OPERATORS: readonly string[] = ["is", "some", "every", "none"];
-const REPLACING_OPERATIONS: readonly string[] = ["connect", "connectOrCreate"];
-const IDENTITY_MODELS: readonly string[] = ["User", "Session", "Account"];
+const RELATION_OPERATORS: readonly string[] = [
+  "is",
+  NEGATED_RELATION_OPERATOR,
+  "some",
+  "every",
+  "none",
+];
 const IDENTITY_RELATION_OPERATIONS: readonly string[] = [
   "connect",
   "disconnect",
@@ -54,22 +57,6 @@ const CREATE_MANY_OPERATIONS: readonly string[] = [
   "createMany",
   "createManyAndReturn",
 ];
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function readField(value: unknown, key: string): unknown {
-  return isRecord(value) ? value[key] : undefined;
-}
-
-function entriesOf(value: unknown): [string, unknown][] {
-  return isRecord(value) ? Object.entries(value) : [];
-}
-
-function listOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [value];
-}
 
 export function isPinnedFilterTo(
   value: unknown,
@@ -158,73 +145,34 @@ export function isOrganizationRelationWithin(
   );
 }
 
-type ScopeModelKind =
-  "organization" | "tenant" | "identity" | "other" | "unknown";
-
-const PIN_FIELD_BY_KIND: Readonly<Partial<Record<ScopeModelKind, string>>> = {
-  organization: ORGANIZATION_ID_FIELD,
-  tenant: ORGANIZATION_FIELD,
-};
-
-interface ScopeCheck {
-  dataModel: ScopeDataModel;
-  organizationId: string;
-  rules: ScopeRules;
-}
-
-function isReadOnlyIdentityModel(model: string): boolean {
-  return (
-    IDENTITY_MODELS.includes(model) &&
-    !SCOPE_WRITABLE_IDENTITY_MODELS.includes(model)
-  );
-}
-
-function fieldsOf(check: ScopeCheck, model: string): readonly ScopeField[] {
-  return check.dataModel[model]?.fields ?? [];
-}
-
-function modelKind(check: ScopeCheck, model: string): ScopeModelKind {
-  const fields = fieldsOf(check, model);
-  if (fields.length === 0) {
-    return "unknown";
-  }
-  if (model === ORGANIZATION_MODEL) {
-    return "organization";
-  }
-  if (fields.some((field) => field.name === ORGANIZATION_FIELD)) {
-    return "tenant";
-  }
-  if (check.rules === "job" && isReadOnlyIdentityModel(model)) {
-    return "identity";
-  }
-  return "other";
-}
-
-function relationFieldOf(
+// WHY: the target model can have a relation named like an operator. On a list the key is always
+// the operator; elsewhere the text alone does not tell which one is meant, so both are checked.
+function operatorConditions(
   check: ScopeCheck,
-  model: string,
+  relation: ScopeField,
   key: string,
-): ScopeField | undefined {
-  return fieldsOf(check, model).find(
-    (field) => field.name === key && field.kind === "object",
-  );
+  value: unknown,
+): unknown[] {
+  const asOperator =
+    key === NEGATED_RELATION_OPERATOR ? { [NEGATION_KEY]: value } : value;
+  const isAmbiguous =
+    relation.isList !== true &&
+    relationFieldOf(check, relation.type, key) !== undefined;
+  return isAmbiguous ? [asOperator, { [key]: value }] : [asOperator];
 }
 
-function pinFieldOf(check: ScopeCheck, model: string): string | undefined {
-  return PIN_FIELD_BY_KIND[modelKind(check, model)];
-}
-
-// WHY: the target model can have a field named like an operator, so the operators are taken off
-// here, the only place where they can stand, before any key is looked up as a field.
-function relationConditions(filter: unknown): unknown[] {
+function relationConditions(
+  check: ScopeCheck,
+  relation: ScopeField,
+  filter: unknown,
+): unknown[] {
   return listOf(filter)
     .flatMap(entriesOf)
-    .map(([key, value]) => {
-      if (key === NEGATED_RELATION_OPERATOR) {
-        return { [NEGATION_KEY]: value };
-      }
-      return RELATION_OPERATORS.includes(key) ? value : { [key]: value };
-    });
+    .flatMap(([key, value]) =>
+      RELATION_OPERATORS.includes(key)
+        ? operatorConditions(check, relation, key, value)
+        : [{ [key]: value }],
+    );
 }
 
 // WHY: a key that is not a field (AND, OR, NOT, a compound selector) holds conditions on the same
@@ -249,7 +197,12 @@ function isFilterConditionWithin(
   }
   return (
     field.kind !== "object" ||
-    isFilterWithin(check, field.type, relationConditions(value), isNegated)
+    isFilterWithin(
+      check,
+      field.type,
+      relationConditions(check, field, value),
+      isNegated,
+    )
   );
 }
 
@@ -291,47 +244,6 @@ function isWhereWithin(
     (pinField === undefined ||
       isWherePinnedTo(where, check.organizationId, pinField)) &&
     areConditionsWithin(check, model, where)
-  );
-}
-
-// WHY: "set" detaches every row it does not list, and a one-to-one relation detaches the row it
-// had. From a row without an organization, such as a user, those can be rows of any organization.
-function operationsDetachingTarget(
-  relation: ScopeField,
-  isNewRow: boolean,
-): readonly string[] {
-  const keepsAttachedRow =
-    isNewRow || relation.isList === true || relation.holdsForeignKey === true;
-  return keepsAttachedRow
-    ? ["set"]
-    : ["set", "create", ...REPLACING_OPERATIONS];
-}
-
-// WHY: Prisma first clears the foreign key on the row that already points at the connected one,
-// and that row can belong to any organization.
-function operationsDetachingSibling(relation: ScopeField): readonly string[] {
-  const hasNoSiblingToDetach =
-    relation.isOppositeList === true || relation.isForeignKeyOpposite === true;
-  return hasNoSiblingToDetach ? [] : REPLACING_OPERATIONS;
-}
-
-function isDetachWithin(
-  check: ScopeCheck,
-  source: string,
-  relation: ScopeField,
-  value: unknown,
-  isNewRow: boolean,
-): boolean {
-  const isSourceOwned = pinFieldOf(check, source) !== undefined;
-  const isTargetOwned = pinFieldOf(check, relation.type) !== undefined;
-  if (check.rules === "job" || isSourceOwned === isTargetOwned) {
-    return true;
-  }
-  const detaching = isTargetOwned
-    ? operationsDetachingTarget(relation, isNewRow)
-    : operationsDetachingSibling(relation);
-  return detaching.every(
-    (operation) => readField(value, operation) === undefined,
   );
 }
 
@@ -501,28 +413,39 @@ function isRelationWriteWithin(
 
 interface ProjectionSource {
   model: string;
-  isQueryRoot: boolean;
+  isOfScope: boolean;
 }
 
 function hasOneOrganizationRelation(check: ScopeCheck, model: string): boolean {
   return (
     fieldsOf(check, model).filter(({ type }) => type === ORGANIZATION_MODEL)
-      .length === 1
+      .length < 2
   );
 }
 
-// WHY: the operation check pins the root organization to the scope. One reached through a relation
-// can be any organization, and a second relation can list rows that belong to another one.
 function isListOfOwnOrganization(
   check: ScopeCheck,
   source: ProjectionSource,
-  target: string,
+  relation: ScopeField,
 ): boolean {
   return (
+    source.isOfScope &&
     modelKind(check, source.model) === "organization" &&
-    (check.rules === "job" ||
-      (source.isQueryRoot && hasOneOrganizationRelation(check, target)))
+    relation.opposite?.holdsOrganizationKey === true &&
+    (check.rules === "job" || hasOneOrganizationRelation(check, relation.type))
   );
+}
+
+// WHY: every row with an organizationId that a job reads is the job's own, so that key leads back
+// to the job's organization. A request can reach a row of another one through a to-one relation.
+function projectionSourceBelow(
+  check: ScopeCheck,
+  relation: ScopeField,
+): ProjectionSource {
+  return {
+    model: relation.type,
+    isOfScope: check.rules === "job" && relation.holdsOrganizationKey === true,
+  };
 }
 
 function isTrustedToOneRelation(
@@ -545,11 +468,15 @@ function isRelationReachable(
 ): boolean {
   const kind = modelKind(check, relation.type);
   if (kind === "organization") {
-    return modelKind(check, source.model) === "tenant";
+    return (
+      modelKind(check, source.model) === "tenant" &&
+      (relation.isList === false ||
+        isWherePinnedTo(where, check.organizationId, ORGANIZATION_ID_FIELD))
+    );
   }
   if (kind === "tenant") {
     return (
-      isListOfOwnOrganization(check, source, relation.type) ||
+      isListOfOwnOrganization(check, source, relation) ||
       isTrustedToOneRelation(check, source.model, relation) ||
       isWherePinnedTo(where, check.organizationId, ORGANIZATION_FIELD)
     );
@@ -591,11 +518,7 @@ function isSelectedFieldWithin(
   return (
     isRelationReachable(check, source, relation, where) &&
     areConditionsWithin(check, relation.type, where) &&
-    isProjectionWithin(
-      check,
-      { model: relation.type, isQueryRoot: false },
-      value,
-    )
+    isProjectionWithin(check, projectionSourceBelow(check, relation), value)
   );
 }
 
@@ -661,6 +584,6 @@ export function isModelQueryWithinOrganization(
   }
   return (
     isOperationWithin(check, model, operation, args) &&
-    isProjectionWithin(check, { model, isQueryRoot: true }, args)
+    isProjectionWithin(check, { model, isOfScope: true }, args)
   );
 }
