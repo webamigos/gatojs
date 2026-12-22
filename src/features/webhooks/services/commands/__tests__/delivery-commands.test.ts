@@ -99,4 +99,40 @@ describe("deleteWebhookEndpoint of an endpoint with a long log", () => {
       await prisma.webhookEndpoint.count({ where: { organizationId: ORG_A } }),
     ).toBe(1);
   });
+
+  function deleteWithSlowStep(slowStep: number, takesMs: number) {
+    const begin = prisma.$transaction.bind(prisma) as (
+      work: (tx: unknown) => Promise<unknown>,
+      options?: object,
+    ) => Promise<unknown>;
+    let step = 0;
+    const slowed = vi.spyOn(prisma, "$transaction").mockImplementation(((
+      work: (tx: unknown) => Promise<unknown>,
+      options?: object,
+    ) =>
+      begin(async (tx) => {
+        step += 1;
+        if (step === slowStep) {
+          vi.setSystemTime(new Date(Date.now() + takesMs));
+        }
+        return work(tx);
+      }, options)) as never);
+    return deleteWebhookEndpoint({ id: ENDPOINT_A }).finally(() => {
+      slowed.mockRestore();
+    });
+  }
+
+  it.each([
+    ["disabling the endpoint", 1],
+    ["a batch of the log", 2],
+    ["removing the endpoint", 3],
+  ])("allows 60 seconds and no more for %s", async (_label, slowStep) => {
+    expect(await deleteWithSlowStep(slowStep, 60_001)).toMatchObject({
+      success: false,
+      code: "webhooks.failed",
+    });
+    expect(await deleteWithSlowStep(slowStep, 60_000)).toEqual({
+      success: true,
+    });
+  });
 });

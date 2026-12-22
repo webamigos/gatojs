@@ -227,7 +227,11 @@ describe("deleting an endpoint with 12000 deliveries", () => {
 
     expect(await deleteWebhookEndpoint({ id: ENDPOINT_A })).toEqual(FAILED);
 
-    expect(await endpointState(ENDPOINT_A)).toMatchObject({ enabled: false });
+    expect(await endpointState(ENDPOINT_A)).toMatchObject({
+      enabled: false,
+      disabledReason: "manual",
+      disabledAt: expect.any(Date),
+    });
     const left = await deliveriesLeft(ORG_A, ENDPOINT_A);
     expect(left).toBeGreaterThan(0);
     expect(left).toBeLessThan(12_000);
