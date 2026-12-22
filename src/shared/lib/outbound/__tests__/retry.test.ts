@@ -87,6 +87,20 @@ describe("retryDelayMs", () => {
       );
     });
 
+    it.each([
+      ["is not shortened by jitter", 1, 120, 0, 120_000],
+      ["is not extended by jitter", 1, 120, 1, 120_000],
+      ["replaces a delay that jitter made shorter", 2, 290, 0, 290_000],
+      ["is ignored when jitter made the delay longer", 2, 310, 1, 330_000],
+    ])(
+      "%s (attempt %i, %i s, random %i)",
+      (_rule, attempt, retryAfterSeconds, random, delay) => {
+        expect(
+          retryDelayMs({ attempt, retryAfterSeconds, random: () => random }),
+        ).toBe(delay);
+      },
+    );
+
     it("does not extend an exhausted schedule", () => {
       expect(
         retryDelayMs({ attempt: 10, retryAfterSeconds: 120, random: middle }),

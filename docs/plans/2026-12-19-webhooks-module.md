@@ -315,6 +315,7 @@ Seams:
 5. Property: for any body string and timestamp, `verifyWebhook` of `signWebhook` output with the same secret and `now` = timestamp -> `{ ok: true }`.
 6. `retryDelayMs({ attempt: 1, random: () => 0.5 })` -> `5000`; `{ attempt: 2, random: () => 0.5 }` -> `300000`; `{ attempt: 9, random: () => 0.5 }` -> `86400000`; `{ attempt: 10 }` -> `null`; `{ attempt: 1, random: () => 0 }` -> `4500`; `{ attempt: 1, random: () => 1 }` -> `5500`.
 7. `retryDelayMs({ attempt: 1, retryAfterSeconds: 120, random: () => 0.5 })` -> `120000`; `retryAfterSeconds: 2` -> `5000` (shorter than the schedule, ignored); `retryAfterSeconds: 200000` -> `86400000` (capped).
+   Jitter applies only to the schedule delay: the result is the longer of the jittered schedule delay and the capped `Retry-After`, which is never jittered.
 
 ### Mutations to kill
 
