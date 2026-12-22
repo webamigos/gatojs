@@ -2,7 +2,10 @@ export interface ScopeField {
   name: string;
   kind: string;
   type: string;
+  isList?: boolean;
 }
+
+export type ScopeRules = "job" | "request";
 
 export type ScopeDataModel = Readonly<
   Record<string, { fields: readonly ScopeField[] }>
@@ -14,6 +17,7 @@ export const ORGANIZATION_FIELD = "organizationId";
 const ORGANIZATION_MODEL = "Organization";
 const ORGANIZATION_ID_FIELD = "id";
 const COUNT_KEY = "_count";
+const NEGATING_FILTER_KEYS: readonly string[] = ["NOT", "isNot"];
 const IDENTITY_MODELS: readonly string[] = ["User", "Session", "Account"];
 const IDENTITY_RELATION_OPERATIONS: readonly string[] = [
   "connect",
@@ -158,6 +162,7 @@ const PIN_FIELD_BY_KIND: Readonly<Partial<Record<ScopeModelKind, string>>> = {
 interface ScopeCheck {
   dataModel: ScopeDataModel;
   organizationId: string;
+  rules: ScopeRules;
 }
 
 function isReadOnlyIdentityModel(model: string): boolean {
@@ -182,7 +187,7 @@ function modelKind(check: ScopeCheck, model: string): ScopeModelKind {
   if (fields.some((field) => field.name === ORGANIZATION_FIELD)) {
     return "tenant";
   }
-  if (isReadOnlyIdentityModel(model)) {
+  if (check.rules === "job" && isReadOnlyIdentityModel(model)) {
     return "identity";
   }
   return "other";
@@ -202,6 +207,60 @@ function pinFieldOf(check: ScopeCheck, model: string): string | undefined {
   return PIN_FIELD_BY_KIND[modelKind(check, model)];
 }
 
+// WHY: a key that is not a field (AND, OR, NOT, is, isNot, some, every, none, a compound selector)
+// holds conditions on the same model, so walking it as one leaves no unchecked condition.
+function isFilterConditionWithin(
+  check: ScopeCheck,
+  model: string,
+  [key, value]: [string, unknown],
+  isNegated: boolean,
+): boolean {
+  if (key === pinFieldOf(check, model)) {
+    return !isNegated && isPinnedFilterTo(value, check.organizationId);
+  }
+  const field = fieldsOf(check, model).find(({ name }) => name === key);
+  if (field === undefined) {
+    return isFilterWithin(
+      check,
+      model,
+      value,
+      isNegated || NEGATING_FILTER_KEYS.includes(key),
+    );
+  }
+  return (
+    field.kind !== "object" ||
+    isFilterWithin(check, field.type, value, isNegated)
+  );
+}
+
+function isFilterWithin(
+  check: ScopeCheck,
+  model: string,
+  filter: unknown,
+  isNegated: boolean,
+): boolean {
+  if (Array.isArray(filter)) {
+    return filter.every((part) =>
+      isFilterWithin(check, model, part, isNegated),
+    );
+  }
+  return (
+    !isRecord(filter) ||
+    (modelKind(check, model) !== "unknown" &&
+      entriesOf(filter).every((condition) =>
+        isFilterConditionWithin(check, model, condition, isNegated),
+      ))
+  );
+}
+
+function areConditionsWithin(
+  check: ScopeCheck,
+  model: string,
+  where: unknown,
+): boolean {
+  return check.rules === "job" || isFilterWithin(check, model, where, false);
+}
+
 function isWhereWithin(
   check: ScopeCheck,
   model: string,
@@ -209,8 +268,25 @@ function isWhereWithin(
 ): boolean {
   const pinField = pinFieldOf(check, model);
   return (
-    pinField === undefined ||
-    isWherePinnedTo(where, check.organizationId, pinField)
+    (pinField === undefined ||
+      isWherePinnedTo(where, check.organizationId, pinField)) &&
+    areConditionsWithin(check, model, where)
+  );
+}
+
+// WHY: "set" detaches every row it does not list, and from a row without an organization, such as
+// a user, those can be rows of any organization.
+function isDetachWithin(
+  check: ScopeCheck,
+  source: string,
+  target: string,
+  value: unknown,
+): boolean {
+  return (
+    check.rules === "job" ||
+    readField(value, "set") === undefined ||
+    pinFieldOf(check, target) === undefined ||
+    pinFieldOf(check, source) !== undefined
   );
 }
 
@@ -222,7 +298,10 @@ function isFieldWriteWithin(
 ): boolean {
   const relation = relationFieldOf(check, model, key);
   if (relation !== undefined) {
-    return isRelationWriteWithin(check, relation.type, value);
+    return (
+      isDetachWithin(check, model, relation.type, value) &&
+      isRelationWriteWithin(check, relation.type, value)
+    );
   }
   if (key === pinFieldOf(check, model)) {
     return isOrganizationValueWithin(value, check.organizationId);
@@ -351,7 +430,10 @@ function isRelationWriteWithin(
 ): boolean {
   const kind = modelKind(check, target);
   if (kind === "organization") {
-    return isOrganizationRelationWithin(value, check.organizationId);
+    return (
+      isOrganizationRelationWithin(value, check.organizationId) &&
+      areConditionsWithin(check, target, readField(value, "connect"))
+    );
   }
   if (kind === "identity") {
     return (
@@ -370,19 +452,32 @@ function isRelationWriteWithin(
   );
 }
 
+function isTrustedToOneRelation(
+  check: ScopeCheck,
+  source: string,
+  relation: ScopeField,
+): boolean {
+  return (
+    check.rules === "request" &&
+    relation.isList === false &&
+    modelKind(check, source) === "tenant"
+  );
+}
+
 function isRelationReachable(
   check: ScopeCheck,
   source: string,
-  target: string,
+  relation: ScopeField,
   where: unknown,
 ): boolean {
-  const kind = modelKind(check, target);
+  const kind = modelKind(check, relation.type);
   if (kind === "organization") {
     return modelKind(check, source) === "tenant";
   }
   if (kind === "tenant") {
     return (
       modelKind(check, source) === "organization" ||
+      isTrustedToOneRelation(check, source, relation) ||
       isWherePinnedTo(where, check.organizationId, ORGANIZATION_FIELD)
     );
   }
@@ -415,13 +510,11 @@ function isSelectedFieldWithin(
   if (relation === undefined || !value) {
     return true;
   }
+  const where = readField(value, "where");
   return (
-    isRelationReachable(
-      check,
-      model,
-      relation.type,
-      readField(value, "where"),
-    ) && isProjectionWithin(check, relation.type, value)
+    isRelationReachable(check, model, relation, where) &&
+    areConditionsWithin(check, relation.type, where) &&
+    isProjectionWithin(check, relation.type, value)
   );
 }
 
@@ -479,8 +572,9 @@ export function isModelQueryWithinOrganization(
   operation: string,
   args: unknown,
   organizationId: string,
+  rules: ScopeRules = "job",
 ): boolean {
-  const check: ScopeCheck = { dataModel, organizationId };
+  const check: ScopeCheck = { dataModel, organizationId, rules };
   if (modelKind(check, model) === "unknown" || !isRecord(args)) {
     return false;
   }
