@@ -403,6 +403,8 @@ Seams:
 - The marker is read from the property's own schema, so `.meta({ deprecated: true })` goes last: in `z.string().meta({ deprecated: true }).nullable()` it lands inside `anyOf` and does not count.
 - Known gap: the comparator does not look into the value type of a `z.record` (`additionalProperties`) or follow a `$ref`; the same goes for tuple items (`prefixItems`) and intersections (`allOf`). A breaking change there is reported only as an additive one (the file is out of date), so the reviewer of the snapshot diff has to catch it. No current webhook payload uses them.
 - `src/features/webhooks` does not exist yet; the old-shape delivery check is T7 behavior 9.
+- Decided after the test review: a value that gains another object or array variant (`user` -> `user | bot`, `array<string>` -> `array<string> | array<number>`) is `type-changed`, like `string` -> `string | number`; the finding replaces the property findings of that value. More enum variants of a scalar type stay additive.
+- Decided after the test review: an event belongs to a project feature only when the project module's manifest has the `src/features/<x>/**` glob; a single file listed under a GatoJS feature does not claim it.
 
 ### Behaviors
 
