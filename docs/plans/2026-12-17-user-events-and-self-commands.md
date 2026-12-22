@@ -159,7 +159,7 @@ Total: about 9 to 10.5 working days for one developer with review (spec: 6 to 7.
 
 ## T0. Name and image limits after module hooks, Prisma backstop
 
-**Branch:** `fix/profile-limits` (from `origin/main`, PR to `main`) · Depends on: none · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `fix/profile-limits` (from `origin/main`, PR to `main`) · Depends on: none · Status: done (#511) · Who: junior with senior review · Estimate: 1 day
 
 Why: better-auth checks nothing on `name` and `image` (`/update-user` takes any record), so a direct call can store a 10 000-character name, a name with line breaks that later lands in an email body, or `image: "javascript:..."`. A check in core `hooks.before` is not enough, because module plugins run after it and can change the body. Spec D14, open question 5 (100 everywhere).
 
@@ -215,7 +215,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T1. User event scope in the bus
 
-**Branch:** `feat/user-events-t1-bus` · Depends on: none · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/user-events-t1-bus` · Depends on: none · Status: done · Who: senior · Estimate: 1 day
 
 Why: the bus only knows organization events (`organizationId: string` on every origin and envelope). A user-level fact needs its own scope on the same bus, with the same sync and queued delivery, without pretending it belongs to an organization. Spec D2, D3, D4, D11 (origin per event), Goals 1.
 
@@ -277,7 +277,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## T1b. Queued subscribers enqueue in the emitter's transaction
 
-**Branch:** `feat/user-events-t1b-tx-emit` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/user-events-t1b-tx-emit` · Depends on: T1 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: a queued subscriber inserts its outbox row after the operation's transaction (`run-command.ts`: recorded events are emitted only after `result.success`, outside any transaction), so a crash between the commit and the insert, or a failed insert (only logged), loses the job with no trace. ADR-74 accepted that gap with "the command enqueues itself when that matters". This task closes it for every emitter that owns its write: the event's queued subscribers insert their outbox rows through the emitter's `tx`, so they commit or roll back with the write. It implements the ClickUp task [Events: queued subscribers enqueue in the same transaction as the write](https://app.clickup.com/t/1k61qurbwg9). Owner decision of 2026-12-19 (webhooks spec, open question 2): the task lives here, right after T1, so the new emitters of T2 and T3 use it from the start; it is a prerequisite of the webhooks plan ([`2026-12-19-webhooks-module.md`](2026-12-19-webhooks-module.md), spec D2), whose queued subscribers must not lose events.
 
@@ -339,7 +339,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T2. Account events at the better-auth edge
 
-**Branch:** `feat/user-events-t2-edge` · Depends on: T1, T1b · Status: todo · Who: senior · Estimate: 0.5 to 1 day
+**Branch:** `feat/user-events-t2-edge` · Depends on: T1, T1b · Status: done · Who: senior · Estimate: 0.5 to 1 day
 
 Why: renaming yourself or changing your password emits nothing today (ADR-71 left it open). Emitting at the better-auth edge catches every write, including server-side `auth.api.*` calls from project code, so nothing is missed and nothing is emitted twice. Spec D5, D6, D19 (already shipped; this task only reports it in the event). These emitters cannot pass `tx` (T1b): better-auth commits its own write before the `after` hook and `onPasswordReset` run, so the events keep the after-success path and the limitation T1b writes down; they have no queued subscriber in this plan (T4's account subscribers are synchronous).
 
@@ -348,7 +348,7 @@ Versions: none (integration branch).
 Seams:
 
 - `src/shared/lib/auth/account-events.ts` (new, pure): `export function writtenUserFields(body: unknown, acceptedFields: ReadonlySet<string>): string[]` (sorted; `name` and `image` when present in the body, plus body keys in `acceptedFields`); `export function passwordChangedPayload(input: { userId: string; method: "change" | "reset"; body: unknown }): { userId: string; method: "change" | "reset"; otherSessionsRevoked: boolean }`.
-- `src/shared/lib/auth/events-plugin.ts`: `after` hooks on `/update-user` (emit `account.profile-updated` when the endpoint returned success; fields from the final body; `acceptedFields` from better-auth's user table definition, `ctx.context.tables.user.fields`, keys with `input !== false`) and on `/change-password` (`method: "change"`, `otherSessionsRevoked` from the body's `revokeOtherSessions === true`); origin `userEventOrigin({ userId: session.user.id, impersonatedBy: session.session.impersonatedBy ?? null })`; `emitLogged` handles both scopes (log key `userId` for user events).
+- `src/shared/lib/auth/events-plugin.ts`: `after` hooks on `/update-user` (emit `account.profile-updated` when the endpoint returned success; fields from the final body; `acceptedFields` from `acceptedUserInputFields(ctx.context.options)`: `user.additionalFields` and the plugins' user fields with `input !== false`, the same source as better-auth's `getFields(options, "user", "input")`. Corrected on 2026-12-22: the plan named `ctx.context.tables.user.fields`, which also lists core columns that `/update-user` never writes) and on `/change-password` (`method: "change"`, `otherSessionsRevoked` from the body's `revokeOtherSessions === true`); origin `userEventOrigin({ userId: session.user.id, impersonatedBy: session.session.impersonatedBy ?? null })`; `emitLogged` handles both scopes (log key `userId` for user events).
 - `src/shared/lib/auth/index.ts`: `emailAndPassword.onPasswordReset({ user })` emits `account.password-changed` `{ userId: user.id, method: "reset", otherSessionsRevoked: true }` with origin `{ organizationId: null, actorUserId: user.id, impersonatedBy: null }`, fail-open and logged.
 
 ### Behaviors
@@ -388,7 +388,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T3. `users.role-changed`, five `users.*` events to user scope
 
-**Branch:** `feat/user-events-t3-users` · Depends on: T1, T1b · Status: todo · Who: junior with senior review · Estimate: 0.75 day
+**Branch:** `feat/user-events-t3-users` · Depends on: T1, T1b · Status: done · Who: junior with senior review · Estimate: 0.75 day
 
 Why: a global role, a ban, a removal, a session purge and a password-reset mail are facts about a person, not about the admin's active organization. The owner decided (spec D5 outcome, open question 4 = c) to move all six admin events to user scope in this release. The organization audit rows that admins read today must not disappear by accident (open question 1: the plan keeps them by writing them from the commands).
 
@@ -396,12 +396,12 @@ Versions: none (integration branch).
 
 Seams:
 
-- `src/shared/lib/events/core-events.ts`: `users.banned`, `users.unbanned`, `users.removed`, `users.sessions-revoked`, `users.password-reset-sent` wrapped in `userEvent(...)`; payloads unchanged (they already declare `userId`).
+- `src/shared/lib/events/core-events.ts`: `users.banned`, `users.unbanned`, `users.removed`, `users.sessions-revoked`, `users.password-reset-sent` wrapped in `userEvent(...)`; payloads unchanged (they already declare `userId`). `users.removed` is emitted by `users.remove` and by the `admin:remove` script (`scripts/lib/admin-remove.ts`); the script passes `actorUserId: null`, emits inside the removal transaction and writes one organization audit row for each organization the user was a member of (corrected on 2026-12-22).
 - `src/features/users/services/commands/set-user-role-command.ts`: `events: ["users.role-changed"]`; `run` records `users.role-changed` `{ userId, previousRole: resolved.target.role, role }` only when `applyRole` returned success and `resolved.target.role !== role`.
 - `src/features/users/services/commands/{ban-user,unban-user,remove-user,revoke-user-sessions,send-password-reset}-command.ts`: unchanged emits (T1's `runCommand` picks the user origin); each `run` calls `trackAudit({ ...auditActor(context), action, entityType: "user", entityId: userId, newData })` after the write succeeded, with the same `action` and data the subscribers write today (`user.suspended` `{ reason, expiresAt }`, `user.unsuspended`, `user.removed`, `user.sessions_revoked`, `user.password_reset_sent`).
 - `src/features/users/services/commands/account-write.ts` (T1b, from the start): `applyBan`, `applyRole` and `applyRemove` take `onApplied?: (tx: Prisma.TransactionClient) => Promise<void>`, called inside their transaction only when the outcome is `applied`; `applyUnban` and `purgeSessions` wrap their write in a `prisma.$transaction` with the same callback. The commands pass `(tx) => emit(<event>, <payload>, { tx })`, so a queued subscriber of `users.banned`, `users.unbanned`, `users.removed`, `users.sessions-revoked` or `users.role-changed` commits with the write. `users.send-password-reset` keeps the plain `emit` (no write of its own).
 - `src/features/audit-logs/services/organization-audit-subscribers.ts`: the five subscribers `audit-logs.user-suspended`, `audit-logs.user-unsuspended`, `audit-logs.user-sessions-revoked`, `audit-logs.user-removed`, `audit-logs.user-password-reset-sent` removed (their rows now come from the commands).
-- `src/features/users/extension-points.json`: the five descriptions and `users.role-changed` say "user-scoped: organizationId is null; actorUserId is the admin".
+- `src/features/users/extension-points.json`: the five descriptions and `users.role-changed` say "user-scoped: organizationId is null; actorUserId is the admin"; `users.removed` adds "(null when removed by the admin:remove script)".
 
 ### Behaviors
 
@@ -435,7 +435,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T4. Account audit rows
 
-**Branch:** `feat/user-events-t4-account-audit` · Depends on: T1, T3 · Status: todo · Who: senior with junior pairing · Estimate: 1 day
+**Branch:** `feat/user-events-t4-account-audit` · Depends on: T1, T3 · Status: done · Who: senior with junior pairing · Estimate: 1 day
 
 Why: a user event has no organization, so it cannot go into `AuditLog` (its `organizationId` is required and the tenant-scope guard requires the filter). A separate `AccountAuditLog` keeps the organization invariant simple and lets erasing a user erase their account history. Spec D7, D8, D4 (best effort, open question 7), Goal 3.
 
@@ -488,7 +488,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T5. Accounts tab on `/audit-log`
 
-**Branch:** `feat/user-events-t5-accounts-tab` · Depends on: T4 · Status: todo · Who: junior · Estimate: 0.5 to 1 day (plus 0.5 day if open question 8 had chosen a page outside `(app)`; it did not)
+**Branch:** `feat/user-events-t5-accounts-tab` · Depends on: T4 · Status: in progress · Who: junior · Estimate: 0.5 to 1 day (plus 0.5 day if open question 8 had chosen a page outside `(app)`; it did not)
 
 Why: account rows nobody can read are worth little. Global admins (`admin`, `superadmin`) read them in a second tab of the audit log. The tab lives inside the `(app)` layout, so it needs an active organization like `/admin/jobs` (spec D7 (i), open question 8 (a)). Spec D18 for messages.
 
@@ -531,7 +531,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T6. `access: "self"` commands
 
-**Branch:** `feat/user-events-t6-self-commands` · Depends on: T1, T1b · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/user-events-t6-self-commands` · Depends on: T1, T1b · Status: done · Who: senior · Estimate: 1 day
 
 Why: `defineCommand` always resolves an organization context, so "change my own name" cannot be a command today: it is a hand-written action with no hooks, no shared impersonation rule, and a cookie-cached session. A fourth access mode gives self-service the same guard order, codes, hooks and dev console trace as every other write. Spec D9, D10, D11.
 
@@ -582,7 +582,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T7. `account.update-name` self command, HTTP `/update-user` closed
 
-**Branch:** `feat/user-events-t7-update-name` · Depends on: T0 merged to `main` (rebase the integration branch first), T6 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `feat/user-events-t7-update-name` · Depends on: T0 merged to `main` (rebase the integration branch first), T6 · Status: done · Who: junior with senior review · Estimate: 0.5 day
 
 Why: the account name form becomes the first self command: a fresh session read, a shared impersonation rule, hooks other modules can add (for example to refuse reserved names) and no empty event for an unchanged save. Closing `/update-user` to direct HTTP calls makes those hooks impossible to bypass with one `fetch`. Spec D12, D13 (open question 1 (a)).
 
@@ -595,7 +595,7 @@ Seams:
 - `src/shared/lib/auth/profile-update-path.ts` (new): `export function assertProfileUpdateNotFromHttp(path: string, request: Request | undefined): void` (throws `APIError("FORBIDDEN", { code: "ACCOUNT_PAGE_ONLY", message: "This change is only available on the account page" })` for `/update-user` when `request` is set); called first in `hooks.before` of `src/shared/lib/auth/index.ts`.
 - `src/shared/lib/auth/error-messages.ts`: `ACCOUNT_PAGE_ONLY: "core.auth-errors.account-page-only"`.
 - `mutation-gate.json`: `critical` gains `src/features/account/services/` (decision 10).
-- Tests that call `POST /update-user` over HTTP today (`session-cookie-cache-gate.integration.test.ts`, `impersonation-block-hook.integration.test.ts`, `devtools/services/__tests__/guard-state.integration.test.ts`) are updated by `test-writer` to expect `ACCOUNT_PAGE_ONLY` or to use a server call with headers.
+- Tests that call `POST /update-user` over HTTP today (`session-cookie-cache-gate`, `impersonation-block-hook`, `profile-limits`, `account-events`, `account-events-passwords-off` and `password-reset-revocation-bound`, all `*.integration.test.ts` in `src/shared/lib/auth/__tests__/`) are updated by `test-writer` to expect `ACCOUNT_PAGE_ONLY` or to use a server call with headers. Corrected on 2026-12-22: the plan listed `guard-state.integration.test.ts`, which never calls the endpoint.
 
 ### Behaviors
 
@@ -627,7 +627,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T8. Docs, ADR 101, skills, AGENTS.md
 
-**Branch:** `docs/user-events-t8-docs` · Depends on: T2 to T7 · Status: todo · Who: junior · Estimate: 0.5 day
+**Branch:** `docs/user-events-t8-docs` · Depends on: T2 to T7 · Status: in progress (the gatojs-docs pull request is not open yet) · Who: junior · Estimate: 0.5 day
 
 Why: the audit behind the spec found that the right pattern existed but nothing told a newcomer about it; skills are where agents look first. Spec D1, D16.
 

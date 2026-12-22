@@ -9,7 +9,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
-| `account` | account | stable | Account page with the user details and the password change form |
+| `account` | account | stable | Account page: user details and password form. A module's auth.ts before hook runs after the impersonation check: never widen a request the core approved |
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up and password reset pages |
@@ -23,7 +23,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
-| `users` | users | stable | Users page: user list, invitations, roles and impersonation |
+| `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
 
 ## Nav items
 
@@ -84,7 +84,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |
-| `account.profile-updated` | account | stable | A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null) |
+| `account.profile-updated` | account | stable | A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks |
 | `api-keys.created` | api-keys | stable | An API key was created in the organization |
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates |
@@ -124,7 +124,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
-| `users.invite` | users | stable | Invite a user by email to the organization with a role |
+| `users.invite` | users | stable | Invite a user by email to the organization with a role; the name limits are checked again after module hooks |
 | `users.remove` | users | stable | Remove a user account; refused for the last active administrator and the only owner of an organization |
 | `users.revoke-sessions` | users | stable | End all sessions of a user |
 | `users.send-password-reset` | users | stable | Email a password reset link to a user |

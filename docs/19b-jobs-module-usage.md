@@ -296,12 +296,15 @@ export const subscribers = defineSubscribers({
 
 - Without `tx` the insert happens after the operation succeeded: a crash between the two loses it, and an insert error is
   logged like any subscriber failure and never rethrown. Events emitted at the better-auth edge (sign-up, membership,
-  invitations, impersonation) have no `tx` to pass and keep this gap
+  invitations, impersonation, profile and password changes) have no `tx` to pass and keep this gap
   ([ADR-61](adrs/61-domain-events-run-subscribers-after-success.md), "Amendment: transactional emit").
-- The job must be an `organization` job, and the subscriber's module must `require` `jobs` in its manifest (the registry
-  check fails otherwise). The job runs with the event's organization, actor and service-mode flag.
+- For an organization event the job must be an `organization` job; it runs with the event's organization, actor and
+  service-mode flag. For a user event (`event.organizationId` is `null`, for example `account.profile-updated` or
+  `users.banned`) the job must be a `system` job; it runs without an organization. The subscriber's module must `require`
+  `jobs` in its manifest. The registry check fails otherwise.
 - `jobKey` defaults to a hash of the event name, the subscriber id and the payload, so the same event delivered twice
-  enqueues once. Give `jobKey: (event) => string` to choose your own.
+  enqueues once. For a user event the hash uses an id made per emit instead of the payload, so two identical changes
+  enqueue two jobs. Give `jobKey: (event) => string` to choose your own.
 - A queued subscriber of `organizations.deleted` is rejected: its outbox row would reference the deleted organization.
 
 ## Reacting to a failed job

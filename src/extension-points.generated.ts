@@ -10,7 +10,7 @@ export interface ExtensionPoint {
 
 export const extensionPoints = {
   modules: [
-    { key: "account", module: "account", stability: "stable", description: "Account page with the user details and the password change form" },
+    { key: "account", module: "account", stability: "stable", description: "Account page: user details and password form. A module's auth.ts before hook runs after the impersonation check: never widen a request the core approved" },
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages" },
@@ -24,7 +24,7 @@ export const extensionPoints = {
     { key: "organizations", module: "organizations", stability: "stable", description: "Organizations, memberships, invitation acceptance and the no-organization page" },
     { key: "storage", module: "storage", stability: "experimental", description: "Object storage for other modules: local disk or S3" },
     { key: "uploads", module: "uploads", stability: "stable", description: "Organization files on disk or in S3 storage" },
-    { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles and impersonation" },
+    { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request" },
   ],
   navItems: [
     { key: "account.home", module: "account", stability: "stable", description: "Account link in the sidebar" },
@@ -65,7 +65,7 @@ export const extensionPoints = {
   ],
   events: [
     { key: "account.password-changed", module: "account", stability: "stable", description: "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)" },
-    { key: "account.profile-updated", module: "account", stability: "stable", description: "A user's profile changed, with the names of the changed fields and never their values (user-scoped: organizationId is null)" },
+    { key: "account.profile-updated", module: "account", stability: "stable", description: "A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks" },
     { key: "api-keys.created", module: "api-keys", stability: "stable", description: "An API key was created in the organization" },
     { key: "api-keys.deleted", module: "api-keys", stability: "stable", description: "An API key was deleted from the organization" },
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates" },
@@ -100,7 +100,7 @@ export const extensionPoints = {
     { key: "organizations.update-timezone", module: "organizations", stability: "stable", description: "Change the organization timezone (null = the app default); emits organizations.timezone-changed" },
     { key: "uploads.delete", module: "uploads", stability: "stable", description: "Delete a file of the organization from the database and storage" },
     { key: "users.ban", module: "users", stability: "stable", description: "Suspend a user account for a preset time or indefinitely and end its sessions" },
-    { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role" },
+    { key: "users.invite", module: "users", stability: "stable", description: "Invite a user by email to the organization with a role; the name limits are checked again after module hooks" },
     { key: "users.remove", module: "users", stability: "stable", description: "Remove a user account; refused for the last active administrator and the only owner of an organization" },
     { key: "users.revoke-sessions", module: "users", stability: "stable", description: "End all sessions of a user" },
     { key: "users.send-password-reset", module: "users", stability: "stable", description: "Email a password reset link to a user" },

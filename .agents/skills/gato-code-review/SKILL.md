@@ -33,6 +33,7 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 - A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.
 - The UI calls the command through `useServiceModeAction().run(command, input)` (`src/shared/components/service-mode/use-service-mode-action.tsx`) and renders the `dialog`. A write through `fetch` takes the confirmation from `requestConfirmation()`. A module does not write its own dialog.
 - A command called from the UI directly passes every test and fails in service mode. Check every command call in components.
+- Exception: a self command (`access: "self"`, ADR-101) acts on the signed-in user's own account. It has no confirmation and the UI calls it directly, not through `useServiceModeAction().run`. Check that it writes only rows of `context.userId` and no organization data, also through helpers in other files: the architecture test reads one file at a time.
 
 ## 4. Generated files and module boundaries
 

@@ -55,7 +55,7 @@ Then the hand-written steps, which the commands do not replace:
    - a query in `services/queries/` after `getOrgContext()` or `requireModuleAccess(key)`, with an `organizationId` filter;
    - a command in `services/commands/` with `"use server"`, signature `(input: unknown, confirmation?: unknown)`, `assertServiceModeConfirmed(context, confirmation)` before Prisma, result `OperationResult<T>`;
    - or a command through `defineCommand` from `src/shared/lib/commands/define-command.ts`, when other modules must be able to stop it with a `before` hook: the export `(input, confirmation?)` returns `runCommand(command, input, confirmation)` directly, and the command key (`<x>.<name>`) goes into `commands` in `module.ts` (https://docs.gatojs.com/guides/command-hooks#hookable-commands-in-your-own-module, ADR-62);
-   - a component calls the command through `useServiceModeAction().run`;
+   - a component calls the command through `useServiceModeAction().run` (a self command is called directly, see "Extending the user");
    - a page in `src/app/[locale]/(app)/<x>/` protected by `requireModuleAccess(key)`.
 
 ## 3. Send an email
@@ -84,7 +84,8 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
 - **Facts about a member in one organization** (department, rate): a model with `organizationId` and `userId`, `@@unique([organizationId, userId])`; the tenant-scope guard applies; clean up on `organizations.member-removed`.
 - Add only the back-relation to `User` through `schemaRelations` in the manifest (`{ "model": "User", "field": "profile UserProfile?" }`), then `npm run gato -- generate`. A scalar column on `User` is not a relation: put it in your own model.
 - **Collect it at sign-up:** declare the field in `signup.ts` and store it in `signup.server.ts`; the handler gets only my module's values, runs after the user and membership exist, and a failure is logged without undoing the sign-up (make it idempotent). Admin invites skip the form, so `required` means required on self sign-up.
-- React to identity changes through events (`auth.signed-up`, `organizations.member-added`, `users.banned`) and better-auth `after` hooks; change behaviour with command `before` hooks (`users.*`); show your data through slots (`account.sections`, `users.table.columns`). See `gato-extend`.
+- React to identity changes through events (`auth.signed-up`, `organizations.member-added`, `account.profile-updated`, `users.banned`) and better-auth `after` hooks; change behaviour with command `before` hooks (`users.*`); show your data through slots (`account.sections`, `users.table.columns`). See `gato-extend`.
+- **Self-service settings** (a signed-in user changes their own data): a command with `access: "self"` through `defineCommand`, not a hand-written action with `requireUser()`. `run` gets a `SelfContext` (`userId`, `userRole`, `impersonatedBy`; no organization), read without the cookie cache; filter by `context.userId` and never take a user id or `organizationId` from the input. Set `blockedWhenImpersonating` explicitly (`true` for sensitive data). There is no `permission` and no service-mode confirmation: export `(input)` returning `runCommand(command, input, undefined)` and call it from the UI directly. It may emit only user events (`userEvent(...)` with `userId`) about the signed-in user. Model: `src/features/account/services/commands/update-account-name-command.ts` (ADR-101).
 - Never call `prisma.user.create|update|upsert|delete*` (also through `tx`) outside `src/features/users/`, `src/features/auth/`, `src/shared/lib/auth/` and the `scripts/admin-*` scripts: `src/__tests__/architecture/only-owners-write-the-user-model.test.ts` fails with the file and line. Reads are fine.
 
 ## 4. Pitfalls

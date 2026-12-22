@@ -38,7 +38,7 @@ timezone anywhere: audit log, API key and user dates were formatted with the vie
 - **DST.** A slot in the skipped spring hour does not fire that day; the repeated autumn hour fires once (the claim
   compares instants). Local times between 01:00 and 03:00 are best avoided.
 - **A personal timezone is future work.** The shape kept: `User.timezone` overriding the organization's zone for display
-  only, never for schedules; per [ADR-71](71-account-profile-changes-emit-no-organization-event.md) it would emit no
+  only, never for schedules; per [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md) it would emit no
   organization event.
 
 ## Rejected alternatives
