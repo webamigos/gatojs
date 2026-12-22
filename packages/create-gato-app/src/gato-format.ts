@@ -1,5 +1,5 @@
 export const SUPPORTED_GATO_FORMATS: readonly number[] = [
-  13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+  13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
 ];
 
 export function gatoFormatOf(gatoJson: unknown): number | null {

@@ -701,8 +701,8 @@ Versions: the one bump (see Versions).
 
 Seams:
 
-- `gato/modules/core.json` version; `gato/modules/audit-logs.json` version; `gato/modules/api-keys.json`, `gato/modules/uploads.json` and `gato/modules/storage.json` versions (T1b); `gato/gato.json` `gatoFormat`; `packages/gato-cli/src/source/format.ts` adds the new value to `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS`; `packages/gato-cli` and `packages/create-gato-app` versions; `npm run gato -- state sync`.
-- Tests (test-writer): `packages/gato-cli/src/commands/__tests__/update-format-<n>.test.ts` (like `update-format-20.test.ts`), `packages/gato-cli/src/source/__tests__/format.test.ts`, a `scripts/gato/__tests__/user-events-release.test.ts` pinning the versions (like `project-config-release.test.ts`).
+- `gato/modules/`: `core.json` 0.79.0, `audit-logs.json` 0.10.0, `api-keys.json` 0.9.1, `uploads.json` 0.11.1, `jobs.json` 0.14.1 (these four with `requiresCore` `>=0.79.0`) and `storage.json` 0.3.2; `gato/gato.json` `gatoFormat` 23; `packages/gato-cli/src/source/format.ts` adds 23 to `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS`, `packages/create-gato-app/src/gato-format.ts` adds 23; `packages/gato-cli` 0.39.0 and `packages/create-gato-app` 0.6.12, also in `package-lock.json`; the rebuilt `.gato/bin/gato.mjs`; `npm run gato -- state sync` last.
+- Tests (test-writer): `packages/gato-cli/src/commands/__tests__/update-format-23.test.ts`, `packages/gato-cli/src/source/__tests__/format.test.ts`, `packages/create-gato-app/src/__tests__/gato-format.test.ts`, `src/shared/lib/events/__tests__/queued-scope-users-events.test.ts` and `scripts/gato/__tests__/user-events-release.test.ts`, which pins the versions.
 - Release note (PR description and gatojs-docs release notes):
   - `users.banned` is user-scoped: `event.scope` is `"user"`, `event.organizationId` is `null`, `event.actorUserId` is the admin; a queued subscriber must name a `system` job; the organization audit row `user.suspended` is still written in the admin's active organization, now by `users.ban`.
   - `users.unbanned`: the same; organization row `user.unsuspended` written by `users.unban`.
@@ -712,10 +712,9 @@ Seams:
   - New user events `account.profile-updated`, `account.password-changed`, `users.role-changed`; `DomainEvent` gains `scope`; `AnyDomainEvent` and `UserDomainEvent` for subscribers that handle both.
   - `AuditEvent` is a union: a project audit sink that reads `event.organizationId` as a string no longer compiles; branch on `isAccountAuditEvent(event)`.
   - Direct HTTP calls to `/api/auth/update-user` are refused with `ACCOUNT_PAGE_ONLY`.
-  - Names are limited to 100 characters on every path (the admin invite allowed 200); `image` must be an https:// URL (T0, if not already released).
-  - Changing the password while signed in revokes the user's other sessions (#481, if not already in a release note).
+  - Not in this note, because already released: the limits on `name` and `image` (T0, #511, in 0.119.1) and the sign-out of the other sessions after a password change (#481, in 0.117.1).
   - New table `account_audit_logs`: run `npx prisma migrate dev` after `gato update`.
-  - Queued subscribers can enqueue in the emitter's transaction (T1b): `emit(name, payload, { tx })` in a command, `emitEvent(origin, name, payload, { tx })` plus `afterCommit()` outside one; `emitEvent` now returns `{ afterCommit }` (callers that ignored its `void` result are unaffected). `api-keys`, `uploads`, `organizations.update-timezone` and the five admin `users.*` commands pass `tx`; events emitted at the better-auth edge keep the old gap (ADR-61 and ADR-74 amendments).
+  - Queued subscribers can enqueue in the emitter's transaction (T1b): `emit(name, payload, { tx })` in a command, `emitEvent(origin, name, payload, { tx })` plus `afterCommit()` outside one; `emitEvent` now returns `{ afterCommit }` (callers that ignored its `void` result are unaffected). `api-keys`, `uploads`, `organizations.update-timezone`, `users.ban`, `users.unban`, `users.remove`, `users.revoke-sessions` and `users.set-role` pass `tx`; `users.send-password-reset` has no write of its own and keeps the old gap; events emitted at the better-auth edge keep the old gap (ADR-61 and ADR-74 amendments).
 
 ### Behaviors
 
@@ -735,19 +734,21 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm ru
 
 ## Versions (the one bump, in T10)
 
-| Item                           | Change                                                              | Why                                                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `gato/modules/core.json`       | minor, next free (0.73.0 -> 0.74.0 unless DX 5 or mail lands first) | bus scope, transactional emit, self commands, edge events, users events, profile limits, `account` and `users` are core |
-| `gato/modules/audit-logs.json` | minor (0.9.0 -> 0.10.0)                                             | `AccountAuditLog`, `schemaRelations`, subscribers, prune job, Accounts tab                                              |
-| `gato/gato.json` `gatoFormat`  | next free (20 -> 21 unless DX 5 or mail lands first)                | owner decision D5: five `users.*` events change scope (D17)                                                             |
-| `packages/gato-cli`            | minor, next free (0.34.0 -> 0.35.0)                                 | the new format in `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS` (open question 3)                               |
-| `packages/create-gato-app`     | patch (0.5.1 -> 0.5.2); depends on the new `gato-cli`               | no wizard change                                                                                                        |
-| `api-keys`, `uploads`          | patch                                                               | their commands pass `tx` to `emit` (T1b)                                                                                |
-| `storage`                      | patch                                                               | exports `assertKeyInScope` so `uploads.delete` checks the key before its transaction (T1b)                              |
-| other modules                  | unchanged                                                           | `account`, `users`, `auth` and `devtools` are core (`src/features/devtools/**` is in `gato/modules/core.json` `files`)  |
-| GatoJS version                 | minor via semantic-release                                          | `feat(events):`                                                                                                         |
+| Item                           | Change                                                | Why                                                                                                                          |
+| ------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `gato/modules/core.json`       | minor, 0.78.1 -> 0.79.0                               | bus scope, transactional emit, self commands, edge events, users events, timezone day bounds; `account` and `users` are core |
+| `gato/modules/audit-logs.json` | minor, 0.9.1 -> 0.10.0; `requiresCore` `>=0.79.0`     | `AccountAuditLog`, `schemaRelations`, subscribers, prune job, Accounts tab, date filters in the organization's timezone      |
+| `gato/modules/api-keys.json`   | patch, 0.9.0 -> 0.9.1; `requiresCore` `>=0.79.0`      | its commands pass `tx` to `emit` (T1b)                                                                                       |
+| `gato/modules/uploads.json`    | patch, 0.11.0 -> 0.11.1; `requiresCore` `>=0.79.0`    | `uploads.delete` passes `tx` to `emit` (T1b)                                                                                 |
+| `gato/modules/jobs.json`       | patch, 0.14.0 -> 0.14.1; `requiresCore` `>=0.79.0`    | the job registry reads the scope of an event through `declaredEventScope` (T1)                                               |
+| `gato/modules/storage.json`    | patch, 0.3.1 -> 0.3.2                                 | exports `assertKeyInScope` so `uploads.delete` checks the key before its transaction (T1b)                                   |
+| `gato/gato.json` `gatoFormat`  | 22 -> 23                                              | owner decision D5: five `users.*` events change scope (D17)                                                                  |
+| `packages/gato-cli`            | minor, 0.38.0 -> 0.39.0                               | format 23 in `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS` (open question 3)                                         |
+| `packages/create-gato-app`     | patch, 0.6.11 -> 0.6.12; depends on `gato-cli` 0.39.0 | format 23 in `SUPPORTED_GATO_FORMATS`; no wizard change                                                                      |
+| other modules                  | unchanged                                             | `account`, `users`, `auth` and `devtools` are core (`src/features/devtools/**` is in `gato/modules/core.json` `files`)       |
+| GatoJS version                 | minor via semantic-release                            | `feat(events):`                                                                                                              |
 
-T0 ships on `main` without a manifest bump (as #469 and #481); whichever core bump comes next carries it.
+T0 shipped on `main` without a manifest bump (as #469 and #481): #511, released in 0.119.1.
 
 ## Open questions
 

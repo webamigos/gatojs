@@ -21399,7 +21399,8 @@ var SUPPORTED_GATO_FORMATS = [
   19,
   20,
   21,
-  22
+  22,
+  23
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21423,7 +21424,8 @@ var SUPPORTED_BASE_FORMATS = [
   19,
   20,
   21,
-  22
+  22,
+  23
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -30302,7 +30304,7 @@ var SCAFFOLD_KINDS = [
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.38.0"
+  version: "0.39.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

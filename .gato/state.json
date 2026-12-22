@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.127.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 22,
+  "gatoFormat": 23,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -13,13 +13,13 @@
   "defaultLocale": "pl",
   "modules": {
     "api-keys": {
-      "version": "0.9.0",
+      "version": "0.9.1",
       "manifest": {
         "name": "api-keys",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
-        "requiresCore": ">=0.71.0",
+        "requiresCore": ">=0.79.0",
         "files": [
           "prisma/schema/api-keys.prisma",
           "src/features/api-keys/**",
@@ -57,13 +57,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.9.1",
+      "version": "0.10.0",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.9.1",
+        "version": "0.10.0",
         "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.71.0",
+        "requiresCore": ">=0.79.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -102,10 +102,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.78.1",
+      "version": "0.79.0",
       "manifest": {
         "name": "core",
-        "version": "0.78.1",
+        "version": "0.79.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -358,13 +358,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.14.0",
+      "version": "0.14.1",
       "manifest": {
         "name": "jobs",
-        "version": "0.14.0",
+        "version": "0.14.1",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.74.0",
+        "requiresCore": ">=0.79.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -571,10 +571,10 @@
       "files": {}
     },
     "storage": {
-      "version": "0.3.1",
+      "version": "0.3.2",
       "manifest": {
         "name": "storage",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
         "requiresCore": ">=0.66.0",
@@ -651,15 +651,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.11.0",
+      "version": "0.11.1",
       "manifest": {
         "name": "uploads",
-        "version": "0.11.0",
+        "version": "0.11.1",
         "description": "Organization files on disk or in S3 storage",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.71.0",
+        "requiresCore": ">=0.79.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
