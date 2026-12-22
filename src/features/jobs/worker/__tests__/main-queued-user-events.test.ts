@@ -8,7 +8,7 @@ const { state } = vi.hoisted(() => ({
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   get moduleSubscribers() {
-    return [{ module: "audit-logs", value: state.subscribers }];
+    return [{ module: "jobs", value: state.subscribers }];
   },
 }));
 
@@ -60,7 +60,7 @@ async function runWorkerCheck() {
 function queued(id: string) {
   return {
     id,
-    queued: { job: "audit-logs.prune-dispatch", payload: () => ({}) },
+    queued: { job: "jobs.outbox-prune", payload: () => ({}) },
   };
 }
 
@@ -80,7 +80,7 @@ describe("worker --check with a queued subscriber of a user event", () => {
   it("exits 0 when the subscriber names a system job", async () => {
     stubValidEnv();
     state.subscribers = {
-      "account.profile-updated": queued("audit-logs.person"),
+      "account.profile-updated": queued("jobs.person"),
     };
 
     const { exitCodes, written } = await runWorkerCheck();
@@ -92,14 +92,14 @@ describe("worker --check with a queued subscriber of a user event", () => {
   it("exits 1 for an organization event with a system job, and names only that subscriber", async () => {
     stubValidEnv();
     state.subscribers = {
-      "account.profile-updated": queued("audit-logs.person"),
-      "organizations.timezone-changed": queued("audit-logs.zone"),
+      "account.profile-updated": queued("jobs.person"),
+      "organizations.timezone-changed": queued("jobs.zone"),
     };
 
     const { exitCodes, written } = await runWorkerCheck();
 
     expect(written).toBe(
-      "- audit-logs.zone: a queued subscriber needs an organization job\n",
+      "- jobs.zone: a queued subscriber needs an organization job\n",
     );
     expect(exitCodes).toEqual([1]);
   }, 60_000);

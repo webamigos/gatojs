@@ -1,10 +1,6 @@
 import { serializeSignedCookie } from "better-call";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuditEvent } from "@/shared/lib/audit";
-import type {
-  AnyDomainEvent,
-  UserDomainEvent,
-} from "@/shared/lib/events/define-events";
+import type { AnyDomainEvent } from "@/shared/lib/events/define-events";
 
 const { received, requestState, cookieJar, intlState } = vi.hoisted(() => ({
   received: [] as AnyDomainEvent[],
@@ -42,8 +38,6 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-// WHY: the subscribers and the sink are imported when an event arrives, because they import
-// this registry themselves and an import inside the factory would wait for itself.
 vi.mock("@/server-registry.generated", async () => {
   return {
     signupFieldDefinitions: [],
@@ -53,13 +47,7 @@ vi.mock("@/server-registry.generated", async () => {
     gatoConfig: {},
     env: (await import("@gatojs/env")).createEnv([]),
     authPlugins: [],
-    auditSinks: [
-      async (event: AuditEvent) => {
-        const { writeAuditLog } =
-          await import("@/features/audit-logs/services/write-audit-log");
-        await writeAuditLog(event);
-      },
-    ],
+    auditSinks: [],
     moduleCommandHooks: [
       {
         module: "fixture",
@@ -79,26 +67,6 @@ vi.mock("@/server-registry.generated", async () => {
     ],
     moduleEvents: [],
     moduleSubscribers: [
-      {
-        module: "audit-logs",
-        value: {
-          "account.profile-updated": {
-            id: "audit-logs.account-profile-updated",
-            run: async (
-              event: UserDomainEvent<
-                "account.profile-updated",
-                { userId: string; fields: string[] }
-              >,
-            ) => {
-              const { accountAuditSubscribers } =
-                await import("@/features/audit-logs/services/account-audit-subscribers");
-              await accountAuditSubscribers["account.profile-updated"].run(
-                event,
-              );
-            },
-          },
-        },
-      },
       {
         module: "fixture",
         value: {
@@ -126,7 +94,6 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
 
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import {
   createOrganization,
   createSession,
@@ -183,13 +150,6 @@ async function nameOf(userId: string): Promise<string> {
   return name;
 }
 
-function accountRows() {
-  return prisma.accountAuditLog.findMany({
-    omit: { id: true, createdAt: true },
-    orderBy: { createdAt: "asc" },
-  });
-}
-
 function profileUpdated(userId: string, impersonatedBy: string | null) {
   return {
     name: "account.profile-updated",
@@ -202,21 +162,8 @@ function profileUpdated(userId: string, impersonatedBy: string | null) {
   };
 }
 
-function profileRow(userId: string, impersonatedBy: string | null) {
-  return {
-    subjectUserId: userId,
-    actorUserId: userId,
-    impersonatedBy,
-    action: "account.profile_updated",
-    oldData: null,
-    newData: { fields: ["name"] },
-    channel: "WEB",
-  };
-}
-
-async function expectNoTrace(): Promise<void> {
+function expectNoTrace(): void {
   expect(received).toEqual([]);
-  expect(await accountRows()).toEqual([]);
   expect(cookieJar.size).toBe(0);
 }
 
@@ -254,7 +201,7 @@ afterAll(async () => {
 });
 
 describe("updateAccountNameCommand on real better-auth", () => {
-  it("renames the caller with one event and one account row that never carry the name", async () => {
+  it("renames the caller with one event that never carries the name", async () => {
     requestState.headers = new Headers({
       cookie: await cookieFor(world.ann.id, {
         organizationId: world.orgA.id,
@@ -267,12 +214,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
     expect(await nameOf(world.ann.id)).toBe("Anna");
     expect(await nameOf(world.other.id)).toBe("other");
     expect(received).toEqual([profileUpdated(world.ann.id, null)]);
-    const rows = await accountRows();
-    expect(rows).toEqual([profileRow(world.ann.id, null)]);
-    expect(JSON.stringify([received, rows])).not.toContain("Anna");
-    expect(
-      await withoutTenantScope("test assertion", () => prisma.auditLog.count()),
-    ).toBe(0);
+    expect(JSON.stringify(received)).not.toContain("Anna");
   });
 
   it("forwards a session cookie that already serves the new name", async () => {
@@ -294,7 +236,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
   });
 
   it.each(["Ann", "  Ann  "])(
-    "submitting the current name as %j succeeds without an event, an account row or a cookie",
+    "submitting the current name as %j succeeds without an event or a cookie",
     async (name) => {
       requestState.headers = new Headers({
         cookie: await cookieFor(world.ann.id),
@@ -304,7 +246,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
 
       expect(result).toEqual({ success: true, data: { name: "Ann" } });
       expect(await nameOf(world.ann.id)).toBe("Ann");
-      await expectNoTrace();
+      expectNoTrace();
     },
   );
 
@@ -321,7 +263,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
     expect(received).toEqual([profileUpdated(world.ann.id, null)]);
   });
 
-  it("the same change sent twice is one event and one account row", async () => {
+  it("the same change sent twice is one event", async () => {
     requestState.headers = new Headers({
       cookie: await cookieFor(world.ann.id),
     });
@@ -331,7 +273,6 @@ describe("updateAccountNameCommand on real better-auth", () => {
 
     expect(second).toEqual({ success: true, data: { name: "Anna" } });
     expect(received).toHaveLength(1);
-    expect(await accountRows()).toHaveLength(1);
   });
 
   it.each([
@@ -353,7 +294,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
       error: "Enter your full name (1 to 100 characters).",
     });
     expect(await nameOf(world.ann.id)).toBe("Ann");
-    await expectNoTrace();
+    expectNoTrace();
   });
 
   it("no session is refused with core.session-expired", async () => {
@@ -364,7 +305,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
       code: "core.session-expired",
       error: "Your session has expired. Sign in again.",
     });
-    await expectNoTrace();
+    expectNoTrace();
   });
 
   it("a revoked session with a warm cookie cache cannot rename", async () => {
@@ -387,10 +328,10 @@ describe("updateAccountNameCommand on real better-auth", () => {
       code: "core.session-expired",
     });
     expect(await nameOf(world.ann.id)).toBe("Ann");
-    await expectNoTrace();
+    expectNoTrace();
   });
 
-  it("while impersonating is allowed, and the event and the account row name the administrator", async () => {
+  it("while impersonating is allowed, and the event names the administrator", async () => {
     requestState.headers = new Headers({
       cookie: await cookieFor(world.ann.id, {
         organizationId: world.orgA.id,
@@ -405,9 +346,6 @@ describe("updateAccountNameCommand on real better-auth", () => {
     expect(await nameOf(world.superadmin.id)).toBe("serwis");
     expect(received).toEqual([
       profileUpdated(world.ann.id, world.superadmin.id),
-    ]);
-    expect(await accountRows()).toEqual([
-      profileRow(world.ann.id, world.superadmin.id),
     ]);
   });
 
@@ -438,7 +376,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
       code: "fixture.name-reserved",
     });
     expect(await nameOf(world.ann.id)).toBe("Ann");
-    await expectNoTrace();
+    expectNoTrace();
   });
 
   it("a name better-auth's profile rules refuse never reaches the row", async () => {
@@ -453,7 +391,7 @@ describe("updateAccountNameCommand on real better-auth", () => {
       code: "account.name-invalid",
     });
     expect(await nameOf(world.ann.id)).toBe("Ann");
-    await expectNoTrace();
+    expectNoTrace();
   });
 
   it("a failing better-auth write is account.name-save-failed, and nothing changes", async () => {
@@ -473,6 +411,6 @@ describe("updateAccountNameCommand on real better-auth", () => {
       error: "Could not save your name.",
     });
     expect(await nameOf(world.ann.id)).toBe("Ann");
-    await expectNoTrace();
+    expectNoTrace();
   });
 });
