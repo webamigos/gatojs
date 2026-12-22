@@ -1,6 +1,6 @@
 # ADR-41: Sensitive data is redacted before an audit entry is written; the module has no retention
 
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-22: the title is out of date; the module now has a retention schedule, off by default, see the amendment under Decision)
 **Date:** 2026-10-29 (redaction widened 2026-10-29 and 2026-10-30)
 **Decided by:** Jakub (plan 3 spec, §5, "Settled": sensitive fields recursively replaced with `"[REDACTED]"`; §2: retention out of scope); the author of the plan 3 spec (the list of sensitive keys); widening the match and `toJSON` handling: fixes from the review of PR #6 (commits `012fe4d` and `3746be8`)
 

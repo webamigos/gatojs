@@ -69,3 +69,14 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 ## Amendment (self commands and transactional emit, 2026-12-22)
 
 - Amended by [ADR-101](101-user-level-facts-are-user-scoped-events-and-account-audit-rows-self-service-writes-are-self-commands.md): `access` can also be `"self"`, a command on the signed-in user's own account without an organization; a `before` hook for it declares `scope: "self"`; and `emit` takes `{ tx }`, which enqueues the queued subscribers in the command's transaction, before `run` returns.
+
+## Amendment: data-changing commands emit an event
+
+2026-12-22, [ADR-106](106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md).
+
+- **Rule.** A `defineCommand` command that writes through Prisma declares at least one event in `events` and emits it in `run`. `src/__tests__/command-events-guard.test.ts` checks it, in GatoJS and in projects.
+- **What counts as a write:** `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `$executeRaw` and `$executeRawUnsafe`, on `prisma` or on a transaction client. The test follows functions in the same file and functions imported by a relative path inside the same feature.
+- **What the test does not see:** a write in `src/shared/`, in another feature, in a package or inside better-auth (`auth.api.*`), and code that is not a `defineCommand` command. It checks that an event is declared and emitted, not what it carries. The `gato-code-review` skill covers the payload.
+- **Exceptions** name one command and a reason. GatoJS keeps them in `COMMANDS_WITHOUT_EVENTS` (`src/test/command-events.ts`), and a human approves each entry. A project keeps them in `command-events.project.json`: `{ "commandsWithoutEvents": { "<command key>": "<reason>" } }`. There is no wildcard, and an entry that is no longer needed fails the test.
+- **Event names** say what happened: `<feature>.<subject>-<past participle>` in kebab case (`organizations.member-added`), or `<feature>.<past participle>` when the subject is the feature's own entity (`api-keys.created`). `gato new command` writes the event, its schema and the emit; `--event` sets another name.
+- **An event is not a public contract by itself.** It is an extension point for code in the same project. Only an event with `"webhook": true` promises its payload to receivers outside ([ADR-61](61-domain-events-run-subscribers-after-success.md#amendment-event-identity-and-webhook-events)).

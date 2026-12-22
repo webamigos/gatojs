@@ -1,6 +1,6 @@
 # ADR-66: At runtime the app calls only configured endpoints, and the build fetches only packages and base images
 
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-22: webhooks)
 **Date:** 2026-11-27
 **Decided by:** Patryk (self-hosting spec, section 7 and decisions 8.4 and 9.2), written up by an agent
 
@@ -66,6 +66,15 @@ worker dashboard has no outbound calls: its assets are served from the image and
 and the database. A job handler that needs another endpoint reaches it only through a configured, documented variable,
 as any other feature does. The egress check gets a `jobs` leg in a follow-up change (Task 18b) that runs the worker
 and a job inside the sealed network and fails on any other destination.
+
+## Amendment: webhooks
+
+2026-12-22, [ADR-106](106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md).
+
+- **The rule now has one exception.** With the `webhooks` module installed and enabled, the app also calls the addresses that an organization's owners and admins registered (anyone with the permission `webhooks.manage`). Without the module nothing changes, and the claim of the sealed run stands.
+- **Only the worker calls them, and only through the outbound guard** (`safeFetch` in `src/shared/lib/outbound/`). The web app checks the text of an address when it is saved and does not look its name up. The guard refuses private, loopback, link-local and metadata addresses, checks DNS on every send and follows no redirects.
+- **The operator decides how far it reaches** with `security.outbound` in `src/gato.config.ts`. `allowedHosts` limits the hosts, and an empty list allows none. `allowPrivateNetworks: true` opens private ranges for an intranet, never loopback, link-local or metadata addresses.
+- **Not proved by a sealed run yet.** The egress check has no step that sends a webhook. That is a follow-up.
 
 ## Enforcement
 

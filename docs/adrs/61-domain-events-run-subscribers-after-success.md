@@ -1,6 +1,6 @@
 # ADR-61: Domain events carry the organization of their origin and run subscribers one at a time after the operation succeeded
 
-**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit; amended 2026-12-22: user-scoped events)
+**Status:** Accepted (the sign-up and admin-invite event bullets are superseded by [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md); amended 2026-11-28 by jobs plan Task 7a: `/organization/delete` emits `organizations.deleted`; amended 2026-12-21: transactional emit; amended 2026-12-22: user-scoped events, event identity and webhook events)
 **Date:** 2026-11-26
 **Decided by:** Patryk Omiotek (extensibility decision 7A), implemented by an agent
 
@@ -112,3 +112,15 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - An event whose schema is wrapped in `userEvent(...)` is about a person, not an organization. Its subscriber gets `scope: "user"`, `organizationId: null` and `serviceMode: false`, and the person is `event.payload.userId`. Every other event has `scope: "organization"` and works as described above.
 - `users.banned`, `users.unbanned`, `users.removed`, `users.password-reset-sent` and `users.sessions-revoked` moved to user scope.
 - A queued subscriber of a user event must name a `system` job; an `organization` job is refused. Its default `jobKey` hashes the event name, the subscriber id and an id made per emit instead of the payload.
+
+## Amendment: event identity and webhook events
+
+2026-12-22, [ADR-106](106-outbound-webhooks-deliver-opted-in-organization-events-signed-in-the-standard-webhooks-format-from-the-worker-through-an-outbound-guard.md).
+
+- **Identity.** Every event a subscriber receives has an `id` (UUID v7) and `occurredAt` (ISO 8601, the time of the emit). The bus sets both, once per emit, so all subscribers of one emit see the same values. A payload cannot set them.
+- **Job keys.** The default `jobKey` of a queued subscriber is unchanged: two emits of an organization event with the same payload give one job. A subscriber that needs one job per emit passes `jobKey: (event) => event.id`, or a key that contains it.
+- **Webhook events.** `"webhook": true` on an event in `extension-points.json` lets organizations receive it through the `webhooks` module. The event must be `stable`, declared on the bus and organization-scoped. `gato generate` checks the first, `webhook-events-registry.test.ts` the other two.
+- **Additive payloads.** The payload of a webhook event is a contract with receivers outside the project. A new event, a new optional property and a new enum value are allowed. Not allowed: removing an event, a property or an enum value, changing a type, adding a required property, or making a property required, optional or nullable.
+- **How it is checked.** `webhook-schemas.gato.json` holds the payload schemas of GatoJS events and `webhook-schemas.project.json` those of project events. `webhook-schemas-contract.test.ts` fails on a breaking change. After an additive change it asks for `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, which updates the files.
+- **Breaking changes in GatoJS.** A second test compares the schemas with those of the last release, so editing the file does not hide a change. A breaking change needs a release that marks the property (`.meta({ deprecated: true })`) or the event (`"webhookDeprecated"`), and then a `gatoFormat` bump. A new required property is never accepted: add it as optional first.
+- **Not seen by the comparison:** the value type of a `z.record`, tuple items, intersections and `$ref`. A reviewer checks those in the diff of the JSON file.
