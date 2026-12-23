@@ -8,6 +8,8 @@ import {
 
 const BASE_URL = "http://reports:8000";
 
+type TargetInput = Parameters<typeof requestTarget>[2];
+
 function thrownBy(run: () => unknown): unknown {
   try {
     run();
@@ -164,6 +166,59 @@ describe("requestTarget", () => {
       expect(() =>
         requestTarget(BASE_URL, template, { params: { id: "1" } }),
       ).toThrow(ServiceRequestError);
+    },
+  );
+
+  it.each<[string, string, TargetInput, string]>([
+    [
+      "a template without the first slash",
+      "planted/reports",
+      {},
+      "A path template must start with one slash",
+    ],
+    [
+      "a bad template segment",
+      "/v1/planted segment",
+      {},
+      "A path template has a segment that is neither plain text nor a whole {parameter}",
+    ],
+    [
+      "a missing parameter",
+      "/v1/reports/{reportId}",
+      {},
+      'Path parameter "reportId" is missing',
+    ],
+    [
+      "a refused parameter",
+      "/v1/reports/{reportId}",
+      { params: { reportId: "planted/value" } },
+      'Path parameter "reportId" cannot be sent as one path segment',
+    ],
+    [
+      "an unknown parameter",
+      "/v1/reports",
+      { params: { ownerId: "planted" } },
+      'Path parameter "ownerId" is not in the path template',
+    ],
+    [
+      "a malformed query value",
+      "/v1/reports",
+      { query: { tag: "planted\ud800" } },
+      'Query parameter "tag" is not well-formed text',
+    ],
+    [
+      "a malformed query name",
+      "/v1/reports",
+      { query: { "q\ud800": "planted" } },
+      "The name of a query parameter is not well-formed text",
+    ],
+  ])(
+    "explains %s without repeating the value",
+    (_label, template, input, message) => {
+      const run = () => requestTarget(BASE_URL, template, input);
+
+      expect(run).toThrow(new ServiceRequestError(message));
+      expect(run).not.toThrow("planted");
     },
   );
 

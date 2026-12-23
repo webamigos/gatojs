@@ -131,6 +131,28 @@ describe("callerContext from a job", () => {
     );
   });
 
+  it("returns a system actor for a job origin without a user", () => {
+    expect(
+      callerContext("reports", { ...JOB_ORIGIN, actorUserId: null }),
+    ).toStrictEqual({
+      v: 1,
+      service: "reports",
+      organizationId: "0190a000-0000-7000-8000-000000000001",
+      actor: { type: "system" },
+      serviceMode: false,
+    });
+  });
+
+  it("explains that a caller needs an organization", () => {
+    const caller = { ...JOB_ORIGIN, organizationId: "" };
+
+    expect(() => callerContext("reports", caller)).toThrow(
+      new ServiceRequestError(
+        "A call on behalf of a caller needs an organizationId",
+      ),
+    );
+  });
+
   it("never forwards the reason of a job origin", () => {
     const context = callerContext("reports", {
       ...JOB_ORIGIN,
@@ -166,6 +188,23 @@ describe("systemContext", () => {
   it("sends the reason and no organization", () => {
     expect(sentJson(systemContext("reports", "nightly cleanup"))).toBe(
       '{"v":1,"service":"reports","organizationId":null,"reason":"nightly cleanup","actor":{"type":"system"},"serviceMode":false}',
+    );
+  });
+
+  it("returns a system actor and no organization", () => {
+    expect(systemContext("reports", "nightly cleanup")).toStrictEqual({
+      v: 1,
+      service: "reports",
+      organizationId: null,
+      reason: "nightly cleanup",
+      actor: { type: "system" },
+      serviceMode: false,
+    });
+  });
+
+  it("explains that a system call needs a reason", () => {
+    expect(() => systemContext("reports", " ")).toThrow(
+      new ServiceRequestError("A system call needs a reason"),
     );
   });
 

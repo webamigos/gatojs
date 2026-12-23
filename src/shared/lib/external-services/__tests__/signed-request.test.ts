@@ -151,6 +151,20 @@ describe("signedHeaders", () => {
   });
 });
 
+describe("the refusal of an idempotency key", () => {
+  it("explains the rule without repeating the key", () => {
+    const run = () =>
+      signedHeaders({ ...POST_REQUEST, idempotencyKey: "planted key" });
+
+    expect(run).toThrow(
+      new ServiceRequestError(
+        "idempotencyKey must have 1 to 255 visible ASCII characters",
+      ),
+    );
+    expect(run).not.toThrow("planted");
+  });
+});
+
 describe("verification by the receiver", () => {
   it("accepts the signed headers for the canonical text", () => {
     expect(
