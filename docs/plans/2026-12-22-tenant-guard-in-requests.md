@@ -512,6 +512,7 @@ Known limits, to be written in the ADR (T7) with their consequence:
 - A call through an object method is not seen.
 - An inline action that only uses the context of the page around it, without a call that takes a context, is not seen.
 - A service reached through `import("./x").then((m) => …)` or `Promise.all([import("./x")])`, and a method of a class, are not seen: such an entry point passes without a wrapper.
+- A helper reached only through a generated registry is not seen.
 - An object of services (`{ list, save }`) is judged as a whole: when `save` calls the wrapper, an unwrapped `list` passes.
 - Raw SQL through a `prisma` obtained in `Promise.all([import(…)])` or `.then(…)` is not checked.
 - The better-auth setup can hand `authPrisma` on. A file that imports it from there, and not from `src/shared/lib/prisma`, is not reported.
@@ -546,12 +547,17 @@ Added after the review of the implementation (2026-12-23):
 19. An overloaded function without a wrapper -> reported, as an action and as a service. `const service = await import("./services/service")` with `service.listThings()` -> reported; with `service.saveThing()`, which has the wrapper -> `[]`. The same for `import * as`.
 20. A runner that is named but not called -> reported. A parameter, a local variable, a property or a type with the name of an imported service -> `[]`.
 21. Raw SQL in `runInOrganizationScope` inside an exit, or in a `withoutTenantScope` imported from another module -> reported.
+22. On the repository, with one of the seven wrappers taken out in memory -> exactly that entry point is reported, for each of the seven.
+23. A route whose helper reads the session through `auth` and takes the context, with a `runInRequestOrganization` call in a hook of `src/shared/lib/auth/index.ts` -> reported: the scope of the hook is not the scope of the route.
+24. A `runCommand` defined in `src/features/x/` that opens no scope -> reported. Only the runners of `src/shared/lib/` count.
 
 ### Mutations to kill
 
 - Any of the seven wrappers removed -> behavior 7 (and 8 to 11, 16 for its queries).
 - Helpers in `src/app/` or `src/shared/` not followed, or `runCommand` read like a helper -> behaviors 7, 17.
 - The first overload read -> behavior 19.
+- The better-auth setup read like a helper -> behaviors 22, 23.
+- A runner accepted by its name alone -> behavior 24.
 - A shipped exception reported as stale -> behavior 18.
 - Inline actions not treated as entry points, or judged by the page around them -> behaviors 7, 13.
 - `import * as`, a re-export or a dynamic import of `authPrisma` not seen -> behavior 14.
