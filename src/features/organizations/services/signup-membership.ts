@@ -73,7 +73,7 @@ async function resolveInvitation(
     throw invalidInvitation();
   }
   const invitation = await withoutTenantScope(
-    "sign-up: invitation lookup before the organization is known",
+    "sign-up: invitation lookup by id and email",
     () =>
       prisma.invitation.findFirst({
         where: {

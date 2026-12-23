@@ -57,7 +57,10 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - `security.requestTenantGuard` in `src/gato.config.ts` is `"error"`. With `"warn"`, a missing key or a broken `security` block the guard only logs a query for another organization: report it as `medium`.
 - Every entry in tenant-guard.project.json has a true reason.
 - `authPrisma` is used only by the better-auth setup: it skips the request rules, and a re-export from the setup is not reported.
-- What the guard cannot see: a plain foreign key from user input (`customerId`), a table without `organizationId`, `orderBy` on a relation `_count`.
+- What the guard cannot see:
+  - a plain foreign key from user input (`customerId`), and `orderBy` on a relation `_count`;
+  - a child table without `organizationId`: a read, change or delete by its own id or parent key passes for any organization. The query must go through the parent: `where: { id, invoice: { organizationId } }`;
+  - a relation filter without an organization (`user: { members: { some: { role } } }`): it answers yes or no about rows of other organizations. With a value from input it needs `organizationId` inside.
 - Organization ids taken from route params or request bodies instead of `getOrgContext()`.
 - Listing endpoints and exports filter by `organizationId`.
 
