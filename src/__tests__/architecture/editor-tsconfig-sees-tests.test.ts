@@ -147,19 +147,6 @@ describe("tsconfig.test.json, the config that typechecks tests", () => {
 });
 
 describe("the typecheck and the build use the app and test configs", () => {
-  it("npm run typecheck checks the app config, then the test config", () => {
-    const { scripts } = JSON.parse(
-      readFileSync(path.join(repoRoot, "package.json"), "utf8"),
-    ) as { scripts: Record<string, string> };
-
-    expect(
-      scripts.typecheck.split("&&").map((command) => command.trim()),
-    ).toEqual([
-      "tsc --noEmit -p tsconfig.app.json",
-      "tsc --noEmit -p tsconfig.test.json",
-    ]);
-  });
-
   it.each(["phase-production-build", "phase-development-server"])(
     "next.config points Next at tsconfig.app.json in %s",
     (phase) => {

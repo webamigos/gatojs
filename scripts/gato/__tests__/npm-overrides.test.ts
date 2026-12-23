@@ -26,11 +26,12 @@ function lockedVersions(name: string): string[] {
   return [...new Set(versions)];
 }
 
-describe("npm overrides for the Prisma CLI dependencies", () => {
-  it("package.json overrides exactly effect and mysql2", () => {
+describe("npm overrides for the Prisma CLI and mail template dependencies", () => {
+  it("package.json overrides exactly effect, mysql2 and domutils", () => {
     expect(JSON.parse(read("package.json")).overrides).toEqual({
       "@prisma/config": { effect: "3.22.6" },
       prisma: { mysql2: "3.27.0" },
+      domutils: "4.1.2",
     });
   });
 
@@ -52,6 +53,7 @@ describe("npm overrides for the Prisma CLI dependencies", () => {
   it.each([
     ["effect", "3.22.6"],
     ["mysql2", "3.27.0"],
+    ["domutils", "4.1.2"],
   ])("package-lock.json has %s only in version %s", (name, version) => {
     expect(lockedVersions(name)).toEqual([version]);
   });

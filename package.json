@@ -14,8 +14,9 @@
     "dev": "tsx scripts/dev.ts",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
+    "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit --incremental false -p tsconfig.app.json && node node_modules/typescript-native/bin/tsc --noEmit --incremental false -p tsconfig.test.json",
+    "typecheck:classic": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json && node node_modules/typescript/bin/tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run -c vitest.integration.config.ts",
@@ -130,6 +131,7 @@
     "tsx": "^4.23.16",
     "turbo": "^2.11.14",
     "typescript": "^5",
+    "typescript-native": "npm:typescript@^7.1.2",
     "vite": "^8.4.2",
     "vitest": "^4.1.2",
     "yaml": "2.9.1"
@@ -140,7 +142,8 @@
     },
     "prisma": {
       "mysql2": "3.27.0"
-    }
+    },
+    "domutils": "4.1.2"
   },
   "packageManager": "npm@11.21.1"
 }

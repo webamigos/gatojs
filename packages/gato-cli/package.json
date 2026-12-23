@@ -60,7 +60,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build": "npm run typecheck && node bundle.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
