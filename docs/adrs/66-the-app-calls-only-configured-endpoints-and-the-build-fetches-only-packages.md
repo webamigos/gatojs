@@ -1,6 +1,6 @@
 # ADR-66: At runtime the app calls only configured endpoints, and the build fetches only packages and base images
 
-**Status:** Accepted (amended 2026-12-22: webhooks)
+**Status:** Accepted (amended 2026-12-22: webhooks; 2026-12-23: external services)
 **Date:** 2026-11-27
 **Decided by:** Patryk (self-hosting spec, section 7 and decisions 8.4 and 9.2), written up by an agent
 
@@ -75,6 +75,14 @@ and a job inside the sealed network and fails on any other destination.
 - **Only the worker calls them, and only through the outbound guard** (`safeFetch` in `src/shared/lib/outbound/`). The web app checks the text of an address when it is saved and does not look its name up. The guard refuses private, loopback, link-local and metadata addresses, checks DNS on every send and follows no redirects.
 - **The operator decides how far it reaches** with `security.outbound` in `src/gato.config.ts`. `allowedHosts` limits the hosts, and an empty list allows none. `allowPrivateNetworks: true` opens private ranges for an intranet, never loopback, link-local or metadata addresses.
 - **Not proved by a sealed run yet.** The egress check has no step that sends a webhook. That is a follow-up.
+
+## Amendment: external services
+
+2026-12-23, [ADR-111](111-modules-call-their-own-backend-through-one-signed-client-with-a-required-caller.md).
+
+- The list of endpoints that the running app may call gets one more entry: "and services declared by an installed module, only at the URL in that module's documented env variable".
+- **This is not an exception to the rule.** The operator sets the URL, never a user. The address may be private, but link-local and metadata addresses are refused, and redirects are not followed.
+- The default install declares no service, so the claim of the sealed run stands. The egress check has no step that calls a declared service.
 
 ## Enforcement
 
