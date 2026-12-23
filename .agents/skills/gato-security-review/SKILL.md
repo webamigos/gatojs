@@ -13,14 +13,14 @@ Run `git diff --no-renames --name-only origin/<base>` (it lists both the old and
 
 Paths:
 
-- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/external-services/**`, `src/shared/lib/outbound/**`, `src/shared/lib/security-headers.ts`
+- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/external-services/**`, `src/shared/lib/outbound/**`, `src/shared/lib/rate-limit/**`, `src/shared/lib/call-log/**`, `src/shared/lib/security-headers.ts`
 - `src/features/{auth,organizations,users,uploads,api-keys,encryption}/**`
 - `src/app/api/**`, `next.config.ts`, `packages/env/**`, `src/env.ts`, `.env.example`
 - `prisma/schema/**`, `Dockerfile`, `docker/**`, `docker-compose*.yml`, `deploy/helm/**`, `.github/workflows/**`
 - `package.json`, `package-lock.json`
 - any changed file under `src/features/*/services/**` or `src/app/**` that mentions `organizationId`, `getOrgContext`, `withoutTenantScope` or `requireModuleAccess` (a tenant-scope change in a module not listed above must still trigger)
 
-Keywords in the diff: `"use server"`, `route.ts`, `withoutTenantScope`, `$queryRaw`, `$executeRaw`, `dangerouslySetInnerHTML`, `child_process`, `fetch(` or `new URL(` with a non-literal argument, `redirect(`, `cookies(`, `headers()`, `NEXT_PUBLIC_`, `serviceMode`, `getOrgContext`, `organizationId`, `defineExternalService`, `callAsSystem`, `safeFetch`.
+Keywords in the diff: `"use server"`, `route.ts`, `withoutTenantScope`, `$queryRaw`, `$executeRaw`, `dangerouslySetInnerHTML`, `child_process`, `fetch(` or `new URL(` with a non-literal argument, `redirect(`, `cookies(`, `headers()`, `NEXT_PUBLIC_`, `serviceMode`, `getOrgContext`, `organizationId`, `defineExternalService`, `callAsSystem`, `safeFetch`, `apiKeyRoute`, `authenticateApiKey`, `recordCall`.
 
 A new dependency in `package.json` also runs the review.
 
@@ -96,6 +96,13 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - Scopes are least-privilege.
 - `API_KEY_PEPPER` and the encryption key come from env and are validated in the module's `env.ts`.
 - No key material in logs or audit payloads.
+- Every endpoint for a key is an `apiKeyRoute` (ADR-112). A method under `/api/v1` without it is public. Each entry in `api-routes.project.json` has a true reason.
+- **Never stored or logged:** the key, a part of it or its hash, the `Authorization` header, the URL, path or query string, names or values of arguments, bodies, and an error text in a row of the call log. The address of the caller goes only to the application log and to Redis.
+- `operation` is a string literal: a value from the request there would put text of the caller into the log.
+- `x-correlation-id` from a caller goes through `correlationIdOf` (a UUID or 32 hexadecimal characters). A looser pattern would accept an API key.
+- A streaming handler wraps each read in `runInRequestOrganization(context, fn)`: later chunks run without the organization scope.
+- Every query on `apiCallLog` filters by the organization of the session and by the credential.
+- The proxy replaces `X-Forwarded-For`. When it appends, a caller can turn off the failure limit of its address.
 
 ### 7. Environment and secrets
 

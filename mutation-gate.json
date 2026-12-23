@@ -32,6 +32,9 @@
     "src/shared/lib/outbound/",
     "src/shared/lib/signing/",
     "src/shared/lib/external-services/",
+    "src/shared/lib/rate-limit/",
+    "src/shared/lib/call-log/",
+    "src/shared/lib/delete-in-batches.ts",
     "src/features/webhooks/services/",
     "src/features/webhooks/contracts/webhook.schemas.ts",
     "src/features/webhooks/contracts/same-events.ts"

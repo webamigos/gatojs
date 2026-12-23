@@ -1,8 +1,11 @@
 import { formatDateTime } from "@/shared/lib/timezone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { ColumnDef } from "@/components/ui/data-table";
+import { Link } from "@/i18n/routing";
 import type { ApiKeyRow } from "../contracts/api-key.types";
+import type { ApiKeyUsageById } from "../contracts/call-log.types";
 
 export type ApiKeyStatus = "active" | "revoked" | "expired";
 
@@ -23,11 +26,12 @@ const STATUS_VARIANT = {
 } as const;
 
 interface ApiKeyColumnsOptions {
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, string>) => string;
   scopeLabel: (scope: string) => string;
   locale: string;
   timeZone: string;
   now: Date;
+  usage: ApiKeyUsageById | null;
   pending: boolean;
   onRevoke: (key: ApiKeyRow) => void;
   onDelete: (key: ApiKeyRow) => void;
@@ -39,6 +43,7 @@ export function buildApiKeyColumns({
   locale,
   timeZone,
   now,
+  usage,
   pending,
   onRevoke,
   onDelete,
@@ -49,7 +54,9 @@ export function buildApiKeyColumns({
       header: t("column-name"),
       meta: { label: t("column-name") },
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.name}</span>
+        <span className="block w-max max-w-40 font-medium whitespace-normal wrap-anywhere">
+          {row.original.name}
+        </span>
       ),
     },
     {
@@ -90,6 +97,22 @@ export function buildApiKeyColumns({
       ),
     },
     {
+      id: "calls",
+      header: t("column-calls"),
+      meta: { label: t("column-calls") },
+      accessorFn: ({ id }) => (usage === null ? null : (usage[id]?.calls ?? 0)),
+      cell: ({ row, getValue }) => (
+        <div className="flex items-center gap-2">
+          <span className="text-sm">
+            {getValue<number | null>()?.toLocaleString(locale) ?? "-"}
+          </span>
+          {usage?.[row.original.id]?.limited && (
+            <Badge variant="warning">{t("limited")}</Badge>
+          )}
+        </div>
+      ),
+    },
+    {
       id: "status",
       header: t("column-status"),
       meta: { label: t("column-status") },
@@ -119,6 +142,13 @@ export function buildApiKeyColumns({
       header: "",
       cell: ({ row }) => (
         <div className="flex justify-end gap-1">
+          <Link
+            href={`/api-keys/${row.original.id}`}
+            aria-label={t("activity-title", { name: row.original.name })}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            {t("activity")}
+          </Link>
           {!row.original.revokedAt && (
             <Button
               variant="outline"

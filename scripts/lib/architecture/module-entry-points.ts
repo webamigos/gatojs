@@ -12,6 +12,11 @@ export const MODULE_GUARD_SOURCES: Readonly<Record<string, string>> = {
 export const MODULE_GUARDS: readonly string[] =
   Object.keys(MODULE_GUARD_SOURCES);
 
+export const API_KEY_ROUTE = "apiKeyRoute";
+export const API_KEY_ROUTE_SOURCE =
+  "@/features/api-keys/services/api-key-route";
+export const API_KEY_ROUTE_MODULE = API_KEY_ROUTE_SOURCE.replace("@/", "src/");
+
 export const HTTP_METHODS: readonly string[] = [
   "GET",
   "HEAD",
@@ -83,6 +88,7 @@ interface FileFacts {
   functions: Map<string, LocalFunction>;
   commandDefiners: Set<string>;
   commands: Map<string, ts.CallExpression>;
+  routeWrappers: Set<string>;
 }
 
 interface Scope {
@@ -208,12 +214,12 @@ function localFunctions(sourceFile: ts.SourceFile): Map<string, LocalFunction> {
   return functions;
 }
 
-function commandDefinitions(
-  sourceFile: ts.SourceFile,
-  definers: ReadonlySet<string>,
+export function constantCalls(
+  statements: readonly ts.Statement[],
+  callees: ReadonlySet<string>,
 ): Map<string, ts.CallExpression> {
-  const commands = new Map<string, ts.CallExpression>();
-  for (const statement of sourceFile.statements) {
+  const calls = new Map<string, ts.CallExpression>();
+  for (const statement of statements) {
     if (
       !ts.isVariableStatement(statement) ||
       (statement.declarationList.flags & ts.NodeFlags.Const) === 0
@@ -227,13 +233,13 @@ function commandDefinitions(
         initializer !== undefined &&
         ts.isCallExpression(initializer) &&
         ts.isIdentifier(initializer.expression) &&
-        definers.has(initializer.expression.text)
+        callees.has(initializer.expression.text)
       ) {
-        commands.set(declaration.name.text, initializer);
+        calls.set(declaration.name.text, initializer);
       }
     }
   }
-  return commands;
+  return calls;
 }
 
 function fileFacts(
@@ -249,6 +255,7 @@ function fileFacts(
     functions: localFunctions(sourceFile),
     commandDefiners: new Set(),
     commands: new Map(),
+    routeWrappers: new Set(),
   };
   for (const { source, imported, local } of sourceFile.statements.flatMap(
     namedImports,
@@ -265,8 +272,11 @@ function fileFacts(
     if (source === DEFINE_COMMAND_SOURCE && imported === DEFINE_COMMAND) {
       facts.commandDefiners.add(local);
     }
+    if (source === API_KEY_ROUTE_SOURCE && imported === API_KEY_ROUTE) {
+      facts.routeWrappers.add(local);
+    }
   }
-  facts.commands = commandDefinitions(sourceFile, facts.commandDefiners);
+  facts.commands = constantCalls(sourceFile.statements, facts.commandDefiners);
   return facts;
 }
 
@@ -366,13 +376,19 @@ function namesOwner(call: ts.CallExpression, facts: FileFacts): boolean {
   return key !== undefined && key === facts.owner;
 }
 
-function propertyName(name: ts.PropertyName): string | undefined {
+export function propertyName(name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name)
     ? name.text
     : undefined;
 }
 
-function commandModule(
+function canReplaceModule(property: ts.ObjectLiteralElementLike): boolean {
+  return (
+    ts.isSpreadAssignment(property) || ts.isComputedPropertyName(property.name)
+  );
+}
+
+function moduleOption(
   definition: ts.CallExpression,
   facts: FileFacts,
 ): string | undefined {
@@ -385,7 +401,10 @@ function commandModule(
       ts.isPropertyAssignment(candidate) &&
       propertyName(candidate.name) === MODULE_PROPERTY,
   );
-  return property === undefined
+  return property === undefined ||
+    options.properties
+      .slice(options.properties.indexOf(property) + 1)
+      .some(canReplaceModule)
     ? undefined
     : literalValue(property.initializer, facts.constants);
 }
@@ -399,7 +418,7 @@ function runsOwnCommand(call: ts.CallExpression, facts: FileFacts): boolean {
   return (
     definition !== undefined &&
     facts.owner !== undefined &&
-    commandModule(definition, facts) === facts.owner
+    moduleOption(definition, facts) === facts.owner
   );
 }
 
@@ -630,6 +649,22 @@ function isGuarded(facts: FileFacts, body: ts.Node | undefined): boolean {
   );
 }
 
+function ownWrappedRoutes(
+  statement: ts.Statement,
+  facts: FileFacts,
+): ReadonlySet<string> {
+  const calls = constantCalls([statement], facts.routeWrappers);
+  return new Set(
+    [...calls]
+      .filter(
+        ([, call]) =>
+          facts.owner !== undefined &&
+          moduleOption(call, facts) === facts.owner,
+      )
+      .map(([name]) => name),
+  );
+}
+
 function entryPointFilter(
   file: string,
   sourceFile: ts.SourceFile,
@@ -650,12 +685,17 @@ function fileEntryPoints(
   const facts = fileFacts(sourceFile, ownerOf(file));
   const isEntryPoint = entryPointFilter(file, sourceFile);
   return sourceFile.statements
-    .flatMap((statement) => exportedNames(statement, facts.functions))
+    .flatMap((statement) => {
+      const wrapped = ownWrappedRoutes(statement, facts);
+      return exportedNames(statement, facts.functions).map(
+        ({ name, body }) => ({
+          name,
+          guarded: wrapped.has(name) || isGuarded(facts, body),
+        }),
+      );
+    })
     .filter(({ name }) => isEntryPoint(name))
-    .map(({ name, body }) => ({
-      id: `${file}#${name}`,
-      guarded: isGuarded(facts, body),
-    }));
+    .map(({ name, guarded }) => ({ id: `${file}#${name}`, guarded }));
 }
 
 export function isScannedSourceFile(file: string): boolean {

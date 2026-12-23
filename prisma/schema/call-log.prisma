@@ -1,0 +1,25 @@
+model ApiCallLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  credentialType String   @map("credential_type")
+  credentialId   String   @map("credential_id")
+  userId         String?  @map("user_id") @db.Uuid
+  operation      String
+  method         String?
+  status         Int?
+  outcome        String
+  reason         String?
+  durationMs     Int?     @map("duration_ms")
+  count          Int      @default(1)
+  correlationId  String   @map("correlation_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, credentialId, createdAt])
+  @@index([organizationId, credentialId, outcome, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("api_call_logs")
+}

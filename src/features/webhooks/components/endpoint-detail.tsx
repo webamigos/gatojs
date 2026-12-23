@@ -4,8 +4,10 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { PageHeader } from "@/shared/components/page-header";
+import type { LoadOlder } from "@/shared/components/log-pages/use-log-pages";
 import type {
   WebhookDeliveryPage,
+  WebhookDeliveryRow,
   WebhookEndpointRow,
   WebhookEventOption,
 } from "../contracts/webhook.types";
@@ -13,14 +15,13 @@ import { DeliveriesTable } from "./deliveries-table";
 import { EndpointActions } from "./endpoint-actions";
 import { EndpointSummary } from "./endpoint-summary";
 import type { LoadDelivery } from "./use-delivery-details";
-import type { LoadOlder } from "./use-delivery-pages";
 
 interface EndpointDetailProps {
   endpoint: WebhookEndpointRow;
   deliveries: WebhookDeliveryPage;
   events: WebhookEventOption[];
   impersonating: boolean;
-  loadOlder: LoadOlder;
+  loadOlder: LoadOlder<WebhookDeliveryRow>;
   loadDelivery: LoadDelivery;
 }
 

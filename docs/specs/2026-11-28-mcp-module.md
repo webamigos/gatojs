@@ -1,8 +1,8 @@
 # MCP module: expose a GatoJS app to AI assistants over MCP with OAuth on better-auth
 
-Status: **decided, not built.** Q1 to Q15 were decided on 2026-11-28 and work was paused the same day. Refreshed on 2026-12-23 against today's code; the first release is now read-only. Four questions wait for the owner (section 14).
+Status: **decided, not built.** Q1 to Q15 were decided on 2026-11-28 and work was paused the same day. Refreshed on 2026-12-23 against today's code; the first release is now read-only. The owner answered the four questions of the refresh the same day (section 14).
 
-Date: 2026-11-28, refreshed 2026-12-23. Against `main` at `da5d73c6` (GatoJS 0.129.1: `core` 0.80.0, `better-auth` 1.7.31, `next` 16.5.3, `zod` 4.6.7).
+Date: 2026-11-28, refreshed 2026-12-23. Against `main` at `da5d73c6` (GatoJS 0.129.1: `core` 0.80.0, `better-auth` 1.7.31, `next` 16.5.3, `zod` 4.6.7). The limiter and the call log were checked on `feat/api-key-limits`.
 
 Plan: [docs/plans/2026-11-28-mcp-module.md](../plans/2026-11-28-mcp-module.md). There is no `mcp` module on `main`. Two old branches hold parts of phase 0; the plan says what to take from each.
 
@@ -14,7 +14,7 @@ Sources, checked on 2026-12-23:
 - MCP TypeScript SDK v2: `@modelcontextprotocol/server` and `client` **2.6.0** (2026-12-17). The v1 line (`@modelcontextprotocol/sdk` 1.32.3) will not support revision 2026-07-28.
 - better-auth **1.7.31** (2026-12-18) with `@better-auth/mcp`, `@better-auth/oauth-provider` and `@better-auth/cimd` 1.7.31: [MCP plugin](https://better-auth.com/docs/plugins/mcp), [OAuth provider](https://better-auth.com/docs/plugins/oauth-provider/reference). Facts marked "(source)" were read in the published packages.
 - [Claude's requirements for connectors](https://claude.com/docs/connectors/building/authentication).
-- [API key limits and call log](2026-12-22-api-key-limits-and-call-log.md), accepted on 2026-12-22: it replaces Q11, Q14 and part of the approved additions. [Architecture of data, reports and MCP](../architecture/data-reports-mcp.md), section 3.6: read-only first.
+- [API key limits and call log](2026-12-22-api-key-limits-and-call-log.md), accepted on 2026-12-22 and built (**[unmerged]**, [ADR-112](../adrs/112-api-key-calls-are-limited-and-logged-and-every-key-endpoint-goes-through-one-wrapper.md)): it replaces Q11, Q14 and part of the approved additions. [Architecture of data, reports and MCP](../architecture/data-reports-mcp.md), section 3.6: read-only first.
 - Prior art: three production apps of the owner with MCP and OAuth, and [open-mercato](https://github.com/open-mercato/open-mercato) (MIT, read at `d642a49e90`). Ideas only, no code or data (section 12).
 
 ## 1. Why
@@ -59,23 +59,23 @@ Read-only first is a sequence, not a new decision: every write rule below stays 
 
 ## 3. Current state (verified on `da5d73c6`)
 
-| Need                 | Today                                                                                                                                                                                       | Gap                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Organization context | `getOrgContext()` reads the session cookie, once per request through React `cache()` (ADR-109). `OrgContext` also has `memberRole`, `impersonatedBy` and `timezone`                         | no way to run it for a bearer token; it redirects without a session      |
-| Access checks        | `requireModuleAccess` and `requirePermission` answer `notFound()`, `checkModuleAccess` and `checkPermission` answer `null` (ADR-108)                                                        | under a token they must refuse, never redirect                           |
-| Personal commands    | `getSelfContext()` (`src/shared/lib/auth/self-context.ts`) reads the session cookie                                                                                                         | a request can carry a cookie and a bearer token of two people: refuse it |
-| Custom roles         | `organizationRoles` in `src/gato.config.ts`: a base role plus permission grants; `can()` resolves them                                                                                      | none, once the context carries `memberRole`                              |
-| Commands             | `runCommand()` with hooks, `can`, events; failures are codes translated on the server (ADR-88)                                                                                              | none. Outside `[locale]` the texts come in the project's default locale  |
-| Tenant guard         | models with `organizationId` need a filter. **[unmerged]** ADR-110 on `feat/tenant-guard`: a request runs in one organization, a route wraps its work in `runInRequestOrganization`         | the MCP route is such an entry point                                     |
-| Audit                | `AuditChannel` is `WEB`, `API`, `SYSTEM`; `credentialId` exists                                                                                                                             | no `MCP` channel, no correlation id                                      |
-| Call log, rate limit | the sign-in limiter counts in Redis when `REDIS_URL` is set, else in memory (ADR-89). **[planned]** a core limiter (`src/shared/lib/rate-limit/`) and call log (`src/shared/lib/call-log/`) | MCP uses both once they are on `main`                                    |
-| better-auth plugins  | a module's `auth.ts` exports one `authPlugin`                                                                                                                                               | MCP needs three                                                          |
-| Well-known routes    | the matcher in `src/proxy.ts` now matches paths with a dot, so `/.well-known/*` goes to the i18n proxy                                                                                      | the OAuth discovery paths must be left out                               |
-| Sign-in page         | after success the form goes to `safeNextPath(next)` or the home path; password, magic link and social sign-in                                                                               | breaks the OAuth continuation (section 4.4)                              |
-| Frame protection     | `X-Frame-Options: DENY` and `frame-ancestors 'none'` on every page by default                                                                                                               | none; a test pins it for the consent page                                |
-| Impersonation        | `src/shared/lib/auth/impersonation-block.ts` lists blocked auth paths                                                                                                                       | the OAuth paths are not on it                                            |
-| Events               | `organizations.deleted`, `organizations.member-removed`, `users.banned`, `users.removed`, `account.password-changed` exist                                                                  | none                                                                     |
-| Module setup         | `setup.ts` runs per new organization, not at startup                                                                                                                                        | the module has no startup hook and must not need one                     |
+| Need                 | Today                                                                                                                                                                                                                            | Gap                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Organization context | `getOrgContext()` reads the session cookie, once per request through React `cache()` (ADR-109). `OrgContext` also has `memberRole`, `impersonatedBy` and `timezone`                                                              | no way to run it for a bearer token; it redirects without a session                              |
+| Access checks        | `requireModuleAccess` and `requirePermission` answer `notFound()`, `checkModuleAccess` and `checkPermission` answer `null` (ADR-108)                                                                                             | under a token they must refuse, never redirect                                                   |
+| Personal commands    | `getSelfContext()` (`src/shared/lib/auth/self-context.ts`) reads the session cookie                                                                                                                                              | a request can carry a cookie and a bearer token of two people: refuse it                         |
+| Custom roles         | `organizationRoles` in `src/gato.config.ts`: a base role plus permission grants; `can()` resolves them                                                                                                                           | none, once the context carries `memberRole`                                                      |
+| Commands             | `runCommand()` with hooks, `can`, events; failures are codes translated on the server (ADR-88)                                                                                                                                   | none. Outside `[locale]` the texts come in the project's default locale                          |
+| Tenant guard         | models with `organizationId` need a filter. Since ADR-110 (on `main` after `da5d73c6`) a request runs in one organization, a route wraps its work in `runInRequestOrganization`                                                  | the MCP route is such an entry point                                                             |
+| Audit                | `AuditChannel` is `WEB`, `API`, `SYSTEM`; `credentialId` exists                                                                                                                                                                  | no `MCP` channel, no correlation id                                                              |
+| Call log, rate limit | the sign-in limiter counts in Redis when `REDIS_URL` is set, else in memory (ADR-89). **[unmerged]** on `feat/api-key-limits` (ADR-112): a core limiter (`src/shared/lib/rate-limit/`) and call log (`src/shared/lib/call-log/`) | policies and headers live in `api-keys` (section 7); merged refusals ignore the user (section 8) |
+| better-auth plugins  | a module's `auth.ts` exports one `authPlugin`                                                                                                                                                                                    | MCP needs three                                                                                  |
+| Well-known routes    | the matcher in `src/proxy.ts` now matches paths with a dot, so `/.well-known/*` goes to the i18n proxy                                                                                                                           | the OAuth discovery paths must be left out                                                       |
+| Sign-in page         | after success the form goes to `safeNextPath(next)` or the home path; password, magic link and social sign-in                                                                                                                    | breaks the OAuth continuation (section 4.4)                                                      |
+| Frame protection     | `X-Frame-Options: DENY` and `frame-ancestors 'none'` on every page by default                                                                                                                                                    | none; a test pins it for the consent page                                                        |
+| Impersonation        | `src/shared/lib/auth/impersonation-block.ts` lists blocked auth paths                                                                                                                                                            | the OAuth paths are not on it                                                                    |
+| Events               | `organizations.deleted`, `organizations.member-removed`, `users.banned`, `users.removed`, `account.password-changed` exist                                                                                                       | none                                                                                             |
+| Module setup         | `setup.ts` runs per new organization, not at startup                                                                                                                                                                             | the module has no startup hook and must not need one                                             |
 
 ## 4. Authorization
 
@@ -105,7 +105,7 @@ mcp({
     {
       identifier: `${APP_URL}/api/mcp`,
       allowedScopes: ["mcp:read", "offline_access"],
-      accessTokenTtl: 300,
+      accessTokenTtl: 900,
     },
   ],
   resourceSeedMode: "merge",
@@ -130,7 +130,7 @@ Why each non-default:
 - `resourceSeedMode: "merge"`: the default `insertOnly` never updates the stored row, so adding `mcp:write` or changing the token lifetime in a later release would have no effect (source).
 - `grantTypes`: `client_credentials` has no user and is advertised by default (R4).
 - `refreshTokenReuseInterval: 0`: the plugin's default of 30 seconds lets a stolen refresh token be used inside the window; better-auth's docs recommend `0` unless clients lose refresh responses.
-- `accessTokenTtl: 300` (Q12). Claude refreshes a token up to five minutes before it expires, so a five-minute token is always due. See question 4 in section 14.
+- `accessTokenTtl: 900` (Q12, 15 minutes). Claude refreshes a token up to five minutes before it expires, so a five-minute token would always be due.
 - `"infer"`: Claude Code registers a loopback redirect without `application_type`, and the default `web` refuses it (L4).
 
 `gatoMcpGuardPlugin` (id `gato-mcp-guard`) holds the rules better-auth does not have:
@@ -179,7 +179,7 @@ The resource is `${APP_URL}/api/mcp` without a trailing slash. The issuer is `${
 | Password   | yes, the client navigates by itself                     | the form must not push its own address when the answer has `redirect: true` (L6)                                                          |
 | Social     | yes, through `/sign-in/social`                          | nothing; a test pins it                                                                                                                   |
 | Magic link | no: the link opens later, without the signed query      | the user lands signed in on the home page and starts the connection again in the AI app. The sign-in page says so when a connection waits |
-| Two-factor | only if the code page keeps the signed query in its URL | a note for the two-factor plan **[planned]** (branch `docs/two-factor-plan`): its code page keeps only `next`                             |
+| Two-factor | only if the code page keeps the signed query in its URL | a note for the two-factor plan **[planned]** ([plan](../plans/2026-12-23-two-factor-sign-in.md)): its code page keeps only `next`         |
 
 An **expired** signed query makes every sign-in from that page fail with `invalid_signature`. The form shows "This connection request expired" with a link to a clean `/sign-in`. A signed query does not fit in `next` (512 characters), so it always stays in the URL of the page.
 
@@ -258,7 +258,7 @@ POST /api/mcp
      a DPoP-bound token needs a full valid proof (R2)
   6. correlation id: x-correlation-id when it is a UUID or 32 hexadecimal characters,
      else a new UUID
-  7. rate limit of the credential                          -> 429 + Retry-After
+  7. rate limit of the credential                          -> 429 + Retry-After; a tools/call is recorded
   8. principal: not suspended, member, grant exists        -> else 403 { "error": "forbidden" }
   9. runWithRequestPrincipal(principal, () =>
        runInRequestOrganization({ organizationId }, () => handler.fetch(request)))
@@ -269,9 +269,9 @@ OPTIONS                                                    -> 204, CORS for allo
 
 - No `Origin` passes: desktop, CLI and hosted clients send none. CORS echoes only listed origins, allows `Authorization`, `Content-Type`, `DPoP`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and exposes `WWW-Authenticate`.
 - A token in the query string is ignored. Every answer has `Cache-Control: no-store`.
-- The correlation id is returned in `x-correlation-id` and in each result's `_meta.correlationId`. The narrow pattern exists because an API key matches a wider one and would land in the log.
+- The correlation id is returned in `x-correlation-id` and in each result's `_meta.correlationId`. The rule is `correlationIdOf` from `src/shared/lib/call-log/correlation-id.ts`, shared with API keys. It is this narrow because an API key matches a wider pattern and would land in the log.
 - Steps 5 to 8 have no switch (section 10).
-- `runInRequestOrganization` **[unmerged]** is what the tenant guard's entry-point test looks for.
+- `runInRequestOrganization` is what the tenant guard's entry-point test looks for.
 
 ### 5.3 Core seam: a request principal
 
@@ -388,17 +388,22 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 ## 7. Rate limiting
 
 - **OAuth endpoints:** the limits of `mcp()` per address (token 20 a minute, authorize 30, register 5), counted in Redis when `REDIS_URL` is set, in memory otherwise (ADR-89). Hosted Claude calls from Anthropic's addresses, so many users can share one: the module raises `token` to 120 and `register` to 30 a minute.
-- **`/api/mcp`:** the core limiter **[planned]**, a fixed one-minute window per `client id : user : organization`. Policy `default`: 120 requests (`MCP_RATE_LIMIT_PER_MINUTE`), answer 429. Policy `write`, after the launch: 30 (`MCP_WRITE_LIMIT_PER_MINUTE`), answer `isError` "Too many changes, try again in a minute". Headers `Retry-After`, `RateLimit-Policy` and `RateLimit`.
-- **Failed calls:** at most 60 a minute per address, as for API keys.
-- Without Redis each instance counts alone: N instances allow N times the limit. After the launch a warning says so when `GATO_EXPECTED_INSTANCES` is above 1 and `REDIS_URL` is not set (Q15).
+- **`/api/mcp`:** `credentialLimiter()` from the core limiter **[unmerged]**, a fixed one-minute window per `client id : user : organization`. Policy `default`: 120 requests (`MCP_RATE_LIMIT_PER_MINUTE`), answer 429. Policy `write`, after the launch: 30 (`MCP_WRITE_LIMIT_PER_MINUTE`), answer `isError` "Too many changes, try again in a minute". Headers as for API keys (ADR-112): `Retry-After` is the promise, `RateLimit-Policy` and `RateLimit` are experimental.
+- **Moves to core first:** counting a list of policies (`consumePolicies` in `api-limits.ts`) and writing the headers (`rate-limit-headers.ts`) are in `src/features/api-keys/services/` today, and `mcp` must not require that module. `consumePolicies` also writes `api_key` into the counter key, so it has to take the credential type. The default of 300 calls stays in `api-keys`.
+- **Failed calls:** at most 60 a minute per address, as for API keys, in a counter of its own from `addressLimiter()`. The address comes from `clientAddress()`; without a trusted address this limit is off.
+- Without Redis each instance counts alone: N instances allow N times the limit, and a restart resets the counters. When Redis fails, calls pass and each instance counts in memory. An operator who needs a hard limit without Redis sets one in the reverse proxy. After the launch a warning says so when `GATO_EXPECTED_INSTANCES` is above 1 and `REDIS_URL` is not set (Q15).
 
 ## 8. Call log and audit
 
-- **Every tool call is one row in the core call log** (`api_call_logs`, `recordCall`) **[planned]**: `credentialType: "oauth_client"`, `credentialId` (client id), `userId`, `operation` (the tool key, or `unknown` when no such tool exists), `outcome`, `durationMs`, `correlationId`. No argument, no argument name, no result, no name chosen by the caller.
-- Outcomes are the closed list of the call log: `ok`, `failed`, `denied`, `invalid_input`, `mutation_denied`, `rate_limited`, `error`. A `DomainError` is `failed`; an unknown or hidden tool is `denied`.
+- **Every tool call is one row in the core call log** (`api_call_logs`, `recordCall`) **[unmerged]**, also without the `audit-logs` module: `credentialType: "oauth_client"`, `credentialId` (client id), `userId`, `operation` (the tool key, or `unknown` when no such tool exists), `outcome`, `durationMs`, `correlationId`. `method`, `status` and `reason` stay empty. No argument, no argument name, no result, no name chosen by the caller.
+- Outcomes are the closed list of the call log: `ok`, `failed`, `denied`, `invalid_input`, `mutation_denied`, `rate_limited`, `error`. A `DomainError` is `failed`; an unknown or hidden tool is `denied`; a write tool called without the right to write is `mutation_denied`. Human approval later adds `pending_approval`.
 - **Calls the SDK refuses are recorded too.** It rejects an unknown tool and a bad input before a tool runs. The recorder wraps the whole exchange and uses only the request and the response, so an SDK upgrade cannot switch it off silently.
-- Calls without a verified principal have no organization and write no row, only a log line without values.
-- Rows live for `CALL_LOG_RETENTION_DAYS` (30 days). The module has no retention setting of its own.
+- **Merged refusals must separate users.** A call stopped before its tool runs is recorded with `refusal: true`: the first in a minute gets a row, equal ones are added up in one more row. Today "equal" ignores the user (`keyOf` in `src/shared/lib/call-log/merge-refusals.ts`), which is right for API keys. Several users can share one OAuth client, and the sum would name only the last of them, so `userId` joins that key first.
+- **A removed user must not cost other rows.** Rows are written in one insert per organization, and a `userId` that no longer exists makes the database refuse all of them. The writer has to keep the other rows, for example by repeating the insert without that `userId`. The call log plan left this to MCP.
+- Calls without a verified token, or refused at step 8 of section 5.2, write no row, only a log line without values. A call over the limit does write one: its verified token names the user, client and organization.
+- Rows live for `CALL_LOG_RETENTION_DAYS` (30 days by default). The call log deletes older ones itself, without the `jobs` module; `mcp` has no retention setting of its own. Rows are written in batches in the background, so a crash can lose about a second of them. That is acceptable here, not for the audit log.
+- The rows belong on the module's own pages, not on the audit log page. The first release shows only "last used"; the calls come with the organization view.
+- Dropped with the change of Q14: the audit action `mcp.tool_called` and its filter on the audit log page, `MCP_AUDIT_RETENTION_DAYS` and its daily job, and `argKeys` (a caller chooses argument names too).
 - **The audit log** gets `mcp.connected` and `mcp.disconnected`, and after the launch the rows that commands write, with `channel: "MCP"`, the client id and the same `correlationId` as the call's row.
 - `McpGrantActivity.lastUsedAt` is updated at most once a minute per grant.
 
@@ -417,12 +422,12 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 
 - `organizations.member-removed`: that user's grants in that organization;
 - `organizations.deleted`: every grant of that organization (`referenceId` has no foreign key);
-- `account.password-changed` with `method: "reset"`, and `users.banned`: every grant of the user (question 1 in section 14);
+- `account.password-changed` with `method: "reset"`, and `users.banned`: every grant of the user (Q16);
 - `mcp.connected`, `mcp.disconnected`: audit rows.
 
 **Account page:** the slot `account.sections` gets "Connected AI apps": client name as a claim, redirect host, access, connected at, last used, "Disconnect" through `useServiceModeAction().run`. It lists the active organization's grants.
 
-**Organization view, after the launch (Q9, Q13):** page `/ai-connections` with the nav item `mcp.connections`, permission `mcp.manage-connections`. It lists every grant in the organization with member names and no emails. "Revoke" runs `mcp.revoke-connection { userId, clientId }`. Until then an owner can remove `mcp.connect` from a role, remove a member or turn the module off.
+**Organization view, after the launch (Q9, Q13):** page `/ai-connections` with the nav item `mcp.connections`, permission `mcp.manage-connections`. It lists every grant in the organization with member names and no emails. It also shows the calls of a connection from the call log. "Revoke" runs `mcp.revoke-connection { userId, clientId }`. Until then an owner can remove `mcp.connect` from a role, remove a member or turn the module off.
 
 **Catalog** (`extension-points.json`, all `experimental`): module `mcp`; events `mcp.connected`, `mcp.disconnected`; command `mcp.disconnect`; permission `mcp.connect`; tool `mcp.whoami`. Later: command `mcp.revoke-connection`, nav `mcp.connections`, permissions `mcp.write`, `mcp.manage-connections`.
 
@@ -483,18 +488,20 @@ Avoided:
 
 In the [plan](../plans/2026-11-28-mcp-module.md): files, behaviors, mutations, dependencies and estimates.
 
-## 14. Open questions for the owner
+## 14. Open questions
 
-1. **Should a password reset and a suspension also disconnect AI apps?** Their refresh tokens survive both, so whoever connected an app on a taken-over account keeps access after the reset. Recommendation: yes for both. A suspension already blocks every call; deleting the grants means they do not come back when it ends. An ordinary password change keeps the connections.
-2. **Is a read-only first release enough for the launch?** Recommendation: yes. It matches the data and reports architecture and leaves out the riskiest part. `uploads.delete`, the write scope and the owner's view of connections come right after.
-3. **Keep Q1 (dynamic registration on, CIMD off)?** Recommendation: yes for the first release, because Claude still falls back to it. Build the CIMD opt-in before 2027-07-28, when a new MCP revision may drop dynamic registration.
-4. **Change Q12 from 5 to 15 minutes?** Claude refreshes up to five minutes before expiry, so a five-minute token can be refreshed at almost any call, and with strict rotation two refreshes at once end the connection. How Claude orders parallel refreshes is not documented. Recommendation: 15 minutes. The reason for 5 was slow revocation, and the grant check on every request removes it.
+None. The owner accepted the recommendations on 2026-12-23:
+
+1. **A password reset and a suspension also disconnect AI apps** (Q16). Refresh tokens survive both, so whoever connected an app on a taken-over account would keep access after the reset. A suspension already blocks every call; deleting the grants means they do not come back when it ends. An ordinary password change keeps the connections.
+2. **The first release is read-only** (Q17). It matches the data and reports architecture and leaves out the riskiest part. `uploads.delete`, the write scope and the owner's view of connections come right after.
+3. **Q1 stays** for the first release: dynamic registration on, CIMD off, because Claude still falls back to it. The CIMD opt-in is built before 2027-07-28, when a new MCP revision may drop dynamic registration.
+4. **Q12 changes from 5 to 15 minutes.** Claude refreshes up to five minutes before expiry, so a five-minute token can be refreshed at almost any call, and with strict rotation two refreshes at once end the connection. How Claude orders parallel refreshes is not documented. The reason for 5 was slow revocation, and the grant check on every request removes it.
 
 ## 15. Decisions
 
 Decided by the owner on 2026-11-28 unless noted.
 
-- **Q1** Dynamic registration on, CIMD off by default and opt-in as the module's only egress (4.3). See question 3.
+- **Q1** Dynamic registration on, CIMD off by default and opt-in as the module's only egress (4.3). Confirmed on 2026-12-23.
 - **Q2** Serve 2025-era clients with `legacy: "stateless"` (5.1).
 - **Q3** No API keys over MCP (4.8).
 - **Q4** Two scopes, `mcp:read` and `mcp:write` (4.7).
@@ -505,10 +512,12 @@ Decided by the owner on 2026-11-28 unless noted.
 - **Q9** Owners and admins see and revoke connections of members (9), after the launch.
 - **Q10** `mcp.instructions` in the config, with a fixed safety text at the end (6.3), after the launch.
 - **Q11** Replaced on 2026-12-22: limits are shared through Redis when configured. Without it each instance counts alone (7).
-- **Q12** Access tokens live 5 minutes (4.2). See question 4.
+- **Q12** Access tokens live 15 minutes (4.2). Changed on 2026-12-23 from 5.
 - **Q13** The organization view is its own page, `/ai-connections` (9).
 - **Q14** Replaced on 2026-12-22: calls go to the call log for `CALL_LOG_RETENTION_DAYS`, 30 days (8).
 - **Q15** `GATO_EXPECTED_INSTANCES`: optional, unset means 1, set by the Helm chart (7), after the launch.
+- **Q16** A password reset and a suspension delete every grant of the user (9). Decided on 2026-12-23.
+- **Q17** The first release is read-only (2). Decided on 2026-12-23.
 
 Approved additions from open-mercato: refused calls are recorded with a fixed outcome list (since 2026-12-22 in the call log, without argument names); a correlation id (since 2026-12-22 a UUID or 32 hexadecimal characters); exposure controls; no bypass flag; no cached authorization; the warning for several instances (only without Redis).
 

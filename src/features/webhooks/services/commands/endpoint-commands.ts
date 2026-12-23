@@ -6,6 +6,7 @@ import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { codedError } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
+import { deleteInBatches } from "@/shared/lib/delete-in-batches";
 import { outboundPolicy } from "@/shared/lib/outbound";
 import { prisma } from "@/shared/lib/prisma";
 import { createWebhookSecret } from "@/shared/lib/signing";
@@ -19,7 +20,6 @@ import {
   setEndpointEnabledSchema,
   updateEndpointSchema,
 } from "../../contracts/webhook.schemas";
-import { deleteInBatches } from "../delete-in-batches";
 import { lockEndpoint } from "../endpoint-health";
 import { sealSecret } from "../endpoint-secret";
 import type { WebhookTransaction } from "../transaction";
@@ -31,6 +31,7 @@ const CREATE_LOCK = "webhooks.create-endpoint";
 // WHY: a delete can wait for a result or another delete that holds the endpoint's lock, longer
 // than the default 5 s.
 const DELETE_TIMEOUT_MS = 60_000;
+const DELETE_BATCH_SIZE = 5000;
 const PREVIOUS_SECRET_VALID_MS = 24 * 60 * 60 * 1000;
 const ENTITY_TYPE = "webhook_endpoint";
 const CONTENT_FIELDS = ["url", "description", "events"] as const;
@@ -143,7 +144,10 @@ async function deleteLog(
   let left: { id: string } | null;
   // WHY: the prune can take rows of a batch first, so a short batch does not mean an empty log.
   do {
-    await deleteInBatches(deleteBatch);
+    await deleteInBatches(deleteBatch, {
+      batchSize: DELETE_BATCH_SIZE,
+      shouldContinue: () => true,
+    });
     left = await prisma.webhookDelivery.findFirst({
       where,
       select: { id: true },

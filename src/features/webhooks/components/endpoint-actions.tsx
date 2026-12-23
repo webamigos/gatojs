@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "@/i18n/routing";
+import { BusyButton } from "@/shared/components/busy-button";
 import type {
   WebhookEndpointRow,
   WebhookEventOption,
@@ -15,7 +16,6 @@ import {
   rotateWebhookSecret,
   setWebhookEndpointEnabled,
 } from "../services/commands/endpoint-commands";
-import { BusyButton } from "./busy-button";
 import { ConfirmActionDialog } from "./confirm-action-dialog";
 import { EditEndpointDialog } from "./edit-endpoint-dialog";
 import { SecretDialog } from "./secret-dialog";

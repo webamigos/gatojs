@@ -3,8 +3,8 @@
 import { createContext, use } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/shared/components/busy-button";
 import type { WebhookDeliveryRow } from "../contracts/webhook.types";
-import { BusyButton } from "./busy-button";
 import { canResend } from "./use-resend";
 
 interface DeliveryRowHandlers {

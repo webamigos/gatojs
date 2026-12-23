@@ -21,6 +21,16 @@ An external system (an AI agent, an integration) calls the app's API with no use
 Recorded in [ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md). The `API_KEY_PEPPER` example-value rule keys on `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`) instead of `NODE_ENV`: the `.env.example` value is refused when
 `TARGET_ENV` is `staging` or `production`.
 
+## Amendment (limits and the call log, 2026-12-23)
+
+Recorded in [ADR-112](112-api-key-calls-are-limited-and-logged-and-every-key-endpoint-goes-through-one-wrapper.md):
+
+- Rate limiting, rejected below, exists now: 300 calls a minute per key by default, and 60 failed calls a minute per address. `authenticateApiKey` applies both and can also return 429 `rate_limited`.
+- An endpoint for a key is an `apiKeyRoute` and no longer calls `authenticateApiKey` itself. The wrapper also checks the modules, sets the organization scope, sets `Cache-Control: no-store` and records the call. `GET /api/v1/organization` uses it.
+- "Convention only" no longer holds: an architecture test reports a method under `/api/v1` without the wrapper, and an API route that imports `authenticateApiKey`.
+- `lastUsedAt` is written at most once a minute per key and process, not for every call.
+- The explicit filter by `organizationId` stays the duty of the author. The guard now also refuses a query for another organization ([ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md)).
+
 ## Rejected alternatives
 
 An unpeppered SHA-256 hash from the sources (an earlier Web Amigos project), an MCP server, OAuth, key rotation and rate limiting (plan 3 spec, §2 and §6). An MCP server was later designed separately ([the MCP spec](../specs/2026-11-28-mcp-module.md)).

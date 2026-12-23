@@ -1,3 +1,5 @@
+import { errorNameOf } from "@/shared/lib/error-name";
+
 export const SHUTDOWN_FLUSH_TIMEOUT_MS = 5000;
 
 export interface ShutdownFlushStep {
@@ -18,10 +20,6 @@ function installedTargets(): WeakSet<ShutdownFlushTarget> {
   const registry = globalThis as InstalledRegistry;
   registry[INSTALLED_KEY] ??= new WeakSet<ShutdownFlushTarget>();
   return registry[INSTALLED_KEY];
-}
-
-function errorNameOf(error: unknown): string {
-  return error instanceof Error ? error.name : "unknown";
 }
 
 async function runSteps(steps: readonly ShutdownFlushStep[]): Promise<void> {

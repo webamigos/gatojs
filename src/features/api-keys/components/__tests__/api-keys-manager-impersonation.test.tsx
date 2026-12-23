@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
@@ -8,6 +9,9 @@ import type { ApiKeyRow } from "../../contracts/api-key.types";
 
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock("../../services/commands/api-key-commands", () => ({
   createApiKeyCommand: vi.fn(),
@@ -50,7 +54,11 @@ function renderManager(impersonating: boolean) {
           organizationId="org-7"
           organizationName="Acme"
         >
-          <ApiKeysManager keys={[KEY]} impersonating={impersonating} />
+          <ApiKeysManager
+            keys={[KEY]}
+            usage={{}}
+            impersonating={impersonating}
+          />
         </ServiceModeProvider>
       </TimezoneProvider>
     </TestIntlProvider>,

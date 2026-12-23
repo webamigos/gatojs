@@ -89,7 +89,8 @@ npm run dev
 | `OTEL_EXPORTER_OTLP_ENDPOINT`   | OpenTelemetry log export (optional)                                           |
 | `TARGET_ENV`                    | Where the app runs (`local`, `production`, …); empty: derived from `NODE_ENV` |
 | `GATO_DEVTOOLS`                 | Dev console; empty: on with `TARGET_ENV=local` in dev                         |
-| `REDIS_URL`                     | Redis for a sign-in rate limit shared across replicas (optional)              |
+| `REDIS_URL`                     | Redis for the sign-in and API limits, shared across replicas (optional)       |
+| `CALL_LOG_RETENTION_DAYS`       | Days the log of API calls is kept (1 to 365, default 30)                      |
 
 Module variables are appended by `gato generate` in the `# gato:modules:start/end` region of `.env.example`.
 

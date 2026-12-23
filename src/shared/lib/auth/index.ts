@@ -16,6 +16,7 @@ import { getDefaultActiveOrganizationId } from "@/features/organizations/service
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
 import { homePath } from "@/shared/lib/app/home-path";
+import { deleteOrganizationCalls } from "@/shared/lib/call-log/delete-organization-calls";
 import { logger } from "@/shared/lib/logger";
 import { authPrisma, prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -435,6 +436,10 @@ export const auth = betterAuth({
       roles: betterAuthOrganizationRoles(roleCatalog),
       organizationHooks: {
         beforeAcceptInvitation: joinUndeclaredInvitationRoleAsMember,
+        // WHY: the cascade would delete all rows in one statement, which can time out after the
+        // members are already gone.
+        beforeDeleteOrganization: ({ organization: { id } }) =>
+          deleteOrganizationCalls(id),
       },
       schema: {
         organization: {

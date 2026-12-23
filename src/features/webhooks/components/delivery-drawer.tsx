@@ -12,11 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
+import { BusyButton } from "@/shared/components/busy-button";
 import type {
   WebhookDeliveryDetails,
   WebhookDeliveryRow,
 } from "../contracts/webhook.types";
-import { BusyButton } from "./busy-button";
 import { DeliveryAttempts } from "./delivery-attempts";
 import { DIMMED_BY_NESTED_DIALOG } from "./nested-dialog";
 import { DeliveryStatusBadge } from "./status-badges";

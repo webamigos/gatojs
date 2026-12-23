@@ -332,6 +332,11 @@ describe("checkCitedPaths", () => {
     expect(checkCitedPaths(root)).toEqual(["AGENTS.md: nope.json"]);
   });
 
+  it("does not report api-routes.project.json cited in AGENTS.md when it is absent", () => {
+    write("AGENTS.md", "`api-routes.project.json` and `nope.json`");
+    expect(checkCitedPaths(root)).toEqual(["AGENTS.md: nope.json"]);
+  });
+
   it("nie czyta README.md", () => {
     write("README.md", "`src/nope.ts`");
     expect(checkCitedPaths(root)).toEqual([]);

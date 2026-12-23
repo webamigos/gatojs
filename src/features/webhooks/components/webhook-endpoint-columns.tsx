@@ -1,7 +1,7 @@
 import type { ColumnDef, Row } from "@/components/ui/data-table";
 import { Link } from "@/i18n/routing";
+import { OrganizationTime } from "@/shared/components/timezone/organization-time";
 import type { WebhookEndpointRow } from "../contracts/webhook.types";
-import { OrganizationTime } from "./organization-time";
 import { EndpointStatusBadge } from "./status-badges";
 import { endpointStatusLabel } from "./webhook-labels";
 

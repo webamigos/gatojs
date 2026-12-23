@@ -1,4 +1,5 @@
 import {
+  boundedInteger,
   EXAMPLE_VALUE_REFUSED_MESSAGE,
   refusesExampleValues,
   targetEnvOrUndefined,
@@ -11,6 +12,11 @@ const EXAMPLE_API_KEY_PEPPER = "dev-only-api-key-pepper-change-me-0123456789";
 export const envSchema = z
   .object({
     API_KEY_PEPPER: z.string().min(PEPPER_MIN_LENGTH),
+    API_RATE_LIMIT_PER_MINUTE: boundedInteger({
+      min: 1,
+      max: 100_000,
+      fallback: 300,
+    }),
     NODE_ENV: z.string().optional(),
     TARGET_ENV: z.string().optional(),
   })
@@ -23,6 +29,9 @@ export const envSchema = z
       message: EXAMPLE_VALUE_REFUSED_MESSAGE,
     },
   )
-  .transform(({ API_KEY_PEPPER }) => ({ API_KEY_PEPPER }));
+  .transform(({ API_KEY_PEPPER, API_RATE_LIMIT_PER_MINUTE }) => ({
+    API_KEY_PEPPER,
+    API_RATE_LIMIT_PER_MINUTE,
+  }));
 
 export type ApiKeysEnv = z.output<typeof envSchema>;

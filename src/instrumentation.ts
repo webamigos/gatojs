@@ -42,9 +42,15 @@ export async function register() {
   const { flushLogSinks } = await import("@gatojs/observability");
   const { installShutdownFlush, SHUTDOWN_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/shutdown-flush");
+  const { flushCallLogOnShutdown, CALL_LOG_FLUSH_TIMEOUT_MS } =
+    await import("@/shared/lib/call-log/shutdown");
   let flushTelemetry: () => Promise<void> = async () => undefined;
   installShutdownFlush({
     steps: [
+      {
+        name: "flushCallLog",
+        run: () => flushCallLogOnShutdown(CALL_LOG_FLUSH_TIMEOUT_MS),
+      },
       {
         name: "flushLogSinks",
         run: () => flushLogSinks(LOG_SINK_FLUSH_TIMEOUT_MS),

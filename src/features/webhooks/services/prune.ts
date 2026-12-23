@@ -1,12 +1,16 @@
 import "server-only";
 
+import {
+  deleteInBatches,
+  type DeleteBatch,
+} from "@/shared/lib/delete-in-batches";
 import type { SystemJobContext } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
-import { deleteInBatches, type DeleteBatch } from "./delete-in-batches";
 import { MANUAL_DELIVERY_LOCK } from "./delivery-job";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DELETE_BATCH_SIZE = 5000;
 // WHY: the delete waits for resends that hold the lock, longer than the default 5 s.
 const DELETE_TIMEOUT_MS = 60_000;
 
@@ -68,6 +72,13 @@ export async function pruneWebhookLog(
 ): Promise<void> {
   const now = new Date();
   const cutoff = new Date(now.getTime() - days * DAY_MS);
+  const batches = {
+    batchSize: DELETE_BATCH_SIZE,
+    shouldContinue: () => {
+      ctx.signal.throwIfAborted();
+      return true;
+    },
+  };
   const organizations = await prisma.organization.findMany();
   let deliveries = 0;
   let events = 0;
@@ -76,9 +87,9 @@ export async function pruneWebhookLog(
     await forgetExpiredSecrets(id, now);
     deliveries += await deleteInBatches(
       deleteOldDeliveries(id, cutoff),
-      ctx.signal,
+      batches,
     );
-    events += await deleteInBatches(deleteOldEvents(id, cutoff), ctx.signal);
+    events += await deleteInBatches(deleteOldEvents(id, cutoff), batches);
   }
   ctx.log.info("webhook log pruned", { deliveries, events });
 }

@@ -32,9 +32,18 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 - A new domain table has `organizationId`. A foreign key between two such tables is composite (`organizationId` and the id), because the guard does not check a plain `customerId`.
 - A new query or command has an isolation test on a real database: two organizations, and a read or write with one's context doesn't touch the other's data. It asserts the effect (the row), not only `success`: a swallowed error, for example in a subscriber, hides a refused query.
 
+An endpoint for an API key (ADR-112):
+
+- It is an `apiKeyRoute` under `/api/v1`. No route calls `authenticateApiKey` or `checkApiKey`: such calls are not in the call log. An entry in `api-routes.project.json` needs a true reason.
+- `operation` is a string literal with a name of the action, never a value from the request.
+- **Never stored or logged:** the key, a part of it or its hash, the `Authorization` header, the URL, path or query string, names or values of arguments, bodies, and an error text in a row. Read every new log line and every new field of `recordCall`.
+- The handler filters by `context.organizationId`, returns its own `404` (`notFound()` becomes `500`) and answers a broken body with `400` or `422`.
+- A handler that streams wraps each read in `runInRequestOrganization(context, fn)`: the scope ends after the first chunk.
+- A write calls `trackAudit` with `channel: "API"` and `credentialId`. A new scope is only as wide as its endpoints need.
+
 A call to a backend service (`defineExternalService`, `src/shared/lib/external-services/`):
 
-- The caller comes from `getOrgContext()`, `requireModuleAccess()`, a job's `ctx` or the context of an API key, never from input. `call` refuses a caller of another organization than the running job or the request, but it compares nothing where neither has an organization: a script, a system job, and an action or route handler without `runInRequestOrganization(context, fn)` around its work. A call inside `withoutTenantScope` or `runForOrganization` needs a real reason.
+- The caller comes from `getOrgContext()`, `requireModuleAccess()` or a job's `ctx`, never from input. A route for an API key passes `{ organizationId: context.organizationId, actorUserId: null, serviceMode: false }`: the `context` of the key is not a caller, and `actorUserId` is never invented. `call` refuses a caller of another organization than the running job or the request, but it compares nothing where neither has an organization: a script, a system job, and an action or route handler without `runInRequestOrganization(context, fn)` around its work. A call inside `withoutTenantScope` or `runForOrganization` needs a real reason.
 - `callAsSystem` only for a call that belongs to no organization, with a reason that says why.
 - A call from a system job passes `signal: ctx.signal`, also `call` with a `JobOrigin`. Otherwise the request goes on after the job has timed out.
 - `path` is a template with `params` (`/v1/reports/{reportId}`). It is logged as written, so an id written into it leaks to the logs.

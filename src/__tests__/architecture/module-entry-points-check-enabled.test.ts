@@ -1339,6 +1339,48 @@ describe("module entry point detector on fixtures", () => {
       expect(unguarded()).toEqual([]);
     });
 
+    it.each([
+      [
+        "right after its module",
+        'const cmd = defineCommand({ module: "billing", ...shared });',
+      ],
+      [
+        "at the end of its definition",
+        'const cmd = defineCommand({ key: "billing.archive", module: "billing", access: "member", ...shared });',
+      ],
+      [
+        "as a computed name after its module",
+        'const cmd = defineCommand({ key: "billing.archive", module: "billing", [name]: "reports", access: "member" });',
+      ],
+    ])(
+      "reports a command whose module can be replaced %s",
+      (_name, definition) => {
+        write(
+          BILLING_COMMAND,
+          commandFile(
+            `${R}\n${D}\n${definition}`,
+            "  return runCommand(cmd, input, confirmation);",
+          ),
+        );
+
+        expect(unguarded()).toEqual([
+          "src/features/billing/services/commands/a.ts#archive",
+        ]);
+      },
+    );
+
+    it("accepts a command with a spread before its module", () => {
+      write(
+        BILLING_COMMAND,
+        commandFile(
+          `${R}\n${D}\nconst cmd = defineCommand({ ...shared, module: "billing" });`,
+          "  return runCommand(cmd, input, confirmation);",
+        ),
+      );
+
+      expect(unguarded()).toEqual([]);
+    });
+
     it("accepts an arrow export whose concise body is the runCommand call", () => {
       write(
         BILLING_COMMAND,
@@ -1766,6 +1808,109 @@ describe("module entry point detector on fixtures", () => {
       );
 
       expect(unguarded()).toEqual([`${BILLING_COMMAND}#archive`]);
+    });
+  });
+
+  describe("apiKeyRoute as a module guard", () => {
+    const K =
+      'import { apiKeyRoute } from "@/features/api-keys/services/api-key-route";';
+    const HANDLER = 'async () => new Response("ok")';
+    const options = (module: string) =>
+      `{ ${module}scope: "billing:read", operation: "invoices.list" }`;
+    const wrapped = (module: string) =>
+      `export const GET = apiKeyRoute(${options(module)}, ${HANDLER});`;
+
+    it.each([
+      ["its owner's key", `${K}\n${wrapped('module: "billing", ')}`],
+      [
+        "a local constant with its owner's key",
+        `${K}\nconst MODULE = "billing";\n${wrapped("module: MODULE, ")}`,
+      ],
+      [
+        "its owner's key under an import alias",
+        `import { apiKeyRoute as route } from "@/features/api-keys/services/api-key-route";\nexport const GET = route(${options('module: "billing", ')}, ${HANDLER});`,
+      ],
+      [
+        "a spread before its owner's key",
+        `${K}\n${wrapped('...shared, module: "billing", ')}`,
+      ],
+      [
+        "its owner's key and a handler that reads the database",
+        `${K}\n${P}\nexport const GET = apiKeyRoute(${options('module: "billing", ')}, async ({ context }) => Response.json(await prisma.invoice.count({ where: { organizationId: context.organizationId } })));`,
+      ],
+    ])("accepts a route wrapped with %s", (_name, source) => {
+      write(BILLING_ROUTE, source);
+
+      expect(unguarded()).toEqual([]);
+    });
+
+    it.each([
+      ["another module's key", `${K}\n${wrapped('module: "reports", ')}`],
+      ["no module", `${K}\n${wrapped("")}`],
+      [
+        "a computed module",
+        `${K}\n${wrapped('module: ["billing"].join(""), ')}`,
+      ],
+      [
+        "a module from the environment",
+        `${K}\n${wrapped("module: process.env.MODULE, ")}`,
+      ],
+      [
+        "a module held in a let",
+        `${K}\nlet MODULE = "billing";\n${wrapped("module: MODULE, ")}`,
+      ],
+      ["a module from a spread", `${K}\n${wrapped("...shared, ")}`],
+      [
+        "a spread right after its owner's key",
+        `${K}\nexport const GET = apiKeyRoute({ module: "billing", ...shared }, ${HANDLER});`,
+      ],
+      [
+        "a spread at the end of the options",
+        `${K}\nexport const GET = apiKeyRoute({ module: "billing", scope: "billing:read", operation: "invoices.list", ...shared }, ${HANDLER});`,
+      ],
+      [
+        "a spread before and after its owner's key",
+        `${K}\n${wrapped('...defaults, module: "billing", ...shared, ')}`,
+      ],
+      [
+        "a computed option name after its owner's key",
+        `${K}\n${wrapped('module: "billing", [name]: "reports", ')}`,
+      ],
+      [
+        "an apiKeyRoute from another path",
+        `import { apiKeyRoute } from "@/features/billing/services/api-key-route";\n${wrapped('module: "billing", ')}`,
+      ],
+      [
+        "a local function named apiKeyRoute",
+        `const apiKeyRoute = (_options: unknown, handler: () => Promise<Response>) => handler;\n${wrapped('module: "billing", ')}`,
+      ],
+      [
+        "another function of the same file as apiKeyRoute",
+        `import { withoutChecks } from "@/features/api-keys/services/api-key-route";\nexport const GET = withoutChecks(${options('module: "billing", ')}, ${HANDLER});`,
+      ],
+      [
+        "a call inside a handler, whose answer is not used",
+        `${K}\n${P}\nexport async function GET() {\n  apiKeyRoute(${options('module: "billing", ')}, ${HANDLER});\n  return Response.json(await prisma.invoice.count());\n}`,
+      ],
+    ])("reports a route with %s", (_name, source) => {
+      write(BILLING_ROUTE, source);
+
+      expect(unguarded()).toEqual(["src/app/api/billing/route.ts#GET"]);
+    });
+
+    it("reports a route without an owner and without a module", () => {
+      write("src/app/api/free/route.ts", `${K}\n${wrapped("")}`);
+
+      expect(unguarded()).toEqual(["src/app/api/free/route.ts#GET"]);
+    });
+
+    it("reports only the method that is not wrapped", () => {
+      write(
+        BILLING_ROUTE,
+        `${K}\n${wrapped('module: "billing", ')}\nexport const POST = async () => new Response("ok");`,
+      );
+
+      expect(unguarded()).toEqual(["src/app/api/billing/route.ts#POST"]);
     });
   });
 

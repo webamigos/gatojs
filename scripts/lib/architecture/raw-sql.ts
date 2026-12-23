@@ -1,12 +1,13 @@
 import ts from "typescript";
 import { parse } from "./module-entry-points";
+import type { Finding } from "./project-exceptions";
 import {
   isProductionSource,
   lineOf,
   valueImports,
   WHOLE_MODULE,
 } from "./source-imports";
-import { applyExceptions, type Finding } from "./tenant-guard-exceptions";
+import { applyExceptions } from "./tenant-guard-exceptions";
 import { memberName } from "./user-writes";
 
 const RAW_METHODS: ReadonlySet<string> = new Set([

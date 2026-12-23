@@ -60,13 +60,16 @@ describe("envSchema api-keys", () => {
     },
   );
 
-  it("zwraca tylko API_KEY_PEPPER, bez NODE_ENV", () => {
+  it("zwraca tylko zmienne modułu, bez NODE_ENV", () => {
     expect(
       envSchema.parse({
         API_KEY_PEPPER: "q".repeat(40),
         NODE_ENV: "production",
       }),
-    ).toStrictEqual({ API_KEY_PEPPER: "q".repeat(40) });
+    ).toStrictEqual({
+      API_KEY_PEPPER: "q".repeat(40),
+      API_RATE_LIMIT_PER_MINUTE: 300,
+    });
   });
 });
 
@@ -105,18 +108,21 @@ describe("envSchema api-keys: the example pepper follows TARGET_ENV", () => {
   ])("%s accepts the .env.example pepper", (_, source) => {
     expect(parseIn(EXAMPLE, source)).toStrictEqual({
       success: true,
-      data: { API_KEY_PEPPER: EXAMPLE },
+      data: { API_KEY_PEPPER: EXAMPLE, API_RATE_LIMIT_PER_MINUTE: 300 },
     });
   });
 
-  it("TARGET_ENV=staging accepts an own pepper and returns only API_KEY_PEPPER", () => {
+  it("TARGET_ENV=staging accepts an own pepper and returns only the variables of the module", () => {
     expect(
       envSchema.parse({
         API_KEY_PEPPER: "q".repeat(40),
         TARGET_ENV: "staging",
         NODE_ENV: "production",
       }),
-    ).toStrictEqual({ API_KEY_PEPPER: "q".repeat(40) });
+    ).toStrictEqual({
+      API_KEY_PEPPER: "q".repeat(40),
+      API_RATE_LIMIT_PER_MINUTE: 300,
+    });
   });
 
   it("the startup check in staging reports the example pepper under API_KEY_PEPPER", () => {
@@ -148,4 +154,42 @@ describe("envSchema api-keys: the example pepper follows TARGET_ENV", () => {
       ]),
     });
   });
+});
+
+describe("envSchema api-keys: API_RATE_LIMIT_PER_MINUTE", () => {
+  const withLimit = (limit: string | undefined) => ({
+    API_KEY_PEPPER: "q".repeat(40),
+    ...(limit === undefined ? {} : { API_RATE_LIMIT_PER_MINUTE: limit }),
+  });
+
+  it.each([
+    [undefined, 300],
+    ["", 300],
+    ["   ", 300],
+    ["1", 1],
+    ["3", 3],
+    ["300", 300],
+    ["100000", 100_000],
+  ])("reads %j as %i", (value, expected) => {
+    expect(envSchema.parse(withLimit(value))).toStrictEqual({
+      API_KEY_PEPPER: "q".repeat(40),
+      API_RATE_LIMIT_PER_MINUTE: expected,
+    });
+  });
+
+  it.each(["0", "-1", "1.5", "abc", "100001", "Infinity"])(
+    "stops the start on %j and names the variable",
+    (value) => {
+      const result = checkEnv({ ...validCore, ...withLimit(value) }, [
+        envSchema,
+      ]);
+
+      expect(result).toEqual({
+        ok: false,
+        issues: [
+          { name: "API_RATE_LIMIT_PER_MINUTE", message: expect.any(String) },
+        ],
+      });
+    },
+  );
 });

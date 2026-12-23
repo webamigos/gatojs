@@ -1,4 +1,5 @@
 import { maskEmail } from "./mask-email";
+import { errorTextWithoutArguments } from "./prisma-validation-error";
 import { isRedactedKey, isSensitiveKey } from "./sensitive-keys";
 
 export const REDACTED = "[REDACTED]";
@@ -153,10 +154,11 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
       return `[Binary ${item.byteLength} bytes]`;
     }
     if (item instanceof Error) {
+      const { name, message } = errorTextWithoutArguments(item);
       return redactRecord(
         [
-          ["name", item.name],
-          ["message", item.message],
+          ["name", name],
+          ["message", message],
         ],
         visitChild,
       );

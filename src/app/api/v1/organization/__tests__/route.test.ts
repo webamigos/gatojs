@@ -2,37 +2,54 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
-const { mockAuthenticateApiKey, mockReadOrganization } = vi.hoisted(() => ({
-  mockAuthenticateApiKey: vi.fn(),
-  mockReadOrganization: vi.fn(),
+const { mockFindKey, mockUpdateKey, mockReadOrganization, records } =
+  vi.hoisted(() => ({
+    mockFindKey: vi.fn(),
+    mockUpdateKey: vi.fn(),
+    mockReadOrganization: vi.fn(),
+    records: [] as unknown[],
+  }));
+
+vi.mock("@/env", () => ({
+  env: { API_KEY_PEPPER: "p".repeat(32), API_RATE_LIMIT_PER_MINUTE: 300 },
+}));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: {
+    apiKey: { findUnique: mockFindKey, update: mockUpdateKey },
+    organization: { findUniqueOrThrow: mockReadOrganization },
+  },
+}));
+vi.mock("@/shared/lib/redis/client", () => ({
+  getRedisClient: async () => null,
+}));
+vi.mock("@/shared/lib/auth", () => ({ auth: { options: {} } }));
+vi.mock("@/shared/lib/call-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/call-log")>()),
+  recordCall: (record: unknown) => {
+    records.push(record);
+  },
 }));
 
-vi.mock("@/features/api-keys/services/authenticate-api-key", () => ({
-  authenticateApiKey: mockAuthenticateApiKey,
-}));
-vi.mock("@/features/api-keys/services/organization-api", () => ({
-  readOrganizationForApiKey: mockReadOrganization,
-}));
-
-const API_KEY_CONTEXT = {
-  organizationId: "org-1",
-  apiKeyId: "key-1",
-  scopes: ["organization:read"],
+const API_KEYS_MODULE: ModuleDef = {
+  key: "api-keys",
+  nav: [],
+  routePrefixes: ["/api-keys"],
+  roles: ["owner", "admin"],
+  apiScopes: [
+    { key: "organization:read", labelKey: "read" },
+    { key: "other:read", labelKey: "other" },
+  ],
 };
 
 async function loadRoute(apiKeysEnabled: boolean) {
   vi.resetModules();
+  vi.doMock("@/modules.generated", () => ({ modules: [API_KEYS_MODULE] }));
   vi.doMock("@/modules.client.generated", async () => {
     const { applyGatoConfig } =
       await import("@/shared/lib/modules/gato-config");
     const modules: ModuleDef[] = [
       { key: "dashboard", nav: [], routePrefixes: ["/dashboard"] },
-      {
-        key: "api-keys",
-        nav: [],
-        routePrefixes: ["/api-keys"],
-        roles: ["owner", "admin"],
-      },
+      API_KEYS_MODULE,
     ];
     return {
       authClientPlugins: [],
@@ -56,14 +73,23 @@ function requestWith(authorization: string | null) {
   return new Request("http://localhost/api/v1/organization", { headers });
 }
 
+function storedKey(scopes: string[]) {
+  return {
+    id: "key-1",
+    organizationId: "org-1",
+    scopes,
+    revokedAt: null,
+    expiresAt: null,
+  };
+}
+
 beforeEach(() => {
-  mockAuthenticateApiKey.mockReset();
-  mockReadOrganization.mockReset();
-  mockAuthenticateApiKey.mockResolvedValue({
-    ok: true,
-    context: API_KEY_CONTEXT,
-  });
-  mockReadOrganization.mockResolvedValue({ id: "org-1" });
+  records.length = 0;
+  mockFindKey.mockReset().mockResolvedValue(storedKey(["organization:read"]));
+  mockUpdateKey.mockReset().mockResolvedValue({});
+  mockReadOrganization
+    .mockReset()
+    .mockResolvedValue({ id: "org-1", name: "Org 1", slug: "org-1" });
 });
 
 describe("GET /api/v1/organization with api-keys disabled", () => {
@@ -86,53 +112,74 @@ describe("GET /api/v1/organization with api-keys disabled", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("does not authenticate the key nor read the organization", async () => {
+  it("does not look up the key, read the organization or record the call", async () => {
     const { GET } = await loadRoute(false);
 
     await GET(requestWith("Bearer gato_live_abc"));
 
-    expect(mockAuthenticateApiKey).not.toHaveBeenCalled();
+    expect(mockFindKey).not.toHaveBeenCalled();
     expect(mockReadOrganization).not.toHaveBeenCalled();
+    expect(records).toEqual([]);
   });
 });
 
 describe("GET /api/v1/organization with api-keys enabled", () => {
-  it("answers 200 with the organization read for the key context", async () => {
+  it("answers 200 with the organization of the key and the quota headers", async () => {
     const { GET } = await loadRoute(true);
 
     const response = await GET(requestWith("Bearer gato_live_abc"));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ id: "org-1" });
+    expect(await response.json()).toEqual({
+      id: "org-1",
+      name: "Org 1",
+      slug: "org-1",
+    });
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(mockReadOrganization).toHaveBeenCalledWith(API_KEY_CONTEXT);
-  });
-
-  it("authenticates the request with the organization:read scope", async () => {
-    const { GET } = await loadRoute(true);
-    const request = requestWith("Bearer gato_live_abc");
-
-    await GET(request);
-
-    expect(mockAuthenticateApiKey).toHaveBeenCalledTimes(1);
-    expect(mockAuthenticateApiKey).toHaveBeenCalledWith(
-      request,
-      "organization:read",
+    expect(response.headers.get("ratelimit-policy")).toBe(
+      '"default";q=300;w=60',
+    );
+    expect(mockReadOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "org-1" } }),
     );
   });
 
-  it("passes the authentication failure status and error through", async () => {
-    mockAuthenticateApiKey.mockResolvedValue({
-      ok: false,
-      status: 401,
-      error: "invalid_key",
-    });
+  it("records the call as organization.read", async () => {
+    const { GET } = await loadRoute(true);
+
+    await GET(requestWith("Bearer gato_live_abc"));
+
+    expect(records).toMatchObject([
+      {
+        organizationId: "org-1",
+        credentialId: "key-1",
+        operation: "organization.read",
+        method: "GET",
+        status: 200,
+        outcome: "ok",
+      },
+    ]);
+  });
+
+  it("answers 403 to a key without the organization:read scope", async () => {
+    mockFindKey.mockResolvedValue(storedKey(["other:read"]));
+    const { GET } = await loadRoute(true);
+
+    const response = await GET(requestWith("Bearer gato_live_abc"));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "scope" });
+    expect(mockReadOrganization).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 to an unknown key", async () => {
+    mockFindKey.mockResolvedValue(null);
     const { GET } = await loadRoute(true);
 
     const response = await GET(requestWith("Bearer wrong"));
 
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "invalid_key" });
+    expect(await response.json()).toEqual({ error: "invalid" });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(mockReadOrganization).not.toHaveBeenCalled();
   });

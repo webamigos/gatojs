@@ -270,13 +270,15 @@ server {
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
     }
 }
 ```
 
-`client_max_body_size` must be at least the largest upload you allow.
+`client_max_body_size` must be at least the largest upload you allow. `X-Forwarded-For` is set to `$remote_addr`, not
+appended to, because a caller that sends its own header would otherwise have no trusted address and escape the limits per
+address.
 
 ## Back up
 
@@ -696,7 +698,7 @@ Storage:
 - More than one replica: set `REDIS_URL` in the Secret (not in `env`: chart `env` values are literal, so a password there is
   stored in plain text in the release). Put the complete authenticated URL in the Secret, for example
   `redis://:<password>@redis.example:6379`. Without it every replica counts sign-in
-  attempts itself and the limit multiplies by `replicaCount` ([Replicas and the auth rate limit](#replicas-and-the-auth-rate-limit)).
+  attempts and API calls itself and the limits multiply by `replicaCount` ([Replicas and the auth rate limit](#replicas-and-the-auth-rate-limit)).
 
 A staging release uses its own values file with `TARGET_ENV: staging` in `env`; the chart's default is `production`
 ([Environment](#environment-target_env)).
@@ -747,21 +749,81 @@ of each app process. With two or more replicas and no `REDIS_URL`, the limit mul
 - A single replica needs no Redis for this.
 - Put the complete URL, password included, in `REDIS_URL` (`redis://:<password>@host:6379`). `REDIS_PASSWORD` is
   used only when the URL carries no password; a password in the URL wins.
-- Counters are keyed per app: `gato:rate-limit:<project slug>:<ip>/<path>`, so several apps can share one Redis.
+- Counters are keyed per app: `gato:rate-limit:<project slug>:<ip>|<path>`, so several apps can share one Redis.
+
+### API key limits and the call log
+
+With the `api-keys` module, calls with an API key have two limits. They use the same Redis:
+
+- **Per key:** 300 calls a minute. More get `429` with `Retry-After`.
+- **Per address:** 60 calls a minute without a valid key. After that every call from the address gets `429` for up to a
+  minute, also with a valid key. The proxy must pass the client address on
+  ([Client IP behind a proxy](#client-ip-behind-a-proxy)).
+
+Without `REDIS_URL` each replica counts alone, so N replicas allow up to N times these limits, and a restart clears the
+counters. When Redis is down, calls still pass. A call waits at most 100 ms for an answer of Redis (up to 2 seconds while
+the client loads after a start), then its replica counts in memory and tries Redis again after 5 seconds. The log says
+`[RATE LIMIT] Redis failed, counting in this process`.
+
+Both variables are optional. A value outside the range stops the start:
+
+| Variable                    | Default | Range        | Meaning                                                                                                                                                |
+| --------------------------- | ------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `API_RATE_LIMIT_PER_MINUTE` | 300     | 1 to 100,000 | Calls a minute per API key. There is no way to turn the limit off.                                                                                     |
+| `CALL_LOG_RETENTION_DAYS`   | 30      | 1 to 365     | Days the log of API calls (`api_call_logs`) is kept. The app deletes older rows itself, but only when API calls come in: without calls, old rows stay. |
+
+The table grows by at least 3 MB a day for a key with 10,000 calls a day. Rows are written about a second after the call: a
+normal stop writes the rest, a crash loses them. The log line `[CALL LOG] Rows dropped` means that the database did not
+accept them.
 
 ### Client IP behind a proxy
 
-The limit is per client IP. better-auth reads it from `X-Forwarded-For` and trusts it only when the header holds a single
-address or when `advanced.ipAddress.trustedProxies` lists the proxies that appended to it. When no trustworthy address
-can be resolved, every request falls into one shared bucket (`no-trusted-ip`) per path, so unrelated users block each
-other and a warning is logged.
+The sign-in limit is per client IP. better-auth reads it from `X-Forwarded-For` and trusts it only when the header holds a single
+address or when `advanced.ipAddress.trustedProxies` lists the proxies that appended to it. The API limit per address
+reads the address in the same way.
 
-- Configure the reverse proxy or ingress to replace `X-Forwarded-For` with the real client address (one value, never
-  the client-supplied header appended to).
+**The proxy must set `X-Forwarded-For`.** When the header is missing, Next.js fills in the address of the connection,
+which is the address of the proxy. It looks like a normal client address, so no limit switches off and no warning is
+logged. All callers then share one address:
+
+- **API:** a stranger who makes 60 calls a minute without a valid key blocks every integration, also those with a valid
+  key, for up to a minute, and can do it again.
+- **Sign-in:** the 3 attempts per 10 seconds are for all users together.
+
+When the header is there but holds no trustworthy address (it is empty, or it lists several addresses and
+`trustedProxies` is not set):
+
+- **API:** the limit per address is off, and the log says
+  `[API] No trusted client address, the failure limit per address is off`, once per process. The limit per key still
+  works.
+- **Sign-in:** every request falls into one shared bucket (`no-trusted-ip`) per path, so unrelated users block each
+  other, and a warning is logged.
+
+What to configure:
+
+- Make the reverse proxy or ingress replace `X-Forwarded-For` with the real client address (one value, never the
+  client-supplied header appended to). The Caddy and nginx examples in [TLS](#tls) do this when clients connect to them
+  directly.
+- If a load balancer or another proxy is in front of your proxy, your proxy sees only that address. Pass the client
+  address on, for example with `set_real_ip_from` and `real_ip_header` in nginx, or with the PROXY protocol.
+- The app's port must be reachable only through the proxy, because a caller who reaches it directly can send any address
+  in the header, and so avoid the limits per address or block the address of someone else.
 - If your proxy appends to the chain, set `advanced.ipAddress.trustedProxies` (addresses or CIDR ranges of your
   proxies) in the better-auth configuration; the app does not expose it as an environment variable, so it is a
   project change to `src/shared/lib/auth/index.ts` (a Gato file: `gato eject` with a reason).
-- Check the logs for "falling back to a single shared per-path bucket" after the first deploy behind a proxy.
+
+Check it after the first deploy, and after each change of the proxy:
+
+1. From a machine that is not the server, call the API without a key:
+   `curl -i https://app.example.com/api/v1/organization`. The answer is `401`.
+2. Find the line `[API] Calls without a valid key` in the log of the app. It comes at most once a minute per address.
+   Its `address` must be the address of that machine as the proxy sees it (of an IPv6 address only the first half is
+   kept). The address of the proxy, `127.0.0.1` or a container gateway such as `172.18.0.1` means that all callers share
+   one address, and `null` means that the header holds no trustworthy one.
+3. Without the `api-keys` module, sign in from that machine and read `ip_address` of the newest row in the table
+   `sessions` instead. An empty value means that there is no trustworthy address.
+4. Look for "falling back to a single shared per-path bucket" in the log. It means that the sign-in limit has no
+   trustworthy address.
 
 ## Prove nothing leaves the machine
 

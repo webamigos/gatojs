@@ -4,7 +4,10 @@ const { mockFindUnique, mockUpdate, mockEnv, mockLogger, mockKnownScopes } =
   vi.hoisted(() => ({
     mockFindUnique: vi.fn(),
     mockUpdate: vi.fn(),
-    mockEnv: { API_KEY_PEPPER: "p".repeat(32) },
+    mockEnv: {
+      API_KEY_PEPPER: "p".repeat(32),
+      API_RATE_LIMIT_PER_MINUTE: 300,
+    },
     mockLogger: {
       debug: vi.fn(),
       info: vi.fn(),
@@ -19,9 +22,20 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { apiKey: { findUnique: mockFindUnique, update: mockUpdate } },
 }));
+vi.mock("@/shared/lib/redis/client", () => ({
+  getRedisClient: async () => null,
+}));
+vi.mock("@/shared/lib/auth", () => ({ auth: { options: {} } }));
 vi.mock("../api-scopes", () => ({ knownApiScopes: mockKnownScopes }));
 
-import { authenticateApiKey } from "../authenticate-api-key";
+import { loadInNewProcess } from "./process-copy-fixture";
+
+const loadService = () =>
+  loadInNewProcess(() => import("../authenticate-api-key"));
+
+let authenticateApiKey: Awaited<
+  ReturnType<typeof loadService>
+>["authenticateApiKey"];
 
 const KEY = "gato_project_live_abc123";
 const KEY_HASH =
@@ -72,9 +86,10 @@ function requestWith(
   } as unknown as Request;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
+  ({ authenticateApiKey } = await loadService());
   mockFindUnique.mockReset();
   mockUpdate.mockReset();
   mockUpdate.mockResolvedValue({});

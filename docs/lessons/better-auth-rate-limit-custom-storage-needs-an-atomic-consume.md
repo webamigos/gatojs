@@ -17,4 +17,4 @@ topics: ["better-auth", "rate-limit", "redis"]
 
 **Rule**: implement `consume` as one Lua `EVAL` (`INCR`, `PEXPIRE` on the first hit, `PTTL`). Keep `secondaryStorage` unset (ADR-82) and pass the store as `rateLimit.customStorage`.
 
-**Applies to**: `src/shared/lib/auth/rate-limit-storage.ts`, `src/shared/lib/auth/index.ts`.
+**Applies to**: `src/shared/lib/rate-limit/redis-limiter.ts` (the Lua scripts), `src/shared/lib/auth/rate-limit-config.ts` (the store for better-auth), `src/shared/lib/auth/index.ts`.

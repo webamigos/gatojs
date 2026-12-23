@@ -51,6 +51,7 @@ describe("CORE_ENV_NAMES", () => {
         "APP_URL",
         "AUTH_PUBLIC_SIGNUP",
         "BETTER_AUTH_SECRET",
+        "CALL_LOG_RETENTION_DAYS",
         "DATABASE_URL",
         "EMAIL_FROM",
         "IMPERSONATION_NOTIFY",

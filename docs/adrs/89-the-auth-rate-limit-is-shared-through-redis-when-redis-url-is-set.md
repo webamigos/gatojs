@@ -11,11 +11,25 @@ better-auth rate limiting counts requests in process memory. With several replic
 ## Decision
 
 - **D1.** When `REDIS_URL` is set, `src/shared/lib/auth/index.ts` passes `rateLimit.customStorage`, never `secondaryStorage` and never `rateLimit.storage`. Unset or blank, nothing changes and the memory store stays.
-- **D2.** The store consumes atomically: one Lua `EVAL` runs `INCR`, `PEXPIRE` on the first hit and `PTTL` (`src/shared/lib/auth/rate-limit-storage.ts`). `get`/`set` is not used, because two replicas would race.
+- **D2.** The store consumes atomically: one Lua `EVAL` runs `INCR`, `PEXPIRE` on the first hit and `PTTL` (`src/shared/lib/rate-limit/redis-limiter.ts`). `get`/`set` is not used, because two replicas would race.
 - **D3.** Keys are `gato:rate-limit:<key>` with the window as the TTL.
 - **D4.** Redis failure fails open to one process-wide memory store, so a Redis outage never turns sign-in into `500` and the fallback still limits. The failure is logged at most once a minute.
 - **D5.** `rateLimit.enabled` is untouched: the upstream default (on in production only) stays.
 - **D6.** `REDIS_URL` is optional in the core env schema (blank is unset, scheme `redis://` or `rediss://`). The `jobs` module keeps it required with the same name.
+
+## Amendment (one limiter in core, 2026-12-23)
+
+Recorded in [ADR-112](112-api-key-calls-are-limited-and-logged-and-every-key-endpoint-goes-through-one-wrapper.md). The API key limits use the same counter, so it moved out of the auth directory:
+
+| Before                                             | Now                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `src/shared/lib/auth/rate-limit-storage.ts`        | `src/shared/lib/rate-limit/redis-limiter.ts` and `shared-limiter.ts`      |
+| `src/shared/lib/auth/memory-rate-limit-storage.ts` | `src/shared/lib/rate-limit/memory-limiter.ts`                             |
+| -                                                  | `src/shared/lib/auth/rate-limit-config.ts`: the adapter better-auth calls |
+
+- Sign-in works as before: the same keys, the same fallback and the same warning. Keys are `gato:rate-limit:<project slug>:<key>`.
+- The memory store now holds at most 10,000 counters and measures time with `performance.now()`, so a server clock that is set back cannot make a block longer.
+- Only the API limiter gives up on Redis after 100 ms and then leaves it alone for 5 seconds. Sign-in still waits for the Redis client, up to 2 seconds per command (`src/shared/lib/redis/client.ts`), and asks Redis again on the next attempt.
 
 ## Rejected alternatives
 

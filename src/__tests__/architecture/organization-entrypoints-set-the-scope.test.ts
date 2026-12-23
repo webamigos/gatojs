@@ -83,6 +83,7 @@ describe("a route handler", () => {
     ["requirePermission", "@/shared/lib/auth/require-permission"],
     ["checkPermission", "@/shared/lib/auth/require-permission"],
     ["authenticateApiKey", "@/features/api-keys/services/authenticate-api-key"],
+    ["checkApiKey", "@/features/api-keys/services/authenticate-api-key"],
   ])("that takes its context from %s is reported", (name, source) => {
     expect(
       check({
@@ -94,6 +95,34 @@ describe("a route handler", () => {
         ),
       }),
     ).toEqual([ROUTE_GET_REPORTED]);
+  });
+
+  it.each([
+    [
+      "outside the scope is reported",
+      "  return Response.json(await prisma.member.count({ where: { organizationId } }));",
+      [ROUTE_GET_REPORTED],
+    ],
+    [
+      "inside the scope passes",
+      "  return runInRequestOrganization({ organizationId }, async () => Response.json(await prisma.member.count({ where: { organizationId } })));",
+      [],
+    ],
+  ])("that calls checkApiKey and queries %s", (_name, query, expected) => {
+    expect(
+      check({
+        [ROUTE]: lines(
+          'import { checkApiKey } from "@/features/api-keys/services/authenticate-api-key";',
+          IMPORT_PRISMA,
+          IMPORT_SCOPE,
+          "export async function GET(request: Request) {",
+          '  const { credential } = await checkApiKey(request, "x:read");',
+          "  const { organizationId } = credential!;",
+          query,
+          "}",
+        ),
+      }),
+    ).toEqual(expected);
   });
 
   it("that takes its context through an import alias is reported", () => {
@@ -791,6 +820,100 @@ describe("runForOrganization, which scopes only its callback", () => {
         ),
       }),
     ).toEqual([]);
+  });
+});
+
+describe("apiKeyRoute, which runs its handler in the organization of the key", () => {
+  const IMPORT_ROUTE =
+    'import { apiKeyRoute } from "@/features/api-keys/services/api-key-route";';
+  const OPTIONS =
+    '{ module: "billing", scope: "billing:read", operation: "invoices.list" }';
+  const wrappedGet = (wrapper: string) =>
+    lines(
+      `export const GET = ${wrapper}(${OPTIONS}, async () => {`,
+      UNSCOPED_BODY,
+      "});",
+    );
+
+  it.each([
+    [
+      "that queries with the context of the key",
+      lines(
+        IMPORT_ROUTE,
+        IMPORT_PRISMA,
+        `export const GET = apiKeyRoute(${OPTIONS}, async ({ context: { organizationId } }) =>`,
+        "  Response.json(await prisma.member.count({ where: { organizationId } })),",
+        ");",
+      ),
+    ],
+    [
+      "whose handler takes a context of its own",
+      lines(IMPORTS, IMPORT_ROUTE, wrappedGet("apiKeyRoute")),
+    ],
+    [
+      "under an import alias",
+      lines(
+        IMPORTS,
+        'import { apiKeyRoute as route } from "@/features/api-keys/services/api-key-route";',
+        wrappedGet("route"),
+      ),
+    ],
+  ])("passes a route %s", (_name, source) => {
+    expect(check({ [ROUTE]: source })).toEqual([]);
+  });
+
+  it.each([
+    [
+      "from another path",
+      lines(
+        IMPORTS,
+        'import { apiKeyRoute } from "@/features/billing/services/api-key-route";',
+        wrappedGet("apiKeyRoute"),
+      ),
+    ],
+    [
+      "that is a local function",
+      lines(
+        IMPORTS,
+        "const apiKeyRoute = (_options: unknown, handler: () => Promise<Response>) => handler;",
+        wrappedGet("apiKeyRoute"),
+      ),
+    ],
+    [
+      "replaced by another export of its module",
+      lines(
+        IMPORTS,
+        'import { withoutChecks } from "@/features/api-keys/services/api-key-route";',
+        wrappedGet("withoutChecks"),
+      ),
+    ],
+    [
+      "that is named but not called",
+      lines(
+        IMPORTS,
+        IMPORT_ROUTE,
+        "export const GET = withLogging(apiKeyRoute, async () => {",
+        UNSCOPED_BODY,
+        "});",
+      ),
+    ],
+  ])("covers nothing with an apiKeyRoute %s", (_name, source) => {
+    expect(check({ [ROUTE]: source })).toEqual([ROUTE_GET_REPORTED]);
+  });
+
+  it("covers one method, not the whole route", () => {
+    expect(
+      check({
+        [ROUTE]: lines(
+          IMPORTS,
+          IMPORT_ROUTE,
+          `export const POST = apiKeyRoute(${OPTIONS}, async () => new Response("ok"));`,
+          "export async function GET() {",
+          UNSCOPED_BODY,
+          "}",
+        ),
+      }),
+    ).toEqual([ROUTE_GET_REPORTED]);
   });
 });
 

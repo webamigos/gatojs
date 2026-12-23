@@ -781,12 +781,13 @@ One bump, in TF10. Read the versions on `main` again at that moment.
 
 ## Not in this plan
 
-- T7b: a code step for magic link and social sign-in, then the factor with passwords off.
+- T7b: a code step for magic link and social sign-in, then the factor with passwords off. After the public launch (question 2).
+- A mail to the account's owner when wrong codes lock the factor, right after this release (question 1).
 - Passkeys, codes by email or SMS, trusted devices, a mandatory factor for a role or organization.
 
 ## Open questions
 
-For the owner. Neither blocks a task.
+None. The owner accepted both recommendations on 2026-12-23.
 
-1. [open] Should the account's owner also get a mail when ten wrong codes lock the factor? Only someone who knows the password can get that far, so it is a strong sign of a stolen password. The accepted spec does not list it. Recommendation: yes, as a small task after this release (one event, one audit row, one mail, about 0.5 day).
-2. [open] Should T7b (magic link and social sign-in with a code) be done before the public launch? Without it, people who sign in only by link or provider must set a password to use the factor, and apps with passwords off cannot use it. Recommendation: after the launch; the first release is safe without it and the launch scope is closed.
+1. [decided 2026-12-23] Should the account's owner also get a mail when ten wrong codes lock the factor? Yes, as a small task after this release (one event, one audit row, one mail, about 0.5 day). Only someone who knows the password can get that far, so it is a strong sign of a stolen password.
+2. [decided 2026-12-23] Should T7b (magic link and social sign-in with a code) be done before the public launch? No, after the launch; the first release is safe without it and the launch scope is closed. Until then people who sign in only by link or provider must set a password to use the factor, and apps with passwords off cannot use it.

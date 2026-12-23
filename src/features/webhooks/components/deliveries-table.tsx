@@ -7,8 +7,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
-import type { WebhookDeliveryPage } from "../contracts/webhook.types";
-import { BusyButton } from "./busy-button";
+import { BusyButton } from "@/shared/components/busy-button";
+import {
+  useLogPages,
+  type LoadOlder,
+} from "@/shared/components/log-pages/use-log-pages";
+import type {
+  WebhookDeliveryPage,
+  WebhookDeliveryRow,
+} from "../contracts/webhook.types";
 import { buildDeliveryColumns } from "./delivery-columns";
 import { DeliveryDrawer } from "./delivery-drawer";
 import {
@@ -16,13 +23,12 @@ import {
   eventButtonId,
 } from "./delivery-row-actions";
 import { useDeliveryDetails, type LoadDelivery } from "./use-delivery-details";
-import { useDeliveryPages, type LoadOlder } from "./use-delivery-pages";
 import { useResend } from "./use-resend";
 
 interface DeliveriesTableProps {
   deliveries: WebhookDeliveryPage;
   endpointEnabled: boolean;
-  loadOlder: LoadOlder;
+  loadOlder: LoadOlder<WebhookDeliveryRow>;
   loadDelivery: LoadDelivery;
 }
 
@@ -34,7 +40,7 @@ export function DeliveriesTable({
 }: DeliveriesTableProps) {
   const t = useTranslations("webhooks");
   const headingId = useId();
-  const pages = useDeliveryPages(deliveries, loadOlder);
+  const pages = useLogPages(deliveries, loadOlder);
   const { nextCursor } = pages;
   const { show, close, ...opened } = useDeliveryDetails(loadDelivery);
   const { resend, resendingId, dialog } = useResend();

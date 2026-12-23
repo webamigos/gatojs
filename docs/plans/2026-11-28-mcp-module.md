@@ -1,6 +1,6 @@
 # MCP module: implementation plan
 
-Status: **ready to start once the dependencies below are on `main`.** Written and paused on 2026-11-28, refreshed on 2026-12-23 against `main` at `da5d73c6` (GatoJS 0.129.1). Nothing of it is on `main` yet.
+Status: **accepted by the owner on 2026-12-23 with its recommendations; ready to start once the dependency below is on `main`.** Written and paused on 2026-11-28, refreshed on 2026-12-23 against `main` at `da5d73c6` (GatoJS 0.129.1). Nothing of it is on `main` yet.
 
 Spec: [docs/specs/2026-11-28-mcp-module.md](../specs/2026-11-28-mcp-module.md). Section numbers (§4.2, §5.3) point into it. Read §1, §4.5 and §5.3 before any task.
 
@@ -8,7 +8,7 @@ Spec: [docs/specs/2026-11-28-mcp-module.md](../specs/2026-11-28-mcp-module.md). 
 
 ## First release
 
-**Read-only MCP, before the public launch: 17 tasks, about 30 working days of one person.** A user connects Claude or another client, picks an organization, and the assistant can read files, members and the audit log within that user's role. The user can disconnect it.
+**Read-only MCP, before the public launch: 17 tasks, about 31 working days of one person.** A user connects Claude or another client, picks an organization, and the assistant can read files, members and the audit log within that user's role. The user can disconnect it.
 
 The architecture document estimated 14 to 18 days for this phase. The difference: the core seams grew (custom roles, request cache, tenant guard), and this plan counts sign-in continuation, the user's own connections page, documentation, e2e and manual tests with real clients.
 
@@ -16,12 +16,12 @@ What can wait until after the launch is in "After the launch": about 10 days mor
 
 ### What must be on `main` first
 
-| Dependency                                                                                                                   | Why                                                                                  | State on 2026-12-23                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Tenant guard for requests (ADR-110, `feat/tenant-guard`)                                                                     | T1.4 and T2.1 call `runInRequestOrganization`; the entry-point test checks the route | pull request #620 open                                                               |
-| [API key limits and call log](2026-12-22-api-key-limits-and-call-log.md), T1 (limiter), T3 and T4 (call log and its cleanup) | T2.1 and T2.3 use `src/shared/lib/rate-limit/` and `src/shared/lib/call-log/`        | plan accepted, not built. It lands as one integration branch, estimated at 20.5 days |
+| Dependency                                                                                                                   | Why                                                                                  | State on 2026-12-23                               |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Tenant guard for requests (ADR-110, `feat/tenant-guard`)                                                                     | T1.4 and T2.1 call `runInRequestOrganization`; the entry-point test checks the route | done: on `main` since pull request #620           |
+| [API key limits and call log](2026-12-22-api-key-limits-and-call-log.md), T1 (limiter), T3 and T4 (call log and its cleanup) | T2.1 and T2.3 use `src/shared/lib/rate-limit/` and `src/shared/lib/call-log/`        | built on `feat/api-key-limits`, not on `main` yet |
 
-Phase 0 and phase 1 except T1.4 need neither, so they can start now. If the call log is late, only T2.1 to T2.3 and what follows them wait.
+Phases 0 and 1 do not need the second one, so they can start now. If the call log is late, only T2.1 to T2.3 and what follows them wait.
 
 ## Tasks
 
@@ -39,14 +39,14 @@ Estimates are working days of one person, review included. S is a senior, J is a
 | T1.2 | Discovery routes                                 | T0.8, T1.1                     | J   | 1      |
 | T1.3 | Registration guard                               | T1.1                           | S   | 1      |
 | T1.4 | Organization picker and consent                  | T0.1, T0.3, T1.1, tenant guard | S   | 3.5    |
-| T2.1 | Route, principal resolver, limits                | T0.1, T1.2, T1.4, limiter      | S   | 3      |
+| T2.1 | Route, principal resolver, limits                | T0.1, T1.2, T1.4, limiter      | S   | 3.5    |
 | T2.2 | Tool adapter, errors, `mcp.whoami`, instructions | T0.4, T2.1                     | S   | 2      |
-| T2.3 | Call recorder                                    | T2.2, call log                 | S   | 1      |
+| T2.3 | Call recorder                                    | T2.2, call log                 | S   | 1.5    |
 | T3.2 | Read tools of `uploads`, `audit-logs`, members   | T0.4, T2.2                     | J   | 1.5    |
 | T3.3 | Connected AI apps, disconnect, subscribers       | T0.6, T1.4, T2.1               | S   | 2.5    |
 | T4.1 | Docs, ADR, catalog                               | T2.3, T3.2, T3.3               | J   | 1      |
 | T4.2 | E2E, real clients, egress check, release         | T4.1                           | S   | 2      |
-|      | **First release**                                |                                |     | **30** |
+|      | **First release**                                |                                |     | **31** |
 
 Two people can work at once: T0.1, T0.3 and T0.8 are independent; T0.2 and T0.4 both change `packages/gato-cli`, one after the other. T1.2 and T1.3 run in parallel, then T3.2 and T3.3.
 
@@ -68,7 +68,7 @@ Both start from `35f326c8` (2026-11-28) and were never proposed as a pull reques
 - **No cached authorization** (§5.3): a memoized membership, role, suspension or grant is a mutation to kill wherever they are read.
 - Never mock `request-principal.ts`, `org-context.ts`, the guard plugin or the tool registry in a test of their own rules.
 - User-facing texts in `pl` and `en` through i18n. Texts for the model are fixed English.
-- Each task bumps the version of every module it changes in `gato/modules/<x>.json`, then runs `npm run gato -- state sync` and `npm run gato -- generate`. A change in `packages/gato-cli/src` also bumps the CLI, rebuilds the bundle and moves the pin in `create-gato-app`. Take the next free number when you merge (today: `gatoFormat` 24, `gato-cli` 0.40.0, ADR-109; ADR-110 is taken by the tenant guard).
+- Each task bumps the version of every module it changes in `gato/modules/<x>.json`, then runs `npm run gato -- state sync` and `npm run gato -- generate`. A change in `packages/gato-cli/src` also bumps the CLI, rebuilds the bundle and moves the pin in `create-gato-app`. Take the next free number when you merge (today: `gatoFormat` 24, `gato-cli` 0.40.0, ADR-112).
 - Integration tests use your own Postgres and Redis: set `INTEGRATION_DATABASE_URL` and `INTEGRATION_REDIS_URL`.
 - Gates for each task: `npm run verify`; `npm run test:integration` for data code; `npm run verify --prefix packages/gato-cli` for CLI code; `npm run test:e2e` when sign-in or a page changes; the `gato-code-review` skill. Additions are named in the task.
 
@@ -222,7 +222,7 @@ Behaviors:
 2. `APP_URL=http://example.com` with the module enabled -> the start fails and names `APP_URL`. `http://localhost:3000`, `http://127.0.0.1:3000` and `<APP>` pass. `http://localhost.evil.example` fails. Module disabled -> `http://example.com` passes.
 3. `next build` without a database finishes. A failed seed is logged, sign-in works, and the next use seeds again.
 4. `GET /api/auth/token` with a session -> 404.
-5. The stored resource has `allowedScopes` `["mcp:read", "offline_access"]` and `accessTokenTtl` 300. A row with the lifetime 60 -> 300 after the next start.
+5. The stored resource has `allowedScopes` `["mcp:read", "offline_access"]` and `accessTokenTtl` 900. A row with the lifetime 60 -> 900 after the next start.
 6. `/oauth2/authorize` for a suspended user -> refused; when the suspension has expired -> allowed.
 7. `/oauth2/consent` and `/oauth2/continue` in an impersonated session -> 403 with the code `IMPERSONATION_BLOCKED`.
 8. Module disabled -> `/api/auth/oauth2/register` answers 404, and sign-in works.
@@ -286,7 +286,7 @@ Behaviors:
 3. A choice stored by another session or for another client -> not used.
 4. The choice of an organization where the user is not a member -> refused, and nothing is stored.
 5. The membership is removed between the picker and the consent -> no code is issued; between consent and token -> no token.
-6. The token has `org_id: A`, `scope: "mcp:read offline_access"`, `aud: RES` and a lifetime of 300 seconds.
+6. The token has `org_id: A`, `scope: "mcp:read offline_access"`, `aud: RES` and a lifetime of 900 seconds.
 7. Grants for A and for B with one client -> two consent rows.
 8. A role without `mcp.connect` -> `You cannot connect AI apps in this organization.` and no "Allow".
 9. An impersonated session -> `Connecting AI apps is not available while you act as another user.` and no consent row.
@@ -306,11 +306,11 @@ Extra gates: e2e; the `gato-ui-screenshots` skill.
 
 ### T2.1 Route, principal resolver, limits
 
-Branch `feat/mcp-route` · critical
+Branch `feat/mcp-route` · core and `api-keys` patch · critical
 
 Why: the door. Everything behind it trusts the principal. §5.2, §7.
 
-Files: `src/app/api/mcp/route.ts`; `src/features/mcp/services/` (`principal-resolver.ts`, `origin-check.ts`, `verification-request.ts`, `limits.ts`); an architecture test for the environment variables; `mutation-gate.json` proposal for the route.
+Files: `src/app/api/mcp/route.ts`; `src/features/mcp/services/` (`principal-resolver.ts`, `origin-check.ts`, `verification-request.ts`, `limits.ts`); before them, `consumePolicies` with its types and `rateLimitHeaders` move from `src/features/api-keys/services/` to `src/shared/lib/rate-limit/`, with their tests, and take the credential type (`defaultPolicy` stays in `api-keys`); an architecture test for the environment variables; `mutation-gate.json` proposal for the route.
 
 Behaviors:
 
@@ -321,15 +321,16 @@ Behaviors:
 5. The user is suspended, no longer a member of A, disconnected the client, or A was deleted -> 403 `{ "error": "forbidden" }`, at once and with a token that is still valid. A grant for B does not help a token for A.
 6. `Origin: https://evil.example` -> 403. No `Origin`, the origin of `<APP>`, or one from `MCP_ALLOWED_ORIGINS` -> passes; the listed one gets CORS headers. Another `Host` -> refused.
 7. `GET` and `DELETE` -> 405. Module disabled -> 404, also without a token.
-8. Request 121 in a minute for one client, user and organization -> 429 with `Retry-After`; the same user in B, and another client -> not affected. Two instances with one Redis share the count.
-9. 60 calls without a valid token from one address -> 401; number 61 -> 429, and in that minute also a valid token from there.
+8. Request 121 in a minute for one client, user and organization -> 429 with `Retry-After`; the same user in B, and another client -> not affected. Two instances with one Redis share the count. The answer has `RateLimit-Policy: "default";q=120;w=60`.
+9. 60 calls without a valid token from one address -> 401; number 61 -> 429, and in that minute also a valid token from there. An API key from that address still works: the counters are separate. Without a trusted address -> no such limit.
 10. `x-correlation-id: 0190a000-0000-7000-8000-000000000001` -> the same in the answer. `abc-1`, `a b` or `gato_live_abc` -> a new UUID, and the value is not in the log.
 11. `NODE_ENV=development` with every `MCP_*` variable set and no token -> 401.
 12. A client pinned to 2026-07-28 and one with the old handshake -> both reach the handler.
 13. ANNA's session cookie together with BASIA's token -> the context is BASIA's.
 14. A body over 1 MiB -> 413, and no tool runs.
+15. API keys after the move: every existing test of their limits and headers passes with only its import and the added credential type changed, and the counter key is still `credential:api_key:<id>:default`.
 
-Mutations to kill: own token check instead of `requireMcpAuth`; the DPoP header dropped, or the replay store in memory; verification on the internal URL; the suspension, membership or grant check removed; the grant looked up without the client or the organization; any origin accepted; the limit key without the organization; the disabled check after the token; the correlation id not validated; a branch on an environment variable; `runInRequestOrganization` removed.
+Mutations to kill: own token check instead of `requireMcpAuth`; the DPoP header dropped, or the replay store in memory; verification on the internal URL; the suspension, membership or grant check removed; the grant looked up without the client or the organization; any origin accepted; the limit key without the organization or the credential type; the counter of failed calls shared with API keys; the disabled check after the token; the correlation id not validated; a branch on an environment variable; `runInRequestOrganization` removed.
 
 ### T2.2 Tool adapter, errors, `mcp.whoami`, instructions
 
@@ -356,24 +357,26 @@ Mutations to kill: no filter by role or permission; the filter only in the list 
 
 ### T2.3 Call recorder
 
-Branch `feat/mcp-call-recorder` · critical
+Branch `feat/mcp-call-recorder` · core patch · critical
 
 Why: an owner must be able to see what an app did, refused attempts included. §8.
 
-Files: `src/features/mcp/services/call-recorder.ts`, the route.
+Files: `src/features/mcp/services/call-recorder.ts`, the route (which also waits for the write with `after(() => callLogSettled())`, like `api-key-route.ts`); `src/shared/lib/call-log/merge-refusals.ts` (`userId` in `keyOf`) and `write-rows.ts` (behavior 10).
 
 Behaviors:
 
-1. A good call -> one row `{ credentialType: "oauth_client", credentialId: "client-1", userId: BASIA, operation: "uploads.list", outcome: "ok", correlationId: CID }`, with a duration.
+1. A good call -> one row `{ credentialType: "oauth_client", credentialId: "client-1", userId: BASIA, operation: "uploads.list", outcome: "ok", correlationId: CID }`, with a duration and with `method`, `status` and `reason` empty.
 2. An unknown or hidden tool -> `operation: "unknown"` or the hidden key, `outcome: "denied"`. The requested name is in no column and no log line.
-3. Bad input -> `invalid_input`. A `DomainError` -> `failed`. A Prisma error -> `error`. Request 121 -> `rate_limited`.
+3. Bad input -> `invalid_input`. A `DomainError` -> `failed`. A Prisma error -> `error`. Request 121, a `tools/call` -> `rate_limited` with the tool's key.
 4. No argument, argument name or result in the row or the log line: a call with `limit: 77` -> `77` and `limit` are in neither.
-5. No verified principal -> no row, one log line.
+5. No verified token, or a 403 of the principal resolver -> no row, one log line.
 6. `tools/list` and `initialize` -> no row.
 7. A failing call log -> the call still answers 200.
 8. The answer of the SDK for a refused call is unchanged except `_meta.correlationId`.
+9. Three refused calls by ANNA and two by BASIA in a minute, same client, organization, tool and outcome -> four rows: one with `count: 1` for each, and the sums 2 for ANNA and 1 for BASIA. Refusals of an API key are merged as before.
+10. A user is deleted before the batch is written -> the rows of other users in the organization are stored, and the row of the deleted user has an empty `userId`.
 
-Mutations to kill: refusals of the SDK not recorded; the requested name stored; `ok` for a failed call; a new correlation id per row; the recorder awaited.
+Mutations to kill: refusals of the SDK not recorded; the requested name stored; `ok` for a failed call; a new correlation id per row; the recorder awaited; `userId` left out of the merge key; the whole insert lost with one deleted user.
 
 ## Phase 3: tools and connections
 
@@ -415,7 +418,7 @@ Behaviors:
 6. `organizations.member-removed` for BASIA in A -> their grants in A are gone, those in B stay; reason `member-removed`.
 7. `organizations.deleted` for A -> every grant for A is gone, those for B stay.
 8. `users.removed` -> no row of that user is left in any OAuth table.
-9. [question 1] `account.password-changed` with `method: "reset"`, and `users.banned` -> every grant of the user is gone, reason `credentials-changed`. `method: "change"` -> they stay.
+9. `account.password-changed` with `method: "reset"`, and `users.banned` -> every grant of the user is gone, reason `credentials-changed`. `method: "change"` -> they stay.
 10. Two calls within a minute -> one write of `lastUsedAt`; after 61 seconds -> a second one.
 11. The worker build loads `subscribers.ts` without Next.js or React.
 
@@ -450,7 +453,7 @@ Behaviors:
 2. The production build answers the discovery paths with 200 JSON, not with a page or a redirect.
 3. The egress check with the module installed -> no outbound connection.
 4. A project created without `mcp` -> no `/api/mcp`, no `.well-known` routes and no OAuth tables.
-5. By hand, with results in the pull request: MCP Inspector, Claude Code, a claude.ai connector, ChatGPT, Cursor. Each connects, lists tools and still works after one hour with ten parallel calls. This decides question 4 if the owner left it open.
+5. By hand, with results in the pull request: MCP Inspector, Claude Code, a claude.ai connector, ChatGPT, Cursor. Each connects, lists tools and still works after one hour with ten parallel calls.
 6. The `gato-security-review` skill on the whole branch -> no open finding.
 
 Mutations to kill: one full `npm run test:mutation:gate` over the module.
@@ -459,15 +462,15 @@ Mutations to kill: one full `npm run test:mutation:gate` over the module.
 
 About 10 days. Each task gets its details, in the same form, when it is scheduled.
 
-| Task  | Title and result                                                                                                                               | Depends on    | Days |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---- |
-| T3.1  | **Writes.** Scope `mcp:write`, permission `mcp.write`, the consent checkbox, `defineCommandTool`, the write limit, and `uploads.delete`        | first release | 3    |
-| T3.4  | **Organization view.** `/ai-connections` and `mcp.revoke-connection` for owners and admins (Q9, Q13)                                           | first release | 2    |
-| T5.1  | **CIMD opt-in.** `MCP_CLIENT_METADATA_DOCUMENTS`, a fetcher behind the outbound guard, a note in ADR-66. Before 2027-07-28                     | first release | 1.5  |
-| T0.5b | **Exposure.** `mcp.tools` with `allow`, `deny`, `readOnly`                                                                                     | T3.1          | 1    |
-| T4.3  | **Cleanup.** A daily job deletes registered clients without a consent after 30 days, and expired organization choices. Needs the `jobs` module | first release | 1    |
-| T0.5  | **`mcp.instructions`** in `src/gato.config.ts` (Q10)                                                                                           | first release | 0.5  |
-| T0.7  | **`GATO_EXPECTED_INSTANCES`** in the core env and the Helm chart, and a warning without Redis (Q15)                                            | first release | 0.5  |
+| Task  | Title and result                                                                                                                                                                | Depends on    | Days |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---- |
+| T3.1  | **Writes.** Scope `mcp:write`, permission `mcp.write`, the consent checkbox, `defineCommandTool`, the write limit, and `uploads.delete`                                         | first release | 3    |
+| T3.4  | **Organization view.** `/ai-connections` and `mcp.revoke-connection` for owners and admins (Q9, Q13), and the calls of a connection from the call log (not in the estimate yet) | first release | 2    |
+| T5.1  | **CIMD opt-in.** `MCP_CLIENT_METADATA_DOCUMENTS`, a fetcher behind the outbound guard, a note in ADR-66. Before 2027-07-28                                                      | first release | 1.5  |
+| T0.5b | **Exposure.** `mcp.tools` with `allow`, `deny`, `readOnly`                                                                                                                      | T3.1          | 1    |
+| T4.3  | **Cleanup.** A daily job deletes registered clients without a consent after 30 days, and expired organization choices. Needs the `jobs` module                                  | first release | 1    |
+| T0.5  | **`mcp.instructions`** in `src/gato.config.ts` (Q10)                                                                                                                            | first release | 0.5  |
+| T0.7  | **`GATO_EXPECTED_INSTANCES`** in the core env and the Helm chart, and a warning without Redis (Q15)                                                                             | first release | 0.5  |
 
 Behaviors that are already decided:
 
@@ -497,10 +500,11 @@ Lessons to read: `mcp-clients-request-only-the-scopes-of-the-401-challenge`, `mc
 
 ## Risks
 
-- **Refresh races.** Five-minute tokens, strict rotation and a client that refreshes early can end a connection. T4.2 tests it; question 4 in the spec proposes 15 minutes.
+- **Refresh races.** Strict rotation and a client that refreshes in parallel can end a connection. Tokens of 15 minutes make it rare; T4.2 tests it.
+- **Failed calls behind one address.** Every new connection starts with a 401, and users of hosted Claude share addresses. Sixty in a minute would block valid tokens from there too. T4.2 checks whether the limit needs to be higher.
 - **Dynamic registration goes away.** Not before 2027-07-28; T5.1 is the answer.
 - **The packages move.** better-auth had four patch releases in five weeks. Bump `better-auth` and `@better-auth/*` together (`gato-upgrade-dependency` skill).
-- **Two dependencies are not on `main`.** A late call log delays phase 2, not phases 0 and 1.
+- **One dependency is not on `main`.** A late call log delays phase 2, not phases 0 and 1.
 
 ## Not verified
 

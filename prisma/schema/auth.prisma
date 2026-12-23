@@ -15,6 +15,7 @@ model User {
   accounts    Account[]
   members     Member[]
   invitations Invitation[]
+  apiCallLogs ApiCallLog[]
 
   // gato:relations:start
   createdApiKeys ApiKey[]

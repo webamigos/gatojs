@@ -11,6 +11,7 @@ model Organization {
   members      Member[]
   invitations  Invitation[]
   moduleSetups OrganizationModuleSetup[]
+  apiCallLogs  ApiCallLog[]
 
   // gato:relations:start
   apiKeys ApiKey[]

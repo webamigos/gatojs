@@ -11,7 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { BusyButton } from "./busy-button";
+import { BusyButton } from "@/shared/components/busy-button";
 import { DIMMED_BY_NESTED_DIALOG } from "./nested-dialog";
 import { useWebhookAction, type WebhookCommand } from "./use-webhook-action";
 

@@ -29,6 +29,7 @@ import { useServiceModeAction } from "@/shared/components/service-mode/use-servi
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { OperationResult } from "@/shared/types/common";
 import type { ApiKeyRow } from "../contracts/api-key.types";
+import type { ApiKeyUsageById } from "../contracts/call-log.types";
 import {
   createApiKeyCommand,
   deleteApiKeyCommand,
@@ -69,9 +70,11 @@ const declaredScopes = registry.flatMap(
 
 export function ApiKeysManager({
   keys,
+  usage,
   impersonating,
 }: {
   keys: ApiKeyRow[];
+  usage: ApiKeyUsageById | null;
   impersonating: boolean;
 }) {
   const router = useRouter();
@@ -171,6 +174,7 @@ export function ApiKeysManager({
     locale,
     timeZone,
     now,
+    usage,
     pending: busy || impersonating,
     onRevoke: handleRevoke,
     onDelete: handleDelete,

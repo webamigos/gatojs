@@ -21,9 +21,9 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.82.0"],
+    ["core", "0.83.0"],
     ["audit-logs", "0.10.2"],
-    ["api-keys", "0.9.3"],
+    ["api-keys", "0.10.0"],
     ["uploads", "0.12.1"],
     ["storage", "0.3.3"],
     ["jobs", "0.15.4"],
@@ -38,7 +38,7 @@ describe("the versions of the user events release", () => {
 
   it.each([
     ["audit-logs", ">=0.81.0"],
-    ["api-keys", ">=0.81.0"],
+    ["api-keys", ">=0.83.0"],
     ["uploads", ">=0.81.0"],
     ["jobs", ">=0.82.0"],
   ])(
@@ -67,7 +67,7 @@ describe("the versions of the user events release", () => {
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
     expect(json("gato/modules/mail-resend.json").version).toBe("0.1.1");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
-    expect(json("packages/env/package.json").version).toBe("0.9.0");
+    expect(json("packages/env/package.json").version).toBe("0.10.0");
   });
 
   it("declares gatoFormat 24 in gato/gato.json and in .gato/state.json", () => {
@@ -92,7 +92,7 @@ describe("the versions of the user events release", () => {
       string,
       { version: string; dependencies?: Record<string, string> }
     >;
-    expect(packages["packages/env"].version).toBe("0.9.0");
+    expect(packages["packages/env"].version).toBe("0.10.0");
     expect(packages["packages/gato-cli"].version).toBe("0.40.0");
     expect(packages["packages/create-gato-app"].version).toBe("0.6.14");
     expect(

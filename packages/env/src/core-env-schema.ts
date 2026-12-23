@@ -25,6 +25,8 @@ const MAX_IMPERSONATION_SESSION_SECONDS = 28800;
 const DEFAULT_IMPERSONATION_SESSION_SECONDS = 1800;
 const MAX_MAIL_MESSAGE_BYTES = 41_943_040;
 const DEFAULT_MAIL_MAX_MESSAGE_BYTES = 10_485_760;
+const MAX_CALL_LOG_RETENTION_DAYS = 365;
+const DEFAULT_CALL_LOG_RETENTION_DAYS = 30;
 const MAIL_TRANSPORT_ID_MESSAGE =
   'must be a mail transport id: lowercase letters, digits and "-", 2 to 32 characters, starting with a letter';
 const REDIS_URL_SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
@@ -115,6 +117,11 @@ const coreEnvObject = z
     LOG_FORMAT: logFormatField(),
     OTEL_EXPORTER_OTLP_ENDPOINT: blankAsUndefined(httpUrl().optional()),
     REDIS_URL: optionalRedisUrl(),
+    CALL_LOG_RETENTION_DAYS: boundedInteger({
+      min: 1,
+      max: MAX_CALL_LOG_RETENTION_DAYS,
+      fallback: DEFAULT_CALL_LOG_RETENTION_DAYS,
+    }),
   })
   .refine(
     (value) =>
@@ -155,6 +162,7 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "LOG_FORMAT",
   "OTEL_EXPORTER_OTLP_ENDPOINT",
   "REDIS_URL",
+  "CALL_LOG_RETENTION_DAYS",
 ];
 
 export type CoreEnv = z.infer<typeof coreEnvSchema>;

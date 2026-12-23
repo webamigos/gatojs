@@ -48,7 +48,13 @@ export {
   targetEnvOrUndefined,
   type TargetEnv,
 } from "./target-env";
-export { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
+export {
+  blankAsUndefined,
+  boundedInteger,
+  flag,
+  httpUrl,
+  redisUrl,
+} from "./fragments";
 export { allOrNone, requiredForProvider, type EnvRule } from "./rules";
 export {
   SOCIAL_PROVIDER_IDS,

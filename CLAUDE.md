@@ -20,7 +20,8 @@ Queries on domain data always go through `getOrgContext()` and an `organizationI
 - `getOrgContext()` from `src/shared/lib/auth/org-context.ts`; never read `activeOrganizationId` from the session yourself.
 - Module pages are protected by `requireModuleAccess(key)`; server actions check permissions themselves.
 - A route handler or hand-written server action takes the context, then does all its work in one
-  `runInRequestOrganization(context, fn)`; `runCommand` and pages need no wrapper.
+  `runInRequestOrganization(context, fn)`; `runCommand`, `apiKeyRoute` and pages need no wrapper.
+- An endpoint for an API key is an `apiKeyRoute` (skill `gato-new-module`); never call `authenticateApiKey` in a route.
 - A deliberate cross-organization read and raw SQL go only in `withoutTenantScope(reason, fn)`.
 - Commands on organization data: `(input, confirmation?)`; after `getOrgContext()`/`requireModuleAccess()` they call
   `assertServiceModeConfirmed(context, confirmation)` before Prisma; the UI calls them through `useServiceModeAction().run`

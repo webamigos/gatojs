@@ -1,8 +1,8 @@
 {
   "name": "api-keys",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "description": "Organization API keys: ApiKey model, peppered secret and scopes",
-  "requiresCore": ">=0.81.0",
+  "requiresCore": ">=0.83.0",
   "requires": [],
   "files": [
     "prisma/schema/api-keys.prisma",
@@ -19,6 +19,11 @@
       "required": true,
       "generate": "secret-32",
       "selfhostExample": ""
+    },
+    {
+      "name": "API_RATE_LIMIT_PER_MINUTE",
+      "example": "300",
+      "required": false
     }
   ],
   "schemaRelations": [

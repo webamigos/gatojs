@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
@@ -11,6 +12,9 @@ vi.hoisted(() => {
 
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock("../../services/commands/api-key-commands", () => ({
   createApiKeyCommand: vi.fn(),
@@ -48,7 +52,7 @@ function renderIn(timezone: string) {
         organizationName="Acme"
       >
         <TimezoneProvider timezone={timezone}>
-          <ApiKeysManager keys={[key()]} impersonating={false} />
+          <ApiKeysManager keys={[key()]} usage={{}} impersonating={false} />
         </TimezoneProvider>
       </ServiceModeProvider>
     </TestIntlProvider>,

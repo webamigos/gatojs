@@ -1,6 +1,6 @@
 ---
 name: gato-new-module
-description: A new feature in a GatoJS project (a project module in `projectModules`) or a new GatoJS module. Walks through `defineModule`, the manifest, `gato generate`, schema and migration, organization isolation tests. Triggers - "new module", "new feature", "add a feature", "scaffold module", "new section of the app", "new database model", "nowy moduł", "nowa funkcja", "dodaj feature", "nowa sekcja aplikacji", "nowy model w bazie".
+description: A new feature in a GatoJS project (a project module in `projectModules`) or a new GatoJS module. Walks through `defineModule`, the manifest, `gato generate`, schema and migration, organization isolation tests, an endpoint for an API key. Triggers - "new module", "new feature", "add a feature", "scaffold module", "new section of the app", "new database model", "API endpoint", "nowy moduł", "nowa funkcja", "dodaj feature", "nowa sekcja aplikacji", "nowy model w bazie".
 ---
 
 # A new feature or module
@@ -89,6 +89,90 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
 - **Self-service settings** (a signed-in user changes their own data): a command with `access: "self"` through `defineCommand`, not a hand-written action with `requireUser()`. `run` gets a `SelfContext` (`userId`, `userRole`, `impersonatedBy`; no organization), read without the cookie cache; filter by `context.userId` and never take a user id or `organizationId` from the input. Set `blockedWhenImpersonating` explicitly (`true` for sensitive data). There is no `permission` and no service-mode confirmation: export `(input)` returning `runCommand(command, input, undefined)` and call it from the UI directly. It may emit only user events (`userEvent(...)` with `userId`) about the signed-in user. Model: `src/features/account/services/commands/update-account-name-command.ts` (ADR-101).
 - Never call `prisma.user.create|update|upsert|delete*` (also through `tx`) outside `src/features/users/`, `src/features/auth/`, `src/shared/lib/auth/` and the `scripts/admin-*` scripts: `src/__tests__/architecture/only-owners-write-the-user-model.test.ts` fails with the file and line. Reads are fine.
 
+## An endpoint for an API key
+
+An external system calls the app with an organization API key. Such an endpoint is an `apiKeyRoute` under `/api/v1`. Needs the `api-keys` module (`npm run gato -- add api-keys`). A GatoJS module that ships such an endpoint names it in `requires`. Why it works this way: ADR-112.
+
+1. **Scope:** declare it in `module.ts`, with the label in every locale file of the module. A scope that no enabled module declares gives `403` for every key. A key gets its scopes when it is created, so an old key never gets a new scope: create a new key.
+
+   ```ts
+   apiScopes: [{ key: "invoices:read", labelKey: "scopes.invoicesRead" }],
+   ```
+
+2. **Service:** put the data access in `src/features/<x>/services/<x>-api.ts`, not in `services/queries/`, where a test asks for a session guard. A key has no user and no session: never call `getOrgContext()`, `requireModuleAccess()`, `can()` or `runCommand` there. Filter by the organization of the key:
+
+   ```ts
+   import type { ApiKeyContext } from "@/features/api-keys/services/authenticate-api-key";
+   import { prisma } from "@/shared/lib/prisma";
+
+   export async function readInvoiceForApiKey(
+     { organizationId }: ApiKeyContext,
+     id: string,
+   ) {
+     return prisma.invoice.findFirst({
+       where: { id, organizationId },
+       select: { id: true, number: true },
+     });
+   }
+   ```
+
+3. **Route:** `src/app/api/v1/<x>/[id]/route.ts`. Add `src/app/api/v1/<x>/**` to `files` of the module in `.gato/state.json` (a GatoJS module: in its manifest).
+
+   ```ts
+   import { apiKeyRoute } from "@/features/api-keys/services/api-key-route";
+   import { readInvoiceForApiKey } from "@/features/invoices/services/invoices-api";
+   import { idSchema } from "@/shared/lib/ids";
+
+   export const runtime = "nodejs";
+   export const dynamic = "force-dynamic";
+
+   export const GET = apiKeyRoute<{ id: string }>(
+     {
+       module: "invoices",
+       scope: "invoices:read",
+       operation: "invoices.read",
+     },
+     async ({ context, params }) => {
+       const id = idSchema.safeParse(params.id);
+       const invoice = id.success
+         ? await readInvoiceForApiKey(context, id.data)
+         : null;
+       return invoice === null
+         ? Response.json({ error: "not_found" }, { status: 404 })
+         : Response.json(invoice);
+     },
+   );
+   ```
+
+   - `module` is the key of the module that owns the route, as a literal. `operation` is a string literal like `invoices.read`: it goes to the call log, so it must never hold a value from the request. No spread after them.
+   - The handler gets `{ request, context, params, correlationId }`. A route without a dynamic segment needs no type argument.
+   - An expensive endpoint gets its own limit next to the 300 calls a minute of the key: `limits: [{ name: "export", max: 5 }]` means 5 a minute. The name is counted per key and module, so two routes of one module with the same name share it.
+
+What `apiKeyRoute` does, so the handler does not: it checks both modules, the key, the scope and the limits, runs the handler in `runInRequestOrganization`, sets `Cache-Control: no-store`, `x-correlation-id` and the quota headers, and writes one row to the call log. Never call `authenticateApiKey` or `checkApiKey` in a route: such calls are not logged. An architecture test (`src/__tests__/architecture/api-routes-use-the-wrapper.test.ts`) reports that, and a method under `/api/v1` without the wrapper. A deliberately public one goes with a reason into `api-routes.project.json`: `{ "withoutApiKeyRoute": { "<path>#<METHOD>": "<reason>" } }`.
+
+What the handler must do:
+
+- **Return its own error answers.** Anything it throws becomes `500` with `{ "error": "internal" }`, also `notFound()` and `redirect()`.
+- **Validate the input** with a Zod schema from `contracts/`: the path `params`, the query string (`new URL(request.url).searchParams`) and the body. `request.json()` throws on a broken body, so read it like this, and answer `422` (or `400`) for wrong input:
+
+  ```ts
+  const body = createInvoiceSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!body.success) {
+    return Response.json({ error: "invalid_input" }, { status: 422 });
+  }
+  ```
+
+- **Record a write itself.** Do the write in the service, with `organizationId` in `data` or `where`. After it, call `trackAudit({ organizationId, actorUserId: null, channel: "API", credentialId: context.apiKeyId, action, entityType, entityId })` from `@/shared/lib/audit` (list the action in `auditActions` of `module.ts`), and `emitEvent({ organizationId, actorUserId: null }, "<x>.created", payload)` from `@/shared/lib/events` (declared in `src/features/<x>/events.ts`) when other modules react to the change. There is no service-mode confirmation.
+- **Wrap each read of a streamed answer** in `runInRequestOrganization(context, () => …)`: the organization scope ends after the first chunk, and an async generator has none at all. The call log records the start of a stream, so one that breaks later is still `ok`.
+- **Call an external service** (`defineExternalService`) with a caller made from the key: `service.call({ organizationId: context.organizationId, actorUserId: null, serviceMode: false }, request)`. The `context` of the key is not a caller, because a key has no user. Never invent an `actorUserId`.
+- **Log nothing from the request:** no key, header, URL, query string or body. Log `apiKeyId`, `operation` and `correlationId`.
+
+Tests: call the exported method in an `*.integration.test.ts` with a `Request` and `{ params: Promise.resolve({ id }) }`. Cover two organizations (the key of A gets `404` for a row of B), a key without the scope (`403`), no key (`401`) and wrong input. To make a key, create a `prisma.apiKey` row with `hashedKey: hashApiKey(key, apiKeyPepper())`, from `api-key-secret` and `api-key-pepper` in the services of `api-keys`. Call `await flushCallLog()` from `@/shared/lib/call-log` before `resetDatabase()` and before you read `api_call_logs`.
+
+Try it: create a key with the scope on the "API keys" page, then `curl -i -H "Authorization: Bearer $API_KEY" http://localhost:3000/api/v1/<x>/<id>`. The call is under "Activity" of the key a second later. If it is missing and the log says `[CALL LOG] Rows dropped`, the project has no migration for `api_call_logs` yet: `npx prisma migrate dev --name api_call_log`.
+
 ## 4. Pitfalls
 
 - An address that a user typed is called only with `safeFetch(url, init, outboundPolicy(gatoConfig, env.TARGET_ENV))` from `@/shared/lib/outbound`, in a job, never with `fetch`: it refuses internal addresses, checks DNS on every call, follows no redirects and has time and size limits. Check the address with `checkOutboundUrl` when you save it. `safeFetch` sends only `POST`.
@@ -105,7 +189,7 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
   | `invoiceLine.findUnique({ where: { id }, include: { invoice: true } })`, a child table without `organizationId` | start from the parent: `invoice.findFirst({ where: { organizationId, lines: { some: { id } } }, include: { lines: true } })` |
   | `organization.findUnique({ where: { slug } })`                                                                  | `where: { id: organizationId }`                                                                                              |
 
-- A route handler or a hand-written action (also one inside a page) does all its work in one wrapper; `runCommand` and pages need none:
+- A route handler or a hand-written action (also one inside a page) does all its work in one wrapper; `runCommand`, `apiKeyRoute` and pages need none:
 
   ```ts
   const context = await checkPermission("<x>.view");
@@ -123,7 +207,7 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
   `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts` reports an entry point without it. It does not see a query on a branch outside the wrapper. An entry point that needs no scope goes with a reason into tenant-guard.project.json: `{ "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`.
 
 - A test that checks only `success: true` can hide a refused query, because the error of a subscriber is only logged. Assert the row.
-- An API route (`src/app/**/route.ts`) or a `"use server"` file in `src/app/` outside the `files` patterns of every module (except `core`), including a project's own route, has no module: `src/__tests__/architecture/module-entry-points-check-enabled.test.ts` reports each of its methods (`<path>#GET`), because the guard has no key. Fix: add the route directory to the entry's `files` (for example `src/app/api/<x>/**`) and start every method with `if (!isModuleEnabled("<x>"))` returning 404, or with `await requireModuleAccess("<x>")`. Don't change the `ALLOWED` map in the core test.
+- An API route (`src/app/**/route.ts`) or a `"use server"` file in `src/app/` outside the `files` patterns of every module (except `core`), including a project's own route, has no module: `src/__tests__/architecture/module-entry-points-check-enabled.test.ts` reports each of its methods (`<path>#GET`), because the guard has no key. Fix: add the route directory to the entry's `files` (for example `src/app/api/<x>/**`) and start every method with `if (!isModuleEnabled("<x>"))` returning 404, or with `await requireModuleAccess("<x>")`; `apiKeyRoute({ module: "<x>", … })` counts as the check. Don't change the `ALLOWED` map in the core test.
 - `src/__tests__/server-entrypoints-guard.test.ts` is syntactic: it doesn't see the context or Prisma in a service from another file. Call the guard and the assert in the action itself.
 - Core tests compare the registry with core modules only (`src/test/core-modules.ts`), so a new feature doesn't require changing core tests. If a core test fails, look for the bug in the feature.
 - A project template under src/app/emails/ is not required any more (the directory is gone): keep templates in `src/features/<x>/emails/`.

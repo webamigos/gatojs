@@ -1,10 +1,10 @@
 import type { ColumnDef, Row } from "@/components/ui/data-table";
+import { OrganizationTime } from "@/shared/components/timezone/organization-time";
 import type { WebhookDeliveryRow } from "../contracts/webhook.types";
 import {
   DeliveryEventButton,
   DeliveryRowActions,
 } from "./delivery-row-actions";
-import { OrganizationTime } from "./organization-time";
 import { DeliveryStatusBadge } from "./status-badges";
 import { NO_VALUE } from "./webhook-labels";
 

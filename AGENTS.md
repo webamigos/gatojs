@@ -9,8 +9,8 @@ Read `AGENTS.project.md` first when it exists: project rules there win over gene
 A Next.js app assembled from **GatoJS**: the core (auth, organizations, users, account, dashboard)
 plus modules. `.gato/state.json` records the GatoJS state.
 
-**Core and module code comes from GatoJS (`.gato/state.json`); send general fixes to the `webamigos/gatojs` repo.**
-Make project-specific changes locally; send fixes that would help other projects to the GatoJS repository as a PR.
+**Core and module code comes from GatoJS (`.gato/state.json`); send general fixes to the `webamigos/gatojs` repo as a PR.**
+Make project-specific changes locally.
 
 GatoJS documentation: https://docs.gatojs.com. It describes the latest GatoJS version; the project's version is in `.gato/state.json`.
 
@@ -20,7 +20,7 @@ correctness → maintainability → readability → consistency → performance 
 
 ## Task Router
 
-Task → where to look. Documentation pages live under https://docs.gatojs.com; skills in `.agents/skills/` (see "Agent tools").
+Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 
 | Task | Where to look |
 | --- | --- |
@@ -38,7 +38,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | i18n | `src/app/messages/`, `src/features/<x>/i18n/`; project locales: `gato locales` (`locales`, `defaultLocale` in `.gato/state.json`); command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
 | Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); a new provider is a transport: `mail-transport.ts` (`defineMailTransport`, `MAIL_PROVIDER=<id>`), see skill `gato-extend`; modules `mail-resend`, `mail-ses`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
-| API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |
+| API keys (`api-keys` module), an endpoint for a key | `apiKeyRoute`; skill `gato-new-module`, section "An endpoint for an API key"; ADR-112; https://docs.gatojs.com/modules/api-keys |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Background jobs, schedules, queued subscribers, the worker, `/admin/jobs` (`jobs` module) | `jobs.ts` in `src/features/<x>/` (`defineJobs`, `defineSchedules`) and `enqueueJob` from `src/shared/lib/jobs/`; skill `gato-extend`; https://docs.gatojs.com/modules/jobs. **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (the worker build and an architecture test name the offending file); a job has no session, so no `getOrgContext()` in a handler |
 | Outbound webhooks (`webhooks` module), calling an address a user supplied | module code in src/features/webhooks/; core: `src/shared/lib/outbound/` (`safeFetch`, never `fetch`), `src/shared/lib/signing/`; publish an event: skill `gato-extend`; https://docs.gatojs.com/modules/webhooks |
@@ -53,7 +53,7 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Screenshots of new UI for a PR / visual check | skill `gato-ui-screenshots` (`.agents/skills/gato-ui-screenshots/SKILL.md`); light and dark, desktop and mobile, posted to the PR through the `ui-screenshots` branch |
-| Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown: any agent or human can read it); CodeRabbit is optional, not a gate |
+| Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown); CodeRabbit is optional, not a gate |
 | Security review of a change or of the project | skill `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`); read-only; run by gato-ship when the diff touches a sensitive area |
 
 ## Commands
@@ -88,7 +88,7 @@ npx prisma migrate dev --name <name>     # new migration
   `.agents/skills` natively). Add your own skills there too.
 - Claude Code reads only `.claude/skills/`, so `npm run gato -- generate`, `npm run gato -- skills link` and `postinstall`
   create `.claude/skills/<name>` as a link to `.agents/skills/<name>` (a relative symlink; a junction on Windows).
-  The links are git-ignored. A real directory in `.claude/skills/` is never overwritten: the command warns instead.
+  The links are git-ignored. A real directory there is never overwritten: the command warns.
   On a fresh clone without an install (Claude Code on the web), the `SessionStart` hook in `.claude/settings.json` runs the link step.
 - Hooks (`.claude/hooks/`) and the test subagents (`.claude/agents/`) work only in Claude Code. Other agents follow the
   same rules themselves: while `.gato/phase` says `implement`, don't edit `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`;
@@ -107,9 +107,12 @@ npx prisma migrate dev --name <name>     # new migration
   `TenantScopeError`. In a request's organization scope it also refuses another organization's id, also in nested reads
   and writes and on `Member`/`Invitation`, and raw SQL (ADR-110). `runCommand` and `getOrgContext()` in a page set the scope.
 - **A route handler or hand-written server action (also one inside a page) sets the scope itself:** take the context
-  (`getOrgContext()`, `checkPermission(key)`, `null` = denied, or `context` of `authenticateApiKey()`), confirm service mode for a write, then do all the work
+  (`getOrgContext()`, `checkPermission(key)`, `null` = denied), confirm service mode for a write, then do all the work
   in one `runInRequestOrganization(context, async () => …)` from `@/shared/lib/tenant-scope`. A test finds a missing
   wrapper, not a query on a branch outside it.
+- **An endpoint for an API key is an `apiKeyRoute`** under `/api/v1`: it checks the module, key, scope and limits, sets the
+  organization scope and writes the call log. Never call `authenticateApiKey` in a route. `operation` is a string literal;
+  never log the key, URL or body. A test finds a missing wrapper.
 - A deliberate cross-organization read and raw SQL go only in `withoutTenantScope(reason, fn)`; filter the SQL by
   `organizationId` yourself. An organization job has no such exit.
 - `security.requestTenantGuard` in `src/gato.config.ts`: `"error"` refuses, `"warn"` (or no key) only logs the scope's rules.
@@ -117,7 +120,7 @@ npx prisma migrate dev --name <name>     # new migration
   the module registry. Hiding a navigation entry is not protection.
 - A module's route handler or server action that doesn't call `requireModuleAccess` starts with `isModuleEnabled(key)`
   (route: `404`) or `requireModuleEnabled(key)` (`src/shared/lib/modules/require-module-enabled.ts`); a test checks it.
-- Every server action checks permissions itself (an action is a POST endpoint; it does not go through the page layout).
+- Every server action checks permissions itself (it is a POST endpoint outside the page layout).
 - Self commands (`access: "self"`) act on the signed-in user's own account, are not organization data and have no
   service-mode confirmation; the UI calls them directly, not through `useServiceModeAction().run`.
 - **Commands on organization data confirm service mode.** The contract:
@@ -188,11 +191,10 @@ src/app/[locale]/(auth|app)
   and handle errors through `handleCommandError()`.
 - Look for an existing implementation first (DRY). Don't introduce new patterns without a need.
 - No nested ternaries (`no-nested-ternary`), no silent `catch {}`, no `any`.
-- Set an error class's `name` as a string (`this.name = "KeyLimitError"` or a field `name = "KeyLimitError"`); ESLint rejects
-  `this.constructor.name`, `new.target.name` and `KeyLimitError.name`, because the build minifies class names.
-- A class that extends `Error` directly has its own `name`: a field `name = "KeyLimitError"` or `this.name = "KeyLimitError"`
-  as a separate constructor statement (not inside an `if` or a function). ESLint flags a class without it outside tests, `e2e/`
-  and `*.d.ts` files. Add your own `no-restricted-syntax` selectors in `eslint.config.mjs` with
+- Set an error class's `name` as a string: a field `name = "KeyLimitError"` or `this.name = "KeyLimitError"` as a separate
+  constructor statement (not inside an `if` or a function). ESLint rejects `this.constructor.name`, `new.target.name` and
+  `KeyLimitError.name`, because the build minifies class names, and flags a class that extends `Error` directly without its
+  own `name` outside tests, `e2e/` and `*.d.ts` files. Add your own `no-restricted-syntax` selectors in `eslint.config.mjs` with
   `...restrictedSyntax([{ selector, message }])` from `@gatojs/eslint-config`: a later `no-restricted-syntax` replaces the list.
 - Lint rules live in `packages/eslint-config` (`@gatojs/eslint-config`; `/next` for the app, `/node` for Node tools):
   `eqeqeq`, `curly`, `no-nested-ternary`, `consistent-type-imports`, and `no-console` outside tests (the logger is the output).
@@ -215,7 +217,7 @@ src/app/[locale]/(auth|app)
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
 - A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
-  organization, and `OrgSwitcher` is visible in the sidebar.
+  organization, and the sidebar shows `OrgSwitcher`.
 - First admin: `npm run admin:create -- --email <email>` (without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
   `--role superadmin` creates a service account (default `admin`); the script never lowers an existing account's role.
 
@@ -309,8 +311,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   5. the orchestrator removes the phase file;
   6. `test-reviewer` runs its checklist; strict mode adds the mutation steps below;
   7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
-  The superpowers plugin (recommended in `.claude/settings.json`) can help with planning and with running
-  subagents, but it is optional: nothing in GatoJS depends on it.
+  The superpowers plugin (recommended in `.claude/settings.json`) is optional: nothing in GatoJS depends on it.
 - **The expected value is a literal** or a value from the spec. Never compute it with production code,
   a copy of its algorithm, a loop or a helper.
 - **Boundaries get negative tests:** invalid input, no session, another organization, too low a role,
@@ -332,14 +333,14 @@ A test written by the code's author, after the code, reproduces the author's ass
   gate on the reports it wrote (`--no-gate` skips it); `npm run test:mutation:gate` alone reads the full, integration and task reports.
 - Full run: `npm run test:mutation` (Stryker, incremental mode, report in `reports/mutation/`).
   It's not part of `npm run verify` or automatic CI: mutations run locally (the reviewer on every
-  task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only when triggered by hand
+  task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only by hand
   (`workflow_dispatch`). The run fails below the `thresholds.break` threshold (75%, baseline 77%).
   Never lower the threshold to let a change through.
 - **Critical-file gate** (`npm run test:mutation:gate`, `mutation-gate.json`, plus `mutation-gate.project.json` in a project):
   in files on the `critical` list (auth, organizations, users, the gate) every surviving mutant must be killed or have an
   `allowed` entry with a justification: an equivalent mutant, message/log only, or a deliberate config constant. A human adds
   and approves entries in a PR; an agent only proposes them. A stale entry (mutant already killed) also stops the gate.
-  The integration report is merged with the unit one: a mutant killed in either counts as killed. Mutation exceptions go in `mutate`
+  A mutant killed in the unit or the integration report counts as killed. Mutation exceptions go in `mutate`
   in `stryker.config.json`, not in a `// Stryker disable` comment.
 
 ## Commits

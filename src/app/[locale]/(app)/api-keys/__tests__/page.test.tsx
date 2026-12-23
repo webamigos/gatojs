@@ -13,6 +13,11 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
 vi.mock("@/features/api-keys/services/queries/api-key-queries", () => ({
   listApiKeysQuery: vi.fn().mockResolvedValue([]),
 }));
+vi.mock("@/features/api-keys/services/queries/call-log-queries", () => ({
+  listApiKeyUsageQuery: async () => ({
+    "key-1": { calls: 42, limited: true },
+  }),
+}));
 vi.mock("@/features/api-keys/components/api-keys-manager", () => ({
   ApiKeysManager: (props: unknown) => {
     managerProps(props);
@@ -49,6 +54,7 @@ describe("/api-keys impersonation wiring", () => {
 
     expect(managerProps).toHaveBeenCalledWith({
       keys: [],
+      usage: { "key-1": { calls: 42, limited: true } },
       impersonating: true,
     });
   });
@@ -60,6 +66,7 @@ describe("/api-keys impersonation wiring", () => {
 
     expect(managerProps).toHaveBeenCalledWith({
       keys: [],
+      usage: { "key-1": { calls: 42, limited: true } },
       impersonating: false,
     });
   });

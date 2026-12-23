@@ -1,9 +1,21 @@
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  consumePolicies,
+  defaultPolicy,
+  type ModuleLimits,
+  type PolicyState,
+} from "./api-limits";
 import { knownApiScopes } from "./api-scopes";
 import { apiKeyPepper } from "./api-key-pepper";
 import { hashApiKey } from "./api-key-secret";
+import {
+  blockedAddressSeconds,
+  countFailedCall,
+  type FailedCallReason,
+} from "./failed-calls";
+import { claimLastUsedUpdate } from "./last-used";
 
 const BEARER_PREFIX = "Bearer ";
 
@@ -17,9 +29,36 @@ export type ApiKeyAuthResult =
   | { ok: true; context: ApiKeyContext }
   | {
       ok: false;
-      status: 401 | 403;
-      error: "missing" | "invalid" | "revoked" | "expired" | "scope";
+      status: 401 | 403 | 429;
+      error:
+        | "missing"
+        | "invalid"
+        | "revoked"
+        | "expired"
+        | "scope"
+        | "rate_limited";
     };
+
+export interface ApiKeyCheck {
+  result: ApiKeyAuthResult;
+  credential: { apiKeyId: string; organizationId: string } | null;
+  quotas: readonly PolicyState[];
+  retryAfterSeconds: number | null;
+}
+
+interface StoredApiKey {
+  id: string;
+  organizationId: string;
+  scopes: string[];
+  revokedAt: Date | null;
+  expiresAt: Date | null;
+}
+
+const RATE_LIMITED: ApiKeyAuthResult = {
+  ok: false,
+  status: 429,
+  error: "rate_limited",
+};
 
 function readBearerToken(request: Request): string | null {
   const header = request.headers.get("authorization");
@@ -45,16 +84,9 @@ function touchLastUsedAt(apiKeyId: string, organizationId: string): void {
     });
 }
 
-export async function authenticateApiKey(
-  request: Request,
-  requiredScope: string,
-): Promise<ApiKeyAuthResult> {
-  const token = readBearerToken(request);
-  if (token === null) {
-    return { ok: false, status: 401, error: "missing" };
-  }
+function findStoredKey(token: string): Promise<StoredApiKey | null> {
   const hashedKey = hashApiKey(token, apiKeyPepper());
-  const record = await withoutTenantScope("api key lookup by hash", () =>
+  return withoutTenantScope("api key lookup by hash", () =>
     prisma.apiKey.findUnique({
       where: { hashedKey },
       select: {
@@ -66,9 +98,12 @@ export async function authenticateApiKey(
       },
     }),
   );
-  if (record === null) {
-    return { ok: false, status: 401, error: "invalid" };
-  }
+}
+
+function authorize(
+  record: StoredApiKey,
+  requiredScope: string,
+): ApiKeyAuthResult {
   if (record.revokedAt !== null) {
     return { ok: false, status: 401, error: "revoked" };
   }
@@ -80,7 +115,6 @@ export async function authenticateApiKey(
   if (!scopes.includes(requiredScope)) {
     return { ok: false, status: 403, error: "scope" };
   }
-  touchLastUsedAt(record.id, record.organizationId);
   return {
     ok: true,
     context: {
@@ -89,4 +123,68 @@ export async function authenticateApiKey(
       scopes,
     },
   };
+}
+
+function checkWithoutKey(
+  result: ApiKeyAuthResult,
+  retryAfterSeconds: number | null,
+): ApiKeyCheck {
+  return { result, credential: null, quotas: [], retryAfterSeconds };
+}
+
+async function refuseFailedCall(
+  address: string | null,
+  reason: FailedCallReason,
+): Promise<ApiKeyCheck> {
+  await countFailedCall(address, reason);
+  return checkWithoutKey({ ok: false, status: 401, error: reason }, null);
+}
+
+export async function checkApiKey(
+  request: Request,
+  requiredScope: string,
+  moduleLimits?: ModuleLimits,
+): Promise<ApiKeyCheck> {
+  // WHY: the auth configuration reads env when it loads, and `next build` loads this file
+  // without env.
+  const { clientAddress } = await import("@/shared/lib/auth/client-address");
+  const address = clientAddress(request);
+  const blockedSeconds = await blockedAddressSeconds(address);
+  if (blockedSeconds !== null) {
+    return checkWithoutKey(RATE_LIMITED, blockedSeconds);
+  }
+  const token = readBearerToken(request);
+  if (token === null) {
+    return refuseFailedCall(address, "missing");
+  }
+  const record = await findStoredKey(token);
+  if (record === null) {
+    return refuseFailedCall(address, "invalid");
+  }
+  const { id: apiKeyId, organizationId } = record;
+  const { quotas, retryAfterSeconds } = await consumePolicies(
+    apiKeyId,
+    defaultPolicy(),
+    moduleLimits,
+  );
+  const result =
+    retryAfterSeconds === null
+      ? authorize(record, requiredScope)
+      : RATE_LIMITED;
+  if (result.ok && claimLastUsedUpdate(apiKeyId)) {
+    touchLastUsedAt(apiKeyId, organizationId);
+  }
+  return {
+    result,
+    credential: { apiKeyId, organizationId },
+    quotas,
+    retryAfterSeconds,
+  };
+}
+
+export async function authenticateApiKey(
+  request: Request,
+  requiredScope: string,
+): Promise<ApiKeyAuthResult> {
+  return (await checkApiKey(request, requiredScope)).result;
 }

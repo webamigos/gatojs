@@ -1,5 +1,7 @@
 import ts from "typescript";
 import {
+  API_KEY_ROUTE,
+  API_KEY_ROUTE_MODULE,
   boundNames,
   exportedNames,
   hasModifier,
@@ -9,6 +11,7 @@ import {
   parse,
   ROUTE_FILE,
 } from "./module-entry-points";
+import type { Finding } from "./project-exceptions";
 import { unique } from "./repo-files";
 import {
   DEFAULT_EXPORT,
@@ -23,7 +26,7 @@ import {
   valueSpecifiers,
   WHOLE_MODULE,
 } from "./source-imports";
-import { applyExceptions, type Finding } from "./tenant-guard-exceptions";
+import { applyExceptions } from "./tenant-guard-exceptions";
 import { memberName } from "./user-writes";
 
 const CONTEXT_SOURCES: ReadonlySet<string> = new Set([
@@ -34,6 +37,7 @@ const CONTEXT_SOURCES: ReadonlySet<string> = new Set([
   "requirePermission",
   "checkPermission",
   "authenticateApiKey",
+  "checkApiKey",
 ]);
 const SCOPE_RUNNERS: ReadonlySet<string> = new Set([
   "runCommand",
@@ -256,6 +260,13 @@ function isCallee(node: ts.Node): boolean {
   return ts.isCallExpression(node.parent) && node.parent.expression === node;
 }
 
+function isScopeRunner({ modulePath, name }: ImportedValue): boolean {
+  return (
+    (SCOPE_RUNNERS.has(name) && modulePath.startsWith(RUNNER_DIRECTORY)) ||
+    (name === API_KEY_ROUTE && modulePath === API_KEY_ROUTE_MODULE)
+  );
+}
+
 class Walk {
   private takesContext = false;
   private entersScope = false;
@@ -340,7 +351,7 @@ class Walk {
     ) {
       return;
     }
-    if (SCOPE_RUNNERS.has(name) && modulePath.startsWith(RUNNER_DIRECTORY)) {
+    if (isScopeRunner({ modulePath, name })) {
       this.entersScope ||= called && member === undefined;
       return;
     }

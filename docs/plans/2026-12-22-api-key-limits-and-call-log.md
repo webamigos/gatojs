@@ -126,7 +126,9 @@ Developer messages, in English and asserted as literals:
 | Rows dropped                    | `[CALL LOG] Rows dropped`                                                                            |
 | Cleanup failed                  | `[CALL LOG] Cleanup failed`                                                                          |
 | A handler threw                 | `[API] Handler failed`                                                                               |
+| The key check threw             | `[API] Key check failed`                                                                             |
 | Wrong policy name               | `apiKeyRoute: policy "Export" must use lowercase letters, digits and "-", and "default" is reserved` |
+| Two policies with one name      | `apiKeyRoute: policy "export" is listed twice`                                                       |
 | Wrong operation                 | `apiKeyRoute: operation "Deliveries" must look like "deliveries.list"`                               |
 
 ## Waves
@@ -163,7 +165,7 @@ Total: 20.5 days for one person. Critical path to the release: T1, T5, T6, T7, T
 
 ## T1. One limiter in core
 
-**Branch:** `refactor/api-limits-t1-limiter` · Depends on: none · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `refactor/api-limits-t1-limiter` · Depends on: none · Status: done · Who: senior · Estimate: 2.5 days
 
 Why: the sign-in limiter already counts correctly in Redis and in memory. The API needs the same counter plus the remaining quota, a short wait and a size cap. Two limiters would drift apart. Spec D1, D2, D4; C4, C10.
 
@@ -217,7 +219,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T2. Shared parts from webhooks
 
-**Branch:** `refactor/api-limits-t2-shared` · Depends on: none · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `refactor/api-limits-t2-shared` · Depends on: none · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: the activity page needs the same button, time cell and "Load older" as the webhook log. A module must not import from another module. This task moves code and changes no behavior.
 
@@ -234,6 +236,13 @@ Seams:
 | `deleteInBatches` in `services/prune.ts` | `src/shared/lib/delete-in-batches.ts`: `deleteInBatches(deleteBatch: (limit: number) => Promise<{ count: number }>, options: { batchSize: number; shouldContinue: () => boolean }): Promise<number>`               |
 
 The webhooks files import from the new places, and the old files are deleted. The webhooks prune passes `() => { signal.throwIfAborted(); return true; }`, so an aborted job still throws. The WHY comments move with the code.
+
+Changed since the plan was written:
+
+- `deleteInBatches` lives in `src/features/webhooks/services/delete-in-batches.ts` and has a second caller, `deleteLog` in `endpoint-commands.ts`. That one passes `{ batchSize: 5000, shouldContinue: () => true }`.
+- The types `LoadOlder` and `DeleteBatch` have more importers (`endpoint-detail.tsx`, `prune.ts`) and move with the code.
+- The move takes the function out of the critical folder of webhooks, so `src/shared/lib/delete-in-batches.ts` goes on the `critical` list of `mutation-gate.json`.
+- T10 raises the version of `webhooks` and its `requiresCore`.
 
 ### Behaviors
 
@@ -256,7 +265,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T3. Call log: table, buffer, writer
 
-**Branch:** `feat/api-limits-t3-call-log` · Depends on: the tenant guard on `main` (only `write-rows.ts`) · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `feat/api-limits-t3-call-log` · Depends on: the tenant guard on `main` (only `write-rows.ts`) · Status: done · Who: senior · Estimate: 2.5 days
 
 Why: one `INSERT` per call costs about fifty times more per row than a batch (spec, "Measured cost of a row"). The table is in core, because MCP will use it and does not need `api-keys`. Spec D1, D5, D6, D12; C1, C6, C7.
 
@@ -306,6 +315,10 @@ Seams:
 - `CALL_LOG_RETENTION_DAYS`: `boundedInteger({ min: 1, max: 365, fallback: 30 })` in `packages/env/src/core-env-schema.ts`, `CORE_ENV_NAMES`, and with a comment in `.env.example` and `.env.selfhost.example` outside the `gato:modules` region. T4 and T8 read it.
 - `mutation-gate.json`: `src/shared/lib/call-log/` on the `critical` list.
 
+Changed since the plan was written: `runForOrganization(organizationId, reason, fn)` does exactly the exit and the inner scope that `write-rows.ts` needs, so use it.
+
+Known limit: a `userId` that is deleted before the flush makes the foreign key refuse the whole insert of that organization. API keys have no `userId`, so the MCP work decides what to do (for example repeat with `userId: null`).
+
 ### Behaviors
 
 1. `outcomeOfStatus`: `200`, `204`, `304`, `399` -> `ok`; `400`, `422` -> `invalid_input`; `401`, `403` -> `denied`; `404`, `409`, `429` -> `failed`; `500`, `503` -> `error`. A handler's own `429` is `failed`: only the limiter writes `rate_limited`.
@@ -342,7 +355,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T4. Call log: merged refusals, cleanup, shutdown
 
-**Branch:** `feat/api-limits-t4-upkeep` · Depends on: T2, T3, the tenant guard on `main` · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/api-limits-t4-upkeep` · Depends on: T2, T3, the tenant guard on `main` · Status: done · Who: senior · Estimate: 2 days
 
 Why: a broken client can send thousands of refused calls a minute, and the table must not grow with them or without end. Spec D6, D7; C3.
 
@@ -354,6 +367,10 @@ Seams, in `src/shared/lib/call-log/`:
 - `cleanup.ts`: `cleanUpCallLog(input: { now: Date; retentionDays: number }): Promise<number>`: `prisma.apiCallLog.deleteMany({ where: { createdAt: { lt } }, limit })` through `deleteInBatches` (T2), 5,000 rows a batch, at most 30 seconds, in `withoutTenantScope("call log: rows past the retention period", …)`. It starts after a flush, at most once an hour per process, one at a time. `settled()` does not wait for it.
 - `shutdown.ts`: `flushCallLogOnShutdown(timeoutMs: number): Promise<void>`: drains the merger and writes. It must not import Prisma: it reads the buffer from `globalThis`, and does nothing when there is none.
 - `src/instrumentation.ts`: a step `flushCallLog` **before** `flushLogSinks`, with `CALL_LOG_FLUSH_TIMEOUT_MS = 2000`.
+
+Measured on 1,000,000 rows: a cleanup with nothing to delete takes 0.02 ms, an hour of expired rows 1.8 ms, and a full batch of 5,000 up to 36 ms. The `Seq Scan` that T3's tester saw appears only when many rows are expired in a small table, so the `deleteMany` above stays. Do not check first with `findFirst`: it reads the whole table.
+
+The merge key also has the organization. The merger is on `globalThis` next to the buffer, because `shutdown.ts` can reach only that. `gato/modules/core.json` lists the `src/__tests__/instrumentation*` files one by one, so the new one goes there.
 
 ### Behaviors
 
@@ -385,7 +402,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T5. `authenticateApiKey` applies the limits
 
-**Branch:** `feat/api-limits-t5-authenticate` · Depends on: T1 · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/api-limits-t5-authenticate` · Depends on: T1 · Status: done · Who: senior · Estimate: 2 days
 
 Why: projects have endpoints that call `authenticateApiKey` by hand. When the function itself applies the limits, they are protected on the day of the upgrade. Spec D2, D3, D9, D10; C4, C5.
 
@@ -401,6 +418,13 @@ Seams:
 - `src/shared/lib/auth/client-address.ts` (new): `clientAddress(request: Request): string | null`, `getIP` from `better-auth/api` with `auth.options`, so sign-in and API trust the same proxies.
 - `src/features/api-keys/services/last-used.ts` (new): one `UPDATE` a minute per key and process, on `globalThis`, at most 10,000 keys.
 - `src/features/api-keys/env.ts`: `API_RATE_LIMIT_PER_MINUTE`, `boundedInteger({ min: 1, max: 100_000, fallback: 300 })`; the `transform` must return it too. In `gato/modules/api-keys.json` an optional variable with the example `300`, then `npm run gato -- generate`.
+
+Changed since the plan was written:
+
+- `isAddressBlocked(address)` also gives the seconds until the address is free, because T6 sends them in `Retry-After`: `Promise<number | null>` as `blockedAddressSeconds(address)`.
+- `last-used.ts` only decides: `claimLastUsedUpdate(apiKeyId): boolean`. The `UPDATE` and its warning stay in `authenticate-api-key.ts`, so the `allowed` entry in `mutation-gate.json` keeps its file.
+- Since T9b a limit of a route counts under `credential:api_key:<key id>:<module>:<name>`, and `checkApiKey` takes it as `{ module, limits }`. The default limit keeps its key.
+- `boundedInteger` must be exported from `packages/env/src/index.ts`.
 
 ### Behaviors
 
@@ -420,6 +444,7 @@ Limit 3 a minute unless stated, key `key-1` of `org-a`, address `203.0.113.7`.
 12. `API_RATE_LIMIT_PER_MINUTE=0`, `-1`, `1.5` or `abc` -> startup stops and names the variable. Blank -> `300`.
 13. Integration, `REDIS_URL` set: two copies of the module, limit 10, 40 parallel calls -> exactly 10 accepted. Redis stopped -> calls are still answered, and each copy counts alone.
 14. Integration: a key of A used up -> a key of B passes.
+15. A blocked address -> `checkApiKey` gives `retryAfterSeconds` between 1 and 60; with the clock 33 seconds after the first failure -> `27`.
 
 ### Mutations to kill
 
@@ -436,9 +461,48 @@ How to verify yourself: `npm run dev:local`, set `API_RATE_LIMIT_PER_MINUTE=3` i
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
+## T5b. Fixes from the review of T1 to T5
+
+**Branch:** `feat/api-limits-review-fixes` · Depends on: T4, T5 · Status: done · Who: senior · Estimate: 1 day
+
+Why: the review found three medium and seven low problems. This task fixes all but one: the retry of a failed write still follows at once (after launch).
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/call-log/buffer.ts`, `shutdown.ts`, `index.ts`; `src/shared/lib/rate-limit/shared-limiter.ts`, `memory-limiter.ts`; `src/features/api-keys/services/failed-calls.ts`, `last-used.ts`.
+- `src/shared/lib/call-log/delete-organization-calls.ts` (new): `deleteOrganizationCalls(organizationId: string): Promise<void>`, 5,000 rows a statement with `deleteInBatches`, no time limit. Called from `beforeDeleteOrganization` in `organizationHooks` of `src/shared/lib/auth/index.ts`, before a hook of the project or a module if there is one.
+- `CallLogBuffer` gets `held(): number`: the calls that are waiting, being written, or dropped and not reported yet.
+- `docs/self-hosting.md`: the nginx example sets `X-Forwarded-For` to `$remote_addr`, with one sentence that says why. `.env.example`: Redis is also for the API limits.
+
+### Behaviors
+
+1. 250 `add` while the first write (100 rows) hangs, then it ends -> the second `write` gets all 150 rows in one call. 10,000 rows held -> two writes in total: 100 and 9,900. (Replaces the batches of 100 behind T3 behavior 4.) Rows that wait when a write ends are written at once, also fewer than 100. With nothing being written, the 100th row or 1,000 ms still starts a write.
+2. `flush()` while a write hangs resolves only when the rows that waited at that moment are written too. `settled()` of a row that waits behind a hanging write resolves after its own write.
+3. `callLogSettled()` when the write never ends -> resolves after 2,000 ms, not earlier; the row stays held and is written when the database answers. When the write ends after 5 ms, it resolves then.
+4. Shutdown with 3 rows and a write that never ends -> after `timeoutMs` one line `[CALL LOG] Rows dropped` with `{ count: 3 }`. When all rows are written in time -> no line.
+5. A merged row with `count: 999` and a normal row, both lost -> `onDropped(1000)`. The same sum in `held()` and for rows refused by a full buffer. The cap still counts rows: 10,000.
+6. `onDropped` throws -> the next `add` is written, `flush()` resolves, no unhandled rejection.
+7. `getClient()` takes 300 ms and Redis answers at once, `waitMs: 100` -> the state from Redis, `onError` is not called. `getClient()` never resolves -> the memory answers after 2,000 ms and `onError` is called once. A client that does not answer within 100 ms -> memory, as before. Without `waitMs` nothing changes for sign-in.
+8. `memory-limiter`, the failure log and `lastUsedAt`: the system clock goes back one hour after a block -> the block still ends after at most 60 seconds, and the log line and the write come after their minute.
+9. Failed calls without an address: `countFailedCall(null, "invalid")` 3 times in a minute, then once after it -> two lines `[API] Calls without a valid key`, `{ address: null, reason: "invalid", count: 1 }` and `{ address: null, reason: "invalid", count: 3 }`. No counter is touched and the call is not blocked.
+10. Integration, `MULTI_ORG=true`: an owner deletes an organization with 12,001 rows through better-auth -> the rows go in 3 statements of at most 5,000 before the first member is deleted, no row of another organization goes, and the organization is gone. The batch delete fails -> the organization, its members and invitations are all still there.
+
+### Mutations to kill
+
+- Waiting rows written in pieces of 100 -> 1. The limit in `callLogSettled` removed -> 3.
+- `held` without the dropped rows, or rows counted instead of `count` -> 4, 5.
+- The `organizationId` filter or the batch limit removed, the hook called after the delete -> 10.
+- A shared counter for a missing address -> 9.
+
+Done when: behaviors pass. Tests of T1 to T5 change only where behaviors 1, 7, 8 and 9 replace the old rule.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
+
 ## T6. `apiKeyRoute`
 
-**Branch:** `feat/api-limits-t6-route` · Depends on: T3, T5, the tenant guard on `main` · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `feat/api-limits-t6-route` · Depends on: T3, T5, the tenant guard on `main` · Status: done · Who: senior · Estimate: 2.5 days
 
 Why: a handler should not have to remember five steps. One wrapper checks the module and the key, sets the organization scope and the headers, and records the call. Spec D10, D11; C2, C8, C12.
 
@@ -452,6 +516,7 @@ Seams:
   - `apiKeyRoute<P = Record<string, never>>(options: ApiKeyRouteOptions, handler: (input: ApiKeyRouteInput<P>) => Response | Promise<Response>): (request: Request, route?: { params: Promise<P> }) => Promise<Response>`.
   - It checks the policy names and the operation when it is created, and reads nothing else then.
 - `src/features/api-keys/services/rate-limit-headers.ts` (new): `rateLimitHeaders(quotas: readonly PolicyState[]): Record<string, string>`.
+- `CONTEXT_SOURCES` in `scripts/lib/architecture/organization-entrypoints.ts` also gets `checkApiKey`.
 - `src/app/api/v1/organization/route.ts`: `export const GET = apiKeyRoute({ module: "api-keys", scope: "organization:read", operation: "organization.read" }, …)`. The tenant guard's own wrapper in this file goes away.
 - `scripts/lib/architecture/module-entry-points.ts`: a method exported as `apiKeyRoute({ module: "<owner>", … }, …)`, imported from `@/features/api-keys/services/api-key-route`, is guarded. `module` must be a literal or a local constant equal to the owner, as for the other guards.
 - `scripts/lib/architecture/organization-entrypoints.ts` (tenant guard): the same call counts as running in the scope.
@@ -479,6 +544,10 @@ Limit 300. The record is what `recordCall` receives.
 15. Integration, property test: a random query string, header `x-test`, JSON body and key -> no column of the stored row contains any of them.
 16. Integration: keys of A and B call at the same time, 20 calls each -> 20 rows with A's organization and key, 20 with B's.
 17. Finder: `export const GET = apiKeyRoute({ module: "billing", … }, …)` in billing's route -> `[]`. With `module: "reports"`, with `apiKeyRoute` from another path, or with a computed `module` -> `["src/app/api/billing/route.ts#GET"]`. The tenant guard's finder -> `[]` for the first.
+18. The database fails during the key check -> `500`, `{"error":"internal"}`, `no-store`, no quota headers. The handler is not called and there is no record. One log line `[API] Key check failed` with `operation`, `correlationId` and the error. The answer does not contain the error's text.
+19. Two policies named `export` -> throws the text from "Messages" when the route is created.
+20. Every answer except the `404` of a disabled module has the header `x-correlation-id` with the id from the record: the caller's id when it is accepted, a new UUID when it is missing or refused (an API key sent as the id does not come back). A handler that sets `x-correlation-id` itself does not win.
+21. Finder: an entry point that calls `checkApiKey` and queries outside the organization scope is reported, as one that calls `authenticateApiKey` is.
 
 ### Mutations to kill
 
@@ -488,6 +557,7 @@ Limit 300. The record is what `recordCall` receives.
 - `Retry-After` missing for a blocked address -> 4.
 - The URL or a header value in the record -> 15.
 - The finder ignores the import path or the module name -> 17.
+- The key check outside the `try` -> 18. The header set before the handler's headers -> 20.
 
 Done when: behaviors pass, `npm run build` accepts the route types, and `e2e/production-bypass.spec.ts` is green.
 
@@ -495,9 +565,32 @@ How to verify yourself: `npm run dev:local`, call the endpoint with `curl -i`, t
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-security-review` skills.
 
+## T6b. Fixes from the review of `apiKeyRoute`
+
+**Branch:** `feat/api-limits-t6-route` · Depends on: T6 · Status: done · Who: senior · Estimate: 0.5 day
+
+Why: Prisma prints every argument in the message of a validation error, so a body or a key hash can reach the log. The logger must stop that for the whole app, not one route.
+
+Seams: the error redaction in `src/shared/lib/logger.ts` and `src/shared/lib/redaction/redact.ts` (errors inside objects and lists); `assertPolicyNames` in `api-key-route.ts`; `scripts/lib/architecture/module-entry-points.ts` and `organization-entrypoints.ts`.
+
+### Behaviors
+
+1. A `PrismaClientValidationError` (recognised by its `name`, so the logger does not import Prisma) with the message "Invalid `prisma.apiKey.findUnique()` invocation:\n\n{\n where: {\n keyHash: \"abc123\"\n }\n}\n\nUnknown argument `keyHash`." -> the logged message is "Invalid `prisma.apiKey.findUnique()` invocation: Unknown argument `keyHash`."; `abc123` is in neither the message nor the stack. The stack keeps its `at` lines. The same for an error in `cause`.
+2. Such an error whose message has another shape (a reason that is not a known sentence, or whose quoted name is not an identifier, because Prisma can print a value or a key of the body there) -> the message `Prisma validation error, details removed`.
+3. Every other error, also other Prisma errors -> unchanged.
+4. A policy with `max` of `0`, `-1`, `1.5`, `NaN` or `Infinity` -> `apiKeyRoute: policy "export" needs a whole number above 0 as max` when the route is created. `1` is accepted.
+5. Module finder: `apiKeyRoute({ module: "billing", ...shared }, …)` and `defineCommand({ module: "billing", ...shared })` -> reported, because the spread can replace `module`. With the spread before `module` -> `[]`.
+
+### Mutations to kill
+
+- The stack or `cause` left out -> 1. The shape check removed -> 2.
+- Only `NaN` or only `0` refused -> 4. The order of the spread ignored -> 5.
+
+Done when: behaviors pass.
+
 ## T7. A test for forgotten routes
 
-**Branch:** `feat/api-limits-t7-guard` · Depends on: T6 · Status: todo · Who: senior with junior pairing · Estimate: 1.5 days
+**Branch:** `feat/api-limits-t7-guard` · Depends on: T6 · Status: done · Who: senior with junior pairing · Estimate: 1.5 days
 
 Why: today a route without `authenticateApiKey` is public, and only convention stops it (ADR-43). A test names the file. Spec D10; C9.
 
@@ -505,7 +598,7 @@ Versions: none (integration branch).
 
 Seams:
 
-- `scripts/lib/architecture/api-key-routes.ts` (new): `findUnwrappedApiRoutes(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string>; apiKeysInstalled: boolean }): string[]`. It reads the syntax tree and gets no test files. Two rules: a file under `src/app/api/` must not import `authenticateApiKey` or `checkApiKey`; every method exported by a route under `src/app/api/v1/` must be an `apiKeyRoute` call. `operation` must be a string literal, so no caller's value can become an operation.
+- `scripts/lib/architecture/api-key-routes.ts` (new): `findUnwrappedApiRoutes(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string>; apiKeysInstalled: boolean }): string[]`. It reads the syntax tree and gets no test files. Two rules: a file under `src/app/api/` must not import `authenticateApiKey` or `checkApiKey` from the `api-keys` module; every method exported by a route under `src/app/api/v1/` must be an `apiKeyRoute` call. `operation` must be a string literal, so no caller's value can become an operation.
 - `src/__tests__/architecture/api-routes-use-the-wrapper.test.ts` (new; `gato/modules/core.json` already ships the folder and `scripts/**`).
 - `api-routes.project.json` in a project's root, optional: `{ "withoutApiKeyRoute": { "<path>#<METHOD>": "<reason>" } }`, like `command-events.project.json` of webhooks. Add the name to `OPTIONAL_COMPANION_FILES` in `scripts/lib/architecture/cited-paths.ts`.
 
@@ -518,12 +611,21 @@ Seams:
 5. An exception with a reason -> `[]`. Empty reason -> `api-routes.project.json: withoutApiKeyRoute["src/app/api/v1/x/route.ts#GET"] needs a reason`. No longer needed -> `api-routes.project.json: withoutApiKeyRoute["src/app/api/v1/x/route.ts#GET"] is stale. Remove the entry.`
 6. `apiKeysInstalled: false` -> `[]` for all of the above.
 7. `src/app/api/uploads/route.ts` (a session route outside `v1`) -> `[]`. The repository -> `[]`.
+8. A route group is not part of the address: `src/app/api/(public)/v1/x/route.ts` and `src/app/(site)/api/v1/x/route.ts` serve `/api/v1/x`, so both rules check them. The message and the exception key keep the real path of the file.
+9. An exception is for one method. It allows neither the import of the key check nor an `operation` that is not a literal.
+10. The import rule looks at where the name comes from: it counts only from a module path inside `src/features/api-keys/` (`@/` or relative). `import { checkApiKey } from "@/features/partners/keys"`, from `./keys` next to the route, or from an npm package -> `[]`.
+11. A parallel slot is not part of the address either. Next.js 16.5 serves `src/app/@s/api/v1/x/route.ts` and `src/app/api/@s/v1/x/route.ts` as `/api/v1/x`, so both rules check them, by their real path. Only a whole `@name` segment is a slot: `src/app/api/a@s/v1/x/route.ts` -> `[]`.
+12. A file in a `_private` folder is checked like any other, although Next.js does not serve it. No test.
+
+Known limits, not checked: dynamic segments that match `api` or `v1` (`src/app/api/[...path]/route.ts`), `src/pages/api`, `.js` and `.jsx` routes, rewrites, CommonJS exports, and a helper outside `api-keys` that re-exports the key check. The test catches a forgotten wrapper, not a deliberate way around it.
 
 ### Mutations to kill
 
 - Only the first method checked -> 2. Aliases ignored -> 3.
 - An exception accepted without a reason, or a stale one kept -> 5.
 - `apiKeysInstalled` ignored -> 6.
+- Route groups or slots kept in the address, or dropped from inside a segment -> 8, 11.
+- An exception that also silences the `operation` finding -> 9. The source of the import ignored -> 10.
 
 Done when: behaviors pass here and in the assembled project of the "Assemble" CI job.
 
@@ -533,7 +635,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## T8. Activity page and list columns
 
-**Branch:** `feat/api-limits-t8-activity` · Depends on: T2, T3, the tenant guard on `main` · Status: todo · Who: junior with senior pairing · Estimate: 3 days
+**Branch:** `feat/api-limits-t8-activity` · Depends on: T2, T3, the tenant guard on `main` · Status: done · Who: junior with senior pairing · Estimate: 3 days
 
 Why: this is what the customer sees: which key called what, when, and whether it hit its limit. Spec D7, D8, D12. The task creates its own rows, so it does not wait for T6.
 
@@ -583,9 +685,36 @@ How to verify yourself: `npm run dev:local`, insert a few rows with `npx prisma 
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task -- <files>`; the `gato-code-review` and `gato-ui-screenshots` skills.
 
+## T8b. Fixes from the review of the activity page
+
+**Branch:** `feat/api-limits-t8-activity` · Depends on: T8 · Status: done · Who: mid · Estimate: 0.5 day
+
+Why: the page where keys are revoked must work when the call log does not.
+
+Seams: `src/app/[locale]/(app)/api-keys/page.tsx`, `api-keys-manager.tsx`, `api-key-columns.tsx`, `api-key-activity.tsx`, `api-key-calls.tsx`, `outcome-filter.tsx`, `i18n/{en,pl}.json`, and `src/components/ui/data-table.tsx` (an optional accessible name). `usage: ApiKeyUsageById | null`.
+
+### Behaviors
+
+1. The sum of calls fails -> the key list is shown, every "Calls (24 h)" cell is `-` without a badge, and one line `[API] Call counts failed` is logged with the error's name only. A failure of the key list itself is still an error. An error of access (redirect, `notFound`) is never swallowed.
+2. The sum takes longer than 2,000 ms -> the list is shown with `-`, and the line of behavior 1 is logged with the name `TimeoutError`. A sum that fails later causes no second line and no unhandled rejection. A sum after 1,999 ms is shown.
+3. Sorting by calls with `usage: null` changes nothing and does not fail.
+4. No rows with a filter -> "No calls with this outcome." / "Brak wywołań z tym wynikiem."; without a filter the text stays.
+5. While a new filter loads, the list has `aria-busy="true"` and the filter stays usable; afterwards it has not.
+6. The table has the accessible name "Calls" / "Wywołania". The link of a key has the accessible name "Activity: CRM integration" / "Aktywność: CRM integration".
+
+7. Mutation gaps of T8: "Load older" pressed with the keyboard, and the last page arrives -> the time of the first new call has the focus; when the focus moved elsewhere before the answer, it stays there. No calls -> no Columns button. The Columns panel lists every column of the activity table by its name.
+
+### Mutations to kill
+
+- `catch` around the key list too, or around the access check -> 1. The time limit removed -> 2. The filter ignored in the empty text -> 4.
+
+Known gap, also in webhooks: focus is lost after the last "Load older" when the Time column is hidden (after launch).
+
+Done when: behaviors pass, with new screenshots of the changed states.
+
 ## T9. ADR, instructions, MCP spec
 
-**Branch:** `docs/api-limits-t9-adr` · Depends on: T4, T7, T8 · Status: todo · Who: junior with senior review · Estimate: 1.5 days
+**Branch:** `docs/api-limits-t9-adr` · Depends on: T4, T7, T8 · Status: done · Who: junior with senior review · Estimate: 1.5 days
 
 Why: people and agents follow these files. ADR-43 still says that rate limiting was rejected.
 
@@ -616,6 +745,26 @@ How to verify yourself: `npm run verify`.
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
+## T9b. A limit counts per module, and no filter that finds nothing
+
+**Branch:** `feat/api-key-limits` · Depends on: T6, T8 · Status: done
+
+Why: found while the public docs were written. The counter of a route's own limit is `<key>:<name>`, so two modules that both call their limit `export` use up each other's calls, with different numbers. And the activity page of a key offers "Change denied", which no call with an API key ever gets.
+
+Seams: `consumePolicies` in `src/features/api-keys/services/api-limits.ts` and its callers; `src/features/api-keys/components/outcome-filter.tsx`; ADR-112 and the endpoint section of the `gato-new-module` skill.
+
+### Behaviors
+
+1. Routes of modules `invoices` (`limits: [{ name: "export", max: 5 }]`) and `reports` (`limits: [{ name: "export", max: 2 }]`), one key: 2 calls to `reports` use up its limit, the third gets `429`; `invoices` still has 5 calls. The other way round too.
+2. Two routes of `invoices` with the same limit name share one count: 3 calls to the first and 2 to the second use up 5.
+3. The default limit stays one count for the whole key, over all modules.
+4. The headers do not change: the policy is still called `"export"`, without the module.
+5. The outcome filter of the activity page has every outcome except `mutation_denied`. `?outcome=mutation_denied` in the address is handled as before. The label stays, because a row can still show it.
+
+### Mutations to kill
+
+- The module is missing from the counter key -> 1. The module is part of the default counter -> 3. The module appears in a header -> 4.
+
 ## T10. Versions, load check, reviews, PR to `main`
 
 **Branch:** `chore/api-limits-t10-release` · Depends on: T1 to T9 · Status: todo · Who: senior · Estimate: 1 day
@@ -631,7 +780,7 @@ Seams: the manifests in "Versions". The PR description is the release note. In t
 1. `npm run gato -- generate` -> no diff; `npm run gato -- doctor --files` -> clean.
 2. A project of the previous release updated to the branch (`scripts/gato/ci/update-previous-release.sh`) -> `npm run verify` green. Then add a hand-written route that calls `authenticateApiKey` -> it answers `429` over the limit, and the T7 test names it.
 3. Load check on the production build with Redis, `DATABASE_POOL_MAX=10`: 10 keys of two organizations, 40 calls a second in total for 60 seconds (240 a minute per key, under the limit) -> no lost row, no `5xx`; median and 95th percentile are written in the PR next to the same run on `main`.
-4. The same with Redis stopped after 30 seconds -> no `5xx`; at most one slow call (about 100 ms) per 5 seconds and process.
+4. The same with Redis stopped after 30 seconds -> no `5xx`; at most one slow call (about 100 ms) per 5 seconds and process. (Measured on 2026-12-23: 8 to 15 slow calls of 110 to 230 ms per 5 seconds at 40 calls a second. Accepted and written in ADR-112.)
 5. 1,000 calls in a few seconds with one key and the limit 300 -> 300 rows `ok`, at most 2 rows `rate_limited` a minute per process, and the sum of `count` is 1,000 (all calls in one window).
 6. The `gato-security-review` skill on the whole branch -> no open finding of severity high or critical.
 
@@ -685,16 +834,17 @@ Done when: the pages are merged. How to verify yourself: follow the page in a ne
 
 ## Versions
 
-One bump, in T10. Numbers are from `c61cc6b5`; take the next free ones after webhooks and the tenant guard.
+One bump, in T10, on top of `feat/external-services`.
 
-| Package or module                     | From          | To         | Why                                                                               |
-| ------------------------------------- | ------------- | ---------- | --------------------------------------------------------------------------------- |
-| core                                  | 0.79.3        | next minor | limiter, call log and its table, shared components, one architecture test         |
-| `api-keys`                            | 0.9.1         | next minor | limits, `apiKeyRoute`, the activity page, `requiresCore` = the core version above |
-| `webhooks`                            | not on `main` | next patch | imports from shared code (T2), `requiresCore` = the core version above            |
-| `@gatojs/env`                         | 0.8.0         | next minor | `CALL_LOG_RETENTION_DAYS`                                                         |
-| `gatoFormat`                          | 23            | unchanged  | no generated file, region or state field changes shape                            |
-| `gato-cli`, `create-gato-app`, `jobs` | -             | unchanged  | no change expected                                                                |
+| Package or module             | From           | To        | `requiresCore` | Why                                                                      |
+| ----------------------------- | -------------- | --------- | -------------- | ------------------------------------------------------------------------ |
+| core                          | 0.82.0         | 0.83.0    | -              | limiter, call log and its table, shared components, an architecture test |
+| `api-keys`                    | 0.9.3          | 0.10.0    | `>=0.83.0`     | limits, `apiKeyRoute`, the activity page                                 |
+| `webhooks`                    | 0.1.1          | 0.1.2     | `>=0.83.0`     | imports from shared code (T2)                                            |
+| `@gatojs/env`                 | 0.9.0          | 0.10.0    | -              | `CALL_LOG_RETENTION_DAYS`, the export `boundedInteger`                   |
+| other modules                 | -              | unchanged | unchanged      | no shipped file changed                                                  |
+| `gatoFormat`                  | 24             | unchanged | -              | no generated file, region or state field changes shape                   |
+| `gato-cli`, `create-gato-app` | 0.40.0, 0.6.13 | unchanged | -              | no change in these packages                                              |
 
 ## Not verified
 

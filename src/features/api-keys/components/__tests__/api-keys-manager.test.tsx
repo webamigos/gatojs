@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,6 +27,9 @@ const {
 
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock("../../services/commands/api-key-commands", () => ({
   createApiKeyCommand: mockCreate,
@@ -103,7 +107,7 @@ function renderManager(keys: ApiKeyRow[] = [], serviceMode = false) {
         organizationId="org-7"
         organizationName="Acme Sp. z o.o."
       >
-        <ApiKeysManager keys={keys} impersonating={false} />
+        <ApiKeysManager keys={keys} usage={{}} impersonating={false} />
       </ServiceModeProvider>
     </TestIntlProvider>,
   );
@@ -728,6 +732,7 @@ describe("ApiKeysManager", () => {
             <TimezoneProvider timezone="Europe/Warsaw">
               <ApiKeysManager
                 keys={[makeKey({ lastUsedAt: USED_AT })]}
+                usage={{}}
                 impersonating={false}
               />
             </TimezoneProvider>
@@ -827,6 +832,7 @@ it("lists the translated column names in the Columns panel", async () => {
     "Klucz",
     "Zakresy",
     "Ostatnie użycie",
+    "Wywołania (24 h)",
     "Status",
     "Autor",
   ]);

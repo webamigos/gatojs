@@ -147,6 +147,7 @@ export function DataTablePagination({
 }
 
 interface DataTableProps<TData> {
+  "aria-label"?: string;
   columns: ColumnDef<TData>[];
   data: TData[];
   getRowId?: (row: TData) => string;
@@ -187,6 +188,7 @@ function resolveRowActivation<TData>(
 }
 
 export function DataTable<TData>({
+  "aria-label": ariaLabel,
   columns,
   data,
   getRowId,
@@ -286,7 +288,7 @@ export function DataTable<TData>({
         </div>
       )}
       <div className="overflow-x-auto">
-        <Table>
+        <Table aria-label={ariaLabel}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
