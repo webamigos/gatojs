@@ -147,6 +147,23 @@ describe("externalServiceEnvSchema: a half-configured service", () => {
   );
 });
 
+describe("externalServiceEnvSchema: a URL and a previous secret only", () => {
+  it("gives exactly the half-configured issue", () => {
+    expect(
+      issuesOf({
+        REPORTS_SERVICE_URL: BASE_URL,
+        REPORTS_SERVICE_PREVIOUS_SECRET: SECRET_B,
+      }),
+    ).toEqual([
+      {
+        name: "REPORTS_SERVICE_URL",
+        message:
+          "REPORTS service is half-configured: REPORTS_SERVICE_URL, REPORTS_SERVICE_SECRET must all be set or all be omitted (missing: REPORTS_SERVICE_SECRET)",
+      },
+    ]);
+  });
+});
+
 describe("externalServiceEnvSchema: the base URL", () => {
   it.each([
     "http://localhost:8000",
@@ -176,6 +193,8 @@ describe("externalServiceEnvSchema: the base URL", () => {
     ["a password only", withUserInfo(":pw")],
     ["a query", "http://reports?x=1"],
     ["a fragment", "http://reports#x"],
+    ["a bare trailing question mark", "http://reports?"],
+    ["a bare trailing hash", "http://reports#"],
   ])("a URL with %s is refused", (_part, url) => {
     expect(
       issuesOf({ REPORTS_SERVICE_URL: url, REPORTS_SERVICE_SECRET: SECRET_A }),
@@ -416,6 +435,13 @@ describe("externalServiceEnvSchema: the service name", () => {
       "external service name must be upper snake case: REPORTS V2",
     ],
     ["", "external service name must be upper snake case: "],
+    ["_REPORTS", "external service name must be upper snake case: _REPORTS"],
+    ["REPORTS_", "external service name must be upper snake case: REPORTS_"],
+    [
+      "REPORTS__X",
+      "external service name must be upper snake case: REPORTS__X",
+    ],
+    ["1REPORTS", "external service name must be upper snake case: 1REPORTS"],
   ])("%j throws", (name, message) => {
     expect(() => externalServiceEnvSchema(name)).toThrow(new Error(message));
   });
@@ -488,6 +514,41 @@ describe("readExternalServiceEnv", () => {
       ).toBeNull();
     },
   );
+
+  it("only the URL set gives null", () => {
+    expect(
+      readExternalServiceEnv("REPORTS", { REPORTS_SERVICE_URL: BASE_URL }),
+    ).toBeNull();
+  });
+
+  it("only the secret set gives null", () => {
+    expect(
+      readExternalServiceEnv("REPORTS", { REPORTS_SERVICE_SECRET: SECRET_A }),
+    ).toBeNull();
+  });
+
+  it("the URL is returned without surrounding spaces", () => {
+    expect(
+      readExternalServiceEnv("REPORTS", {
+        REPORTS_SERVICE_URL: "  http://reports:8000/api  ",
+        REPORTS_SERVICE_SECRET: SECRET_A,
+      }),
+    ).toStrictEqual({ url: "http://reports:8000/api", secret: SECRET_A });
+  });
+
+  it.each([
+    ["reports", "external service name must be upper snake case: reports"],
+    ["", "external service name must be upper snake case: "],
+    ["_REPORTS", "external service name must be upper snake case: _REPORTS"],
+    ["REPORTS_", "external service name must be upper snake case: REPORTS_"],
+    [
+      "REPORTS__X",
+      "external service name must be upper snake case: REPORTS__X",
+    ],
+    ["1REPORTS", "external service name must be upper snake case: 1REPORTS"],
+  ])("the name %j throws", (name, message) => {
+    expect(() => readExternalServiceEnv(name, {})).toThrow(new Error(message));
+  });
 
   it("each service reads only its own variables", () => {
     const source = {
