@@ -141,6 +141,26 @@ describe("a file that cannot reach authPrisma", () => {
       'import { authPrisma } from "./fake-client";',
     ],
     [
+      "the same names from another module",
+      'import { authPrisma, prisma } from "./fake-client";',
+    ],
+    [
+      "a re-export of the same names from another module",
+      'export { authPrisma, prisma } from "./fake-client";',
+    ],
+    [
+      "an export of its own authPrisma",
+      'import { prisma } from "@/shared/lib/prisma";\nconst authPrisma = wrap(prisma);\nexport { authPrisma };',
+    ],
+    [
+      "a re-export of the guarded client",
+      'export { prisma } from "@/shared/lib/prisma";',
+    ],
+    [
+      "a type re-export",
+      'export type { authPrisma } from "@/shared/lib/prisma";',
+    ],
+    [
       "a comment and a string",
       '// import { authPrisma } from "@/shared/lib/prisma";\nexport const b = "authPrisma";',
     ],

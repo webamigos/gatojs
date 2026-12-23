@@ -720,6 +720,23 @@ describe("the ways to reach a service", () => {
       UNSCOPED_BODY,
       "}",
     ),
+    "src/features/x/anonymous.ts": lines(
+      IMPORTS,
+      'function label() { return "things"; }',
+      "export default async function () {",
+      UNSCOPED_BODY,
+      "}",
+    ),
+    "src/features/x/things.ts": lines(
+      IMPORTS,
+      'export * as service from "./services/service";',
+      'export const label = "things";',
+      "export const things = {",
+      "  list: async () => {",
+      UNSCOPED_BODY,
+      "  },",
+      "};",
+    ),
     "src/features/x/overloaded.ts": lines(
       IMPORTS,
       "export function listThings(): Promise<Response>;",
@@ -750,6 +767,18 @@ describe("the ways to reach a service", () => {
     [
       "a default export",
       'import listThings from "./default";\nexport async function list() { return listThings(); }',
+    ],
+    [
+      "a default export without a name, after another function",
+      'import listThings from "./anonymous";\nexport async function list() { return listThings(); }',
+    ],
+    [
+      "an object of functions",
+      'import { things } from "./things";\nexport async function list() { return things.list(); }',
+    ],
+    [
+      "a default value of a parameter",
+      'import { listThings } from "./services/service";\nexport async function list({ load = listThings }: Options) { return load(); }',
     ],
     [
       "an overloaded function",
@@ -796,6 +825,14 @@ describe("the ways to reach a service", () => {
       'import { listThings } from "./services/service";\nexport async function list(row: Row) { return { listThings: row.listThings }; }',
     ],
     [
+      "a destructured property with the name of the import",
+      'import { listThings } from "./services/service";\nexport async function list(row: Row) { const { listThings: count } = row; return count; }',
+    ],
+    [
+      "a constant next to a namespace export",
+      'import { label } from "./things";\nexport async function list() { return label; }',
+    ],
+    [
       "a type of the import",
       'import { listThings } from "./services/service";\nexport async function list() { const rows: Awaited<ReturnType<typeof listThings>> | null = null; return rows; }',
     ],
@@ -828,6 +865,7 @@ describe("the ways to reach a service", () => {
           IMPORT_COMMAND,
           "export async function list() {",
           "  logger.info(runCommand.name, { runInRequestOrganization });",
+          "  logger.info(runCommand);",
           UNSCOPED_BODY,
           "}",
         ),

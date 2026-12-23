@@ -120,6 +120,26 @@ describe("raw SQL and withoutTenantScope", () => {
     );
   });
 
+  it.each([
+    [
+      "an exit imported from the file that defines it",
+      'import { withoutTenantScope } from "@/shared/lib/tenant-scope/tenant-scope-extension";',
+      'return withoutTenantScope("x", () => tx.$queryRaw`SELECT 1`);',
+    ],
+    [
+      "an exit, as the context of the scope that starts there",
+      'import { runInRequestOrganization, withoutTenantScope } from "@/shared/lib/tenant-scope";',
+      'return withoutTenantScope("x", async () => runInRequestOrganization(first(await tx.$queryRaw`SELECT 1`), () => tx.x.count()));',
+    ],
+    [
+      "an exit, as the organization to lock",
+      'import { lockForOrganization, withoutTenantScope } from "@/shared/lib/tenant-scope";',
+      'return withoutTenantScope("x", async () => lockForOrganization(tx, first(await tx.$queryRaw`SELECT 1`), "x"));',
+    ],
+  ])("inside %s, passes", (_name, imports, statement) => {
+    expect(check({ [FILE]: lines(imports, onLine3(statement)) })).toEqual([]);
+  });
+
   it("after the exit is reported", () => {
     expect(
       check({
