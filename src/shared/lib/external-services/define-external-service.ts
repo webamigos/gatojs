@@ -2,6 +2,7 @@ import "server-only";
 import type { ExternalServiceEnv } from "@gatojs/env";
 import type { z } from "zod";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import { assertServiceLimits, type ServiceLimits } from "./call-limits";
 import {
   callerContext,
@@ -39,11 +40,15 @@ function assertValidId(id: string): void {
   }
 }
 
-function assertCallerFitsJob({ organizationId }: ServiceCaller): void {
+function assertCallerFitsScope({ organizationId }: ServiceCaller): void {
   const jobOrganizationId = currentOrganizationScope();
-  if (jobOrganizationId !== undefined && organizationId !== jobOrganizationId) {
+  const expectedId = jobOrganizationId ?? currentRequestOrganization();
+
+  if (expectedId !== undefined && organizationId !== expectedId) {
+    const scope =
+      jobOrganizationId === undefined ? "the request" : "the running job";
     throw new ServiceRequestError(
-      "caller belongs to another organization than the running job",
+      `caller belongs to another organization than ${scope}`,
     );
   }
 }
@@ -76,7 +81,7 @@ export function defineExternalService(
   return {
     id,
     async call(caller, request) {
-      assertCallerFitsJob(caller);
+      assertCallerFitsScope(caller);
 
       return callService({
         definition,
