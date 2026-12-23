@@ -684,6 +684,21 @@ Not covered: creating an organization (`createOrganizationWithOwnerCommand`, als
 
 Mutations to kill: `runForOrganization` without the exit; with the caller's organization instead of its argument; `emitLogged` without the helper; `applySignupMembership` outside the helper.
 
+## T8c. Architecture checks read more import forms
+
+Found by the CodeRabbit review of #620. The checks in `scripts/lib/architecture/` missed one form and refused two correct ones.
+
+Files: `organization-entrypoints.ts`, `raw-sql.ts`, `source-imports.ts`; the test `integration-tests-state-the-tenant-guard-mode.test.ts`; the wrapper example in `.agents/skills/gato-new-module/SKILL.md`.
+
+### Behaviors
+
+1. A barrel with `export * as access from "@/shared/lib/auth/org-context"` and a route that calls `access.getOrgContext()` without a wrapper -> a finding. With `export type * as access from …` -> the barrel adds nothing to the walk.
+2. A route with `const { runInRequestOrganization } = await import("@/shared/lib/tenant-scope")`, also renamed (`{ runInRequestOrganization: run }`), that runs its work in it -> no finding. A value captured from an enclosing page is still not followed.
+3. `import * as tenantScope from "@/shared/lib/tenant-scope"` and raw SQL in `tenantScope.withoutTenantScope("reason", …)` or `tenantScope["withoutTenantScope"]("reason", …)` -> no finding. In `tenantScope.runInRequestOrganization(context, …)` inside that exit -> a finding. The same method name on an object that is not the module -> a finding.
+4. `const { "authPrisma": client } = await import("@/shared/lib/prisma")` and `const { ["authPrisma"]: client }` outside the allowed setup -> a finding. A computed key that cannot be read (`{ [name]: client }`) -> counts as the whole module, so a finding. `{ prisma: client }` -> no finding.
+5. A config replacement that states the mode only outside `default.security`, such as `{ default: {}, other: { requestTenantGuard: "error" } }` -> `statesMode: false`.
+6. The checks on the repository itself -> no finding.
+
 ## T9. gatojs-docs
 
 **Branch:** in `webamigos/gatojs-docs` · Depends on: T8 merged · Status: todo · Who: junior · Estimate: 0.5 day
