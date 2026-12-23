@@ -529,6 +529,7 @@ Seams:
 9. `/sign-in?method=magic-link&error=SECOND_FACTOR_REQUIRED` and `/sign-in?error=SECOND_FACTOR_REQUIRED&provider=google` -> `Sign in with your password and a code from your app.`; in `pl` `Zaloguj się hasłem i kodem z aplikacji.`
 10. The landing page for `ANNA`'s token -> that text and no "Continue" button; for `BASIA`'s -> as today.
 11. Setting off -> `/two-factor` answers 404.
+12. Sign-in opened with `/sign-in?client_id=c-1&scope=files%3Aread&ba_param=a&ba_param=b&sig=s-1` and a password that needs a code -> the code page gets the same query string, unchanged and in the same order, and it is still there when the code is accepted. The MCP module needs it: an AI app starts sign-in with a signed query, and losing one parameter breaks the connection.
 
 ### Mutations to kill
 
