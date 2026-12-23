@@ -101,19 +101,22 @@ async function sendOnce<R extends z.ZodType | null>(
   return readAnswer(call, answer);
 }
 
-function waitFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
+function waitFor(
+  ms: number,
+  signal = new AbortController().signal,
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
 
     const stopWaiting = () => {
       clearTimeout(timer);
-      reject(signal?.reason);
+      reject(signal.reason);
     };
     const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", stopWaiting);
+      signal.removeEventListener("abort", stopWaiting);
       resolve();
     }, ms);
-    signal?.addEventListener("abort", stopWaiting, { once: true });
+    signal.addEventListener("abort", stopWaiting, { once: true });
   });
 }
 

@@ -27,22 +27,17 @@ interface PreparedRequest {
   fixedHeaders: Record<string, string>;
 }
 
-function stringified(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    // WHY: the TypeError names the properties of the body, so it must not leave this function.
-    return undefined;
-  }
-}
-
 function jsonText(body: unknown): string {
-  const text = stringified(body);
-  if (text === undefined) {
-    throw new ServiceRequestError("the body cannot be sent as JSON");
+  try {
+    const text: string | undefined = JSON.stringify(body);
+    if (text !== undefined) {
+      return text;
+    }
+  } catch {
+    // WHY: the TypeError names the properties of the body, so it is replaced by the error below.
   }
 
-  return text;
+  throw new ServiceRequestError("the body cannot be sent as JSON");
 }
 
 function signingSecrets({

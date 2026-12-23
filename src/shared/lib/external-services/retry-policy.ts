@@ -5,8 +5,11 @@ import type { ServiceCallProblem } from "./observe";
 import type { ServiceRequest } from "./service-request";
 
 const RETRY_SCHEDULE_MS: readonly number[] = [200, 1_000];
-const REPEATED_STATUSES: readonly number[] = [429, 502, 503, 504];
-const REPEATED_PROBLEMS: readonly ServiceCallProblem[] = ["connect", "timeout"];
+const REPEATED_STATUSES: readonly (number | null)[] = [429, 502, 503, 504];
+const REPEATED_PROBLEMS: readonly (ServiceCallProblem | undefined)[] = [
+  "connect",
+  "timeout",
+];
 
 export interface FailedAttempt {
   status: number | null;
@@ -16,8 +19,7 @@ export interface FailedAttempt {
 
 function isWorthRepeating({ status, problem }: FailedAttempt): boolean {
   return (
-    (status !== null && REPEATED_STATUSES.includes(status)) ||
-    (problem !== undefined && REPEATED_PROBLEMS.includes(problem))
+    REPEATED_STATUSES.includes(status) || REPEATED_PROBLEMS.includes(problem)
   );
 }
 
@@ -44,11 +46,12 @@ export function waitBeforeRetryMs(input: {
     return null;
   }
 
-  const waitMs = retryDelayMs({
-    attempt,
-    schedule: RETRY_SCHEDULE_MS,
-    retryAfterSeconds: parseRetryAfter(failure.retryAfter, new Date()),
-  });
+  const waitMs =
+    retryDelayMs({
+      attempt,
+      schedule: RETRY_SCHEDULE_MS,
+      retryAfterSeconds: parseRetryAfter(failure.retryAfter, new Date()),
+    }) ?? Number.POSITIVE_INFINITY;
 
-  return waitMs !== null && waitMs < remainingMs ? waitMs : null;
+  return waitMs < remainingMs ? waitMs : null;
 }
