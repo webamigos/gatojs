@@ -434,6 +434,16 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 26. `src/shared/lib/external-services/index.ts` exports exactly `defineExternalService`, `ServiceCallError` and `ServiceRequestError` (runtime names).
 27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
 28. Inside `runInOrganizationScope(ORG-1, …)`, `callAsSystem("nightly cleanup", …)` -> `ServiceRequestError` `a job of an organization cannot call a service as the system`, nothing sent, no log line. In a system job (`runInJobScope` without an organization scope) -> sent.
+29. A schema whose transform or refinement throws (`BigInt("secret text")`), sync or async -> `core.external-bad-response`, one log line, and `secret text` in no error, `cause` or log.
+30. A write with `idempotencyKey: null` that fails with a refused connection, a timeout, `429`, `503` or `504` -> the same code as before, but `retryable: false`, so a job does not send it again. With a key, and for `GET`, `retryable` stays as in behaviors 7 and 8.
+31. `timeoutMs`, `attemptTimeoutMs` or `maxResponseBytes` of `0`, `-1`, `1.5`, `NaN` or `Infinity` in the declaration -> `ServiceRequestError` `timeoutMs must be a positive whole number` (with the name of the field) when declared. A call's `timeoutMs` -> the same error, nothing sent.
+32. A body that JSON cannot hold (a circular object, a `BigInt`, a function) -> `ServiceRequestError` `the body cannot be sent as JSON`, without a `cause` and without a property name of the body; nothing sent.
+33. `problem` in the log for a `2xx` answer that cannot be used: `not-json` for a body that is not JSON, `schema-mismatch` for one that does not match or whose transform throws. The issues of the schema are not logged, because they can quote the response.
+34. A `ServiceRequestError` in a job is final: `toProcessorError` -> `UnrecoverableError`, and the in-memory runtime makes one attempt. It is a mistake in the code, and a repeat cannot help.
+
+Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` means "never repeat this call") hold in jobs too; the "retries" column of the table in D7 is about calls that may be repeated.
+
+Left for later: when the tenant guard (`feat/tenant-guard`) is on `main`, `call` in a request also refuses a caller of another organization than the scope of the request.
 
 Decided while writing the tests:
 
