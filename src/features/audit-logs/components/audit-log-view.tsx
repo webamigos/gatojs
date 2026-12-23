@@ -230,12 +230,16 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
               onCommit={(value) => setFilter("entityId", value)}
             />
             {actors.length > 0 && (
-              <FilterField label={t("filter-user")} className="sm:w-[160px]">
+              <FilterField
+                label={t("filter-user")}
+                htmlFor="audit-log-user"
+                className="sm:w-[160px]"
+              >
                 <Select
                   value={filters.userId ?? FILTER_ALL}
                   onValueChange={(value) => setFilter("userId", value)}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="audit-log-user" className="w-full">
                     <span className="min-w-0 truncate">
                       {selectedActor?.name ?? t("all")}
                     </span>
