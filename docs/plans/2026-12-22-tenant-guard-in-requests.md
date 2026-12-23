@@ -417,11 +417,29 @@ Unit tests with a probe command, `failureMessage: "Probe failed"`, context organ
 8. The full integration suite in mode `"error"` -> zero failures. The spec measured 181 with the job rules.
 9. Only when webhooks is merged: a command that reads `webhookDelivery` of its organization with `include: { endpoint: true }` -> succeeds.
 
+Added after the review (2026-12-22, M1 and L1). `"warn"` must break nothing in an existing project (spec D10), so the two cases below are errors only in `"error"` mode. A missing key means `"warn"`; an unknown value means `"error"`.
+
+10. `withoutTenantScope("nightly report", () => runCommand(command))`, where the command queries without an organization filter. `"warn"` -> it runs as before T4: the caller's exit stays in force in its hooks, `run` and subscribers. `"error"` -> the command ends the exit and the query is refused.
+11. The scope is `org-a`, from an outer command or a page render, and the context of the command is `org-b`. `"warn"` -> the command runs in the scope of `org-b`, and `org-a` holds again after it. `"error"` -> refused. With the real `getOrgContext` the refusal comes from its member query, in the step `session`.
+12. In a job scope of another organization a command is refused in both modes, also when the job scope was opened inside an exit.
+13. `runInRequestOrganization` does not become lenient: a direct switch throws in both modes, and `withoutTenantScope(reason, () => runInRequestOrganization({ organizationId: "org-b" }, fn))` runs `fn` in `org-b` without the exit in both. Only the command path is lenient.
+14. When the guard refuses a query and the command fails, the logged error also has `command` and `step`, for example `{ err, command: "probe.outer", step: "hook:probe.my-hook" }`. The result for the user and the logs of other errors do not change. The error is recognized by its name `TenantScopeError`, because production can load two copies of the class. A refused subscriber does not fail the command; its line `Event subscriber failed` already names the subscriber and the module, and stays as it is.
+
+Behaviors 10 and 11 log a warning with `{ code: "TENANT_GUARD_WARNING", command, rule }`, once per process for each command and rule, also across module copies. An exit inside the scope of another organization gives only the first one. No warning in `"error"` mode, for a self command, or in the scope of the same organization.
+
+- `rule: "command-inside-exit"`: `[TENANT] Command called inside withoutTenantScope. With security.requestTenantGuard "error" the command ends this exit. Put withoutTenantScope(reason, …) around the query inside the command.`
+- `rule: "command-switches-organization"`: `[TENANT] Command runs for another organization than the scope around it. With security.requestTenantGuard "error" it is refused. Call it outside that scope, or inside withoutTenantScope(reason, …).`
+
 ### Mutations to kill
 
 - `runInRequestOrganization` removed -> behaviors 1, 4.
 - Hooks or event delivery left outside -> behavior 1.
 - The scope opened before the permission check, or also for self commands -> behaviors 2, 3.
+- The leniency of `"warn"` applied in `"error"` mode, or the caller's exit kept there -> behaviors 10, 11.
+- One of the two warnings dropped, or logged on every call -> behaviors 10, 11.
+- The leniency applied in a job scope -> behavior 12.
+- The leniency moved into `runInRequestOrganization` -> behavior 13.
+- `command` or `step` missing for a refused query, or added to other errors -> behavior 14.
 
 Done when: behaviors pass. If the full suite finds a site that T3 missed, decide as the spec does: filter when the organization is known, exit otherwise. Add it to T3's tables in this plan in the same PR.
 
