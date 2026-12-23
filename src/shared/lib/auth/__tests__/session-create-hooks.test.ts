@@ -19,7 +19,10 @@ const { mockPrisma, mockEnv, mockTrackServiceModeEntry } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 vi.mock("@/features/organizations/services/service-mode-entry", () => ({
   trackServiceModeEntry: mockTrackServiceModeEntry,
 }));

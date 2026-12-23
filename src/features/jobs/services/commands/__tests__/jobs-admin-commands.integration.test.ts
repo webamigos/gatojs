@@ -23,6 +23,9 @@ const { mockTrackAudit, mockGetAdminUserOrNull, mockGetOrgContext, prefix } =
     };
   });
 
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("next-intl/server", async () => {
   const { createJobsIntlMock } = await import("./jobs-intl-fixture");
   return createJobsIntlMock({
@@ -70,6 +73,7 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
 
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import type { JobEnvelope } from "@/shared/lib/jobs";
 import {
   createOrganization,
@@ -381,6 +385,21 @@ describe.skipIf(!redisUrl)(
             },
           },
         ]);
+      });
+
+      it("enqueues the system job and audits inside the request scope of the admin's organization", async () => {
+        const scopes: (string | undefined)[] = [];
+        mockTrackAudit.mockImplementation(async () => {
+          scopes.push(currentRequestOrganization());
+        });
+
+        const result = await runNowCommand({
+          scheduleId: "jobs.outbox-prune-daily",
+        });
+
+        expect(result).toMatchObject({ success: true, data: { job: PRUNE } });
+        expect(await outboxRows()).toHaveLength(1);
+        expect(scopes).toEqual([orgOne.id]);
       });
 
       it("refuses a schedule disabled in the project config and enqueues nothing", async () => {

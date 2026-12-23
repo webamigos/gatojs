@@ -100,6 +100,26 @@ describe("queryRow", () => {
       tone: "default",
     });
   });
+
+  it("shows a tenant-scope warning with its rule and not in the error tone", () => {
+    const row = queryRow(
+      entry(6, "tenant-scope", {
+        model: "Member",
+        operation: "findMany",
+        outcome: "warned",
+        reason: "outside-request-organization",
+      }),
+      [],
+    );
+
+    expect(row).toMatchObject({
+      seq: 6,
+      title: "Member.findMany",
+      badges: ["warned"],
+      detail: "outside-request-organization",
+      tone: "default",
+    });
+  });
 });
 
 describe("databaseRows", () => {
@@ -201,6 +221,19 @@ describe("refusalCount", () => {
         queryEntry(4, USER_BY_ID, 3),
       ]),
     ).toBe(2);
+  });
+
+  it("does not count warnings", () => {
+    expect(
+      refusalCount([
+        entry(1, "tenant-scope", {
+          model: "Member",
+          operation: "findMany",
+          outcome: "warned",
+          reason: "outside-request-organization",
+        }),
+      ]),
+    ).toBe(0);
   });
 
   it("is zero for no entries", () => {

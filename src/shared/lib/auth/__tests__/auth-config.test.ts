@@ -61,7 +61,10 @@ const { mockPrisma, mockEnv, mockSendEmail } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 vi.mock("@/shared/lib/mail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
   sendEmail: mockSendEmail,

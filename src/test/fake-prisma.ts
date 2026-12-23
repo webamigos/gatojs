@@ -72,6 +72,13 @@ function sameValue(left: unknown, right: unknown): boolean {
   return left === right;
 }
 
+function sortDirection(value: unknown): "asc" | "desc" {
+  if (value !== "asc" && value !== "desc") {
+    throw new Error(`fake-prisma: invalid sort direction ${String(value)}`);
+  }
+  return value;
+}
+
 function matchesScalar(value: unknown, condition: unknown): boolean {
   if (!isPlainObject(condition)) {
     return sameValue(value, condition);
@@ -193,10 +200,10 @@ export function createFakePrisma(initial: FakeTables) {
         const [[nestedKey, nestedDirection]] = Object.entries(direction);
         return {
           value: target[nestedKey],
-          direction: String(nestedDirection),
+          direction: sortDirection(nestedDirection),
         };
       }
-      return { value: row[key], direction: String(direction) };
+      return { value: row[key], direction: sortDirection(direction) };
     };
     return [...rows].sort((left, right) => {
       for (const order of orders as Record<string, unknown>[]) {
@@ -229,6 +236,9 @@ export function createFakePrisma(initial: FakeTables) {
     const shape = args.select ?? args.include;
     if (!shape) {
       return { ...row };
+    }
+    if (args.select && !Object.values(args.select).some(Boolean)) {
+      throw new Error(`fake-prisma: empty select on ${table}`);
     }
     const result: Row = args.select ? {} : { ...row };
     for (const [key, spec] of Object.entries(shape)) {

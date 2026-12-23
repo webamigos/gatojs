@@ -349,7 +349,7 @@ describe("inviteUserCommand", () => {
     const result = await inviteUserCommand(validInput);
 
     expect(mockPrisma.invitation.delete).toHaveBeenCalledWith({
-      where: { id: "inv-1" },
+      where: { id: "inv-1", organizationId: "org-1" },
     });
     expect(result.success).toBe(false);
     expect(mockCreateWelcomeUrl).not.toHaveBeenCalled();
@@ -648,7 +648,7 @@ describe("inviteUserCommand", () => {
         error: "Nie udało się zaprosić użytkownika",
       });
       expect(mockPrisma.invitation.delete).toHaveBeenCalledWith({
-        where: { id: "inv-1" },
+        where: { id: "inv-1", organizationId: "org-1" },
       });
       expect(emitted).toEqual([]);
       expect(mockTrackAudit).not.toHaveBeenCalled();

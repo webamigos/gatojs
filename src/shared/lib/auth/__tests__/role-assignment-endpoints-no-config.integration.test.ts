@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
-vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/modules.data.generated", async () => {
   const { roleAssignmentModules } =
     await import("./role-assignment-registry-mock");

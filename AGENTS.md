@@ -103,10 +103,16 @@ npx prisma migrate dev --name <name>     # new migration
 - **Queries on domain data always go through `getOrgContext()` and an `organizationId` filter.**
   `getOrgContext()` (`src/shared/lib/auth/org-context.ts`) returns `{ userId, organizationId, orgRole, userRole, serviceMode }`
   from the session and throws `NoOrganizationError` when the user has no active organization. Prisma does not filter
-  automatically: every domain query filters by `organizationId` explicitly. A runtime guard
-  (`src/shared/lib/tenant-scope/`) throws `TenantScopeError` on a query without an organization filter on a model
-  with `organizationId` (except `Member`/`Invitation`); a deliberate cross-organization read goes only through
-  `withoutTenantScope(reason, fn)`.
+  automatically: every domain query filters explicitly, or a runtime guard (`src/shared/lib/tenant-scope/`) throws
+  `TenantScopeError`. In a request's organization scope it also refuses another organization's id, also in nested reads
+  and writes and on `Member`/`Invitation`, and raw SQL (ADR-110). `runCommand` and `getOrgContext()` in a page set the scope.
+- **A route handler or hand-written server action (also one inside a page) sets the scope itself:** take the context
+  (`getOrgContext()`, `checkPermission(key)`, `null` = denied, or `context` of `authenticateApiKey()`), confirm service mode for a write, then do all the work
+  in one `runInRequestOrganization(context, async () => …)` from `@/shared/lib/tenant-scope`. A test finds a missing
+  wrapper, not a query on a branch outside it.
+- A deliberate cross-organization read and raw SQL go only in `withoutTenantScope(reason, fn)`; filter the SQL by
+  `organizationId` yourself. An organization job has no such exit.
+- `security.requestTenantGuard` in `src/gato.config.ts`: `"error"` refuses, `"warn"` (or no key) only logs the scope's rules.
 - Module pages are protected by `requireModuleAccess(key)` (`src/shared/lib/auth/require-module-access.ts`), which reads
   the module registry. Hiding a navigation entry is not protection.
 - A module's route handler or server action that doesn't call `requireModuleAccess` starts with `isModuleEnabled(key)`

@@ -35,10 +35,16 @@ export interface GatoOutbound {
   allowPrivateNetworks?: boolean;
 }
 
+export const REQUEST_TENANT_GUARD_MODES = ["warn", "error"] as const;
+
+export type RequestTenantGuardMode =
+  (typeof REQUEST_TENANT_GUARD_MODES)[number];
+
 export interface GatoSecurity {
   headers?: Record<string, string>;
   csp?: GatoCsp;
   outbound?: GatoOutbound;
+  requestTenantGuard?: RequestTenantGuardMode;
 }
 
 const HEADER_NAME_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -178,11 +184,29 @@ function allowedHostsProblems(allowedHosts: readonly string[]): string[] {
   );
 }
 
+function requestTenantGuardProblems(mode: string | undefined): string[] {
+  if (
+    mode === undefined ||
+    (REQUEST_TENANT_GUARD_MODES as readonly string[]).includes(mode)
+  ) {
+    return [];
+  }
+  return [`security.requestTenantGuard: must be "warn" or "error": ${mode}`];
+}
+
+export function requestTenantGuardOf(
+  config: GatoConfig,
+): RequestTenantGuardMode {
+  const mode = config.security?.requestTenantGuard;
+  return mode === undefined || mode === "warn" ? "warn" : "error";
+}
+
 export function securityProblems(config: GatoConfig): string[] {
   const security = config.security ?? {};
   return [
     ...headersProblems(security.headers ?? {}),
     ...(security.csp === undefined ? [] : cspProblems(security.csp)),
     ...allowedHostsProblems(security.outbound?.allowedHosts ?? []),
+    ...requestTenantGuardProblems(security.requestTenantGuard),
   ];
 }

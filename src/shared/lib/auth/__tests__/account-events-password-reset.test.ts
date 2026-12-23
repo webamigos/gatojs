@@ -29,7 +29,7 @@ vi.mock("@/server-registry.generated", () => ({
   signupHandlers: [],
 }));
 vi.mock("@/gato.config", () => ({ default: {} }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {}, authPrisma: {} }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/events/emit-event", () => ({ emitEvent }));
 

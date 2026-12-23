@@ -54,6 +54,7 @@ vi.mock("@/gato.config", () => ({
 }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { organization: { findFirst: async () => null } },
+  authPrisma: { organization: { findFirst: async () => null } },
 }));
 
 type VerificationHook = (

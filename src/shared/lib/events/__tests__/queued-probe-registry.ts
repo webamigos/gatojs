@@ -7,12 +7,19 @@ import type { JobRuntime } from "@/shared/lib/jobs/runtime";
 import type { AuditSink } from "@/shared/lib/audit";
 import type { JobScope } from "@/shared/lib/jobs/define-jobs";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import type { EventMap } from "../define-events";
 
 interface OutboxRow {
   organizationId: string | null;
   payload: { subject: string };
   transaction: string;
+}
+
+interface ObservedScope {
+  at: "enqueue" | "delivery";
+  scope: string | undefined;
 }
 
 export const jobsInstalled = fs.existsSync(
@@ -23,10 +30,12 @@ export const queuedProbe = {
   failAfterInsert: false,
   inserted: 0,
   delivered: [] as unknown[],
+  scopes: [] as ObservedScope[],
   reset(): void {
     queuedProbe.failAfterInsert = false;
     queuedProbe.inserted = 0;
     queuedProbe.delivered.length = 0;
+    queuedProbe.scopes.length = 0;
   },
 };
 
@@ -42,6 +51,10 @@ async function installedRuntime(): Promise<JobRuntime> {
 const probeRuntime: JobRuntime = {
   via: "outbox",
   async enqueue(entry, options) {
+    queuedProbe.scopes.push({
+      at: "enqueue",
+      scope: currentRequestOrganization(),
+    });
     const runtime = await installedRuntime();
     const result = await runtime.enqueue(entry, options);
     queuedProbe.inserted += 1;
@@ -65,6 +78,10 @@ export function queuedProbeRegistry(input: {
       id: `probe.plain-${event}`,
       run: (delivered: unknown) => {
         queuedProbe.delivered.push(delivered);
+        queuedProbe.scopes.push({
+          at: "delivery",
+          scope: currentRequestOrganization(),
+        });
       },
     },
     {
@@ -117,13 +134,15 @@ export function queuedProbeRegistry(input: {
 // WHY: raw SQL, because the jobOutbox model exists only with the jobs module; projects
 // without it still type-check these tests.
 export async function outboxRows(): Promise<OutboxRow[]> {
-  return prisma.$queryRawUnsafe<OutboxRow[]>(
-    `SELECT organization_id::text AS "organizationId",
-            envelope->'payload' AS "payload",
-            xmin::text AS "transaction"
-       FROM job_outbox
-      WHERE job = 'probe.record'
-      ORDER BY created_at`,
+  return withoutTenantScope("test: outbox rows of every organization", () =>
+    prisma.$queryRawUnsafe<OutboxRow[]>(
+      `SELECT organization_id::text AS "organizationId",
+              envelope->'payload' AS "payload",
+              xmin::text AS "transaction"
+         FROM job_outbox
+        WHERE job = 'probe.record'
+        ORDER BY created_at`,
+    ),
   );
 }
 

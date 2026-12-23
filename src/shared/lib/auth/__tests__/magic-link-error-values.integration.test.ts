@@ -13,7 +13,9 @@ const { envOverrides, issued } = vi.hoisted(() => ({
   issued: [] as string[],
 }));
 
-vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 vi.mock("@/server-registry.generated", async () => {
   const realEnv = (await import("@gatojs/env")).createEnv([]);

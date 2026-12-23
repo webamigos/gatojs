@@ -160,7 +160,9 @@ describe("lockForOrganization", () => {
       "currentOrganizationScope",
       "isTenantScoped",
       "lockForOrganization",
+      "runForOrganization",
       "runInOrganizationScope",
+      "runInRequestOrganization",
       "withoutTenantScope",
     ]);
   });

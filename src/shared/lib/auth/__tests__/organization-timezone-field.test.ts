@@ -8,7 +8,7 @@ vi.mock("@/env", () => ({
     MULTI_ORG: false,
   },
 }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {}, authPrisma: {} }));
 
 import { auth } from "../index";
 
