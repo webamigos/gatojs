@@ -11,8 +11,8 @@ function readRepoFile(relativePath: string): string {
   return readFileSync(path.join(repoRoot, relativePath), "utf8");
 }
 
-describe("devtools module Mail tab definition", () => {
-  it("declares one tab, devtools.mail, at priority 60 labelled Mail for the devtools.mail kind", () => {
+describe("devtools module tab definitions", () => {
+  it("declares the Mail tab at priority 60 and the Services tab at priority 70, each for its own kind", () => {
     expect(devtoolsTabs).toStrictEqual([
       {
         id: "devtools.mail",
@@ -21,16 +21,24 @@ describe("devtools module Mail tab definition", () => {
         kinds: ["devtools.mail"],
         component: expect.any(Function),
       },
+      {
+        id: "devtools.services",
+        priority: 70,
+        label: "Services",
+        kinds: ["devtools.service-call"],
+        component: expect.any(Function),
+      },
     ]);
   });
 
-  it("passes the dev console tab registry as the devtools module's tab", () => {
+  it("passes the dev console tab registry as the devtools module's tabs, Mail first", () => {
     const registry = createDevtoolsTabRegistry([
       { module: "devtools", value: devtoolsTabs },
     ]);
 
     expect(registry.map(({ module, id }) => [module, id])).toStrictEqual([
       ["devtools", "devtools.mail"],
+      ["devtools", "devtools.services"],
     ]);
   });
 
@@ -53,21 +61,38 @@ describe("devtools module Mail tab definition", () => {
     expect(typeof loaded.default).toBe("function");
   });
 
-  it("keeps the tab component a client component", () => {
-    expect(
-      readRepoFile("src/features/devtools/components/mail-tab.tsx"),
-    ).toMatch(/^(?:\/\/[^\n]*\n)*\s*["']use client["']/);
+  it("loads a component as the default export of the services tab", async () => {
+    const services = devtoolsTabs.find(({ id }) => id === "devtools.services");
+
+    const loaded = await services?.component();
+
+    expect(typeof loaded?.default).toBe("function");
   });
+
+  it.each(["mail-tab", "services-tab"])(
+    "keeps the component %s a client component",
+    (name) => {
+      expect(
+        readRepoFile(`src/features/devtools/components/${name}.tsx`),
+      ).toMatch(/^(?:\/\/[^\n]*\n)*\s*["']use client["']/);
+    },
+  );
 });
 
 describe("devtools extension points", () => {
-  it("lists the devtools.mail tab as experimental", () => {
+  it("lists the devtools.mail and devtools.services tabs as experimental", () => {
     const points = JSON.parse(
       readRepoFile("src/features/devtools/extension-points.json"),
     );
 
-    expect(Object.keys(points.devtoolsTabs)).toStrictEqual(["devtools.mail"]);
+    expect(Object.keys(points.devtoolsTabs)).toStrictEqual([
+      "devtools.mail",
+      "devtools.services",
+    ]);
     expect(points.devtoolsTabs["devtools.mail"].stability).toBe("experimental");
+    expect(points.devtoolsTabs["devtools.services"].stability).toBe(
+      "experimental",
+    );
   });
 });
 
@@ -99,5 +124,29 @@ describe("devtools i18n for the Mail tab", () => {
       "Treść ukryta: wiadomość zawiera tajny link",
     );
     expect(pl.mail.title).toBe("Poczta");
+  });
+});
+
+describe("devtools i18n for the Services tab", () => {
+  it("has the English texts", () => {
+    const en = JSON.parse(readRepoFile("src/features/devtools/i18n/en.json"));
+
+    expect(en.services).toMatchObject({
+      title: "Services",
+      empty: "No service calls in this request",
+      "system-call": "System call",
+      attempts: "Attempts",
+    });
+  });
+
+  it("has the Polish texts", () => {
+    const pl = JSON.parse(readRepoFile("src/features/devtools/i18n/pl.json"));
+
+    expect(pl.services).toMatchObject({
+      title: "Usługi",
+      empty: "Brak wywołań usług w tym żądaniu",
+      "system-call": "Wywołanie systemowe",
+      attempts: "Próby",
+    });
   });
 });
