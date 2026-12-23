@@ -729,7 +729,7 @@ describe("where the proof is written", () => {
     expect(response).not.toContain(linkValue.slice(ID_LENGTH + 1));
   });
 
-  it("invitation lists, single reads, the members query, events and audit rows stay free of it", async () => {
+  it("invitation lists, single reads, the members query, events and invitation rows stay free of it", async () => {
     const anna = await person({
       email: "anna@example.com",
       emailVerified: true,
@@ -788,13 +788,10 @@ describe("where the proof is written", () => {
       "users.invited",
       "users.invitation-canceled",
     ]);
-    const auditRows = await withoutTenantScope("test assertion", () =>
-      prisma.auditLog.findMany(),
-    );
     const invitationRows = await withoutTenantScope("test assertion", () =>
       prisma.invitation.findMany(),
     );
-    for (const written of [recordedEvents, auditRows, invitationRows]) {
+    for (const written of [recordedEvents, invitationRows]) {
       const text = JSON.stringify(written);
       expect(text).toContain(id);
       expect(text).not.toContain(proof);

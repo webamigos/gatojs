@@ -53,6 +53,41 @@ function countAllAuditRows(): Promise<number> {
   return withoutTenantScope("test assertion", () => prisma.auditLog.count());
 }
 
+function postAuth(
+  path: string,
+  body: unknown,
+  headers: Headers,
+): Promise<Response> {
+  return auth.handler(
+    new Request(`http://localhost:3000/api/auth${path}`, {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+        cookie: headers.get("cookie") ?? "",
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+async function inviteOverHttp(
+  email: string,
+): Promise<{ id: string; linkValue: string; proof: string }> {
+  mailCapture.clear();
+  const response = await postAuth(
+    "/organization/invite-member",
+    { email, role: "member", organizationId: world.orgA.id },
+    world.headersA,
+  );
+  expect(response.status).toBe(200);
+  const { id } = (await response.json()) as { id: string };
+  expect(mailCapture.sent).toHaveLength(1);
+  const { acceptUrl } = mailCapture.sent[0]?.props as { acceptUrl: string };
+  const linkValue = new URL(acceptUrl).pathname.split("/").at(-1) ?? "";
+  return { id, linkValue, proof: linkValue.slice(`${id}_`.length) };
+}
+
 beforeEach(async () => {
   await resetDatabase();
   const alice = await createUser({ email: "alice@a.example", role: "admin" });
@@ -331,6 +366,45 @@ describe("audit-logs rows from core organization events on real better-auth", ()
         userId: newUser.id,
       },
     ]);
+  });
+
+  it("inviting, accepting and canceling over HTTP write rows with the invitation id and without the proof of the link", async () => {
+    const anna = await createUser({ email: "anna@a.example" });
+    const annaSession = await createSession({
+      userId: anna.id,
+      activeOrganizationId: null,
+    });
+    const annaHeaders = await headersFor(annaSession.id);
+
+    const accepted = await inviteOverHttp("anna@a.example");
+    const acceptResponse = await postAuth(
+      "/organization/accept-invitation",
+      { invitationId: accepted.linkValue },
+      annaHeaders,
+    );
+    const canceled = await inviteOverHttp("eve@a.example");
+    const cancelResponse = await postAuth(
+      "/organization/cancel-invitation",
+      { invitationId: canceled.id },
+      world.headersA,
+    );
+
+    expect(acceptResponse.status).toBe(200);
+    expect(cancelResponse.status).toBe(200);
+    expect(accepted.proof).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(canceled.proof).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const rows = await withoutTenantScope("test assertion", () =>
+      prisma.auditLog.findMany({ orderBy: { createdAt: "asc" } }),
+    );
+    expect(rows.map(({ action, entityId }) => ({ action, entityId }))).toEqual([
+      { action: "member.invited", entityId: accepted.id },
+      { action: "invitation.accepted", entityId: accepted.id },
+      { action: "member.invited", entityId: canceled.id },
+      { action: "invitation.canceled", entityId: canceled.id },
+    ]);
+    const written = JSON.stringify(rows);
+    expect(written).not.toContain(accepted.proof);
+    expect(written).not.toContain(canceled.proof);
   });
 
   it("updating the role of an unknown member writes no row", async () => {
