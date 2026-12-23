@@ -34,6 +34,7 @@ const OPTIONAL_COMPANION_FILES = new Set([
   "mutation-gate.project.json",
   "mutation-gate.json",
   "src/gato.messages.ts",
+  "tenant-guard.project.json",
 ]);
 
 const CITING_FILES = ["AGENTS.md", "CLAUDE.md"];

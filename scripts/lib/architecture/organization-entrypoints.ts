@@ -38,12 +38,10 @@ const SCOPE_RUNNERS: ReadonlySet<string> = new Set([
   "runInRequestOrganization",
 ]);
 const APP_DIRECTORY = "src/app/";
-const FEATURES_DIRECTORY = "src/features/";
 // WHY: a hook of the better-auth setup opens a scope of its own, so reading the setup would let
 // every entry point that reads a session pass without a wrapper.
 const AUTH_SETUP = "src/shared/lib/auth/index.ts";
 const RUNNER_DIRECTORY = "src/shared/lib/";
-const INLINE_ACTION_DIRECTORIES = [FEATURES_DIRECTORY, APP_DIRECTORY];
 const MODULE_SUFFIXES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 const USE_SERVER = "use server";
 const NOT_FOLLOWED = null;
@@ -65,10 +63,6 @@ type UnitOf = (path: string) => SourceUnit | undefined;
 interface EntryPoint {
   name: string;
   start: (walk: Walk) => void;
-}
-
-function isUnder(directories: readonly string[], path: string): boolean {
-  return directories.some((directory) => path.startsWith(directory));
 }
 
 function readUnit(path: string, source: string): SourceUnit {
@@ -121,11 +115,11 @@ function unitReader(files: ReadonlyMap<string, string>): UnitOf {
 }
 
 function isInlineAction(node: ts.Node): boolean {
+  const { body } = node as ts.FunctionLikeDeclaration;
   return (
-    (ts.isFunctionDeclaration(node) || isFunctionValue(node)) &&
-    node.body !== undefined &&
-    ts.isBlock(node.body) &&
-    isUseServerDirective(node.body.statements[0])
+    body !== undefined &&
+    ts.isBlock(body) &&
+    isUseServerDirective(body.statements[0])
   );
 }
 
@@ -367,9 +361,6 @@ function inlineActionName(node: ts.Node): string {
 }
 
 function inlineEntryPoints(unit: SourceUnit): EntryPoint[] {
-  if (!isUnder(INLINE_ACTION_DIRECTORIES, unit.path)) {
-    return [];
-  }
   const actions: EntryPoint[] = [];
   const visit = (node: ts.Node) => {
     if (isInlineAction(node)) {
