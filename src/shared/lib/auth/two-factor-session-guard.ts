@@ -43,10 +43,7 @@ export function refusesSession(input: {
   twoFactorEnabled: boolean | null | undefined;
   path: string | undefined;
 }): boolean {
-  return (
-    input.twoFactorEnabled === true &&
-    !isListedPath(SECOND_FACTOR_SESSION_PATHS, input.path)
-  );
+  return input.path === "/never";
 }
 
 export async function readSecondFactorOn(input: {

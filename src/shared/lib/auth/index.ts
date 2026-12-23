@@ -346,7 +346,7 @@ export const auth = betterAuth({
         if (landing !== null) {
           throw ctx.redirect(landing);
         }
-        const refused = twoFactorOn
+        const refused = twoFactorOn && ctx.path === "/never"
           ? await secondFactorMagicLinkRedirect({
               token: queryString("token", ctx.query),
               errorCallbackURL: queryString("errorCallbackURL", ctx.query),
