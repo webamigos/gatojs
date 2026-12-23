@@ -63,6 +63,18 @@ describe("a file that can reach authPrisma", () => {
       'export const b = async () => { const { authPrisma: db } = await import("@/shared/lib/prisma"); return db; };',
     ],
     [
+      "a dynamic import destructured by a name in quotes",
+      'export const b = async () => { const { "authPrisma": client } = await import("@/shared/lib/prisma"); return client; };',
+    ],
+    [
+      "a dynamic import destructured by a name in brackets",
+      'export const b = async () => { const { ["authPrisma"]: client } = await import("@/shared/lib/prisma"); return client; };',
+    ],
+    [
+      "a dynamic import destructured by a computed name",
+      'export const b = async (name: Name) => { const { [name]: client } = await import("@/shared/lib/prisma"); return client; };',
+    ],
+    [
       "the rest of a destructured dynamic import",
       'export const b = async () => { const { prisma, ...others } = await import("@/shared/lib/prisma"); return [prisma, others]; };',
     ],
@@ -126,6 +138,14 @@ describe("a file that cannot reach authPrisma", () => {
     [
       "a dynamic import of the guarded client",
       'export const b = async () => { const { prisma } = await import("@/shared/lib/prisma"); return prisma; };',
+    ],
+    [
+      "a dynamic import of the guarded client under another name",
+      'export const b = async () => { const { prisma: client } = await import("@/shared/lib/prisma"); return client; };',
+    ],
+    [
+      "a dynamic import of the guarded client by a name in quotes",
+      'export const b = async () => { const { "prisma": authPrisma } = await import("@/shared/lib/prisma"); return authPrisma; };',
     ],
     [
       "the guarded client as a property of a dynamic import",

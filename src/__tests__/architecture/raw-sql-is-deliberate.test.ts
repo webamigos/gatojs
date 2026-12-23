@@ -250,6 +250,67 @@ describe("raw SQL and withoutTenantScope", () => {
   });
 });
 
+describe("raw SQL and an import of the whole tenant-scope module", () => {
+  const IMPORT_MODULE =
+    'import * as tenantScope from "@/shared/lib/tenant-scope";';
+  const reading = (imports: string, statement: string) => ({
+    [FILE]: lines(
+      imports,
+      "export async function read(tx: Tx, context: Context, helper: Helper) {",
+      `  ${statement}`,
+      "}",
+    ),
+  });
+
+  it.each([
+    [
+      "the exit as a property",
+      'return tenantScope.withoutTenantScope("x: lock", () => tx.$queryRaw`SELECT 1`);',
+    ],
+    [
+      "the exit in brackets",
+      'return tenantScope["withoutTenantScope"]("x: lock", () => tx.$queryRaw`SELECT 1`);',
+    ],
+  ])("inside %s passes", (_name, statement) => {
+    expect(check(reading(IMPORT_MODULE, statement))).toEqual([]);
+  });
+
+  it.each([
+    [
+      "runInRequestOrganization inside the exit",
+      IMPORT_MODULE,
+      'return tenantScope.withoutTenantScope("x", () => tenantScope.runInRequestOrganization(context, () => tx.$queryRaw`SELECT 1`));',
+    ],
+    [
+      "runInRequestOrganization inside an exit imported by name",
+      `${IMPORT_EXIT} ${IMPORT_MODULE}`,
+      'return withoutTenantScope("x", () => tenantScope.runInRequestOrganization(context, () => tx.$queryRaw`SELECT 1`));',
+    ],
+    [
+      "runForOrganization in brackets inside the exit",
+      IMPORT_MODULE,
+      'return tenantScope.withoutTenantScope("x", () => tenantScope["runForOrganization"]("b", "x: b", () => tx.$queryRaw`SELECT 1`));',
+    ],
+    [
+      "a method of the same name on another object",
+      IMPORT_MODULE,
+      'return helper.withoutTenantScope("x", () => tx.$queryRaw`SELECT 1`);',
+    ],
+    [
+      "a method of the same name on another module",
+      'import * as tenantScope from "@/features/x/services/tenant";',
+      'return tenantScope.withoutTenantScope("x", () => tx.$queryRaw`SELECT 1`);',
+    ],
+    [
+      "another function of the module",
+      IMPORT_MODULE,
+      'return tenantScope.isTenantScoped("x", () => tx.$queryRaw`SELECT 1`);',
+    ],
+  ])("in %s is reported", (_name, imports, statement) => {
+    expect(check(reading(imports, statement))).toEqual([LINE_3_REPORTED]);
+  });
+});
+
 describe("where raw SQL is allowed", () => {
   it.each([
     "src/features/jobs/outbox/relay.ts",

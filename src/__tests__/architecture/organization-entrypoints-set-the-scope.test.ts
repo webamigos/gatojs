@@ -794,6 +794,97 @@ describe("runForOrganization, which scopes only its callback", () => {
   });
 });
 
+describe("a barrel that exports a whole module under one name", () => {
+  const BARREL = "src/features/x/barrel.ts";
+  const ACCESS_ROUTE = lines(
+    'import { access } from "@/features/x/barrel";',
+    "export async function GET() {",
+    "  return Response.json(await access.getOrgContext());",
+    "}",
+  );
+
+  it("gives the route its context: without a wrapper it is reported", () => {
+    expect(
+      check({
+        [BARREL]: 'export * as access from "@/shared/lib/auth/org-context";',
+        [ROUTE]: ACCESS_ROUTE,
+      }),
+    ).toEqual([ROUTE_GET_REPORTED]);
+  });
+
+  it("adds nothing when it exports only the types", () => {
+    expect(
+      check({
+        [BARREL]:
+          'export type * as access from "@/shared/lib/auth/org-context";',
+        [ROUTE]: ACCESS_ROUTE,
+      }),
+    ).toEqual([]);
+  });
+
+  it("gives the route its wrapper", () => {
+    expect(
+      check({
+        [BARREL]: 'export * as scope from "@/shared/lib/tenant-scope";',
+        [ROUTE]: lines(
+          IMPORT_CONTEXT,
+          'import { scope } from "@/features/x/barrel";',
+          "export async function GET() {",
+          "  const context = await getOrgContext();",
+          "  return scope.runInRequestOrganization(context, async () => Response.json({}));",
+          "}",
+        ),
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("the wrapper from a destructured dynamic import", () => {
+  const route = (...body: string[]) =>
+    lines(
+      IMPORT_CONTEXT,
+      "export async function GET() {",
+      "  const context = await getOrgContext();",
+      ...body,
+      "}",
+    );
+
+  it.each([
+    [
+      "under its own name",
+      '  const { runInRequestOrganization } = await import("@/shared/lib/tenant-scope");',
+      "  return runInRequestOrganization(context, async () => Response.json({}));",
+    ],
+    [
+      "under another name",
+      '  const { runInRequestOrganization: run } = await import("@/shared/lib/tenant-scope");',
+      "  return run(context, async () => Response.json({}));",
+    ],
+  ])("%s passes", (_name, ...body) => {
+    expect(check({ [ROUTE]: route(...body) })).toEqual([]);
+  });
+
+  it.each([
+    [
+      "that is not called",
+      '  const { runInRequestOrganization } = await import("@/shared/lib/tenant-scope");',
+      "  return Response.json(context);",
+    ],
+    [
+      "next to another function that is called",
+      '  const { runInRequestOrganization, isTenantScoped } = await import("@/shared/lib/tenant-scope");',
+      '  return Response.json(isTenantScoped("Member"));',
+    ],
+    [
+      "of another module",
+      '  const { runInRequestOrganization } = await import("some-package");',
+      "  return runInRequestOrganization(context, async () => Response.json({}));",
+    ],
+  ])("%s is reported", (_name, ...body) => {
+    expect(check({ [ROUTE]: route(...body) })).toEqual([ROUTE_GET_REPORTED]);
+  });
+});
+
 describe("the ways to reach a service", () => {
   const files = (action: string, service = SERVICE) => ({
     [ACTIONS]: lines('"use server";', action),
@@ -1076,6 +1167,21 @@ describe("an inline server action", () => {
           "  async function loadOlder() {",
           '    "use server";',
           body,
+          "  }",
+          "  return <List loadOlder={loadOlder} />;",
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it("that uses a value the page has destructured passes: the read ran in the render", () => {
+    expect(
+      check({
+        [PAGE]: page(
+          "  const { organizationId } = await getOrgContext();",
+          "  async function loadOlder() {",
+          '    "use server";',
+          "    return organizationId;",
           "  }",
           "  return <List loadOlder={loadOlder} />;",
         ),

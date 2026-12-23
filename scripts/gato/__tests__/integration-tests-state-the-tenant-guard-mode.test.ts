@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const MOCK_CALLS = ["mock", "doMock"];
 const MODES = ["warn", "error"];
+const MODE_PATH = "default.security.requestTenantGuard";
 
 function moduleNameOf(argument: ts.Expression | undefined): string {
   if (argument === undefined) {
@@ -31,10 +32,20 @@ function replacesProjectConfig(node: ts.Node): node is ts.CallExpression {
   );
 }
 
+function propertyPath(node: ts.Node): string[] {
+  if (ts.isSourceFile(node)) {
+    return [];
+  }
+  const outer = propertyPath(node.parent);
+  return ts.isPropertyAssignment(node)
+    ? [...outer, node.name.getText()]
+    : outer;
+}
+
 function statesGuardMode(node: ts.Node): boolean {
   if (
     ts.isPropertyAssignment(node) &&
-    node.name.getText() === "requestTenantGuard" &&
+    propertyPath(node).join(".") === MODE_PATH &&
     ts.isStringLiteralLike(node.initializer) &&
     MODES.includes(node.initializer.text)
   ) {
@@ -111,6 +122,26 @@ describe("the check of a config replacement", () => {
       `const other = { requestTenantGuard: "error" };
        vi.mock("@/gato.config", () => ({ default: {} }));`,
       [{ statesMode: false }],
+    ],
+    [
+      "a mode stated next to the default export",
+      `vi.mock("@/gato.config", () => ({ default: {}, other: { requestTenantGuard: "error" } }));`,
+      [{ statesMode: false }],
+    ],
+    [
+      "a mode stated in security next to the default export",
+      `vi.mock("@/gato.config", () => ({ default: {}, security: { requestTenantGuard: "error" } }));`,
+      [{ statesMode: false }],
+    ],
+    [
+      "a mode stated in the default export, outside security",
+      `vi.mock("@/gato.config", () => ({ default: { requestTenantGuard: "error" } }));`,
+      [{ statesMode: false }],
+    ],
+    [
+      "a mode added to a shared object",
+      `vi.mock("@/gato.config", () => ({ default: Object.assign(settings, { security: { requestTenantGuard: "error" } }) }));`,
+      [{ statesMode: true }],
     ],
     [
       "a mode that does not exist",
