@@ -14,7 +14,11 @@ const RAW_METHODS: ReadonlySet<string> = new Set([
 const RAW_METHOD_TEXT = /\$(query|execute)Raw/;
 const TENANT_SCOPE_MODULE = "src/shared/lib/tenant-scope";
 const EXIT = "withoutTenantScope";
-const SCOPES = ["runInRequestOrganization", "runInOrganizationScope"];
+const SCOPES = [
+  "runInRequestOrganization",
+  "runInOrganizationScope",
+  "runForOrganization",
+];
 const DELIBERATE_DIRECTORIES = [
   "src/features/jobs/outbox/",
   `${TENANT_SCOPE_MODULE}/`,
@@ -37,7 +41,7 @@ function scopeRunning(node: ts.Node, names: ScopeNames): string | undefined {
   const { parent } = node;
   return ts.isCallExpression(parent) &&
     ts.isIdentifier(parent.expression) &&
-    parent.arguments[1] === node
+    parent.arguments.at(-1) === node
     ? names.get(parent.expression.text)
     : undefined;
 }

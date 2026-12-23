@@ -701,6 +701,99 @@ describe("a helper outside the features", () => {
   });
 });
 
+describe("runForOrganization, which scopes only its callback", () => {
+  const TENANT_SCOPE_FILES = {
+    "src/shared/lib/tenant-scope/index.ts": lines(
+      'export { runForOrganization } from "./run-for-organization";',
+      'export { runInRequestOrganization } from "./request-organization";',
+    ),
+    "src/shared/lib/tenant-scope/run-for-organization.ts": lines(
+      'import { runInRequestOrganization } from "./request-organization";',
+      "export async function runForOrganization(organizationId, reason, fn) {",
+      "  return runInRequestOrganization({ organizationId }, fn);",
+      "}",
+    ),
+  };
+  const IMPORT_FOR_ORGANIZATION =
+    'import { runForOrganization } from "@/shared/lib/tenant-scope";';
+  const FOR_ORGANIZATION =
+    '  await runForOrganization(invitation.organizationId, "x: announce", () => announce());';
+  const route = (imports: string, ...body: string[]) => ({
+    ...TENANT_SCOPE_FILES,
+    [ROUTE]: lines(
+      IMPORT_CONTEXT,
+      IMPORT_PRISMA,
+      imports,
+      "export async function GET() {",
+      "  const context = await getOrgContext();",
+      ...body,
+      "}",
+    ),
+  });
+
+  it.each([
+    ["the index", "@/shared/lib/tenant-scope"],
+    [
+      "the file that defines it",
+      "@/shared/lib/tenant-scope/run-for-organization",
+    ],
+  ])(
+    "is no scope for an entry point that imports it from %s",
+    (_name, source) => {
+      expect(
+        check(
+          route(
+            `import { runForOrganization } from "${source}";`,
+            FOR_ORGANIZATION,
+            "  return Response.json(context.organizationId);",
+          ),
+        ),
+      ).toEqual([ROUTE_GET_REPORTED]);
+    },
+  );
+
+  it("does not report an entry point that also calls runInRequestOrganization", () => {
+    expect(
+      check(
+        route(
+          lines(IMPORT_FOR_ORGANIZATION, IMPORT_SCOPE),
+          FOR_ORGANIZATION,
+          "  return runInRequestOrganization(context, async () => Response.json({}));",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not report an entry point that also calls a command", () => {
+    expect(
+      check(
+        route(
+          lines(IMPORT_FOR_ORGANIZATION, IMPORT_COMMAND),
+          FOR_ORGANIZATION,
+          "  return Response.json(await runCommand(command, {}));",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("is told apart from a function of a feature with the same name", () => {
+    expect(
+      check({
+        ...route(
+          'import { runForOrganization } from "@/features/x/services/service";',
+          "  return runForOrganization(context, async () => Response.json({}));",
+        ),
+        [SERVICE]: lines(
+          IMPORT_SCOPE,
+          "export async function runForOrganization(context, fn) {",
+          "  return runInRequestOrganization(context, fn);",
+          "}",
+        ),
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("the ways to reach a service", () => {
   const files = (action: string, service = SERVICE) => ({
     [ACTIONS]: lines('"use server";', action),

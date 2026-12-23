@@ -2,10 +2,7 @@ import { emitEvent } from "@/shared/lib/events";
 import { MAX_STORED_ROLE_LENGTH } from "@/shared/lib/events/core-events";
 import { logger } from "@/shared/lib/logger";
 import type { prisma } from "@/shared/lib/prisma";
-import {
-  runInRequestOrganization,
-  withoutTenantScope,
-} from "@/shared/lib/tenant-scope";
+import { runForOrganization } from "@/shared/lib/tenant-scope";
 
 type TransactionClient = Parameters<
   Parameters<typeof prisma.$transaction>[0]
@@ -20,6 +17,9 @@ export interface RemovedMembership {
 
 type AfterCommit = () => Promise<void>;
 
+const REMOVED_MEMBERSHIP_REASON =
+  "users: a removed membership belongs to its own organization";
+
 function fitsTheEvent({ role }: RemovedMembership): boolean {
   return role.length <= MAX_STORED_ROLE_LENGTH;
 }
@@ -32,16 +32,6 @@ function logUnannounced(membership: RemovedMembership): void {
   });
 }
 
-function inOrganizationOfMembership<T>(
-  organizationId: string,
-  fn: () => Promise<T>,
-): Promise<T> {
-  return withoutTenantScope(
-    "users: a removed membership belongs to its own organization",
-    () => runInRequestOrganization({ organizationId }, fn),
-  );
-}
-
 export async function announceRemovedMemberships(
   tx: TransactionClient,
   memberships: readonly RemovedMembership[],
@@ -50,8 +40,9 @@ export async function announceRemovedMemberships(
   const deliveries: AfterCommit[] = [];
   for (const membership of memberships.filter(fitsTheEvent)) {
     const { id: memberId, organizationId, userId, role } = membership;
-    const { afterCommit } = await inOrganizationOfMembership(
+    const { afterCommit } = await runForOrganization(
       organizationId,
+      REMOVED_MEMBERSHIP_REASON,
       () =>
         emitEvent(
           { organizationId, actorUserId, serviceMode: false },
@@ -61,7 +52,11 @@ export async function announceRemovedMemberships(
         ),
     );
     deliveries.push(() =>
-      inOrganizationOfMembership(organizationId, afterCommit),
+      runForOrganization(
+        organizationId,
+        REMOVED_MEMBERSHIP_REASON,
+        afterCommit,
+      ),
     );
   }
   return async () => {

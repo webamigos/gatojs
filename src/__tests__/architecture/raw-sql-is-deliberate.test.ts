@@ -195,6 +195,47 @@ describe("raw SQL and withoutTenantScope", () => {
     },
   );
 
+  it("in the callback of runForOrganization, its last argument, is reported inside the exit, because that scope ends it", () => {
+    expect(
+      check({
+        [FILE]: lines(
+          'import { runForOrganization, withoutTenantScope } from "@/shared/lib/tenant-scope";',
+          "export async function read(tx: Tx, id: string) {",
+          '  return withoutTenantScope("x", () => runForOrganization(id, "x: b", () => tx.$queryRaw`SELECT 1`));',
+          "}",
+        ),
+      }),
+    ).toEqual([LINE_3_REPORTED]);
+  });
+
+  it.each([
+    [
+      "the organization id of runForOrganization inside the exit",
+      'return withoutTenantScope("x", async () => runForOrganization(first(await tx.$queryRaw`SELECT 1`), "x: b", () => tx.x.count()));',
+    ],
+    [
+      "the reason of runForOrganization inside the exit",
+      'return withoutTenantScope("x", async () => runForOrganization(id, first(await tx.$queryRaw`SELECT 1`), () => tx.x.count()));',
+    ],
+    [
+      "the exit itself, next to runForOrganization",
+      'return withoutTenantScope("x", async () => { await runForOrganization(id, "x: b", () => tx.x.count()); return tx.$queryRaw`SELECT 1`; });',
+    ],
+    [
+      "an exit opened in the callback of runForOrganization",
+      'return runForOrganization(id, "x: b", () => withoutTenantScope("x", () => tx.$queryRaw`SELECT 1`));',
+    ],
+  ])("in %s passes", (_name, statement) => {
+    expect(
+      check({
+        [FILE]: lines(
+          'import { runForOrganization, withoutTenantScope } from "@/shared/lib/tenant-scope";',
+          onLine3(statement),
+        ),
+      }),
+    ).toEqual([]);
+  });
+
   it("in an exit of the same name from another module is reported", () => {
     expect(
       check({
