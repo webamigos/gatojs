@@ -67,6 +67,7 @@ function memberOfOrganizationWithZone(
     role,
     organization: { timezone: organizationTimezone },
   });
+  existingOrganizationWithZone("org-1", organizationTimezone);
 }
 
 function existingOrganizationWithZone(
@@ -142,7 +143,7 @@ describe("getOrgContext: effective timezone of a member", () => {
     });
   });
 
-  it("reads the zone with the membership in one query, filtered by the active organization", async () => {
+  it("reads the membership and the zone in one query each, both of the active organization", async () => {
     const { getOrgContext } = await loadOrgContext();
     signIn({ userId: "u1", activeOrganizationId: "org-1" });
     memberOfOrganizationWithZone("owner", "Europe/Warsaw");
@@ -152,10 +153,13 @@ describe("getOrgContext: effective timezone of a member", () => {
     expect(mockMemberFindFirst).toHaveBeenCalledTimes(1);
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-1", userId: "u1" },
-      select: { role: true, organization: { select: { timezone: true } } },
+      select: { role: true },
     });
-    expect(mockOrganizationFindUnique).not.toHaveBeenCalled();
-    expect(mockOrganizationFindFirst).not.toHaveBeenCalled();
+    expect(mockOrganizationFindUnique).toHaveBeenCalledTimes(1);
+    expect(mockOrganizationFindUnique).toHaveBeenCalledWith({
+      where: { id: "org-1" },
+      select: { timezone: true },
+    });
   });
 });
 

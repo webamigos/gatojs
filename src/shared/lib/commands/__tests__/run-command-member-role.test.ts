@@ -100,6 +100,7 @@ beforeEach(() => {
   mockGetSession.mockReset();
   mockMemberFindFirst.mockReset();
   mockOrganizationFindUnique.mockReset();
+  mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
   runSpy.mockClear();
   intl.locale = "en";
 });

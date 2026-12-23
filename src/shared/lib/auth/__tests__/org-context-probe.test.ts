@@ -69,6 +69,7 @@ beforeEach(() => {
   mockGetSession.mockReset();
   mockMemberFindFirst.mockReset();
   mockOrganization.findUnique.mockReset();
+  mockOrganization.findUnique.mockResolvedValue({ timezone: "Europe/Warsaw" });
   mockRedirect.mockClear();
 });
 
@@ -191,13 +192,21 @@ describe("getOrgContext probe", () => {
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
 
-    expect(records).toHaveLength(1);
-    expect(records[0]?.data).toMatchObject({
-      outcome: "no-organization",
-      userId: "u1",
-      serviceMode: false,
-    });
-    expect(mockOrganization.findUnique).not.toHaveBeenCalled();
+    expect(records).toEqual([
+      {
+        kind: "context",
+        data: {
+          outcome: "no-organization",
+          userId: "u1",
+          organizationId: "org-other",
+          orgRole: null,
+          memberRole: null,
+          roleKnown: false,
+          userRole: "user",
+          serviceMode: false,
+        },
+      },
+    ]);
   });
 
   it("records no-organization and still throws for a superadmin entering a missing organization", async () => {

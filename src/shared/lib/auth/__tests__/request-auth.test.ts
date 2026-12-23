@@ -137,7 +137,7 @@ beforeEach(() => {
       organization: { timezone: "Europe/Warsaw" },
     }),
   );
-  mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
+  mockOrganizationFindUnique.mockResolvedValue({ timezone: "Europe/Warsaw" });
   storeSession(COOKIE_U1, { userId: "u-1", activeOrganizationId: "org-1" });
 });
 
@@ -447,7 +447,7 @@ describe("forgetRequestAuth", () => {
     expect(mockGetSession).toHaveBeenCalledTimes(2);
     expect(mockMemberFindFirst).toHaveBeenLastCalledWith({
       where: { organizationId: "org-2", userId: "u-1" },
-      select: { role: true, organization: { select: { timezone: true } } },
+      select: { role: true },
     });
   });
 
@@ -515,6 +515,7 @@ describe("service mode inside one request", () => {
       role: "superadmin",
     });
     mockMemberFindFirst.mockResolvedValue(null);
+    mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
 
     const [first, second] = await request(async () => [
       await getOrgContext(),
@@ -579,7 +580,6 @@ describe("rejections inside one request", () => {
     expect(outcomes[0]).toBeInstanceOf(NoOrganizationError);
     expect(outcomes[1]).toBeInstanceOf(NoOrganizationError);
     expect(mockMemberFindFirst).toHaveBeenCalledTimes(1);
-    expect(mockOrganizationFindUnique).not.toHaveBeenCalled();
   });
 
   it("without a session both calls redirect to sign-in and the session is read once", async () => {

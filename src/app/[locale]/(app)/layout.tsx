@@ -37,9 +37,19 @@ async function resolveOrgContext(locale: string): Promise<OrgContext> {
 
 export default async function AppLayout({ children, params }: AppLayoutProps) {
   const { locale } = await params;
-  const orgContext = await resolveOrgContext(locale);
-  const { user, impersonatedBy, expiresAt, impersonationReason } =
-    await getCurrentUserWithImpersonation();
+  const contextRead = resolveOrgContext(locale);
+  const userAndSwitcherRead = Promise.all([
+    getCurrentUserWithImpersonation(),
+    getSwitchableOrganizationsQuery(),
+  ]);
+  // WHY: all reads settle before one is awaited, so the redirect of the context wins over the
+  // result of the others and no rejection is left unhandled.
+  await Promise.allSettled([contextRead, userAndSwitcherRead]);
+  const orgContext = await contextRead;
+  const [
+    { user, impersonatedBy, expiresAt, impersonationReason },
+    switchableOrganizations,
+  ] = await userAndSwitcherRead;
   if (!user) {
     return redirect({ href: "/sign-in", locale });
   }
@@ -50,7 +60,6 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
     memberRole: orgContext.memberRole,
     multiOrg,
   };
-  const switchableOrganizations = await getSwitchableOrganizationsQuery();
   const activeOrganizationName =
     switchableOrganizations.find(
       (organization) => organization.id === orgContext.organizationId,

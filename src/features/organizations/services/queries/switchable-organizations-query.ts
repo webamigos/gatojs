@@ -1,18 +1,22 @@
 import "server-only";
 
-import { headers } from "next/headers";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { readAuthoritativeSession } from "@/shared/lib/auth/request-auth";
 import { toUserRole, USER_ROLES } from "@/shared/lib/auth/roles";
 import type { SwitchableOrganization } from "../../contracts/organization-switcher.types";
 
 const SWITCHER_REASON = "organizations: switcher list";
+const NAME_THEN_ID = [
+  { name: "asc" },
+  { id: "asc" },
+] satisfies Prisma.OrganizationOrderByWithRelationInput[];
 
 export async function getSwitchableOrganizationsQuery(): Promise<
   SwitchableOrganization[]
 > {
-  const { auth } = await import("@/shared/lib/auth");
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await readAuthoritativeSession();
   if (!session?.user) {
     return [];
   }
@@ -21,7 +25,7 @@ export async function getSwitchableOrganizationsQuery(): Promise<
   if (toUserRole(session.user.role) === USER_ROLES.SUPERADMIN) {
     const organizations = await withoutTenantScope(SWITCHER_REASON, () =>
       prisma.organization.findMany({
-        orderBy: { name: "asc" },
+        orderBy: NAME_THEN_ID,
         select: {
           id: true,
           name: true,
@@ -36,16 +40,12 @@ export async function getSwitchableOrganizationsQuery(): Promise<
     }));
   }
 
-  const memberships = await withoutTenantScope(SWITCHER_REASON, () =>
-    prisma.member.findMany({
-      where: { userId },
-      orderBy: { organization: { name: "asc" } },
-      select: { organization: { select: { id: true, name: true } } },
+  const organizations = await withoutTenantScope(SWITCHER_REASON, () =>
+    prisma.organization.findMany({
+      where: { members: { some: { userId } } },
+      orderBy: NAME_THEN_ID,
+      select: { id: true, name: true },
     }),
   );
-  return memberships.map(({ organization }) => ({
-    id: organization.id,
-    name: organization.name,
-    isMember: true,
-  }));
+  return organizations.map(({ id, name }) => ({ id, name, isMember: true }));
 }

@@ -142,6 +142,7 @@ function signIn(input: {
       ? null
       : { role: memberRole, organization: { timezone } },
   );
+  mockPrisma.organization.findUnique.mockResolvedValue({ timezone });
 }
 
 async function openPage(search = "") {

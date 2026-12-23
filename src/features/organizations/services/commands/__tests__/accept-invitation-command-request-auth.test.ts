@@ -55,7 +55,12 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("@/server-registry.generated", () => ({ gatoConfig: {} }));
 vi.mock("@/shared/lib/prisma", () => ({
-  prisma: { member: { findFirst: mockMemberFindFirst } },
+  prisma: {
+    member: { findFirst: mockMemberFindFirst },
+    organization: {
+      findUnique: vi.fn(async () => ({ timezone: "Europe/Warsaw" })),
+    },
+  },
 }));
 
 import { getOrgContext } from "@/shared/lib/auth/org-context";

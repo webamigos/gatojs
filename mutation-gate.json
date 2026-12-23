@@ -141,13 +141,6 @@
       "reason": "equivalent: adminRoles only uses impersonate-user (impersonate-admins), and the before hook already rejects an admin impersonating an admin and anyone impersonating a superadmin; superadmin has impersonate-admins"
     },
     {
-      "file": "src/features/organizations/services/queries/switchable-organizations-query.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{ select: { id: true, name: true } }",
-      "replacement": "{}",
-      "reason": "equivalent: the result is mapped explicitly to id and name, the selected fields do not affect behavior"
-    },
-    {
       "file": "src/features/api-keys/services/authenticate-api-key.ts",
       "mutator": "StringLiteral",
       "original": "\"Failed to update API key lastUsedAt\"",

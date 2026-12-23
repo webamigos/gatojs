@@ -150,6 +150,9 @@ beforeEach(() => {
       organization: { timezone: "Europe/Warsaw" },
     }),
   );
+  mockPrisma.organization.findUnique.mockResolvedValue({
+    timezone: "Europe/Warsaw",
+  });
   mockPrisma.user.findUnique.mockResolvedValue({
     id: TARGET_ID,
     email: "target@example.com",

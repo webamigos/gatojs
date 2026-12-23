@@ -92,6 +92,7 @@ beforeEach(() => {
   mockGetSession.mockReset();
   mockMemberFindFirst.mockReset();
   mockOrganizationFindUnique.mockReset();
+  mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
   mockLogger.warn.mockReset();
 });
 

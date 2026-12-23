@@ -26,7 +26,7 @@ The Web Amigos service must see and fix client data in each of its organizations
 ## Consequences
 
 - The rule of [ADR-07](07-domain-queries-filter-by-organization-id-from-get-org-context.md) and the isolation tests apply unchanged to a superadmin.
-- `getSwitchableOrganizationsQuery` reads the role for the list from the session cookie cache, so an account that lost the `superadmin` role still sees the names of all organizations for up to 5 minutes. Entering an organization is checked on fresh data.
+- `getSwitchableOrganizationsQuery` reads the role for the list from the database (since 2026-12-23, [ADR-109](109-the-session-and-the-organization-context-are-read-once-per-request.md)), so an account that lost the `superadmin` role stops seeing the names of all organizations at the next render. Entering an organization is checked on fresh data.
 
 ## Enforcement
 

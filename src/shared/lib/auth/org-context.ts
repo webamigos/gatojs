@@ -47,6 +47,16 @@ function effectiveTimezone(organizationTimezone: string | null): string {
   return resolveTimezone(organizationTimezone, gatoConfig.timezone);
 }
 
+async function findMemberRole(
+  organizationId: string,
+  userId: string,
+): Promise<{ role: string } | null> {
+  return prisma.member.findFirst({
+    where: { organizationId, userId },
+    select: { role: true },
+  });
+}
+
 async function findOrganizationTimezone(
   organizationId: string,
 ): Promise<{ timezone: string | null } | null> {
@@ -97,6 +107,12 @@ function refuseWithoutOrganization(
   return new NoOrganizationError();
 }
 
+const SERVICE_MODE_ROLE: ResolvedRole = {
+  base: ORG_ROLES.OWNER,
+  name: ORG_ROLES.OWNER,
+  known: true,
+};
+
 const warnedUnknownRoles = new Set<string>();
 
 function resolveStoredRole(stored: string): ResolvedRole {
@@ -127,58 +143,39 @@ const resolveOnce = cache(async (generation: symbol): Promise<OrgContext> => {
   if (!organizationId) {
     throw refuseWithoutOrganization(userId, null, userRole);
   }
-  const member = await prisma.member.findFirst({
-    where: { organizationId, userId },
-    select: { role: true, organization: { select: { timezone: true } } },
-  });
-  if (member) {
-    const resolved = resolveStoredRole(member.role);
-    recordContext("ok", {
-      userId,
-      organizationId,
-      orgRole: resolved.base,
-      memberRole: resolved.name,
-      roleKnown: resolved.known,
-      userRole,
-      serviceMode: false,
-    });
-    rememberRequestOrganization(generation, organizationId);
-    return {
-      userId,
-      organizationId,
-      orgRole: resolved.base,
-      memberRole: resolved.name,
-      userRole,
-      serviceMode: false,
-      impersonatedBy,
-      timezone: effectiveTimezone(member.organization.timezone),
-    };
-  }
-  if (userRole !== USER_ROLES.SUPERADMIN) {
+  const memberRead = findMemberRole(organizationId, userId);
+  const organizationRead = findOrganizationTimezone(organizationId);
+  // WHY: both reads settle before one is awaited, so a refusal of the user wins over a failed
+  // timezone read and no rejection is left unhandled.
+  await Promise.allSettled([memberRead, organizationRead]);
+  const member = await memberRead;
+  if (!member && userRole !== USER_ROLES.SUPERADMIN) {
     throw refuseWithoutOrganization(userId, organizationId, userRole);
   }
-  const enteredOrganization = await findOrganizationTimezone(organizationId);
-  if (enteredOrganization) {
-    recordContext("ok", {
-      userId,
-      organizationId,
-      orgRole: ORG_ROLES.OWNER,
-      memberRole: ORG_ROLES.OWNER,
-      roleKnown: true,
-      userRole,
-      serviceMode: true,
-    });
-    rememberRequestOrganization(generation, organizationId);
-    return {
-      userId,
-      organizationId,
-      orgRole: ORG_ROLES.OWNER,
-      memberRole: ORG_ROLES.OWNER,
-      userRole,
-      serviceMode: true,
-      impersonatedBy,
-      timezone: effectiveTimezone(enteredOrganization.timezone),
-    };
+  const organization = await organizationRead;
+  if (!organization) {
+    throw refuseWithoutOrganization(userId, organizationId, userRole);
   }
-  throw refuseWithoutOrganization(userId, organizationId, userRole);
+  const role = member ? resolveStoredRole(member.role) : SERVICE_MODE_ROLE;
+  const serviceMode = !member;
+  recordContext("ok", {
+    userId,
+    organizationId,
+    orgRole: role.base,
+    memberRole: role.name,
+    roleKnown: role.known,
+    userRole,
+    serviceMode,
+  });
+  rememberRequestOrganization(generation, organizationId);
+  return {
+    userId,
+    organizationId,
+    orgRole: role.base,
+    memberRole: role.name,
+    userRole,
+    serviceMode,
+    impersonatedBy,
+    timezone: effectiveTimezone(organization.timezone),
+  };
 });

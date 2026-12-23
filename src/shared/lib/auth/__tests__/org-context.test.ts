@@ -144,7 +144,7 @@ describe("getOrgContext", () => {
     });
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-2", userId: "u1" },
-      select: { role: true, organization: { select: { timezone: true } } },
+      select: { role: true },
     });
   });
 
@@ -162,7 +162,7 @@ describe("getOrgContext", () => {
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-1", userId: "u1" },
-      select: { role: true, organization: { select: { timezone: true } } },
+      select: { role: true },
     });
   });
 

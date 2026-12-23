@@ -281,8 +281,8 @@ describe("readCurrentState", () => {
     expect(state.strykerBreak).toBe(75);
     expect(
       Object.values(state.allowedPerFile).reduce((sum, n) => sum + n, 0),
-    ).toBe(56);
-    expect(Object.keys(state.allowedPerFile)).toHaveLength(25);
+    ).toBe(55);
+    expect(Object.keys(state.allowedPerFile)).toHaveLength(24);
   });
 
   it("reads the critical prefixes including the ratchet directory", () => {

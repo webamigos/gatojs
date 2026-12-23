@@ -204,20 +204,27 @@ describe("the organization of a page render", () => {
   it("does not cover the queries of getOrgContext for a member", async () => {
     await request(MEMBER_A, () => getOrgContext());
 
-    expect(scopesOfOwnQueries).toEqual([
-      ["session", undefined],
-      ["member", undefined],
-    ]);
+    expect(scopesOfOwnQueries).toHaveLength(3);
+    expect(scopesOfOwnQueries).toEqual(
+      expect.arrayContaining([
+        ["session", undefined],
+        ["member", undefined],
+        ["organization", undefined],
+      ]),
+    );
   });
 
   it("does not cover the queries of getOrgContext in service mode", async () => {
     await request(SERVICE_B, () => getOrgContext());
 
-    expect(scopesOfOwnQueries).toEqual([
-      ["session", undefined],
-      ["member", undefined],
-      ["organization", undefined],
-    ]);
+    expect(scopesOfOwnQueries).toHaveLength(3);
+    expect(scopesOfOwnQueries).toEqual(
+      expect.arrayContaining([
+        ["session", undefined],
+        ["member", undefined],
+        ["organization", undefined],
+      ]),
+    );
   });
 
   it("refuses a member count of another organization before it reaches the database", async () => {

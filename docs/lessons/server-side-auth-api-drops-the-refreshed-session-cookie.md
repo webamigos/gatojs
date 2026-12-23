@@ -21,3 +21,5 @@ A server action that calls a better-auth endpoint which changes the user or the 
 ## Applies to
 
 `src/features/*/services/commands/*` calling `auth.api.*` with side effects on the session; `src/shared/lib/auth/index.ts` (`session.cookieCache`).
+
+**2026-12-23:** the pages of the app shell no longer read the cookie cache: `getCurrentUser()` and the other shell readers read the database ([ADR-109](../adrs/109-the-session-and-the-organization-context-are-read-once-per-request.md)), so the sidebar and the header show the new name after `router.refresh()`. The rule still holds for the readers that use the cache: `/api/auth/get-session` (the client `useSession`), the accept-invitation page, and `/organization/*` endpoints.

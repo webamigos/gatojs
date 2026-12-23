@@ -23,7 +23,7 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     member: { findFirst: mockMemberFindFirst },
-    organization: { findUnique: vi.fn() },
+    organization: { findUnique: vi.fn(async () => ({ timezone: null })) },
   },
 }));
 vi.mock("@/gato.config", () => ({ default: {} }));

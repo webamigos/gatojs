@@ -109,7 +109,7 @@ beforeEach(() => {
   mockEnv.MULTI_ORG = false;
   mockGetSession.mockReset();
   mockOrganizationFindUnique.mockReset();
-  mockOrganizationFindUnique.mockResolvedValue(null);
+  mockOrganizationFindUnique.mockResolvedValue({ timezone: null });
   mockMemberFindFirst.mockReset();
   mockMemberFindFirst.mockImplementation(
     async (args: { where: { organizationId?: string; userId?: string } }) => {
