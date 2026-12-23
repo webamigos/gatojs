@@ -327,6 +327,8 @@ Seams, all in `src/shared/lib/external-services/`:
 14. The context never contains the email, name, role, `memberRole`, `userRole` or `timezone` of the `OrgContext`.
 15. Idempotency key `""`, 256 characters, `a b`, `a\nb` or `ą` -> `ServiceRequestError`; 1 and 255 visible ASCII characters -> accepted.
 
+Decided during the implementation: `callerContext` never forwards the `reason` of a `JobOrigin`, because `reason` belongs to system calls. A lone surrogate in a query value or key is refused with `ServiceRequestError`, like in a parameter. A template with a literal or encoded dot segment, an empty template, a parameter that is not a whole segment and a bare `?` or `#` are refused; a literal segment takes only the unencoded characters that RFC 3986 allows in a path, so any `%` is refused too. An `undefined` `organizationId` is refused like `null` and `""`.
+
 ### Mutations to kill
 
 - Any line of the canonical text removed, reordered or left out of the signature -> 1, 3. The body hashed as something other than UTF-8 -> 1. `encodeURIComponent` removed -> 5. Any refused value allowed -> 6, 7. `impersonatedBy: null` sent for a job -> 12. A length limit off by one -> 15.
