@@ -31,6 +31,7 @@
     "src/shared/lib/ids/",
     "src/shared/lib/outbound/",
     "src/shared/lib/signing/",
+    "src/shared/lib/external-services/",
     "src/features/webhooks/services/",
     "src/features/webhooks/contracts/webhook.schemas.ts",
     "src/features/webhooks/contracts/same-events.ts"
