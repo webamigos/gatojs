@@ -223,6 +223,8 @@ export async function callService<R extends z.ZodType | null>(
   call: ServiceCall<R>,
 ): Promise<ServiceResponse<R>> {
   const { definition, request, signal } = call;
+  // WHY: the caller can change its request object while the call is running.
+  const mayRepeatLater = isRepeatable(request);
   const startedAt = performance.now();
   const override = transportOverrideFor(definition.id);
   const env = override === undefined ? definition.env() : override.env;
@@ -240,7 +242,7 @@ export async function callService<R extends z.ZodType | null>(
 
   if (!ending.result.ok) {
     const { error } = ending.result;
-    throw isRepeatable(request) ? error : withoutRetry(error);
+    throw mayRepeatLater ? error : withoutRetry(error);
   }
 
   return ending.result.value;
