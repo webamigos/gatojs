@@ -9,12 +9,19 @@ function joinPresent(parts: readonly (string | null)[]): string {
   return parts.filter((part) => part !== null).join(" · ");
 }
 
+function labelled(label: string, id: string | null): string | null {
+  return id === null ? null : `${label}: ${id}`;
+}
+
 function ServiceRowView({ row }: { row: ServiceRow }): ReactNode {
   const t = useTranslations("devtools");
   const caller =
     row.organizationId === null
       ? t("services.system-call")
-      : joinPresent([row.organizationId, row.actorUserId]);
+      : joinPresent([
+          labelled(t("services.organization"), row.organizationId),
+          labelled(t("services.user"), row.actorUserId),
+        ]);
   return (
     <li className="space-y-1.5 rounded-lg border border-border bg-card p-2 text-card-foreground">
       <p className="text-sm font-medium break-words">
@@ -30,7 +37,7 @@ function ServiceRowView({ row }: { row: ServiceRow }): ReactNode {
         {t("services.attempts")}: {row.attempts} · {row.durationMs} ms
       </p>
       <p className="text-xs break-words text-muted-foreground">
-        {joinPresent([caller, row.requestId])}
+        {joinPresent([caller, labelled(t("services.request"), row.requestId)])}
       </p>
     </li>
   );
