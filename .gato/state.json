@@ -180,6 +180,7 @@
           "src/__tests__/instrumentation-auth-startup-checks.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
+          "src/__tests__/instrumentation-log-export.test.ts",
           "src/__tests__/instrumentation-mail-transports.test.ts",
           "src/__tests__/instrumentation-production.test.ts",
           "src/__tests__/instrumentation.test.ts",

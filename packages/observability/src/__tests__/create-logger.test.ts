@@ -20,7 +20,7 @@ import { createLogger } from "../index";
 
 const exporter = new InMemoryLogRecordExporter();
 const provider = new LoggerProvider({
-  processors: [new SimpleLogRecordProcessor(exporter)],
+  processors: [new SimpleLogRecordProcessor({ exporter })],
 });
 
 const ENDPOINT = "http://127.0.0.1:4318";
