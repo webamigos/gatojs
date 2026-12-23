@@ -20,7 +20,11 @@ afterEach(() => {
 
 describe("reports files on storage", () => {
   it("writes reports/2026/12/r.csv for o1 and reads it back as text/csv", async () => {
-    await writeReport({ organizationId: "o1" }, O1_REPORT, bytes("month,total\n12,40\n"));
+    await writeReport(
+      { organizationId: "o1" },
+      O1_REPORT,
+      bytes("month,total\n12,40\n"),
+    );
 
     expect(await readReport({ organizationId: "o1" }, O1_REPORT)).toEqual({
       body: bytes("month,total\n12,40\n"),

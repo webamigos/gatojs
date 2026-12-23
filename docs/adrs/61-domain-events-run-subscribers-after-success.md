@@ -124,3 +124,11 @@ New core library `src/shared/lib/events/` (in `mutation-gate.json` `critical`):
 - **How it is checked.** `webhook-schemas.gato.json` holds the payload schemas of GatoJS events and `webhook-schemas.project.json` those of project events. `webhook-schemas-contract.test.ts` fails on a breaking change. After an additive change it asks for `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, which updates the files.
 - **Breaking changes in GatoJS.** A second test compares the schemas with those of the last release, so editing the file does not hide a change. A breaking change needs a release that marks the property (`.meta({ deprecated: true })`) or the event (`"webhookDeprecated"`), and then a `gatoFormat` bump. A new required property is never accepted: add it as optional first.
 - **Not seen by the comparison:** the value type of a `z.record`, tuple items, intersections and `$ref`. A reviewer checks those in the diff of the JSON file.
+
+## Amendment: the default job key uses the event id
+
+2026-12-23. Replaces the "Job keys" point above and the default key described in the amendment of 2026-12-03.
+
+- The default `jobKey` of a queued subscriber hashes the event name, the subscriber id and `event.id`, for organization and user events. With the payload in the key, a second identical change was dropped for as long as the first job was kept.
+- Two emits give two jobs, also when a retried job emits its event again. A subscriber that wants to drop duplicates passes its own `jobKey`.
+- The depth limit does not cross the queue: a job starts at depth 0. The payload key could end a job, event, same job cycle when the payload repeated; now nothing does, unless the handler stops emitting or the subscriber has a repeating `jobKey`.

@@ -74,6 +74,20 @@ function newEnvNames(base: SourceSnapshot, target: SourceSnapshot): string[] {
   return [...new Set(added)].sort(compareCodePoint);
 }
 
+export function missingRequiredVariables(input: {
+  projectEnv: Readonly<Record<string, string>>;
+  manifests: readonly {
+    env: readonly { name: string; required?: boolean }[];
+  }[];
+}): string[] {
+  const names = input.manifests
+    .flatMap((manifest) => manifest.env)
+    .filter(({ required }) => required === true)
+    .map(({ name }) => name)
+    .filter((name) => (input.projectEnv[name] ?? "") === "");
+  return [...new Set(names)];
+}
+
 export function movedVariableHints(input: {
   projectEnv: Readonly<Record<string, string>>;
   installed: readonly string[];

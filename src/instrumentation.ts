@@ -91,6 +91,8 @@ export async function register() {
       await import("@opentelemetry/exporter-logs-otlp-http");
     const { OTLPTraceExporter } =
       await import("@opentelemetry/exporter-trace-otlp-http");
+    const { hidePrivateUrlParts } =
+      await import("@/shared/lib/redaction/private-url-span-exporter");
     logProcessors.unshift(
       new BatchLogRecordProcessor({
         exporter: new OTLPLogExporter({
@@ -100,7 +102,9 @@ export async function register() {
     );
     spanProcessors.unshift(
       new BatchSpanProcessor(
-        new OTLPTraceExporter({ url: `${normalizedEndpoint}/v1/traces` }),
+        hidePrivateUrlParts(
+          new OTLPTraceExporter({ url: `${normalizedEndpoint}/v1/traces` }),
+        ),
       ),
     );
   }

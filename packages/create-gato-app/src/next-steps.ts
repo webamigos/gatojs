@@ -19,9 +19,9 @@ export type Outcome = {
 };
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
-// WHY: a bare "," builds an array in PowerShell, and PowerShell treats
-// U+2018–U+201B as single quotes, so they are doubled like "'" itself.
-const SAFE_WORD_WINDOWS = /^[A-Za-z0-9_./\\@+=:-]+$/;
+// WHY: in PowerShell a bare "," builds an array, a leading "@" is splatting,
+// and U+2018–U+201B count as single quotes, so they are doubled like "'".
+const SAFE_WORD_WINDOWS = /^(?!@)[A-Za-z0-9_./\\@+=:-]+$/;
 const POWERSHELL_SINGLE_QUOTES = /['\u2018\u2019\u201a\u201b]/g;
 const ADMIN_EMAIL_PLACEHOLDER = "you@example.com";
 const DATABASE_STEPS: Record<Exclude<OwnDatabase, "none">, string> = {

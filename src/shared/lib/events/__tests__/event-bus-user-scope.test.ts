@@ -57,6 +57,7 @@ function busWith(
   event: string,
   subscribers: unknown,
   enqueueJob?: EnqueueJob,
+  newId?: () => string,
 ): EventBus {
   return createEventBus({
     core: coreMap(event),
@@ -65,6 +66,7 @@ function busWith(
       { module: "audit-logs", value: { [event]: subscribers } },
     ] as unknown as Subscribers,
     enqueueJob,
+    newId,
   });
 }
 
@@ -515,7 +517,7 @@ describe("event bus: default jobKey per scope", () => {
     expect(jobKeys(enqueueJob)).toEqual(["k-1", "k-1"]);
   });
 
-  it("an organization event keeps today's key: name, subscriber id and payload", async () => {
+  it("the default key of an organization event hashes its name, the subscriber id and the event id, so identical emits stay apart", async () => {
     const enqueueJob = spyEnqueue();
     const bus = busWith(
       TIMEZONE,
@@ -529,14 +531,18 @@ describe("event bus: default jobKey per scope", () => {
         },
       },
       enqueueJob,
+      vi
+        .fn<() => string>()
+        .mockReturnValueOnce("0190a000-0000-7000-8000-000000000001")
+        .mockReturnValueOnce("0190a000-0000-7000-8000-000000000002"),
     );
 
     await bus.emit(ORG_ORIGIN, TIMEZONE, { timezone: "Europe/Warsaw" });
     await bus.emit(ORG_ORIGIN, TIMEZONE, { timezone: "Europe/Warsaw" });
 
     expect(jobKeys(enqueueJob)).toEqual([
-      "37a7f1a2218cf3de55b37f160370124d264d6f45d3d329e08cfc3e6f1af5ba4e",
-      "37a7f1a2218cf3de55b37f160370124d264d6f45d3d329e08cfc3e6f1af5ba4e",
+      "9428ec1bbeeb76f787952baff8fc2b0c6500c186fbb11d372a40f2fb14c77a93",
+      "699ca930bd0e73f004ccd0cbb7371aa4f64e4dd7abdbaf38a2c91c657e6f3926",
     ]);
   });
 });

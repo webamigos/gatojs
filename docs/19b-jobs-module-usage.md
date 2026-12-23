@@ -307,9 +307,12 @@ export const subscribers = defineSubscribers({
   service-mode flag. For a user event (`event.organizationId` is `null`, for example `account.profile-updated` or
   `users.banned`) the job must be a `system` job; it runs without an organization. The subscriber's module must `require`
   `jobs` in its manifest. The registry check fails otherwise.
-- `jobKey` defaults to a hash of the event name, the subscriber id and the payload, so the same event delivered twice
-  enqueues once. For a user event the hash uses an id made per emit instead of the payload, so two identical changes
-  enqueue two jobs. Give `jobKey: (event) => string` to choose your own.
+- `jobKey` defaults to a hash of the event name, the subscriber id and `event.id`, which is made per emit. Two identical
+  changes therefore enqueue two jobs. A job that emits an event and is retried emits it again with a new id, so the
+  follow-up job is enqueued again too. Give `jobKey: (event) => string` to drop such duplicates.
+- **Nothing stops a cycle through the queue.** The limit of 8 nested emits counts within one process call chain, and a
+  job starts again at 0. If a job emits an event whose queued subscriber enqueues the same job, it runs forever. End
+  the chain in the handler (emit only when something changed) or give the subscriber a `jobKey` that repeats.
 - A queued subscriber of `organizations.deleted` is rejected: its outbox row would reference the deleted organization.
 
 ## Reacting to a failed job

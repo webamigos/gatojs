@@ -29,8 +29,6 @@ const UPLOAD_EVENTS = [
     module: "uploads",
     value: {
       "uploads.deleted": z.object({ uploadId: z.string() }),
-      "uploads.moved": z.object({ uploadId: z.string(), flip: z.boolean() }),
-      "uploads.probed": z.object({ data: z.any() }),
     },
   },
 ];
@@ -41,11 +39,6 @@ const CLEANUP_JOBS: ModuleEntry<JobMap> = {
     "invoices.cleanup": {
       scope: "organization",
       payload: z.object({ uploadId: z.string() }),
-      run: () => undefined,
-    },
-    "invoices.pair": {
-      scope: "organization",
-      payload: z.object({ a: z.number(), b: z.number() }),
       run: () => undefined,
     },
   },
@@ -178,14 +171,32 @@ describe("subskrybent queued: wiersz outboxa", () => {
     expect(runtime.entries[0]?.envelope.organizationId).toBe("org-a");
   });
 
-  it("to samo zdarzenie dostarczone dwa razy zostawia jeden wiersz", async () => {
+  it("two identical changes write two rows", async () => {
     const { runtime, enqueueJob } = memoryEnqueuer();
     const bus = oneEvent(queued("invoices.cleanup-upload"), enqueueJob);
 
     await bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" });
     await bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" });
 
-    expect(runtime.entries).toHaveLength(1);
+    expect(runtime.entries.map((entry) => entry.envelope.payload)).toEqual([
+      { uploadId: "up1" },
+      { uploadId: "up1" },
+    ]);
+  });
+
+  it("a declared jobKey still leaves one row for two identical changes", async () => {
+    const { runtime, enqueueJob } = memoryEnqueuer();
+    const bus = oneEvent(
+      queued("invoices.cleanup-upload", { jobKey: () => "cleanup-up1" }),
+      enqueueJob,
+    );
+
+    await bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" });
+    await bus.emit(ORIGIN, "uploads.deleted", { uploadId: "up1" });
+
+    expect(runtime.entries.map((entry) => entry.envelope.payload)).toEqual([
+      { uploadId: "up1" },
+    ]);
   });
 
   it("dwa zdarzenia z różnymi payloadami dają dwa wiersze", async () => {
@@ -212,37 +223,6 @@ describe("subskrybent queued: wiersz outboxa", () => {
 
     expect(runtime.entries).toHaveLength(2);
   });
-
-  it("ten sam payload joba w innej kolejności kluczy daje jeden wiersz", async () => {
-    const { runtime, enqueueJob } = memoryEnqueuer();
-    const bus = createEventBus({
-      core: coreEvents,
-      events: UPLOAD_EVENTS as unknown as Parameters<
-        typeof createEventBus
-      >[0]["events"],
-      subscribers: [
-        {
-          module: "invoices",
-          value: {
-            "uploads.moved": {
-              id: "invoices.pair-on-moved",
-              queued: {
-                job: "invoices.pair",
-                payload: (event: { payload: { flip: boolean } }) =>
-                  event.payload.flip ? { b: 2, a: 1 } : { a: 1, b: 2 },
-              },
-            },
-          },
-        },
-      ] as unknown as Parameters<typeof createEventBus>[0]["subscribers"],
-      enqueueJob,
-    });
-
-    await bus.emit(ORIGIN, "uploads.moved", { uploadId: "u", flip: true });
-    await bus.emit(ORIGIN, "uploads.moved", { uploadId: "u", flip: false });
-
-    expect(runtime.entries).toHaveLength(1);
-  });
 });
 
 describe("subskrybent queued: wywołanie enqueueJob", () => {
@@ -261,7 +241,7 @@ describe("subskrybent queued: wywołanie enqueueJob", () => {
     );
   });
 
-  it("domyślny jobKey jest niepusty i stabilny dla takiego samego payloadu", async () => {
+  it("two emits with the same payload get two different default keys", async () => {
     const enqueueJob = spyEnqueue();
     const bus = oneEvent(queued("invoices.cleanup-upload"), enqueueJob);
 
@@ -271,11 +251,12 @@ describe("subskrybent queued: wywołanie enqueueJob", () => {
     const [first, second] = enqueueJob.mock.calls.map(
       ([, , , options]) => options?.jobKey,
     );
-    expect(first).toEqual(expect.stringMatching(/.+/));
-    expect(first).toBe(second);
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(second).toMatch(/^[0-9a-f]{64}$/);
+    expect(first).not.toBe(second);
   });
 
-  it("domyślny jobKey różni się dla różnych payloadów", async () => {
+  it("two emits with different payloads get two different default keys", async () => {
     const enqueueJob = spyEnqueue();
     const bus = oneEvent(queued("invoices.cleanup-upload"), enqueueJob);
 
@@ -490,77 +471,6 @@ describe("subskrybent queued: kolejność i błędy", () => {
     expect(log).toEqual(["b"]);
     expect(enqueueJob).toHaveBeenCalledTimes(2);
     expect(mockLogger.error).toHaveBeenCalledTimes(2);
-  });
-});
-
-async function probeKeys(first: unknown, second: unknown) {
-  const enqueueJob = spyEnqueue();
-  const bus = createEventBus({
-    core: coreEvents,
-    events: UPLOAD_EVENTS as unknown as Parameters<
-      typeof createEventBus
-    >[0]["events"],
-    subscribers: [
-      {
-        module: "invoices",
-        value: {
-          "uploads.probed": {
-            id: "invoices.probe",
-            queued: {
-              job: "invoices.cleanup",
-              payload: (event: { payload: { data: unknown } }) =>
-                event.payload.data,
-            },
-          },
-        },
-      },
-    ] as unknown as Parameters<typeof createEventBus>[0]["subscribers"],
-    enqueueJob,
-  });
-  await bus.emit(ORIGIN, "uploads.probed", { data: first });
-  await bus.emit(ORIGIN, "uploads.probed", { data: second });
-  const [one, two] = enqueueJob.mock.calls.map(
-    ([, , , options]) => options?.jobKey,
-  );
-  return { one, two };
-}
-
-describe("domyślny jobKey: kanoniczny zapis payloadu", () => {
-  it.each([
-    [{ count: 1 }, { count: 2 }],
-    [{ flag: true }, { flag: false }],
-    [{ value: 1 }, { value: "1" }],
-    [{ value: null }, { value: 0 }],
-    [{ value: null }, {}],
-    [{ value: null }, { value: {} }],
-    [{ list: [1, 2] }, { list: [12] }],
-    [{ list: [1, 2] }, { list: [2, 1] }],
-    [{ list: [[1], [2]] }, { list: [[1, 2]] }],
-    [{ list: ["a,b"] }, { list: ["a", "b"] }],
-    [{ list: [1, 2] }, { list: { "0": 1, "1": 2 } }],
-    [{ nested: { a: 1 } }, { nested: { a: 2 } }],
-    [{ a: { b: 1 }, c: 2 }, { a: { b: 1, c: 2 } }],
-  ])("payloady %j i %j dają różne klucze", async (first, second) => {
-    const { one, two } = await probeKeys(first, second);
-
-    expect(one).not.toBe(two);
-  });
-
-  it.each([
-    [{ list: [1, 2] }, { list: [1, 2] }],
-    [
-      { a: 1, b: 2 },
-      { b: 2, a: 1 },
-    ],
-    [{ list: [{ x: 1, y: 2 }] }, { list: [{ y: 2, x: 1 }] }],
-    [{ outer: { a: 1, b: [true] } }, { outer: { b: [true], a: 1 } }],
-    [{ value: null }, { value: null }],
-    [{ value: undefined }, {}],
-  ])("payloady %j i %j dają ten sam klucz", async (first, second) => {
-    const { one, two } = await probeKeys(first, second);
-
-    expect(one).toEqual(expect.stringMatching(/^[0-9a-f]{64}$/));
-    expect(one).toBe(two);
   });
 });
 

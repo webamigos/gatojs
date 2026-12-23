@@ -50,6 +50,10 @@ export function secretValuesFromEnv(
   return secrets;
 }
 
+export function hideUrlCredentials(text: string): string {
+  return text.replace(URL_USER_INFO_PATTERN, `$1${REDACTED}@`);
+}
+
 function escapeForPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -104,9 +108,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
   function redactString(text: string): string {
     const scanned = text.slice(0, scanLength);
     const redacted = maskAddresses(
-      replaceSecretValues(scanned)
-        .replace(JWT_PATTERN, "[REDACTED:JWT]")
-        .replace(URL_USER_INFO_PATTERN, "$1[REDACTED]@")
+      hideUrlCredentials(
+        replaceSecretValues(scanned).replace(JWT_PATTERN, "[REDACTED:JWT]"),
+      )
         .replace(BEARER_PATTERN, "$1[REDACTED]")
         .replace(SECRET_PARAMETER_PATTERN, "$1[REDACTED]"),
     );

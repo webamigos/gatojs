@@ -295,7 +295,7 @@ describe("event identity: one id per emit", () => {
 });
 
 describe("event identity: job keys of queued subscribers", () => {
-  it("the default key of an organization event ignores the id and occurredAt", async () => {
+  it("the default key of an organization event hashes the id of the envelope, not its time", async () => {
     const enqueueJob = spyEnqueue();
     const times = sequence(
       "2026-12-19T10:00:00.000Z",
@@ -311,8 +311,27 @@ describe("event identity: job keys of queued subscribers", () => {
     await bus.emit(ORG_ORIGIN, TIMEZONE, TIMEZONE_PAYLOAD);
 
     expect(jobKeys(enqueueJob)).toEqual([
-      "8a911fcda4927fc85457772c682c9097c078cd0cd54bfd096e1dd695214d84b4",
-      "8a911fcda4927fc85457772c682c9097c078cd0cd54bfd096e1dd695214d84b4",
+      "7df444a3f8ac34edd803f9d02c5e4b7f0125bb3bae512914bb94cdf76c2554a4",
+      "c93c43ada342042c58bb80df81f66e64bf2573e3a336dd2395dc7e433b33d241",
+    ]);
+  });
+
+  it("the default key of an organization event stays the same when only the payload differs", async () => {
+    const enqueueJob = spyEnqueue();
+    const bus = busWith(TIMEZONE, queued(), {
+      enqueueJob,
+      newId: () => FIRST_ID,
+    });
+
+    await bus.emit(ORG_ORIGIN, TIMEZONE, TIMEZONE_PAYLOAD);
+    await bus.emit(ORG_ORIGIN, TIMEZONE, {
+      previous: "Europe/Warsaw",
+      timezone: "Asia/Tokyo",
+    });
+
+    expect(jobKeys(enqueueJob)).toEqual([
+      "7df444a3f8ac34edd803f9d02c5e4b7f0125bb3bae512914bb94cdf76c2554a4",
+      "7df444a3f8ac34edd803f9d02c5e4b7f0125bb3bae512914bb94cdf76c2554a4",
     ]);
   });
 

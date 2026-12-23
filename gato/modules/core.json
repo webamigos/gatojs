@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -81,6 +81,7 @@
     "src/__tests__/instrumentation-log-export.test.ts",
     "src/__tests__/instrumentation-mail-transports.test.ts",
     "src/__tests__/instrumentation-production.test.ts",
+    "src/__tests__/instrumentation-span-urls.test.ts",
     "src/__tests__/instrumentation.test.ts",
     "src/__tests__/next-config.test.ts",
     "src/__tests__/next-config-project-hook.test.ts",

@@ -36,6 +36,7 @@ export interface GatoAuth {
   emailVerification?: "off" | "required";
   socialProviders?: readonly GatoSocialProvider[];
   socialSignInForSuperadmin?: boolean;
+  organizationMemberLimit?: number;
 }
 
 export interface AuthSettings {
@@ -46,6 +47,7 @@ export interface AuthSettings {
   emailVerification: "off" | "required";
   socialProviders: readonly GatoSocialProvider[];
   socialSignInForSuperadmin: boolean;
+  organizationMemberLimit: number;
   magicLink: { expiresInMinutes: number } | null;
 }
 
@@ -60,6 +62,8 @@ const DEFAULT_REFRESH_HOURS = 24;
 const HOURS_PER_DAY = 24;
 const SECONDS_PER_DAY = 86400;
 const SECONDS_PER_HOUR = 3600;
+const DEFAULT_ORGANIZATION_MEMBER_LIMIT = 10_000;
+const MAX_ORGANIZATION_MEMBER_LIMIT = 1_000_000;
 const LABEL_MAX_LENGTH = 40;
 const MAX_SUGGESTION_DISTANCE = 2;
 const PROMPTS: readonly string[] = ["select_account", "consent", "login"];
@@ -93,6 +97,8 @@ export function resolveAuthSettings(config: GatoConfig): AuthSettings {
     emailVerification: auth?.emailVerification ?? "off",
     socialProviders: auth?.socialProviders ?? [],
     socialSignInForSuperadmin: auth?.socialSignInForSuperadmin ?? false,
+    organizationMemberLimit:
+      auth?.organizationMemberLimit ?? DEFAULT_ORGANIZATION_MEMBER_LIMIT,
     magicLink: resolveMagicLink(auth?.magicLink),
   };
 }
@@ -333,6 +339,19 @@ function superadminSwitchProblems(auth: GatoAuth): string[] {
     : ["auth.socialSignInForSuperadmin: must be true or false"];
 }
 
+function organizationMemberLimitProblems(auth: GatoAuth): string[] {
+  const limit = auth.organizationMemberLimit;
+  if (limit === undefined) {
+    return [];
+  }
+  return rangeProblem(
+    "auth.organizationMemberLimit",
+    limit,
+    1,
+    MAX_ORGANIZATION_MEMBER_LIMIT,
+  );
+}
+
 function magicLinkProblems(auth: GatoAuth): string[] {
   const value: unknown = auth.magicLink;
   if (value === undefined || typeof value === "boolean") {
@@ -377,6 +396,7 @@ export function authProblems(config: GatoConfig): string[] {
     ...emailVerificationProblems(auth),
     ...socialProvidersProblems(auth),
     ...superadminSwitchProblems(auth),
+    ...organizationMemberLimitProblems(auth),
     ...magicLinkProblems(auth),
     ...passwordSwitchProblems(auth),
   ];

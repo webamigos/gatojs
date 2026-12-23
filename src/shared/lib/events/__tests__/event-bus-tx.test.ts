@@ -141,16 +141,17 @@ describe("emit with tx: queued subscribers", () => {
     expect(first).not.toBe(second);
   });
 
-  it("the default key of an organization event is the same with and without a transaction", async () => {
+  it("two identical organization events in one transaction get two different default keys", async () => {
     const enqueueJob = spyEnqueue();
     const bus = busWith(DELETED, queued("probe.queued"), enqueueJob);
 
-    await bus.emit(ORIGIN, DELETED, { uploadId: "up-1" });
+    await bus.emit(ORIGIN, DELETED, { uploadId: "up-1" }, { tx: TX });
     await bus.emit(ORIGIN, DELETED, { uploadId: "up-1" }, { tx: TX });
 
-    const [without, within] = jobKeys(enqueueJob);
-    expect(without).toMatch(/^[0-9a-f]{64}$/);
-    expect(within).toBe(without);
+    const [first, second] = jobKeys(enqueueJob);
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(second).toMatch(/^[0-9a-f]{64}$/);
+    expect(first).not.toBe(second);
   });
 
   it("resolves only after the enqueue has settled", async () => {

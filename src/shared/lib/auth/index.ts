@@ -433,6 +433,9 @@ export const auth = betterAuth({
     }),
     organization({
       allowUserToCreateOrganization: async () => env.MULTI_ORG,
+      // WHY: better-auth also uses a number as the default page size of member lists;
+      // with a function the page stays at 100.
+      membershipLimit: async () => authSettings.organizationMemberLimit,
       roles: betterAuthOrganizationRoles(roleCatalog),
       organizationHooks: {
         beforeAcceptInvitation: joinUndeclaredInvitationRoleAsMember,

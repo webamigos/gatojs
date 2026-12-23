@@ -10,6 +10,7 @@ function settingsWith(
     passwordEnabled: true,
     sessionExpiresInSeconds: 604800,
     sessionUpdateAgeSeconds: 86400,
+    organizationMemberLimit: 10000,
     emailVerification: "off",
     socialProviders,
     socialSignInForSuperadmin: false,
