@@ -1,10 +1,7 @@
 import { emitEvent } from "@/shared/lib/events/emit-event";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  runInRequestOrganization,
-  withoutTenantScope,
-} from "@/shared/lib/tenant-scope";
+import { runForOrganization } from "@/shared/lib/tenant-scope";
 import {
   buildImpersonationStarted,
   buildImpersonationStopped,
@@ -58,16 +55,6 @@ async function announceImpersonation(
   await emitEvent(emit.origin, emit.name, emit.payload);
 }
 
-function inOrganizationOfTarget(
-  organizationId: string,
-  fn: () => Promise<void>,
-): Promise<void> {
-  return withoutTenantScope(
-    "auth: impersonation belongs to the target's organization",
-    () => runInRequestOrganization({ organizationId }, fn),
-  );
-}
-
 export async function recordImpersonation(
   phase: ImpersonationPhase,
   session: ImpersonationSession,
@@ -82,8 +69,10 @@ export async function recordImpersonation(
     return;
   }
   try {
-    await inOrganizationOfTarget(activeOrganizationId, () =>
-      announceImpersonation(phase, { ...session, activeOrganizationId }),
+    await runForOrganization(
+      activeOrganizationId,
+      "auth: impersonation belongs to the target's organization",
+      () => announceImpersonation(phase, { ...session, activeOrganizationId }),
     );
   } catch (error) {
     logger.error("[AUTH] impersonation event failed", {

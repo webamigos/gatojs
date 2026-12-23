@@ -37,6 +37,9 @@ const SCOPE_RUNNERS: ReadonlySet<string> = new Set([
   "runCommand",
   "runInRequestOrganization",
 ]);
+// WHY: it scopes only its callback, often to another organization than the one of the caller, so
+// the rest of the entry point still needs a scope of its own.
+const OTHER_ORGANIZATION_RUNNER = "runForOrganization";
 const APP_DIRECTORY = "src/app/";
 // WHY: a hook of the better-auth setup opens a scope of its own, so reading the setup would let
 // every entry point that reads a session pass without a wrapper.
@@ -313,6 +316,12 @@ class Walk {
   ): void {
     if (CONTEXT_SOURCES.has(name)) {
       this.takesContext = true;
+      return;
+    }
+    if (
+      name === OTHER_ORGANIZATION_RUNNER &&
+      modulePath.startsWith(RUNNER_DIRECTORY)
+    ) {
       return;
     }
     if (SCOPE_RUNNERS.has(name) && modulePath.startsWith(RUNNER_DIRECTORY)) {
