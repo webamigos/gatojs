@@ -323,7 +323,7 @@ Exits, `withoutTenantScope(reason, …)`:
 | `src/features/users/services/commands/row-locks.ts:33`, `lockMembershipsOfUser`                | `users: lock the memberships of a user`                                           |
 | `src/features/jobs/outbox/insert.ts:78`                                                        | `jobs: wake the relay`. The early return for a job scope at `:75` stays before it |
 | `src/features/organizations/services/queries/default-organization-query.ts:9-41`               | `organizations: first organization of a user`                                     |
-| `src/features/organizations/services/signup-membership.ts:74`                                  | `sign-up: invitation lookup before the organization is known`                     |
+| `src/features/organizations/services/signup-membership.ts:74`                                  | `sign-up: sign-up: invitation lookup by id and email`                     |
 | `src/shared/lib/auth/signup-decision.ts:57`                                                    | `sign-up: pending invitations of an email`                                        |
 | `src/features/organizations/services/queries/switchable-organizations-query.ts:19`, `:34`      | `organizations: switcher list`                                                    |
 | `src/features/jobs/services/queries/jobs-overview-query.ts:115`                                | `jobs admin: names of organizations with failed jobs`                             |
@@ -662,7 +662,7 @@ Gates: the four commands above; the `gato-code-review` and `gato-security-review
 
 Found by the review of the whole branch. better-auth writes through `authPrisma`, which has no request scope, but the event it emits is delivered in the scope of the caller. A project command in organization A that calls `auth.api.createInvitation` for organization B creates the invitation and loses its audit row in `"error"` mode, with only a log line. Same fault as C1.
 
-Files: `src/shared/lib/tenant-scope/run-for-organization.ts` (new, exported from the index), `src/shared/lib/auth/events-plugin.ts` (`emitLogged`), `src/shared/lib/auth/user-create-hooks.ts` (`applySignupMembership` and the event loop at the end of `userCreateAfter`; the sign-up handlers keep the caller's scope), `src/shared/lib/auth/impersonation-emit.ts` and `announce-removed-memberships.ts` (use the helper, no change of behavior).
+Files: `src/shared/lib/tenant-scope/run-for-organization.ts` (new, exported from the index), `src/shared/lib/auth/events-plugin.ts` (`emitLogged`), `src/shared/lib/auth/user-create-hooks.ts` (`applySignupMembership`, `undoSignup` and the event loop at the end of `userCreateAfter`; the sign-up handlers keep the caller's scope), `src/shared/lib/auth/impersonation-emit.ts` and `announce-removed-memberships.ts` (use the helper, no change of behavior).
 
 Signature: `runForOrganization<T>(organizationId: string, reason: string, fn: () => Promise<T>): Promise<T>`. It runs `fn` in the request scope of `organizationId`, whatever request scope or exit is around it. Use it only where the server knows the organization, never with an id from input.
 
@@ -671,13 +671,16 @@ Behaviors ("error" mode unless said otherwise; A = `org-a`, B = `org-b`):
 1. In the scope of A, `runForOrganization("org-b", "reason", fn)`: a query on B inside `fn` passes, a query on A inside `fn` throws `TenantScopeError`; after it the scope is A again, also when `fn` throws.
 2. Outside any scope: the same inside `fn`; afterwards no scope.
 3. `runForOrganization` returns what `fn` returns and rejects with the error `fn` rejects with.
-4. In the job scope of A: work for A inside `fn` passes; work for B throws `TenantScopeError`. The helper is no exit from a job.
+4. In the job scope of A: work for A inside `fn` passes; work for B throws `TenantScopeError`. The helper is no exit from a job: there it runs `fn` in the job's own scope, because `withoutTenantScope` throws inside a job.
 5. Postgres, real audit subscriber: in the scope of A, `auth.api.createInvitation` for B gives one `member.invited` audit row with `organizationId` B and none in A. The same in `"warn"`, and without a scope.
 6. Postgres: `auth.api.createInvitation` for A in the scope of A gives one audit row in A.
 7. An account event without an organization (`account.password-changed`, `organizationId: null`) is emitted once with the same origin as before, in the scope of the caller.
 8. A subscriber error in an auth event is still logged as `Auth event failed` and does not fail the call.
-9. Postgres: in the scope of A, `auth.api.signUpEmail` with a valid invitation to B creates the user and one membership in B; `user.signed-up` events reach the subscriber with their own organization. No membership in A.
+9. Postgres: in the scope of A, `auth.api.signUpEmail` with a valid invitation to B creates the user and one membership in B; `auth.signed-up` events reach the subscriber with their own organization. No membership in A.
 10. Impersonation and removed memberships behave as their existing tests say.
+11. Postgres: in the scope of A, `auth.api.signUpEmail` with a valid invitation to B and a sign-up handler that fails: the call fails, the user and the membership in B are gone, and the invitation is pending again, as without a scope (`undoSignup` runs in the helper too).
+
+Not covered: creating an organization (`createOrganizationWithOwnerCommand`, also a self-service sign-up with `MULTI_ORG=true`) from code that already runs in the scope of another organization is refused in `"error"`. There is no id to open a scope with, so the caller uses `withoutTenantScope`.
 
 Mutations to kill: `runForOrganization` without the exit; with the caller's organization instead of its argument; `emitLogged` without the helper; `applySignupMembership` outside the helper.
 
