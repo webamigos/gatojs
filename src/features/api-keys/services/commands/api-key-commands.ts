@@ -14,6 +14,7 @@ import {
 } from "../../contracts/api-key.schemas";
 import { apiKeyPepper } from "../api-key-pepper";
 import { generateApiKey, hashApiKey } from "../api-key-secret";
+import { isAllowedExpiryDay } from "../expiry-day";
 
 const MODULE_KEY = "api-keys";
 const CREATE_LOCK = "api-keys";
@@ -60,6 +61,12 @@ const createApiKey = defineCommand({
     emit,
   ): Promise<OperationResult<{ id: string; plaintext: string }>> => {
     const now = new Date();
+    if (
+      parsed.expiresOn !== undefined &&
+      !isAllowedExpiryDay(parsed.expiresOn, context.timezone, now)
+    ) {
+      throw codedError("api-keys.expiry-out-of-range");
+    }
     const expiresAt = resolveExpiresAt(parsed, context.timezone, now);
     const { plaintext, displayPrefix } = generateApiKey();
     const created = await prisma.$transaction(async (tx) => {
