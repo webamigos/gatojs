@@ -61,6 +61,24 @@ A call to a backend service (`defineExternalService`, `src/shared/lib/external-s
 - A command called from the UI directly passes every test and fails in service mode. Check every command call in components.
 - Exception: a self command (`access: "self"`, ADR-101) acts on the signed-in user's own account. It has no confirmation and the UI calls it directly, not through `useServiceModeAction().run`. Check that it writes only rows of `context.userId` and no organization data, also through helpers in other files: the architecture test reads one file at a time.
 
+What `src/__tests__/server-entrypoints-guard.test.ts` does not see, so read it yourself. The analysis is syntactic: it catches mistakes, not deliberate masking.
+
+- order is checked only against Prisma; an assert called after a service from another module passes,
+  so call it right after getting the context;
+- the rule also covers read-only `"use server"` actions and has no exception map;
+- inline server actions (`"use server"` inside a function body) aren't covered by any rule of the test;
+- the analysis covers only local top-level functions: context or Prisma in a service from another module
+  or in a helper that is an object method is invisible;
+- an assert in a dead branch, swallowed in `try/catch` or called conditionally counts as called; event order
+  is syntactic, without control flow;
+- spoofing: a local declaration of `assertServiceModeConfirmed` or a guard, a call through a property of a foreign
+  object (`fake.getAdminUserOrNull()`), mutating the confirmation object in place
+  (`confirmation.organizationId = …`, `Object.assign`), assignment through destructuring,
+  shadowing a parameter name;
+- aliases other than a module-level `const x = <identifier>` (destructuring, a `let` assigned later,
+  a parameter) and Prisma re-exported through a module other than `@/shared/lib/prisma`;
+- a `checkPermission` call whose result is ignored counts as a guard; nothing checks that a `null` stops the action.
+
 ## 4. Generated files and module boundaries
 
 - `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `gato:*:start/end` regions are not edited by hand. After a module change: `npm run gato -- generate` and no diff in those files.

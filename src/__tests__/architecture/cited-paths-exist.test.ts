@@ -195,6 +195,32 @@ describe("findMissingCitedPaths", () => {
     ).toEqual([]);
   });
 
+  it.each([
+    "`prisma/migrations`",
+    "`prisma/migrations/`",
+    "`prisma/migrations#a`",
+  ])(
+    "does not report %s, which a new project lacks before its first migration",
+    (markdown) => {
+      expect(findMissingCitedPaths(markdown, nothingExists)).toEqual([]);
+    },
+  );
+
+  it("still reports a missing file inside prisma/migrations", () => {
+    expect(
+      findMissingCitedPaths(
+        "`prisma/migrations/20260101000000_init/migration.sql`",
+        nothingExists,
+      ),
+    ).toEqual(["prisma/migrations/20260101000000_init/migration.sql"]);
+  });
+
+  it("still reports another missing directory under prisma/", () => {
+    expect(findMissingCitedPaths("`prisma/schema/`", nothingExists)).toEqual([
+      "prisma/schema/",
+    ]);
+  });
+
   it("istniejące ścieżki nie są naruszeniem", () => {
     const existing = new Set(["src/a.ts", "AGENTS.md"]);
     expect(
@@ -335,6 +361,11 @@ describe("checkCitedPaths", () => {
   it("does not report api-routes.project.json cited in AGENTS.md when it is absent", () => {
     write("AGENTS.md", "`api-routes.project.json` and `nope.json`");
     expect(checkCitedPaths(root)).toEqual(["AGENTS.md: nope.json"]);
+  });
+
+  it("does not report prisma/migrations cited in AGENTS.md of a project without migrations", () => {
+    write("AGENTS.md", "`prisma/migrations`");
+    expect(checkCitedPaths(root)).toEqual([]);
   });
 
   it("nie czyta README.md", () => {

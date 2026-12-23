@@ -31,21 +31,21 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
-| Custom organization roles and permissions | `organizationRoles` in `src/gato.config.ts`; `src/shared/lib/auth/role-catalog.ts`, `role-assignment.ts`, `require-permission.ts`; skill `gato-extend`; ADR-108 |
+| Custom organization roles and permissions | `organizationRoles` in `src/gato.config.ts`; `src/shared/lib/auth/role-catalog.ts`, `role-assignment.ts`, `require-permission.ts`; skill `gato-extend` |
 | Auth customization (slots, sign-up fields, social providers, auth settings) | `auth` in `src/gato.config.ts` (password, `password.enabled`, `magicLink`, session, `emailVerification`, `socialProviders`; secrets in env `AUTH_<ID>_CLIENT_ID`/`_SECRET`); `src/features/<x>/signup.ts` (`defineSignupFields`) and `signup.server.ts` (`defineSignupHandler`); slots and form handles: skill `gato-extend` |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
 | i18n | `src/app/messages/`, `src/features/<x>/i18n/`; project locales: `gato locales` (`locales`, `defaultLocale` in `.gato/state.json`); command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
 | Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); a new provider is a transport: `mail-transport.ts` (`defineMailTransport`, `MAIL_PROVIDER=<id>`), see skill `gato-extend`; modules `mail-resend`, `mail-ses`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
-| API keys (`api-keys` module), an endpoint for a key | `apiKeyRoute`; skill `gato-new-module`, section "An endpoint for an API key"; ADR-112; https://docs.gatojs.com/modules/api-keys |
+| API keys (`api-keys` module), an endpoint for a key | `apiKeyRoute`; skill `gato-new-module`, section "An endpoint for an API key"; https://docs.gatojs.com/modules/api-keys |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Background jobs, schedules, queued subscribers, the worker, `/admin/jobs` (`jobs` module) | `jobs.ts` in `src/features/<x>/` (`defineJobs`, `defineSchedules`) and `enqueueJob` from `src/shared/lib/jobs/`; skill `gato-extend`; https://docs.gatojs.com/modules/jobs. **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (the worker build and an architecture test name the offending file); a job has no session, so no `getOrgContext()` in a handler |
 | Outbound webhooks (`webhooks` module), calling an address a user supplied | module code in src/features/webhooks/; core: `src/shared/lib/outbound/` (`safeFetch`, never `fetch`), `src/shared/lib/signing/`; publish an event: skill `gato-extend`; https://docs.gatojs.com/modules/webhooks |
 | Call an external backend service | `src/shared/lib/external-services/` (`defineExternalService`, tests: `fakeExternalService`); https://docs.gatojs.com/guides/external-backend |
 | Dates and timezone | `src/shared/lib/timezone/` (`formatDateTime`, `resolveTimezone`); `context.timezone` from `getOrgContext()`, `ctx.timezone` in a job; show and compute dates in the organization's timezone, never the server's |
 | See what a request did (commands, events, SQL, tenant-scope refusals) | the dev console, development only (`src/features/devtools/`, `GATO_DEVTOOLS=false` turns it off); a module tab: skill `gato-extend` (`devtools.ts`, `defineDevtoolsTab`) |
-| Project settings (name, metadata, home path, headers, next.config, font, user menu) | `src/gato.config.ts` (`app`, `security.csp` with origins per directive, `security.outbound`: `allowedHosts`, `allowPrivateNetworks` for user-supplied addresses), `src/gato.proxy.ts` (`defineProxyHooks` before/after), `src/gato.next.ts`, `src/gato.fonts.ts`; skill `gato-extend`; ADR-100 |
+| Project settings (name, metadata, home path, headers, next.config, font, user menu) | `src/gato.config.ts` (`app`, `security.csp` with origins per directive, `security.outbound`: `allowedHosts`, `allowPrivateNetworks` for user-supplied addresses), `src/gato.proxy.ts` (`defineProxyHooks` before/after), `src/gato.next.ts`, `src/gato.fonts.ts`; skill `gato-extend` |
 | Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
@@ -105,7 +105,7 @@ npx prisma migrate dev --name <name>     # new migration
   from the session and throws `NoOrganizationError` when the user has no active organization. Prisma does not filter
   automatically: every domain query filters explicitly, or a runtime guard (`src/shared/lib/tenant-scope/`) throws
   `TenantScopeError`. In a request's organization scope it also refuses another organization's id, also in nested reads
-  and writes and on `Member`/`Invitation`, and raw SQL (ADR-110). `runCommand` and `getOrgContext()` in a page set the scope.
+  and writes and on `Member`/`Invitation`, and raw SQL. `runCommand` and `getOrgContext()` in a page set the scope.
 - **A route handler or hand-written server action (also one inside a page) sets the scope itself:** take the context
   (`getOrgContext()`, `checkPermission(key)`, `null` = denied), confirm service mode for a write, then do all the work
   in one `runInRequestOrganization(context, async () => …)` from `@/shared/lib/tenant-scope`. A test finds a missing
@@ -129,7 +129,7 @@ npx prisma migrate dev --name <name>     # new migration
     `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`), before the first
     Prisma access;
   - or return `runCommand(command, input, confirmation)` for a `defineCommand` command (`src/shared/lib/commands/`):
-    it runs the guards, the confirmation and other modules' `before` hooks in a fixed order (ADR-62);
+    it runs the guards, the confirmation and other modules' `before` hooks in a fixed order;
   - in service mode (`serviceMode: true`) without the confirmation `{ serviceModeConfirmed: true, organizationId }`
     of the active organization, the command returns the error "Potwierdź zmianę w trybie serwisowym" ("confirm the change
     in service mode"); outside service mode only a missing confirmation or a confirmation of the active organization
@@ -238,8 +238,8 @@ src/app/[locale]/(auth|app)
 - `MAIL_PROVIDER` is `smtp`, `console` or the id of a module transport such as `resend` (module `mail-resend`) or `ses`
   (module `mail-ses`). Detection: SMTP (`SMTP_URL`, mailpit in dev/e2e, or `SMTP_HOST`) wins over a transport that declares
   a detection variable (`RESEND_API_KEY`), else mail is only logged. An unknown id fails at startup. `TARGET_ENV=production`
-  needs a provider or `MAIL_PROVIDER=console` (ADR-64); `staging` without one only warns.
-- A custom transport is a project module's `src/features/<x>/mail-transport.ts` (`defineMailTransport`, ADR-102) with its
+  needs a provider or `MAIL_PROVIDER=console`; `staging` without one only warns.
+- A custom transport is a project module's `src/features/<x>/mail-transport.ts` (`defineMailTransport`) with its
   variables in the module's `env.ts`; never import a vendor SDK or `nodemailer` outside it.
 
 ## Tests
@@ -264,22 +264,8 @@ src/app/[locale]/(auth|app)
 - The same test requires every exported function in a `"use server"` file that calls `getOrgContext` or
   `requireModuleAccess` (directly, through a local helper, an import alias or a module constant) to also call
   `assertServiceModeConfirmed` before the first Prisma access. The analysis is syntactic: it catches mistakes,
-  not deliberate masking. Known limits:
-  - order is checked only against Prisma; an assert called after a service from another module passes,
-    so call it right after getting the context;
-  - the rule also covers read-only `"use server"` actions and has no exception map;
-  - inline server actions (`"use server"` inside a function body) aren't covered by any rule of the test;
-  - the analysis covers only local top-level functions: context or Prisma in a service from another module
-    or in a helper that is an object method is invisible;
-  - an assert in a dead branch, swallowed in `try/catch` or called conditionally counts as called; event order
-    is syntactic, without control flow;
-  - spoofing: a local declaration of `assertServiceModeConfirmed` or a guard, a call through a property of a foreign
-    object (`fake.getAdminUserOrNull()`), mutating the confirmation object in place
-    (`confirmation.organizationId = …`, `Object.assign`), assignment through destructuring,
-    shadowing a parameter name;
-  - aliases other than a module-level `const x = <identifier>` (destructuring, a `let` assigned later,
-    a parameter) and Prisma re-exported through a module other than `@/shared/lib/prisma`.
-  - a `checkPermission` call whose result is ignored counts as a guard; nothing checks that a `null` stops the action.
+  not deliberate masking. Call the assert right after getting the context: the test checks the order only against Prisma.
+  The other limits of the test are in the `gato-code-review` skill (`.agents/skills/gato-code-review/SKILL.md`).
 - The architecture test `src/__tests__/command-events-guard.test.ts` requires every `defineCommand` that writes through
   Prisma to declare and emit an event; exceptions go to `COMMANDS_WITHOUT_EVENTS` (GatoJS, a human approves) or
   `command-events.project.json` (project), each with a reason.

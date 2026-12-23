@@ -38,6 +38,11 @@ const OPTIONAL_COMPANION_FILES = new Set([
   "tenant-guard.project.json",
 ]);
 
+const DIRECTORIES_OF_THE_FIRST_MIGRATION = new Set([
+  "prisma/migrations",
+  "prisma/migrations/",
+]);
+
 const CITING_FILES = ["AGENTS.md", "CLAUDE.md"];
 
 function withoutAnchor(candidate: string): string {
@@ -60,7 +65,8 @@ function isCheckable(citedPath: string): boolean {
       citedPath.startsWith(directory),
     ) &&
     !PATTERN_MARKERS.test(citedPath) &&
-    !OPTIONAL_COMPANION_FILES.has(citedPath)
+    !OPTIONAL_COMPANION_FILES.has(citedPath) &&
+    !DIRECTORIES_OF_THE_FIRST_MIGRATION.has(citedPath)
   );
 }
 

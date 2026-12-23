@@ -7,19 +7,48 @@ const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
 const EXEMPT_PATH = /(^|\/)(node_modules|generated|components\/ui)\//;
 const ALLOWED = /^(#!|\/\/\/ <reference|\/\/ @vitest-environment|\/\/ cache-scope:|\/\/ WHY:|\/\* WHY:|\/\/ @ts-expect-error|\/\/ prettier-ignore|\/\/ eslint-(disable|enable)|\/\* eslint-(disable|enable)|\{?\/\* eslint-disable)/;
 
-function stripStrings(line) {
-  return line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""');
+const STRING = /(["'`])(?:\\.|(?!\1)[^\\])*\1/y;
+const REGEX = /\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\/(?!\*)[a-z]*/y;
+const BLOCK_COMMENT = /\/\*.*?(?:\*\/|$)/y;
+const BEFORE_REGEX = /(?:[(,=:[!&|?{;]|=>|(?<![\w$.])(?:return|typeof|case|of|in|throw|await|yield|else|do|void))$/;
+const NON_NULL_ASSERTION = /[\w$)\]]!$/;
+
+function matchAt(pattern, line, index) {
+  pattern.lastIndex = index;
+  return pattern.exec(line)?.[0];
+}
+
+function regexAt(line, index, codeBefore) {
+  const before = codeBefore.trimEnd();
+  const startsRegex =
+    before === "" ? !/[\s>]/.test(line[index + 1] ?? "") : BEFORE_REGEX.test(before) && !NON_NULL_ASSERTION.test(before);
+  return startsRegex ? matchAt(REGEX, line, index) : undefined;
+}
+
+function stripLiterals(line) {
+  let code = "";
+  let index = 0;
+  while (index < line.length) {
+    if (line.startsWith("//", index) && /(^|\s)$/.test(code)) {
+      return `${code}//`;
+    }
+    const comment = matchAt(BLOCK_COMMENT, line, index);
+    const literal = comment ? undefined : (matchAt(STRING, line, index) ?? regexAt(line, index, code));
+    code += comment ?? (literal ? '""' : line[index]);
+    index += (comment ?? literal ?? line[index]).length;
+  }
+  return code;
 }
 
 const WHY_MAX_LINES = 3;
 
 function isComment(line) {
-  const code = stripStrings(line).replace(/\/\*\s*(turbopack|webpack)\w*:[^*]*\*\//g, "");
+  const code = stripLiterals(line).replace(/\/\*\s*(turbopack|webpack)\w*:[^*]*\*\//g, "");
   return /^(\/\/|\/\*|\*|\{\/\*)/.test(code) || /\s\/\/|\/\*/.test(code);
 }
 
 function opensBlock(line) {
-  const code = stripStrings(line);
+  const code = stripLiterals(line);
   const start = code.lastIndexOf("/*");
   return start !== -1 && !code.includes("*/", start + 2);
 }
