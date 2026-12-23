@@ -27,7 +27,7 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 - The caller is an `OrgContext`, the `ctx` of an organization job, or a `JobOrigin` with an organization (for example in a route that uses an API key). It never comes from input.
 - The `gato-context` header is base64url JSON: `v`, `service`, `organizationId`, `reason` (system calls only), `actor`, `serviceMode` and `impersonatedBy`. It has no name, email, role or permission: GatoJS has already decided that the action is allowed.
 - During impersonation the actor is the impersonated user, and `impersonatedBy` is the real person. A job does not know about impersonation, so the field is absent there.
-- Inside an organization job, a caller of another organization is refused. In a request, `call` does not yet compare the caller's organization with the organization of the request. That comes with the tenant guard.
+- Inside an organization job, a caller of another organization is refused. In a request with an organization, a caller of another organization than the one of the request is refused as well, whatever `security.requestTenantGuard` says. The way out is `withoutTenantScope` or `runForOrganization` ([ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md)). The scope of a job goes before the one of a request. Without either, for example in a script, nothing is compared.
 
 ### Signature
 
@@ -110,6 +110,7 @@ Tests without a path are in `src/shared/lib/external-services/__tests__/`. The d
 | Path, parameters and query                             | `request-target.test.ts`                                                                                                                                   |
 | Context, and its absence of personal data              | `caller-context.test.ts`                                                                                                                                   |
 | Organization of a caller and system calls inside a job | `service-call-request.test.ts`                                                                                                                             |
+| Organization of a caller in a request                  | `service-call-request-organization.test.ts`                                                                                                                |
 | Signature and key rotation                             | `signed-request.test.ts`, `service-call-request.test.ts`                                                                                                   |
 | Env variables                                          | `packages/env/src/__tests__/external-service.test.ts`                                                                                                      |
 | Allowed addresses                                      | `src/shared/lib/outbound/__tests__/operator-policy.test.ts`                                                                                                |
@@ -124,7 +125,7 @@ Tests without a path are in `src/shared/lib/external-services/__tests__/`. The d
 No test holds these rules. The skills `gato-code-review` and `gato-security-review` ask for them:
 
 - a service is called through this client, not with `fetch`;
-- the caller does not come from input, and in a request it is the organization of that request;
+- the caller does not come from input;
 - `path` has no id written into it;
 - a write from a job has a key, and a key does not use `ctx.attempt`;
 - no call inside `prisma.$transaction`;
