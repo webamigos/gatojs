@@ -351,6 +351,10 @@ describe("a project created from GatoJS", () => {
       project.files.get("package.json")?.content.toString("utf8") ?? "{}",
     );
 
-    expect(packageJson).toMatchObject({ scripts: { lint: "eslint" } });
+    expect(packageJson).toMatchObject({
+      scripts: {
+        lint: "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
+      },
+    });
   });
 });

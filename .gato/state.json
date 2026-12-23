@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.84.1",
+      "version": "0.85.1",
       "manifest": {
         "name": "core",
-        "version": "0.84.1",
+        "version": "0.85.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -176,7 +176,6 @@
           "vitest.setup.ts",
           "webhook-schemas.gato.json",
           "src/__tests__/architecture/**",
-          "src/__tests__/color-scheme-css.test.ts",
           "src/__tests__/docker-publish-worker.test.ts",
           "src/__tests__/env-example.test.ts",
           "src/__tests__/env-example-impersonation-seconds.test.ts",
@@ -311,6 +310,7 @@
           "tsx": "^4.23.16",
           "turbo": "^2.11.14",
           "typescript": "^5",
+          "typescript-native": "npm:typescript@^7.1.2",
           "vite": "^8.4.2",
           "vitest": "^4.1.2",
           "yaml": "2.9.1"

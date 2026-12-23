@@ -19,8 +19,7 @@
     "!**/__tests__/**",
     "!**/*.test.ts",
     "!packages/gato-cli/**",
-    "!packages/create-gato-app/**",
-    "!src/shared/lib/prisma.ts"
+    "!packages/create-gato-app/**"
   ],
   "ignorePatterns": [
     "/volumes",

@@ -10,7 +10,7 @@ import { userProfileExtension } from "@/shared/lib/auth/user-profile-prisma-exte
 const globalForPrisma = globalThis as unknown as Partial<PrismaClients>;
 
 function parsePoolMax(): number {
-  const n = parseInt(process.env.DATABASE_POOL_MAX ?? "", 10);
+  const n = Number.parseInt(String(process.env.DATABASE_POOL_MAX), 10);
   return Number.isInteger(n) && n > 0 ? n : 10;
 }
 

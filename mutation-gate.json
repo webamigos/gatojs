@@ -10,6 +10,8 @@
     "src/shared/lib/audit.ts",
     "src/shared/lib/events/",
     "src/shared/lib/modules/setup.ts",
+    "src/shared/lib/modules/gato-config-security.ts",
+    "src/shared/lib/prisma.ts",
     "src/shared/lib/commands/",
     "src/shared/lib/jobs/",
     "src/shared/lib/timezone/",
