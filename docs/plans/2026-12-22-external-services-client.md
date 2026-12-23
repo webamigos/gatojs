@@ -168,6 +168,8 @@ Seams:
 - Built from `httpUrl()`, `blankAsUndefined()` (`fragments.ts:3`, `:11`), `allOrNone` (`rules.ts:12`), `refusesExampleValues` and `targetEnvOrUndefined` (`target-env.ts`). Module schemas are joined with `z.intersection` (`check-env.ts:55`), so rules that also read `TARGET_ENV` follow the pattern of `src/features/mail-resend/env.ts:9`: validate the raw source, output `{}`.
 - `packages/env/src/index.ts` exports all four. A module writes `export const envSchema = externalServiceEnvSchema("REPORTS")` in its `env.ts`.
 
+Decided during the task: `readExternalServiceEnv` returns `null` unless both the URL and the secret are set, because `checkEnv` already stops the app on a half-configured service. A name must match upper snake case without a leading or trailing underscore, and both functions check it. The "must differ" issue sits on the `PREVIOUS_SECRET` variable. One defect gives one issue.
+
 ### Behaviors
 
 1. `REPORTS_SERVICE_URL=http://reports:8000/api`, `REPORTS_SERVICE_SECRET=SECRET-A` -> passes; `readExternalServiceEnv("REPORTS", source)` -> `{ url: "http://reports:8000/api", secret: SECRET-A }`, without a `previousSecret` key.
