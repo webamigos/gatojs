@@ -72,6 +72,7 @@ import {
   jobsInstalled,
   outboxRows,
 } from "@/shared/lib/events/__tests__/queued-probe-registry";
+import { recordImpersonation } from "@/shared/lib/auth/impersonation-emit";
 import { prisma } from "@/shared/lib/prisma";
 import {
   runInRequestOrganization,
@@ -239,6 +240,30 @@ describe.skipIf(!jobsInstalled)(
           organizationId: world.orgA.id,
           payload: { subject: world.target.id },
           transaction: expect.stringMatching(/^[0-9]+$/),
+        },
+      ]);
+      expect(errorLines()).toEqual([]);
+    });
+
+    it("leaves one audit row of A, and no error in the log, when it stops", async () => {
+      await runInRequestOrganization({ organizationId: world.orgB.id }, () =>
+        recordImpersonation("stopped", {
+          id: "00000000-0000-4000-8000-000000000001",
+          userId: world.target.id,
+          impersonatedBy: world.superadmin.id,
+          activeOrganizationId: world.orgA.id,
+          createdAt: new Date("2026-12-22T10:00:00.000Z"),
+          expiresAt: new Date("2026-12-22T11:00:00.000Z"),
+        }),
+      );
+
+      expect(await auditRows()).toEqual([
+        {
+          organizationId: world.orgA.id,
+          userId: world.superadmin.id,
+          action: "impersonation.stopped",
+          entityId: world.target.id,
+          serviceMode: true,
         },
       ]);
       expect(errorLines()).toEqual([]);

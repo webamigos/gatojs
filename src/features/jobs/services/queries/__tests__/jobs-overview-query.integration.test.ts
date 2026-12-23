@@ -402,6 +402,25 @@ describe.skipIf(!redisUrl)(
       expect(JSON.stringify(overview)).not.toContain("Initech");
     });
 
+    it("loads only the names of the organizations with failed jobs", async () => {
+      const acme = await createOrg("Acme", "UTC");
+      await createOrg("Initech", "UTC");
+      await failJob("f-acme", envelope(acme.id), "acme broke", 1);
+      const read = vi.spyOn(prisma.organization, "findMany");
+
+      try {
+        await getJobsOverviewQuery();
+
+        const loaded = await Promise.all(
+          read.mock.results.map(({ value }) => value),
+        );
+        expect(loaded).toContainEqual([{ id: acme.id, name: "Acme" }]);
+        expect(JSON.stringify(loaded)).not.toContain("Initech");
+      } finally {
+        read.mockRestore();
+      }
+    });
+
     it("inside the request scope of the admin's organization names the organization of another one's failed job", async () => {
       const acme = await createOrg("Acme", "UTC");
       const globex = await createOrg("Globex", "UTC");

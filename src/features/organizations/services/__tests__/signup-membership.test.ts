@@ -233,6 +233,34 @@ describe("resolveSignupMembership", () => {
     },
   );
 
+  it("asks for every invitation field the membership is made of", async () => {
+    const stored: Record<string, unknown> = {
+      id: testId("inv-1"),
+      organizationId: "org-invited",
+      role: "admin",
+    };
+    mockPrisma.invitation.findFirst.mockImplementation(
+      async ({ select }: { select: Record<string, boolean> }) =>
+        Object.fromEntries(
+          Object.entries(stored).filter(([field]) => select[field]),
+        ),
+    );
+
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: testId("inv-1"),
+        userName: "Ala",
+        email: "ala@example.com",
+      }),
+    ).toEqual({
+      action: "join",
+      organizationId: "org-invited",
+      role: "admin",
+      invitationId: testId("inv-1"),
+    });
+  });
+
   it("nieznana rola w zaproszeniu → member", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue({
       id: testId("inv-1"),

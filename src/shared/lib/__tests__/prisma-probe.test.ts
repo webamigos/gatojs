@@ -190,6 +190,18 @@ describe("prisma client creation", () => {
     expect(second.authPrisma).toEqual({ extendedForAuth: true });
     expect(second.authPrisma).not.toBe(first.authPrisma);
   });
+
+  it("makes both clients again when only the cached client of better-auth is gone", async () => {
+    const first = await loadPrisma("production");
+    vi.resetModules();
+    delete globalHolder.authPrisma;
+    const second = await import("../prisma");
+
+    expect(second.authPrisma).toEqual({ extendedForAuth: true });
+    expect(second.prisma).toEqual({ extended: true });
+    expect(second.prisma).not.toBe(first.prisma);
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("prisma query event recording", () => {

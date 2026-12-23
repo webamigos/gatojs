@@ -200,6 +200,26 @@ describe("soleOwnerOrganizationCount inside the request scope of C", () => {
 
     expect(count).toBe(1);
   });
+
+  it("holds the membership of the other owner until the transaction ends", async () => {
+    const other = await createUser({ email: "other@owner.example" });
+    const otherOwnerInA = await addMember(world.orgA.id, other.id, "owner");
+    const owner = await createUser({ email: "owner@many.example" });
+    await addMember(world.orgA.id, owner.id, "owner");
+
+    const during = await inC(() =>
+      prisma.$transaction(async (tx) => {
+        await soleOwnerOrganizationCount(tx, owner.id);
+        return [
+          await lockFromOutside("members", otherOwnerInA),
+          await lockFromOutside("members", world.memberInA),
+        ];
+      }),
+    );
+
+    expect(during).toEqual([LOCK_NOT_AVAILABLE, "free"]);
+    expect(await lockFromOutside("members", otherOwnerInA)).toBe("free");
+  });
 });
 
 describe.skipIf(!jobsInstalled)(
