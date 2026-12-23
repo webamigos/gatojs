@@ -1024,6 +1024,47 @@ describe("an inline server action", () => {
     ]);
   });
 
+  it("in a file of src/shared is reported", () => {
+    expect(
+      check({
+        "src/shared/x.tsx": lines(
+          IMPORTS,
+          "export function Refresh() {",
+          "  async function refresh() {",
+          '    "use server";',
+          UNSCOPED_BODY,
+          "  }",
+          "  return <form action={refresh} />;",
+          "}",
+        ),
+      }),
+    ).toEqual([
+      "src/shared/x.tsx#refresh takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
+    ]);
+  });
+
+  it.each([
+    ["an object", "  const actions = {", "  };"],
+    ["a class", "  class Actions {", "  }"],
+  ])(
+    "written as a method of %s is reported by its name",
+    (_name, open, close) => {
+      expect(
+        check({
+          [PAGE]: page(
+            open,
+            "  async loadOlder() {",
+            '    "use server";',
+            UNSCOPED_BODY,
+            "  }",
+            close,
+            "  return <List />;",
+          ),
+        }),
+      ).toEqual([LOAD_OLDER_REPORTED]);
+    },
+  );
+
   it("is what makes a page an entry point: a page without one passes", () => {
     expect(
       check({
