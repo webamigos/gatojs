@@ -182,4 +182,37 @@ describe("an organization job inside a request", () => {
 
     expect(server.arrivals).toHaveLength(0);
   });
+
+  it("of another organization sends a caller of the job's organization", async () => {
+    const server = await startService(FOUND);
+
+    await runInRequestOrganization({ organizationId: ORG_1 }, () =>
+      runInOrganizationScope(ORG_2, () =>
+        reportsAt(server.url).call(OTHER_SESSION, LIST),
+      ),
+    );
+
+    expect(server.arrivals).toHaveLength(1);
+    expect(sentContext(server.arrivals[0])).toMatchObject({
+      organizationId: ORG_2,
+    });
+  });
+
+  it("of another organization refuses a caller of the request's organization", async () => {
+    const server = await startService(FOUND);
+
+    await expect(
+      runInRequestOrganization({ organizationId: ORG_1 }, () =>
+        runInOrganizationScope(ORG_2, () =>
+          reportsAt(server.url).call(CALLER, LIST),
+        ),
+      ),
+    ).rejects.toThrow(
+      new ServiceRequestError(
+        "caller belongs to another organization than the running job",
+      ),
+    );
+
+    expect(server.arrivals).toHaveLength(0);
+  });
 });
