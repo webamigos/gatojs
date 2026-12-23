@@ -12,8 +12,11 @@ export function outboundPolicy(
   config: GatoConfig,
   targetEnv: TargetEnv,
 ): OutboundPolicy {
+  const { allowedHosts, allowPrivateNetworks } =
+    config.security?.outbound ?? {};
   return {
-    ...config.security?.outbound,
+    allowedHosts,
+    allowPrivateNetworks,
     allowHttp: TARGET_ENVS_ALLOWING_HTTP.includes(targetEnv),
   };
 }

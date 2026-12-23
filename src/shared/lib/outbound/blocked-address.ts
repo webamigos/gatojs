@@ -43,6 +43,11 @@ const PRIVATE_IPV4: readonly Subnet[] = [
 
 const PRIVATE_IPV6: readonly Subnet[] = [["fc00::", 7]];
 
+const LOOPBACK_IPV6: readonly Subnet[] = [
+  ["::1", 128],
+  ["::ffff:127.0.0.0", 104],
+];
+
 function embeddedInIpv6([network, prefixLength]: Subnet): Subnet[] {
   return IPV4_EMBEDDING_PREFIXES.map((prefix) => [
     `${prefix}${network}`,
@@ -63,14 +68,18 @@ function addressListOf(
 }
 
 const neverAllowed = addressListOf(NEVER_ALLOWED_IPV4, NEVER_ALLOWED_IPV6);
+const loopback = addressListOf([], LOOPBACK_IPV6);
 const publicNetworks = addressListOf(PUBLIC_IPV4, PUBLIC_IPV6);
 const privateNetworks = addressListOf(PRIVATE_IPV4, PRIVATE_IPV6);
 
 export function isBlockedAddress(
   address: string,
-  options: { allowPrivateNetworks?: boolean } = {},
+  options: { allowPrivateNetworks?: boolean; allowLoopback?: boolean } = {},
 ): boolean {
   const ipv6 = isIPv4(address) ? `${IPV4_MAPPED_PREFIX}${address}` : address;
+  if (loopback.check(ipv6, "ipv6")) {
+    return !options.allowLoopback;
+  }
   if (!isIPv6(ipv6) || neverAllowed.check(ipv6, "ipv6")) {
     return true;
   }

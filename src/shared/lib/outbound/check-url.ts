@@ -31,11 +31,14 @@ function isPublicName(hostname: string): boolean {
   );
 }
 
-function isReachableHost(hostname: string, policy: OutboundPolicy): boolean {
+function isReachableHost(
+  hostname: string,
+  { allowPrivateNetworks }: OutboundPolicy,
+): boolean {
   const address = withoutIpv6Brackets(hostname);
   return isIP(address) === 0
     ? isPublicName(hostname)
-    : !isBlockedAddress(address, policy);
+    : !isBlockedAddress(address, { allowPrivateNetworks });
 }
 
 function isAllowedPort({ port, protocol }: URL): boolean {
