@@ -20,12 +20,12 @@ const releaseNote = (): string =>
   fs.readFileSync(path.join(repoRoot, releaseNotePath), "utf8");
 
 describe("the versions of the custom organization roles release", () => {
-  it("has core at 0.83.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.83.0");
+  it("has core at 0.83.1", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.83.1");
   });
 
-  it("records core 0.83.0 in the repository's state", () => {
-    expect(moduleVersions().core.version).toBe("0.83.0");
+  it("records core 0.83.1 in the repository's state", () => {
+    expect(moduleVersions().core.version).toBe("0.83.1");
   });
 
   it("has gato-cli at 0.40.0", () => {
@@ -54,7 +54,7 @@ describe("the versions of the custom organization roles release", () => {
     expect(json("gato/modules/jobs.json").version).toBe("0.15.4");
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.0");
     expect(json("gato/modules/uploads.json").version).toBe("0.12.1");
-    expect(json("gato/modules/audit-logs.json").version).toBe("0.10.2");
+    expect(json("gato/modules/audit-logs.json").version).toBe("0.10.3");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
   });
 });
