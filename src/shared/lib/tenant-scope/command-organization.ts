@@ -2,13 +2,11 @@ import { requestGuardMode } from "./request-guard-mode";
 import { warnCommandScope } from "./request-guard-warning";
 import {
   currentRequestOrganization,
+  openRequestScopeWithoutSwitchCheck,
   runInRequestOrganization,
 } from "./request-organization";
 import { currentOrganizationScope } from "./organization-scope";
-import {
-  currentTenantScopeBypass,
-  runInTenantScopeBypass,
-} from "./tenant-scope-bypass";
+import { currentTenantScopeBypass } from "./tenant-scope-bypass";
 
 interface CommandOrganization {
   command: string;
@@ -33,8 +31,5 @@ export async function runCommandInOrganization<T>(
     return runInOwnScope();
   }
   warnCommandScope(command, "command-switches-organization");
-  return runInTenantScopeBypass(
-    "command of another organization in warn mode",
-    runInOwnScope,
-  );
+  return openRequestScopeWithoutSwitchCheck(organizationId, fn);
 }
