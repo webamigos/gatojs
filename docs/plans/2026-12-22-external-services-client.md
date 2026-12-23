@@ -277,7 +277,7 @@ Seams:
 11. `totalTimeoutMs: 50` and a server that never answers -> `timeout`. A lookup that never answers -> `timeout`.
 12. The caller's signal aborts with `new Error("stop")` -> rejects with that same error, and the socket is closed.
 13. The default operator lookup calls `dns.lookup` with `{ all: true, order: "ipv4first" }` and never creates a DNS resolver.
-14. The architecture finder: a file outside `src/shared/lib/external-services/` that imports `outbound/operator-policy` -> `<file> imports the operator network policy; only src/shared/lib/external-services may use it`, for an alias import, a relative import, a re-export and a dynamic import. The same for `outbound/transport`, except files in `src/shared/lib/outbound/`. Tests are not checked. On the repository -> `[]`.
+14. The architecture finder: a file outside `src/shared/lib/external-services/` that imports `outbound/operator-policy` -> `<file> imports the operator network policy; only src/shared/lib/external-services may use it`, for an alias import, a relative import, a re-export and a dynamic import. The same for `outbound/transport`, except files in `src/shared/lib/outbound/`, with its own message: `<file> imports the outbound transport; only src/shared/lib/external-services may use it`. A re-export of `operator-policy` from `src/shared/lib/outbound/index.ts` is a violation too. Tests are not checked. On the repository -> `[]`.
 
 ### Mutations to kill
 
