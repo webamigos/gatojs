@@ -23,7 +23,7 @@ describe("the versions of the user events release", () => {
   it.each([
     ["core", "0.82.0"],
     ["audit-logs", "0.10.2"],
-    ["api-keys", "0.9.3"],
+    ["api-keys", "0.9.4"],
     ["uploads", "0.12.1"],
     ["storage", "0.3.3"],
     ["jobs", "0.15.4"],
