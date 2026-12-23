@@ -126,6 +126,25 @@ describe("Services tab rows", () => {
     );
   });
 
+  it("ends the heading of a call without a status with the path", () => {
+    render(
+      view([
+        serviceEntry(
+          1,
+          serviceData({
+            status: null,
+            code: "core.external-unavailable",
+            problem: "not-configured",
+          }),
+        ),
+      ]),
+    );
+
+    expect(screen.getByText(/^reports · GET/).textContent).toBe(
+      "reports · GET /v1/reports/{reportId}",
+    );
+  });
+
   it("shows no alert for a successful call", () => {
     render(view([serviceEntry(1, serviceData())]));
 
