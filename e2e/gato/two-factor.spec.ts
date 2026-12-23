@@ -415,14 +415,17 @@ test.describe("two-factor sign-in on the overlay build", () => {
     expect(violations).toEqual([]);
 
     await page.evaluate(() => {
-      const script = document.createElement("script");
-      script.textContent = "window.name = 'inline';";
-      document.body.append(script);
+      const blocked = document.createElement("button");
+      blocked.setAttribute("onclick", "window.name = 'inline';");
+      document.body.append(blocked);
+      blocked.click();
     });
     await expect
       .poll(() =>
         violations.some((entry) =>
-          entry.includes("Content Security Policy event: script-src-elem"),
+          entry.includes(
+            "Content Security Policy event: script-src-attr inline",
+          ),
         ),
       )
       .toBe(true);
