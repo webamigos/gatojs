@@ -10,6 +10,9 @@ const { currentSession, mockTrackAudit } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => {
   const { queuedProbeRegistry } =
     await import("@/shared/lib/events/__tests__/queued-probe-registry");
@@ -177,6 +180,21 @@ describe.skipIf(!jobsInstalled)(
         rows[0].transaction,
       );
       expect(queuedProbe.delivered).toHaveLength(1);
+    });
+
+    it("create queues and delivers its event in the request scope of org A", async () => {
+      await signInAs(world.alice, world.orgA);
+
+      const result = await createApiKeyCommand(INPUT);
+
+      expect(result).toEqual({
+        success: true,
+        data: { id: expect.any(String), plaintext: expect.any(String) },
+      });
+      expect(queuedProbe.scopes).toEqual([
+        { at: "enqueue", scope: world.orgA.id },
+        { at: "delivery", scope: world.orgA.id },
+      ]);
     });
 
     it("create that fails after the outbox insert leaves neither the key nor the outbox row", async () => {

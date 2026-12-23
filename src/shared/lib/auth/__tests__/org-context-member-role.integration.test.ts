@@ -38,7 +38,10 @@ vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: vi.fn(readMockedSession) } },
 }));
 vi.mock("@/gato.config", async () => ({
-  default: (await import("./member-role-fixture")).F,
+  default: {
+    ...(await import("./member-role-fixture")).F,
+    security: { requestTenantGuard: "error" },
+  },
 }));
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server-registry.generated")>()),

@@ -20,6 +20,7 @@ import {
   isModuleEnabled,
   requireModuleEnabled,
 } from "@/shared/lib/modules/require-module-enabled";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import type { z } from "zod";
 import type { OperationResult } from "@/shared/types/common";
 import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
@@ -372,6 +373,31 @@ async function executeSelf(
   );
 }
 
+async function runWithHooksAndEvents(
+  command: OrganizationCommand,
+  input: CommandInput,
+  context: CommandContext,
+  trace: CommandTrace,
+): Promise<OperationResult<unknown>> {
+  const original: CommandInput = { ...input };
+  const accepted = await inputAfterHooks(
+    command,
+    organizationHooks(command),
+    input,
+    context,
+    trace,
+  );
+  await trace.step("organization", () =>
+    assertOrganizationScope(command, original, accepted, context),
+  );
+  return runAndDeliver(
+    command,
+    (name) => organizationCommandOrigin(name, context),
+    (emit) => command.run(accepted, context, emit),
+    trace,
+  );
+}
+
 async function executeInOrganization(
   command: OrganizationCommand,
   input: unknown,
@@ -398,22 +424,8 @@ async function executeInOrganization(
     }
   });
   const context: CommandContext = Object.freeze({ ...sessionCtx });
-  const original: CommandInput = { ...parsed.data };
-  const accepted = await inputAfterHooks(
-    command,
-    organizationHooks(command),
-    parsed.data,
-    context,
-    trace,
-  );
-  await trace.step("organization", () =>
-    assertOrganizationScope(command, original, accepted, context),
-  );
-  return runAndDeliver(
-    command,
-    (name) => organizationCommandOrigin(name, context),
-    (emit) => command.run(accepted, context, emit),
-    trace,
+  return runInRequestOrganization(context, () =>
+    runWithHooksAndEvents(command, parsed.data, context, trace),
   );
 }
 

@@ -43,7 +43,9 @@ const { requestState, intlState, ROLES_OF_F } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/gato.config", () => ({ default: ROLES_OF_F }));
+vi.mock("@/gato.config", () => ({
+  default: { ...ROLES_OF_F, security: { requestTenantGuard: "error" } },
+}));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestState.headers),
 }));

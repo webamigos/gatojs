@@ -12,7 +12,12 @@ const { envOverrides } = vi.hoisted(() => ({
   envOverrides: {} as Record<string, unknown>,
 }));
 
-vi.mock("@/gato.config", () => ({ default: { auth: { magicLink: true } } }));
+vi.mock("@/gato.config", () => ({
+  default: {
+    auth: { magicLink: true },
+    security: { requestTenantGuard: "error" },
+  },
+}));
 
 vi.mock("@/server-registry.generated", async () => {
   const realEnv = (await import("@gatojs/env")).createEnv([]);
