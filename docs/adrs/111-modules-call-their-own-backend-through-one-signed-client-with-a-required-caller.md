@@ -1,6 +1,6 @@
 # ADR-111: Modules call their own backend through one signed client with a required caller
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-23
 **Decided by:** the owner (spec D1 to D14 on 2026-12-22), written up by an agent
 
