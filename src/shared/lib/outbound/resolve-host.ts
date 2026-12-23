@@ -24,16 +24,29 @@ async function addressesOf(
   return (await query).map((address) => ({ address, family }));
 }
 
+async function settledQueries(
+  hostname: string,
+  resolver: HostResolver,
+  signal: AbortSignal | undefined,
+): Promise<PromiseSettledResult<LookupAddress[]>[]> {
+  const cancel = () => resolver.cancel();
+  signal?.addEventListener("abort", cancel);
+  try {
+    return await Promise.allSettled([
+      addressesOf(resolver.resolve4(hostname), 4),
+      addressesOf(resolver.resolve6(hostname), 6),
+    ]);
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
 async function resolveBothFamilies(
   hostname: string,
   resolver: HostResolver,
   signal: AbortSignal | undefined,
 ): Promise<LookupAddress[]> {
-  signal?.addEventListener("abort", () => resolver.cancel());
-  const outcomes = await Promise.allSettled([
-    addressesOf(resolver.resolve4(hostname), 4),
-    addressesOf(resolver.resolve6(hostname), 6),
-  ]);
+  const outcomes = await settledQueries(hostname, resolver, signal);
   const addresses = outcomes.flatMap((outcome) =>
     outcome.status === "fulfilled" ? outcome.value : [],
   );

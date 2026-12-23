@@ -77,13 +77,10 @@ export function isBlockedAddress(
   options: { allowPrivateNetworks?: boolean; allowLoopback?: boolean } = {},
 ): boolean {
   const ipv6 = isIPv4(address) ? `${IPV4_MAPPED_PREFIX}${address}` : address;
-  if (!isIPv6(ipv6)) {
-    return true;
-  }
   if (loopback.check(ipv6, "ipv6")) {
     return !options.allowLoopback;
   }
-  if (neverAllowed.check(ipv6, "ipv6")) {
+  if (!isIPv6(ipv6) || neverAllowed.check(ipv6, "ipv6")) {
     return true;
   }
   if (privateNetworks.check(ipv6, "ipv6")) {

@@ -175,9 +175,14 @@ function sendTo(
   });
 }
 
-function rejectOnAbort(signal: AbortSignal): Promise<never> {
+function rejectOnAbort(
+  signal: AbortSignal,
+  settled: AbortSignal,
+): Promise<never> {
   return new Promise((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason));
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      signal: settled,
+    });
   });
 }
 
@@ -189,6 +194,7 @@ export async function sendOutbound(
 ): Promise<OutboundAnswer> {
   request.signal?.throwIfAborted();
   const deadline = new AbortController();
+  const settled = new AbortController();
   const signal = AbortSignal.any([
     deadline.signal,
     ...(request.signal ? [request.signal] : []),
@@ -204,8 +210,13 @@ export async function sendOutbound(
   );
 
   try {
-    return await Promise.race([rejectOnAbort(signal), deliver()]);
+    return await Promise.race([
+      rejectOnAbort(signal, settled.signal),
+      deliver(),
+    ]);
   } finally {
     clearTimeout(totalTimer);
+    // WHY: a listener left on a long-lived signal keeps the whole answer in memory.
+    settled.abort();
   }
 }
