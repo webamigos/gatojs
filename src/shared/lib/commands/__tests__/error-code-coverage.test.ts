@@ -29,9 +29,16 @@ function codeListsOf(exported: Record<string, unknown>): (readonly string[])[] {
 }
 
 describe("core error codes", () => {
-  it("lists exactly the five core codes", () => {
+  it("lists exactly the twelve core codes", () => {
     expect([...CORE_ERROR_CODES].sort()).toEqual([
       "core.denied",
+      "core.external-bad-response",
+      "core.external-busy",
+      "core.external-conflict",
+      "core.external-not-found",
+      "core.external-rejected",
+      "core.external-timeout",
+      "core.external-unavailable",
       "core.impersonation-blocked",
       "core.invalid-input",
       "core.service-mode-confirmation-required",
@@ -66,6 +73,56 @@ describe("core error codes", () => {
       "Potwierdź zmianę w trybie serwisowym",
     ],
     ["pl", "core.session-expired", "Sesja wygasła. Zaloguj się ponownie."],
+    [
+      "en",
+      "core.external-unavailable",
+      "The service is not available right now. Try again in a moment.",
+    ],
+    [
+      "en",
+      "core.external-timeout",
+      "The service did not respond in time. Try again.",
+    ],
+    ["en", "core.external-busy", "The service is busy. Try again in a moment."],
+    ["en", "core.external-not-found", "The item was not found."],
+    [
+      "en",
+      "core.external-conflict",
+      "The data has changed. Refresh the page and try again.",
+    ],
+    ["en", "core.external-rejected", "The service rejected the request."],
+    [
+      "en",
+      "core.external-bad-response",
+      "The service returned an unexpected response.",
+    ],
+    [
+      "pl",
+      "core.external-unavailable",
+      "Usługa jest teraz niedostępna. Spróbuj ponownie za chwilę.",
+    ],
+    [
+      "pl",
+      "core.external-timeout",
+      "Usługa nie odpowiedziała na czas. Spróbuj ponownie.",
+    ],
+    [
+      "pl",
+      "core.external-busy",
+      "Usługa jest przeciążona. Spróbuj ponownie za chwilę.",
+    ],
+    ["pl", "core.external-not-found", "Nie znaleziono elementu."],
+    [
+      "pl",
+      "core.external-conflict",
+      "Dane się zmieniły. Odśwież stronę i spróbuj ponownie.",
+    ],
+    ["pl", "core.external-rejected", "Usługa odrzuciła żądanie."],
+    [
+      "pl",
+      "core.external-bad-response",
+      "Usługa zwróciła nieoczekiwaną odpowiedź.",
+    ],
   ])("%s message of %s is %s", (locale, code, text) => {
     const core = readJson(`src/app/messages/${locale}.json`).core as Record<
       string,
